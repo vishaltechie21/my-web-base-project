@@ -1,0 +1,103 @@
+import type { CrmUserProfile, CRMFeature, OrganizationPermission } from '../types/user';
+import { getRoleBasedRoute } from './roleBasedRoutes';
+
+type PermissionCheck = (permission: OrganizationPermission) => boolean;
+type FeatureCheck = (feature: CRMFeature) => boolean;
+type ModuleCheck = (module: string, action: string) => boolean;
+
+function hasUnitsModuleAccess(
+  hasPermission: PermissionCheck,
+  hasFeature: FeatureCheck,
+  can: ModuleCheck
+): boolean {
+  return (
+    can('units', 'module') ||
+    hasPermission('module_access_inventory') ||
+    hasPermission('access_units_table_view') ||
+    hasPermission('access_units_grid_view')
+  );
+}
+
+/** Inventory dashboard — administrator only */
+export function canUserViewInventoryDashboard(
+  profile: CrmUserProfile | null,
+  hasFeature: FeatureCheck
+): boolean {
+  return profile?.role === 'administrator' && hasFeature('units');
+}
+
+/** Projects / manage-inventory list — org and scoped members with inventory permissions */
+export function canUserViewInventoryProjects(
+  profile: CrmUserProfile | null,
+  hasPermission: PermissionCheck,
+  hasFeature: FeatureCheck,
+  can: ModuleCheck
+): boolean {
+  if (!profile || profile.role === 'administrator') {
+    return false;
+  }
+  if (profile.role === 'organization') {
+    return hasFeature('units') || hasUnitsModuleAccess(hasPermission, hasFeature, can);
+  }
+  return hasUnitsModuleAccess(hasPermission, hasFeature, can);
+}
+
+/** Overdue units page — requires inventory view access, not just org feature flag */
+export function canUserViewOverdueUnits(
+  profile: CrmUserProfile | null,
+  hasPermission: PermissionCheck,
+  hasFeature: FeatureCheck,
+  can: ModuleCheck
+): boolean {
+  if (!profile) {
+    return false;
+  }
+  if (profile.role === 'administrator') {
+    return hasFeature('units');
+  }
+  return can('units', 'view') || hasPermission('module_access_inventory');
+}
+
+export function canUserViewOverduePriceUnits(hasPermission: PermissionCheck): boolean {
+  return hasPermission('can_see_overdue_price');
+}
+
+export function canUserViewUnitsTable(
+  profile: CrmUserProfile | null,
+  hasPermission: PermissionCheck,
+  can: ModuleCheck
+): boolean {
+  if (!profile) {
+    return false;
+  }
+  if (profile.role === 'administrator' || profile.role === 'organization') {
+    return true;
+  }
+  return (
+    can('units', 'module') ||
+    hasPermission('module_access_inventory') ||
+    hasPermission('access_units_table_view')
+  );
+}
+
+export function canUserViewUnitsGrid(
+  profile: CrmUserProfile | null,
+  hasPermission: PermissionCheck,
+  can: ModuleCheck
+): boolean {
+  if (!profile) {
+    return false;
+  }
+  if (profile.role === 'administrator' || profile.role === 'organization') {
+    return true;
+  }
+  return (
+    can('units', 'module') ||
+    hasPermission('module_access_inventory') ||
+    hasPermission('access_units_grid_view')
+  );
+}
+
+export function getInventoryProjectsPath(profile: CrmUserProfile | null | undefined): string {
+  return getRoleBasedRoute('/projects', profile?.role);
+}

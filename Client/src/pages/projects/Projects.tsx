@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { usePermissions } from '../../components/layout/permissions-context'
+import { useAuthorizationAccess } from '../../components/layout/authorization-context'
+import { canUserViewUnitsGrid, canUserViewUnitsTable } from '../../utils/unitsAccess'
 import { ProjectService } from '../../services/projectService'
 import { ProjectAgentService } from '../../services/projectAgentService'
 import { inventoryDashboardService, type InventoryDashboardData } from '../../services/inventoryDashboardService'
@@ -30,10 +32,9 @@ export default function Projects() {
   const location = useLocation()
   const { data: profile, loading: profileLoading } = useProfile()
   const { hasPermission } = usePermissions()
-  // module_access_inventory grants full access (table + grid); individual view permissions also work
-  const hasModuleAccess = hasPermission('module_access_inventory')
-  const hasTableView = profile?.role === 'administrator' || profile?.role === 'organization' || hasModuleAccess || hasPermission('access_units_table_view')
-  const hasGridView = profile?.role === 'administrator' || profile?.role === 'organization' || hasModuleAccess || hasPermission('access_units_grid_view')
+  const { can } = useAuthorizationAccess()
+  const hasTableView = canUserViewUnitsTable(profile ?? null, hasPermission, can)
+  const hasGridView = canUserViewUnitsGrid(profile ?? null, hasPermission, can)
   const [projects, setProjects] = useState<ProjectWithAgents[]>([])
   const [loading, setLoading] = useState(true)
   const [metrics, setMetrics] = useState<InventoryDashboardData['metrics'] | null>(null)

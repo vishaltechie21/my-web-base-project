@@ -28,7 +28,18 @@ export class PermissionResolver {
     });
   }
 
-  static async canPermissionKey(ctx: AuthContext, permissionKey: string): Promise<boolean> {
+  static async canPermissionKey(
+    ctx: AuthContext,
+    permissionKey: string,
+    options?: { specificLegacyPermission?: string }
+  ): Promise<boolean> {
+    if (options?.specificLegacyPermission) {
+      return LegacyPermissionEvaluator.hasLegacyPermissionSyncAdmin(
+        ctx,
+        options.specificLegacyPermission
+      );
+    }
+
     const routeMapped = MODULE_ACTION_TO_LEGACY[permissionKey];
     if (routeMapped) {
       const legacyKeys = Array.isArray(routeMapped) ? routeMapped : [routeMapped];

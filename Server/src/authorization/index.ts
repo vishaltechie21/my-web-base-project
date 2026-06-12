@@ -9,6 +9,7 @@ export type {
 } from './types.js';
 
 export { AuthorizationService } from './AuthorizationService.js';
+export { canAssignLeads, canFilterLeadsByAgent, toLeadAccessContext } from './leadAuthorization.js';
 export { LegacyCompatLayer } from './LegacyCompatLayer.js';
 export {
   loadAuthContext,

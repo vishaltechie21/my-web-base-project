@@ -99,6 +99,9 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, OrganizationPermission | Or
     'edit_timeline_resell'
   ],
   'units.module': ['module_access_inventory', 'access_units_table_view', 'access_units_grid_view'],
+  'units.table.view': 'access_units_table_view',
+  'units.grid.view': 'access_units_grid_view',
+  'units.overdue_price.view': 'can_see_overdue_price',
 
   'integrations.whatsapp': 'access_whatsapp',
   'integrations.google_ads': 'access_google_ads',

@@ -9,7 +9,13 @@ import { supabase } from '../../lib/supabase';
 import { AuthorizationContext } from './authorization-context';
 import { isEnforcedAuthMode } from '../../services/authorizationService';
 import type { OrganizationPermission } from '../../types/user';
+import { evaluateModuleAction } from '../../utils/moduleActionMap';
 
+/**
+ * Outermost authz context — must wrap PermissionProvider and FeatureProvider
+ * (they read the server bundle via useAuthorization).
+ * For legacy orgs, use useAuthorizationAccess() which merges bundle + PermissionProvider.
+ */
 export function AuthorizationProvider({ children }: { children: ReactNode }) {
   const { data: user, loading: profileLoading } = useProfile();
   const [bundle, setBundle] = useState<AuthorizationBundle | null>(null);
@@ -24,6 +30,16 @@ export function AuthorizationProvider({ children }: { children: ReactNode }) {
       return false;
     },
     [isAuthEnforced, bundle]
+  );
+
+  const can = useCallback(
+    (module: string, action: string): boolean => {
+      if (!isAuthEnforced || !bundle) {
+        return false;
+      }
+      return evaluateModuleAction(module, action, hasLegacyPermission);
+    },
+    [isAuthEnforced, bundle, hasLegacyPermission]
   );
 
   const loadAuthorization = useCallback(async () => {
@@ -82,7 +98,7 @@ export function AuthorizationProvider({ children }: { children: ReactNode }) {
         isLoading: profileLoading || authLoading,
         refreshAuthorization: loadAuthorization,
         hasLegacyPermission,
-        can: () => false,
+        can,
         isAuthEnforced,
       }}
     >

@@ -75,6 +75,21 @@ export function canUserAssignLead(
 }
 
 /**
+ * Whether the user can filter leads by agent (org/manager scope views).
+ */
+export function canUserFilterLeadsByAgent(
+  profile: CrmUserProfile | null,
+  hasPermission: (permission: OrganizationPermission) => boolean,
+  hasFeature: (feature: CRMFeature) => boolean
+): boolean {
+  if (!profile) return false;
+  if (['administrator', 'organization', 'manager', 'channel_partner'].includes(profile.role)) {
+    return true;
+  }
+  return canUserAssignLead(profile, hasPermission, hasFeature);
+}
+
+/**
  * Checks if a user has permission to edit lead information
  */
 export function canUserEditLead(

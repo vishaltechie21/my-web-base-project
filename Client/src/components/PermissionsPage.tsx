@@ -903,16 +903,19 @@ export default function PermissionsPage() {
                             const isChecked = rolePermissions.includes(perm);
                             const desc = PERMISSION_DESCRIPTIONS[perm] || perm;
                             
-                            let permLabel = '';
-                            if (perm.startsWith('view_tooltip_')) permLabel = 'View Tooltip / Details';
-                            else if (perm.startsWith('edit_unit_')) permLabel = 'Edit Unit Details';
-                            else if (perm.startsWith('edit_timeline_')) permLabel = 'Edit Timeline';
+                            const permLabel = perm.startsWith('view_tooltip_')
+                              ? 'View Tooltip / Details'
+                              : perm.startsWith('edit_unit_')
+                                ? 'Edit Unit Details'
+                                : perm.startsWith('edit_timeline_')
+                                  ? 'Edit Timeline'
+                                  : '';
 
                             return (
                               <PermissionToggle
                                 key={perm}
                                 permission={perm}
-                                description={desc}
+                                description={permLabel || desc}
                                 enabled={isChecked}
                                 onToggle={() => togglePermission(perm)}
                                 disabled={!canManageRole(selectedRole)}

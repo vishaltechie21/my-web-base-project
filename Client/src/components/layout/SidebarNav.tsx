@@ -7,6 +7,7 @@ import { useAuthorizationAccess } from './authorization-context'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { getSidebarAccess } from '../../utils/navAccess'
+import { getInventoryProjectsPath } from '../../utils/unitsAccess'
 
 type DisabledAttemptHandler = (to?: string) => void
 
@@ -251,6 +252,10 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     hasIntegrationsFeature,
     hasInventoryManagementFeature,
     hasLiveMessagesFeature,
+    showInventoryDashboard,
+    showInventoryProjects,
+    showOverdueUnits,
+    showOverduePriceUnits,
   } = navAccess
 
   const hasTeamManagementFeature = hasFeature('team_management')
@@ -807,7 +812,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             />
             {!collapsed && inventoryOpen && (
               <div className="mt-1 space-y-1 pl-10">
-                {profile?.role === 'administrator' && (
+                {showInventoryDashboard && (
                   <NavItem
                     to={getRoleBasedRoute('/inventory/dashboard', profile?.role)}
                     icon={<i className="fas fa-chart-line text-xs" aria-hidden></i>}
@@ -818,31 +823,29 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                     {...guardProps}
                   />
                 )}
-                {profile?.role !== 'administrator' && (
-                  profile?.role === 'organization' ||
-                  ((profile?.role === 'manager' || profile?.role === 'agent' || profile?.role === 'channel_partner' || profile?.role === 'other') &&
-                    (hasPermission('module_access_inventory') || hasPermission('access_units_table_view') || hasPermission('access_units_grid_view')))
-                ) && (
+                {showInventoryProjects && (
                   <NavItem
-                    to={profile?.role === 'manager' ? "/manager/manage-inventory" : getRoleBasedRoute('/projects', profile?.role)}
+                    to={getInventoryProjectsPath(profile)}
                     icon={<i className="fas fa-warehouse text-xs" aria-hidden></i>}
-                    label={profile?.role === 'manager' ? "Manage Inventory" : "Projects"}
+                    label="Projects"
                     onClick={onNavigate}
                     collapsed={collapsed}
                     iconColorClass="text-neutral-400"
                     {...guardProps}
                   />
                 )}
-                <NavItem
-                  to={getRoleBasedRoute('/inventory/overdue-units', profile?.role)}
-                  icon={<i className="fas fa-clock text-xs" aria-hidden></i>}
-                  label="Overdue Units"
-                  onClick={onNavigate}
-                  collapsed={collapsed}
-                  iconColorClass="text-neutral-400"
-                  {...guardProps}
-                />
-                {profile?.permissions?.includes('can_see_overdue_price') && (
+                {showOverdueUnits && (
+                  <NavItem
+                    to={getRoleBasedRoute('/inventory/overdue-units', profile?.role)}
+                    icon={<i className="fas fa-clock text-xs" aria-hidden></i>}
+                    label="Overdue Units"
+                    onClick={onNavigate}
+                    collapsed={collapsed}
+                    iconColorClass="text-neutral-400"
+                    {...guardProps}
+                  />
+                )}
+                {showOverduePriceUnits && (
                   <NavItem
                     to={getRoleBasedRoute('/inventory/overdue-price-units', profile?.role)}
                     icon={<i className="fas fa-indian-rupee-sign" aria-hidden></i>}
@@ -868,7 +871,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
             {collapsed && inventoryOpen && (
               <CollapsedDropdown className="w-56">
-                {profile?.role === 'administrator' && (
+                {showInventoryDashboard && (
                   <NavItem
                     to={getRoleBasedRoute('/inventory/dashboard', profile?.role)}
                     icon={<i className="fas fa-chart-line text-xs" aria-hidden></i>}
@@ -879,31 +882,29 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                     {...guardProps}
                   />
                 )}
-                {profile?.role !== 'administrator' && (
-                  profile?.role === 'organization' ||
-                  ((profile?.role === 'manager' || profile?.role === 'agent' || profile?.role === 'channel_partner' || profile?.role === 'other') &&
-                    (hasPermission('module_access_inventory') || hasPermission('access_units_table_view') || hasPermission('access_units_grid_view')))
-                ) && (
+                {showInventoryProjects && (
                   <NavItem
-                    to={profile?.role === 'manager' ? "/manager/manage-inventory" : getRoleBasedRoute('/projects', profile?.role)}
+                    to={getInventoryProjectsPath(profile)}
                     icon={<i className="fas fa-warehouse text-xs" aria-hidden></i>}
-                    label={profile?.role === 'manager' ? "Manage Inventory" : "Projects"}
+                    label="Projects"
                     onClick={() => { setInventoryOpen(false); onNavigate?.(); }}
                     collapsed={false}
                     iconColorClass="text-neutral-400"
                     {...guardProps}
                   />
                 )}
-                <NavItem
-                  to={getRoleBasedRoute('/inventory/overdue-units', profile?.role)}
-                  icon={<i className="fas fa-clock text-xs" aria-hidden></i>}
-                  label="Overdue Units"
-                  onClick={() => { setInventoryOpen(false); onNavigate?.(); }}
-                  collapsed={false}
-                  iconColorClass="text-neutral-400"
-                  {...guardProps}
-                />
-                {profile?.permissions?.includes('can_see_overdue_price') && (
+                {showOverdueUnits && (
+                  <NavItem
+                    to={getRoleBasedRoute('/inventory/overdue-units', profile?.role)}
+                    icon={<i className="fas fa-clock text-xs" aria-hidden></i>}
+                    label="Overdue Units"
+                    onClick={() => { setInventoryOpen(false); onNavigate?.(); }}
+                    collapsed={false}
+                    iconColorClass="text-neutral-400"
+                    {...guardProps}
+                  />
+                )}
+                {showOverduePriceUnits && (
                   <NavItem
                     to={getRoleBasedRoute('/inventory/overdue-price-units', profile?.role)}
                     icon={<i className="fas fa-indian-rupee-sign text-xs" aria-hidden></i>}

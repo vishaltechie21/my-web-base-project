@@ -328,7 +328,7 @@ export class LeadsController {
 
   static async getManagerAgentIds(req: CustomRequest, res: Response) {
     try {
-      if (req.userRole !== 'manager') {
+      if (req.userRole !== 'manager' && req.userRole !== 'organization') {
         return res.status(403).json({ success: false, error: 'Forbidden' });
       }
       const agentIds = await getManagerAgentIds(req.userId || '');

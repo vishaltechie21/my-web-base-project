@@ -173,9 +173,9 @@ export default function App() {
     <ErrorBoundary>
       <BrowserRouter>
         <AuthProvider>
-          <AuthorizationProvider>
             <SocketProvider>
               <CallProvider>
+                <AuthorizationProvider>
                 <PermissionProvider>
                   <FeatureProvider>
                     <FormProvider>
@@ -3277,6 +3277,7 @@ export default function App() {
                     </FormProvider>
                   </FeatureProvider>
                 </PermissionProvider>
+                </AuthorizationProvider>
                 <Toaster
                   position="top-right"
                   richColors
@@ -3286,7 +3287,6 @@ export default function App() {
                 />
               </CallProvider>
             </SocketProvider>
-          </AuthorizationProvider>
         </AuthProvider>
       </BrowserRouter>
     </ErrorBoundary>

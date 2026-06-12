@@ -144,6 +144,9 @@ export const PERMISSION_TO_FEATURE: Record<string, string> = {
   module_access_inventory: 'units',
   module_access_team: 'team_management',
   module_access_hrms: 'hrms',
+  access_units_table_view: 'units',
+  access_units_grid_view: 'units',
+  can_see_overdue_price: 'units',
 };
 
 const MANAGER_FALLBACK_MODULE_PERMISSIONS = [

@@ -1,6 +1,12 @@
 import type { CrmUserProfile } from '../types/user';
 import { hasTeamAdminPermission } from './teamAccess';
 import {
+  canUserViewInventoryDashboard,
+  canUserViewInventoryProjects,
+  canUserViewOverduePriceUnits,
+  canUserViewOverdueUnits,
+} from './unitsAccess';
+import {
   canUserViewCallerDesk,
   canUserViewClosedTasks,
   canUserViewDeals,
@@ -132,5 +138,9 @@ export function getSidebarAccess(
       hasPermission('view_tooltip_resell') ||
       hasPermission('can_see_overdue_price'),
     hasLiveMessagesFeature: hasFeature('live_messages'),
+    showInventoryDashboard: canUserViewInventoryDashboard(profile, hasFeature),
+    showInventoryProjects: canUserViewInventoryProjects(profile, hasPermission, hasFeature, can),
+    showOverdueUnits: canUserViewOverdueUnits(profile, hasPermission, hasFeature, can),
+    showOverduePriceUnits: canUserViewOverduePriceUnits(hasPermission),
   };
 }

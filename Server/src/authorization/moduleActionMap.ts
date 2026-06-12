@@ -104,6 +104,9 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
     'edit_timeline_resell'
   ],
   'units.module': 'module_access_inventory',
+  'units.table.view': 'access_units_table_view',
+  'units.grid.view': 'access_units_grid_view',
+  'units.overdue_price.view': 'can_see_overdue_price',
 };
 
 export function getModuleActionKey(module: string, action: string): string {

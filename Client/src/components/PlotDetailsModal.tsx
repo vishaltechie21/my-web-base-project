@@ -23,6 +23,7 @@ import { UI_TERMINOLOGY } from '../constants/terminology'
 import { notifyUnitEvent } from '../utils/notifications'
 import { supabase } from '../lib/supabase'
 import { usePermissions } from './layout/permissions-context'
+import type { OrganizationPermission } from '../types/user'
 import { fetchAssignableUsersForLeads } from '../services/leadsServerApi'
 
 

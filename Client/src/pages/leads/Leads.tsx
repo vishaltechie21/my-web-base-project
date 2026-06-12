@@ -36,7 +36,13 @@ import { CustomSelect } from '../../components/ui/CustomSelect'
 import { StatCard } from '../../components/StatCards'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { useFeatures } from '../../hooks/useFeatures'
-import { canUserViewLeads, canUserViewLeadProfile, canUserAssignLead, canUserExportLeads } from '../../utils/crmAccess'
+import {
+  canUserViewLeads,
+  canUserViewLeadProfile,
+  canUserAssignLead,
+  canUserExportLeads,
+  canUserFilterLeadsByAgent,
+} from '../../utils/crmAccess'
 
 const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
 const LEADS_ITEMS_PER_PAGE_STORAGE_KEY = 'leads-items-per-page'
@@ -216,6 +222,7 @@ export default function Leads() {
   // Check if user has permission to view leads using the centralized utility
   const canViewLeads = canUserViewLeads(profile, hasPermission, hasFeature)
   const canAssignLeads = canUserAssignLead(profile, hasPermission, hasFeature)
+  const canFilterByAgent = canUserFilterLeadsByAgent(profile, hasPermission, hasFeature)
   const canExportLeads = canUserExportLeads(profile, hasPermission, hasFeature)
 
   // Track whether we've already applied URL-based filters to avoid re-running effects
@@ -331,12 +338,7 @@ export default function Leads() {
 
       setLoadingUsers(true)
       try {
-        if (
-          profile.role !== 'organization' &&
-          profile.role !== 'manager' &&
-          profile.role !== 'channel_partner' &&
-          profile.role !== 'administrator'
-        ) {
+        if (!canAssignLeads) {
           setAssignableUsers([])
           setLoadingUsers(false)
           return
@@ -352,7 +354,7 @@ export default function Leads() {
     }
 
     fetchAssignableUsers()
-  }, [profile, profile?.id, profile?.role])
+  }, [profile, profile?.id, canAssignLeads])
 
   // Fetch total leads count (excluding deals)
   useEffect(() => {
@@ -365,7 +367,7 @@ export default function Leads() {
 
         try {
           const count = await fetchLeadsTotalCount(
-            agentId && (profile.role === 'organization' || profile.role === 'manager') ? agentId : null
+            agentId && canFilterByAgent ? agentId : null
           )
           if (!isMounted) return
           setTotalLeadsCount(count)
@@ -377,7 +379,7 @@ export default function Leads() {
         }
       })()
     return () => { isMounted = false }
-  }, [canViewLeads, profile, profile?.id, profile?.organization_id, profile?.role, agentId])
+  }, [canViewLeads, profile, profile?.id, profile?.organization_id, canFilterByAgent, agentId])
 
   // Fetch status counts using count queries (not limited to 1000)
   useEffect(() => {
@@ -392,7 +394,7 @@ export default function Leads() {
 
         try {
           const counts = await fetchLeadsStatusCounts(
-            agentId && (profile.role === 'organization' || profile.role === 'manager') ? agentId : null
+            agentId && canFilterByAgent ? agentId : null
           )
           if (!isMounted) return
           setNotContactedCount(counts.notContacted)
@@ -408,7 +410,7 @@ export default function Leads() {
         }
       })()
     return () => { isMounted = false }
-  }, [canViewLeads, profile, profile?.id, profile?.organization_id, profile?.role, agentId])
+  }, [canViewLeads, profile, profile?.id, profile?.organization_id, canFilterByAgent, agentId])
 
   // Fetch filtered count using count query when filters are active (not limited to 1000)
   useEffect(() => {
@@ -429,7 +431,7 @@ export default function Leads() {
 
         try {
           const count = await fetchLeadsFilteredCount({
-            agentId: agentId && (profile.role === 'organization' || profile.role === 'manager') ? agentId : null,
+            agentId: agentId && canFilterByAgent ? agentId : null,
             statusFilter: statusFilter === 'all' ? '' : statusFilter,
             organizationFilter,
             leadSourceFilter
@@ -444,7 +446,7 @@ export default function Leads() {
         }
       })()
     return () => { isMounted = false }
-  }, [canViewLeads, profile, profile?.id, profile?.organization_id, profile?.role, agentId, debouncedSearchTerm, statusFilter, organizationFilter, leadSourceFilter, advancedFilters.conditions.length])
+  }, [canViewLeads, profile, profile?.id, profile?.organization_id, canFilterByAgent, agentId, debouncedSearchTerm, statusFilter, organizationFilter, leadSourceFilter, advancedFilters.conditions.length])
 
   useEffect(() => {
     try {

@@ -5,15 +5,16 @@ import { useProfile } from '../../hooks/useProfile'
 import type { Project, Plot } from '../../types/project'
 import Loader from '../../components/Loader'
 import { usePermissions } from '../../components/layout/permissions-context'
+import { useAuthorizationAccess } from '../../components/layout/authorization-context'
+import { canUserViewUnitsGrid, canUserViewUnitsTable } from '../../utils/unitsAccess'
 
 export default function ManageInventory() {
     const navigate = useNavigate()
     const { data: profile } = useProfile()
     const { hasPermission } = usePermissions()
-    // module_access_inventory grants full access (table + grid); individual view permissions also work
-    const hasModuleAccess = hasPermission('module_access_inventory')
-    const hasTableView = profile?.role === 'administrator' || profile?.role === 'organization' || hasModuleAccess || hasPermission('access_units_table_view')
-    const hasGridView = profile?.role === 'administrator' || profile?.role === 'organization' || hasModuleAccess || hasPermission('access_units_grid_view')
+    const { can } = useAuthorizationAccess()
+    const hasTableView = canUserViewUnitsTable(profile ?? null, hasPermission, can)
+    const hasGridView = canUserViewUnitsGrid(profile ?? null, hasPermission, can)
     const onlyViewAvailable = hasPermission('view_tooltip_available') &&
         !hasPermission('view_tooltip_hold') &&
         !hasPermission('view_tooltip_strong_hold') &&

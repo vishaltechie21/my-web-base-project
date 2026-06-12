@@ -111,7 +111,11 @@ export class AuthorizationService {
         legacyPermission
       );
       const key = legacyPermissionToKey(legacyPermission);
-      const newResult = key ? await PermissionResolver.canPermissionKey(ctx, key) : false;
+      const newResult = key
+        ? await PermissionResolver.canPermissionKey(ctx, key, {
+            specificLegacyPermission: legacyPermission,
+          })
+        : false;
 
       if (legacyResult !== newResult) {
         mismatches.push({ legacyPermission, legacyResult, newResult });
