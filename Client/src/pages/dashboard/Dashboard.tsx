@@ -19,6 +19,12 @@ import { formatDate } from '../../utils/dateFormat'
 import StatCard from '../../components/StatCards'
 import Loader from '../../components/Loader'
 import { usePermissions } from '../../components/layout/permissions-context'
+import { useFeatures } from '../../hooks/useFeatures'
+import {
+  canUserViewDeals,
+  canUserViewLeads,
+  canUserViewOpenTasks,
+} from '../../utils/crmAccess'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
@@ -106,6 +112,11 @@ export default function Dashboard() {
   const { data: dashboardData, loading, error, user } = useDashboardData()
   const { data: profile } = useProfile()
   const { hasPermission } = usePermissions()
+  const { hasFeature } = useFeatures()
+  const dashboardUser = profile ?? user ?? null
+  const showLeadsOnDashboard = canUserViewLeads(dashboardUser, hasPermission, hasFeature)
+  const showDealsOnDashboard = canUserViewDeals(dashboardUser, hasPermission, hasFeature)
+  const showTasksOnDashboard = canUserViewOpenTasks(dashboardUser, hasPermission, hasFeature)
   const navigate = useNavigate()
 
   // State for System Analytics date range
@@ -470,7 +481,7 @@ export default function Dashboard() {
           
           {metrics && (
             <div className="flex flex-wrap gap-3 items-center">
-              {(user?.role !== 'manager' || hasPermission('module_access_leads')) && (
+              {showLeadsOnDashboard && (
                 <div className="px-4 py-2.5 rounded-xl border border-primary/25 bg-gradient-to-br from-primary/15 to-primary/5 text-sm flex items-center gap-3 shadow-[0_4px_20px_rgba(59,130,246,0.04)] hover:shadow-[0_8px_30px_rgba(59,130,246,0.08)] hover:-translate-y-0.5 hover:ring-2 hover:ring-primary/15 transition-all duration-300">
                 <div className="w-8 h-8 rounded-lg bg-primary text-white flex items-center justify-center flex-shrink-0 shadow-sm shadow-primary/30">
                   <i className="fas fa-users text-sm"></i>
@@ -483,7 +494,7 @@ export default function Dashboard() {
                 </div>
               </div>
               )}
-              {(user?.role !== 'manager' || hasPermission('module_access_deals')) && (
+              {showDealsOnDashboard && (
               <div className="px-4 py-2.5 rounded-xl border border-success/25 bg-gradient-to-br from-success/15 to-success/5 text-sm flex items-center gap-3 shadow-[0_4px_20px_rgba(34,197,94,0.04)] hover:shadow-[0_8px_30px_rgba(34,197,94,0.08)] hover:-translate-y-0.5 hover:ring-2 hover:ring-success/15 transition-all duration-300">
                 <div className="w-8 h-8 rounded-lg bg-success text-white flex items-center justify-center flex-shrink-0 shadow-sm shadow-success/30">
                   <i className="fas fa-handshake text-sm"></i>
@@ -496,7 +507,7 @@ export default function Dashboard() {
                 </div>
               </div>
               )}
-              {(user?.role !== 'manager' || hasPermission('module_access_leads')) && (
+              {showLeadsOnDashboard && (
               <div className="px-4 py-2.5 rounded-xl border border-warning/25 bg-gradient-to-br from-warning/15 to-warning/5 text-sm flex items-center gap-3 shadow-[0_4px_20px_rgba(245,158,11,0.04)] hover:shadow-[0_8px_30px_rgba(245,158,11,0.08)] hover:-translate-y-0.5 hover:ring-2 hover:ring-warning/15 transition-all duration-300">
                 <div className="w-8 h-8 rounded-lg bg-warning text-white flex items-center justify-center flex-shrink-0 shadow-sm shadow-warning/30">
                   <i className="fas fa-clock text-sm"></i>
@@ -647,7 +658,7 @@ export default function Dashboard() {
       {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData, profile, inventoryData, inventoryLoading, projects, selectedProjectId, setSelectedProjectId, hasPermission)}
 
       {/* Due Tasks Widget */}
-      {(user?.role !== 'manager' || hasPermission('module_access_tasks')) && (
+      {showTasksOnDashboard && (
         <TaskWidget user={profile} />
       )}
     </div>
@@ -1992,7 +2003,7 @@ function getRoleSpecificSections(
           </div>
 
 
-          {(hasPermission?.('module_access_leads') ?? true) && recentLeads && recentLeads.filter(l => l.status !== 'Qualified').length > 0 && (
+          {(hasPermission?.('module_access_leads') || hasPermission?.('access_leads') || hasPermission?.('access_leads_readonly')) && recentLeads && recentLeads.filter(l => l.status !== 'Qualified').length > 0 && (
             <div className="mb-8">
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">

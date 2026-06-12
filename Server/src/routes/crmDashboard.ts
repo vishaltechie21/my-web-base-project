@@ -7,8 +7,8 @@ const router = Router();
 
 router.use(extractUserFromHeaders);
 
-router.get('/', authz.leads.view, CrmDashboardController.getDashboard);
-router.get('/analytics/system', authz.leads.view, CrmDashboardController.getSystemAnalytics);
-router.get('/analytics/pipeline', authz.leads.view, CrmDashboardController.getPipelineAnalytics);
+router.get('/', authz.crm.dashboard, CrmDashboardController.getDashboard);
+router.get('/analytics/system', authz.crm.dashboard, CrmDashboardController.getSystemAnalytics);
+router.get('/analytics/pipeline', authz.crm.dashboard, CrmDashboardController.getPipelineAnalytics);
 
 export default router;

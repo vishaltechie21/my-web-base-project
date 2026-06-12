@@ -18,6 +18,7 @@ import {
   canUserViewTaskPerformance,
   canUserViewWonDeals,
 } from './crmAccess';
+import { canAccessFeatureModule } from './featureAccess';
 import type { CRMFeature, OrganizationPermission } from '../types/user';
 
 type PermissionCheck = (permission: OrganizationPermission) => boolean;
@@ -31,7 +32,6 @@ export function getSidebarAccess(
   can: ModuleCheck
 ) {
   const role = profile?.role;
-  const isManager = role === 'manager';
 
   const canAccessLeads = canUserViewLeads(profile, hasPermission, hasFeature);
   const showOpenTasks = canUserViewOpenTasks(profile, hasPermission, hasFeature);
@@ -48,7 +48,9 @@ export function getSidebarAccess(
   const showWonDeals = canUserViewWonDeals(profile, hasPermission, hasFeature);
   const showLostDeals = canUserViewLostDeals(profile, hasPermission, hasFeature);
   const showReopenRequests = canUserViewReopenRequests(profile, hasPermission, hasFeature);
-  const showUnitReleaseRequests = role === 'agent' || role === 'channel_partner';
+  const showUnitReleaseRequests =
+    (role === 'agent' || role === 'channel_partner') &&
+    canAccessFeatureModule('deals', hasFeature, hasPermission);
   const canAccessDealsMenu =
     showDeals ||
     showWonDeals ||
@@ -56,39 +58,41 @@ export function getSidebarAccess(
     showReopenRequests ||
     showUnitReleaseRequests;
 
-  const managerLeadsAccess = !isManager || can('leads', 'module');
-  const managerDealsAccess = !isManager || can('deals', 'module');
-  const managerCallsAccess = !isManager || can('calling', 'module');
-  const managerTasksAccess = !isManager || can('tasks', 'module');
-  const managerInventoryAccess =
-    !isManager ||
-    can('units', 'module') ||
-    hasPermission('access_units_table_view') ||
-    hasPermission('access_units_grid_view');
-  const managerTeamAccess = !isManager || can('users', 'team.module');
-
   const hasTeamManagementFeature = hasFeature('team_management');
   const teamAdminAccess = hasTeamAdminPermission(hasPermission);
   const showTeamSection = role === 'organization' || teamAdminAccess;
   const showScopedTeamLink =
-    (role === 'manager' && managerTeamAccess) ||
-    (role === 'agent' && can('users', 'team.module')) ||
-    (role === 'other' && can('users', 'team.module'));
+    canAccessFeatureModule('team_management', hasFeature, hasPermission) &&
+    (role === 'manager' || role === 'agent' || role === 'other');
   const canAccessTeamManagement =
-    hasTeamManagementFeature &&
-    (showTeamSection || showScopedTeamLink);
+    hasTeamManagementFeature && (showTeamSection || showScopedTeamLink);
 
   const canCreateLeads =
-    role !== 'administrator' && (role === 'organization' || can('leads', 'create'));
-  const canImportLeads = role === 'organization' || can('leads', 'export');
+    role !== 'administrator' &&
+    hasFeature('leads') &&
+    can('leads', 'create');
+  const canImportLeads = hasFeature('leads') && can('leads', 'export');
 
   const canAccessWhatsapp =
-    role === 'organization' || can('integrations', 'whatsapp');
+    role === 'organization' || (hasFeature('integrations') && can('integrations', 'whatsapp'));
   const canAccessGoogleAds =
-    role === 'organization' || can('integrations', 'google_ads');
+    role === 'organization' || (hasFeature('integrations') && can('integrations', 'google_ads'));
 
   const showOrgSection =
     role === 'administrator' && hasFeature('organizations_management');
+
+  const hasInventoryManagementFeature =
+    canAccessFeatureModule('units', hasFeature, hasPermission) ||
+    hasPermission('module_access_inventory') ||
+    hasPermission('access_units_table_view') ||
+    hasPermission('access_units_grid_view') ||
+    hasPermission('view_tooltip_available') ||
+    hasPermission('view_tooltip_hold') ||
+    hasPermission('view_tooltip_strong_hold') ||
+    hasPermission('view_tooltip_sold') ||
+    hasPermission('view_tooltip_registry') ||
+    hasPermission('view_tooltip_resell') ||
+    hasPermission('can_see_overdue_price');
 
   return {
     canAccessLeads,
@@ -105,12 +109,6 @@ export function getSidebarAccess(
     showReopenRequests,
     showUnitReleaseRequests,
     canAccessDealsMenu,
-    managerLeadsAccess,
-    managerDealsAccess,
-    managerCallsAccess,
-    managerTasksAccess,
-    managerInventoryAccess,
-    managerTeamAccess,
     canAccessTeamManagement,
     teamAdminAccess,
     showScopedTeamLink,
@@ -119,24 +117,13 @@ export function getSidebarAccess(
     canAccessWhatsapp,
     canAccessGoogleAds,
     showOrgSection,
-    hasAssignmentRulesFeature: hasFeature('assignment_rules'),
-    hasIntegrationsFeature: hasFeature('integrations'),
-    // Bypass feature flag when the user has any units permission explicitly granted.
-    // Mirrors AuthorizedRoute FEATURE_PERMISSION_BYPASS['units'] so that granting
-    // access_units_grid_view / access_units_table_view / module_access_inventory is enough
-    // to show the Inventory Management section even if the org feature flag is somehow missing.
-    hasInventoryManagementFeature:
-      hasFeature('units') ||
-      hasPermission('module_access_inventory') ||
-      hasPermission('access_units_table_view') ||
-      hasPermission('access_units_grid_view') ||
-      hasPermission('view_tooltip_available') ||
-      hasPermission('view_tooltip_hold') ||
-      hasPermission('view_tooltip_strong_hold') ||
-      hasPermission('view_tooltip_sold') ||
-      hasPermission('view_tooltip_registry') ||
-      hasPermission('view_tooltip_resell') ||
-      hasPermission('can_see_overdue_price'),
+    hasAssignmentRulesFeature:
+      hasFeature('assignment_rules') &&
+      canAccessFeatureModule('assignment_rules', hasFeature, hasPermission),
+    hasIntegrationsFeature:
+      hasFeature('integrations') &&
+      canAccessFeatureModule('integrations', hasFeature, hasPermission),
+    hasInventoryManagementFeature,
     hasLiveMessagesFeature: hasFeature('live_messages'),
     showInventoryDashboard: canUserViewInventoryDashboard(profile, hasFeature),
     showInventoryProjects: canUserViewInventoryProjects(profile, hasPermission, hasFeature, can),

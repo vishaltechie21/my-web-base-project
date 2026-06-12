@@ -1,4 +1,4 @@
-import { authorize } from './middleware/authorize.js';
+import { authorize, authorizeAny } from './middleware/authorize.js';
 
 /** Pre-built authorize middleware for Phase 2 route wiring. */
 export const authz = {
@@ -64,5 +64,14 @@ export const authz = {
     edit: authorize('units', 'edit'),
     export: authorize('units', 'export'),
     timelineManage: authorize('units', 'timeline.manage'),
+  },
+  crm: {
+    dashboard: authorizeAny([
+      { module: 'leads', action: 'view' },
+      { module: 'deals', action: 'view' },
+      { module: 'tasks', action: 'view' },
+      { module: 'calling', action: 'history.view' },
+      { module: 'units', action: 'view' },
+    ]),
   },
 };

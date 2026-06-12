@@ -25,12 +25,6 @@ export class LegacyPermissionEvaluator {
     if (role === 'manager' || role === 'agent' || role === 'other') {
       const hasPerm = permissions.includes(legacyPermission);
       if (!hasPerm) {
-        if (role === 'manager' && legacyPermission.startsWith('module_access_')) {
-          const hasAnyModule = permissions.some((p) => p.startsWith('module_access_'));
-          if (!hasAnyModule) {
-            return true;
-          }
-        }
         return false;
       }
 

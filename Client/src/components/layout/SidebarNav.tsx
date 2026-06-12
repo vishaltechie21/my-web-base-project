@@ -235,11 +235,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     showReopenRequests,
     showUnitReleaseRequests,
     canAccessDealsMenu,
-    managerLeadsAccess,
-    managerDealsAccess,
-    managerCallsAccess,
-    managerTasksAccess,
-    managerInventoryAccess,
     canAccessTeamManagement,
     teamAdminAccess,
     showScopedTeamLink,
@@ -391,7 +386,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       </div>
 
 
-      {canAccessLeads && managerLeadsAccess && (
+      {canAccessLeads && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('leads')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Leads"
@@ -468,7 +463,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       )}
 
 
-      {canAccessDealsMenu && managerDealsAccess && (
+      {canAccessDealsMenu && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('deals')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Deals Management"
@@ -525,7 +520,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       )}
 
 
-      {canAccessCalling && managerCallsAccess && (
+      {canAccessCalling && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('calls')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Call Management"
@@ -569,7 +564,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       )}
 
 
-      {canAccessTasks && managerTasksAccess && (
+      {canAccessTasks && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('tasks')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Task Management"
@@ -798,7 +793,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
 
       {
-        hasInventoryManagementFeature && ['administrator', 'organization', 'manager', 'agent', 'channel_partner', 'other'].includes(profile?.role || '') && managerInventoryAccess && (
+        hasInventoryManagementFeature && (
           <div className="relative" onMouseEnter={() => handleMouseEnter('inventory')} onMouseLeave={handleMouseLeave}>
             <SectionHeader
               title={['administrator', 'agent'].includes(profile?.role || '') ? 'Units' : 'Inventory Management'}

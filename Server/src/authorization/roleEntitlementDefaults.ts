@@ -170,6 +170,24 @@ function capByOrg(items: string[], orgItems: string[]): string[] {
   return items.filter((item) => orgSet.has(item));
 }
 
+function stripPermissionsForFeatures(permissions: string[], features: string[]): string[] {
+  const featureSet = new Set(features);
+  return permissions.filter((permission) => {
+    const requiredFeature = PERMISSION_TO_FEATURE[permission];
+    return !requiredFeature || featureSet.has(requiredFeature);
+  });
+}
+
+function finalizeMemberEntitlements(
+  features: string[],
+  permissions: string[]
+): { features: string[]; permissions: string[] } {
+  return {
+    features,
+    permissions: stripPermissionsForFeatures(permissions, features),
+  };
+}
+
 export function getRoleDefaultFeatures(role: string): string[] {
   return [...(ROLE_DEFAULT_FEATURES[normalizeRole(role)] ?? [])];
 }
@@ -280,30 +298,21 @@ export function resolveMemberEntitlements(input: MemberEntitlementInput): {
 
   if (!hasUserPermissions && !hasUserFeatures) {
     const features = capByOrg(getRoleDefaultFeatures(role), orgFeatures);
-    return {
-      features,
-      permissions: derivePermissionsForFeatures(features, role),
-    };
+    return finalizeMemberEntitlements(features, derivePermissionsForFeatures(features, role));
   }
 
   if (hasUserFeatures && !hasUserPermissions) {
     const features = capByOrg(userFeatures, orgFeatures);
-    return {
-      features,
-      permissions: derivePermissionsForFeatures(features, role),
-    };
+    return finalizeMemberEntitlements(features, derivePermissionsForFeatures(features, role));
   }
 
   if (hasUserPermissions && !hasUserFeatures) {
-    return {
-      permissions: userPermissions,
-      features: deriveFeaturesFromPermissions(userPermissions, role, orgFeatures),
-    };
+    const features = deriveFeaturesFromPermissions(userPermissions, role, orgFeatures);
+    return finalizeMemberEntitlements(features, userPermissions);
   }
 
   const features = capByOrg(userFeatures ?? [], orgFeatures);
   const derived = derivePermissionsForFeatures(features, role);
   const permissions = Array.from(new Set([...(userPermissions ?? []), ...derived]));
-
-  return { features, permissions };
+  return finalizeMemberEntitlements(features, permissions);
 }

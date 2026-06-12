@@ -89,15 +89,13 @@ export default function ProjectDetail() {
 
   useEffect(() => {
     if (profileLoading || !profile) return
-    const userHasTableView = hasPermission('access_units_table_view')
-    const userHasGridView = hasPermission('access_units_grid_view')
 
-    if (userHasGridView && !userHasTableView) {
+    if (hasGridView && !hasTableView) {
       setInventoryViewMode('grid')
-    } else if (userHasTableView && !userHasGridView) {
+    } else if (hasTableView && !hasGridView) {
       setInventoryViewMode('list')
     }
-  }, [profile, profileLoading])
+  }, [profile, profileLoading, hasTableView, hasGridView])
 
   // Unit distribution modal state (for manual distribution)
   const [showDistributionModal, setShowDistributionModal] = useState(false)

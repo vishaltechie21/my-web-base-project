@@ -389,18 +389,6 @@ export function getEffectivePermissionsSync(user: CrmUserProfile): OrganizationP
   return validatePermissions(resolved.permissions.map(String))
 }
 
-function applyManagerModuleFallback(
-  user: CrmUserProfile,
-  permission: OrganizationPermission,
-  permissions: OrganizationPermission[]
-): boolean {
-  if (user.role !== 'manager' || !permission.startsWith('module_access_')) {
-    return false
-  }
-  const hasAnyModulePerm = permissions.some((p) => p.startsWith('module_access_'))
-  return !hasAnyModulePerm
-}
-
 export async function hasPermission(
   user: CrmUserProfile | null,
   permission: OrganizationPermission
@@ -414,11 +402,7 @@ export async function hasPermission(
   }
 
   const effectivePermissions = await getUserPermissions(user)
-  if (effectivePermissions.includes(permission)) {
-    return true
-  }
-
-  return applyManagerModuleFallback(user, permission, effectivePermissions)
+  return effectivePermissions.includes(permission)
 }
 
 /**
@@ -446,11 +430,7 @@ export function hasPermissionSync(
 
   const permissions = effectivePermissions ?? getEffectivePermissionsSync(user)
 
-  if (permissions.includes(permission)) {
-    return true
-  }
-
-  return applyManagerModuleFallback(user, permission, permissions)
+  return permissions.includes(permission)
 }
 
 export async function getUserPermissions(user: CrmUserProfile | null): Promise<OrganizationPermission[]> {

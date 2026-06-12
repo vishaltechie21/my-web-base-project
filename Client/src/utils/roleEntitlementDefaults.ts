@@ -1,5 +1,15 @@
 import type { CRMFeature, OrganizationPermission } from '../types/user'
-import { PERMISSION_TO_FEATURE_MAP } from './permissions'
+import { PERMISSION_TO_FEATURE_MAP, stripPermissionsForFeatures } from './permissions'
+
+function finalizeMemberEntitlements(
+  features: CRMFeature[],
+  permissions: OrganizationPermission[]
+): { features: CRMFeature[]; permissions: OrganizationPermission[] } {
+  return {
+    features,
+    permissions: stripPermissionsForFeatures(permissions, features),
+  }
+}
 
 export const ROLE_DEFAULT_FEATURES: Record<'hr' | 'manager' | 'agent' | 'other', CRMFeature[]> = {
   hr: ['hrms'],
@@ -149,30 +159,21 @@ export function resolveMemberEntitlements(input: {
 
   if (!hasUserPermissions && !hasUserFeatures) {
     const features = capFeaturesByOrg(ROLE_DEFAULT_FEATURES[role], orgFeatures)
-    return {
-      features,
-      permissions: derivePermissionsForFeatures(features, role),
-    }
+    return finalizeMemberEntitlements(features, derivePermissionsForFeatures(features, role))
   }
 
   if (hasUserFeatures && !hasUserPermissions) {
     const features = capFeaturesByOrg(userFeatures, orgFeatures)
-    return {
-      features,
-      permissions: derivePermissionsForFeatures(features, role),
-    }
+    return finalizeMemberEntitlements(features, derivePermissionsForFeatures(features, role))
   }
 
   if (hasUserPermissions && !hasUserFeatures) {
-    return {
-      permissions: userPermissions,
-      features: deriveFeaturesFromPermissions(userPermissions, role, orgFeatures),
-    }
+    const features = deriveFeaturesFromPermissions(userPermissions, role, orgFeatures)
+    return finalizeMemberEntitlements(features, userPermissions)
   }
 
   const features = capFeaturesByOrg(userFeatures ?? [], orgFeatures)
   const derived = derivePermissionsForFeatures(features, role)
   const permissions = Array.from(new Set([...(userPermissions ?? []), ...derived]))
-
-  return { features, permissions }
+  return finalizeMemberEntitlements(features, permissions)
 }

@@ -6,12 +6,13 @@ import { usePermissions } from './permissions-context'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import { FEATURE_PERMISSION_BYPASS } from '../../utils/routeAccessConfig'
 import { evaluateModuleAction } from '../../utils/moduleActionMap'
+import { passesFeatureRouteGate } from '../../utils/featureAccess'
 import type { CRMFeature, OrganizationPermission } from '../../types/user'
 import Loader from '../Loader'
 
 export interface AuthorizedRouteProps {
   children: ReactNode
-  /** Legacy role allow-list; omit to skip role check. Users with matching permissions bypass this. */
+  /** Legacy role allow-list; required when set, but never sufficient alone for feature/module routes */
   allowedRoles?: string[]
   /** Org feature module gate */
   feature?: CRMFeature
@@ -52,9 +53,7 @@ function resolveFeatureBypass(feature?: CRMFeature): OrganizationPermission[] {
 }
 
 /**
- * Phase 3 route guard: permission + feature first; role is a fallback for legacy parity.
- * Users with explicit permission bypass keys may access routes even when their role is
- * not listed in allowedRoles.
+ * Permission + feature first; role is required when allowedRoles is set but never grants access alone.
  */
 export function AuthorizedRoute({
   children,
@@ -84,6 +83,10 @@ export function AuthorizedRoute({
     return <Loader label="Loading access..." fullScreen />
   }
 
+  if (!profile) {
+    return fallback ?? <Navigate to="/login" replace />
+  }
+
   const hasBypass = hasAnyPermission(bypassKeys, hasPermission)
   const hasRequired =
     requiredPermissions.length > 0 &&
@@ -92,34 +95,32 @@ export function AuthorizedRoute({
     Boolean(module && action) &&
     evaluateModuleAction(module!, action!, hasPermission)
 
-  const permissionGrantsRoute = hasBypass || hasRequired || hasModuleAction
-
   const roleAllowed =
-    !allowedRoles || (profile !== null && allowedRoles.includes(profile.role))
+    !allowedRoles || allowedRoles.includes(profile.role)
 
-  if (allowedRoles && profile && !roleAllowed && !permissionGrantsRoute) {
+  if (allowedRoles && !roleAllowed && !hasBypass) {
     return fallback ?? <Navigate to={dashboardRoute} replace />
   }
 
-  if (module && action && !hasModuleAction && !roleAllowed) {
+  if (feature && !passesFeatureRouteGate(feature, hasFeature, hasPermission, bypassKeys)) {
     return fallback ?? <Navigate to={dashboardRoute} replace />
   }
 
-  if (feature) {
-    const featureOk = hasFeature(feature) || hasBypass
-    if (!featureOk) {
-      return fallback ?? <Navigate to={dashboardRoute} replace />
-    }
+  if (module && action && !hasModuleAction && !hasBypass) {
+    return fallback ?? <Navigate to={dashboardRoute} replace />
   }
 
-  if (requiredPermissions.length > 0 && profile) {
+  if (requiredPermissions.length > 0) {
     const isExempt = permissionExemptRoles?.includes(profile.role) ?? false
-    if (!isExempt && !hasRequired && !roleAllowed) {
+    if (!isExempt && !hasRequired && !hasBypass) {
       return fallback ?? <Navigate to={dashboardRoute} replace />
     }
-  } else if (
+  }
+
+  if (
     !feature &&
-    !allowedRoles &&
+    !module &&
+    requiredPermissions.length === 0 &&
     bypassKeys.length > 0 &&
     !hasBypass
   ) {
@@ -128,4 +129,3 @@ export function AuthorizedRoute({
 
   return <>{children}</>
 }
-
