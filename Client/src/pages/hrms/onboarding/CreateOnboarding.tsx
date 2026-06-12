@@ -4,6 +4,7 @@ import { useProfile } from '../../../hooks/useProfile'
 import { OnboardingManagementService } from '../../../services/onboardingManagementService'
 import { HrManagementService } from '../../../services/hrManagementService'
 import { DepartmentService } from '../../../services/departmentService'
+import { UserService } from '../../../services/userService'
 import { supabase } from '../../../lib/supabase'
 import type { HrUser } from '../../../services/hrManagementService'
 import type { CreateOnboardingData, EmploymentType, OnboardingSource } from '../../../types/hrms'
@@ -100,12 +101,10 @@ export default function CreateOnboarding() {
             updated_at: new Date().toISOString()
           }] : [])
 
-        const managersPromise = supabase
-          .from('users')
-          .select('id, name, email')
-          .eq('organization_id', organizationId)
-          .eq('role', 'manager')
-          .order('name')
+        const managersPromise = UserService.listUsers({
+          role: 'manager',
+          organization_id: organizationId
+        })
 
         const deptsPromise = DepartmentService.listDepartments()
 
@@ -122,8 +121,8 @@ export default function CreateOnboarding() {
         setHrManagers(hrList)
 
         // Process managers
-        if (managersRes.data) {
-          const managerOptions: ManagerOption[] = managersRes.data.map((manager) => ({
+        if (Array.isArray(managersRes)) {
+          const managerOptions: ManagerOption[] = managersRes.map((manager) => ({
             id: String(manager.id),
             name: String(manager.name ?? ''),
             email: String(manager.email ?? '')
@@ -261,7 +260,7 @@ export default function CreateOnboarding() {
       }
 
       // Validate required fields
-      const isReportingManagerRequired = formData.role !== 'manager' && ['administrator', 'organization'].includes(profile?.role || '')
+      const isReportingManagerRequired = formData.role !== 'manager' && ['administrator', 'organization', 'hr'].includes(profile?.role || '')
       if (!formData.name || !formData.email || !formData.department || !formData.hr_manager_id || !formData.date_of_joining || (isReportingManagerRequired && !formData.reporting_manager_id)) {
         throw new Error('Please fill all required fields')
       }
@@ -702,8 +701,8 @@ export default function CreateOnboarding() {
             <select
               value={formData.reporting_manager_id || ''}
               onChange={(e) => setFormData({ ...formData, reporting_manager_id: e.target.value || undefined })}
-              disabled={formData.role === 'manager' || !['administrator', 'organization'].includes(profile?.role || '')}
-              required={formData.role !== 'manager' && ['administrator', 'organization'].includes(profile?.role || '')}
+              disabled={formData.role === 'manager' || !['administrator', 'organization', 'hr'].includes(profile?.role || '')}
+              required={formData.role !== 'manager' && ['administrator', 'organization', 'hr'].includes(profile?.role || '')}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-neutral-100"
             >
               <option value="">{formData.role === 'manager' ? 'N/A' : 'Select Reporting Manager'}</option>
