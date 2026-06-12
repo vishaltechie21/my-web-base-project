@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../api'
+import { API_BASE_URL, getAuthHeaders } from '../api'
 import type { EmployeeOffboarding, OffboardingListItem, OnboardingStatus } from '../types/hrms'
 
 type ApiResponse<T> = {
@@ -19,25 +19,23 @@ export class OffboardingService {
   private static readonly BASE_URL = `${API_BASE_URL}/api/offboarding`
 
   private static buildHeaders(): HeadersInit {
+    const authHeaders = getAuthHeaders()
     const savedSession = localStorage.getItem('user_session')
+    const headers: HeadersInit = {
+      ...authHeaders
+    }
+
     if (savedSession) {
       try {
         const parsed = JSON.parse(savedSession) as { user_id?: string; role?: string }
-        return {
-          'Content-Type': 'application/json',
-          'X-User-Id': parsed.user_id ?? '',
-          'X-User-Role': parsed.role ?? ''
-        }
+        headers['X-User-Id'] = parsed.user_id ?? ''
+        headers['X-User-Role'] = parsed.role ?? ''
       } catch (error) {
         console.error('Failed to parse user session', error)
       }
     }
 
-    return {
-      'Content-Type': 'application/json',
-      'X-User-Id': '',
-      'X-User-Role': ''
-    }
+    return headers
   }
 
   private static async request<T>(path: string, options: RequestInit = {}): Promise<T> {
