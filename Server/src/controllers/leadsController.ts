@@ -7,6 +7,8 @@ import { getManagerAgentIds, type LeadAccessContext } from '../services/leadAcce
 import { AssignmentService } from '../services/assignmentService.js';
 import { supabase } from '../config/database.js';
 import { CustomRequest } from '../middleware/auth.js';
+import { getRequestAuthContext } from '../authorization/requestAuthContext.js';
+import { canAssignLeads, canFilterLeadsByAgent } from '../authorization/leadAuthorization.js';
 
 export class LeadsController {
   static async getLeads(req: CustomRequest, res: Response) {
@@ -328,7 +330,12 @@ export class LeadsController {
 
   static async getManagerAgentIds(req: CustomRequest, res: Response) {
     try {
-      if (req.userRole !== 'manager' && req.userRole !== 'organization') {
+      const ctx = await getRequestAuthContext(req);
+      if (!ctx) {
+        return res.status(401).json({ success: false, error: 'Unauthorized' });
+      }
+      const allowed = await canFilterLeadsByAgent(ctx);
+      if (!allowed) {
         return res.status(403).json({ success: false, error: 'Forbidden' });
       }
       const agentIds = await getManagerAgentIds(req.userId || '');
@@ -362,6 +369,15 @@ export class LeadsController {
 
   static async bulkAssign(req: CustomRequest, res: Response) {
     try {
+      const ctx = await getRequestAuthContext(req);
+      if (!ctx) {
+        return res.status(401).json({ success: false, error: 'Unauthorized' });
+      }
+      const allowed = await canAssignLeads(ctx);
+      if (!allowed) {
+        return res.status(403).json({ success: false, error: 'Forbidden' });
+      }
+
       const { leadIds, assigneeId } = req.body as { leadIds?: string[]; assigneeId?: string };
       if (!Array.isArray(leadIds) || !assigneeId) {
         return res.status(400).json({ success: false, error: 'leadIds and assigneeId are required' });

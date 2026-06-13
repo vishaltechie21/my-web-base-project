@@ -9,12 +9,12 @@ router.use(extractUserFromHeaders);
 
 router.get('/', authz.hrms.attendanceManage, AttendanceController.getAttendanceRecords);
 router.get('/bulk', authz.hrms.attendanceManage, AttendanceController.getBulkAttendanceRecords);
-router.post('/check-in', AttendanceController.markAttendance);
-router.post('/check-out', AttendanceController.markCheckOut);
-router.get('/summary', AttendanceController.getAttendanceSummary);
-router.get('/summary/range', AttendanceController.getAttendanceSummaryRange);
+router.post('/check-in', authz.hrmsEmployee.access, AttendanceController.markAttendance);
+router.post('/check-out', authz.hrmsEmployee.access, AttendanceController.markCheckOut);
+router.get('/summary', authz.hrmsEmployee.access, AttendanceController.getAttendanceSummary);
+router.get('/summary/range', authz.hrmsEmployee.access, AttendanceController.getAttendanceSummaryRange);
 router.patch('/:id/status', authz.hrms.attendanceManage, AttendanceController.updateAttendanceStatus);
 router.patch('/:id', authz.hrms.attendanceManage, AttendanceController.updateAttendance);
-router.get('/:employeeId', AttendanceController.getProcessedAttendance);
+router.get('/:employeeId', authz.hrmsEmployee.access, AttendanceController.getProcessedAttendance);
 
 export default router;

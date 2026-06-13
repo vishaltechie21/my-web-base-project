@@ -14,7 +14,7 @@ router.post('/finalize', authz.hrms.offboardingManage, OffboardingController.fin
 router.post('/reject', authz.hrms.offboardingManage, OffboardingController.reject);
 
 router.get('/list', authz.hrms.offboardingManage, OffboardingController.list);
-router.get('/my', OffboardingController.getMyOffboarding);
+router.get('/my', authz.hrmsEmployee.access, OffboardingController.getMyOffboarding);
 router.get('/:id', authz.hrms.offboardingManage, OffboardingController.getById);
 
 router.get('/checklists/:organizationId', authz.hrms.offboardingManage, OffboardingController.getChecklists);

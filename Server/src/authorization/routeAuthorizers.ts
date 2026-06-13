@@ -121,4 +121,78 @@ export const authz = {
       { module: 'units', action: 'view' },
     ]),
   },
+  timeline: {
+    read: authorizeAny([
+      { module: 'leads', action: 'view' },
+      { module: 'deals', action: 'view' },
+    ]),
+    write: authorizeAny([
+      { module: 'leads', action: 'update' },
+      { module: 'deals', action: 'update' },
+    ]),
+  },
+  projectAgents: {
+    view: authorize('units', 'view'),
+    manage: authorizeAny([
+      { module: 'units', action: 'edit' },
+      { module: 'users', action: 'transfer' },
+    ]),
+  },
+  managerTeam: {
+    leadsView: authorize('leads', 'view'),
+    leadsAssign: authorize('leads', 'update'),
+    teamView: authorize('users', 'view'),
+  },
+  dealInventory: {
+    read: authorizeAny([
+      { module: 'deals', action: 'view' },
+      { module: 'units', action: 'view' },
+    ]),
+  },
+  crmSales: {
+    view: authorize('deals', 'view'),
+    manage: authorize('deals', 'update'),
+  },
+  hrmsEmployee: {
+    /** Self-service + employee visibility (check-in, leave request, own profile widgets). */
+    access: authorizeAny([
+      { module: 'hrms', action: 'employees.view' },
+      { module: 'hrms', action: 'attendance.manage' },
+      { module: 'hrms', action: 'module' },
+    ]),
+  },
+  sessions: {
+    manage: authorizeAny([
+      { module: 'users', action: 'view' },
+      { module: 'users', action: 'delete' },
+    ]),
+  },
+  integrations: {
+    googleAdsView: authorize('integrations', 'google_ads.view'),
+    googleAdsManage: authorize('integrations', 'google_ads.manage'),
+    metaView: authorize('integrations', 'meta.view'),
+    metaManage: authorize('integrations', 'meta.manage'),
+    facebookView: authorize('integrations', 'facebook.view'),
+    facebookManage: authorize('integrations', 'facebook.manage'),
+  },
+  notices: {
+    view: authorizeAny([
+      { module: 'hrms', action: 'employees.view' },
+      { module: 'hrms', action: 'module' },
+    ]),
+    manage: authorize('hrms', 'performance.manage'),
+  },
+  feedback: {
+    access: authorizeAny([
+      { module: 'users', action: 'view' },
+      { module: 'hrms', action: 'employees.view' },
+    ]),
+  },
+  notifications: {
+    self: authorize('users', 'view'),
+    send: authorizeAny([
+      { module: 'users', action: 'update' },
+      { module: 'hrms', action: 'employees.edit' },
+    ]),
+  },
 };

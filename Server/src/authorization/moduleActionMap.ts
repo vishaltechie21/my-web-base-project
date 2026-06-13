@@ -108,6 +108,16 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
   'units.grid.view': 'access_units_grid_view',
   'units.overdue_price.view': 'can_see_overdue_price',
   'units.add_projects': 'can_add_projects',
+
+  // Integrations
+  'integrations.google_ads.view': 'access_google_ads',
+  'integrations.google_ads.manage': 'access_google_ads',
+  'integrations.whatsapp.view': 'access_whatsapp',
+  'integrations.whatsapp.manage': 'access_whatsapp',
+  'integrations.meta.view': 'access_leads',
+  'integrations.meta.manage': 'access_leads',
+  'integrations.facebook.view': 'access_leads',
+  'integrations.facebook.manage': 'access_leads',
 };
 
 export function getModuleActionKey(module: string, action: string): string {
