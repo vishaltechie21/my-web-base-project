@@ -1,5 +1,6 @@
 import { supabase } from '../config/database.js';
-import { assertCanViewLead, getManagerAgentIds, type LeadAccessContext } from './leadAccess.js';
+import { assertCanViewLead, type LeadAccessContext } from './leadAccess.js';
+import { LeadAccessService } from './LeadAccessService.js';
 
 export interface CreateLeadParams {
   name: string;
@@ -39,20 +40,21 @@ export class LeadsService {
   static async getLeads(organizationId: string, userRole: string, userId: string, queryParams: LeadQueryParams) {
     let query = supabase.from('leads').select('*, users!leads_assigned_to_fkey(name, email)');
 
-    // Role-based filtering
-    if (userRole === 'organization' || userRole === 'other') {
-      query = query.eq('organization_id', organizationId);
-    } else if (userRole === 'manager') {
-      const { data: agents } = await supabase.from('users').select('id').eq('parent_id', userId);
-      const agentIds = agents?.map(a => a.id) || [];
-      if (agentIds.length > 0) {
-        query = query.in('assigned_to', agentIds);
-      } else {
-        query = query.eq('assigned_to', userId); // Fallback
-      }
-    } else if (userRole === 'agent' || userRole === 'channel_partner') {
-      query = query.eq('assigned_to', userId);
+    const ctx: LeadAccessContext = {
+      userId,
+      userRole,
+      organizationId: userRole === 'organization' ? userId : organizationId,
+    };
+
+    let managerAssigneeIds: string[] | undefined;
+    if (userRole === 'manager') {
+      managerAssigneeIds = await LeadAccessService.getManagerVisibleAssigneeIds(
+        userId,
+        ctx.organizationId
+      );
     }
+
+    query = LeadAccessService.applyLeadListVisibility(query, ctx, { managerAssigneeIds });
 
     if (queryParams.is_deal) {
       query = query.eq('is_deal', queryParams.is_deal === 'true');
@@ -82,11 +84,11 @@ export class LeadsService {
     if (!lead) throw new Error('Lead not found');
 
     const ctx: LeadAccessContext = { userId, userRole, organizationId };
-    let managerAgentIds: string[] | undefined;
+    let managerAssigneeIds: string[] | undefined;
     if (userRole === 'manager') {
-      managerAgentIds = await getManagerAgentIds(userId);
+      managerAssigneeIds = await LeadAccessService.getManagerVisibleAssigneeIds(userId, organizationId);
     }
-    assertCanViewLead(lead as { organization_id?: string | null; assigned_to?: string | null }, ctx, managerAgentIds);
+    assertCanViewLead(lead as { organization_id?: string | null; assigned_to?: string | null }, ctx, managerAssigneeIds);
 
     return this.applySiteVisitDefaults(lead as Record<string, unknown>);
   }

@@ -37,12 +37,26 @@ const PHASE2_ROUTE_SPECS: Array<{ module: string; routeFile: string }> = [
   { module: 'hrms-performance', routeFile: 'performance.ts' },
   { module: 'hrms-onboarding', routeFile: 'onboarding.ts' },
   { module: 'hrms-offboarding', routeFile: 'offboarding.ts' },
+  { module: 'hrms-dashboard', routeFile: 'hrmsDashboard.ts' },
+  { module: 'hrms-documents', routeFile: 'hrmsDocument.ts' },
+  { module: 'hrms-tasks', routeFile: 'hrmsTask.ts' },
   { module: 'units', routeFile: 'projects.ts' },
+  { module: 'unit-timeline', routeFile: 'unitTimeline.ts' },
+  { module: 'unit-release', routeFile: 'unitReleaseRequest.ts' },
+  { module: 'org-lead-status', routeFile: 'organizationLeadStatus.ts' },
+  { module: 'quotations', routeFile: 'quotations.ts' },
+  { module: 'filter-options', routeFile: 'filterOptions.ts' },
+  { module: 'crm-dashboard', routeFile: 'crmDashboard.ts' },
+  { module: 'biometric', routeFile: 'biometric.ts' },
+  { module: 'departments', routeFile: 'departments.ts' },
   { module: 'integrations-meta', routeFile: 'metaForms.ts' },
   { module: 'integrations-facebook', routeFile: 'facebookLeadAds.ts' },
   { module: 'integrations-google', routeFile: 'googleAdsManagement.ts' },
   { module: 'assignment-rules', routeFile: 'assignmentRule.ts' },
   { module: 'calling', routeFile: 'callLogs.ts' },
+  { module: 'upload', routeFile: 'upload.ts' },
+  { module: 'payments', routeFile: 'payments.ts' },
+  { module: 'admin-analytics', routeFile: 'adminAnalytics.ts' },
 ];
 
 function inspectRouteFile(routeFile: string): Phase2ModuleCheck {
@@ -64,7 +78,8 @@ function inspectRouteFile(routeFile: string): Phase2ModuleCheck {
 
   const spec = PHASE2_ROUTE_SPECS.find((entry) => entry.routeFile === routeFile);
   const isIntegration = spec?.module.startsWith('integrations-') ?? false;
-  const wired = isIntegration
+  const isPayments = spec?.module === 'payments';
+  const wired = isIntegration || isPayments
     ? hasAuthMiddleware
     : source.includes('authz.') || source.includes("authorize('");
 

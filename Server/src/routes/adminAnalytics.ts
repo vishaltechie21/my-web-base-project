@@ -1,7 +1,12 @@
 import express from 'express';
 import { AdminAnalyticsController } from '../controllers/adminAnalyticsController.js';
+import { extractUserFromHeaders } from '../middleware/auth.js';
+import { authz } from '../authorization/routeAuthorizers.js';
 
 const router = express.Router();
+
+router.use(extractUserFromHeaders);
+router.use(authz.adminAnalytics.view);
 
 /**
  * @route   GET /api/admin/analytics/overview

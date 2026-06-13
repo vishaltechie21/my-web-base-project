@@ -10,6 +10,7 @@ export type {
 
 export { AuthorizationService } from './AuthorizationService.js';
 export { canAssignLeads, canFilterLeadsByAgent, toLeadAccessContext } from './leadAuthorization.js';
+export { assertModuleAction, isModuleActionAllowed } from './serviceAuthorization.js';
 export { LegacyCompatLayer } from './LegacyCompatLayer.js';
 export {
   loadAuthContext,
