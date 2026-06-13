@@ -15,25 +15,25 @@ router.get('/next-grid-position', authz.units.view, ProjectsController.findNextA
 router.get('/:id/quotation-hold-map', authz.units.view, ProjectsController.getQuotationHoldMap);
 router.get('/:id', authz.units.view, ProjectsController.getProject);
 
-router.post('/', authorizeRole(['administrator', 'organization']), authz.units.edit, ProjectsController.createProject);
-router.put('/:id', authorizeRole(['administrator', 'organization']), authz.units.edit, ProjectsController.updateProject);
-router.patch('/:id', authorizeRole(['administrator', 'organization']), authz.units.edit, ProjectsController.updateProject);
-router.delete('/:id', authorizeRole(['administrator', 'organization']), authz.units.edit, ProjectsController.deleteProject);
+router.post('/', authorizeRole(['administrator', 'organization', 'manager', 'agent']), authz.units.addProjects, ProjectsController.createProject);
+router.put('/:id', authorizeRole(['administrator', 'organization', 'manager', 'agent']), authz.units.addProjects, ProjectsController.updateProject);
+router.patch('/:id', authorizeRole(['administrator', 'organization', 'manager', 'agent']), authz.units.addProjects, ProjectsController.updateProject);
+router.delete('/:id', authorizeRole(['administrator', 'organization', 'manager', 'agent']), authz.units.addProjects, ProjectsController.deleteProject);
 
 router.get('/:id/blocks', authz.units.view, ProjectsController.getBlocks);
-router.post('/:id/blocks', authorizeRole(['administrator', 'organization']), authz.units.edit, ProjectsController.createBlock);
-router.put('/blocks/:blockId', authorizeRole(['administrator', 'organization']), authz.units.edit, ProjectsController.updateBlock);
-router.delete('/blocks/:blockId', authorizeRole(['administrator', 'organization']), authz.units.edit, ProjectsController.deleteBlock);
+router.post('/:id/blocks', authorizeRole(['administrator', 'organization', 'manager', 'agent']), authz.units.addProjects, ProjectsController.createBlock);
+router.put('/blocks/:blockId', authorizeRole(['administrator', 'organization', 'manager', 'agent']), authz.units.addProjects, ProjectsController.updateBlock);
+router.delete('/blocks/:blockId', authorizeRole(['administrator', 'organization', 'manager', 'agent']), authz.units.addProjects, ProjectsController.deleteBlock);
 
-router.post('/:id/plots', authorizeRole(['administrator', 'organization']), authz.units.edit, ProjectsController.createPlot);
+router.post('/:id/plots', authorizeRole(['administrator', 'organization', 'manager', 'agent']), authz.units.addProjects, ProjectsController.createPlot);
 router.put('/plots/:plotId', authorizeRole(['administrator', 'organization', 'manager', 'agent']), authz.units.edit, ProjectsController.updatePlot);
-router.delete('/plots/:plotId', authorizeRole(['administrator', 'organization']), authz.units.edit, ProjectsController.deletePlot);
-router.delete('/:projectId/plots-all', authorizeRole(['administrator', 'organization']), authz.units.edit, ProjectsController.deletePlotsByProjectId);
-router.post('/reassign-plot', authorizeRole(['administrator', 'organization']), authz.units.edit, ProjectsController.reassignPlotToBlock);
-router.post('/bulk-reassign-plots', authorizeRole(['administrator', 'organization']), authz.units.edit, ProjectsController.bulkReassignPlotsToBlocks);
-router.post('/auto-assign-units', authorizeRole(['administrator', 'organization']), authz.units.edit, ProjectsController.autoAssignUnitsToBlock);
+router.delete('/plots/:plotId', authorizeRole(['administrator', 'organization', 'manager', 'agent']), authz.units.addProjects, ProjectsController.deletePlot);
+router.delete('/:projectId/plots-all', authorizeRole(['administrator', 'organization', 'manager', 'agent']), authz.units.addProjects, ProjectsController.deletePlotsByProjectId);
+router.post('/reassign-plot', authorizeRole(['administrator', 'organization', 'manager', 'agent']), authz.units.addProjects, ProjectsController.reassignPlotToBlock);
+router.post('/bulk-reassign-plots', authorizeRole(['administrator', 'organization', 'manager', 'agent']), authz.units.addProjects, ProjectsController.bulkReassignPlotsToBlocks);
+router.post('/auto-assign-units', authorizeRole(['administrator', 'organization', 'manager', 'agent']), authz.units.addProjects, ProjectsController.autoAssignUnitsToBlock);
 
-router.post('/reorder-grids', authorizeRole(['administrator', 'organization']), authz.units.edit, ProjectsController.reorderGrids);
+router.post('/reorder-grids', authorizeRole(['administrator', 'organization', 'manager', 'agent']), authz.units.addProjects, ProjectsController.reorderGrids);
 router.post('/release-unit', authz.units.edit, ProjectsController.releaseUnitFromHold);
 router.post('/cleanup-holds', authorizeRole(['administrator', 'organization', 'manager']), authz.units.edit, ProjectsController.cleanupExpiredHolds);
 

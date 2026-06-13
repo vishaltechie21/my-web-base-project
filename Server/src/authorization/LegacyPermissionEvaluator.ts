@@ -44,7 +44,20 @@ export class LegacyPermissionEvaluator {
   static hasLegacyPermissionSyncAdmin(ctx: AuthContext, legacyPermission: string): boolean {
     const role = ctx.legacyRole;
 
-    if (role === 'administrator' || role === 'organization') {
+    if (role === 'organization') {
+      if (legacyPermission === 'view_only_added_units') {
+        return false;
+      }
+      if (ctx.features && ctx.features.length > 0) {
+        const feature = legacyPermissionToFeature(legacyPermission);
+        if (feature && feature !== 'units') {
+          return ctx.features.includes(feature);
+        }
+      }
+      return true;
+    }
+
+    if (role === 'administrator') {
       if (ctx.features && ctx.features.length > 0) {
         const feature = legacyPermissionToFeature(legacyPermission);
         if (feature) {
@@ -113,6 +126,7 @@ function legacyPermissionToFeature(legacyPermission: string): string | null {
     delete_agents: 'team_management',
     recruitment: 'hrms',
     view_previous_month_attendance: 'hrms',
+    can_add_projects: 'units',
   };
 
   return map[legacyPermission] ?? null;

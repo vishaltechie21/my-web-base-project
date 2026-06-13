@@ -97,6 +97,7 @@ interface PageCheckbox {
   icon: string
   checked: (permissions: OrganizationPermission[]) => boolean
   toggle: (permissions: OrganizationPermission[], checked: boolean) => OrganizationPermission[]
+  disabled?: (permissions: OrganizationPermission[]) => boolean
 }
 
 const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
@@ -288,7 +289,17 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
       checked: (perms) => perms.includes('access_units_grid_view'),
       toggle: (perms, checked) => checked
         ? Array.from(new Set([...perms, 'access_units_grid_view' as OrganizationPermission]))
-        : perms.filter((p) => p !== 'access_units_grid_view')
+        : perms.filter((p) => p !== 'access_units_grid_view' && p !== 'can_add_projects')
+    },
+    {
+      id: 'can_add_projects',
+      label: 'Add Project Button access',
+      icon: 'fas fa-plus',
+      checked: (perms) => perms.includes('can_add_projects') && perms.includes('access_units_grid_view'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'can_add_projects' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'can_add_projects'),
+      disabled: (perms) => !perms.includes('access_units_grid_view')
     }
   ],
   hrms: [
@@ -1253,20 +1264,29 @@ export default function CreateUser() {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                           {pages.map((page) => {
                             const isPageChecked = page.checked(selectedPermissions)
+                            const isPageDisabled = page.disabled ? page.disabled(selectedPermissions) : false
                             return (
                               <label
                                 key={page.id}
-                                onClick={(e) => e.stopPropagation()} // Prevent triggering parent toggle
+                                onClick={(e) => {
+                                  if (isPageDisabled) {
+                                    e.preventDefault()
+                                    e.stopPropagation()
+                                    return
+                                  }
+                                  e.stopPropagation()
+                                }} // Prevent triggering parent toggle
                                 className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all ${isPageChecked
                                     ? 'bg-white border-primary/30 shadow-sm'
                                     : 'bg-white/50 border-gray-200 hover:bg-white hover:border-gray-300'
-                                  }`}
+                                  } ${isPageDisabled ? 'opacity-50 cursor-not-allowed' : ''}`}
                               >
                                 <input
                                   type="checkbox"
                                   checked={isPageChecked}
+                                  disabled={isPageDisabled}
                                   onChange={(e) => handlePageCheckboxToggle(feature, page.id, e.target.checked)}
-                                  className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
+                                  className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer disabled:cursor-not-allowed"
                                 />
                                 <div>
                                   <div className="font-semibold text-neutral-700">{page.label}</div>

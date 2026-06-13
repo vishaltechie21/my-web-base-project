@@ -82,6 +82,7 @@ export function getSidebarAccess(
     role === 'administrator' && hasFeature('organizations_management');
 
   const hasInventoryManagementFeature =
+    role === 'organization' ||
     canAccessFeatureModule('units', hasFeature, hasPermission) ||
     hasPermission('module_access_inventory') ||
     hasPermission('access_units_table_view') ||
@@ -128,6 +129,6 @@ export function getSidebarAccess(
     showInventoryDashboard: canUserViewInventoryDashboard(profile, hasFeature),
     showInventoryProjects: canUserViewInventoryProjects(profile, hasPermission, hasFeature, can),
     showOverdueUnits: canUserViewOverdueUnits(profile, hasPermission, hasFeature, can),
-    showOverduePriceUnits: canUserViewOverduePriceUnits(hasPermission),
+    showOverduePriceUnits: canUserViewOverduePriceUnits(profile, hasPermission),
   };
 }

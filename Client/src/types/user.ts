@@ -125,7 +125,8 @@ export type OrganizationPermission =
   | 'access_whatsapp'
   | 'access_google_ads'
   | 'can_see_overdue_price'
-  | 'view_only_added_units';
+  | 'view_only_added_units'
+  | 'can_add_projects';
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  

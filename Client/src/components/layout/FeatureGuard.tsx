@@ -32,10 +32,14 @@ export function FeatureGuard({ feature, children, fallback, redirectTo, permissi
     : false
 
   if (!hasFeature(feature) && !hasDirectPermission) {
-    if (fallback) {
-      return <>{fallback}</>
+    if (feature === 'units' && profile?.role === 'organization') {
+      // Bypass units feature check for org role
+    } else {
+      if (fallback) {
+        return <>{fallback}</>
+      }
+      return <Navigate to={resolvedRedirect} replace />
     }
-    return <Navigate to={resolvedRedirect} replace />
   }
 
   return <>{children}</>
