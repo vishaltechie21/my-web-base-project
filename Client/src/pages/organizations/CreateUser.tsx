@@ -29,6 +29,7 @@ import {
   MAX_PASSWORD_LENGTH,
 } from '../../utils/inputSanitizers'
 import { normalizePhone } from '../../utils/phoneUtils'
+import PasswordInput from '../../components/PasswordInput'
 import { ProjectService } from '../../services/projectService'
 import { ProjectAgentService } from '../../services/projectAgentService'
 import type { Project } from '../../types/project'
@@ -405,9 +406,9 @@ export default function CreateUser() {
     return null
   }
 
-  const getPasswordValidationError = (value: string): string | null => {
+  const getPasswordValidationError = (value: string, required = false): string | null => {
     if (!value.trim()) {
-      return null
+      return required ? 'Password is required' : null
     }
     return validatePasswordLength(value)
   }
@@ -692,7 +693,7 @@ export default function CreateUser() {
       ? 'Please enter the email address'
       : getEmailValidationError(email)
     const nextPhoneError = validatePhoneInput(phone)
-    const nextPasswordError = getPasswordValidationError(password)
+    const nextPasswordError = getPasswordValidationError(password, !isEditMode)
     const nextDesignationError = designation.trim()
       ? validateInputLength(designation, 'text')
       : null
@@ -705,7 +706,10 @@ export default function CreateUser() {
 
     const firstError = nextNameError || nextEmailError || nextPhoneError || nextPasswordError || nextDesignationError
     if (firstError) {
-      const isRequired = firstError === 'Please enter the full name' || firstError === 'Please enter the email address'
+      const isRequired =
+        firstError === 'Please enter the full name' ||
+        firstError === 'Please enter the email address' ||
+        firstError === 'Password is required'
       Swal.fire({
         icon: isRequired ? 'warning' : 'error',
         title: nextNameError
@@ -715,7 +719,7 @@ export default function CreateUser() {
             : nextPhoneError
               ? 'Invalid Phone Number'
               : nextPasswordError
-                ? 'Weak Password'
+                ? (nextPasswordError === 'Password is required' ? 'Password Required' : 'Weak Password')
                 : 'Invalid Designation',
         text: firstError,
       })
@@ -778,14 +782,11 @@ export default function CreateUser() {
       } else {
         const createPayload: CreateUserRequest = {
           ...sharedFields,
-          ...(password.trim() ? { password: password.trim() } : {}),
+          password: password.trim(),
         }
         const response = await UserService.createUser(createPayload)
         success = response.success
-        msg = `User created successfully!`
-        if (response.tempPassword) {
-          msg += ` Temporary Password: ${response.tempPassword}`
-        }
+        msg = 'User created successfully!'
       }
 
       if (success) {
@@ -991,26 +992,29 @@ export default function CreateUser() {
             {/* Password */}
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">
-                Password (Optional)
+                Password
+                {!isEditMode && <span className="text-error"> *</span>}
               </label>
               <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
+                <span className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center pl-3 text-gray-400">
                   <i className="fas fa-key"></i>
                 </span>
-                <input
-                  type="password"
-                  placeholder={isEditMode ? "Leave empty to keep current password" : "Leave empty for auto-generated"}
+                <PasswordInput
+                  placeholder={
+                    isEditMode ? 'Leave empty for same password' : 'Enter password'
+                  }
                   value={password}
+                  required={!isEditMode}
                   minLength={MIN_PASSWORD_LENGTH}
                   maxLength={MAX_PASSWORD_LENGTH}
                   onChange={(e) => {
                     setPassword(e.target.value)
-                    setPasswordError(getPasswordValidationError(e.target.value))
+                    setPasswordError(getPasswordValidationError(e.target.value, !isEditMode))
                   }}
                   onBlur={(e) => {
-                    setPasswordError(getPasswordValidationError(e.target.value))
+                    setPasswordError(getPasswordValidationError(e.target.value, !isEditMode))
                   }}
-                  className={`w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary ${
+                  className={`w-full rounded-lg border py-2 pl-10 focus:border-primary focus:ring-primary focus:outline-none ${
                     passwordError ? 'border-error focus:ring-error' : 'border-gray-300'
                   }`}
                 />
@@ -1020,11 +1024,12 @@ export default function CreateUser() {
                   {passwordError}
                 </p>
               ) : (
-                <p className="text-xs text-neutral-500 mt-1">
+                <p className="mt-1 text-xs text-neutral-500">
                   {isEditMode
-                    ? 'Leave empty to keep current password.'
-                    : 'If empty, a random password will be created.'}{' '}
-                  When set, password must be {MIN_PASSWORD_LENGTH}-{MAX_PASSWORD_LENGTH} characters.
+                    ? 'Leave empty to keep the same password.'
+                    : 'Password is required.'}{' '}
+                  Must be {MIN_PASSWORD_LENGTH}-{MAX_PASSWORD_LENGTH} characters
+                  {isEditMode ? ' when changing.' : '.'}
                 </p>
               )}
             </div>

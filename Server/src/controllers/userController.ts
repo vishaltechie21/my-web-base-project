@@ -1072,7 +1072,20 @@ export class UserController {
         return;
       }
 
-      const plainPassword = password || generateTempPassword();
+      const trimmedPassword = typeof password === 'string' ? password.trim() : '';
+      if (!trimmedPassword) {
+        res.status(400).json({ success: false, error: 'Password is required' });
+        return;
+      }
+      if (trimmedPassword.length < 8 || trimmedPassword.length > 16) {
+        res.status(400).json({
+          success: false,
+          error: 'Password must be between 8 and 16 characters',
+        });
+        return;
+      }
+
+      const plainPassword = trimmedPassword;
       const passwordHash = hashPassword(plainPassword);
 
       const r_manager_id = reporting_manager_id || null;
@@ -1130,7 +1143,6 @@ export class UserController {
       res.status(201).json({
         success: true,
         data: updatedUser,
-        tempPassword: !password ? plainPassword : undefined
       });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
