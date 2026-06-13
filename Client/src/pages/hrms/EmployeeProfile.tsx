@@ -9,8 +9,7 @@ import { DocumentService } from '../../services/documentService'
 import { supabase } from '../../lib/supabase'
 import { ShiftService } from '../../services/shiftService'
 import { WorkingDayPlanService } from '../../services/workingDayPlanService'
-import { FEATURE_DESCRIPTIONS } from '../../utils/features'
-import { clearOrganizationFeaturesCache } from '../../utils/features'
+import { FEATURE_DESCRIPTIONS, clearOrganizationFeaturesCache, HRMS_FEATURES } from '../../utils/features'
 import Swal from 'sweetalert2'
 import type { EmployeeProfile, AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument, EmploymentStatus, EmployeeFormData, WorkingShift, WorkingDayPlan } from '../../types/hrms'
 import type { CrmUserProfile, CRMFeature } from '../../types/user'
@@ -579,7 +578,6 @@ async function handleUpdateFeatures(employeeId: string, features: CRMFeature[]):
   }
 }
 
-// Feature Management Modal Component
 function EmployeeFeatureManagementModal({
   employee,
   onClose,
@@ -589,21 +587,25 @@ function EmployeeFeatureManagementModal({
   onClose: () => void
   onUpdate: (features: CRMFeature[]) => Promise<void>
 }) {
-  const [selectedFeatures, setSelectedFeatures] = useState<CRMFeature[]>(
-    (employee.features as CRMFeature[]) || ['hrms']
-  )
+  const getInitialFeatures = (): CRMFeature[] => {
+    const raw = (employee.features as CRMFeature[]) || []
+    let resolved = [...raw]
+    if (raw.includes('hrms')) {
+      resolved = Array.from(new Set([...resolved.filter(f => f !== 'hrms'), ...HRMS_FEATURES]))
+    }
+    // For other role, ensure all hrms sub-features are included
+    if (employee.role === 'other') {
+      resolved = Array.from(new Set([...resolved, ...HRMS_FEATURES]))
+    }
+    return resolved
+  }
+
+  const [selectedFeatures, setSelectedFeatures] = useState<CRMFeature[]>(getInitialFeatures)
   const [saving, setSaving] = useState(false)
 
-  // Ensure HRMS is always selected for "other" role
-  useEffect(() => {
-    if (employee.role === 'other' && !selectedFeatures.includes('hrms')) {
-      setSelectedFeatures(prev => ['hrms', ...prev])
-    }
-  }, [employee.role, selectedFeatures])
-
   const handleFeatureToggle = (feature: CRMFeature) => {
-    // HRMS is always required for "other" role
-    if (employee.role === 'other' && feature === 'hrms') {
+    // HRMS sub-features are always required for "other" role
+    if (employee.role === 'other' && feature.startsWith('hrms_')) {
       return
     }
 
@@ -629,9 +631,9 @@ function EmployeeFeatureManagementModal({
   // Only show HRMS and CRM-related features for "other" role
   const availableFeatures = employee.role === 'other'
     ? (Object.keys(FEATURE_DESCRIPTIONS) as CRMFeature[]).filter(f =>
-      f === 'hrms' || f === 'leads' || f === 'deals' || f === 'tasks' || f === 'calling'
+      f.startsWith('hrms_') || f === 'leads' || f === 'deals' || f === 'tasks' || f === 'calling'
     )
-    : (Object.keys(FEATURE_DESCRIPTIONS) as CRMFeature[])
+    : (Object.keys(FEATURE_DESCRIPTIONS) as CRMFeature[]).filter(f => f !== 'hrms')
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -670,13 +672,13 @@ function EmployeeFeatureManagementModal({
           <div className="mb-4">
             <p className="text-sm text-neutral-600">
               {employee.role === 'other'
-                ? 'Grant access to features for this employee. HRMS is always included by default.'
+                ? 'Grant access to features for this employee. HRMS features are always included by default.'
                 : 'Select features to grant access to this employee.'}
             </p>
           </div>
           <div className="space-y-4">
             {availableFeatures.map((feature) => {
-              const isRequired = employee.role === 'other' && feature === 'hrms'
+              const isRequired = employee.role === 'other' && feature.startsWith('hrms_')
               return (
                 <div key={feature} className={`flex items-start space-x-3 p-4 border rounded-lg ${isRequired ? 'bg-neutral-50 border-primary' : 'border-neutral-200'}`}>
                   <input
@@ -688,7 +690,7 @@ function EmployeeFeatureManagementModal({
                     className="mt-1 h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded"
                   />
                   <div className="flex-1">
-                    <label htmlFor={feature} className={`text-sm font-medium cursor-pointer ${isRequired ? 'text-neutral-700' : 'text-neutral-900'}`}>
+                    <label htmlFor={feature} className={`text-sm font-medium cursor-pointer ${isRequired ? 'text-neutral-700 font-semibold' : 'text-neutral-900'}`}>
                       {feature.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
                       {isRequired && <span className="ml-2 text-xs text-neutral-500">(Required)</span>}
                     </label>

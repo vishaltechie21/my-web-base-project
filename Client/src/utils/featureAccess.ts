@@ -14,6 +14,17 @@ const FEATURE_MODULE_MAP: Partial<Record<CRMFeature, string>> = {
   units: 'units',
   team_management: 'users',
   hrms: 'hrms',
+  hrms_employees: 'hrms.employees',
+  hrms_attendance: 'hrms.attendance',
+  hrms_leaves: 'hrms.leaves',
+  hrms_performance: 'hrms.performance',
+  hrms_appraisal: 'hrms.performance',
+  hrms_documents: 'hrms.documents',
+  hrms_tasks: 'hrms.tasks',
+  hrms_recruitment: 'hrms.recruitment',
+  hrms_onboarding: 'hrms.onboarding',
+  hrms_departments: 'hrms.departments',
+  hrms_payroll: 'hrms.payroll'
 };
 
 function hasFeatureSpecificAccess(

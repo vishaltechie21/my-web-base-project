@@ -2,6 +2,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import { useState, useEffect, useRef, type MouseEvent, useMemo } from "react";
 import { useProfile } from "../../hooks/useProfile";
 import { hasPermissionSync } from "../../utils/permissions";
+import { hasFeatureSync } from "../../utils/features";
 import { usePermissions } from "./permissions-context";
 import { useNavigationGuard } from "../../hooks/useNavigationGuard";
 
@@ -224,7 +225,7 @@ export default function HRMSSidebarNav({
       isAdministrator ||
       isOrganization ||
       hasPermissionSync(profile, "manage_payroll_management", contextPermissions)
-    );
+    ) && hasFeatureSync(profile, "hrms_payroll");
   const canManageDepartments =
     !isAgent && (
       isAdministrator ||
@@ -232,28 +233,31 @@ export default function HRMSSidebarNav({
       hasPermissionSync(profile, "manage_departments", contextPermissions)
     );
   const canManageRecruitment =
-    isAdministrator ||
-    isOrganization ||
-    hasPermissionSync(profile, "recruitment", contextPermissions);
+    (isAdministrator ||
+      isOrganization ||
+      hasPermissionSync(profile, "recruitment", contextPermissions)) &&
+    hasFeatureSync(profile, "hrms_recruitment");
 
   // Show sections based on permissions - strict permission control
-  const showEmployees = (isAdministrator || isOrganization || isHr) && canViewEmployees;
-  const showAttendance = canManageAttendance || isOrganization || isHr || isManager || isAgent || isOther;
-  const showLeaves = canApproveLeaves || isOrganization || isHr || isManager || isAgent || isOther;
+  const showEmployees = (isAdministrator || isOrganization || isHr) && canViewEmployees && hasFeatureSync(profile, "hrms_employees");
+  const showAttendance = (canManageAttendance || isOrganization || isHr || isManager || isAgent || isOther) && hasFeatureSync(profile, "hrms_attendance");
+  const showLeaves = (canApproveLeaves || isOrganization || isHr || isManager || isAgent || isOther) && hasFeatureSync(profile, "hrms_leaves");
   
   // Show sections based on permissions - strict permission control
-  const showPerformance = canManagePerformance || isOrganization || isHr || isManager || isAgent || isOther;
-  const showDocuments = canManageDocuments || isOrganization || isHr || isManager || isAgent || isOther;
-  const showTasks = isAdministrator || isOrganization || isHr || isManager || isAgent || isOther;
+  const showPerformance = (canManagePerformance || isOrganization || isHr || isManager || isAgent || isOther) && hasFeatureSync(profile, "hrms_performance");
+  const showAppraisal = (isAdministrator || isOrganization || isHr) && hasFeatureSync(profile, "hrms_appraisal");
+  const showDocuments = (canManageDocuments || isOrganization || isHr || isManager || isAgent || isOther) && hasFeatureSync(profile, "hrms_documents");
+  const showTasks = (isAdministrator || isOrganization || isHr || isManager || isAgent || isOther) && hasFeatureSync(profile, "hrms_tasks");
   const showBoarding =
     (canManageOnboarding || canManageOffboarding) &&
     !isAgent &&
     !isOther &&
-    !isAdministrator;
+    !isAdministrator &&
+    hasFeatureSync(profile, "hrms_onboarding");
   const canAccessOnboarding = (isOrganization || isHr) && canManageOnboarding;
   const canAccessOffboarding =
     (isOrganization || isHr || isManager) && canManageOffboarding;
-  const showDepartments = !isAgent && (canManageDepartments || isHr || isOrganization);
+  const showDepartments = !isAgent && (canManageDepartments || isHr || isOrganization) && hasFeatureSync(profile, "hrms_departments");
   const showManageNotices = isAdministrator || isOrganization || isHr;
   const showTopLevelManageNotices = showManageNotices && !isOrganization;
 
@@ -489,7 +493,7 @@ export default function HRMSSidebarNav({
             iconColorClass="text-purple-500"
             {...guardProps}
           />
-          {(isAdministrator || isOrganization || isHr) && (
+          {showAppraisal && (
             <NavItem
               to="/hrms/appraisal"
               icon={<i className="fas fa-award" aria-hidden></i>}

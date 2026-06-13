@@ -126,7 +126,15 @@ export type OrganizationPermission =
   | 'access_google_ads'
   | 'can_see_overdue_price'
   | 'view_only_added_units'
-  | 'can_add_projects';
+  | 'can_add_projects'
+  | 'edit_profile'
+  | 'status_change'
+  | 'reporting_manager'
+  | 'working_shift'
+  | 'working_days'
+  | 'receive_leave'
+  | 'delete_document_btn'
+  | 'create_department_btn';
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  
@@ -140,6 +148,17 @@ export type CRMFeature =
   | 'hrms'               // Human Resource Management System Module
   | 'organizations_management' // Organizations Management Module (Administrator-only)
   | 'live_messages'      // Live Messages Module
+  | 'hrms_employees'
+  | 'hrms_attendance'
+  | 'hrms_leaves'
+  | 'hrms_performance'
+  | 'hrms_appraisal'
+  | 'hrms_documents'
+  | 'hrms_tasks'
+  | 'hrms_recruitment'
+  | 'hrms_onboarding'
+  | 'hrms_departments'
+  | 'hrms_payroll'
 
 export interface CrmUserProfile {
   full_name: string

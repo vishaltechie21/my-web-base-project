@@ -4,7 +4,19 @@
  */
 
 export const ROLE_DEFAULT_FEATURES: Record<string, string[]> = {
-  hr: ['hrms'],
+  hr: [
+    'hrms_employees',
+    'hrms_attendance',
+    'hrms_leaves',
+    'hrms_performance',
+    'hrms_appraisal',
+    'hrms_documents',
+    'hrms_tasks',
+    'hrms_recruitment',
+    'hrms_onboarding',
+    'hrms_departments',
+    'hrms_payroll',
+  ],
   manager: [
     'leads',
     'deals',
@@ -29,6 +41,12 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
     'manage_documents',
     'manage_onboarding',
     'manage_offboarding',
+    'edit_profile',
+    'status_change',
+    'reporting_manager',
+    'working_shift',
+    'working_days',
+    'receive_leave',
   ],
   manager: [
     'access_leads',
@@ -73,27 +91,35 @@ export const PERMISSION_TO_FEATURE: Record<string, string> = {
   delete_agents: 'team_management',
   add_managers: 'team_management',
   add_agents: 'team_management',
-  create_employees: 'hrms',
-  view_employees: 'hrms',
-  edit_employees: 'hrms',
-  delete_employees: 'hrms',
-  manage_attendance: 'hrms',
-  approve_leaves: 'hrms',
-  manage_performance: 'hrms',
-  manage_documents: 'hrms',
-  manage_onboarding: 'hrms',
-  manage_offboarding: 'hrms',
-  configure_payroll: 'hrms',
-  manage_payroll_management: 'hrms',
-  view_payroll: 'hrms',
-  generate_payroll: 'hrms',
-  approve_payroll_admin: 'hrms',
-  approve_payroll_org: 'hrms',
-  configure_biometric: 'hrms',
-  manage_hr_tasks: 'hrms',
-  manage_departments: 'hrms',
-  recruitment: 'hrms',
-  view_previous_month_attendance: 'hrms',
+  create_employees: 'hrms_employees',
+  view_employees: 'hrms_employees',
+  edit_employees: 'hrms_employees',
+  delete_employees: 'hrms_employees',
+  edit_profile: 'hrms_employees',
+  status_change: 'hrms_employees',
+  reporting_manager: 'hrms_employees',
+  working_shift: 'hrms_employees',
+  working_days: 'hrms_employees',
+  manage_attendance: 'hrms_attendance',
+  configure_biometric: 'hrms_attendance',
+  view_previous_month_attendance: 'hrms_attendance',
+  approve_leaves: 'hrms_leaves',
+  receive_leave: 'hrms_leaves',
+  manage_performance: 'hrms_performance',
+  manage_documents: 'hrms_documents',
+  delete_document_btn: 'hrms_documents',
+  manage_hr_tasks: 'hrms_tasks',
+  recruitment: 'hrms_recruitment',
+  manage_onboarding: 'hrms_onboarding',
+  manage_offboarding: 'hrms_onboarding',
+  manage_departments: 'hrms_departments',
+  create_department_btn: 'hrms_departments',
+  manage_payroll_management: 'hrms_payroll',
+  configure_payroll: 'hrms_payroll',
+  view_payroll: 'hrms_payroll',
+  generate_payroll: 'hrms_payroll',
+  approve_payroll_org: 'hrms_payroll',
+  approve_payroll_admin: 'hrms_payroll',
   access_leads: 'leads',
   access_leads_readonly: 'leads',
   access_lead_profile: 'leads',
@@ -162,19 +188,32 @@ function normalizeRole(role: string): string {
   return role.toLowerCase();
 }
 
+function hasFeatureMatch(features: Set<string>, targetFeature: string): boolean {
+  if (features.has(targetFeature)) {
+    return true;
+  }
+  if (targetFeature.startsWith('hrms_') && features.has('hrms')) {
+    return true;
+  }
+  if (targetFeature === 'hrms' && (features.has('hrms') || Array.from(features).some(f => f.startsWith('hrms_')))) {
+    return true;
+  }
+  return false;
+}
+
 function capByOrg(items: string[], orgItems: string[]): string[] {
   if (orgItems.length === 0) {
     return items;
   }
   const orgSet = new Set(orgItems);
-  return items.filter((item) => orgSet.has(item));
+  return items.filter((item) => hasFeatureMatch(orgSet, item));
 }
 
 function stripPermissionsForFeatures(permissions: string[], features: string[]): string[] {
   const featureSet = new Set(features);
   return permissions.filter((permission) => {
     const requiredFeature = PERMISSION_TO_FEATURE[permission];
-    return !requiredFeature || featureSet.has(requiredFeature);
+    return !requiredFeature || hasFeatureMatch(featureSet, requiredFeature);
   });
 }
 
@@ -207,7 +246,7 @@ export function derivePermissionsForFeatures(features: string[], role: string): 
 
   let permissions = rolePerms.filter((permission) => {
     const requiredFeature = PERMISSION_TO_FEATURE[permission];
-    return !requiredFeature || featureSet.has(requiredFeature);
+    return !requiredFeature || hasFeatureMatch(featureSet, requiredFeature);
   });
 
   if (normalizeRole(role) === 'manager') {
@@ -282,7 +321,19 @@ export function resolveMemberEntitlements(input: MemberEntitlementInput): {
 
   if (role === 'hr') {
     return {
-      features: ['hrms'],
+      features: [
+        'hrms_employees',
+        'hrms_attendance',
+        'hrms_leaves',
+        'hrms_performance',
+        'hrms_appraisal',
+        'hrms_documents',
+        'hrms_tasks',
+        'hrms_recruitment',
+        'hrms_onboarding',
+        'hrms_departments',
+        'hrms_payroll',
+      ],
       permissions: hasUserPermissions
         ? userPermissions
         : capByOrg(getRoleDefaultPermissions('hr'), orgPermissions),

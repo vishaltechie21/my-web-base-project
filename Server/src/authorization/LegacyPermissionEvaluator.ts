@@ -1,6 +1,19 @@
 import type { AuthContext } from './types.js';
 import { isPartnerAccountClass } from './accountClass.js';
 
+function checkFeatureMatching(features: string[], feature: string): boolean {
+  if (features.includes(feature)) {
+    return true;
+  }
+  if (feature.startsWith('hrms_') && features.includes('hrms')) {
+    return true;
+  }
+  if (feature === 'hrms' && (features.includes('hrms') || features.some(f => f.startsWith('hrms_')))) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * Server-side mirror of Client/src/utils/permissions.ts effective permission checks.
  * Used for parity validation and legacy_only enforcement paths.
@@ -30,7 +43,7 @@ export class LegacyPermissionEvaluator {
 
       if (ctx.features && ctx.features.length > 0) {
         const requiredFeature = legacyPermissionToFeature(legacyPermission);
-        if (requiredFeature && !ctx.features.includes(requiredFeature)) {
+        if (requiredFeature && !checkFeatureMatching(ctx.features, requiredFeature)) {
           return false;
         }
       }
@@ -51,7 +64,7 @@ export class LegacyPermissionEvaluator {
       if (ctx.features && ctx.features.length > 0) {
         const feature = legacyPermissionToFeature(legacyPermission);
         if (feature && feature !== 'units') {
-          return ctx.features.includes(feature);
+          return checkFeatureMatching(ctx.features, feature);
         }
       }
       return true;
@@ -61,7 +74,7 @@ export class LegacyPermissionEvaluator {
       if (ctx.features && ctx.features.length > 0) {
         const feature = legacyPermissionToFeature(legacyPermission);
         if (feature) {
-          return ctx.features.includes(feature);
+          return checkFeatureMatching(ctx.features, feature);
         }
       }
       return true;
@@ -91,21 +104,29 @@ function legacyPermissionToFeature(legacyPermission: string): string | null {
     access_caller_desk: 'calling',
     export_calls: 'calling',
     manage_assignment_rules: 'assignment_rules',
-    manage_attendance: 'hrms',
-    approve_leaves: 'hrms',
-    manage_performance: 'hrms',
-    manage_documents: 'hrms',
-    manage_onboarding: 'hrms',
-    manage_offboarding: 'hrms',
-    configure_payroll: 'hrms',
-    manage_payroll_management: 'hrms',
-    view_payroll: 'hrms',
-    generate_payroll: 'hrms',
-    approve_payroll_admin: 'hrms',
-    approve_payroll_org: 'hrms',
-    configure_biometric: 'hrms',
-    manage_hr_tasks: 'hrms',
-    manage_departments: 'hrms',
+    manage_attendance: 'hrms_attendance',
+    approve_leaves: 'hrms_leaves',
+    manage_performance: 'hrms_performance',
+    manage_documents: 'hrms_documents',
+    manage_onboarding: 'hrms_onboarding',
+    manage_offboarding: 'hrms_onboarding',
+    configure_payroll: 'hrms_payroll',
+    manage_payroll_management: 'hrms_payroll',
+    view_payroll: 'hrms_payroll',
+    generate_payroll: 'hrms_payroll',
+    approve_payroll_admin: 'hrms_payroll',
+    approve_payroll_org: 'hrms_payroll',
+    configure_biometric: 'hrms_attendance',
+    manage_hr_tasks: 'hrms_tasks',
+    manage_departments: 'hrms_departments',
+    edit_profile: 'hrms_employees',
+    status_change: 'hrms_employees',
+    reporting_manager: 'hrms_employees',
+    working_shift: 'hrms_employees',
+    working_days: 'hrms_employees',
+    receive_leave: 'hrms_leaves',
+    delete_document_btn: 'hrms_documents',
+    create_department_btn: 'hrms_departments',
     manage_unit_timeline: 'units',
     edit_unit_btn: 'units',
     only_view_available_units: 'units',
@@ -124,8 +145,8 @@ function legacyPermissionToFeature(legacyPermission: string): string | null {
     delete_managers: 'team_management',
     add_agents: 'team_management',
     delete_agents: 'team_management',
-    recruitment: 'hrms',
-    view_previous_month_attendance: 'hrms',
+    recruitment: 'hrms_recruitment',
+    view_previous_month_attendance: 'hrms_attendance',
     can_add_projects: 'units',
   };
 

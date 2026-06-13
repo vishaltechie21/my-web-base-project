@@ -98,7 +98,15 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   access_google_ads: 'Access Google Ads Integration page',
   can_see_overdue_price: 'Allow viewing Overdue Price Units page',
   view_only_added_units: 'Only view added unit boxes (hides empty slots and compacts layout)',
-  can_add_projects: 'Allow creating and editing projects'
+  can_add_projects: 'Allow creating and editing projects',
+  edit_profile: 'Edit employee profile details',
+  status_change: 'Change employee status',
+  reporting_manager: 'Assign or change reporting manager',
+  working_shift: 'Configure and assign working shifts',
+  working_days: 'Configure and assign working day plans',
+  receive_leave: 'Receive and accept leave requests',
+  delete_document_btn: 'Delete document button access',
+  create_department_btn: 'Create department button access'
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
@@ -174,27 +182,35 @@ export const PERMISSION_TO_FEATURE_MAP: Partial<Record<OrganizationPermission, C
   delete_agents: 'team_management',
   add_managers: 'team_management',
   add_agents: 'team_management',
-  create_employees: 'hrms',
-  view_employees: 'hrms',
-  edit_employees: 'hrms',
-  delete_employees: 'hrms',
-  manage_attendance: 'hrms',
-  approve_leaves: 'hrms',
-  manage_performance: 'hrms',
-  manage_documents: 'hrms',
-  manage_onboarding: 'hrms',
-  manage_offboarding: 'hrms',
-  configure_payroll: 'hrms',
-  manage_payroll_management: 'hrms',
-  view_payroll: 'hrms',
-  generate_payroll: 'hrms',
-  approve_payroll_admin: 'hrms',
-  approve_payroll_org: 'hrms',
-  configure_biometric: 'hrms',
-  manage_hr_tasks: 'hrms',
-  manage_departments: 'hrms',
-  recruitment: 'hrms',
-  view_previous_month_attendance: 'hrms',
+  create_employees: 'hrms_employees',
+  view_employees: 'hrms_employees',
+  edit_employees: 'hrms_employees',
+  delete_employees: 'hrms_employees',
+  edit_profile: 'hrms_employees',
+  status_change: 'hrms_employees',
+  reporting_manager: 'hrms_employees',
+  working_shift: 'hrms_employees',
+  working_days: 'hrms_employees',
+  manage_attendance: 'hrms_attendance',
+  configure_biometric: 'hrms_attendance',
+  view_previous_month_attendance: 'hrms_attendance',
+  approve_leaves: 'hrms_leaves',
+  receive_leave: 'hrms_leaves',
+  manage_performance: 'hrms_performance',
+  manage_documents: 'hrms_documents',
+  delete_document_btn: 'hrms_documents',
+  manage_hr_tasks: 'hrms_tasks',
+  recruitment: 'hrms_recruitment',
+  manage_onboarding: 'hrms_onboarding',
+  manage_offboarding: 'hrms_onboarding',
+  manage_departments: 'hrms_departments',
+  create_department_btn: 'hrms_departments',
+  manage_payroll_management: 'hrms_payroll',
+  configure_payroll: 'hrms_payroll',
+  view_payroll: 'hrms_payroll',
+  generate_payroll: 'hrms_payroll',
+  approve_payroll_org: 'hrms_payroll',
+  approve_payroll_admin: 'hrms_payroll',
   access_leads: 'leads',
   access_leads_readonly: 'leads',
   access_lead_profile: 'leads',
@@ -267,6 +283,10 @@ export function isPermissionAvailableForFeatures(
   if (!requiredFeature) {
     return true
   }
+  // If user has master 'hrms' feature, they have access to all hrms permissions
+  if (requiredFeature.startsWith('hrms_') && selectedFeatures.includes('hrms')) {
+    return true
+  }
   return selectedFeatures.includes(requiredFeature)
 }
 
@@ -302,7 +322,15 @@ export const HRMS_PERMISSIONS: OrganizationPermission[] = [
   'manage_hr_tasks',
   'manage_departments',
   'recruitment',
-  'view_previous_month_attendance'
+  'view_previous_month_attendance',
+  'edit_profile',
+  'status_change',
+  'reporting_manager',
+  'working_shift',
+  'working_days',
+  'receive_leave',
+  'delete_document_btn',
+  'create_department_btn'
 ]
 
 // Cache for organization permissions to avoid repeated DB calls
