@@ -1231,7 +1231,7 @@ export default function App() {
                               path="/hrms/employees"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_employees"
                                   allowedRoles={[
                                     "administrator",
                                     "organization",
@@ -1247,7 +1247,7 @@ export default function App() {
                               path="/hrms/employees/:id"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_employees"
                                   allowedRoles={[
                                     "administrator",
                                     "organization",
@@ -1265,7 +1265,7 @@ export default function App() {
                               path="/hrms/attendance"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_attendance"
                                   allowedRoles={[
                                     "administrator",
                                     "organization",
@@ -1283,7 +1283,7 @@ export default function App() {
                               path="/hrms/attendance/manual"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_attendance"
                                   allowedRoles={["hr"]}
                                 >
                                   <ManualAttendance />
@@ -1294,7 +1294,7 @@ export default function App() {
                               path="/hrms/shifts"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_attendance"
                                   allowedRoles={[
                                     "administrator",
                                     "organization",
@@ -1309,7 +1309,7 @@ export default function App() {
                               path="/hrms/attendance/employee/:employeeId"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_attendance"
                                   allowedRoles={[
                                     "administrator",
                                     "organization",
@@ -1324,7 +1324,7 @@ export default function App() {
                               path="/hrms/attendance/today"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_attendance"
                                   allowedRoles={[
                                     "administrator",
                                     "organization",
@@ -1339,7 +1339,7 @@ export default function App() {
                               path="/hrms/leaves"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_leaves"
                                   allowedRoles={[
                                     "administrator",
                                     "organization",
@@ -1357,7 +1357,7 @@ export default function App() {
                               path="/hrms/leaves/policy"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_leaves"
                                   allowedRoles={[
                                     "administrator",
                                     "organization",
@@ -1372,7 +1372,7 @@ export default function App() {
                               path="/hrms/leaves/approvals"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_leaves"
                                   allowedRoles={[
                                     "administrator",
                                     "organization",
@@ -1387,7 +1387,7 @@ export default function App() {
                               path="/hrms/leaves/apply"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_leaves"
                                   allowedRoles={["manager", "agent", "other"]}
                                 >
                                   <LeaveApply />
@@ -1398,7 +1398,7 @@ export default function App() {
                               path="/hrms/leaves/balance"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_leaves"
                                   allowedRoles={["manager", "agent", "other"]}
                                 >
                                   <LeaveBalance />
@@ -1409,7 +1409,7 @@ export default function App() {
                               path="/hrms/performance-management"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_performance"
                                   allowedRoles={[
                                     "administrator",
                                     "organization",
@@ -1427,7 +1427,7 @@ export default function App() {
                               path="/hrms/documents"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_documents"
                                   allowedRoles={["manager", "agent", "other"]}
                                 >
                                   <Documents />
@@ -1438,7 +1438,7 @@ export default function App() {
                               path="/hrms/ManageDocuments"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_documents"
                                   allowedRoles={[
                                     "administrator",
                                     "organization",
@@ -1455,7 +1455,7 @@ export default function App() {
                               path="/hrms/tasks"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_tasks"
                                   allowedRoles={[
                                     "administrator",
                                     "organization",
@@ -1473,7 +1473,7 @@ export default function App() {
                               path="/hrms/appraisal"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_appraisal"
                                   allowedRoles={[
                                     "administrator",
                                     "organization",
@@ -1488,7 +1488,7 @@ export default function App() {
                               path="/hrms/appraisal/:id"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_appraisal"
                                   allowedRoles={[
                                     "administrator",
                                     "organization",
@@ -1503,7 +1503,7 @@ export default function App() {
                               path="/hrms/profile"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_attendance"
                                   allowedRoles={[
                                     "administrator",
                                     "organization",
@@ -1521,7 +1521,7 @@ export default function App() {
                               path="/hrms/onboarding"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_onboarding"
                                   allowedRoles={[
                                     "organization",
                                     "hr",
@@ -1537,7 +1537,7 @@ export default function App() {
                               path="/hrms/onboarding/create"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_onboarding"
                                   allowedRoles={["organization", "hr"]}
                                 >
                                   <CreateOnboarding />
@@ -1548,7 +1548,7 @@ export default function App() {
                               path="/hrms/onboarding/checklists"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_onboarding"
                                   allowedRoles={[
                                     "administrator",
                                     "organization",
@@ -1563,7 +1563,7 @@ export default function App() {
                               path="/hrms/onboarding/:id"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_onboarding"
                                   allowedRoles={[
                                     "administrator",
                                     "organization",
@@ -1580,7 +1580,7 @@ export default function App() {
                               path="/hrms/offboarding"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_onboarding"
                                   allowedRoles={[
                                     "administrator",
                                     "organization",
@@ -1596,7 +1596,7 @@ export default function App() {
                               path="/hrms/offboarding/create"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_onboarding"
                                   allowedRoles={[
                                     "administrator",
                                     "organization",
@@ -1611,7 +1611,7 @@ export default function App() {
                               path="/hrms/offboarding/checklists"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_onboarding"
                                   allowedRoles={[
                                     "administrator",
                                     "organization",
@@ -1626,7 +1626,7 @@ export default function App() {
                               path="/hrms/offboarding/:id"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_onboarding"
                                   allowedRoles={[
                                     "organization",
                                     "hr",
@@ -1642,7 +1642,7 @@ export default function App() {
                               path="/hrms/offboarding/my"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_onboarding"
                                   allowedRoles={["agent", "other"]}
                                 >
                                   <MyOffboardingStatus />
@@ -1651,7 +1651,7 @@ export default function App() {
                             />
                             <Route path="/hrms/job-applications" element={
                               <AuthorizedRoute
-                                feature="hrms"
+                                feature="hrms_recruitment"
                                 allowedRoles={['administrator', 'organization', 'hr']}
                               >
                                 <JobApplicationsDashboard />
@@ -1659,7 +1659,7 @@ export default function App() {
                             } />
                             <Route path="/hrms/job-applications/:id" element={
                               <AuthorizedRoute
-                                feature="hrms"
+                                feature="hrms_recruitment"
                                 allowedRoles={['administrator', 'organization', 'hr']}
                               >
                                 <JobApplicationDetail />
@@ -1667,7 +1667,7 @@ export default function App() {
                             } />
                             <Route path="/hrms/recruitment/create-application" element={
                               <AuthorizedRoute
-                                feature="hrms"
+                                feature="hrms_recruitment"
                                 allowedRoles={['administrator', 'organization', 'hr']}
                               >
                                 <CreateApplication />
@@ -1675,7 +1675,7 @@ export default function App() {
                             } />
                             <Route path="/hrms/recruitment" element={
                               <AuthorizedRoute
-                                feature="hrms"
+                                feature="hrms_recruitment"
                                 allowedRoles={['administrator', 'organization', 'hr']}
                               >
                                 <RecruitmentDashboard />
@@ -1683,7 +1683,7 @@ export default function App() {
                             } />
                             <Route path="/hrms/recruitment/:id" element={
                               <AuthorizedRoute
-                                feature="hrms"
+                                feature="hrms_recruitment"
                                 allowedRoles={['administrator', 'organization', 'hr']}
                               >
                                 <RecruitmentDetail />
@@ -1693,7 +1693,7 @@ export default function App() {
                               path="/hrms/payroll"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_payroll"
                                   allowedRoles={[
                                     "administrator",
                                     "organization",
@@ -1708,7 +1708,7 @@ export default function App() {
                               path="/hrms/payroll/integration"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_payroll"
                                   allowedRoles={[
                                     "administrator",
                                     "organization",
@@ -1722,7 +1722,7 @@ export default function App() {
                               path="/hrms/biometric"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_attendance"
                                   allowedRoles={[
                                     "administrator",
                                     "organization",
@@ -1736,7 +1736,7 @@ export default function App() {
                               path="/org/hr/list"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_employees"
                                   allowedRoles={["organization"]}
                                 >
                                   <OrganizationHrList />
@@ -1747,7 +1747,7 @@ export default function App() {
                               path="/org/hr/create"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_employees"
                                   allowedRoles={["organization"]}
                                 >
                                   <CreateHr />
@@ -1758,7 +1758,7 @@ export default function App() {
                               path="/org/hr/assign"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_employees"
                                   allowedRoles={["organization"]}
                                 >
                                   <AssignHr />
@@ -1769,7 +1769,7 @@ export default function App() {
                               path="/hr/employees"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_employees"
                                   allowedRoles={["hr"]}
                                 >
                                   <HrEmployees />
@@ -1780,7 +1780,7 @@ export default function App() {
                               path="/hr/leaves"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_leaves"
                                   allowedRoles={["hr"]}
                                 >
                                   <HrLeaves />
@@ -1791,7 +1791,7 @@ export default function App() {
                               path="/hr/attendance"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_attendance"
                                   allowedRoles={["hr"]}
                                 >
                                   <Attendance />
@@ -1802,7 +1802,7 @@ export default function App() {
                               path="/hr/notices"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_attendance"
                                   allowedRoles={[
                                     "hr",
                                     "organization",
@@ -1817,7 +1817,7 @@ export default function App() {
                               path="/hr/notices/create"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_attendance"
                                   allowedRoles={[
                                     "hr",
                                     "organization",
@@ -1833,7 +1833,7 @@ export default function App() {
                               path="/hrms/department"
                               element={
                                 <AuthorizedRoute
-                                  feature="hrms"
+                                  feature="hrms_departments"
                                   allowedRoles={[
                                     "hr",
                                     "organization",
