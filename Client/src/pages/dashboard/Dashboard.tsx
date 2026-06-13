@@ -1,7 +1,6 @@
 import { useDashboardData } from '../../hooks/useDashboardData'
 import { formatRoleLabel } from '../../utils/permissions'
-import type { CrmUserProfile } from '../../types/user'
-import type { OrganizationPermission } from '../../types/user'
+import type { CrmUserProfile, OrganizationPermission, CRMFeature } from '../../types/user'
 import type { DashboardMetrics, SystemAnalyticsData, PipelineAnalyticsData, DashboardTask, PipelineStage } from '../../services/dashboardService'
 import type { Database } from '../../types/db'
 import { useNavigate, type NavigateFunction } from 'react-router-dom'
@@ -24,6 +23,8 @@ import {
   canUserViewDeals,
   canUserViewLeads,
   canUserViewOpenTasks,
+  canUserViewCallerDesk,
+  canUserViewCallHistory
 } from '../../utils/crmAccess'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
@@ -409,6 +410,13 @@ export default function Dashboard() {
     }
   }, [dateRange, pipelineDateRange, user, loadAnalyticsData, loadPipelineAnalyticsData])
 
+  // Call loadManagerData if the user is a manager
+  useEffect(() => {
+    if (user?.role === 'manager') {
+      loadManagerData()
+    }
+  }, [user?.role, loadManagerData])
+
   if (loading) {
     return <Loader />
   }
@@ -441,6 +449,43 @@ export default function Dashboard() {
   }
 
   const { metrics, pipelineStages, recentTasks, recentLeads, teamMembers } = dashboardData
+
+  const isSupervisor =
+    ['administrator', 'organization'].includes(dashboardUser?.role || '') ||
+    Boolean(teamMembers && teamMembers.length > 0) ||
+    Boolean(managerTeamMembers && managerTeamMembers.length > 0);
+
+  const isOrgOrAdminUser = ['administrator', 'organization'].includes(dashboardUser?.role || '');
+
+  const showSystemAnalytics = hasFeature('organizations_management');
+
+  const showPipelineOverview = canUserViewLeads(dashboardUser, hasPermission, hasFeature);
+
+  const showMissedCalls = isOrgOrAdminUser 
+    ? hasFeature('calling') 
+    : canUserViewCallerDesk(dashboardUser, hasPermission, hasFeature) || 
+      canUserViewCallHistory(dashboardUser, hasPermission, hasFeature);
+
+  const canAccessTeam = isOrgOrAdminUser 
+    ? hasFeature('team_management') 
+    : hasFeature('team_management') && (
+        hasPermission('module_access_team') ||
+        hasPermission('add_managers') ||
+        hasPermission('add_agents') ||
+        hasPermission('transfer_agents')
+      );
+
+  const membersToRender = (teamMembers && teamMembers.length > 0)
+    ? teamMembers
+    : (managerTeamMembers && managerTeamMembers.length > 0)
+      ? managerTeamMembers
+      : [];
+
+  const showTeamOverview = isSupervisor && canAccessTeam && membersToRender.length > 0;
+
+  const showLeadsList = canUserViewLeads(dashboardUser, hasPermission, hasFeature);
+
+  const showInventoryDistribution = hasFeature('units');
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -536,16 +581,7 @@ export default function Dashboard() {
       </div>
 
 
-      <div className={`grid grid-cols-1 gap-6 mb-8 ${user?.role === 'administrator'
-        ? 'sm:grid-cols-2 lg:grid-cols-5'
-        : user?.role === 'agent'
-          ? 'sm:grid-cols-2 lg:grid-cols-5'
-          : user?.role === 'manager'
-            ? 'sm:grid-cols-2 lg:grid-cols-5'
-            : user?.role === 'organization'
-              ? 'sm:grid-cols-2 lg:grid-cols-5'
-              : 'sm:grid-cols-1 lg:grid-cols-2'
-        }`}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
         {getMetricsCards({
           userRole: user?.role,
           metrics,
@@ -555,7 +591,7 @@ export default function Dashboard() {
           activeCard,
           setActiveCard,
           agentCount,
-          profile,
+          profile: dashboardUser,
           contactedLeadsCount,
           cardOrder,
           draggedIndex,
@@ -564,12 +600,13 @@ export default function Dashboard() {
           handleDragOver,
           handleDrop,
           handleDragEnd,
-          managerHasPermission: hasPermission
+          managerHasPermission: hasPermission,
+          hasFeature
         })}
       </div>
 
 
-      {user?.role === 'administrator' ? (
+      {showSystemAnalytics && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
 
           <div className="lg:col-span-2 h-full min-w-0">
@@ -612,10 +649,12 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
-      ) : (
+      )}
+
+      {!showSystemAnalytics && (showPipelineOverview || showMissedCalls) && (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 mb-8">
 
-          {(user?.role === 'organization' || user?.role === 'agent') && (
+          {showPipelineOverview && (
             <div className="h-full min-w-0">
               <div className="bg-background-secondary p-3 rounded-lg shadow-lg border h-full flex flex-col min-w-0">
                 <div className="mb-3">
@@ -634,13 +673,13 @@ export default function Dashboard() {
                   </div>
                 </div>
                 <div className="flex-1 min-w-0">
-                  <PipelineAnalyticsChart data={pipelineAnalyticsData} loading={pipelineLoading} userRole={user?.role} />
+                  <PipelineAnalyticsChart data={pipelineAnalyticsData} loading={pipelineLoading} userRole={dashboardUser?.role} />
                 </div>
               </div>
             </div>
           )}
 
-          {(user?.role === 'organization' || user?.role === 'agent') && (
+          {showMissedCalls && (
             <div className="h-full min-w-0">
               <MissedCallNotifications />
             </div>
@@ -648,14 +687,182 @@ export default function Dashboard() {
         </div>
       )}
 
+      {/* Team Overview section */}
+      {showTeamOverview && (
+        <div className="mb-8">
+          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+            <div className="mb-6">
+              <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                </svg>
+                Team Overview
+              </h2>
+            </div>
+            <div className="p-6">
+              <TeamMembersList members={membersToRender} navigate={navigate} />
+            </div>
+          </div>
+        </div>
+      )}
 
+      {/* Dynamic Leads and Inventory grid */}
+      {(showLeadsList || showInventoryDistribution) && (
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-8">
+          {showLeadsList && recentLeads && recentLeads.filter(l => l.status !== 'Qualified').length > 0 && (
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full">
+              <div className="mb-6">
+                <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                  <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
+                  </svg>
+                  {isSupervisor ? 'Team Leads' : 'My Recent Leads'}
+                </h2>
+                {isSupervisor && (
+                  <p className="text-sm text-neutral-600 mt-1">Latest leads from your team</p>
+                )}
+              </div>
+              <div>
+                {isSupervisor ? (
+                  <TeamLeadsList leads={recentLeads.filter(l => l.status !== 'Qualified') as LeadRow[]} navigate={navigate} />
+                ) : (
+                  <RecentLeadsList
+                    leads={recentLeads.filter(l => l.status !== 'Qualified').map(lead => {
+                      const assignedUser = 'assigned_user' in lead && lead.assigned_user &&
+                        typeof lead.assigned_user === 'object' &&
+                        'id' in lead.assigned_user &&
+                        'name' in lead.assigned_user &&
+                        'email' in lead.assigned_user
+                        ? lead.assigned_user as { id: string; name: string; email: string }
+                        : null;
+                      return {
+                        id: lead.id,
+                        full_name: lead.full_name,
+                        email: lead.email,
+                        status: lead.status,
+                        created_at: lead.created_at,
+                        lead_source: lead.lead_source,
+                        subsource: lead.subsource,
+                        assigned_user: assignedUser
+                      };
+                    })}
+                    navigate={navigate as NavigateFunction}
+                    showMoreButton={true}
+                    profile={profile}
+                  />
+                )}
+              </div>
+            </div>
+          )}
 
+          {showInventoryDistribution && (
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col items-center min-w-0">
+              <div className="w-full mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <h2 className="text-xl font-bold text-neutral-900 flex items-center">
+                  <i className="fas fa-boxes w-6 h-6 mr-2 text-neutral-600"></i>
+                  Inventory Distribution
+                </h2>
 
-
-
-
-      {/* Role-specific sections */}
-      {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData, profile, inventoryData, inventoryLoading, projects, selectedProjectId, setSelectedProjectId, hasPermission)}
+                {/* Project Selector Dropdown */}
+                <div className="relative min-w-[200px]">
+                  <select
+                    value={selectedProjectId}
+                    onChange={(e) => setSelectedProjectId?.(e.target.value)}
+                    className="w-full bg-white border border-neutral-200 text-neutral-700 py-2 px-4 pr-8 rounded-xl appearance-none focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer text-sm font-medium"
+                  >
+                    <option value="">All Projects</option>
+                    {projects?.map(project => (
+                      <option key={project.id} value={project.id}>
+                        {project.name}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-neutral-500">
+                    <i className="fas fa-chevron-down text-xs"></i>
+                  </div>
+                </div>
+              </div>
+              <div className="flex-1 flex flex-col items-center justify-center gap-10 w-full pb-6 min-w-0">
+                {inventoryLoading ? (
+                  <div className="w-full flex items-center justify-center h-64">
+                    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary"></div>
+                  </div>
+                ) : inventoryData ? (
+                  <>
+                    <div className="w-full max-w-[700px] h-[450px] relative min-w-0">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={[
+                              { name: 'Available', value: inventoryData.metrics.availableUnits.value, color: '#fbbf24' },
+                              { name: 'Booked', value: inventoryData.metrics.bookedUnits.value, color: '#f97316' },
+                              { name: 'Hold', value: inventoryData.metrics.holdUnits.value, color: '#ec4899' },
+                              { name: 'Strong Hold', value: inventoryData.metrics.strongHoldUnits.value, color: '#ef4444' },
+                              { name: 'Registered', value: inventoryData.metrics.soldUnits.value, color: '#06b6d4' }
+                            ]}
+                            cx="50%"
+                            cy="50%"
+                            innerRadius="55%"
+                            outerRadius="80%"
+                            paddingAngle={5}
+                            dataKey="value"
+                            animationBegin={0}
+                            animationDuration={1500}
+                            animationEasing="ease-out"
+                          >
+                            {[
+                              '#fbbf24', // Available
+                              '#f97316', // Booked
+                              '#ec4899', // Hold
+                              '#ef4444', // Strong Hold
+                              '#06b6d4'  // Registered
+                            ].map((color, index) => (
+                              <Cell key={`cell-${index}`} fill={color} />
+                            ))}
+                          </Pie>
+                          <Tooltip
+                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
+                      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                        <span className="text-base text-neutral-500 font-bold uppercase tracking-wider">Total Units</span>
+                        <span className="text-5xl font-black text-neutral-900">
+                          {inventoryData.metrics.totalUnits.value.toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 px-6">
+                      <div className="p-4 bg-amber-50 rounded-2xl border border-amber-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
+                        <p className="text-[10px] text-amber-600 font-bold uppercase mb-2">Total Available</p>
+                        <p className="text-2xl font-black text-amber-700">{inventoryData.metrics.availableUnits.value.toLocaleString()}</p>
+                      </div>
+                      <div className="p-4 bg-orange-50 rounded-2xl border border-orange-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
+                        <p className="text-[10px] text-orange-600 font-bold uppercase mb-2">Total Booked</p>
+                        <p className="text-2xl font-black text-orange-700">{inventoryData.metrics.bookedUnits.value.toLocaleString()}</p>
+                      </div>
+                      <div className="p-4 bg-pink-50 rounded-2xl border border-pink-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
+                        <p className="text-[10px] text-pink-600 font-bold uppercase mb-2">Total Hold</p>
+                        <p className="text-2xl font-black text-pink-700">{inventoryData.metrics.holdUnits.value.toLocaleString()}</p>
+                      </div>
+                      <div className="p-4 bg-red-50 rounded-2xl border border-red-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
+                        <p className="text-[10px] text-red-600 font-bold uppercase mb-2">Total Strong Hold</p>
+                        <p className="text-2xl font-black text-red-700">{inventoryData.metrics.strongHoldUnits.value.toLocaleString()}</p>
+                      </div>
+                      <div className="p-4 bg-cyan-50 rounded-2xl border border-cyan-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all col-span-2 sm:col-span-1 lg:col-span-1">
+                        <p className="text-[10px] text-cyan-600 font-bold uppercase mb-2">Registered Unit</p>
+                        <p className="text-2xl font-black text-cyan-700">{inventoryData.metrics.soldUnits.value.toLocaleString()}</p>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="w-full text-center text-neutral-500 py-12">No inventory data available</div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Due Tasks Widget */}
       {showTasksOnDashboard && (
@@ -1430,7 +1637,8 @@ function getMetricsCards({
   handleDragOver,
   handleDrop,
   handleDragEnd,
-  managerHasPermission
+  managerHasPermission,
+  hasFeature
 }: {
   userRole: string | null | undefined;
   metrics: DashboardMetrics;
@@ -1450,6 +1658,7 @@ function getMetricsCards({
   handleDrop: (e: React.DragEvent<HTMLDivElement>, index: number) => void;
   handleDragEnd: (e: React.DragEvent<HTMLDivElement>) => void;
   managerHasPermission?: (permission: OrganizationPermission) => boolean;
+  hasFeature?: (feature: CRMFeature) => boolean;
 }) {
 
   // Helper to navigate with role-based routes
@@ -1699,29 +1908,47 @@ function getMetricsCards({
 
   const currentOrder = cardOrder.length > 0 ? cardOrder : getDefaultCardOrder(userRole)
 
-  // For managers, filter out stat cards whose module is not assigned
-  const managerCardModuleMap: Record<string, OrganizationPermission> = {
-    'mgr-leads': 'module_access_leads',
-    'mgr-deals': 'module_access_deals',
-    'mgr-tasks': 'module_access_tasks',
-    'mgr-projects': 'module_access_inventory',
-    'mgr-agents': 'module_access_team',
-  }
+  const isOrgOrAdminUser = ['administrator', 'organization'].includes(profile?.role || '');
 
-  const filteredOrder = userRole === 'manager' && managerHasPermission
-    ? currentOrder.filter(cardId => {
-        if (cardId === 'mgr-projects') {
-          return (
-            managerHasPermission('module_access_inventory') ||
-            managerHasPermission('access_units_table_view') ||
-            managerHasPermission('access_units_grid_view')
-          )
-        }
-        const requiredPermission = managerCardModuleMap[cardId]
-        if (!requiredPermission) return true // No module gate (agents, projects)
-        return managerHasPermission(requiredPermission)
-      })
-    : currentOrder
+  const filteredOrder = currentOrder.filter(cardId => {
+    const checkFeature = hasFeature || (() => true);
+    const checkPermission = managerHasPermission || (() => true);
+
+    if (cardId.includes('organizations')) {
+      return checkFeature('organizations_management');
+    }
+    if (cardId.includes('users') || cardId.includes('agents')) {
+      if (isOrgOrAdminUser) {
+        return checkFeature('team_management');
+      }
+      return checkFeature('team_management') && (
+        checkPermission('module_access_team') ||
+        checkPermission('add_managers') ||
+        checkPermission('add_agents') ||
+        checkPermission('transfer_agents')
+      );
+    }
+    if (cardId.includes('leads')) {
+      return canUserViewLeads(profile || null, checkPermission, checkFeature);
+    }
+    if (cardId.includes('deals')) {
+      return canUserViewDeals(profile || null, checkPermission, checkFeature);
+    }
+    if (cardId.includes('tasks')) {
+      return canUserViewOpenTasks(profile || null, checkPermission, checkFeature);
+    }
+    if (cardId.includes('projects')) {
+      if (isOrgOrAdminUser) {
+        return checkFeature('units');
+      }
+      return checkFeature('units') && (
+        checkPermission('module_access_inventory') ||
+        checkPermission('access_units_table_view') ||
+        checkPermission('access_units_grid_view')
+      );
+    }
+    return true;
+  });
 
   const parseNumericValue = (val: React.ReactNode): number => {
     if (typeof val === 'number') return val
@@ -1762,295 +1989,7 @@ function getMetricsCards({
   )
 }
 
-function getRoleSpecificSections(
-  userRole: string | null | undefined,
-  teamMembers: CrmUserProfile[] | undefined,
-  recentLeads: LeadRow[] | undefined,
-  recentTasks?: DashboardTask[] | undefined,
-  pipelineStages?: PipelineStage[] | undefined,
-  metrics?: DashboardMetrics | undefined,
-  navigate?: (path: string) => void,
-  user?: CrmUserProfile | null,
-  pipelineDateRange?: { startYear: number; startMonth: number; endYear: number; endMonth: number },
-  setPipelineDateRange?: (range: { startYear: number; startMonth: number; endYear: number; endMonth: number }) => void,
-  pipelineLoading?: boolean,
-  pipelineAnalyticsData?: PipelineAnalyticsData[],
-  managerTeamMembers?: TeamMemberWithPerformance[] | undefined,
-  loadManagerData?: () => void,
-  profile?: CrmUserProfile | null,
-  inventoryData?: InventoryDashboardData | null,
-  inventoryLoading?: boolean,
-  projects?: { id: string, name: string }[],
-  selectedProjectId?: string,
-  setSelectedProjectId?: (id: string) => void,
-  hasPermission?: (permission: OrganizationPermission) => boolean
-) {
-  switch (userRole) {
-    case 'administrator':
-    case 'organization':
-    case 'other':
-      return (
-        <>
-          {teamMembers && teamMembers.length > 0 && (
-            <div className="mb-8">
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-                <div className="mb-6">
-                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                    </svg>
-                    Team Overview
-                  </h2>
-                </div>
-                <div className="p-6">
-                  <TeamMembersList members={teamMembers} navigate={navigate} />
-                </div>
-              </div>
-            </div>
-          )}
-          {/* Recent Leads and Empty Container Row */}
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-8">
-            {/* Recent Leads for Organization/Trainer */}
-            {recentLeads && recentLeads.filter(l => l.status !== 'Qualified').length > 0 && (
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full">
-                <div className="mb-6">
-                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                    <i className="fas fa-users w-5 h-5 mr-2 text-neutral-600"></i>
-                    Recent Leads
-                  </h2>
-                  <p className="text-sm text-neutral-600 mt-1">Latest 10 leads from your organization</p>
-                </div>
-                <div>
-                  <RecentLeadsList
-                    leads={recentLeads.filter(l => l.status !== 'Qualified').map(lead => {
-                      const assignedUser = 'assigned_user' in lead && lead.assigned_user &&
-                        typeof lead.assigned_user === 'object' &&
-                        'id' in lead.assigned_user &&
-                        'name' in lead.assigned_user &&
-                        'email' in lead.assigned_user
-                        ? lead.assigned_user as { id: string; name: string; email: string }
-                        : null;
-                      return {
-                        id: lead.id,
-                        full_name: lead.full_name,
-                        email: lead.email,
-                        status: lead.status,
-                        created_at: lead.created_at,
-                        lead_source: lead.lead_source,
-                        subsource: lead.subsource,
-                        assigned_user: assignedUser
-                      };
-                    })}
-                    navigate={navigate as NavigateFunction}
-                    showMoreButton={true}
-                    profile={profile}
-                  />
-                </div>
-              </div>
-            )}
 
-            {/* Inventory Distribution */}
-            {(userRole === 'administrator' || userRole === 'organization') && (
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col items-center min-w-0">
-              <div className="w-full mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <h2 className="text-xl font-bold text-neutral-900 flex items-center">
-                  <i className="fas fa-boxes w-6 h-6 mr-2 text-neutral-600"></i>
-                  Inventory Distribution
-                </h2>
-
-                {/* Project Selector Dropdown */}
-                <div className="relative min-w-[200px]">
-                  <select
-                    value={selectedProjectId}
-                    onChange={(e) => setSelectedProjectId?.(e.target.value)}
-                    className="w-full bg-white border border-neutral-200 text-neutral-700 py-2 px-4 pr-8 rounded-xl appearance-none focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer text-sm font-medium"
-                  >
-                    <option value="">All Projects</option>
-                    {projects?.map(project => (
-                      <option key={project.id} value={project.id}>
-                        {project.name}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-neutral-500">
-                    <i className="fas fa-chevron-down text-xs"></i>
-                  </div>
-                </div>
-              </div>
-              <div className="flex-1 flex flex-col items-center justify-center gap-10 w-full pb-6 min-w-0">
-                {inventoryLoading ? (
-                  <div className="w-full flex items-center justify-center h-64">
-                    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary"></div>
-                  </div>
-                ) : inventoryData ? (
-                  <>
-                    <div className="w-full max-w-[700px] h-[450px] relative min-w-0">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <Pie
-                            data={[
-                              { name: 'Available', value: inventoryData.metrics.availableUnits.value, color: '#fbbf24' },
-                              { name: 'Booked', value: inventoryData.metrics.bookedUnits.value, color: '#f97316' },
-                              { name: 'Hold', value: inventoryData.metrics.holdUnits.value, color: '#ec4899' },
-                              { name: 'Strong Hold', value: inventoryData.metrics.strongHoldUnits.value, color: '#ef4444' },
-                              { name: 'Registered', value: inventoryData.metrics.soldUnits.value, color: '#06b6d4' }
-                            ]}
-                            cx="50%"
-                            cy="50%"
-                            innerRadius="55%"
-                            outerRadius="80%"
-                            paddingAngle={5}
-                            dataKey="value"
-                            animationBegin={0}
-                            animationDuration={1500}
-                            animationEasing="ease-out"
-                          >
-                            {[
-                              '#fbbf24', // Available
-                              '#f97316', // Booked
-                              '#ec4899', // Hold
-                              '#ef4444', // Strong Hold
-                              '#06b6d4'  // Registered
-                            ].map((color, index) => (
-                              <Cell key={`cell-${index}`} fill={color} />
-                            ))}
-                          </Pie>
-                          <Tooltip
-                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                          />
-                        </PieChart>
-                      </ResponsiveContainer>
-                      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                        <span className="text-base text-neutral-500 font-bold uppercase tracking-wider">Total Units</span>
-                        <span className="text-5xl font-black text-neutral-900">
-                          {inventoryData.metrics.totalUnits.value.toLocaleString()}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 px-6">
-                      <div className="p-4 bg-amber-50 rounded-2xl border border-amber-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                        <p className="text-[10px] text-amber-600 font-bold uppercase mb-2">Total Available</p>
-                        <p className="text-2xl font-black text-amber-700">{inventoryData.metrics.availableUnits.value.toLocaleString()}</p>
-                      </div>
-                      <div className="p-4 bg-orange-50 rounded-2xl border border-orange-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                        <p className="text-[10px] text-orange-600 font-bold uppercase mb-2">Total Booked</p>
-                        <p className="text-2xl font-black text-orange-700">{inventoryData.metrics.bookedUnits.value.toLocaleString()}</p>
-                      </div>
-                      <div className="p-4 bg-pink-50 rounded-2xl border border-pink-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                        <p className="text-[10px] text-pink-600 font-bold uppercase mb-2">Total Hold</p>
-                        <p className="text-2xl font-black text-pink-700">{inventoryData.metrics.holdUnits.value.toLocaleString()}</p>
-                      </div>
-                      <div className="p-4 bg-red-50 rounded-2xl border border-red-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                        <p className="text-[10px] text-red-600 font-bold uppercase mb-2">Total Strong Hold</p>
-                        <p className="text-2xl font-black text-red-700">{inventoryData.metrics.strongHoldUnits.value.toLocaleString()}</p>
-                      </div>
-                      <div className="p-4 bg-cyan-50 rounded-2xl border border-cyan-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all col-span-2 sm:col-span-1 lg:col-span-1">
-                        <p className="text-[10px] text-cyan-600 font-bold uppercase mb-2">Registered Unit</p>
-                        <p className="text-2xl font-black text-cyan-700">{inventoryData.metrics.soldUnits.value.toLocaleString()}</p>
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <div className="w-full text-center text-neutral-500 py-12">No inventory data available</div>
-                )}
-              </div>
-            </div>
-            )}
-          </div>
-
-        </>
-      )
-
-    case 'manager': {
-      const managerHasCallAccess = hasPermission?.('module_access_calls') ?? true
-      return (
-        <>
-
-          {/* Manager-specific sections grid */}
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 mb-8">
-
-            {(hasPermission?.('module_access_team') ?? true) && pipelineDateRange && setPipelineDateRange && pipelineLoading !== undefined && (
-              <div className="h-full min-w-0">
-                <div className="bg-background-secondary p-3 rounded-lg shadow-lg border h-full flex flex-col min-w-0">
-                  <div className="mb-3">
-                    <div className="flex items-center justify-between">
-                      <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                        <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                        </svg>
-                        Pipeline Overview
-                      </h2>
-                      <PipelineAnalyticsControls
-                        dateRange={pipelineDateRange}
-                        onDateRangeChange={setPipelineDateRange}
-                        loading={pipelineLoading}
-                      />
-                    </div>
-                  </div>
-                  <div className="flex-1">
-                    <PipelineAnalyticsChart data={pipelineAnalyticsData} loading={pipelineLoading} userRole={user?.role} />
-                  </div>
-                </div>
-              </div>
-            )}
-
-
-            {managerHasCallAccess && (
-              <div className="h-full min-w-0">
-                <MissedCallNotifications />
-              </div>
-            )}
-          </div>
-
-
-          {(hasPermission?.('module_access_leads') || hasPermission?.('access_leads') || hasPermission?.('access_leads_readonly')) && recentLeads && recentLeads.filter(l => l.status !== 'Qualified').length > 0 && (
-            <div className="mb-8">
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-                <div className="mb-6">
-                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
-                    </svg>
-                    Team Leads
-                  </h2>
-                </div>
-                <div className="p-6">
-                  <TeamLeadsList leads={recentLeads.filter(l => l.status !== 'Qualified') as LeadRow[]} navigate={navigate} />
-                </div>
-              </div>
-            </div>
-          )}
-        </>
-      )
-    }
-
-    case 'agent':
-    default:
-      return (
-        <>
-
-          {/* Recent Leads for Agent */}
-          {recentLeads && recentLeads.filter(l => l.status !== 'Qualified').length > 0 && (
-            <div className="mb-8">
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-                <div className="mb-6">
-                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
-                    </svg>
-                    My Recent Leads
-                  </h2>
-                </div>
-                <div className="p-6">
-                  <RecentLeadsList leads={recentLeads.filter(l => l.status !== 'Qualified')} navigate={navigate as NavigateFunction} profile={profile} />
-                </div>
-              </div>
-            </div>
-          )}
-        </>
-      )
-  }
-}
 
 // System Analytics Chart Component
 function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string; organizations: number; managers: number; agents: number; leads: number }>, loading?: boolean }) {
