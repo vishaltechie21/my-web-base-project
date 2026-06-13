@@ -4,12 +4,17 @@ import { usePermissions } from '../components/layout/permissions-context';
 import { useFeatures } from '../hooks/useFeatures';
 import { useAuthorizationAccess } from '../components/layout/authorization-context';
 import { resolveHomeRoute } from '../utils/resolveHomeRoute';
+import Loader from '../components/Loader';
 
 export default function NoAccess() {
-  const { data: profile } = useProfile();
-  const { hasPermission } = usePermissions();
-  const { hasFeature } = useFeatures();
-  const { can } = useAuthorizationAccess();
+  const { data: profile, loading: profileLoading } = useProfile();
+  const { hasPermission, isLoading: permissionsLoading } = usePermissions();
+  const { hasFeature, isLoading: featuresLoading } = useFeatures();
+  const { can, isLoading: authLoading } = useAuthorizationAccess();
+
+  if (profileLoading || permissionsLoading || featuresLoading || authLoading) {
+    return <Loader label="Checking access..." fullScreen />;
+  }
 
   const home = resolveHomeRoute(profile ?? null, hasPermission, hasFeature, can);
   if (home !== '/no-access' && home !== '/login') {

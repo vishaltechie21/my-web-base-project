@@ -3311,12 +3311,12 @@ export default function App() {
 }
 
 function RootRedirect() {
-  const { data: profile, loading } = useProfile();
-  const { hasPermission } = usePermissions();
-  const { hasFeature } = useFeatures();
-  const { can } = useAuthorizationAccess();
+  const { data: profile, loading: profileLoading } = useProfile();
+  const { hasPermission, isLoading: permissionsLoading } = usePermissions();
+  const { hasFeature, isLoading: featuresLoading } = useFeatures();
+  const { can, isLoading: authLoading } = useAuthorizationAccess();
 
-  if (loading) {
+  if (profileLoading || permissionsLoading || featuresLoading || authLoading) {
     return <Loader label="Loading..." fullScreen />;
   }
 
@@ -3329,12 +3329,12 @@ function RootRedirect() {
 }
 
 function DashboardRoute() {
-  const { data: profile, loading } = useProfile();
-  const { hasPermission } = usePermissions();
-  const { hasFeature } = useFeatures();
-  const { can } = useAuthorizationAccess();
+  const { data: profile, loading: profileLoading } = useProfile();
+  const { hasPermission, isLoading: permissionsLoading } = usePermissions();
+  const { hasFeature, isLoading: featuresLoading } = useFeatures();
+  const { can, isLoading: authLoading } = useAuthorizationAccess();
 
-  if (loading) {
+  if (profileLoading || permissionsLoading || featuresLoading || authLoading) {
     return <Loader label="Loading..." fullScreen />;
   }
 
