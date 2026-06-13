@@ -42,7 +42,11 @@ export default function ProjectDetail() {
   const { data: profile, loading: profileLoading } = useProfile()
 
   const hasPermission = useCallback((permission: OrganizationPermission): boolean => {
-    if (profile?.role === 'administrator' || profile?.role === 'organization') return true
+    if (profile?.role === 'organization') {
+      if (permission === 'view_only_added_units') return false
+      return true
+    }
+    if (profile?.role === 'administrator') return true
     return profile?.permissions?.includes(permission) ?? false
   }, [profile])
 
@@ -1553,7 +1557,7 @@ export default function ProjectDetail() {
                     </button>
                   </div>
                 )}
-                {['organization', 'administrator'].includes(profile?.role || '') && profile?.permissions?.includes('can_export_units') && project?.plots && project.plots.length > 0 && (
+                {hasPermission('can_export_units') && project?.plots && project.plots.length > 0 && (
                   <button
                     type="button"
                     onClick={handleOpenExportModal}
@@ -1582,7 +1586,7 @@ export default function ProjectDetail() {
                     </span>
                   )}
                 </button>
-                {profile?.role === 'organization' && (
+                {hasPermission('can_add_projects') && (
                   <>
                     <div className="flex items-center gap-2">
                       <button
@@ -1661,7 +1665,7 @@ export default function ProjectDetail() {
                   </div>
                 </div>
                 <div className="flex items-center space-x-2">
-                  {profile?.role === 'organization' && (
+                  {hasPermission('can_export_units') && (
                     <button
                       type="button"
                       onClick={handleOpenExportModal}

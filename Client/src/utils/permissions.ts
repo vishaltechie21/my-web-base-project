@@ -97,7 +97,8 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   access_whatsapp: 'Access WhatsApp Integration page',
   access_google_ads: 'Access Google Ads Integration page',
   can_see_overdue_price: 'Allow viewing Overdue Price Units page',
-  view_only_added_units: 'Only view added unit boxes (hides empty slots and compacts layout)'
+  view_only_added_units: 'Only view added unit boxes (hides empty slots and compacts layout)',
+  can_add_projects: 'Allow creating and editing projects'
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
@@ -155,7 +156,8 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'access_whatsapp',
   'access_google_ads',
   'can_see_overdue_price',
-  'view_only_added_units'
+  'view_only_added_units',
+  'can_add_projects'
 ]
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
@@ -248,6 +250,7 @@ export const PERMISSION_TO_FEATURE_MAP: Partial<Record<OrganizationPermission, C
   access_google_ads: 'integrations',
   can_see_overdue_price: 'units',
   view_only_added_units: 'units',
+  can_add_projects: 'units',
 }
 
 export function getRequiredFeatureForPermission(
@@ -418,7 +421,20 @@ export function hasPermissionSync(
     return false
   }
 
-  if (user.role === 'administrator' || user.role === 'organization') {
+  if (user.role === 'organization') {
+    if (permission === 'view_only_added_units') {
+      return false
+    }
+    if (user.features && user.features.length > 0) {
+      const requiredFeature = getRequiredFeatureForPermission(permission)
+      if (requiredFeature && requiredFeature !== 'units') {
+        return user.features.includes(requiredFeature)
+      }
+    }
+    return true
+  }
+
+  if (user.role === 'administrator') {
     if (user.features && user.features.length > 0) {
       const requiredFeature = getRequiredFeatureForPermission(permission)
       if (requiredFeature) {

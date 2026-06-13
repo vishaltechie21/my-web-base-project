@@ -1126,8 +1126,14 @@ export default function App() {
                               path="/projects/new"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
+                                  allowedRoles={[
+                                    "administrator",
+                                    "organization",
+                                    "manager",
+                                    "agent",
+                                  ]}
                                   feature="units"
+                                  permissions="can_add_projects"
                                 >
                                   <CreateProject />
                                 </AuthorizedRoute>
@@ -1153,8 +1159,14 @@ export default function App() {
                               path="/projects/:id/edit"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
+                                  allowedRoles={[
+                                    "administrator",
+                                    "organization",
+                                    "manager",
+                                    "agent",
+                                  ]}
                                   feature="units"
+                                  permissions="can_add_projects"
                                 >
                                   <EditProject />
                                 </AuthorizedRoute>

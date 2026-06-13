@@ -230,6 +230,10 @@ export default function PermissionsPage() {
         if (!hasLeadsAccess) return prev; // Cannot enable if leads access is off
       }
 
+      if (permission === "can_add_projects") {
+        if (!prev.includes("access_units_grid_view")) return prev;
+      }
+
       const next = prev.includes(permission)
         ? prev.filter((p) => p !== permission)
         : [...prev, permission];
@@ -240,6 +244,10 @@ export default function PermissionsPage() {
         !next.includes("access_leads_readonly")
       ) {
         return next.filter((p) => p !== "access_lead_profile");
+      }
+
+      if (!next.includes("access_units_grid_view")) {
+        return next.filter((p) => p !== "can_add_projects");
       }
 
       return next;
@@ -858,6 +866,31 @@ export default function PermissionsPage() {
                 enabled={rolePermissions.includes("view_only_added_units")}
                 onToggle={() => togglePermission("view_only_added_units")}
                 disabled={!canManageRole(selectedRole)}
+              />
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <PermissionToggle
+                  permission="access_units_grid_view"
+                  description="Allow grid/full-page view access to projects/units"
+                  enabled={rolePermissions.includes("access_units_grid_view")}
+                  onToggle={() => togglePermission("access_units_grid_view")}
+                  disabled={!canManageRole(selectedRole)}
+                />
+                <PermissionToggle
+                  permission="access_units_table_view"
+                  description="Allow table/list view access to projects/units"
+                  enabled={rolePermissions.includes("access_units_table_view")}
+                  onToggle={() => togglePermission("access_units_table_view")}
+                  disabled={!canManageRole(selectedRole)}
+                />
+              </div>
+
+              <PermissionToggle
+                permission="can_add_projects"
+                description="Allow creating and editing projects"
+                enabled={rolePermissions.includes("can_add_projects") && rolePermissions.includes("access_units_grid_view")}
+                onToggle={() => togglePermission("can_add_projects")}
+                disabled={!canManageRole(selectedRole) || !rolePermissions.includes("access_units_grid_view")}
               />
 
               {/* Collapsible dropdowns per status */}

@@ -103,7 +103,11 @@ export function AuthorizedRoute({
   }
 
   if (feature && !passesFeatureRouteGate(feature, hasFeature, hasPermission, bypassKeys)) {
-    return fallback ?? <Navigate to={dashboardRoute} replace />
+    if (feature === 'units' && profile.role === 'organization') {
+      // Bypass units feature check for org role
+    } else {
+      return fallback ?? <Navigate to={dashboardRoute} replace />
+    }
   }
 
   if (module && action && !hasModuleAction && !hasBypass) {

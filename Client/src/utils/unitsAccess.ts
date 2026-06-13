@@ -37,7 +37,7 @@ export function canUserViewInventoryProjects(
     return false;
   }
   if (profile.role === 'organization') {
-    return hasFeature('units') || hasUnitsModuleAccess(hasPermission, hasFeature, can);
+    return true;
   }
   return hasUnitsModuleAccess(hasPermission, hasFeature, can);
 }
@@ -55,10 +55,19 @@ export function canUserViewOverdueUnits(
   if (profile.role === 'administrator') {
     return hasFeature('units');
   }
+  if (profile.role === 'organization') {
+    return true;
+  }
   return can('units', 'view') || hasPermission('module_access_inventory');
 }
 
-export function canUserViewOverduePriceUnits(hasPermission: PermissionCheck): boolean {
+export function canUserViewOverduePriceUnits(
+  profile: CrmUserProfile | null,
+  hasPermission: PermissionCheck
+): boolean {
+  if (profile?.role === 'organization') {
+    return true;
+  }
   return hasPermission('can_see_overdue_price');
 }
 

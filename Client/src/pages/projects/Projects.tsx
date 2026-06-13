@@ -433,7 +433,7 @@ export default function Projects() {
               <h1 className="text-4xl font-bold text-neutral-800">Your Projects</h1>
             </div>
           </div>
-          {profile?.role === 'organization' && (
+          {hasPermission('can_add_projects') && (
             <button
               onClick={handleAddProject}
               className="bg-primary text-white px-6 py-3 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg"
@@ -523,7 +523,7 @@ export default function Projects() {
           <p className="text-neutral-600 mb-6 max-w-md mx-auto">
             Get started by creating your first project. Each project can have multiple plots that you can track and manage.
           </p>
-          {profile?.role === 'organization' && (
+          {hasPermission('can_add_projects') && (
             <button
               onClick={handleAddProject}
               className="bg-primary text-white px-6 py-3 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer inline-flex items-center gap-2 shadow-lg"

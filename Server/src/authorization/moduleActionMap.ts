@@ -107,6 +107,7 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
   'units.table.view': 'access_units_table_view',
   'units.grid.view': 'access_units_grid_view',
   'units.overdue_price.view': 'can_see_overdue_price',
+  'units.add_projects': 'can_add_projects',
 };
 
 export function getModuleActionKey(module: string, action: string): string {
