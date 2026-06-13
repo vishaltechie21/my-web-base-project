@@ -2,7 +2,7 @@ import { useEffect, useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { CrmRole, OrganizationPermission, CRMFeature } from '../../types/user'
 import { CORE_PERMISSIONS, HRMS_PERMISSIONS, PERMISSION_DESCRIPTIONS, getRequiredFeatureForPermission } from '../../utils/permissions'
-import { getAvailableFeatures, FEATURE_DESCRIPTIONS, FEATURE_ICONS, CRM_FEATURES, HRMS_FEATURES } from '../../utils/features'
+import { FEATURE_DESCRIPTIONS, FEATURE_ICONS, CRM_FEATURES, HRMS_FEATURES } from '../../utils/features'
 import { sendOrganizationWelcomeNotification } from '../../utils/notifications'
 import { DefaultRulesService } from '../../services/defaultRulesService'
 import { UserService } from '../../services/userService'
@@ -18,11 +18,8 @@ import { useFormContext } from '../../hooks/useFormContext'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 
-const AVAILABLE_FEATURES = getAvailableFeatures()
-const AVAILABLE_STATUS_OPTIONS = OrganizationLeadStatusService.getAvailableStatusOptions()
 
-// Employee permissions that should be combined
-const EMPLOYEE_PERMISSIONS: OrganizationPermission[] = ['create_employees', 'view_employees', 'edit_employees', 'delete_employees']
+const AVAILABLE_STATUS_OPTIONS = OrganizationLeadStatusService.getAvailableStatusOptions()
 
 const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
@@ -97,7 +94,6 @@ export default function AddOrganization() {
   const [plannedUsers, setPlannedUsers] = useState<PlannedUser[]>([])
   const [showAllPermissions, setShowAllPermissions] = useState(false)
   const [showStatusOptions, setShowStatusOptions] = useState(false)
-  const [showHrmsPermissions, setShowHrmsPermissions] = useState(false)
   const [activeFeatureTab, setActiveFeatureTab] = useState<'crm' | 'hrms'>('crm')
   const [crmGroupExpanded, setCrmGroupExpanded] = useState<Record<string, boolean>>({
     hrms_employees: true,
@@ -278,33 +274,7 @@ export default function AddOrganization() {
   const allFeaturesSelected = (activeFeatureTab === 'crm' ? CRM_FEATURES : HRMS_FEATURES).every((feature) =>
     organization.features.includes(feature)
   )
-  
-  // Filter out onboarding/offboarding and employee permissions from individual permissions (they're combined)
-  const hrmsPermissionsWithoutCombined = HRMS_PERMISSIONS.filter(
-    p => p !== 'manage_onboarding' && 
-         p !== 'manage_offboarding' && 
-         !EMPLOYEE_PERMISSIONS.includes(p)
-  )
-  const hrmsPermissionsSelected = hrmsPermissionsWithoutCombined.every((permission) =>
-    organization.permissions.includes(permission)
-  ) && organization.permissions.includes('manage_onboarding') && 
-      organization.permissions.includes('manage_offboarding') &&
-      EMPLOYEE_PERMISSIONS.every(p => organization.permissions.includes(p))
-  
-  // Combined boarding permission check
-  const boardingPermissionsSelected = organization.permissions.includes('manage_onboarding') && 
-                                      organization.permissions.includes('manage_offboarding')
-  
-  // Combined employee permission check
-  const employeePermissionsSelected = EMPLOYEE_PERMISSIONS.every(p => 
-    organization.permissions.includes(p)
-  )
-  const allPermissionsSelected = (activeFeatureTab === 'crm' ? CORE_PERMISSIONS : HRMS_PERMISSIONS.filter(p => {
-    const required = getRequiredFeatureForPermission(p)
-    return !required || organization.features.includes(required)
-  })).every((permission) =>
-    organization.permissions.includes(permission)
-  )
+
   const allStatusesSelected = AVAILABLE_STATUS_OPTIONS.every((statusMeta) =>
     organization.leadStatuses.includes(statusMeta.status)
   )
@@ -327,91 +297,6 @@ export default function AddOrganization() {
     }
   }
 
-  const handleToggleAllPermissions = (checked: boolean) => {
-    if (activeFeatureTab === 'crm') {
-      setOrganization(prev => ({
-        ...prev,
-        permissions: checked
-          ? Array.from(new Set([...prev.permissions, ...CORE_PERMISSIONS]))
-          : prev.permissions.filter(p => !CORE_PERMISSIONS.includes(p))
-      }))
-    } else {
-      setOrganization(prev => {
-        const activeHrmsPerms = HRMS_PERMISSIONS.filter(p => {
-          const required = getRequiredFeatureForPermission(p)
-          return !required || prev.features.includes(required)
-        })
-        return {
-          ...prev,
-          permissions: checked
-            ? Array.from(new Set([...prev.permissions, ...activeHrmsPerms]))
-            : prev.permissions.filter(p => !activeHrmsPerms.includes(p))
-        }
-      })
-    }
-  }
-
-  const handleToggleAllHrmsPermissions = (checked: boolean) => {
-    setOrganization(prev => {
-      const coreOnly = prev.permissions.filter(permission => CORE_PERMISSIONS.includes(permission))
-      if (!checked) {
-        return { ...prev, permissions: coreOnly }
-      }
-
-      return {
-        ...prev,
-        permissions: [...coreOnly, ...HRMS_PERMISSIONS]
-      }
-    })
-  }
-
-  const handleToggleBoardingPermissions = (checked: boolean) => {
-    setOrganization(prev => {
-      if (checked) {
-        // Add both onboarding and offboarding permissions
-        const newPermissions = [...prev.permissions]
-        if (!newPermissions.includes('manage_onboarding')) {
-          newPermissions.push('manage_onboarding')
-        }
-        if (!newPermissions.includes('manage_offboarding')) {
-          newPermissions.push('manage_offboarding')
-        }
-        return { ...prev, permissions: newPermissions }
-      } else {
-        // Remove both onboarding and offboarding permissions
-        return {
-          ...prev,
-          permissions: prev.permissions.filter(
-            p => p !== 'manage_onboarding' && p !== 'manage_offboarding'
-          )
-        }
-      }
-    })
-  }
-
-  const handleToggleEmployeePermissions = (checked: boolean) => {
-    setOrganization(prev => {
-      if (checked) {
-        // Add all employee permissions
-        const newPermissions = [...prev.permissions]
-        EMPLOYEE_PERMISSIONS.forEach(permission => {
-          if (!newPermissions.includes(permission)) {
-            newPermissions.push(permission)
-          }
-        })
-        return { ...prev, permissions: newPermissions }
-      } else {
-        // Remove all employee permissions
-        return {
-          ...prev,
-          permissions: prev.permissions.filter(
-            p => !EMPLOYEE_PERMISSIONS.includes(p)
-          )
-        }
-      }
-    })
-  }
-
   const handleToggleAllStatuses = (checked: boolean) => {
     setOrganization(prev => ({
       ...prev,
@@ -426,9 +311,6 @@ useEffect(() => {
       ...prev,
       permissions: prev.permissions.filter(permission => CORE_PERMISSIONS.includes(permission))
     }))
-    setShowHrmsPermissions(false)
-  } else {
-    setShowHrmsPermissions(true)
   }
 }, [hrmsFeatureSelected])
 

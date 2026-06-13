@@ -1,0 +1,253 @@
+import type { CrmUserProfile, OrganizationPermission, CRMFeature } from '../types/user';
+import {
+  canUserViewCallerDesk,
+  canUserViewDeals,
+  canUserViewIvrWale,
+  canUserViewLeads,
+  canUserViewOpenTasks,
+} from './crmAccess';
+import { canAccessFeatureModule } from './featureAccess';
+import { canUserViewInventoryProjects } from './unitsAccess';
+import { getCanonicalRoute } from './canonicalRoutes';
+
+type PermissionCheck = (permission: OrganizationPermission) => boolean;
+type FeatureCheck = (feature: CRMFeature) => boolean;
+type ModuleCheck = (module: string, action: string) => boolean;
+
+function isTopTierRole(role: CrmUserProfile['role'] | undefined): boolean {
+  return (
+    role === 'administrator' ||
+    role === 'organization' ||
+    role === 'channel_partner'
+  );
+}
+
+/**
+ * Permission-first home route for internal org members.
+ * Top-tier roles keep role-prefixed dashboards; partners unchanged.
+ */
+export function resolveHomeRoute(
+  profile: CrmUserProfile | null,
+  hasPermission: PermissionCheck,
+  hasFeature: FeatureCheck,
+  can: ModuleCheck
+): string {
+  if (!profile) {
+    return '/login';
+  }
+
+  if (profile.role === 'administrator') {
+    return '/superadmin/dashboard';
+  }
+  if (profile.role === 'organization') {
+    return '/organization/dashboard';
+  }
+  if (profile.role === 'channel_partner') {
+    return '/channel-partner/dashboard';
+  }
+
+  if (profile.role === 'hr') {
+    return '/hrms';
+  }
+
+  const candidates: Array<{ allowed: boolean; path: string }> = [
+    {
+      allowed: canUserViewLeads(profile, hasPermission, hasFeature),
+      path: getCanonicalRoute('/dashboard', profile.role),
+    },
+    {
+      allowed: canUserViewInventoryProjects(profile, hasPermission, hasFeature, can),
+      path: getCanonicalRoute('/projects', profile.role),
+    },
+    {
+      allowed:
+        canAccessFeatureModule('units', hasFeature, hasPermission) &&
+        hasPermission('module_access_inventory'),
+      path: getCanonicalRoute('/inventory/dashboard', profile.role),
+    },
+    {
+      allowed: canUserViewDeals(profile, hasPermission, hasFeature),
+      path: getCanonicalRoute('/deals', profile.role),
+    },
+    {
+      allowed: canUserViewOpenTasks(profile, hasPermission, hasFeature),
+      path: getCanonicalRoute('/activities', profile.role),
+    },
+    {
+      allowed:
+        canUserViewCallerDesk(profile, hasPermission, hasFeature) ||
+        canUserViewIvrWale(profile, hasPermission, hasFeature),
+      path: getCanonicalRoute('/calls', profile.role),
+    },
+    {
+      allowed: canAccessFeatureModule('assignment_rules', hasFeature, hasPermission),
+      path: getCanonicalRoute('/lead-management', profile.role),
+    },
+    {
+      allowed: canAccessFeatureModule('team_management', hasFeature, hasPermission),
+      path: getCanonicalRoute('/my-team', profile.role),
+    },
+    {
+      allowed:
+        hasFeature('hrms') &&
+        (hasPermission('module_access_hrms') ||
+          hasPermission('view_employees') ||
+          hasPermission('manage_attendance')),
+      path: '/hrms',
+    },
+  ];
+
+  for (const { allowed, path } of candidates) {
+    if (allowed) {
+      return path;
+    }
+  }
+
+  return '/no-access';
+}
+
+/** First CRM module route (never HRMS). Used by CRM toggle / module switch. */
+export function resolveCrmEntryRoute(
+  profile: CrmUserProfile | null,
+  hasPermission: PermissionCheck,
+  hasFeature: FeatureCheck,
+  can: ModuleCheck
+): string {
+  if (!profile) {
+    return '/login';
+  }
+
+  const crmCandidates: Array<{ allowed: boolean; path: string }> = [
+    {
+      allowed: canUserViewLeads(profile, hasPermission, hasFeature),
+      path: getCanonicalRoute('/dashboard', profile.role),
+    },
+    {
+      allowed: canUserViewInventoryProjects(profile, hasPermission, hasFeature, can),
+      path: getCanonicalRoute('/projects', profile.role),
+    },
+    {
+      allowed:
+        canAccessFeatureModule('units', hasFeature, hasPermission) &&
+        hasPermission('module_access_inventory'),
+      path: getCanonicalRoute('/inventory/dashboard', profile.role),
+    },
+    {
+      allowed: canUserViewDeals(profile, hasPermission, hasFeature),
+      path: getCanonicalRoute('/deals', profile.role),
+    },
+    {
+      allowed: canUserViewOpenTasks(profile, hasPermission, hasFeature),
+      path: getCanonicalRoute('/activities', profile.role),
+    },
+    {
+      allowed:
+        canUserViewCallerDesk(profile, hasPermission, hasFeature) ||
+        canUserViewIvrWale(profile, hasPermission, hasFeature),
+      path: getCanonicalRoute('/calls', profile.role),
+    },
+    {
+      allowed: canAccessFeatureModule('assignment_rules', hasFeature, hasPermission),
+      path: getCanonicalRoute('/lead-management', profile.role),
+    },
+    {
+      allowed: canAccessFeatureModule('team_management', hasFeature, hasPermission),
+      path: getCanonicalRoute('/my-team', profile.role),
+    },
+  ];
+
+  for (const { allowed, path } of crmCandidates) {
+    if (allowed) {
+      return path;
+    }
+  }
+
+  return '/no-access';
+}
+
+export function resolveDashboardRoute(
+  profile: CrmUserProfile | null,
+  hasPermission: PermissionCheck,
+  hasFeature: FeatureCheck,
+  can: ModuleCheck
+): string {
+  if (!profile) {
+    return '/login';
+  }
+
+  if (isTopTierRole(profile.role)) {
+    return resolveHomeRoute(profile, hasPermission, hasFeature, can);
+  }
+
+  if (canUserViewLeads(profile, hasPermission, hasFeature)) {
+    return getCanonicalRoute('/dashboard', profile.role);
+  }
+
+  return resolveHomeRoute(profile, hasPermission, hasFeature, can);
+}
+
+export function canAccessHrmsModule(
+  profile: CrmUserProfile | null,
+  hasPermission: PermissionCheck,
+  hasFeature: FeatureCheck
+): boolean {
+  if (!profile) return false;
+  if (profile.role === 'administrator' || profile.role === 'organization') {
+    return hasFeature('hrms');
+  }
+  if (profile.role === 'hr') {
+    return true;
+  }
+
+  const userFeatures = profile.features as CRMFeature[] | undefined;
+  if (
+    (profile.role === 'manager' ||
+      profile.role === 'agent' ||
+      profile.role === 'other') &&
+    Array.isArray(userFeatures) &&
+    userFeatures.length > 0
+  ) {
+    const hasExplicitHrms =
+      userFeatures.includes('hrms') ||
+      userFeatures.some((f) => f.startsWith('hrms_'));
+    if (!hasExplicitHrms) {
+      return false;
+    }
+  }
+
+  return (
+    hasFeature('hrms') &&
+    (hasPermission('module_access_hrms') ||
+      hasPermission('view_employees') ||
+      hasPermission('manage_attendance') ||
+      hasPermission('approve_leaves'))
+  );
+}
+
+export function canAccessCrmModule(
+  profile: CrmUserProfile | null,
+  hasPermission: PermissionCheck,
+  hasFeature: FeatureCheck,
+  can: ModuleCheck
+): boolean {
+  if (!profile) return false;
+  if (profile.role === 'hr') {
+    return false;
+  }
+  if (profile.role === 'administrator' || profile.role === 'organization') {
+    return true;
+  }
+
+  return (
+    canUserViewLeads(profile, hasPermission, hasFeature) ||
+    canUserViewDeals(profile, hasPermission, hasFeature) ||
+    canUserViewOpenTasks(profile, hasPermission, hasFeature) ||
+    canUserViewCallerDesk(profile, hasPermission, hasFeature) ||
+    canUserViewIvrWale(profile, hasPermission, hasFeature) ||
+    canUserViewInventoryProjects(profile, hasPermission, hasFeature, can) ||
+    canAccessFeatureModule('assignment_rules', hasFeature, hasPermission) ||
+    canAccessFeatureModule('team_management', hasFeature, hasPermission) ||
+    canAccessFeatureModule('integrations', hasFeature, hasPermission) ||
+    canAccessFeatureModule('analytics', hasFeature, hasPermission)
+  );
+}

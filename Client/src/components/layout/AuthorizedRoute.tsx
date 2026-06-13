@@ -3,16 +3,17 @@ import { Navigate } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { useFeatures } from '../../hooks/useFeatures'
 import { usePermissions } from './permissions-context'
-import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
+import { useAuthorizationAccess } from './authorization-context'
 import { FEATURE_PERMISSION_BYPASS } from '../../utils/routeAccessConfig'
 import { evaluateModuleAction } from '../../utils/moduleActionMap'
 import { passesFeatureRouteGate } from '../../utils/featureAccess'
+import { resolveDashboardRoute } from '../../utils/resolveHomeRoute'
 import type { CRMFeature, OrganizationPermission } from '../../types/user'
 import Loader from '../Loader'
 
 export interface AuthorizedRouteProps {
   children: ReactNode
-  /** Legacy role allow-list; required when set, but never sufficient alone for feature/module routes */
+  /** @deprecated Phase 3: no longer enforced — access is permission/feature/module only */
   allowedRoles?: string[]
   /** Org feature module gate */
   feature?: CRMFeature
@@ -53,11 +54,10 @@ function resolveFeatureBypass(feature?: CRMFeature): OrganizationPermission[] {
 }
 
 /**
- * Permission + feature first; role is required when allowedRoles is set but never grants access alone.
+ * Permission + feature first; role allow-lists are ignored (Phase 3).
  */
 export function AuthorizedRoute({
   children,
-  allowedRoles,
   feature,
   permissions,
   permissionBypass,
@@ -70,6 +70,7 @@ export function AuthorizedRoute({
   const { data: profile, loading: profileLoading } = useProfile()
   const { hasFeature, isLoading: featuresLoading } = useFeatures()
   const { hasPermission, isLoading: permissionsLoading } = usePermissions()
+  const { can } = useAuthorizationAccess()
 
   const explicitBypass = resolvePermissionList(permissionBypass)
   const featureBypass = resolveFeatureBypass(feature)
@@ -77,7 +78,8 @@ export function AuthorizedRoute({
     explicitBypass.length > 0 ? explicitBypass : featureBypass
   const requiredPermissions = resolvePermissionList(permissions)
   const dashboardRoute =
-    redirectTo ?? getRoleBasedRoute('/dashboard', profile?.role)
+    redirectTo ??
+    resolveDashboardRoute(profile ?? null, hasPermission, hasFeature, can)
 
   if (profileLoading || featuresLoading || permissionsLoading) {
     return <Loader label="Loading access..." fullScreen />
@@ -94,13 +96,6 @@ export function AuthorizedRoute({
   const hasModuleAction =
     Boolean(module && action) &&
     evaluateModuleAction(module!, action!, hasPermission)
-
-  const roleAllowed =
-    !allowedRoles || allowedRoles.includes(profile.role)
-
-  if (allowedRoles && !roleAllowed && !hasBypass) {
-    return fallback ?? <Navigate to={dashboardRoute} replace />
-  }
 
   if (feature && !passesFeatureRouteGate(feature, hasFeature, hasPermission, bypassKeys)) {
     if (feature === 'units' && profile.role === 'organization') {

@@ -260,6 +260,10 @@ export function derivePermissionsForFeatures(features: string[], role: string): 
     }
   }
 
+  if (featureSet.has('assignment_rules')) {
+    permissions.push('manage_assignment_rules');
+  }
+
   return Array.from(new Set(permissions));
 }
 

@@ -164,7 +164,13 @@ import ActivityLogs from './pages/sessions/ActivityLogs'
 import ReportsPage from './pages/sessions/Reports'
 import { useProfile } from "./hooks/useProfile";
 import { usePermissions } from "./components/layout/permissions-context";
+import { useFeatures } from "./hooks/useFeatures";
+import { useAuthorizationAccess } from "./components/layout/authorization-context";
 import { RoleBasedRedirect } from "./components/layout/RoleBasedRedirect";
+import { resolveHomeRoute, resolveDashboardRoute } from "./utils/resolveHomeRoute";
+import { getCanonicalRoute } from "./utils/canonicalRoutes";
+import NoAccess from "./pages/NoAccess";
+import Loader from "./components/Loader";
 
 import Departments from "./pages/hrms/department/Departments";
 
@@ -196,6 +202,10 @@ export default function App() {
                             <Route
                               path="/dashboard"
                               element={<DashboardRoute />}
+                            />
+                            <Route
+                              path="/no-access"
+                              element={<NoAccess />}
                             />
                             <Route
                               path="/permission"
@@ -3308,79 +3318,45 @@ export default function App() {
 function RootRedirect() {
   const { data: profile, loading } = useProfile();
   const { hasPermission } = usePermissions();
+  const { hasFeature } = useFeatures();
+  const { can } = useAuthorizationAccess();
 
   if (loading) {
-    return null;
+    return <Loader label="Loading..." fullScreen />;
   }
 
   if (!profile) {
     return <Navigate to="/login" replace />;
   }
 
-  if (profile.role === "hr") {
-    return <Navigate to="/hrms" replace />;
-  }
-
-  const hasLeadsAccess =
-    profile.role === "other" &&
-    (hasPermission("access_leads") || hasPermission("access_leads_readonly"));
-
-  if (profile.role === "other" && !hasLeadsAccess) {
-    return <Navigate to="/hrms" replace />;
-  }
-
-  // Redirect to role-based dashboard
-  const rolePrefix =
-    profile?.role === "agent"
-      ? "/agent"
-      : profile?.role === "manager"
-        ? "/manager"
-        : profile?.role === "channel_partner"
-          ? "/channel-partner"
-          : profile?.role === "organization"
-            ? "/organization"
-            : profile?.role === "administrator"
-              ? "/superadmin"
-              : profile?.role === "other"
-                ? "/other"
-                : "/dashboard";
-  return <Navigate to={`${rolePrefix}/dashboard`} replace />;
+  const home = resolveHomeRoute(profile, hasPermission, hasFeature, can);
+  return <Navigate to={home} replace />;
 }
 
 function DashboardRoute() {
   const { data: profile, loading } = useProfile();
   const { hasPermission } = usePermissions();
+  const { hasFeature } = useFeatures();
+  const { can } = useAuthorizationAccess();
 
   if (loading) {
-    return null;
+    return <Loader label="Loading..." fullScreen />;
   }
 
-  if (profile?.role === "hr") {
-    return <Navigate to="/hrms" replace />;
+  if (!profile) {
+    return <Navigate to="/login" replace />;
   }
 
-  const hasLeadsAccess =
-    profile?.role === "other" &&
-    (hasPermission("access_leads") || hasPermission("access_leads_readonly"));
+  const dashboardPath = getCanonicalRoute("/dashboard", profile.role);
+  const home = resolveDashboardRoute(profile, hasPermission, hasFeature, can);
 
-  if (profile?.role === "other" && !hasLeadsAccess) {
-    return <Navigate to="/hrms" replace />;
+  if (home !== dashboardPath) {
+    return <Navigate to={home} replace />;
   }
 
-  // Redirect to role-based dashboard
-  const rolePrefix =
-    profile?.role === "agent"
-      ? "/agent"
-      : profile?.role === "manager"
-        ? "/manager"
-        : profile?.role === "channel_partner"
-          ? "/channel-partner"
-          : profile?.role === "organization"
-            ? "/organization"
-            : profile?.role === "administrator"
-              ? "/superadmin"
-              : profile?.role === "other"
-                ? "/other"
-                : "/dashboard";
-  return <Navigate to={`${rolePrefix}/dashboard`} replace />;
+  return (
+    <CRMLeadGuard>
+      <Dashboard />
+    </CRMLeadGuard>
+  );
 }

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { useFeatures } from "../../hooks/useFeatures";
 import { usePermissions } from "./permissions-context";
+import { useAuthorizationAccess } from "./authorization-context";
 import {
   canUserViewDeals,
   canUserViewWonDeals,
@@ -9,7 +10,7 @@ import {
   canUserViewReopenRequests
 } from "../../utils/crmAccess";
 import { useProfile } from "../../hooks/useProfile";
-import { getRoleBasedRoute } from "../../utils/roleBasedRoutes";
+import { resolveDashboardRoute } from "../../utils/resolveHomeRoute";
 import Loader from "../Loader";
 
 interface CRMDealGuardProps {
@@ -30,20 +31,17 @@ export function CRMDealGuard({
 }: CRMDealGuardProps) {
   const { data: profile } = useProfile();
   const { hasFeature, isLoading: featuresLoading } = useFeatures();
-  const resolvedRedirect = redirectTo ?? getRoleBasedRoute("/dashboard", profile?.role);
-  const {
-    hasPermission,
-    isLoading: permissionsLoading,
-    user,
-  } = usePermissions();
+  const { hasPermission, isLoading: permissionsLoading, user } = usePermissions();
+  const { can } = useAuthorizationAccess();
+  const resolvedRedirect =
+    redirectTo ?? resolveDashboardRoute(profile ?? null, hasPermission, hasFeature, can);
 
   if (featuresLoading || permissionsLoading) {
     return <Loader label="Verifying Deal access..." fullScreen />;
   }
 
-  // Use the centralized utility to check access
   let hasAccess = false;
-  
+
   if (type === "all") {
     hasAccess = canUserViewDeals(user, hasPermission, hasFeature);
   } else if (type === "won") {

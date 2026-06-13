@@ -16,6 +16,8 @@ import type { CrmUserProfile } from '../../types/user'
 import CallOverlay from '../CallOverlay'
 import Swal from 'sweetalert2'
 import { usePermissions } from './permissions-context'
+import { useAuthorizationAccess } from './authorization-context'
+import { canAccessCrmModule, canAccessHrmsModule, resolveCrmEntryRoute } from '../../utils/resolveHomeRoute'
 import GlobalBirthdayBanner from './GlobalBirthdayBanner'
 import { ActivityTracker } from './ActivityTracker'
 
@@ -41,9 +43,10 @@ export default function AppLayout() {
   const { hasFeature } = useFeatures()
   const { isFormActive, formType, hasUserInteracted } = useFormContext()
   const { hasPermission } = usePermissions()
-  const hasHRMSFeature = hasFeature('hrms')
-  const canAccessLeads = hasPermission('access_leads') || hasPermission('access_leads_readonly')
-  const managerCanAccessHRMS = profile?.role === 'manager' ? hasPermission('module_access_hrms') : true
+  const { can } = useAuthorizationAccess()
+  const showCrmModule = canAccessCrmModule(profile ?? null, hasPermission, hasFeature, can)
+  const showHrmsModule = canAccessHrmsModule(profile ?? null, hasPermission, hasFeature)
+  const showModuleToggle = showCrmModule && showHrmsModule && hasFeature('hrms')
 
   const location = useLocation()
 
@@ -677,11 +680,14 @@ export default function AppLayout() {
             <div className="flex shrink-0 items-center gap-2 sm:gap-3">
               
               
-              {hasHRMSFeature && profile?.role !== 'hr' && managerCanAccessHRMS && (
-                (profile?.role !== 'other' || canAccessLeads || (profile.features && profile.features.some(f => f !== 'hrms'))) && (
+              {showModuleToggle && (
                   <div className="flex items-center gap-2 border-r border-white/20 pr-3 mr-2">
                     <button
-                      onClick={() => { void attemptNavigation('/dashboard') }}
+                      onClick={() => {
+                        void attemptNavigation(
+                          resolveCrmEntryRoute(profile ?? null, hasPermission, hasFeature, can)
+                        )
+                      }}
                       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer sm:text-sm ${activeModule === 'crm'
                         ? 'bg-white text-[#20AE9B] shadow-sm border border-transparent'
                         : 'text-white border border-white/60 hover:text-white hover:bg-white/10'
@@ -737,7 +743,6 @@ export default function AppLayout() {
                       </button>
                     )}
                   </div>
-                )
               )}
               <NotificationCentre />
               <ProfileDropdown userData={dropdownData} avatarImage={displayImage} formatRoleLabel={formatRoleLabel} />

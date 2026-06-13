@@ -33,7 +33,7 @@ function hasFeatureSpecificAccess(
 ): boolean {
   switch (feature) {
     case 'assignment_rules':
-      return hasPermission('manage_assignment_rules');
+      return true;
     case 'team_management':
       return (
         hasPermission('module_access_team') ||

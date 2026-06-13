@@ -2,9 +2,10 @@ import type { ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useFeatures } from '../../hooks/useFeatures'
 import { usePermissions } from './permissions-context'
+import { useAuthorizationAccess } from './authorization-context'
 import { canUserViewLeads, canUserViewLeadProfile } from '../../utils/crmAccess'
 import { useProfile } from '../../hooks/useProfile'
-import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
+import { resolveDashboardRoute } from '../../utils/resolveHomeRoute'
 import Loader from '../Loader'
 
 interface CRMLeadGuardProps {
@@ -18,24 +19,25 @@ interface CRMLeadGuardProps {
  * It uses the centralized crmAccess utility to determine if the user
  * has permission to view the leads table or specific lead profiles.
  */
-export function CRMLeadGuard({ 
-  children, 
-  requireProfile = false, 
+export function CRMLeadGuard({
+  children,
+  requireProfile = false,
   redirectTo,
 }: CRMLeadGuardProps) {
   const { data: profile } = useProfile()
   const { hasFeature, isLoading: featuresLoading } = useFeatures()
   const { hasPermission, isLoading: permissionsLoading, user } = usePermissions()
-  const resolvedRedirect = redirectTo ?? getRoleBasedRoute('/dashboard', profile?.role)
+  const { can } = useAuthorizationAccess()
+  const resolvedRedirect =
+    redirectTo ?? resolveDashboardRoute(profile ?? null, hasPermission, hasFeature, can)
 
   if (featuresLoading || permissionsLoading) {
     return <Loader label="Verifying CRM access..." fullScreen />
   }
 
-  // Use the centralized utility to check access
   const hasAccess = requireProfile
     ? canUserViewLeadProfile(user, hasPermission, hasFeature)
-    : canUserViewLeads(user, hasPermission, hasFeature);
+    : canUserViewLeads(user, hasPermission, hasFeature)
 
   if (!hasAccess) {
     return <Navigate to={resolvedRedirect} replace />

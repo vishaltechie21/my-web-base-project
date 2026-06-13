@@ -360,6 +360,42 @@ export default function PermissionsPage() {
         </div>
       )}
 
+      {/* Designation & auth engine (Phase 3) */}
+      {bundle && (profile?.role === 'organization' || profile?.role === 'administrator') && (
+        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
+          <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
+            <i className="fas fa-id-badge w-5 h-5 mr-2 text-neutral-600" aria-hidden />
+            Authorization engine
+          </h2>
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+            <div>
+              <dt className="text-neutral-500">Auth mode</dt>
+              <dd className="font-medium text-neutral-900">{bundle.auth_mode}</dd>
+            </div>
+            <div>
+              <dt className="text-neutral-500">Account class</dt>
+              <dd className="font-medium text-neutral-900">{bundle.account_class}</dd>
+            </div>
+            <div>
+              <dt className="text-neutral-500">System role</dt>
+              <dd className="font-medium text-neutral-900">{bundle.system_role ?? '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-neutral-500">Designation</dt>
+              <dd className="font-medium text-neutral-900">
+                {bundle.designation_id ? `Linked (${bundle.designation_id.slice(0, 8)}…)` : 'Not linked'}
+              </dd>
+            </div>
+          </dl>
+          <p className="mt-4 text-sm text-neutral-600">
+            Role permissions below still update legacy <code className="text-xs">users.permissions[]</code>
+            {isAuthEnforced
+              ? ' and dual-write to the new permission engine when your org is on dual or new_only mode.'
+              : ' for this organization. Switch auth_mode to dual to enable the new engine.'}
+          </p>
+        </div>
+      )}
+
       {/* Role and User Selector */}
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
         <div className="mb-6">

@@ -2,12 +2,17 @@ import { useState, useEffect, useCallback } from 'react'
 import type { ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
-import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
-import type { CrmRole } from '../../types/user'
 import { ModuleContext, type ModuleType } from './module-context'
 import { usePermissions } from './permissions-context'
 import { useFeatures } from '../../hooks/useFeatures'
-import { canUserViewLeads } from '../../utils/crmAccess'
+import { useAuthorizationAccess } from './authorization-context'
+import {
+  canAccessCrmModule,
+  canAccessHrmsModule,
+  resolveCrmEntryRoute,
+  resolveHomeRoute,
+} from '../../utils/resolveHomeRoute'
+import { hasRolePrefix, toCanonicalPath } from '../../utils/canonicalRoutes'
 
 export function ModuleProvider({ children }: { children: ReactNode }) {
   const location = useLocation()
@@ -15,138 +20,108 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
   const { data: profile } = useProfile()
   const { hasPermission } = usePermissions()
   const { hasFeature } = useFeatures()
-  const getRoleFromStorage = () => {
-    if (typeof window === 'undefined') {
-      return null
-    }
-    const savedSession = localStorage.getItem('user_session')
-    if (!savedSession) {
-      return null
-    }
-    try {
-      const parsed = JSON.parse(savedSession) as { role?: CrmRole }
-      return parsed.role ?? null
-    } catch {
-      return null
-    }
-  }
+  const { can } = useAuthorizationAccess()
 
   const [activeModule, setActiveModuleState] = useState<ModuleType>('crm')
-  const [storedRole, setStoredRole] = useState<CrmRole | null>(() => getRoleFromStorage())
 
-  useEffect(() => {
-    const handleSessionChange = () => {
-      setStoredRole(getRoleFromStorage())
-    }
-
-    window.addEventListener('sessionUpdated', handleSessionChange as EventListener)
-    window.addEventListener('storage', handleSessionChange)
-    return () => {
-      window.removeEventListener('sessionUpdated', handleSessionChange as EventListener)
-      window.removeEventListener('storage', handleSessionChange)
-    }
-  }, [])
-
-  // Determine module based on current route
   const determineModuleFromRoute = useCallback((pathname: string): ModuleType => {
-    if (pathname.startsWith('/hrms') || pathname.startsWith('/hr') || pathname.startsWith('/org/hr') || pathname.startsWith('/feedback')) {
+    if (
+      pathname.startsWith('/hrms') ||
+      pathname.startsWith('/hr') ||
+      pathname.startsWith('/org/hr') ||
+      pathname.startsWith('/feedback')
+    ) {
       return 'hrms'
-    }
-    if (pathname.startsWith('/leads') || pathname.startsWith('/activities')) {
-      return 'crm'
     }
     return 'crm'
   }, [])
 
-  // Update module when route changes
   useEffect(() => {
-    const module = determineModuleFromRoute(location.pathname)
+    const pathname = location.pathname
+    const fullPath = `${pathname}${location.search}`
 
-    // HR and "other" role users should only access HRMS unless they have lead permissions
-    if (storedRole === 'hr' && module === 'crm') {
-      const hrmsHome = '/hrms'
-      if (location.pathname !== hrmsHome) {
-        navigate(hrmsHome, { replace: true })
+    if (hasRolePrefix(pathname)) {
+      const canonical = toCanonicalPath(fullPath, profile?.role)
+      if (canonical !== fullPath) {
+        navigate(canonical, { replace: true })
+        return
       }
-      setActiveModuleState('hrms')
+    }
+
+    const module = determineModuleFromRoute(pathname)
+    const crmAllowed = canAccessCrmModule(profile ?? null, hasPermission, hasFeature, can)
+    const hrmsAllowed = canAccessHrmsModule(profile ?? null, hasPermission, hasFeature)
+    const home = resolveHomeRoute(profile ?? null, hasPermission, hasFeature, can)
+
+    if (module === 'hrms' && !hrmsAllowed) {
+      if (crmAllowed && pathname !== home) {
+        navigate(home, { replace: true })
+      } else if (!crmAllowed && pathname !== '/no-access') {
+        navigate('/no-access', { replace: true })
+      }
+      setActiveModuleState(crmAllowed ? 'crm' : 'hrms')
       return
     }
 
-    // Manager role needs specific HRMS permission to access HRMS module
-    if (storedRole === 'manager' && module === 'hrms') {
-      const hasHrmsAccess = hasPermission('module_access_hrms')
-      if (!hasHrmsAccess) {
-        const crmHome = getRoleBasedRoute('/dashboard', profile?.role)
-        if (location.pathname !== crmHome) {
-          navigate(crmHome, { replace: true })
-        }
-        setActiveModuleState('crm')
-        return
+    if (module === 'crm' && !crmAllowed) {
+      const destination =
+        home !== '/hrms' && home !== '/login' ? home : '/no-access';
+      if (pathname !== destination && pathname !== '/no-access') {
+        navigate(destination, { replace: true });
       }
+      setActiveModuleState('crm');
+      return;
     }
 
-    if (storedRole === 'other' && module === 'crm') {
-      const hasLeadAccess = canUserViewLeads(profile, hasPermission, hasFeature)
-      if (!hasLeadAccess) {
-        const hrmsHome = '/hrms'
-        if (location.pathname !== hrmsHome) {
-          navigate(hrmsHome, { replace: true })
-        }
-        setActiveModuleState('hrms')
-        return
-      }
-    }
-
-    // Default "other" role users to HRMS on initial load if no lead access
-    if (storedRole === 'other' && location.pathname === '/dashboard') {
-      const hasLeadAccess = canUserViewLeads(profile, hasPermission, hasFeature)
-      if (!hasLeadAccess) {
-        navigate('/hrms', { replace: true })
-        setActiveModuleState('hrms')
-        return
-      }
+    if (module === 'crm' && !crmAllowed && !hrmsAllowed && pathname !== '/no-access') {
+      navigate('/no-access', { replace: true })
+      return
     }
 
     setActiveModuleState(module)
-  }, [location.pathname, determineModuleFromRoute, storedRole, navigate, profile, hasPermission, hasFeature])
+  }, [
+    location.pathname,
+    location.search,
+    determineModuleFromRoute,
+    navigate,
+    profile,
+    hasPermission,
+    hasFeature,
+    can,
+  ])
 
   const setActiveModule = useCallback((module: ModuleType) => {
     setActiveModuleState(module)
   }, [])
 
-  const switchToModule = useCallback((module: ModuleType) => {
-    if (module === 'hrms') {
-      if (storedRole === 'manager') {
-        const hasHrmsAccess = hasPermission('module_access_hrms')
-        if (!hasHrmsAccess) return
+  const switchToModule = useCallback(
+    (module: ModuleType) => {
+      if (module === 'hrms') {
+        if (!canAccessHrmsModule(profile ?? null, hasPermission, hasFeature)) {
+          return
+        }
+        navigate('/hrms')
+        return
       }
-      navigate('/hrms')
-      return
-    }
 
-    // HR users cannot switch to CRM. "other" role can switch if they have lead access.
-    if (storedRole === 'hr') {
-      return
-    }
+      if (!canAccessCrmModule(profile ?? null, hasPermission, hasFeature, can)) {
+        return
+      }
 
-    if (storedRole === 'other') {
-      const hasLeadAccess = canUserViewLeads(profile, hasPermission, hasFeature)
-      if (!hasLeadAccess) return
-    }
-
-    navigate(getRoleBasedRoute('/dashboard', profile?.role))
-  }, [navigate, storedRole, profile, hasPermission, hasFeature])
+      navigate(resolveCrmEntryRoute(profile ?? null, hasPermission, hasFeature, can))
+    },
+    [navigate, profile, hasPermission, hasFeature, can]
+  )
 
   return (
     <ModuleContext.Provider
       value={{
         activeModule,
         setActiveModule,
-        switchToModule
+        switchToModule,
       }}
     >
       {children}
     </ModuleContext.Provider>
   )
 }
-
