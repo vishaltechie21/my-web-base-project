@@ -418,11 +418,9 @@ export default function CreateUser() {
   const [isProjDropdownOpen, setIsProjDropdownOpen] = useState(false)
   const projDropdownRef = useRef<HTMLDivElement>(null)
 
-  // Search & Multiple Manager Selection
-  const [selectedMembers, setSelectedMembers] = useState<CrmUserProfile[]>([])
-  const [searchQuery, setSearchQuery] = useState('')
-  const [showDropdown, setShowDropdown] = useState(false)
-  const dropdownRef = useRef<HTMLDivElement>(null)
+  // Hierarchy assignment
+  const [selectedSupervisorId, setSelectedSupervisorId] = useState('')
+  const [selectedHrManagerId, setSelectedHrManagerId] = useState('')
 
   // Overrides & Options
   const [selectedFeatures, setSelectedFeatures] = useState<CRMFeature[]>([])
@@ -487,12 +485,9 @@ export default function CreateUser() {
     return features
   }, [selectedFeatures, role])
 
-  // Close dropdown on click outside
+  // Close project dropdown on click outside
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setShowDropdown(false)
-      }
       if (projDropdownRef.current && !projDropdownRef.current.contains(event.target as Node)) {
         setIsProjDropdownOpen(false)
       }
@@ -500,6 +495,17 @@ export default function CreateUser() {
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
+
+  const supervisorOptions = allUsers.filter(
+    (member) =>
+      member.id !== userId &&
+      (member.role !== 'hr' || member.id === selectedSupervisorId)
+  )
+  const hrManagerOptions = allUsers.filter(
+    (member) =>
+      member.id !== userId &&
+      (member.role === 'hr' || member.id === selectedHrManagerId)
+  )
 
   // Fetch initial option lists (organization members, unique designations, projects)
   useEffect(() => {
@@ -561,17 +567,8 @@ export default function CreateUser() {
             )
           )
 
-          // Load reporting managers/supervisors into selectedMembers tags
-          const supervisors: CrmUserProfile[] = []
-          if (user.reporting_manager_id) {
-            const rep = allUsers.find((u) => u.id === user.reporting_manager_id)
-            if (rep) supervisors.push(rep)
-          }
-          if (user.hr_manager_id) {
-            const hr = allUsers.find((u) => u.id === user.hr_manager_id)
-            if (hr) supervisors.push(hr)
-          }
-          setSelectedMembers(supervisors)
+          setSelectedSupervisorId(user.reporting_manager_id || '')
+          setSelectedHrManagerId(user.hr_manager_id || '')
 
           try {
             const agentProjects = await ProjectAgentService.getAgentProjects(userId!)
@@ -609,7 +606,11 @@ export default function CreateUser() {
     if (managerIdParam && allUsers.length > 0) {
       const managerUser = allUsers.find((u) => u.id === managerIdParam)
       if (managerUser) {
-        setSelectedMembers([managerUser])
+        if (managerUser.role === 'hr') {
+          setSelectedHrManagerId(managerUser.id)
+        } else {
+          setSelectedSupervisorId(managerUser.id)
+        }
       }
     }
   }, [searchParams, allUsers, isEditMode])
@@ -668,18 +669,6 @@ export default function CreateUser() {
     setSelectedPermissions([])
   }
 
-  // Filter dropdown users by search input & exclude already selected ones
-  const filteredDropdownUsers = allUsers.filter((member) => {
-    if (selectedMembers.some((m) => m.id === member.id)) return false
-    if (!searchQuery.trim()) return true
-    const query = searchQuery.toLowerCase()
-    return (
-      (member.name || '').toLowerCase().includes(query) ||
-      (member.email || '').toLowerCase().includes(query) ||
-      (member.role || '').toLowerCase().includes(query)
-    )
-  })
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
@@ -726,21 +715,8 @@ export default function CreateUser() {
       return
     }
 
-    // Resolve multiple managers: map first HR role to hr_manager_id, first non-HR to reporting_manager_id
-    let resolvedReportingManagerId: string | null = null
-    let resolvedHrManagerId: string | null = null
-
-    const hrUser = selectedMembers.find((m) => m.role === 'hr')
-    if (hrUser) {
-      resolvedHrManagerId = hrUser.id
-    }
-
-    const reportingUser = selectedMembers.find((m) => m.role !== 'hr')
-    if (reportingUser) {
-      resolvedReportingManagerId = reportingUser.id
-    } else if (selectedMembers.length > 0 && !hrUser) {
-      resolvedReportingManagerId = selectedMembers[0].id
-    }
+    const resolvedReportingManagerId = selectedSupervisorId || null
+    const resolvedHrManagerId = selectedHrManagerId || null
 
     try {
       setLoading(true)
@@ -1108,75 +1084,57 @@ export default function CreateUser() {
               </div>
             </div>
 
-            {/* Keyword Chip Search Input for Managers/HR Assignment */}
-            <div className="md:col-span-2 relative" ref={dropdownRef}>
+            {/* Assigned Supervisor */}
+            <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">
-                Assigned Supervisor(s) &amp; HR Manager(s)
+                Assigned Supervisor
               </label>
-              <div className="min-h-[42px] w-full p-1.5 border rounded-lg border-gray-300 focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary bg-white flex flex-wrap gap-2 items-center">
-                {selectedMembers.map((member) => (
-                  <span
-                    key={member.id}
-                    className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold bg-primary-50 text-primary-900 border border-primary/20"
-                  >
-                    <i className={`${member.role === 'hr' ? 'fas fa-users' : 'fas fa-user-tie'} mr-1 text-primary-600`}></i>
-                    {member.name || member.email} ({member.role || 'No Role'})
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedMembers((prev) => prev.filter((m) => m.id !== member.id))
-                      }}
-                      className="ml-1.5 text-primary-600 hover:text-primary-800 focus:outline-none cursor-pointer"
-                    >
-                      <i className="fas fa-times"></i>
-                    </button>
-                  </span>
-                ))}
-                <input
-                  type="text"
-                  placeholder={selectedMembers.length === 0 ? "Type to search and select supervisors/HR managers..." : ""}
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value)
-                    setShowDropdown(true)
-                  }}
-                  onFocus={() => setShowDropdown(true)}
-                  className="flex-1 min-w-[200px] outline-none border-none p-0.5 text-sm bg-transparent"
-                />
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
+                  <i className="fas fa-user-tie"></i>
+                </span>
+                <select
+                  value={selectedSupervisorId}
+                  onChange={(e) => setSelectedSupervisorId(e.target.value)}
+                  className="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary border-gray-300 bg-white"
+                >
+                  <option value="">Select supervisor</option>
+                  {supervisorOptions.map((member) => (
+                    <option key={member.id} value={member.id}>
+                      {member.name || member.email} ({member.role || 'No Role'})
+                    </option>
+                  ))}
+                </select>
               </div>
-
-              {showDropdown && (
-                <div className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-xl max-h-60 overflow-y-auto">
-                  {filteredDropdownUsers.length === 0 ? (
-                    <div className="p-3 text-sm text-neutral-500 text-center">No matching members found</div>
-                  ) : (
-                    filteredDropdownUsers.map((member) => (
-                      <div
-                        key={member.id}
-                        onClick={() => {
-                          setSelectedMembers((prev) => [...prev, member])
-                          setSearchQuery('')
-                          setShowDropdown(false)
-                        }}
-                        className="p-2.5 hover:bg-primary-50 cursor-pointer text-sm flex items-center justify-between border-b last:border-b-0"
-                      >
-                        <div className="flex items-center gap-2">
-                          <i className={`${member.role === 'hr' ? 'fas fa-users text-neutral-500' : 'fas fa-user-tie text-neutral-500'}`}></i>
-                          <div>
-                            <span className="font-semibold text-neutral-800">{member.name || 'No Name'}</span>
-                            <span className="text-xs text-neutral-500 ml-2">({member.email})</span>
-                          </div>
-                        </div>
-                        <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-800 capitalize">
-                          {member.role || 'No Role'}
-                        </span>
-                      </div>
-                    ))
-                  )}
-                </div>
-              )}
               <p className="text-xs text-neutral-500 mt-1">
-                Optional. Search and add supervisor(s) or HR manager(s) like tags/keywords. First selected HR goes to HR Manager, and first selected manager/user goes to Reporting Manager.
+                Optional. Assigns the reporting manager for this user.
+              </p>
+            </div>
+
+            {/* HR Manager */}
+            <div>
+              <label className="block text-sm font-semibold text-neutral-700 mb-1">
+                HR Manager
+              </label>
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
+                  <i className="fas fa-users"></i>
+                </span>
+                <select
+                  value={selectedHrManagerId}
+                  onChange={(e) => setSelectedHrManagerId(e.target.value)}
+                  className="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary border-gray-300 bg-white"
+                >
+                  <option value="">Select HR manager</option>
+                  {hrManagerOptions.map((member) => (
+                    <option key={member.id} value={member.id}>
+                      {member.name || member.email}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <p className="text-xs text-neutral-500 mt-1">
+                Optional. Assigns the HR manager for HRMS workflows.
               </p>
             </div>
           </div>
