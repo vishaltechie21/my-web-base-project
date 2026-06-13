@@ -16,6 +16,7 @@ export const FEATURE_DESCRIPTIONS: Record<CRMFeature, string> = {
   assignment_rules: 'Configure automated lead assignment rules',
   units: 'Manage real estate projects and plot inventory',
   hrms: 'Complete HRMS with employee management, attendance, leaves, performance, and payroll',
+  personal_hrms: 'Employee self-service HRMS – view personal attendance, leaves, performance, and tasks',
   organizations_management: 'Create and manage organizations under administrator (Administrator-only)',
   live_messages: 'Real-time WhatsApp messages for all leads',
   hrms_employees: 'Manage employees, schedules, and profile status',
@@ -43,6 +44,7 @@ export const FEATURE_ICONS: Record<CRMFeature, string> = {
   assignment_rules: 'fas fa-sitemap',
   units: 'fas fa-warehouse',
   hrms: 'fas fa-user-tie',
+  personal_hrms: 'fas fa-user-clock',
   organizations_management: 'fas fa-building',
   live_messages: 'fab fa-whatsapp',
   hrms_employees: 'fas fa-id-card',
@@ -72,6 +74,8 @@ export const CRM_FEATURES: CRMFeature[] = [
 ]
 
 export const HRMS_FEATURES: CRMFeature[] = [
+  'hrms',
+  'personal_hrms',
   'hrms_employees',
   'hrms_attendance',
   'hrms_leaves',
@@ -297,6 +301,7 @@ export function getAvailableFeatures(): CRMFeature[] {
     'assignment_rules',
     'units',
     'hrms',
+    'personal_hrms',
     'organizations_management',
     'hrms_employees',
     'hrms_attendance',

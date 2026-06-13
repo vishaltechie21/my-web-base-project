@@ -182,6 +182,17 @@ export default function HRMSSidebarNav({
   const isOther = profile?.role === "other";
   const { permissions: contextPermissions } = usePermissions();
 
+  /**
+   * Personal HRMS: user has self-service access to their own HRMS pages
+   * (attendance, leaves, performance, tasks) without full HRMS admin rights.
+   */
+  const hasPersonalHrms = hasFeatureSync(profile, "personal_hrms");
+  /**
+   * Full HRMS: user has full HRMS admin access.
+   * Personal-only users should NOT see management-only sections.
+   */
+  const hasFullHrms = hasFeatureSync(profile, "hrms") || isHr || isAdministrator || isOrganization;
+
   const { guardState: navigationGuard, attemptNavigation: attemptGuardNavigation } = useNavigationGuard();
   const guardProps = useMemo(() => ({
     disabled: navigationGuard.visualDisabled,
@@ -239,15 +250,17 @@ export default function HRMSSidebarNav({
     hasFeatureSync(profile, "hrms_recruitment");
 
   // Show sections based on permissions - strict permission control
+  // Personal HRMS users see their own pages (attendance, leaves, performance, tasks)
+  // without any management sections.
   const showEmployees = (isAdministrator || isOrganization || isHr) && canViewEmployees && hasFeatureSync(profile, "hrms_employees");
-  const showAttendance = (canManageAttendance || isOrganization || isHr || isManager || isAgent || isOther) && hasFeatureSync(profile, "hrms_attendance");
-  const showLeaves = (canApproveLeaves || isOrganization || isHr || isManager || isAgent || isOther) && hasFeatureSync(profile, "hrms_leaves");
+  const showAttendance = (canManageAttendance || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_attendance") || hasPersonalHrms);
+  const showLeaves = (canApproveLeaves || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_leaves") || hasPersonalHrms);
   
   // Show sections based on permissions - strict permission control
-  const showPerformance = (canManagePerformance || isOrganization || isHr || isManager || isAgent || isOther) && hasFeatureSync(profile, "hrms_performance");
+  const showPerformance = (canManagePerformance || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_performance") || hasPersonalHrms);
   const showAppraisal = (isAdministrator || isOrganization || isHr) && hasFeatureSync(profile, "hrms_appraisal");
-  const showDocuments = (canManageDocuments || isOrganization || isHr || isManager || isAgent || isOther) && hasFeatureSync(profile, "hrms_documents");
-  const showTasks = (isAdministrator || isOrganization || isHr || isManager || isAgent || isOther) && hasFeatureSync(profile, "hrms_tasks");
+  const showDocuments = hasFullHrms && (canManageDocuments || isOrganization || isHr || isManager || isAgent || isOther) && hasFeatureSync(profile, "hrms_documents");
+  const showTasks = (isAdministrator || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_tasks") || hasPersonalHrms);
   const showBoarding =
     (canManageOnboarding || canManageOffboarding) &&
     !isAgent &&

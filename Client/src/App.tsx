@@ -3354,9 +3354,5 @@ function DashboardRoute() {
     return <Navigate to={home} replace />;
   }
 
-  return (
-    <CRMLeadGuard>
-      <Dashboard />
-    </CRMLeadGuard>
-  );
+  return <Dashboard />;
 }

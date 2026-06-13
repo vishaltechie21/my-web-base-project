@@ -89,10 +89,11 @@ export function resolveHomeRoute(
     },
     {
       allowed:
-        hasFeature('hrms') &&
-        (hasPermission('module_access_hrms') ||
-          hasPermission('view_employees') ||
-          hasPermission('manage_attendance')),
+        hasFeature('personal_hrms') ||
+        (hasFeature('hrms') &&
+          (hasPermission('module_access_hrms') ||
+            hasPermission('view_employees') ||
+            hasPermission('manage_attendance'))),
       path: '/hrms',
     },
   ];
@@ -179,7 +180,7 @@ export function resolveDashboardRoute(
     return resolveHomeRoute(profile, hasPermission, hasFeature, can);
   }
 
-  if (canUserViewLeads(profile, hasPermission, hasFeature)) {
+  if (canAccessCrmModule(profile, hasPermission, hasFeature, can)) {
     return getCanonicalRoute('/dashboard', profile.role);
   }
 
@@ -196,6 +197,12 @@ export function canAccessHrmsModule(
     return hasFeature('hrms');
   }
   if (profile.role === 'hr') {
+    return true;
+  }
+
+  // Personal HRMS: allows employees to access their own attendance, leaves,
+  // performance, tasks etc. without full HRMS admin rights.
+  if (hasFeature('personal_hrms')) {
     return true;
   }
 

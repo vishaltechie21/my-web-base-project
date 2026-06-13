@@ -145,7 +145,8 @@ export type CRMFeature =
   | 'team_management'    // Team Management Module
   | 'assignment_rules'   // Assignment Rules Module
   | 'units'                // Inventory Management (Units) Module
-  | 'hrms'               // Human Resource Management System Module
+  | 'hrms'               // Human Resource Management System Module (full admin)
+  | 'personal_hrms'      // Personal HRMS Module – employee self-service (attendance, leaves, performance, tasks)
   | 'organizations_management' // Organizations Management Module (Administrator-only)
   | 'live_messages'      // Live Messages Module
   | 'hrms_employees'

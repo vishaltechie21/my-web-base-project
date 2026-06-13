@@ -1,7 +1,7 @@
 import { useDashboardData } from '../../hooks/useDashboardData'
 import { formatRoleLabel } from '../../utils/permissions'
 import type { CrmUserProfile, OrganizationPermission, CRMFeature } from '../../types/user'
-import type { DashboardMetrics, SystemAnalyticsData, PipelineAnalyticsData, DashboardTask, PipelineStage } from '../../services/dashboardService'
+import type { DashboardMetrics, SystemAnalyticsData, PipelineAnalyticsData } from '../../services/dashboardService'
 import type { Database } from '../../types/db'
 import { useNavigate, type NavigateFunction } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
@@ -448,7 +448,7 @@ export default function Dashboard() {
     )
   }
 
-  const { metrics, pipelineStages, recentTasks, recentLeads, teamMembers } = dashboardData
+  const { metrics, recentLeads, teamMembers } = dashboardData
 
   const isSupervisor =
     ['administrator', 'organization'].includes(dashboardUser?.role || '') ||
@@ -534,7 +534,7 @@ export default function Dashboard() {
                 <div>
                   <div className="text-[9px] uppercase font-bold text-primary-700/80 tracking-wider">Total Leads</div>
                   <div className="font-extrabold text-neutral-800">
-                    <CountUp value={metrics.leads.total + metrics.deals.total} />
+                    <CountUp value={(metrics?.leads?.total || 0) + (metrics?.deals?.total || 0)} />
                   </div>
                 </div>
               </div>
@@ -547,7 +547,7 @@ export default function Dashboard() {
                 <div>
                   <div className="text-[9px] uppercase font-bold text-success-700/80 tracking-wider">Leads Converted</div>
                   <div className="font-extrabold text-neutral-800">
-                    <CountUp value={metrics.deals.total} />
+                    <CountUp value={metrics?.deals?.total || 0} />
                   </div>
                 </div>
               </div>
@@ -560,7 +560,7 @@ export default function Dashboard() {
                 <div>
                   <div className="text-[9px] uppercase font-bold text-warning-700/80 tracking-wider">Remaining Leads</div>
                   <div className="font-extrabold text-neutral-800">
-                    <CountUp value={metrics.leads.total} />
+                    <CountUp value={metrics?.leads?.total || 0} />
                   </div>
                 </div>
               </div>
@@ -1607,15 +1607,39 @@ function TeamLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_na
 const getDefaultCardOrder = (role: string | null | undefined): string[] => {
   switch (role) {
     case 'administrator':
-      return ['admin-organizations', 'admin-deals', 'admin-tasks', 'admin-leads', 'admin-projects']
+      return [
+        'admin-organizations',
+        'admin-deals',
+        'admin-tasks',
+        'admin-leads',
+        'admin-projects',
+      ];
     case 'organization':
     case 'other':
-      return ['org-leads', 'org-users', 'org-deals', 'org-tasks', 'org-projects']
+      return [
+        'org-leads',
+        'org-users',
+        'org-deals',
+        'org-tasks',
+        'org-projects',
+      ];
     case 'manager':
-      return ['mgr-leads', 'mgr-deals', 'mgr-agents', 'mgr-tasks', 'mgr-projects']
+      return [
+        'mgr-leads',
+        'mgr-deals',
+        'mgr-agents',
+        'mgr-tasks',
+        'mgr-projects',
+      ];
     case 'agent':
     default:
-      return ['agt-all-leads', 'agt-contacted-leads', 'agt-tasks', 'agt-deals', 'agt-projects']
+      return [
+        'agt-all-leads',
+        'agt-contacted-leads',
+        'agt-tasks',
+        'agt-deals',
+        'agt-projects',
+      ];
   }
 }
 
@@ -1679,7 +1703,7 @@ function getMetricsCards({
     // Administrator
     'admin-organizations': {
       title: "Total Organizations",
-      value: (metrics.organizations?.total || 0).toLocaleString(),
+      value: (metrics?.organizations?.total || 0).toLocaleString(),
       icon: "fas fa-building",
       onClick: () => {
         setActiveCard?.('organizations')
@@ -1690,7 +1714,7 @@ function getMetricsCards({
     },
     'admin-deals': {
       title: "Total Deals",
-      value: metrics.deals.total.toLocaleString(),
+      value: (metrics?.deals?.total || 0).toLocaleString(),
       icon: "fas fa-handshake",
       onClick: () => {
         setActiveCard?.('deals')
@@ -1701,7 +1725,7 @@ function getMetricsCards({
     },
     'admin-tasks': {
       title: "Open Tasks",
-      value: metrics.activities.total.toLocaleString(),
+      value: (metrics?.activities?.total || 0).toLocaleString(),
       icon: "fas fa-tasks",
       onClick: () => {
         setActiveCard?.('tasks')
@@ -1712,7 +1736,7 @@ function getMetricsCards({
     },
     'admin-leads': {
       title: "Total Leads",
-      value: metrics.leads.total.toLocaleString(),
+      value: (metrics?.leads?.total || 0).toLocaleString(),
       icon: "fas fa-chart-bar",
       onClick: () => {
         setActiveCard?.('leads')
@@ -1723,7 +1747,7 @@ function getMetricsCards({
     },
     'admin-projects': {
       title: "Projects",
-      value: (metrics.projects?.total || 0).toLocaleString(),
+      value: (metrics?.projects?.total || 0).toLocaleString(),
       icon: "fas fa-folder",
       onClick: () => {
         setActiveCard?.('projects')
@@ -1736,7 +1760,7 @@ function getMetricsCards({
     // Organization / Other
     'org-leads': {
       title: "Leads",
-      value: metrics.leads.total.toLocaleString(),
+      value: (metrics?.leads?.total || 0).toLocaleString(),
       icon: "fas fa-chart-bar",
       onClick: () => {
         setActiveCard?.('leads')
@@ -1758,7 +1782,7 @@ function getMetricsCards({
     },
     'org-deals': {
       title: "Deals",
-      value: metrics.deals.total.toLocaleString(),
+      value: (metrics?.deals?.total || 0).toLocaleString(),
       icon: "fas fa-handshake",
       onClick: () => {
         setActiveCard?.('deals')
@@ -1769,7 +1793,7 @@ function getMetricsCards({
     },
     'org-tasks': {
       title: "Open Tasks",
-      value: metrics.activities.total.toLocaleString(),
+      value: (metrics?.activities?.total || 0).toLocaleString(),
       icon: "fas fa-tasks",
       onClick: () => {
         sessionStorage.removeItem('activitiesLeadId')
@@ -1781,7 +1805,7 @@ function getMetricsCards({
     },
     'org-projects': {
       title: "Projects",
-      value: (metrics.projects?.total || 0).toLocaleString(),
+      value: (metrics?.projects?.total || 0).toLocaleString(),
       icon: "fas fa-folder",
       onClick: () => {
         setActiveCard?.('projects')
@@ -1794,7 +1818,7 @@ function getMetricsCards({
     // Manager
     'mgr-leads': {
       title: "Team Leads",
-      value: metrics.leads.total.toLocaleString(),
+      value: (metrics?.leads?.total || 0).toLocaleString(),
       icon: "fas fa-chart-bar",
       onClick: () => {
         setActiveCard?.('leads')
@@ -1805,7 +1829,7 @@ function getMetricsCards({
     },
     'mgr-deals': {
       title: "Team Deals",
-      value: metrics.deals.total.toLocaleString(),
+      value: (metrics?.deals?.total || 0).toLocaleString(),
       icon: "fas fa-handshake",
       onClick: () => {
         setActiveCard?.('deals')
@@ -1827,7 +1851,7 @@ function getMetricsCards({
     },
     'mgr-tasks': {
       title: "Open Tasks",
-      value: metrics.activities.total.toLocaleString(),
+      value: (metrics?.activities?.total || 0).toLocaleString(),
       icon: "fas fa-tasks",
       onClick: () => {
         setActiveCard?.('tasks')
@@ -1838,7 +1862,7 @@ function getMetricsCards({
     },
     'mgr-projects': {
       title: "Total Projects",
-      value: (metrics.projects?.total || 0).toLocaleString(),
+      value: (metrics?.projects?.total || 0).toLocaleString(),
       icon: "fas fa-folder",
       onClick: () => {
         setActiveCard?.('projects')
@@ -1848,10 +1872,11 @@ function getMetricsCards({
       variant: 'error'
     },
 
+
     // Agent
     'agt-all-leads': {
       title: "All Leads",
-      value: metrics.leads.total.toLocaleString(),
+      value: (metrics?.leads?.total || 0).toLocaleString(),
       icon: "fas fa-chart-bar",
       onClick: () => {
         setActiveCard?.('all-leads')
@@ -1873,7 +1898,7 @@ function getMetricsCards({
     },
     'agt-tasks': {
       title: "Open Tasks",
-      value: metrics.activities.total.toLocaleString(),
+      value: (metrics?.activities?.total || 0).toLocaleString(),
       icon: "fas fa-tasks",
       onClick: () => {
         setActiveCard?.('tasks')
@@ -1884,7 +1909,7 @@ function getMetricsCards({
     },
     'agt-deals': {
       title: "All Deals",
-      value: metrics.deals.total.toLocaleString(),
+      value: (metrics?.deals?.total || 0).toLocaleString(),
       icon: "fas fa-handshake",
       onClick: () => {
         setActiveCard?.('deals')
@@ -1895,7 +1920,7 @@ function getMetricsCards({
     },
     'agt-projects': {
       title: "Total Projects",
-      value: (metrics.projects?.total || 0).toLocaleString(),
+      value: (metrics?.projects?.total || 0).toLocaleString(),
       icon: "fas fa-folder",
       onClick: () => {
         setActiveCard?.('projects')
@@ -1965,11 +1990,14 @@ function getMetricsCards({
         const config = cardConfigs[cardId]
         if (!config) return null
 
+        const val = config.value;
+        const isNumeric = val !== undefined && val !== null && (typeof val === 'number' || (typeof val === 'string' && !isNaN(Number(val.replace(/,/g, '')))));
+
         return (
           <StatCard
             key={cardId}
             title={config.title}
-            value={<CountUp value={parseNumericValue(config.value)} />}
+            value={isNumeric ? <CountUp value={parseNumericValue(val)} /> : val}
             icon={config.icon}
             onClick={config.onClick}
             isActive={config.isActive}

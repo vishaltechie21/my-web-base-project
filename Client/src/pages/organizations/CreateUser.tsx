@@ -507,7 +507,13 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
     }
   ],
   analytics: [],
-  organizations_management: []
+  organizations_management: [],
+  live_messages: [],
+  /**
+   * personal_hrms: employee self-service toggle.
+   * No per-page permissions needed — access is controlled at the feature level.
+   */
+  personal_hrms: []
 }
 
 export default function CreateUser() {
