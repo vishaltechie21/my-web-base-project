@@ -11,7 +11,8 @@
     "build:prod": "tsc -b && vite build --mode production",
     "lint": "eslint .",
     "preview": "vite preview",
-    "preview:prod": "vite preview --mode production"
+    "preview:prod": "vite preview --mode production",
+    "update-routes": "node c:/Users/user/.gemini/antigravity-ide/brain/68352e06-16ec-478a-8bc6-47e92a99a5ee/scratch/update_routes.js"
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "7.0.1",

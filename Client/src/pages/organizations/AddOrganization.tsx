@@ -274,7 +274,7 @@ export default function AddOrganization() {
   const allFeaturesSelected = (activeFeatureTab === 'crm' ? CRM_FEATURES : HRMS_FEATURES).every((feature) =>
     organization.features.includes(feature)
   )
-
+  
   const allStatusesSelected = AVAILABLE_STATUS_OPTIONS.every((statusMeta) =>
     organization.leadStatuses.includes(statusMeta.status)
   )

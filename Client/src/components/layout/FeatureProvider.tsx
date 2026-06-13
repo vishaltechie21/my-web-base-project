@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from 'react'
 import type { ReactNode } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import type { CRMFeature } from '../../types/user'
-import { hasFeatureSync, getUserFeatures } from '../../utils/features'
+import { hasFeatureSync, getUserFeatures, checkFeatureMatching } from '../../utils/features'
 import { FeatureContext } from './FeatureContext'
 import { useAuthorization } from './authorization-context'
 import { isEnforcedAuthMode } from '../../services/authorizationService'
@@ -46,7 +46,7 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
 
   const checkFeature = (feature: CRMFeature): boolean => {
     if (useServerBundle && bundle) {
-      return bundle.features.includes(feature)
+      return checkFeatureMatching(bundle.features, feature)
     }
     return hasFeatureSync(user, feature, features)
   }
