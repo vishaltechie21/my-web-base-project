@@ -16,7 +16,19 @@ import {
 } from '../../utils/permissions'
 import { derivePermissionsForFeatures } from '../../utils/roleEntitlementDefaults'
 import type { CRMFeature, OrganizationPermission, CrmUserProfile } from '../../types/user'
-import { validateEmailFormat } from '../../utils/inputSanitizers'
+import {
+  sanitizeAlphabeticInput,
+  sanitizeEmailInput,
+  validateNameInput,
+  validateEmailFormat,
+  validateInputLength,
+  validatePasswordLength,
+  MAX_NAME_LENGTH,
+  MAX_EMAIL_LENGTH,
+  MIN_PASSWORD_LENGTH,
+  MAX_PASSWORD_LENGTH,
+} from '../../utils/inputSanitizers'
+import { normalizePhone } from '../../utils/phoneUtils'
 import { ProjectService } from '../../services/projectService'
 import { ProjectAgentService } from '../../services/projectAgentService'
 import type { Project } from '../../types/project'
@@ -345,6 +357,49 @@ export default function CreateUser() {
   const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
   const [designation, setDesignation] = useState('')
+  const [nameError, setNameError] = useState<string | null>(null)
+  const [emailError, setEmailError] = useState<string | null>(null)
+  const [phoneError, setPhoneError] = useState<string | null>(null)
+  const [passwordError, setPasswordError] = useState<string | null>(null)
+  const [designationError, setDesignationError] = useState<string | null>(null)
+
+  const INDIAN_MOBILE_LENGTH = 10
+
+  const sanitizePhoneInput = (value: string): string => {
+    return value.replace(/\D/g, '').slice(0, INDIAN_MOBILE_LENGTH)
+  }
+
+  const validatePhoneInput = (value: string, allowIncomplete = false): string | null => {
+    if (!value.trim()) {
+      return null
+    }
+    const digitsOnly = value.replace(/\D/g, '')
+    if (digitsOnly.length < INDIAN_MOBILE_LENGTH) {
+      return allowIncomplete ? null : 'Phone number must be 10 digits'
+    }
+    if (!/^[6-9]\d{9}$/.test(digitsOnly)) {
+      return 'Enter a valid 10-digit Indian mobile number (starting with 6, 7, 8, or 9)'
+    }
+    return null
+  }
+
+  const getEmailValidationError = (value: string): string | null => {
+    const lengthError = validateInputLength(value, 'email')
+    if (lengthError) {
+      return lengthError
+    }
+    if (value.trim()) {
+      return validateEmailFormat(value)
+    }
+    return null
+  }
+
+  const getPasswordValidationError = (value: string): string | null => {
+    if (!value.trim()) {
+      return null
+    }
+    return validatePasswordLength(value)
+  }
   const [role, setRole] = useState<'hr' | 'manager' | 'agent' | 'other'>('agent')
   const [selectedProjects, setSelectedProjects] = useState<string[]>([])
   const [projects, setProjects] = useState<Project[]>([])
@@ -471,7 +526,8 @@ export default function CreateUser() {
         if (user) {
           setName(user.name || '')
           setEmail(user.email || '')
-          setPhone(user.phone || '')
+          const phoneDigits = normalizePhone(user.phone)
+          setPhone(phoneDigits.length > INDIAN_MOBILE_LENGTH ? phoneDigits.slice(-INDIAN_MOBILE_LENGTH) : phoneDigits)
           setDesignation(user.designation || '')
           const userRole = user.role as typeof role
           setRole(userRole)
@@ -615,38 +671,42 @@ export default function CreateUser() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    // Validation
-    if (!name.trim()) {
-      Swal.fire({ icon: 'warning', title: 'Name Required', text: 'Please enter the full name' })
-      return
-    }
-    if (!email.trim()) {
-      Swal.fire({ icon: 'warning', title: 'Email Required', text: 'Please enter the email address' })
-      return
-    }
-    const emailErr = validateEmailFormat(email)
-    if (emailErr) {
-      Swal.fire({ icon: 'error', title: 'Invalid Email', text: emailErr })
-      return
-    }
+    const trimmedName = name.trim()
+    const trimmedEmail = email.trim()
 
-    if (phone.trim()) {
-      const phoneRegex = /^[6-9]\d{9}$/
-      if (!phoneRegex.test(phone.trim())) {
-        Swal.fire({
-          icon: 'error',
-          title: 'Invalid Phone Number',
-          text: 'Please enter a valid 10-digit Indian mobile number (starting with 6, 7, 8, or 9).'
-        })
-        return
-      }
-    }
+    const nextNameError = !trimmedName
+      ? 'Please enter the full name'
+      : validateNameInput(trimmedName)
+    const nextEmailError = !trimmedEmail
+      ? 'Please enter the email address'
+      : getEmailValidationError(email)
+    const nextPhoneError = validatePhoneInput(phone)
+    const nextPasswordError = getPasswordValidationError(password)
+    const nextDesignationError = designation.trim()
+      ? validateInputLength(designation, 'text')
+      : null
 
-    if (password.trim() && (password.trim().length < 8 || password.trim().length > 16)) {
+    setNameError(nextNameError)
+    setEmailError(nextEmailError)
+    setPhoneError(nextPhoneError)
+    setPasswordError(nextPasswordError)
+    setDesignationError(nextDesignationError)
+
+    const firstError = nextNameError || nextEmailError || nextPhoneError || nextPasswordError || nextDesignationError
+    if (firstError) {
+      const isRequired = firstError === 'Please enter the full name' || firstError === 'Please enter the email address'
       Swal.fire({
-        icon: 'error',
-        title: 'Weak Password',
-        text: 'Password must be between 8 and 16 characters'
+        icon: isRequired ? 'warning' : 'error',
+        title: nextNameError
+          ? 'Name Required'
+          : nextEmailError
+            ? (trimmedEmail ? 'Invalid Email' : 'Email Required')
+            : nextPhoneError
+              ? 'Invalid Phone Number'
+              : nextPasswordError
+                ? 'Weak Password'
+                : 'Invalid Designation',
+        text: firstError,
       })
       return
     }
@@ -676,8 +736,8 @@ export default function CreateUser() {
       )
 
       const sharedFields = {
-        name,
-        email: email.trim(),
+        name: trimmedName,
+        email: trimmedEmail,
         phone: phone.trim() || undefined,
         role,
         reporting_manager_id: resolvedReportingManagerId,
@@ -815,10 +875,29 @@ export default function CreateUser() {
                   required
                   placeholder="Enter full name"
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary border-gray-300"
+                  maxLength={MAX_NAME_LENGTH}
+                  onChange={(e) => {
+                    const originalValue = e.target.value
+                    const sanitized = sanitizeAlphabeticInput(originalValue)
+                    setName(sanitized)
+                    setNameError(validateNameInput(sanitized, originalValue))
+                  }}
+                  onBlur={(e) => {
+                    const trimmed = e.target.value.trim()
+                    setNameError(
+                      !trimmed ? 'Please enter the full name' : validateNameInput(trimmed)
+                    )
+                  }}
+                  className={`w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary ${
+                    nameError ? 'border-error focus:ring-error' : 'border-gray-300'
+                  }`}
                 />
               </div>
+              {nameError && (
+                <p className="mt-1 text-xs text-error" role="alert">
+                  {nameError}
+                </p>
+              )}
             </div>
 
             {/* Email Address */}
@@ -835,10 +914,28 @@ export default function CreateUser() {
                   required
                   placeholder="Enter email address"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary border-gray-300"
+                  maxLength={MAX_EMAIL_LENGTH}
+                  onChange={(e) => {
+                    const sanitized = sanitizeEmailInput(e.target.value)
+                    setEmail(sanitized)
+                    setEmailError(getEmailValidationError(sanitized))
+                  }}
+                  onBlur={(e) => {
+                    const trimmed = e.target.value.trim()
+                    setEmailError(
+                      !trimmed ? 'Please enter the email address' : getEmailValidationError(e.target.value)
+                    )
+                  }}
+                  className={`w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary ${
+                    emailError ? 'border-error focus:ring-error' : 'border-gray-300'
+                  }`}
                 />
               </div>
+              {emailError && (
+                <p className="mt-1 text-xs text-error" role="alert">
+                  {emailError}
+                </p>
+              )}
             </div>
 
             {/* Mobile Number */}
@@ -854,10 +951,30 @@ export default function CreateUser() {
                   type="tel"
                   placeholder="e.g. 9876543210"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary border-gray-300"
+                  maxLength={INDIAN_MOBILE_LENGTH}
+                  inputMode="numeric"
+                  onChange={(e) => {
+                    const sanitized = sanitizePhoneInput(e.target.value)
+                    setPhone(sanitized)
+                    setPhoneError(validatePhoneInput(sanitized, true))
+                  }}
+                  onBlur={(e) => {
+                    setPhoneError(validatePhoneInput(e.target.value))
+                  }}
+                  className={`w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary ${
+                    phoneError ? 'border-error focus:ring-error' : 'border-gray-300'
+                  }`}
                 />
               </div>
+              {phoneError ? (
+                <p className="mt-1 text-xs text-error" role="alert">
+                  {phoneError}
+                </p>
+              ) : (
+                <p className="text-xs text-neutral-500 mt-1">
+                  Optional. Enter 10 digits starting with 6, 7, 8, or 9.
+                </p>
+              )}
             </div>
 
             {/* Password */}
@@ -873,13 +990,32 @@ export default function CreateUser() {
                   type="password"
                   placeholder={isEditMode ? "Leave empty to keep current password" : "Leave empty for auto-generated"}
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary border-gray-300"
+                  minLength={MIN_PASSWORD_LENGTH}
+                  maxLength={MAX_PASSWORD_LENGTH}
+                  onChange={(e) => {
+                    setPassword(e.target.value)
+                    setPasswordError(getPasswordValidationError(e.target.value))
+                  }}
+                  onBlur={(e) => {
+                    setPasswordError(getPasswordValidationError(e.target.value))
+                  }}
+                  className={`w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary ${
+                    passwordError ? 'border-error focus:ring-error' : 'border-gray-300'
+                  }`}
                 />
               </div>
-              <p className="text-xs text-neutral-500 mt-1">
-                {isEditMode ? "Leave empty to keep current password." : "If empty, a random password will be created."}
-              </p>
+              {passwordError ? (
+                <p className="mt-1 text-xs text-error" role="alert">
+                  {passwordError}
+                </p>
+              ) : (
+                <p className="text-xs text-neutral-500 mt-1">
+                  {isEditMode
+                    ? 'Leave empty to keep current password.'
+                    : 'If empty, a random password will be created.'}{' '}
+                  When set, password must be {MIN_PASSWORD_LENGTH}-{MAX_PASSWORD_LENGTH} characters.
+                </p>
+              )}
             </div>
 
             {/* Designation suggestions */}
@@ -896,8 +1032,20 @@ export default function CreateUser() {
                   type="text"
                   placeholder="e.g. Sales Executive"
                   value={designation}
-                  onChange={(e) => setDesignation(e.target.value)}
-                  className="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary border-gray-300"
+                  onChange={(e) => {
+                    setDesignation(e.target.value)
+                    setDesignationError(
+                      e.target.value.trim() ? validateInputLength(e.target.value, 'text') : null
+                    )
+                  }}
+                  onBlur={(e) => {
+                    setDesignationError(
+                      e.target.value.trim() ? validateInputLength(e.target.value, 'text') : null
+                    )
+                  }}
+                  className={`w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary ${
+                    designationError ? 'border-error focus:ring-error' : 'border-gray-300'
+                  }`}
                 />
                 <datalist id="designations-list">
                   {existingDesignations.map((d) => (
@@ -905,6 +1053,11 @@ export default function CreateUser() {
                   ))}
                 </datalist>
               </div>
+              {designationError && (
+                <p className="mt-1 text-xs text-error" role="alert">
+                  {designationError}
+                </p>
+              )}
             </div>
           </div>
         </div>
