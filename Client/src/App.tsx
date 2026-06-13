@@ -11,6 +11,7 @@ import { CRMLeadGuard } from "./components/layout/CRMLeadGuard";
 import { CRMTaskGuard } from "./components/layout/CRMTaskGuard";
 import { CRMCallGuard } from "./components/layout/CRMCallGuard";
 import { CRMDealGuard } from "./components/layout/CRMDealGuard";
+import { HrmsModuleGuard } from "./components/layout/HrmsModuleGuard";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { SocketProvider } from "./components/layout/SocketProvider";
 import { CallProvider } from "./context/CallContext";
@@ -1222,19 +1223,11 @@ export default function App() {
                             <Route
                               path="/hrms"
                               element={
-                                <AuthorizedRoute
-                                  feature="hrms"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                    "manager",
-                                    "agent",
-                                    "other",
-                                  ]}
-                                >
-                                  <HRMSDashboard />
-                                </AuthorizedRoute>
+                                <HrmsModuleGuard>
+                                  <AuthorizedRoute feature="hrms">
+                                    <HRMSDashboard />
+                                  </AuthorizedRoute>
+                                </HrmsModuleGuard>
                               }
                             />
                             <Route
@@ -1866,16 +1859,6 @@ export default function App() {
                               element={<FeedbackDetail />}
                             />
 
-                            <Route
-                              path="/agent/dashboard"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["agent"]}
-                                >
-                                  <Dashboard />
-                                </AuthorizedRoute>
-                              }
-                            />
                             <Route
                               path="/agent/leads"
                               element={
@@ -3212,6 +3195,18 @@ export default function App() {
                             } />
 
 
+                            <Route
+                              path="/agent/*"
+                              element={<RoleBasedRedirect />}
+                            />
+                            <Route
+                              path="/manager/*"
+                              element={<RoleBasedRedirect />}
+                            />
+                            <Route
+                              path="/other/*"
+                              element={<RoleBasedRedirect />}
+                            />
                             <Route
                               path="/dashboard"
                               element={<RoleBasedRedirect />}

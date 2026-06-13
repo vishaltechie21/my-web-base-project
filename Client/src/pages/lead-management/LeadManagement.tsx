@@ -64,8 +64,8 @@ export default function LeadManagement() {
 
   // Load card order from localStorage or default on user role load
   useEffect(() => {
-    if (profile?.role) {
-      const savedOrder = localStorage.getItem(`lead_rules_metrics_order_${profile.role}`)
+    if (profile?.id) {
+      const savedOrder = localStorage.getItem(`lead_rules_metrics_order_${profile.id}`)
       if (savedOrder) {
         try {
           const parsed = JSON.parse(savedOrder)
@@ -83,7 +83,7 @@ export default function LeadManagement() {
       }
       setCardOrder(['activeRules', 'totalAgents', 'defaultRules', 'customRules'])
     }
-  }, [profile?.role])
+  }, [profile?.id])
 
   const handleDragStart = (e: React.DragEvent, index: number) => {
     setDraggedIndex(index)
@@ -111,7 +111,7 @@ export default function LeadManagement() {
 
     setCardOrder(newOrder)
     if (profile?.role) {
-      localStorage.setItem(`lead_rules_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+      localStorage.setItem(`lead_rules_metrics_order_${profile.id}`, JSON.stringify(newOrder))
     }
 
     setDraggedIndex(null)

@@ -73,11 +73,6 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    if (module === 'crm' && !crmAllowed && !hrmsAllowed && pathname !== '/no-access') {
-      navigate('/no-access', { replace: true })
-      return
-    }
-
     setActiveModuleState(module)
   }, [
     location.pathname,
