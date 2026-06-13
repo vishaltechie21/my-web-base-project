@@ -11,6 +11,7 @@ import { CRMLeadGuard } from "./components/layout/CRMLeadGuard";
 import { CRMTaskGuard } from "./components/layout/CRMTaskGuard";
 import { CRMCallGuard } from "./components/layout/CRMCallGuard";
 import { CRMDealGuard } from "./components/layout/CRMDealGuard";
+import { HrmsModuleGuard } from "./components/layout/HrmsModuleGuard";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { SocketProvider } from "./components/layout/SocketProvider";
 import { CallProvider } from "./context/CallContext";
@@ -1222,19 +1223,11 @@ export default function App() {
                             <Route
                               path="/hrms"
                               element={
-                                <AuthorizedRoute
-                                  feature="hrms"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                    "manager",
-                                    "agent",
-                                    "other",
-                                  ]}
-                                >
-                                  <HRMSDashboard />
-                                </AuthorizedRoute>
+                                <HrmsModuleGuard>
+                                  <AuthorizedRoute feature="hrms">
+                                    <HRMSDashboard />
+                                  </AuthorizedRoute>
+                                </HrmsModuleGuard>
                               }
                             />
                             <Route
@@ -1866,16 +1859,6 @@ export default function App() {
                               element={<FeedbackDetail />}
                             />
 
-                            <Route
-                              path="/agent/dashboard"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["agent"]}
-                                >
-                                  <Dashboard />
-                                </AuthorizedRoute>
-                              }
-                            />
                             <Route
                               path="/agent/leads"
                               element={
@@ -3213,6 +3196,18 @@ export default function App() {
 
 
                             <Route
+                              path="/agent/*"
+                              element={<RoleBasedRedirect />}
+                            />
+                            <Route
+                              path="/manager/*"
+                              element={<RoleBasedRedirect />}
+                            />
+                            <Route
+                              path="/other/*"
+                              element={<RoleBasedRedirect />}
+                            />
+                            <Route
                               path="/dashboard"
                               element={<RoleBasedRedirect />}
                             />
@@ -3316,12 +3311,12 @@ export default function App() {
 }
 
 function RootRedirect() {
-  const { data: profile, loading } = useProfile();
-  const { hasPermission } = usePermissions();
-  const { hasFeature } = useFeatures();
-  const { can } = useAuthorizationAccess();
+  const { data: profile, loading: profileLoading } = useProfile();
+  const { hasPermission, isLoading: permissionsLoading } = usePermissions();
+  const { hasFeature, isLoading: featuresLoading } = useFeatures();
+  const { can, isLoading: authLoading } = useAuthorizationAccess();
 
-  if (loading) {
+  if (profileLoading || permissionsLoading || featuresLoading || authLoading) {
     return <Loader label="Loading..." fullScreen />;
   }
 
@@ -3334,12 +3329,12 @@ function RootRedirect() {
 }
 
 function DashboardRoute() {
-  const { data: profile, loading } = useProfile();
-  const { hasPermission } = usePermissions();
-  const { hasFeature } = useFeatures();
-  const { can } = useAuthorizationAccess();
+  const { data: profile, loading: profileLoading } = useProfile();
+  const { hasPermission, isLoading: permissionsLoading } = usePermissions();
+  const { hasFeature, isLoading: featuresLoading } = useFeatures();
+  const { can, isLoading: authLoading } = useAuthorizationAccess();
 
-  if (loading) {
+  if (profileLoading || permissionsLoading || featuresLoading || authLoading) {
     return <Loader label="Loading..." fullScreen />;
   }
 

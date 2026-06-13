@@ -9,7 +9,7 @@ import type { CrmRole, CrmUserProfile } from "../types/user";
 import Loader from "./Loader";
 import Swal from "sweetalert2";
 import { usePermissions } from "./layout/permissions-context";
-import { useAuthorizationAccess } from "./layout/authorization-context";
+import { useAuthorizationAccess, useAuthorization } from "./layout/authorization-context";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
 
@@ -36,6 +36,7 @@ export default function PermissionsPage() {
   const { data: profile, loading: profileLoading } = useProfile();
   const { refreshPermissions } = usePermissions();
   const { bundle, isAuthEnforced } = useAuthorizationAccess();
+  const { refreshAuthorization } = useAuthorization();
   const [rolePermissions, setRolePermissions] = useState<
     OrganizationPermission[]
   >([]);
@@ -273,8 +274,8 @@ export default function PermissionsPage() {
       });
       const data = await res.json();
       if (data.success) {
-        // Refresh local permissions context to update sidebar immediately
         await refreshPermissions();
+        await refreshAuthorization();
 
         Swal.fire({
           title: "Success!",
@@ -388,11 +389,22 @@ export default function PermissionsPage() {
             </div>
           </dl>
           <p className="mt-4 text-sm text-neutral-600">
-            Role permissions below still update legacy <code className="text-xs">users.permissions[]</code>
-            {isAuthEnforced
-              ? ' and dual-write to the new permission engine when your org is on dual or new_only mode.'
-              : ' for this organization. Switch auth_mode to dual to enable the new engine.'}
+            Role permissions below update <code className="text-xs">users.permissions[]</code> for all
+            users with the selected role (or a single user when selected). The authorization shim
+            reads these values for {isAuthEnforced ? 'dual/new_only' : 'legacy'} orgs.
           </p>
+          <div className="mt-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-700">
+            <p className="font-medium text-neutral-900 mb-2">Legacy role → designation mapping</p>
+            <ul className="list-disc pl-5 space-y-1">
+              <li><strong>manager</strong> → Manager designation template</li>
+              <li><strong>agent</strong> → Agent designation template</li>
+              <li><strong>other</strong> → Custom / Other designation template</li>
+              <li><strong>hr</strong> → HR designation template</li>
+            </ul>
+            <p className="mt-2 text-neutral-500">
+              Per-user overrides use Create/Edit User. This page applies role-wide permission templates.
+            </p>
+          </div>
         </div>
       )}
 

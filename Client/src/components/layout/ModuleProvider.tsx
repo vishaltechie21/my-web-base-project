@@ -6,6 +6,7 @@ import { ModuleContext, type ModuleType } from './module-context'
 import { usePermissions } from './permissions-context'
 import { useFeatures } from '../../hooks/useFeatures'
 import { useAuthorizationAccess } from './authorization-context'
+import { useAuth } from './auth-context'
 import {
   canAccessCrmModule,
   canAccessHrmsModule,
@@ -14,13 +15,19 @@ import {
 } from '../../utils/resolveHomeRoute'
 import { hasRolePrefix, toCanonicalPath } from '../../utils/canonicalRoutes'
 
+const PUBLIC_PATHS = new Set(['/login', '/privacy', '/terms', '/support'])
+
 export function ModuleProvider({ children }: { children: ReactNode }) {
   const location = useLocation()
   const navigate = useNavigate()
-  const { data: profile } = useProfile()
-  const { hasPermission } = usePermissions()
-  const { hasFeature } = useFeatures()
-  const { can } = useAuthorizationAccess()
+  const { isAuthenticated } = useAuth()
+  const { data: profile, loading: profileLoading } = useProfile()
+  const { hasPermission, isLoading: permissionsLoading } = usePermissions()
+  const { hasFeature, isLoading: featuresLoading } = useFeatures()
+  const { can, isLoading: authLoading } = useAuthorizationAccess()
+
+  const accessResolving =
+    profileLoading || permissionsLoading || featuresLoading || authLoading
 
   const [activeModule, setActiveModuleState] = useState<ModuleType>('crm')
 
@@ -39,6 +46,18 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const pathname = location.pathname
     const fullPath = `${pathname}${location.search}`
+
+    if (PUBLIC_PATHS.has(pathname)) {
+      return
+    }
+
+    if (!isAuthenticated || !profile) {
+      return
+    }
+
+    if (accessResolving) {
+      return
+    }
 
     if (hasRolePrefix(pathname)) {
       const canonical = toCanonicalPath(fullPath, profile?.role)
@@ -64,17 +83,11 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
     }
 
     if (module === 'crm' && !crmAllowed) {
-      const destination =
-        home !== '/hrms' && home !== '/login' ? home : '/no-access';
+      const destination = home === '/no-access' || home === '/hrms' ? '/no-access' : home
       if (pathname !== destination && pathname !== '/no-access') {
-        navigate(destination, { replace: true });
+        navigate(destination, { replace: true })
       }
-      setActiveModuleState('crm');
-      return;
-    }
-
-    if (module === 'crm' && !crmAllowed && !hrmsAllowed && pathname !== '/no-access') {
-      navigate('/no-access', { replace: true })
+      setActiveModuleState('crm')
       return
     }
 
@@ -84,7 +97,9 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
     location.search,
     determineModuleFromRoute,
     navigate,
+    isAuthenticated,
     profile,
+    accessResolving,
     hasPermission,
     hasFeature,
     can,

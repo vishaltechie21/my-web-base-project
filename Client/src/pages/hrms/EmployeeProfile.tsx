@@ -589,30 +589,18 @@ function EmployeeFeatureManagementModal({
 }) {
   const getInitialFeatures = (): CRMFeature[] => {
     const raw = (employee.features as CRMFeature[]) || []
-    let resolved = [...raw]
     if (raw.includes('hrms')) {
-      resolved = Array.from(new Set([...resolved.filter(f => f !== 'hrms'), ...HRMS_FEATURES]))
+      return Array.from(new Set([...raw.filter((f) => f !== 'hrms'), ...HRMS_FEATURES]))
     }
-    // For other role, ensure all hrms sub-features are included
-    if (employee.role === 'other') {
-      resolved = Array.from(new Set([...resolved, ...HRMS_FEATURES]))
-    }
-    return resolved
+    return [...raw]
   }
 
   const [selectedFeatures, setSelectedFeatures] = useState<CRMFeature[]>(getInitialFeatures)
   const [saving, setSaving] = useState(false)
 
   const handleFeatureToggle = (feature: CRMFeature) => {
-    // HRMS sub-features are always required for "other" role
-    if (employee.role === 'other' && feature.startsWith('hrms_')) {
-      return
-    }
-
-    setSelectedFeatures(prev =>
-      prev.includes(feature)
-        ? prev.filter(f => f !== feature)
-        : [...prev, feature]
+    setSelectedFeatures((prev) =>
+      prev.includes(feature) ? prev.filter((f) => f !== feature) : [...prev, feature]
     )
   }
 
@@ -628,12 +616,10 @@ function EmployeeFeatureManagementModal({
     }
   }
 
-  // Only show HRMS and CRM-related features for "other" role
-  const availableFeatures = employee.role === 'other'
-    ? (Object.keys(FEATURE_DESCRIPTIONS) as CRMFeature[]).filter(f =>
-      f.startsWith('hrms_') || f === 'leads' || f === 'deals' || f === 'tasks' || f === 'calling'
-    )
-    : (Object.keys(FEATURE_DESCRIPTIONS) as CRMFeature[]).filter(f => f !== 'hrms')
+  // CRM + HRMS features available for employee feature management
+  const availableFeatures = (Object.keys(FEATURE_DESCRIPTIONS) as CRMFeature[]).filter(
+    (f) => f !== 'hrms' && f !== 'organizations_management'
+  )
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -671,28 +657,25 @@ function EmployeeFeatureManagementModal({
         <div className="p-6 overflow-y-auto flex-1 min-h-0">
           <div className="mb-4">
             <p className="text-sm text-neutral-600">
-              {employee.role === 'other'
-                ? 'Grant access to features for this employee. HRMS features are always included by default.'
-                : 'Select features to grant access to this employee.'}
+              Grant access to CRM and HRMS features for this employee. Changes respect the
+              organization&apos;s enabled feature modules.
             </p>
           </div>
           <div className="space-y-4">
             {availableFeatures.map((feature) => {
-              const isRequired = employee.role === 'other' && feature.startsWith('hrms_')
               return (
-                <div key={feature} className={`flex items-start space-x-3 p-4 border rounded-lg ${isRequired ? 'bg-neutral-50 border-primary' : 'border-neutral-200'}`}>
+                <div key={feature} className="flex items-start space-x-3 p-4 border rounded-lg border-neutral-200">
                   <input
                     type="checkbox"
                     id={feature}
                     checked={selectedFeatures.includes(feature)}
                     onChange={() => handleFeatureToggle(feature)}
-                    disabled={isRequired || saving}
+                    disabled={saving}
                     className="mt-1 h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded"
                   />
                   <div className="flex-1">
-                    <label htmlFor={feature} className={`text-sm font-medium cursor-pointer ${isRequired ? 'text-neutral-700 font-semibold' : 'text-neutral-900'}`}>
+                    <label htmlFor={feature} className="text-sm font-medium cursor-pointer text-neutral-900">
                       {feature.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
-                      {isRequired && <span className="ml-2 text-xs text-neutral-500">(Required)</span>}
                     </label>
                     <p className="text-sm text-neutral-500 mt-1">{FEATURE_DESCRIPTIONS[feature]}</p>
                   </div>

@@ -1,11 +1,22 @@
+import { Navigate } from 'react-router-dom'
 import { useProfile } from '../../../hooks/useProfile'
+import { useFeatures } from '../../../hooks/useFeatures'
+import { usePermissions } from '../../../components/layout/permissions-context'
+import { useAuthorizationAccess } from '../../../components/layout/authorization-context'
 import OrganizationDashboard from './OrganizationDashboard'
 import HrDashboard from './HrDashboard'
 import OtherDashboard from './OtherDashboard'
 import Loader from '../../../components/Loader'
+import {
+  canAccessHrmsModule,
+  resolveCrmEntryRoute,
+} from '../../../utils/resolveHomeRoute'
 
 export default function DashboardRouter() {
   const { data: profile, loading } = useProfile()
+  const { hasFeature } = useFeatures()
+  const { hasPermission } = usePermissions()
+  const { can } = useAuthorizationAccess()
 
   if (loading) {
     return <Loader />
@@ -19,21 +30,26 @@ export default function DashboardRouter() {
     )
   }
 
-  switch (profile.role) {
-    case 'organization':
-      return <OrganizationDashboard />
-    case 'hr':
-      return <HrDashboard />
-    case 'manager':
-      // Managers now use the unified employee dashboard (with team stats)
-      return <OtherDashboard profile={profile} />
-    case 'agent':
-      // Agents now use the unified employee dashboard
-      return <OtherDashboard profile={profile} />
-    case 'other':
-      // Trainers and other roles use the unified employee dashboard
-      return <OtherDashboard profile={profile} />
-    default:
-      return <OrganizationDashboard />
+  if (!canAccessHrmsModule(profile, hasPermission, hasFeature)) {
+    return (
+      <Navigate
+        to={resolveCrmEntryRoute(profile, hasPermission, hasFeature, can)}
+        replace
+      />
+    )
   }
+
+  if (profile.role === 'organization') {
+    return <OrganizationDashboard />
+  }
+
+  if (
+    profile.role === 'hr' ||
+    hasPermission('module_access_hrms') ||
+    hasPermission('view_employees')
+  ) {
+    return <HrDashboard />
+  }
+
+  return <OtherDashboard profile={profile} />
 }
