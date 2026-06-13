@@ -11,6 +11,19 @@ export type {
 export { AuthorizationService } from './AuthorizationService.js';
 export { canAssignLeads, canFilterLeadsByAgent, toLeadAccessContext } from './leadAuthorization.js';
 export { assertModuleAction, isModuleActionAllowed } from './serviceAuthorization.js';
+export {
+  requireAuthContext,
+  assertControllerAction,
+  handleControllerAuthError,
+  ControllerAuthError,
+} from './controllerAuthorization.js';
+export {
+  canViewEmployeeRecord,
+  canManageOrgSessions,
+  hasHrmsEmployeeAccess,
+  hasTeamDirectoryAccess,
+  isOrgOrAdminAccount,
+} from './scopeAuthorization.js';
 export { LegacyCompatLayer } from './LegacyCompatLayer.js';
 export {
   loadAuthContext,

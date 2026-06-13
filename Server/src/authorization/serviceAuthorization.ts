@@ -1,24 +1,15 @@
 import type { AuthContext } from './types.js';
 import { AuthorizationService } from './AuthorizationService.js';
-import { getOrganizationAuthMode } from './authContextLoader.js';
-import { shouldEnforceNewAuthorization } from './authMode.js';
 
 /**
- * Phase 2 service-layer gate: uses AuthorizationService on dual/new_only orgs,
- * returns true on legacy_only/shadow (route middleware + legacy role checks remain authoritative).
+ * Phase 2 service-layer gate — delegates to AuthorizationService.can() for all auth modes.
+ * legacy_only: legacy permission evaluation; dual: new engine with legacy fallback on mismatch.
  */
 export async function isModuleActionAllowed(
   ctx: AuthContext,
   module: string,
   action: string
 ): Promise<boolean> {
-  const orgId = ctx.legacyRole === 'organization' ? ctx.userId : ctx.organizationId;
-  const mode = await getOrganizationAuthMode(orgId ?? null);
-
-  if (!shouldEnforceNewAuthorization(mode)) {
-    return true;
-  }
-
   return AuthorizationService.can(ctx, module, action);
 }
 

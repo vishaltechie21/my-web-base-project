@@ -1,6 +1,7 @@
 import { Response } from 'express'
 import { CustomRequest } from '../middleware/auth.js'
 import { DealsBoardService, DealsViewType } from '../services/dealsBoardService.js'
+import { assertControllerAction, handleControllerAuthError } from '../authorization/controllerAuthorization.js'
 
 export class DealsBoardController {
   static async list(req: CustomRequest, res: Response) {
@@ -65,23 +66,14 @@ export class DealsBoardController {
         return res.status(400).json({ success: false, error: 'Deal IDs are required' })
       }
 
-      const userId = req.userId
-      const userRole = req.userRole
-      if (!userId || !userRole) {
-        return res.status(401).json({ success: false, error: 'Unauthorized' })
-      }
-
-      // Authorization check (same as frontend)
-      if (!(userRole === 'administrator' || userRole === 'organization' || userRole === 'manager' || userRole === 'super_admin')) {
-        return res.status(403).json({ success: false, error: 'You do not have permission to delete deals' })
-      }
+      await assertControllerAction(req, 'deals', 'delete')
 
       await DealsBoardService.bulkDeleteDeals(ids)
 
       return res.status(200).json({ success: true, message: 'Deals deleted successfully' })
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Unknown error'
-      return res.status(500).json({ success: false, error: message })
+      handleControllerAuthError(res, error)
+      return
     }
   }
 }

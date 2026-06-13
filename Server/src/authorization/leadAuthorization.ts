@@ -1,22 +1,24 @@
 import type { AuthContext } from './types.js';
 import { AuthorizationService } from './AuthorizationService.js';
 import { isModuleActionAllowed } from './serviceAuthorization.js';
+import { shouldEnforceNewAuthorization } from './authMode.js';
 import type { LeadAccessContext } from '../services/leadAccess.js';
 
 /**
  * Phase 2 helpers: permission-aware lead operations alongside legacy role checks.
- * When org auth_mode is legacy_only, falls back to role-based rules.
+ * On dual/new_only orgs, permission alone decides access; legacy_only keeps role shortcuts.
  */
 export async function canAssignLeads(ctx: AuthContext): Promise<boolean> {
   if (!(await isModuleActionAllowed(ctx, 'leads', 'update'))) {
     return false;
   }
 
-  if (['administrator', 'organization', 'manager'].includes(ctx.legacyRole)) {
+  const mode = await AuthorizationService.getOrgAuthMode(ctx);
+  if (shouldEnforceNewAuthorization(mode)) {
     return true;
   }
 
-  return AuthorizationService.can(ctx, 'leads', 'update');
+  return ['administrator', 'organization', 'manager'].includes(ctx.legacyRole);
 }
 
 export async function canFilterLeadsByAgent(ctx: AuthContext): Promise<boolean> {
@@ -24,11 +26,12 @@ export async function canFilterLeadsByAgent(ctx: AuthContext): Promise<boolean> 
     return false;
   }
 
-  if (['administrator', 'organization', 'manager', 'channel_partner'].includes(ctx.legacyRole)) {
+  const mode = await AuthorizationService.getOrgAuthMode(ctx);
+  if (shouldEnforceNewAuthorization(mode)) {
     return true;
   }
 
-  return AuthorizationService.can(ctx, 'leads', 'update');
+  return ['administrator', 'organization', 'manager', 'channel_partner'].includes(ctx.legacyRole);
 }
 
 export function toLeadAccessContext(ctx: AuthContext): LeadAccessContext {
