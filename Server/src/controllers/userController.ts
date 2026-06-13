@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
+import type { CustomRequest } from '../middleware/auth.js';
 import { hashPassword, generateTempPassword } from '../utils/passwordHash.js';
 import crypto from 'crypto';
 import { UserProvisioningService } from '../authorization/UserProvisioningService.js';
@@ -1514,6 +1515,32 @@ export class UserController {
 
       const designations = Array.from(new Set(data.map((d: any) => d.designation))).sort();
       res.json({ success: true, data: designations });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get the authenticated user's own profile (no users.view permission required).
+   * GET /api/users/me
+   */
+  static async getCurrentUserProfile(req: Request, res: Response): Promise<void> {
+    try {
+      const typed = req as CustomRequest;
+      const userId = typed.userId;
+
+      if (!userId) {
+        res.status(401).json({ success: false, error: 'Not authenticated' });
+        return;
+      }
+
+      const { data, error } = await supabase.from('users').select('*').eq('id', userId).single();
+      if (error || !data) {
+        res.status(404).json({ success: false, error: 'User not found' });
+        return;
+      }
+
+      res.json({ success: true, data });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }

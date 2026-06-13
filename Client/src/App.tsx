@@ -167,6 +167,7 @@ import { useProfile } from "./hooks/useProfile";
 import { usePermissions } from "./components/layout/permissions-context";
 import { useFeatures } from "./hooks/useFeatures";
 import { useAuthorizationAccess } from "./components/layout/authorization-context";
+import { useAuth } from "./components/layout/auth-context";
 import { RoleBasedRedirect } from "./components/layout/RoleBasedRedirect";
 import { resolveHomeRoute, resolveDashboardRoute } from "./utils/resolveHomeRoute";
 import { getCanonicalRoute } from "./utils/canonicalRoutes";
@@ -3311,13 +3312,18 @@ export default function App() {
 }
 
 function RootRedirect() {
+  const { isAuthenticated, loading: sessionLoading } = useAuth();
   const { data: profile, loading: profileLoading } = useProfile();
   const { hasPermission, isLoading: permissionsLoading } = usePermissions();
   const { hasFeature, isLoading: featuresLoading } = useFeatures();
-  const { can, isLoading: authLoading } = useAuthorizationAccess();
+  const { can, isLoading: authzLoading } = useAuthorizationAccess();
 
-  if (profileLoading || permissionsLoading || featuresLoading || authLoading) {
+  if (sessionLoading || profileLoading || permissionsLoading || featuresLoading || authzLoading) {
     return <Loader label="Loading..." fullScreen />;
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
   }
 
   if (!profile) {
@@ -3332,9 +3338,9 @@ function DashboardRoute() {
   const { data: profile, loading: profileLoading } = useProfile();
   const { hasPermission, isLoading: permissionsLoading } = usePermissions();
   const { hasFeature, isLoading: featuresLoading } = useFeatures();
-  const { can, isLoading: authLoading } = useAuthorizationAccess();
+  const { can, isLoading: authzLoading } = useAuthorizationAccess();
 
-  if (profileLoading || permissionsLoading || featuresLoading || authLoading) {
+  if (profileLoading || permissionsLoading || featuresLoading || authzLoading) {
     return <Loader label="Loading..." fullScreen />;
   }
 

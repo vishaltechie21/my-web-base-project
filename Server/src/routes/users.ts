@@ -1,48 +1,49 @@
-import { Router } from 'express';
-import { UserController } from '../controllers/userController.js';
-import { authenticateJWT, authorizeRole } from '../middleware/auth.js';
-import { authz } from '../authorization/routeAuthorizers.js';
-
-const router = Router();
-
-router.get('/check-email', UserController.checkEmailAvailability);
-
-router.use(authenticateJWT);
-
-router.post(
-  '/organizations',
-  authorizeRole(['administrator'], { alwaysEnforce: true }),
-  UserController.createOrganization
-);
-router.post(
-  '/managers',
-  authorizeRole(['administrator', 'organization']),
-  authz.users.addManagers,
-  UserController.createManager
-);
-router.post(
-  '/agents',
-  authorizeRole(['administrator', 'organization', 'manager']),
-  authz.users.addAgents,
-  UserController.createAgent
-);
-router.get('/agents', authz.users.view, UserController.listAgents);
-
-router.get('/permissions/:role', authz.users.view, UserController.getRolePermissions);
-router.put('/permissions/:role', authorizeRole(['organization', 'administrator']), authz.users.update, UserController.updateRolePermissions);
-
-router.get('/profile/:id', authz.hrms.employeesView, UserController.getEmployeeProfile);
-router.put('/profile/:id', authz.users.update, UserController.updateEmployeeProfile);
-router.get('/hierarchy/:id', authz.hrms.employeesView, UserController.getEmployeeHierarchy);
-router.get('/departments', authz.hrms.employeesView, UserController.getDepartments);
-router.get('/designations', authz.hrms.employeesView, UserController.getDesignations);
-router.get('/:id', authz.users.view, UserController.getUserById);
-router.get('/', authz.users.view, UserController.listUsers);
-router.post(
-  '/',
-  authorizeRole(['administrator', 'organization', 'hr']),
-  authz.users.create,
-  UserController.createUser
-);
-
-export default router;
+import { Router } from 'express';
+import { UserController } from '../controllers/userController.js';
+import { authenticateJWT, authorizeRole } from '../middleware/auth.js';
+import { authz } from '../authorization/routeAuthorizers.js';
+
+const router = Router();
+
+router.get('/check-email', UserController.checkEmailAvailability);
+
+router.use(authenticateJWT);
+
+router.post(
+  '/organizations',
+  authorizeRole(['administrator'], { alwaysEnforce: true }),
+  UserController.createOrganization
+);
+router.post(
+  '/managers',
+  authorizeRole(['administrator', 'organization']),
+  authz.users.addManagers,
+  UserController.createManager
+);
+router.post(
+  '/agents',
+  authorizeRole(['administrator', 'organization', 'manager']),
+  authz.users.addAgents,
+  UserController.createAgent
+);
+router.get('/agents', authz.users.view, UserController.listAgents);
+
+router.get('/permissions/:role', authz.users.view, UserController.getRolePermissions);
+router.put('/permissions/:role', authorizeRole(['organization', 'administrator']), authz.users.update, UserController.updateRolePermissions);
+
+router.get('/profile/:id', authz.hrms.employeesView, UserController.getEmployeeProfile);
+router.put('/profile/:id', authz.users.update, UserController.updateEmployeeProfile);
+router.get('/hierarchy/:id', authz.hrms.employeesView, UserController.getEmployeeHierarchy);
+router.get('/departments', authz.hrms.employeesView, UserController.getDepartments);
+router.get('/designations', authz.hrms.employeesView, UserController.getDesignations);
+router.get('/me', UserController.getCurrentUserProfile);
+router.get('/:id', authz.users.view, UserController.getUserById);
+router.get('/', authz.users.view, UserController.listUsers);
+router.post(
+  '/',
+  authorizeRole(['administrator', 'organization', 'hr']),
+  authz.users.create,
+  UserController.createUser
+);
+
+export default router;

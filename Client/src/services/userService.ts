@@ -305,6 +305,27 @@ export class UserService {
     }
   }
 
+  /** Authenticated user's own profile — does not require users.view permission. */
+  static async getCurrentUserProfile(): Promise<CrmUserProfile> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/me`, {
+        method: 'GET',
+        headers: this.getAuthHeaders(),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to fetch profile: ${response.statusText}`);
+      }
+
+      return result.data || result;
+    } catch (error) {
+      console.error('Error fetching current user profile:', error);
+      throw error;
+    }
+  }
+
   /**
    * Create a new user with any role, manager assignments, designations, features and permissions overrides.
    */

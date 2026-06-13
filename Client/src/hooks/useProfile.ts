@@ -32,8 +32,8 @@ export function useProfile() {
         return
       }
 
-      // Get user profile from backend API
-      const user = await UserService.getUserById(userId);
+      // Own profile — /api/users/me (no users.view permission required)
+      const user = await UserService.getCurrentUserProfile();
 
       if (!user) {
         setData(null)
