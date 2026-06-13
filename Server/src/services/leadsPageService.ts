@@ -1,6 +1,7 @@
 import { supabase } from '../config/database.js'
 import type { LeadAccessContext } from './leadAccess.js'
-import { effectiveOrganizationId, getManagerAgentIds, verifyAgentVisibleToOrgOrManager } from './leadAccess.js'
+import { effectiveOrganizationId } from './leadAccess.js'
+import { LeadAccessService } from './LeadAccessService.js'
 
 const LEAD_SELECT = `
   *,
@@ -9,22 +10,11 @@ const LEAD_SELECT = `
 `
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function applyVisibilityToQuery(query: any, ctx: LeadAccessContext, managerAgentIds: string[], agentViewId?: string | null): any {
-  const { userRole, userId } = ctx
-  if (agentViewId && (userRole === 'organization' || userRole === 'manager')) {
-    return query.eq('assigned_to', agentViewId)
-  }
-  if (userRole === 'organization') {
-    return query.eq('organization_id', userId)
-  }
-  if (userRole === 'manager') {
-    const allowed = [userId, ...managerAgentIds]
-    return query.in('assigned_to', allowed)
-  }
-  if (userRole === 'agent' || userRole === 'independent_agent' || userRole === 'channel_partner') {
-    return query.eq('assigned_to', userId)
-  }
-  return query
+function applyVisibilityToQuery(query: any, ctx: LeadAccessContext, managerAssigneeIds: string[], agentViewId?: string | null): any {
+  return LeadAccessService.applyLeadListVisibility(query, ctx, {
+    managerAssigneeIds,
+    agentViewId,
+  })
 }
 
 export class LeadsPageService {
@@ -34,15 +24,18 @@ export class LeadsPageService {
   ): Promise<{ leads: unknown[]; organizations: { id: string; name: string }[] }> {
     const { userRole, userId } = ctx
     if (agentViewId && (userRole === 'organization' || userRole === 'manager')) {
-      const ok = await verifyAgentVisibleToOrgOrManager(agentViewId, ctx)
+      const ok = await LeadAccessService.verifyAgentVisibleToOrgOrManager(agentViewId, ctx)
       if (!ok) {
         throw new Error('Agent not found')
       }
     }
 
-    let managerAgentIds: string[] = []
-    if (userRole === 'manager' && !agentViewId) {
-      managerAgentIds = await getManagerAgentIds(userId)
+    let managerAssigneeIds: string[] = []
+    if (userRole === 'manager') {
+      managerAssigneeIds = await LeadAccessService.getManagerVisibleAssigneeIds(
+        userId,
+        ctx.organizationId
+      )
     }
 
     const chunkSize = 1000
@@ -55,7 +48,7 @@ export class LeadsPageService {
       if (userRole === 'administrator' && !agentViewId) {
         // no filter
       } else {
-        q = applyVisibilityToQuery(q, ctx, managerAgentIds, agentViewId)
+        q = applyVisibilityToQuery(q, ctx, managerAssigneeIds, agentViewId)
       }
       const { data, error } = await q.range(offset, offset + chunkSize - 1)
       if (error) throw error
@@ -202,9 +195,12 @@ export class LeadsPageService {
   }
 
   static async fetchTotalLeadCount(ctx: LeadAccessContext, agentViewId?: string | null): Promise<number> {
-    let managerAgentIds: string[] = []
+    let managerAssigneeIds: string[] = []
     if (ctx.userRole === 'manager') {
-      managerAgentIds = await getManagerAgentIds(ctx.userId)
+      managerAssigneeIds = await LeadAccessService.getManagerVisibleAssigneeIds(
+        ctx.userId,
+        ctx.organizationId
+      )
     }
     let q = supabase
       .from('leads')
@@ -216,7 +212,7 @@ export class LeadsPageService {
     } else if (ctx.userRole === 'administrator') {
       // all
     } else {
-      q = applyVisibilityToQuery(q, ctx, managerAgentIds, null)
+      q = applyVisibilityToQuery(q, ctx, managerAssigneeIds, null)
     }
 
     const { count, error } = await q
@@ -228,9 +224,12 @@ export class LeadsPageService {
     ctx: LeadAccessContext,
     agentViewId?: string | null
   ): Promise<{ notContacted: number; contacted: number; other: number }> {
-    let managerAgentIds: string[] = []
+    let managerAssigneeIds: string[] = []
     if (ctx.userRole === 'manager') {
-      managerAgentIds = await getManagerAgentIds(ctx.userId)
+      managerAssigneeIds = await LeadAccessService.getManagerVisibleAssigneeIds(
+        ctx.userId,
+        ctx.organizationId
+      )
     }
 
     const buildBase = () => {
@@ -243,17 +242,13 @@ export class LeadsPageService {
       } else if (ctx.userRole === 'administrator') {
         // all
       } else {
-        q = applyVisibilityToQuery(q, ctx, managerAgentIds, null)
+        q = applyVisibilityToQuery(q, ctx, managerAssigneeIds, null)
       }
       return q
     }
 
     const buildStatus = (statusFilter: 'Not Contacted' | 'Contacted' | 'Other') => {
       let q = buildBase()
-      if (ctx.userRole === 'manager' && !agentViewId) {
-        const allowed = [ctx.userId, ...managerAgentIds]
-        q = q.in('assigned_to', allowed)
-      }
       if (statusFilter === 'Not Contacted') {
         q = q.eq('status', 'Not Contacted')
       } else if (statusFilter === 'Contacted') {
@@ -371,9 +366,12 @@ export class LeadsPageService {
       agentViewId?: string | null
     }
   ): Promise<number> {
-    let managerAgentIds: string[] = []
+    let managerAssigneeIds: string[] = []
     if (ctx.userRole === 'manager') {
-      managerAgentIds = await getManagerAgentIds(ctx.userId)
+      managerAssigneeIds = await LeadAccessService.getManagerVisibleAssigneeIds(
+        ctx.userId,
+        ctx.organizationId
+      )
     }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -384,7 +382,7 @@ export class LeadsPageService {
     } else if (ctx.userRole === 'administrator') {
       // all
     } else {
-      q = applyVisibilityToQuery(q, ctx, managerAgentIds, null)
+      q = applyVisibilityToQuery(q, ctx, managerAssigneeIds, null)
     }
 
     q = this.applyDashboardFilters(q, params)

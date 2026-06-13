@@ -74,4 +74,50 @@ export const authz = {
       { module: 'units', action: 'view' },
     ]),
   },
+  quotations: {
+    view: authorizeAny([
+      { module: 'deals', action: 'view' },
+      { module: 'leads', action: 'view' },
+    ]),
+    manage: authorizeAny([
+      { module: 'deals', action: 'update' },
+      { module: 'leads', action: 'update' },
+    ]),
+  },
+  filters: {
+    view: authorizeAny([
+      { module: 'leads', action: 'view' },
+      { module: 'deals', action: 'view' },
+    ]),
+  },
+  hrmsDashboard: {
+    view: authorizeAny([
+      { module: 'hrms', action: 'employees.view' },
+      { module: 'hrms', action: 'attendance.manage' },
+    ]),
+  },
+  unitRelease: {
+    view: authorize('deals', 'view'),
+    manage: authorize('deals', 'update'),
+  },
+  orgLeadStatus: {
+    view: authorize('leads', 'view'),
+    manage: authorize('leads', 'update'),
+  },
+  upload: {
+    file: authorizeAny([
+      { module: 'hrms', action: 'documents.manage' },
+      { module: 'leads', action: 'update' },
+      { module: 'users', action: 'view' },
+    ]),
+  },
+  payments: {
+    authenticated: authorize('users', 'view'),
+  },
+  adminAnalytics: {
+    view: authorizeAny([
+      { module: 'leads', action: 'view' },
+      { module: 'units', action: 'view' },
+    ]),
+  },
 };

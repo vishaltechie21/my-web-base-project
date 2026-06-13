@@ -1,11 +1,15 @@
 import express from 'express';
 import { upload } from '../middleware/upload.js';
+import { extractUserFromHeaders } from '../middleware/auth.js';
+import { authz } from '../authorization/routeAuthorizers.js';
 import type { Request, Response } from 'express';
 
 const router = express.Router();
 
+router.use(extractUserFromHeaders);
+
 // POST /api/upload
-router.post('/', (req, res) => {
+router.post('/', authz.upload.file, (req, res) => {
     const singleUpload = upload.single('file') as unknown as (req: Request, res: Response, next: (err?: unknown) => void) => void;
     singleUpload(req, res, (err: unknown) => {
         if (err) {
