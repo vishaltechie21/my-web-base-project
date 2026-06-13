@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { UserService, type CreateUserRequest } from '../../services/userService'
-import { getAvailableFeatures, FEATURE_DESCRIPTIONS, FEATURE_ICONS, CRM_FEATURES, HRMS_FEATURES } from '../../utils/features'
+import { FEATURE_DESCRIPTIONS, FEATURE_ICONS, CRM_FEATURES, HRMS_FEATURES } from '../../utils/features'
 import {
   getAvailablePermissions,
   PERMISSION_DESCRIPTIONS,
@@ -587,7 +587,6 @@ export default function CreateUser() {
   const isInitialLoad = useRef(true)
   const [expandedFeatures, setExpandedFeatures] = useState<CRMFeature[]>([])
   const [coreExpanded, setCoreExpanded] = useState(false)
-  const [hrmsExpanded, setHrmsExpanded] = useState(false)
   const [activeFeatureTab, setActiveFeatureTab] = useState<'crm' | 'hrms'>('crm')
   // CRM sub-group expanded state: each feature group is independently collapsible, all closed by default
   const [crmGroupExpanded, setCrmGroupExpanded] = useState<Record<string, boolean>>({
