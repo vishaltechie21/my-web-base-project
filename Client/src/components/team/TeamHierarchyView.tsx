@@ -1,6 +1,6 @@
 import type { CrmUserProfile } from '../../types/user'
 import { formatRoleLabel } from '../../utils/permissions'
-import { getDirectReports } from '../../utils/teamHierarchy'
+import { getDirectReports, getHierarchyRoots } from '../../utils/teamHierarchy'
 
 function getInitials(name?: string | null): string {
   if (!name) return '??'
@@ -284,7 +284,7 @@ export default function TeamHierarchyView({
   onAssignLead,
   onViewLeads,
 }: TeamHierarchyViewProps) {
-  const roots = getDirectReports(viewerId, members)
+  const roots = getHierarchyRoots(viewerId, members)
 
   return (
     <div className="divide-y divide-gray-200">

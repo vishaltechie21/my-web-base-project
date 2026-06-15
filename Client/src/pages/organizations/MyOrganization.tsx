@@ -37,6 +37,7 @@ type Lead = {
 }
 
 import TaskWidget from '../../components/TaskWidget'
+import OrganizationHierarchyView from '../../components/team/OrganizationHierarchyView'
 
 const toCrmUserProfiles = (
   users: unknown[] | null | undefined
@@ -1586,22 +1587,11 @@ export default function MyOrganization() {
       })
   }
 
-  const filteredManagers = filterAndSortUsers(managers)
-  const filteredHrs = filterAndSortUsers(hrs)
-  const filteredOthers = filterAndSortUsers(others)
   const filteredAgents = filterAndSortUsers(agents)
-
-  const filteredAgentsList = filterAndSortUsers(allOrganizationAgents)
-  const getReportingAgents = (managerId: string) => {
-    return filteredAgentsList.filter(a => a.parent_id === managerId)
-  }
-
-  const managerIds = new Set(managers.map(m => m.id))
-  const standaloneAgents = allOrganizationAgents.filter(a => !a.parent_id || !managerIds.has(a.parent_id))
-  const filteredStandaloneAgents = filterAndSortUsers(standaloneAgents)
 
   const allOrgMembers = [...managers, ...hrs, ...others, ...allOrganizationAgents]
   const filteredFlatMembers = filterAndSortUsers(allOrgMembers)
+  const filteredHierarchyMembers = filterAndSortUsers(allOrgMembers)
 
   const totalItems = filteredFlatMembers.length
   const totalPages = Math.ceil(totalItems / itemsPerPage)
@@ -1917,7 +1907,7 @@ export default function MyOrganization() {
                       Members
                       <span className="ml-1 text-sm font-medium text-neutral-500 bg-neutral-100 rounded-full px-2 py-0.5">
                         {viewMode === 'hierarchy'
-                          ? `${filteredManagers.length + filteredHrs.length + filteredOthers.length + filteredStandaloneAgents.length} listed`
+                          ? `${filteredHierarchyMembers.length} listed`
                           : `${filteredFlatMembers.length} total`}
                       </span>
                     </h2>
@@ -1954,314 +1944,59 @@ export default function MyOrganization() {
             {/* Member List Content */}
             <div className="max-h-[600px] overflow-y-auto divide-y divide-gray-200">
               {viewMode === 'hierarchy' ? (
-                <>
-                  {/* Managers & Reporting Agents */}
-                  {filteredManagers.map((mgr) => {
-                    const isExp = expandedManagers[mgr.id] !== false
-                    const isSel = selectedMember?.id === mgr.id
-                    const repAgents = getReportingAgents(mgr.id)
-
-                    return (
-                      <div key={mgr.id} className="org-manager-row">
-                        <div 
-                          className="org-manager-header" 
-                          style={{ backgroundColor: isSel ? 'var(--color-primary-50)' : 'transparent' }}
-                          onClick={() => handleSelectMember(mgr)}
-                        >
-                          <button 
-                            className={`org-expand-btn ${isExp ? 'open' : ''}`}
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              toggleManagerExpand(mgr.id)
-                            }}
-                            aria-label="expand"
-                          >
-                            <i className="fas fa-chevron-right" style={{ fontSize: '11px' }} aria-hidden="true"></i>
-                          </button>
-                          <div className={`org-avatar-circle ${getAvatarClass(mgr.name)}`}>
-                            {getInitials(mgr.name)}
-                          </div>
-                          <div className="org-member-info">
-                            <div className="org-member-name">{mgr.name}</div>
-                            <div className="org-member-email">{mgr.email}</div>
-                          </div>
-                          <span className="org-member-role-badge org-role-manager mr-4">{mgr.designation || 'Manager'}</span>
-                          <div className={`org-status-dot ${mgr.status === 'active' ? 'org-dot-active' : 'org-dot-inactive'} mr-4`} title={mgr.status}></div>
-                          
-                          <div className="org-actions-row">
-                            <button
-                              className="org-btn org-btn-sm"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                void handleViewAgents(mgr)
-                              }}
-                              title="View agents"
-                            >
-                              <i className="fas fa-users" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-                            </button>
-                            <button 
-                              className="org-btn org-btn-sm" 
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setSelectedManagerForAgent(mgr)
-                                setShowAddAgentModal(true)
-                              }}
-                              title="Quick add agent"
-                            >
-                              <i className="fas fa-user-plus" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-                            </button>
-                            <button 
-                              className="org-btn org-btn-sm" 
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleEditManager(mgr)
-                              }}
-                              title="Quick edit"
-                            >
-                              <i className="fas fa-edit" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-                            </button>
-                            {hasPermissionSync('delete_managers') && (
-                              <button 
-                                className="org-btn org-btn-sm org-btn-danger" 
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  handleDeleteManager(mgr)
-                                }}
-                                title="Remove"
-                              >
-                                <i className="fas fa-trash" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Collapsible Direct Reports */}
-                        {isExp && (
-                          <div className="org-agents-section">
-                            {repAgents.length === 0 ? (
-                              <div className="org-empty-agents">
-                                <i className="fas fa-user-slash" style={{ fontSize: '13px' }} aria-hidden="true"></i> 
-                                No agents assigned yet
-                              </div>
-                            ) : (
-                              repAgents.map((ag) => {
-                                const isAgentSel = selectedMember?.id === ag.id
-                                return (
-                                  <div 
-                                    key={ag.id} 
-                                    className="org-agent-row"
-                                    style={{ backgroundColor: isAgentSel ? 'var(--color-primary-50)' : 'transparent' }}
-                                    onClick={() => handleSelectMember(ag)}
-                                  >
-                                    <div className="org-tree-line"></div>
-                                    <div className={`org-avatar-circle ${getAvatarClass(ag.name)}`} style={{ width: '28px', height: '28px', fontSize: '11px' }}>
-                                      {getInitials(ag.name)}
-                                    </div>
-                                    <div className="org-member-info">
-                                      <div className="org-member-name" style={{ fontSize: '12px' }}>{ag.name}</div>
-                                      <div className="org-member-email">{ag.email}</div>
-                                    </div>
-                                    <span className="org-member-role-badge org-role-agent mr-4">{ag.designation || 'Agent'}</span>
-                                    <div className={`org-status-dot ${ag.status === 'active' ? 'org-dot-active' : 'org-dot-inactive'} mr-4`} style={{ width: '6px', height: '6px' }} title={ag.status}></div>
-                                    <div className="org-actions-row">
-                                      <button 
-                                        className="org-btn org-btn-sm" 
-                                        onClick={(e) => {
-                                          e.stopPropagation()
-                                          handleEditAgent(ag)
-                                        }}
-                                        title="Quick edit"
-                                      >
-                                        <i className="fas fa-edit" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-                                      </button>
-                                      {(profile?.role === 'organization' || hasPermissionSync('transfer_agents')) && (
-                                        <button 
-                                          className="org-btn org-btn-sm" 
-                                          onClick={(e) => {
-                                            e.stopPropagation()
-                                            setSelectedAgentForTransfer(ag)
-                                            setSelectedManagerForTransfer(managers.find(m => m.id === ag.parent_id) || null)
-                                            setShowTransferAgentsModal(true)
-                                          }}
-                                          title="Transfer"
-                                        >
-                                          <i className="fas fa-exchange-alt" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-                                        </button>
-                                      )}
-                                      {hasPermissionSync('delete_agents') && (
-                                        <button 
-                                          className="org-btn org-btn-sm org-btn-danger" 
-                                          onClick={(e) => {
-                                            e.stopPropagation()
-                                            handleDeleteAgent(ag)
-                                          }}
-                                          title="Remove"
-                                        >
-                                          <i className="fas fa-trash" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-                                        </button>
-                                      )}
-                                    </div>
-                                  </div>
-                                )
-                              })
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    )
-                  })}
-
-                  {/* HR Members (Standalone Top-Level) */}
-                  {filteredHrs.map((hr) => {
-                    const isSel = selectedMember?.id === hr.id
-                    return (
-                      <div 
-                        key={hr.id} 
-                        className="org-manager-header"
-                        style={{ backgroundColor: isSel ? 'var(--color-primary-50)' : 'transparent', paddingLeft: '44px' }}
-                        onClick={() => handleSelectMember(hr)}
-                      >
-                        <div className={`org-avatar-circle ${getAvatarClass(hr.name)}`}>
-                          {getInitials(hr.name)}
-                        </div>
-                        <div className="org-member-info">
-                          <div className="org-member-name">{hr.name}</div>
-                          <div className="org-member-email">{hr.email}</div>
-                        </div>
-                        <span className="org-member-role-badge org-role-hr mr-4">{hr.designation || 'HR'}</span>
-                        <div className={`org-status-dot ${hr.status === 'active' ? 'org-dot-active' : 'org-dot-inactive'} mr-4`} title={hr.status}></div>
-                        <div className="org-actions-row">
-                          <button 
-                            className="org-btn org-btn-sm" 
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              navigate(`/organization/team/create?userId=${hr.id}`)
-                            }}
-                            title="Edit"
-                          >
-                            <i className="fas fa-edit" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-                          </button>
-                          <button 
-                            className="org-btn org-btn-sm org-btn-danger" 
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleDeleteManager(hr)
-                            }}
-                            title="Remove"
-                          >
-                            <i className="fas fa-trash" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-                          </button>
-                        </div>
-                      </div>
-                    )
-                  })}
-
-                  {/* Other Members (Standalone Top-Level) */}
-                  {filteredOthers.map((other) => {
-                    const isSel = selectedMember?.id === other.id
-                    return (
-                      <div 
-                        key={other.id} 
-                        className="org-manager-header"
-                        style={{ backgroundColor: isSel ? 'var(--color-primary-50)' : 'transparent', paddingLeft: '44px' }}
-                        onClick={() => handleSelectMember(other)}
-                      >
-                        <div className={`org-avatar-circle ${getAvatarClass(other.name)}`}>
-                          {getInitials(other.name)}
-                        </div>
-                        <div className="org-member-info">
-                          <div className="org-member-name">{other.name}</div>
-                          <div className="org-member-email">{other.email}</div>
-                        </div>
-                        <span className="org-member-role-badge org-role-other mr-4">{other.designation || 'Other'}</span>
-                        <div className={`org-status-dot ${other.status === 'active' ? 'org-dot-active' : 'org-dot-inactive'} mr-4`} title={other.status}></div>
-                        <div className="org-actions-row">
-                          <button 
-                            className="org-btn org-btn-sm" 
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              navigate(`/organization/team/create?userId=${other.id}`)
-                            }}
-                            title="Edit"
-                          >
-                            <i className="fas fa-edit" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-                          </button>
-                          <button 
-                            className="org-btn org-btn-sm org-btn-danger" 
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleDeleteManager(other)
-                            }}
-                            title="Remove"
-                          >
-                            <i className="fas fa-trash" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-                          </button>
-                        </div>
-                      </div>
-                    )
-                  })}
-
-                  {/* Standalone Agents (with no valid manager parent) */}
-                  {filteredStandaloneAgents.map((ag) => {
-                    const isSel = selectedMember?.id === ag.id
-                    return (
-                      <div 
-                        key={ag.id} 
-                        className="org-manager-header"
-                        style={{ backgroundColor: isSel ? 'var(--color-primary-50)' : 'transparent', paddingLeft: '44px' }}
-                        onClick={() => handleSelectMember(ag)}
-                      >
-                        <div className={`org-avatar-circle ${getAvatarClass(ag.name)}`}>
-                          {getInitials(ag.name)}
-                        </div>
-                        <div className="org-member-info">
-                          <div className="org-member-name">{ag.name}</div>
-                          <div className="org-member-email">{ag.email}</div>
-                        </div>
-                        <span className="org-member-role-badge org-role-agent mr-4">{ag.designation || 'Agent'}</span>
-                        <div className={`org-status-dot ${ag.status === 'active' ? 'org-dot-active' : 'org-dot-inactive'} mr-4`} title={ag.status}></div>
-                        <div className="org-actions-row">
-                          <button 
-                            className="org-btn org-btn-sm" 
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              navigate(`/organization/team/create?userId=${ag.id}`)
-                            }}
-                            title="Edit"
-                          >
-                            <i className="fas fa-edit" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-                          </button>
-                          {(profile?.role === 'organization' || hasPermissionSync('transfer_agents')) && (
-                            <button 
-                              className="org-btn org-btn-sm" 
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setSelectedAgentForTransfer(ag)
-                                setSelectedManagerForTransfer(null)
-                                setShowTransferAgentsModal(true)
-                              }}
-                              title="Transfer"
-                            >
-                              <i className="fas fa-exchange-alt" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-                            </button>
-                          )}
-                          {hasPermissionSync('delete_agents') && (
-                            <button 
-                              className="org-btn org-btn-sm org-btn-danger" 
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleDeleteAgent(ag)
-                              }}
-                              title="Remove"
-                            >
-                              <i className="fas fa-trash" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    )
-                  })}
-                </>
+                organization ? (
+                  <OrganizationHierarchyView
+                    members={filteredHierarchyMembers}
+                    organizationId={organization.id}
+                    expandedNodes={expandedManagers}
+                    onToggleExpand={toggleManagerExpand}
+                    selectedMemberId={selectedMember?.id}
+                    actions={{
+                      onSelectMember: handleSelectMember,
+                      onViewAgents: (mgr, e) => {
+                        e.stopPropagation()
+                        void handleViewAgents(mgr)
+                      },
+                      onAddAgent: (mgr, e) => {
+                        e.stopPropagation()
+                        setSelectedManagerForAgent(mgr)
+                        setShowAddAgentModal(true)
+                      },
+                      onEditManager: (mgr, e) => {
+                        e.stopPropagation()
+                        handleEditManager(mgr)
+                      },
+                      onEditAgent: (ag, e) => {
+                        e.stopPropagation()
+                        handleEditAgent(ag)
+                      },
+                      onEditMember: (member, e) => {
+                        e.stopPropagation()
+                        navigate(`/organization/team/create?userId=${member.id}`)
+                      },
+                      onDeleteManager: (member, e) => {
+                        e.stopPropagation()
+                        handleDeleteManager(member)
+                      },
+                      onDeleteAgent: (ag, e) => {
+                        e.stopPropagation()
+                        handleDeleteAgent(ag)
+                      },
+                      onTransferAgent: (ag, e) => {
+                        e.stopPropagation()
+                        setSelectedAgentForTransfer(ag)
+                        setSelectedManagerForTransfer(
+                          managers.find((m) => m.id === ag.parent_id) || null
+                        )
+                        setShowTransferAgentsModal(true)
+                      },
+                      canDeleteManagers: hasPermissionSync('delete_managers'),
+                      canDeleteAgents: hasPermissionSync('delete_agents'),
+                      canTransferAgents:
+                        profile?.role === 'organization' || hasPermissionSync('transfer_agents'),
+                    }}
+                  />
+                ) : null
               ) : isPaginating ? (
                 <div className="py-20 text-center text-neutral-500">
                   <i className="fas fa-spinner animate-spin mr-2"></i>
