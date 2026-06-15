@@ -604,6 +604,7 @@ export default function CreateUser() {
   const isInitialLoad = useRef(true)
   const [expandedFeatures, setExpandedFeatures] = useState<CRMFeature[]>([])
   const [coreExpanded, setCoreExpanded] = useState(false)
+  const [isAddUserSubOpen, setIsAddUserSubOpen] = useState(false)
   const [activeFeatureTab, setActiveFeatureTab] = useState<'crm' | 'hrms'>('crm')
   // CRM sub-group expanded state: each feature group is independently collapsible, all closed by default
   const [crmGroupExpanded, setCrmGroupExpanded] = useState<Record<string, boolean>>({
@@ -646,7 +647,9 @@ export default function CreateUser() {
   }
 
   const visibleCorePermissions = CORE_PERMISSIONS.filter((perm) =>
-    isPermissionAvailableForFeatures(perm, selectedFeatures)
+    isPermissionAvailableForFeatures(perm, selectedFeatures) &&
+    perm !== 'add_managers' &&
+    perm !== 'add_agents'
   )
   const visibleCrmPermissions = CRM_PERMISSIONS.filter((perm) =>
     isPermissionAvailableForFeatures(perm, selectedFeatures)
@@ -1497,6 +1500,176 @@ export default function CreateUser() {
                             )
                           })}
                         </div>
+
+                        {feature === 'team_management' && (
+                          <div className="mt-4 pt-4 border-t border-gray-200" onClick={(e) => e.stopPropagation()}>
+                            <div className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-2">
+                              Action Access
+                            </div>
+                            
+                            <div className="space-y-2.5">
+                              <label
+                                className={`flex items-center justify-between p-2.5 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
+                                  (selectedPermissions.includes('add_managers') ||
+                                   selectedPermissions.includes('add_agents') ||
+                                   selectedPermissions.includes('create_employees'))
+                                    ? 'border-primary/30 shadow-sm font-semibold text-neutral-800'
+                                    : 'border-gray-200 hover:border-gray-300'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2.5">
+                                  <input
+                                    type="checkbox"
+                                    checked={
+                                      selectedPermissions.includes('add_managers') ||
+                                      selectedPermissions.includes('add_agents') ||
+                                      selectedPermissions.includes('create_employees')
+                                    }
+                                    onChange={(e) => {
+                                      const checked = e.target.checked
+                                      if (checked) {
+                                        setSelectedPermissions(prev => Array.from(new Set([
+                                          ...prev,
+                                          'add_managers',
+                                          'add_agents',
+                                          'create_employees'
+                                        ])))
+                                      } else {
+                                        setSelectedPermissions(prev => prev.filter(p =>
+                                          p !== 'add_managers' &&
+                                          p !== 'add_agents' &&
+                                          p !== 'create_employees'
+                                        ))
+                                      }
+                                    }}
+                                    className="rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer"
+                                  />
+                                  <div className="font-semibold text-neutral-700">Add User Button</div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.preventDefault()
+                                    e.stopPropagation()
+                                    setIsAddUserSubOpen(!isAddUserSubOpen)
+                                  }}
+                                  className="w-6 h-6 rounded flex items-center justify-center hover:bg-gray-100 text-neutral-500 transition-colors"
+                                >
+                                  <i className={`fas fa-chevron-${isAddUserSubOpen ? 'up' : 'down'} text-[10px]`}></i>
+                                </button>
+                              </label>
+
+                              {isAddUserSubOpen && (
+                                <div className="pl-6 space-y-2">
+                                  <div className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider mb-1">
+                                    Allowed Designations
+                                  </div>
+                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                    <label
+                                      className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
+                                        selectedPermissions.includes('add_managers')
+                                          ? 'border-primary/20 shadow-sm bg-primary/5 font-semibold text-neutral-800'
+                                          : 'border-gray-200 hover:border-gray-300'
+                                      }`}
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        checked={selectedPermissions.includes('add_managers')}
+                                        onChange={(e) => {
+                                          const checked = e.target.checked
+                                          if (checked) {
+                                            setSelectedPermissions(prev => Array.from(new Set([...prev, 'add_managers'])))
+                                          } else {
+                                            setSelectedPermissions(prev => prev.filter(p => p !== 'add_managers'))
+                                          }
+                                        }}
+                                        className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer"
+                                      />
+                                      <div>
+                                        <div className="font-semibold text-neutral-700">Manager</div>
+                                      </div>
+                                    </label>
+
+                                    <label
+                                      className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
+                                        selectedPermissions.includes('add_agents')
+                                          ? 'border-primary/20 shadow-sm bg-primary/5 font-semibold text-neutral-800'
+                                          : 'border-gray-200 hover:border-gray-300'
+                                      }`}
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        checked={selectedPermissions.includes('add_agents')}
+                                        onChange={(e) => {
+                                          const checked = e.target.checked
+                                          if (checked) {
+                                            setSelectedPermissions(prev => Array.from(new Set([...prev, 'add_agents'])))
+                                          } else {
+                                            setSelectedPermissions(prev => prev.filter(p => p !== 'add_agents'))
+                                          }
+                                        }}
+                                        className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer"
+                                      />
+                                      <div>
+                                        <div className="font-semibold text-neutral-700">Agent</div>
+                                      </div>
+                                    </label>
+
+                                    <label
+                                      className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
+                                        selectedPermissions.includes('create_employees')
+                                          ? 'border-primary/20 shadow-sm bg-primary/5 font-semibold text-neutral-800'
+                                          : 'border-gray-200 hover:border-gray-300'
+                                      }`}
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        checked={selectedPermissions.includes('create_employees')}
+                                        onChange={(e) => {
+                                          const checked = e.target.checked
+                                          if (checked) {
+                                            setSelectedPermissions(prev => Array.from(new Set([...prev, 'create_employees'])))
+                                          } else {
+                                            setSelectedPermissions(prev => prev.filter(p => p !== 'create_employees'))
+                                          }
+                                        }}
+                                        className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer"
+                                      />
+                                      <div>
+                                        <div className="font-semibold text-neutral-700">HR</div>
+                                      </div>
+                                    </label>
+
+                                    <label
+                                      className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
+                                        selectedPermissions.includes('create_employees')
+                                          ? 'border-primary/20 shadow-sm bg-primary/5 font-semibold text-neutral-800'
+                                          : 'border-gray-200 hover:border-gray-300'
+                                      }`}
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        checked={selectedPermissions.includes('create_employees')}
+                                        onChange={(e) => {
+                                          const checked = e.target.checked
+                                          if (checked) {
+                                            setSelectedPermissions(prev => Array.from(new Set([...prev, 'create_employees'])))
+                                          } else {
+                                            setSelectedPermissions(prev => prev.filter(p => p !== 'create_employees'))
+                                          }
+                                        }}
+                                        className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer"
+                                      />
+                                      <div>
+                                        <div className="font-semibold text-neutral-700">Other</div>
+                                      </div>
+                                    </label>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
 
                         {/* Assign Projects Section inside Units feature box */}
                         {feature === 'units' && projects.length > 1 && (

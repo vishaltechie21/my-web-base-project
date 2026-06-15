@@ -270,7 +270,10 @@ export default function AddOrganization() {
   }
 
   const hrmsFeatureSelected = organization.features.some(f => f.startsWith('hrms_'))
-  const visiblePermissions = CORE_PERMISSIONS
+  const visiblePermissions = CORE_PERMISSIONS.filter((perm) =>
+    perm !== 'add_managers' &&
+    perm !== 'add_agents'
+  )
   const allFeaturesSelected = (activeFeatureTab === 'crm' ? CRM_FEATURES : HRMS_FEATURES).every((feature) =>
     organization.features.includes(feature)
   )

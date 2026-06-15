@@ -1984,8 +1984,6 @@ function PermissionManagementModal({
   )
 
   const CORE_PERMISSIONS: OrganizationPermission[] = [
-    'add_managers',
-    'add_agents',
     'delete_managers',
     'delete_agents',
     'transfer_agents'

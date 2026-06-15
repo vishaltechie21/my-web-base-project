@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useMemo } from 'react'
+import { useCallback, useEffect, useState, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { UserService } from '../../services/userService'
@@ -6,11 +6,13 @@ import { useProfile } from '../../hooks/useProfile'
 import { mapToCrmUserProfile, type CrmUserProfile } from '../../types/user'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { hasTeamAddPermission, hasTeamTransferPermission } from '../../utils/teamAccess'
-import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import { formatRoleLabel } from '../../utils/permissions'
 import TransferAgentsModal from '../../components/TransferAgentsModal'
 import { supabase } from '../../lib/supabase'
 import TaskWidget from '../../components/TaskWidget'
+import AddAgentModal from '../../components/organizations/AddAgentModal'
+import AddManagerModal from '../../components/organizations/AddManagerModal'
+import AddHrOtherModal from '../../components/organizations/AddHrOtherModal'
 
 interface TeamMemberCardProps {
   member: CrmUserProfile
@@ -135,6 +137,27 @@ export default function MyTeam() {
   const { hasPermission } = usePermissions()
   const navigate = useNavigate()
 
+  const [isAddUserDropdownOpen, setIsAddUserDropdownOpen] = useState(false)
+  const addUserDropdownRef = useRef<HTMLDivElement>(null)
+
+  const canAddManager = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermission('add_managers')
+  const canAddAgent = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermission('add_agents')
+  const canAddHr = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermission('create_employees')
+  const canAddOther = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermission('create_employees')
+  const canAddAny = canAddManager || canAddAgent || canAddHr || canAddOther
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (addUserDropdownRef.current && !addUserDropdownRef.current.contains(event.target as Node)) {
+        setIsAddUserDropdownOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [])
+
   const [teamMembers, setTeamMembers] = useState<CrmUserProfile[]>([])
   const [managers, setManagers] = useState<CrmUserProfile[]>([])
   const [loading, setLoading] = useState(true)
@@ -143,6 +166,10 @@ export default function MyTeam() {
 
   const [showTransferModal, setShowTransferModal] = useState(false)
   const [selectedAgentForTransfer, setSelectedAgentForTransfer] = useState<CrmUserProfile | null>(null)
+
+  const [showAddAgentModal, setShowAddAgentModal] = useState(false)
+  const [showAddManagerModal, setShowAddManagerModal] = useState(false)
+  const [showAddHrOtherModal, setShowAddHrOtherModal] = useState<'hr' | 'other' | null>(null)
 
   const canAddUser = hasTeamAddPermission(hasPermission)
   const canTransferAgents = hasTeamTransferPermission(hasPermission)
@@ -230,13 +257,112 @@ export default function MyTeam() {
     navigate(`/leads/agent/${agent.id}`)
   }
 
-  const handleAddUser = () => {
-    if (!profile?.id) {
-      return
+  const handleCreateAgent = async (agentData: any) => {
+    if (!profile?.organization_id || !profile?.id) return
+    try {
+      const result = await UserService.createAgent({
+        name: agentData.name.trim(),
+        email: agentData.email.trim(),
+        password: agentData.password,
+        phone: agentData.phone?.trim(),
+        managerId: profile.id,
+        organizationId: profile.organization_id,
+        profileImage: agentData.profileImage ?? undefined,
+        can_call: agentData.can_call,
+        callerdesk_member_id: agentData.callerdesk_member_id || null,
+        callerdesk_extension: agentData.callerdesk_extension || null,
+        agent_type: agentData.agent_type || 'human'
+      })
+      if (result.success) {
+        Swal.fire({
+          title: 'Success!',
+          text: result.tempPassword
+            ? `Agent created successfully! Temporary password: ${result.tempPassword}`
+            : 'Agent has been created successfully.',
+          icon: 'success',
+          confirmButtonColor: 'var(--color-primary)'
+        })
+        setShowAddAgentModal(false)
+        void loadTeam()
+      }
+    } catch (e: any) {
+      Swal.fire({
+        title: 'Error!',
+        text: e.message || 'Failed to create agent',
+        icon: 'error',
+        confirmButtonColor: 'var(--color-error)'
+      })
     }
+  }
 
-    const createRoute = getRoleBasedRoute('/team/create', profile.role)
-    navigate(`${createRoute}?role=agent&managerId=${profile.id}`)
+  const handleCreateManager = async (managerData: any) => {
+    if (!profile?.organization_id) return
+    try {
+      const result = await UserService.createManager({
+        name: managerData.name.trim(),
+        email: managerData.email.trim(),
+        password: managerData.password,
+        phone: managerData.phone.trim(),
+        organizationId: profile.organization_id,
+        profileImage: managerData.profileImage ?? undefined,
+        initialAgents: managerData.agents.map((agent: any) => ({
+          name: agent.name.trim(),
+          email: agent.email.trim(),
+          password: agent.password,
+          phone: agent.phone.trim(),
+          profileImage: agent.profileImage
+        }))
+      })
+      if (result.success) {
+        Swal.fire({
+          title: 'Success!',
+          text: 'Manager and their agent(s) created successfully.',
+          icon: 'success',
+          confirmButtonColor: 'var(--color-primary)'
+        })
+        setShowAddManagerModal(false)
+        void loadTeam()
+      }
+    } catch (e: any) {
+      Swal.fire({
+        title: 'Error!',
+        text: e.message || 'Failed to create manager',
+        icon: 'error',
+        confirmButtonColor: 'var(--color-error)'
+      })
+    }
+  }
+
+  const handleCreateHrOther = async (userData: any) => {
+    if (!profile?.organization_id || !showAddHrOtherModal) return
+    try {
+      const result = await UserService.createUser({
+        name: userData.name.trim(),
+        email: userData.email.trim(),
+        password: userData.password,
+        phone: userData.phone?.trim() || undefined,
+        role: showAddHrOtherModal,
+        organization_id: profile.organization_id,
+        designation: userData.designation?.trim() || null
+      })
+      if (result.success) {
+        Swal.fire({
+          title: 'Success!',
+          text: `${showAddHrOtherModal === 'hr' ? 'HR' : 'Other'} user created successfully.`,
+          icon: 'success',
+          confirmButtonColor: 'var(--color-primary)'
+        })
+        setShowAddHrOtherModal(null)
+        void loadTeam()
+      }
+    } catch (e: any) {
+      Swal.fire({
+        title: 'Error!',
+        text: e.message || 'Failed to create user',
+        icon: 'error',
+        confirmButtonColor: 'var(--color-error)'
+      })
+    }
   }
 
   const handleOpenTransfer = (agent: CrmUserProfile, event: React.MouseEvent) => {
@@ -516,14 +642,77 @@ export default function MyTeam() {
             </div>
           </div>
           {canAddUser && (
-            <button
-              type="button"
-              onClick={handleAddUser}
-              className="inline-flex items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white shadow transition-colors hover:bg-primary-dark cursor-pointer"
-            >
-              <i className="fas fa-user-plus mr-2" aria-hidden></i>
-              Add User
-            </button>
+            <div className="relative inline-block text-left" ref={addUserDropdownRef}>
+              <button
+                type="button"
+                className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 shadow-sm ${
+                  canAddAny
+                    ? 'bg-primary text-white hover:bg-primary-dark cursor-pointer'
+                    : 'bg-neutral-200 text-neutral-400 cursor-not-allowed opacity-60'
+                }`}
+                onClick={() => setIsAddUserDropdownOpen(!isAddUserDropdownOpen)}
+                disabled={!canAddAny}
+              >
+                <i className="fas fa-plus" aria-hidden="true"></i>
+                Add User
+                <i className="fas fa-chevron-down text-xs ml-1" aria-hidden="true"></i>
+              </button>
+
+              {isAddUserDropdownOpen && (
+                <div className="absolute right-0 mt-2 w-48 rounded-md shadow-lg bg-background-secondary border border-neutral-200 z-50 divide-y divide-neutral-100 focus:outline-none">
+                  <div className="py-1">
+                    {canAddManager && (
+                      <button
+                        onClick={() => {
+                          setIsAddUserDropdownOpen(false)
+                          setShowAddManagerModal(true)
+                        }}
+                        className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                      >
+                        <i className="fas fa-user-tie w-4 mr-2 text-neutral-500"></i>
+                        Manager
+                      </button>
+                    )}
+                    {canAddAgent && (
+                      <button
+                        onClick={() => {
+                          setIsAddUserDropdownOpen(false)
+                          setShowAddAgentModal(true)
+                        }}
+                        className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                      >
+                        <i className="fas fa-user w-4 mr-2 text-neutral-500"></i>
+                        Agent
+                      </button>
+                    )}
+                    {canAddHr && (
+                      <button
+                        onClick={() => {
+                          setIsAddUserDropdownOpen(false)
+                          setShowAddHrOtherModal('hr')
+                        }}
+                        className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                      >
+                        <i className="fas fa-user-shield w-4 mr-2 text-neutral-500"></i>
+                        HR
+                      </button>
+                    )}
+                    {canAddOther && (
+                      <button
+                        onClick={() => {
+                          setIsAddUserDropdownOpen(false)
+                          setShowAddHrOtherModal('other')
+                        }}
+                        className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                      >
+                        <i className="fas fa-users w-4 mr-2 text-neutral-500"></i>
+                        Other
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -538,14 +727,77 @@ export default function MyTeam() {
             You don&apos;t have any team members reporting to you yet. Add a user to get started.
           </p>
           {canAddUser && (
-            <button
-              type="button"
-              onClick={handleAddUser}
-              className="mt-6 inline-flex items-center justify-center rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-white shadow transition-colors hover:bg-primary-dark cursor-pointer"
-            >
-              <i className="fas fa-user-plus mr-2" aria-hidden></i>
-              Add User
-            </button>
+            <div className="relative inline-block text-left mt-6" ref={addUserDropdownRef}>
+              <button
+                type="button"
+                className={`inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 shadow-sm ${
+                  canAddAny
+                    ? 'bg-primary text-white hover:bg-primary-dark cursor-pointer'
+                    : 'bg-neutral-200 text-neutral-400 cursor-not-allowed opacity-60'
+                }`}
+                onClick={() => setIsAddUserDropdownOpen(!isAddUserDropdownOpen)}
+                disabled={!canAddAny}
+              >
+                <i className="fas fa-plus" aria-hidden="true"></i>
+                Add User
+                <i className="fas fa-chevron-down text-xs ml-1" aria-hidden="true"></i>
+              </button>
+
+              {isAddUserDropdownOpen && (
+                <div className="absolute left-1/2 transform -translate-x-1/2 mt-2 w-48 rounded-md shadow-lg bg-background-secondary border border-neutral-200 z-50 divide-y divide-neutral-100 focus:outline-none">
+                  <div className="py-1">
+                    {canAddManager && (
+                      <button
+                        onClick={() => {
+                          setIsAddUserDropdownOpen(false)
+                          setShowAddManagerModal(true)
+                        }}
+                        className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                      >
+                        <i className="fas fa-user-tie w-4 mr-2 text-neutral-500"></i>
+                        Manager
+                      </button>
+                    )}
+                    {canAddAgent && (
+                      <button
+                        onClick={() => {
+                          setIsAddUserDropdownOpen(false)
+                          setShowAddAgentModal(true)
+                        }}
+                        className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                      >
+                        <i className="fas fa-user w-4 mr-2 text-neutral-500"></i>
+                        Agent
+                      </button>
+                    )}
+                    {canAddHr && (
+                      <button
+                        onClick={() => {
+                          setIsAddUserDropdownOpen(false)
+                          setShowAddHrOtherModal('hr')
+                        }}
+                        className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                      >
+                        <i className="fas fa-user-shield w-4 mr-2 text-neutral-500"></i>
+                        HR
+                      </button>
+                    )}
+                    {canAddOther && (
+                      <button
+                        onClick={() => {
+                          setIsAddUserDropdownOpen(false)
+                          setShowAddHrOtherModal('other')
+                        }}
+                        className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                      >
+                        <i className="fas fa-users w-4 mr-2 text-neutral-500"></i>
+                        Other
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           )}
         </div>
       ) : (
@@ -576,6 +828,27 @@ export default function MyTeam() {
           agents={[selectedAgentForTransfer]}
           allManagers={managers}
           onTransferAgents={handleTransferAgents}
+        />
+      )}
+
+      {showAddAgentModal && profile && (
+        <AddAgentModal
+          manager={profile}
+          onClose={() => setShowAddAgentModal(false)}
+          onCreateAgent={handleCreateAgent}
+        />
+      )}
+      {showAddManagerModal && (
+        <AddManagerModal
+          onClose={() => setShowAddManagerModal(false)}
+          onCreateManager={handleCreateManager}
+        />
+      )}
+      {showAddHrOtherModal && (
+        <AddHrOtherModal
+          role={showAddHrOtherModal}
+          onClose={() => setShowAddHrOtherModal(null)}
+          onCreateUser={handleCreateHrOther}
         />
       )}
 

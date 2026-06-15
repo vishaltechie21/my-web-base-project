@@ -51,6 +51,27 @@ export default function MyOrganization() {
   const { data: profile } = useProfile()
   const { hasPermission: hasPermissionSync } = usePermissions()
 
+  const [isAddUserDropdownOpen, setIsAddUserDropdownOpen] = useState(false)
+  const addUserDropdownRef = useRef<HTMLDivElement>(null)
+
+  const canAddManager = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermissionSync('add_managers')
+  const canAddAgent = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermissionSync('add_agents')
+  const canAddHr = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermissionSync('create_employees')
+  const canAddOther = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermissionSync('create_employees')
+  const canAddAny = canAddManager || canAddAgent || canAddHr || canAddOther
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (addUserDropdownRef.current && !addUserDropdownRef.current.contains(event.target as Node)) {
+        setIsAddUserDropdownOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [])
+
   const [organization, setOrganization] = useState<CrmUserProfile | null>(null)
   const [managers, setManagers] = useState<CrmUserProfile[]>([])
   const [agents, setAgents] = useState<CrmUserProfile[]>([])
@@ -1657,15 +1678,78 @@ export default function MyOrganization() {
 
               
 
-                {/* Add User */}
-                <button
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-200 bg-primary text-white hover:bg-primary-dark shadow-sm"
-                  onClick={() => navigate('/organization/team/create')}
-                  disabled={profile?.role !== 'administrator' && !hasPermissionSync('add_managers') && !hasPermissionSync('add_agents')}
-                >
-                  <i className="fas fa-plus" aria-hidden="true"></i>
-                  Add User
-                </button>
+                {/* Add User Dropdown */}
+                <div className="relative inline-block text-left" ref={addUserDropdownRef}>
+                  <button
+                    type="button"
+                    className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-200 shadow-sm ${
+                      canAddAny
+                        ? 'bg-primary text-white hover:bg-primary-dark cursor-pointer'
+                        : 'bg-neutral-200 text-neutral-400 cursor-not-allowed opacity-60'
+                    }`}
+                    onClick={() => setIsAddUserDropdownOpen(!isAddUserDropdownOpen)}
+                    disabled={!canAddAny}
+                  >
+                    <i className="fas fa-plus" aria-hidden="true"></i>
+                    Add User
+                    <i className="fas fa-chevron-down text-xs ml-1" aria-hidden="true"></i>
+                  </button>
+
+                  {isAddUserDropdownOpen && (
+                    <div className="absolute right-0 mt-2 w-48 rounded-md shadow-lg bg-background-secondary border border-neutral-200 z-50 divide-y divide-neutral-100 focus:outline-none">
+                      <div className="py-1">
+                        {canAddManager && (
+                          <button
+                            onClick={() => {
+                              setIsAddUserDropdownOpen(false)
+                              navigate('/organization/team/create?role=manager')
+                            }}
+                            className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                          >
+                            <i className="fas fa-user-tie w-4 mr-2 text-neutral-500"></i>
+                            Manager
+                          </button>
+                        )}
+                        {canAddAgent && (
+                          <button
+                            onClick={() => {
+                              setIsAddUserDropdownOpen(false)
+                              navigate('/organization/team/create?role=agent')
+                            }}
+                            className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                          >
+                            <i className="fas fa-user w-4 mr-2 text-neutral-500"></i>
+                            Agent
+                          </button>
+                        )}
+                        {canAddHr && (
+                          <button
+                            onClick={() => {
+                              setIsAddUserDropdownOpen(false)
+                              navigate('/organization/team/create?role=hr')
+                            }}
+                            className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                          >
+                            <i className="fas fa-user-shield w-4 mr-2 text-neutral-500"></i>
+                            HR
+                          </button>
+                        )}
+                        {canAddOther && (
+                          <button
+                            onClick={() => {
+                              setIsAddUserDropdownOpen(false)
+                              navigate('/organization/team/create?role=other')
+                            }}
+                            className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                          >
+                            <i className="fas fa-users w-4 mr-2 text-neutral-500"></i>
+                            Other
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           </div>
