@@ -56,6 +56,16 @@ export class ProjectAgentController {
           .select()
           .single();
         if (error) throw error;
+
+        // Auto-assign supervisor
+        const { data: agent } = await supabase.from('users').select('reporting_manager_id, parent_id').eq('id', agentId).single();
+        if (agent) {
+          const supervisorId = agent.reporting_manager_id || agent.parent_id;
+          if (supervisorId) {
+            await ProjectAgentController.ensureSupervisorHasProjectsForManager(supervisorId, [projectId]);
+          }
+        }
+
         return res.status(200).json({ success: true, data });
       }
 
@@ -66,6 +76,16 @@ export class ProjectAgentController {
         .single();
 
       if (error) throw error;
+
+      // Auto-assign supervisor
+      const { data: agent } = await supabase.from('users').select('reporting_manager_id, parent_id').eq('id', agentId).single();
+      if (agent) {
+        const supervisorId = agent.reporting_manager_id || agent.parent_id;
+        if (supervisorId) {
+          await ProjectAgentController.ensureSupervisorHasProjectsForManager(supervisorId, [projectId]);
+        }
+      }
+
       return res.status(201).json({ success: true, data });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unknown error';
@@ -131,6 +151,17 @@ export class ProjectAgentController {
           .update({ is_active: true, updated_at: new Date().toISOString() })
           .eq('project_id', projectId)
           .in('agent_id', agentIds);
+
+        // Auto-assign supervisors
+        for (const agentId of agentIds) {
+          const { data: agent } = await supabase.from('users').select('reporting_manager_id, parent_id').eq('id', agentId).single();
+          if (agent) {
+            const supervisorId = agent.reporting_manager_id || agent.parent_id;
+            if (supervisorId) {
+              await ProjectAgentController.ensureSupervisorHasProjectsForManager(supervisorId, [projectId]);
+            }
+          }
+        }
       }
 
       return res.status(200).json({ success: true });
@@ -248,6 +279,15 @@ export class ProjectAgentController {
               .from('project_agents')
               .insert({ project_id: rule.project_id, agent_id: agentId, is_active: true });
           }
+
+          // Auto-assign supervisor
+          const { data: agent } = await supabase.from('users').select('reporting_manager_id, parent_id').eq('id', agentId).single();
+          if (agent) {
+            const supervisorId = agent.reporting_manager_id || agent.parent_id;
+            if (supervisorId) {
+              await ProjectAgentController.ensureSupervisorHasProjectsForManager(supervisorId, [rule.project_id]);
+            }
+          }
         }
       }
 
@@ -255,6 +295,54 @@ export class ProjectAgentController {
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       return res.status(500).json({ success: false, error: message });
+    }
+  }
+
+  static async ensureSupervisorHasProjectsForManager(managerId: string, projectIds: string[]): Promise<void> {
+    if (!managerId || !projectIds || projectIds.length === 0) return;
+
+    try {
+      const { data: manager, error } = await supabase
+        .from('users')
+        .select('id, role, reporting_manager_id, parent_id')
+        .eq('id', managerId)
+        .single();
+
+      if (error || !manager) return;
+
+      // Organization/administrator or similar roles don't need project assignments
+      if (manager.role === 'organization' || manager.role === 'administrator') return;
+
+      // Assign projects to this manager
+      for (const projectId of projectIds) {
+        const { data: existing } = await supabase
+          .from('project_agents')
+          .select('id, is_active')
+          .eq('project_id', projectId)
+          .eq('agent_id', manager.id)
+          .maybeSingle();
+
+        if (existing) {
+          if (!existing.is_active) {
+            await supabase
+              .from('project_agents')
+              .update({ is_active: true, updated_at: new Date().toISOString() })
+              .eq('id', existing.id);
+          }
+        } else {
+          await supabase
+            .from('project_agents')
+            .insert({ project_id: projectId, agent_id: manager.id, is_active: true });
+        }
+      }
+
+      // Go up the chain recursively
+      const parentSupervisorId = manager.reporting_manager_id || manager.parent_id;
+      if (parentSupervisorId) {
+        await ProjectAgentController.ensureSupervisorHasProjectsForManager(parentSupervisorId, projectIds);
+      }
+    } catch (err) {
+      console.error('[ProjectAgentController] Error in ensureSupervisorHasProjectsForManager:', err);
     }
   }
 }

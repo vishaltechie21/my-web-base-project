@@ -1119,7 +1119,7 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="units"
-                                  permissions="can_add_projects"
+                                  permissions="can_edit_projects"
                                 >
                                   <EditProject />
                                 </AuthorizedRoute>

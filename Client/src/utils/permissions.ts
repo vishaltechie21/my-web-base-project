@@ -99,7 +99,8 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   access_google_ads: 'Access Google Ads Integration page',
   can_see_overdue_price: 'Allow viewing Overdue Price Units page',
   view_only_added_units: 'Only view added unit boxes (hides empty slots and compacts layout)',
-  can_add_projects: 'Allow creating and editing projects',
+  can_add_projects: 'Allow creating projects',
+  can_edit_projects: 'Allow editing projects',
   edit_profile: 'Edit employee profile details',
   status_change: 'Change employee status',
   reporting_manager: 'Assign or change reporting manager',
@@ -167,7 +168,8 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'access_google_ads',
   'can_see_overdue_price',
   'view_only_added_units',
-  'can_add_projects'
+  'can_add_projects',
+  'can_edit_projects'
 ]
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
@@ -270,6 +272,7 @@ export const PERMISSION_TO_FEATURE_MAP: Partial<Record<OrganizationPermission, C
   can_see_overdue_price: 'units',
   view_only_added_units: 'units',
   can_add_projects: 'units',
+  can_edit_projects: 'units',
 }
 
 export function getRequiredFeatureForPermission(

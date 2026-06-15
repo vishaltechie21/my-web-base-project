@@ -231,7 +231,7 @@ export default function PermissionsPage() {
         if (!hasLeadsAccess) return prev; // Cannot enable if leads access is off
       }
 
-      if (permission === "can_add_projects") {
+      if (permission === "can_add_projects" || permission === "can_edit_projects") {
         if (!prev.includes("access_units_grid_view")) return prev;
       }
 
@@ -248,7 +248,7 @@ export default function PermissionsPage() {
       }
 
       if (!next.includes("access_units_grid_view")) {
-        return next.filter((p) => p !== "can_add_projects");
+        return next.filter((p) => p !== "can_add_projects" && p !== "can_edit_projects");
       }
 
       return next;
@@ -942,9 +942,17 @@ export default function PermissionsPage() {
 
               <PermissionToggle
                 permission="can_add_projects"
-                description="Allow creating and editing projects"
+                description="Allow creating projects"
                 enabled={rolePermissions.includes("can_add_projects") && rolePermissions.includes("access_units_grid_view")}
                 onToggle={() => togglePermission("can_add_projects")}
+                disabled={!canManageRole(selectedRole) || !rolePermissions.includes("access_units_grid_view")}
+              />
+
+              <PermissionToggle
+                permission="can_edit_projects"
+                description="Allow editing projects"
+                enabled={rolePermissions.includes("can_edit_projects") && rolePermissions.includes("access_units_grid_view")}
+                onToggle={() => togglePermission("can_edit_projects")}
                 disabled={!canManageRole(selectedRole) || !rolePermissions.includes("access_units_grid_view")}
               />
 

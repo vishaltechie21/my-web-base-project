@@ -16,8 +16,8 @@ router.get('/:id/quotation-hold-map', authz.units.view, ProjectsController.getQu
 router.get('/:id', authz.units.view, ProjectsController.getProject);
 
 router.post('/', authorizeRole(['administrator', 'organization', 'manager', 'agent']), authz.units.addProjects, ProjectsController.createProject);
-router.put('/:id', authorizeRole(['administrator', 'organization', 'manager', 'agent']), authz.units.addProjects, ProjectsController.updateProject);
-router.patch('/:id', authorizeRole(['administrator', 'organization', 'manager', 'agent']), authz.units.addProjects, ProjectsController.updateProject);
+router.put('/:id', authorizeRole(['administrator', 'organization', 'manager', 'agent']), authz.units.editProjects, ProjectsController.updateProject);
+router.patch('/:id', authorizeRole(['administrator', 'organization', 'manager', 'agent']), authz.units.editProjects, ProjectsController.updateProject);
 router.delete('/:id', authorizeRole(['administrator', 'organization', 'manager', 'agent']), authz.units.addProjects, ProjectsController.deleteProject);
 
 router.get('/:id/blocks', authz.units.view, ProjectsController.getBlocks);

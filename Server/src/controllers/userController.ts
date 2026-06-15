@@ -10,6 +10,7 @@ import { loadAuthContext, getOrganizationAuthMode } from '../authorization/authC
 import { AuthorizationService } from '../authorization/AuthorizationService.js';
 import { LegacyPermissionEvaluator } from '../authorization/LegacyPermissionEvaluator.js';
 import { shouldEnforceNewAuthorization } from '../authorization/authMode.js';
+import { ProjectAgentController } from './projectAgentController.js';
 
 interface CreateOrganizationRequest {
   name: string;
@@ -1454,6 +1455,24 @@ export class UserController {
         ReportingClosureService.rebuildForOrganization(String(existingUser.organization_id)).catch((err) =>
           console.error('[UserController] closure rebuild error (reporting manager changed):', err)
         );
+
+        // If reporting manager changed, check all active projects of this user and assign them to the new manager recursively
+        if (resolvedReportingManagerId) {
+          try {
+            const { data: userProjects } = await supabase
+              .from('project_agents')
+              .select('project_id')
+              .eq('agent_id', userId)
+              .eq('is_active', true);
+            
+            if (userProjects && userProjects.length > 0) {
+              const projectIds = userProjects.map(up => up.project_id);
+              await ProjectAgentController.ensureSupervisorHasProjectsForManager(resolvedReportingManagerId, projectIds);
+            }
+          } catch (err) {
+            console.error('[UserController] Error auto-assigning projects to supervisor on manager change:', err);
+          }
+        }
       }
 
       const shouldProvision =
@@ -1601,6 +1620,24 @@ export class UserController {
 
       // Rebuild closure tree once
       await ReportingClosureService.rebuildForOrganization(orgId);
+
+      // Auto-assign projects of transferred users to the new manager recursively
+      if (targetManagerId) {
+        try {
+          const { data: userProjects } = await supabase
+            .from('project_agents')
+            .select('project_id')
+            .in('agent_id', userIds)
+            .eq('is_active', true);
+
+          if (userProjects && userProjects.length > 0) {
+            const projectIds = Array.from(new Set(userProjects.map(up => up.project_id)));
+            await ProjectAgentController.ensureSupervisorHasProjectsForManager(targetManagerId, projectIds);
+          }
+        } catch (err) {
+          console.error('[UserController] Error auto-assigning projects to supervisor on transferUsers:', err);
+        }
+      }
 
       res.json({ success: true });
     } catch (error) {
@@ -2041,6 +2078,26 @@ export class UserController {
         .in('project_id', projectIds);
 
       if (activateError) throw activateError;
+    }
+
+    // Ensure supervisor recursively has these projects
+    if (projectIds.length > 0) {
+      try {
+        const { data: user } = await supabase
+          .from('users')
+          .select('reporting_manager_id, parent_id')
+          .eq('id', userId)
+          .single();
+        
+        if (user) {
+          const supervisorId = user.reporting_manager_id || user.parent_id;
+          if (supervisorId) {
+            await ProjectAgentController.ensureSupervisorHasProjectsForManager(supervisorId, projectIds);
+          }
+        }
+      } catch (err) {
+        console.error('[UserController] Error in syncUserProjectAssignments supervisor check:', err);
+      }
     }
   }
 }

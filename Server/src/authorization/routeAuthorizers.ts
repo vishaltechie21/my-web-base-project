@@ -65,6 +65,7 @@ export const authz = {
     export: authorize('units', 'export'),
     timelineManage: authorize('units', 'timeline.manage'),
     addProjects: authorize('units', 'add_projects'),
+    editProjects: authorize('units', 'edit_projects'),
   },
   crm: {
     dashboard: authorizeAny([

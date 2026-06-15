@@ -79,7 +79,9 @@ const ROLE_DEFAULT_PERMISSIONS: Record<'hr' | 'manager' | 'agent' | 'other', Org
     'module_access_deals',
     'module_access_calls',
     'module_access_tasks',
-    'module_access_team'
+    'module_access_team',
+    'view_tooltip_available',
+    'view_tooltip_hold'
   ],
   agent: [
     'access_leads',
@@ -307,7 +309,7 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
       checked: (perms) => perms.includes('access_units_grid_view'),
       toggle: (perms, checked) => checked
         ? Array.from(new Set([...perms, 'access_units_grid_view' as OrganizationPermission]))
-        : perms.filter((p) => p !== 'access_units_grid_view' && p !== 'can_add_projects')
+        : perms.filter((p) => p !== 'access_units_grid_view' && p !== 'can_add_projects' && p !== 'can_edit_projects')
     },
     {
       id: 'can_add_projects',
@@ -317,6 +319,16 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
       toggle: (perms, checked) => checked
         ? Array.from(new Set([...perms, 'can_add_projects' as OrganizationPermission]))
         : perms.filter((p) => p !== 'can_add_projects'),
+      disabled: (perms) => !perms.includes('access_units_grid_view')
+    },
+    {
+      id: 'can_edit_projects',
+      label: 'Edit Project Button access',
+      icon: 'fas fa-edit',
+      checked: (perms) => perms.includes('can_edit_projects') && perms.includes('access_units_grid_view'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'can_edit_projects' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'can_edit_projects'),
       disabled: (perms) => !perms.includes('access_units_grid_view')
     }
   ],

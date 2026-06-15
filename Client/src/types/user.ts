@@ -128,6 +128,7 @@ export type OrganizationPermission =
   | 'can_see_overdue_price'
   | 'view_only_added_units'
   | 'can_add_projects'
+  | 'can_edit_projects'
   | 'edit_profile'
   | 'status_change'
   | 'reporting_manager'

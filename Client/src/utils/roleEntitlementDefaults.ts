@@ -52,6 +52,8 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<
     'module_access_calls',
     'module_access_tasks',
     'module_access_team',
+    'view_tooltip_available',
+    'view_tooltip_hold',
   ],
   agent: [
     'access_leads',

@@ -117,6 +117,7 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
   'units.grid.view': 'access_units_grid_view',
   'units.overdue_price.view': 'can_see_overdue_price',
   'units.add_projects': 'can_add_projects',
+  'units.edit_projects': 'can_edit_projects',
 
   // Integrations
   'integrations.google_ads.view': 'access_google_ads',

@@ -67,6 +67,8 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
     'module_access_calls',
     'module_access_tasks',
     'module_access_team',
+    'view_tooltip_available',
+    'view_tooltip_hold',
   ],
   agent: [
     'access_leads',
@@ -176,6 +178,7 @@ export const PERMISSION_TO_FEATURE: Record<string, string> = {
   access_units_table_view: 'units',
   access_units_grid_view: 'units',
   can_see_overdue_price: 'units',
+  can_edit_projects: 'units',
 };
 
 const MANAGER_FALLBACK_MODULE_PERMISSIONS = [

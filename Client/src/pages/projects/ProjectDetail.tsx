@@ -1606,37 +1606,37 @@ export default function ProjectDetail() {
                   )}
                 </button>
                 {hasPermission('can_add_projects') && (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={handleDownloadSampleTemplate}
-                        className="px-3 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 cursor-pointer flex items-center gap-2 border border-neutral-300"
-                        title="Download Sample Template"
-                      >
-                        <i className="fas fa-download"></i>
-                        <span className="hidden sm:inline">Template</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleImportUnits}
-                        className="px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg"
-                        title="Import Units from Excel"
-                      >
-                        <i className="fas fa-file-import"></i>
-                        <span>Import Units</span>
-                      </button>
-                    </div>
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => navigate(`/projects/${id}/edit`)}
-                      className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg"
-                      title="Edit Project"
+                      onClick={handleDownloadSampleTemplate}
+                      className="px-3 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 cursor-pointer flex items-center gap-2 border border-neutral-300"
+                      title="Download Sample Template"
                     >
-                      <i className="fas fa-edit"></i>
-                      <span>Edit Project</span>
+                      <i className="fas fa-download"></i>
+                      <span className="hidden sm:inline">Template</span>
                     </button>
-                  </>
+                    <button
+                      type="button"
+                      onClick={handleImportUnits}
+                      className="px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg"
+                      title="Import Units from Excel"
+                    >
+                      <i className="fas fa-file-import"></i>
+                      <span>Import Units</span>
+                    </button>
+                  </div>
+                )}
+                {hasPermission('can_edit_projects') && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/projects/${id}/edit`)}
+                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg"
+                    title="Edit Project"
+                  >
+                    <i className="fas fa-edit"></i>
+                    <span>Edit Project</span>
+                  </button>
                 )}
               </div>
             </div>

@@ -149,6 +149,7 @@ function legacyPermissionToFeature(legacyPermission: string): string | null {
     recruitment: 'hrms_recruitment',
     view_previous_month_attendance: 'hrms_attendance',
     can_add_projects: 'units',
+    can_edit_projects: 'units',
   };
 
   return map[legacyPermission] ?? null;
