@@ -25,7 +25,6 @@ interface TeamNodeProps {
     onAssignLead: (agent: CrmUserProfile, event: React.MouseEvent) => void
     onViewLeads: (agent: CrmUserProfile) => void
     canTransfer: boolean
-    currentUserId?: string
     leadCount: number
     renderTreeNodes: (nodes: TreeNode[], depth: number) => React.ReactNode
 }
@@ -38,7 +37,6 @@ function TeamNode({
     onAssignLead,
     onViewLeads,
     canTransfer,
-    currentUserId,
     leadCount,
     renderTreeNodes
 }: TeamNodeProps) {
@@ -499,7 +497,6 @@ export default function MyTeam() {
                         onAssignLead={handleAssignLead}
                         onViewLeads={handleViewLeads}
                         canTransfer={canTransferAgents}
-                        currentUserId={profile?.id}
                         leadCount={agentLeadCounts[node.member.id] || 0}
                         renderTreeNodes={renderTreeNodes}
                     />

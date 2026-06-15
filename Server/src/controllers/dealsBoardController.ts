@@ -6,6 +6,8 @@ import { assertControllerAction, handleControllerAuthError } from '../authorizat
 export class DealsBoardController {
   static async list(req: CustomRequest, res: Response) {
     try {
+      await assertControllerAction(req, 'deals', 'view');
+
       const userId = req.userId
       const userRole = req.userRole
       if (!userId || !userRole) {
@@ -32,13 +34,15 @@ export class DealsBoardController {
 
       return res.status(200).json({ success: true, rows })
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Unknown error'
-      return res.status(500).json({ success: false, error: message })
+      handleControllerAuthError(res, error)
+      return
     }
   }
 
   static async stageCounts(req: CustomRequest, res: Response) {
     try {
+      await assertControllerAction(req, 'deals', 'view')
+
       const userId = req.userId
       const userRole = req.userRole
       if (!userId || !userRole) {
@@ -54,8 +58,8 @@ export class DealsBoardController {
       const counts = await DealsBoardService.fetchStageCounts(profile)
       return res.status(200).json({ success: true, ...counts })
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Unknown error'
-      return res.status(500).json({ success: false, error: message })
+      handleControllerAuthError(res, error)
+      return
     }
   }
 
