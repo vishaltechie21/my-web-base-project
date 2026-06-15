@@ -48,7 +48,7 @@ export class LeadsService {
     };
 
     let managerAssigneeIds: string[] | undefined;
-    if (userRole === 'manager') {
+    if (userRole !== 'administrator' && userRole !== 'organization') {
       managerAssigneeIds = await LeadAccessService.getManagerVisibleAssigneeIds(
         userId,
         ctx.organizationId
@@ -86,7 +86,7 @@ export class LeadsService {
 
     const ctx: LeadAccessContext = { userId, userRole, organizationId, permissions };
     let managerAssigneeIds: string[] | undefined;
-    if (userRole === 'manager') {
+    if (userRole !== 'administrator' && userRole !== 'organization') {
       managerAssigneeIds = await LeadAccessService.getManagerVisibleAssigneeIds(userId, organizationId);
     }
     assertCanViewLead(lead as { organization_id?: string | null; assigned_to?: string | null }, ctx, managerAssigneeIds);

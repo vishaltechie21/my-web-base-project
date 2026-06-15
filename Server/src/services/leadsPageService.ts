@@ -23,7 +23,7 @@ export class LeadsPageService {
     agentViewId?: string | null
   ): Promise<{ leads: unknown[]; organizations: { id: string; name: string }[] }> {
     const { userRole, userId } = ctx
-    if (agentViewId && (userRole === 'organization' || userRole === 'manager')) {
+    if (agentViewId && userRole !== 'administrator') {
       const ok = await LeadAccessService.verifyAgentVisibleToOrgOrManager(agentViewId, ctx)
       if (!ok) {
         throw new Error('Agent not found')
@@ -31,7 +31,7 @@ export class LeadsPageService {
     }
 
     let managerAssigneeIds: string[] = []
-    if (userRole === 'manager') {
+    if (userRole !== 'administrator' && userRole !== 'organization') {
       managerAssigneeIds = await LeadAccessService.getManagerVisibleAssigneeIds(
         userId,
         ctx.organizationId
@@ -197,7 +197,7 @@ export class LeadsPageService {
 
   static async fetchTotalLeadCount(ctx: LeadAccessContext, agentViewId?: string | null): Promise<number> {
     let managerAssigneeIds: string[] = []
-    if (ctx.userRole === 'manager') {
+    if (ctx.userRole !== 'administrator' && ctx.userRole !== 'organization') {
       managerAssigneeIds = await LeadAccessService.getManagerVisibleAssigneeIds(
         ctx.userId,
         ctx.organizationId
@@ -208,7 +208,7 @@ export class LeadsPageService {
       .select('id', { count: 'exact', head: true })
       .or('is_deal.is.null,is_deal.eq.false')
 
-    if (agentViewId && (ctx.userRole === 'organization' || ctx.userRole === 'manager')) {
+    if (agentViewId && ctx.userRole !== 'administrator') {
       q = q.eq('assigned_to', agentViewId)
     } else if (ctx.userRole === 'administrator') {
       // all
@@ -226,7 +226,7 @@ export class LeadsPageService {
     agentViewId?: string | null
   ): Promise<{ notContacted: number; contacted: number; other: number }> {
     let managerAssigneeIds: string[] = []
-    if (ctx.userRole === 'manager') {
+    if (ctx.userRole !== 'administrator' && ctx.userRole !== 'organization') {
       managerAssigneeIds = await LeadAccessService.getManagerVisibleAssigneeIds(
         ctx.userId,
         ctx.organizationId
@@ -238,7 +238,7 @@ export class LeadsPageService {
         .from('leads')
         .select('id', { count: 'exact', head: true })
         .or('is_deal.is.null,is_deal.eq.false')
-      if (agentViewId && (ctx.userRole === 'organization' || ctx.userRole === 'manager')) {
+      if (agentViewId && ctx.userRole !== 'administrator') {
         q = q.eq('assigned_to', agentViewId)
       } else if (ctx.userRole === 'administrator') {
         // all
@@ -368,7 +368,7 @@ export class LeadsPageService {
     }
   ): Promise<number> {
     let managerAssigneeIds: string[] = []
-    if (ctx.userRole === 'manager') {
+    if (ctx.userRole !== 'administrator' && ctx.userRole !== 'organization') {
       managerAssigneeIds = await LeadAccessService.getManagerVisibleAssigneeIds(
         ctx.userId,
         ctx.organizationId
@@ -378,7 +378,7 @@ export class LeadsPageService {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let q: any = supabase.from('leads').select('id', { count: 'exact', head: true })
 
-    if (params.agentViewId && (ctx.userRole === 'organization' || ctx.userRole === 'manager')) {
+    if (params.agentViewId && ctx.userRole !== 'administrator') {
       q = q.eq('assigned_to', params.agentViewId)
     } else if (ctx.userRole === 'administrator') {
       // all
