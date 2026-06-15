@@ -16,7 +16,7 @@ router.post(
 );
 router.post(
   '/managers',
-  authorizeRole(['administrator', 'organization']),
+  authorizeRole(['administrator', 'organization', 'manager', 'hr', 'other']),
   authz.users.addManagers,
   UserController.createManager
 );

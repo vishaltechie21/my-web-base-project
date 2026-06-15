@@ -14,8 +14,25 @@ export function getDirectReports(managerId: string, members: CrmUserProfile[]): 
     .sort((a, b) => (a.name || '').localeCompare(b.name || ''))
 }
 
+/**
+ * Roots for the viewer's team tree: direct reports plus members whose parent
+ * is outside the fetched set (so nested users are never hidden).
+ */
 export function getHierarchyRoots(viewerId: string, members: CrmUserProfile[]): CrmUserProfile[] {
-  return getDirectReports(viewerId, members)
+  const memberIds = new Set(members.map((member) => member.id))
+
+  return members
+    .filter((member) => {
+      const parentId = getReportingToId(member)
+      if (parentId === viewerId) {
+        return true
+      }
+      if (parentId && !memberIds.has(parentId)) {
+        return true
+      }
+      return false
+    })
+    .sort((a, b) => (a.name || '').localeCompare(b.name || ''))
 }
 
 export function hasDirectReports(memberId: string, members: CrmUserProfile[]): boolean {

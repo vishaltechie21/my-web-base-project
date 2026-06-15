@@ -30,9 +30,9 @@ export class ReportingClosureService {
       .map((user) => {
         const legacyRole = String(user.role ?? '');
         const managerId =
-          (user.manager_id as string | null) ??
+          (user.parent_id as string | null) ??
           (user.reporting_manager_id as string | null) ??
-          (user.parent_id as string | null);
+          (user.manager_id as string | null);
 
         return {
           id: String(user.id),

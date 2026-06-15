@@ -6,6 +6,10 @@ import crypto from 'crypto';
 import { UserProvisioningService } from '../authorization/UserProvisioningService.js';
 import { ReportingClosureService } from '../authorization/ReportingClosureService.js';
 import { HierarchyService } from '../authorization/HierarchyService.js';
+import { loadAuthContext, getOrganizationAuthMode } from '../authorization/authContextLoader.js';
+import { AuthorizationService } from '../authorization/AuthorizationService.js';
+import { LegacyPermissionEvaluator } from '../authorization/LegacyPermissionEvaluator.js';
+import { shouldEnforceNewAuthorization } from '../authorization/authMode.js';
 
 interface CreateOrganizationRequest {
   name: string;
@@ -52,6 +56,42 @@ interface CreateAgentRequest {
 }
 
 const MAX_PROFILE_IMAGE_BYTES = 250 * 1024;
+
+async function resolveManagerCreationAccess(
+  req: CustomRequest,
+  organizationId: string
+): Promise<{ allowed: boolean; parentManagerId: string }> {
+  const creatorId = req.userId;
+  const creatorRole = req.userRole;
+
+  if (!creatorId || !creatorRole) {
+    return { allowed: false, parentManagerId: organizationId };
+  }
+
+  if (creatorRole === 'administrator') {
+    return { allowed: true, parentManagerId: organizationId };
+  }
+
+  if (creatorRole === 'organization' && creatorId === organizationId) {
+    return { allowed: true, parentManagerId: organizationId };
+  }
+
+  const ctx = await loadAuthContext(creatorId, creatorRole, req.organizationId ?? undefined);
+  if (!ctx || ctx.organizationId !== organizationId) {
+    return { allowed: false, parentManagerId: organizationId };
+  }
+
+  const mode = await getOrganizationAuthMode(organizationId);
+  const hasAddManagersPermission = shouldEnforceNewAuthorization(mode)
+    ? await AuthorizationService.can(ctx, 'users', 'add_managers')
+    : LegacyPermissionEvaluator.hasLegacyPermission(ctx, 'add_managers');
+
+  if (!hasAddManagersPermission) {
+    return { allowed: false, parentManagerId: organizationId };
+  }
+
+  return { allowed: true, parentManagerId: creatorId };
+}
 
 const getApproxImageSizeFromDataUrl = (dataUrl: string | null | undefined): number | null => {
   if (!dataUrl) {
@@ -396,10 +436,6 @@ export class UserController {
         return;
       }
 
-      // Get creator info
-      const creatorId = (req as { userId?: string }).userId || null;
-      const creatorRole = (req as { userRole?: string }).userRole || null;
-
       // Verify organization exists and creator has permission
       const { data: organization, error: orgError } = await supabase
         .from('users')
@@ -416,14 +452,16 @@ export class UserController {
         return;
       }
 
-      // Verify creator is administrator or the organization itself
-      if (creatorRole !== 'administrator' && creatorId !== organizationId) {
+      const creationAccess = await resolveManagerCreationAccess(req as CustomRequest, organizationId);
+      if (!creationAccess.allowed) {
         res.status(403).json({
           success: false,
           error: 'Unauthorized to create managers for this organization'
         });
         return;
       }
+
+      const parentManagerId = creationAccess.parentManagerId;
 
       // Check if email already exists in users or clients
       const { data: existingUser } = await supabase
@@ -554,7 +592,7 @@ export class UserController {
         userId: '',
         legacyRole: 'manager',
         organizationId,
-        managerId: organizationId,
+        managerId: parentManagerId,
         designationName: designation ?? null,
       });
 
@@ -567,7 +605,8 @@ export class UserController {
           phone,
           password_hash: passwordHash,
           role: 'manager',
-          parent_id: organizationId,
+          parent_id: parentManagerId,
+          reporting_manager_id: parentManagerId,
           organization_id: organizationId,
           status: 'active',
           profile_image: profileImage || null,
@@ -1712,28 +1751,33 @@ export class UserController {
    */
   static async getMyTeam(req: Request, res: Response): Promise<void> {
     try {
-      const typed = req as any;
-      const callerId: string = typed.userId;
+      const typed = req as CustomRequest;
+      const callerId: string = typed.userId ?? '';
       if (!callerId) {
         res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
       }
 
-      const orgId: string | null = typed.organizationId ||
-        (typed.userRole === 'organization' ? callerId : null);
+      let orgId: string | null =
+        typed.organizationId ?? (typed.userRole === 'organization' ? callerId : null);
 
-      let descendantIds: string[] = [];
-
-      if (orgId) {
-        descendantIds = await HierarchyService.getDescendantUserIds(orgId, callerId);
-      } else {
-        // Fallback: walk parent_id recursively up to 5 levels
-        const { data: directReports } = await supabase
+      if (!orgId) {
+        const { data: callerRow } = await supabase
           .from('users')
-          .select('id')
-          .eq('parent_id', callerId);
-        descendantIds = (directReports ?? []).map((r) => String(r.id));
+          .select('organization_id, role')
+          .eq('id', callerId)
+          .maybeSingle();
+
+        if (callerRow) {
+          orgId =
+            (callerRow.organization_id as string | null) ??
+            (callerRow.role === 'organization' ? callerId : null);
+        }
       }
+
+      const descendantIds = orgId
+        ? await HierarchyService.getDescendantUserIds(orgId, callerId)
+        : await HierarchyService.getDescendantUserIdsRecursive(callerId);
 
       if (descendantIds.length === 0) {
         res.json({ success: true, data: [] });
