@@ -1323,7 +1323,7 @@ export default function CreateUser() {
                 </select>
               </div>
               <p className="text-xs text-neutral-500 mt-1">
-                Optional. Assigns the reporting manager for this user.
+                Optional. When empty, this user reports directly to the organization.
               </p>
             </div>
 
@@ -1350,7 +1350,7 @@ export default function CreateUser() {
                 </select>
               </div>
               <p className="text-xs text-neutral-500 mt-1">
-                Optional. Assigns the HR manager for HRMS workflows.
+                Optional. Used only for HRMS workflows (leaves, onboarding, etc.). Does not change team hierarchy.
               </p>
             </div>
           </div>

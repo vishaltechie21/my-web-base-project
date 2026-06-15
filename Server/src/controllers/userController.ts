@@ -1130,6 +1130,7 @@ export class UserController {
       const passwordHash = hashPassword(plainPassword);
 
       const r_manager_id = reporting_manager_id || null;
+      const hierarchyParentId = r_manager_id ?? orgId;
       let systemRoleValue = 'user';
       if (role === 'administrator') systemRoleValue = 'administrator';
       else if (role === 'organization') systemRoleValue = 'organization';
@@ -1143,8 +1144,8 @@ export class UserController {
           role: role || 'agent',
           organization_id: orgId,
           reporting_manager_id: r_manager_id,
-          parent_id: role === 'agent' ? r_manager_id : orgId,
-          manager_id: r_manager_id,
+          parent_id: hierarchyParentId,
+          manager_id: hierarchyParentId,
           system_role: systemRoleValue,
           status: 'active',
           ...extra,
@@ -1161,7 +1162,7 @@ export class UserController {
         userId: user.id,
         legacyRole: role || 'agent',
         organizationId: orgId,
-        managerId: r_manager_id,
+        managerId: hierarchyParentId,
         designationName: designation || null,
         permissions: Array.isArray(permissions) ? permissions : null,
         features: Array.isArray(features) ? features : null,
@@ -1406,17 +1407,16 @@ export class UserController {
         updateData.role = resolvedRole;
       }
       if (reporting_manager_id !== undefined) {
+        const hierarchyParentId = resolvedReportingManagerId ?? existingUser.organization_id;
         updateData.reporting_manager_id = resolvedReportingManagerId;
-        updateData.manager_id = resolvedReportingManagerId;
+        updateData.parent_id = hierarchyParentId;
+        updateData.manager_id = hierarchyParentId;
       }
       if (hr_manager_id !== undefined) {
         updateData.hr_manager_id = resolvedHrManagerId;
       }
       if (designation !== undefined) {
         updateData.designation = designation;
-      }
-      if (reporting_manager_id !== undefined) {
-        updateData.parent_id = resolvedReportingManagerId ?? existingUser.organization_id;
       }
 
       const uuidFields = [
@@ -1477,7 +1477,7 @@ export class UserController {
           userId,
           legacyRole: resolvedRole,
           organizationId: existingUser.organization_id ?? null,
-          managerId: resolvedReportingManagerId,
+          managerId: resolvedReportingManagerId ?? existingUser.organization_id ?? null,
           designationName: resolvedDesignation,
           permissions: resolvedPermissions,
           features: resolvedFeatures,
