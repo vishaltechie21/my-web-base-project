@@ -1,4 +1,5 @@
 import type { CRMFeature, OrganizationPermission } from '../types/user'
+import { checkFeatureMatching } from './features'
 import { PERMISSION_TO_FEATURE_MAP, stripPermissionsForFeatures } from './permissions'
 
 function finalizeMemberEntitlements(
@@ -83,8 +84,7 @@ function capFeaturesByOrg(features: CRMFeature[], orgFeatures: CRMFeature[]): CR
   if (orgFeatures.length === 0) {
     return features
   }
-  const orgSet = new Set(orgFeatures)
-  return features.filter((feature) => orgSet.has(feature))
+  return features.filter((feature) => checkFeatureMatching(orgFeatures, feature))
 }
 
 export function derivePermissionsForFeatures(

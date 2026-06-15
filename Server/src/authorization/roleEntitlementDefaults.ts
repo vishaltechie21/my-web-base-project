@@ -191,8 +191,32 @@ function normalizeRole(role: string): string {
   return role.toLowerCase();
 }
 
+/** Self-service HRMS pages granted by personal_hrms (not full admin HRMS). */
+const PERSONAL_HRMS_FEATURES = new Set([
+  'hrms_attendance',
+  'hrms_leaves',
+  'hrms_performance',
+  'hrms_tasks',
+]);
+
+function orgAllowsHrmsEntitlement(features: Set<string>): boolean {
+  return (
+    features.has('personal_hrms') ||
+    features.has('hrms') ||
+    Array.from(features).some((f) => f.startsWith('hrms_'))
+  );
+}
+
 function hasFeatureMatch(features: Set<string>, targetFeature: string): boolean {
   if (features.has(targetFeature)) {
+    return true;
+  }
+  // personal_hrms may be granted when the org has any HRMS entitlement
+  if (targetFeature === 'personal_hrms' && orgAllowsHrmsEntitlement(features)) {
+    return true;
+  }
+  // personal_hrms users get self-service HRMS sub-modules only (not master hrms)
+  if (PERSONAL_HRMS_FEATURES.has(targetFeature) && features.has('personal_hrms')) {
     return true;
   }
   if (targetFeature.startsWith('hrms_') && features.has('hrms')) {

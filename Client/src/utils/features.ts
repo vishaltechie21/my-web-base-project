@@ -93,9 +93,33 @@ export const HRMS_FEATURES: CRMFeature[] = [
 const organizationFeaturesCache = new Map<string, { features: CRMFeature[], timestamp: number }>()
 const CACHE_DURATION = 5 * 60 * 1000 // 5 minutes
 
+/** Self-service HRMS pages granted by personal_hrms (not full admin HRMS). */
+const PERSONAL_HRMS_FEATURES: CRMFeature[] = [
+  'hrms_attendance',
+  'hrms_leaves',
+  'hrms_performance',
+  'hrms_tasks',
+]
+
+function orgAllowsHrmsEntitlement(featuresList: CRMFeature[]): boolean {
+  return (
+    featuresList.includes('personal_hrms') ||
+    featuresList.includes('hrms') ||
+    featuresList.some((f) => f.startsWith('hrms_'))
+  )
+}
+
 // Helper to check features with backward compatibility mapping
 export function checkFeatureMatching(featuresList: CRMFeature[], targetFeature: CRMFeature): boolean {
   if (featuresList.includes(targetFeature)) {
+    return true
+  }
+  // personal_hrms may be granted when the org has any HRMS entitlement
+  if (targetFeature === 'personal_hrms' && orgAllowsHrmsEntitlement(featuresList)) {
+    return true
+  }
+  // personal_hrms users get self-service HRMS sub-modules only (not master hrms)
+  if (featuresList.includes('personal_hrms') && PERSONAL_HRMS_FEATURES.includes(targetFeature)) {
     return true
   }
   // If user has master 'hrms' feature, they have access to all hrms sub-features

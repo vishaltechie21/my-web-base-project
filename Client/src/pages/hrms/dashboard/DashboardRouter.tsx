@@ -1,4 +1,3 @@
-import { Navigate } from 'react-router-dom'
 import { useProfile } from '../../../hooks/useProfile'
 import { useFeatures } from '../../../hooks/useFeatures'
 import { usePermissions } from '../../../components/layout/permissions-context'
@@ -7,18 +6,17 @@ import OrganizationDashboard from './OrganizationDashboard'
 import HrDashboard from './HrDashboard'
 import OtherDashboard from './OtherDashboard'
 import Loader from '../../../components/Loader'
-import {
-  canAccessHrmsModule,
-  resolveCrmEntryRoute,
-} from '../../../utils/resolveHomeRoute'
 
+/**
+ * HRMS dashboard variant picker. Access is enforced by HrmsModuleGuard on the /hrms route.
+ */
 export default function DashboardRouter() {
-  const { data: profile, loading } = useProfile()
-  const { hasFeature } = useFeatures()
-  const { hasPermission } = usePermissions()
-  const { can } = useAuthorizationAccess()
+  const { data: profile, loading: profileLoading } = useProfile()
+  const { isLoading: featuresLoading } = useFeatures()
+  const { hasPermission, isLoading: permissionsLoading } = usePermissions()
+  const { isLoading: authLoading } = useAuthorizationAccess()
 
-  if (loading) {
+  if (profileLoading || featuresLoading || permissionsLoading || authLoading) {
     return <Loader />
   }
 
@@ -27,15 +25,6 @@ export default function DashboardRouter() {
       <div className="min-h-screen flex items-center justify-center bg-neutral-50 text-neutral-600">
         Unable to determine your profile. Please sign in again.
       </div>
-    )
-  }
-
-  if (!canAccessHrmsModule(profile, hasPermission, hasFeature)) {
-    return (
-      <Navigate
-        to={resolveCrmEntryRoute(profile, hasPermission, hasFeature, can)}
-        replace
-      />
     )
   }
 

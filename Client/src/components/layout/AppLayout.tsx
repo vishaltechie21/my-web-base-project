@@ -39,14 +39,15 @@ export default function AppLayout() {
   const [availableOrgsCount, setAvailableOrgsCount] = useState<number>(0)
   const { data: profile } = useProfile()
   const { attemptNavigation } = useNavigationGuard()
-  const { activeModule } = useModule()
+  const { activeModule, setActiveModule } = useModule()
   const { hasFeature } = useFeatures()
   const { isFormActive, formType, hasUserInteracted } = useFormContext()
   const { hasPermission } = usePermissions()
   const { can } = useAuthorizationAccess()
   const showCrmModule = canAccessCrmModule(profile ?? null, hasPermission, hasFeature, can)
   const showHrmsModule = canAccessHrmsModule(profile ?? null, hasPermission, hasFeature)
-  const showModuleToggle = showCrmModule && showHrmsModule && hasFeature('hrms')
+  const showModuleToggle =
+    showCrmModule && showHrmsModule && (hasFeature('hrms') || hasFeature('personal_hrms'))
 
   const location = useLocation()
 
@@ -428,7 +429,8 @@ export default function AppLayout() {
       window.dispatchEvent(new Event('hrmsOrgChanged'))
 
       // Navigate to HRMS
-      await attemptNavigation('/hrms')
+      const ok = await attemptNavigation('/hrms')
+      if (ok) setActiveModule('hrms')
     } catch (error) {
       console.error('Error selecting organization:', error)
       await Swal.fire({
@@ -683,10 +685,15 @@ export default function AppLayout() {
               {showModuleToggle && (
                   <div className="flex items-center gap-2 border-r border-white/20 pr-3 mr-2">
                     <button
-                      onClick={() => {
-                        void attemptNavigation(
-                          resolveCrmEntryRoute(profile ?? null, hasPermission, hasFeature, can)
+                      onClick={async () => {
+                        const target = resolveCrmEntryRoute(
+                          profile ?? null,
+                          hasPermission,
+                          hasFeature,
+                          can
                         )
+                        const ok = await attemptNavigation(target)
+                        if (ok) setActiveModule('crm')
                       }}
                       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer sm:text-sm ${activeModule === 'crm'
                         ? 'bg-white text-[#20AE9B] shadow-sm border border-transparent'
@@ -700,7 +707,10 @@ export default function AppLayout() {
                     {profile?.role === 'administrator' && selectedOrgForHRMS ? (
                       <div className="flex items-center gap-0.5">
                         <button
-                          onClick={() => { void attemptNavigation('/hrms') }}
+                          onClick={async () => {
+                            const ok = await attemptNavigation('/hrms')
+                            if (ok) setActiveModule('hrms')
+                          }}
                           className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer sm:text-sm ${activeModule === 'hrms'
                             ? 'bg-white text-[#20AE9B] shadow-sm border border-transparent'
                             : 'text-white border border-white/60 hover:text-white hover:bg-white/10'
@@ -728,9 +738,10 @@ export default function AppLayout() {
                         onClick={async () => {
                           if (profile?.role === 'administrator') {
                             await handleSelectOrganizationForHRMS()
-                          } else {
-                            void attemptNavigation('/hrms')
+                            return
                           }
+                          const ok = await attemptNavigation('/hrms')
+                          if (ok) setActiveModule('hrms')
                         }}
                         className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer sm:text-sm ${activeModule === 'hrms'
                           ? 'bg-white text-[#20AE9B] shadow-sm border border-transparent'

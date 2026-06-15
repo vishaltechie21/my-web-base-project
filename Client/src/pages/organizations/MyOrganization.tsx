@@ -9,9 +9,7 @@ import { UserService } from '../../services/userService'
 import { hasPermission } from '../../utils/permissions'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { useFilterClearGuard, useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
-import PasswordInput from '../../components/PasswordInput'
-import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, validateEmailFormat, sanitizeEmailInput, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
-import OrganizationPasswordReset from '../../components/organizations/OrganizationPasswordReset'
+import { validatePasswordLength } from '../../utils/inputSanitizers'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
 import TransferAgentsModal from '../../components/TransferAgentsModal'
@@ -39,24 +37,6 @@ type Lead = {
 }
 
 import TaskWidget from '../../components/TaskWidget'
-
-const MAX_PROFILE_IMAGE_BYTES = 250 * 1024 // 250KB
-const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'
-
-const readFileAsDataUrl = (file: File): Promise<string> => {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        resolve(reader.result)
-      } else {
-        reject(new Error('Invalid file result'))
-      }
-    }
-    reader.onerror = () => reject(reader.error ?? new Error('Unable to read file'))
-    reader.readAsDataURL(file)
-  })
-}
 
 const toCrmUserProfiles = (
   users: unknown[] | null | undefined

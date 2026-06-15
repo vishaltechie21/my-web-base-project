@@ -73,12 +73,8 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
     const home = resolveHomeRoute(profile ?? null, hasPermission, hasFeature, can)
 
     if (module === 'hrms' && !hrmsAllowed) {
-      if (crmAllowed && pathname !== home) {
-        navigate(home, { replace: true })
-      } else if (!crmAllowed && pathname !== '/no-access') {
-        navigate('/no-access', { replace: true })
-      }
-      setActiveModuleState(crmAllowed ? 'crm' : 'hrms')
+      // Route-level HrmsModuleGuard handles denial — avoid competing redirects here.
+      setActiveModuleState('crm')
       return
     }
 
