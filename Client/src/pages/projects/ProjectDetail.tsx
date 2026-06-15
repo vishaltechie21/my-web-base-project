@@ -208,6 +208,25 @@ export default function ProjectDetail() {
     return project.blocks.find(block => block.id === effectiveBlockId) || null
   }, [hasBlocks, project, effectiveBlockId])
 
+  const isStatusAllowed = useCallback((status: string | null | undefined): boolean => {
+    if (!status) return true
+    const s = status.toLowerCase()
+    if (s === 'empty') return true
+    
+    let key = s
+    if (s === 'booked') key = 'sold'
+    if (s === 'registered') key = 'registry'
+    
+    const validKeys = ['available', 'hold', 'strong_hold', 'sold', 'registry', 'resell']
+    if (!validKeys.includes(key)) return true
+    
+    const viewPerm = `view_tooltip_${key}` as OrganizationPermission
+    const editUnitPerm = `edit_unit_${key}` as OrganizationPermission
+    const editTimelinePerm = `edit_timeline_${key}` as OrganizationPermission
+    
+    return hasPermission(viewPerm) || hasPermission(editUnitPerm) || hasPermission(editTimelinePerm)
+  }, [hasPermission])
+
   // Collect plots for current context (block vs legacy)
   const blockScopedPlots = useMemo(() => {
     if (!project) return []
@@ -255,14 +274,14 @@ export default function ProjectDetail() {
     
     if (hasBlocks) {
       if (inventoryViewMode === 'list') {
-        return project.plots
+        return project.plots.filter(plot => isStatusAllowed(plot.status))
       }
       if (effectiveBlockId === 'other') {
         // Return plots with block_id = null for "Other" block
-        return project.plots.filter(plot => plot.block_id === null)
+        return project.plots.filter(plot => plot.block_id === null && isStatusAllowed(plot.status))
       }
       if (effectiveBlockId) {
-        const filtered = project.plots.filter(plot => plot.block_id === effectiveBlockId)
+        const filtered = project.plots.filter(plot => plot.block_id === effectiveBlockId && isStatusAllowed(plot.status))
         // Debug: Log plot numbers to help identify missing plots
         if (filtered.length > 0) {
           const plotNumbers = filtered.map(p => p.plot_number).sort((a, b) => {
@@ -297,8 +316,8 @@ export default function ProjectDetail() {
       }
       return []
     }
-    return project.plots
-  }, [project, hasBlocks, effectiveBlockId, inventoryViewMode])
+    return project.plots.filter(plot => isStatusAllowed(plot.status))
+  }, [project, hasBlocks, effectiveBlockId, inventoryViewMode, isStatusAllowed])
 
   const statusLabelKeyMap = useMemo(() => {
     const map = new Map<string, InventoryStatusKey>()
@@ -1382,8 +1401,8 @@ export default function ProjectDetail() {
       color: STATUS_COLOR_TOKENS[status]
     }))
 
-    return primarySegments.filter(segment => segment.value > 0)
-  }, [statusSummary])
+    return primarySegments.filter(segment => segment.value > 0 && isStatusAllowed(segment.key))
+  }, [statusSummary, isStatusAllowed])
 
   const pieChartFooter = inventoryViewMode === 'grid'
     ? 'Current block snapshot'
@@ -1701,6 +1720,7 @@ export default function ProjectDetail() {
             statusSummary={statusSummary}
             onCardClick={handleInventoryStatusCardClick}
             activeStatus={activeInventoryStatusFilter}
+            isStatusAllowed={isStatusAllowed}
           />
 
           {inventoryViewMode === 'grid' ? (
