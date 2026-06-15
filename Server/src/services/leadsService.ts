@@ -37,13 +37,14 @@ export class LeadsService {
   /**
    * Fetch all leads based on role
    */
-  static async getLeads(organizationId: string, userRole: string, userId: string, queryParams: LeadQueryParams) {
+  static async getLeads(organizationId: string, userRole: string, userId: string, queryParams: LeadQueryParams, permissions?: string[]) {
     let query = supabase.from('leads').select('*, users!leads_assigned_to_fkey(name, email)');
 
     const ctx: LeadAccessContext = {
       userId,
       userRole,
       organizationId: userRole === 'organization' ? userId : organizationId,
+      permissions,
     };
 
     let managerAssigneeIds: string[] | undefined;
@@ -78,12 +79,12 @@ export class LeadsService {
     return { data, count };
   }
 
-  static async getLeadById(id: string, userRole: string, userId: string, organizationId?: string | null) {
+  static async getLeadById(id: string, userRole: string, userId: string, organizationId?: string | null, permissions?: string[]) {
     const { data: lead, error } = await supabase.from('leads').select('*').eq('id', id).maybeSingle();
     if (error) throw error;
     if (!lead) throw new Error('Lead not found');
 
-    const ctx: LeadAccessContext = { userId, userRole, organizationId };
+    const ctx: LeadAccessContext = { userId, userRole, organizationId, permissions };
     let managerAssigneeIds: string[] | undefined;
     if (userRole === 'manager') {
       managerAssigneeIds = await LeadAccessService.getManagerVisibleAssigneeIds(userId, organizationId);

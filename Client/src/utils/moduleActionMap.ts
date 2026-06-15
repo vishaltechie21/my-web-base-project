@@ -6,6 +6,7 @@ import type { OrganizationPermission } from '../types/user';
  */
 export const MODULE_ACTION_TO_LEGACY: Record<string, OrganizationPermission | OrganizationPermission[]> = {
   'leads.view': ['access_leads', 'access_leads_readonly'],
+  'leads.assign_lead': 'assign_lead',
   'leads.create': 'access_leads',
   'leads.update': 'access_leads',
   'leads.delete': 'access_leads',

@@ -50,6 +50,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
   ],
   manager: [
     'access_leads',
+    'assign_lead',
     'access_lead_profile',
     'access_open_tasks',
     'access_closed_tasks',
@@ -69,6 +70,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
   ],
   agent: [
     'access_leads',
+    'assign_lead',
     'access_lead_profile',
     'access_open_tasks',
     'access_closed_tasks',
@@ -121,6 +123,7 @@ export const PERMISSION_TO_FEATURE: Record<string, string> = {
   approve_payroll_org: 'hrms_payroll',
   approve_payroll_admin: 'hrms_payroll',
   access_leads: 'leads',
+  assign_lead: 'leads',
   access_leads_readonly: 'leads',
   access_lead_profile: 'leads',
   export_leads: 'leads',

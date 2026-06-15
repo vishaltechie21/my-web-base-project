@@ -1198,7 +1198,7 @@ export class UserController {
         return;
       }
 
-      const { role, organization_id, organizationId, reporting_manager_id, hr_manager_id, status, search } = req.query;
+      const { role, organization_id, organizationId, reporting_manager_id, hr_manager_id, status, search, permission } = req.query;
 
       let query = supabase.from('users').select('*');
 
@@ -1260,6 +1260,9 @@ export class UserController {
       if (status) query = query.eq('status', status);
       if (reporting_manager_id) query = query.eq('reporting_manager_id', reporting_manager_id);
       if (hr_manager_id) query = query.eq('hr_manager_id', hr_manager_id);
+      if (permission && typeof permission === 'string') {
+        query = query.contains('permissions', [permission]);
+      }
 
       const { data, error } = await query.order('name');
       if (error) throw error;

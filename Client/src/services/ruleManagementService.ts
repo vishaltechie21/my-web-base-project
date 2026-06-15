@@ -9,7 +9,7 @@ import type {
   Agent,
   RecruitmentHrUser,
 } from '../types/assignment';
-import type { CrmUserProfile } from '../types/user';
+import type { CrmUserProfile, CrmRole } from '../types/user';
 import { ProjectAgentService } from './projectAgentService';
 
 const getHeaders = () => ({
@@ -29,6 +29,7 @@ export class RuleManagementService {
     roles?: string[];
     parentId?: string;
     status?: string;
+    permission?: string;
   }): Promise<Array<Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status' | 'parent_id'>>> {
     const query = new URLSearchParams();
     query.append('organization_id', params.organizationId);
@@ -40,6 +41,9 @@ export class RuleManagementService {
     }
     if (params.roles && params.roles.length > 0) {
       params.roles.forEach((role) => query.append('role', role));
+    }
+    if (params.permission) {
+      query.append('permission', params.permission);
     }
 
     const response = await fetch(`${API_BASE_URL}/api/users?${query.toString()}`, {
@@ -282,13 +286,11 @@ export class RuleManagementService {
   // Expansion and Helper methods - These can still use other services or local logic if they are complex UI helpers
 
   static async getAvailableAgents(organizationId: string): Promise<Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status' | 'parent_id'>[]> {
-    const users = await this.fetchUsers({
+    return this.fetchUsers({
       organizationId,
-      roles: [...this.ASSIGNABLE_AGENT_ROLES],
-      status: 'active'
+      status: 'active',
+      permission: 'assign_lead'
     });
-
-    return users.filter((user) => this.isAssignableAgentRole(user.role));
   }
 
   /**
@@ -329,7 +331,7 @@ export class RuleManagementService {
   }
 
   static async getAgentsUnderManager(managerId: string): Promise<Agent[]> {
-    const response = await fetch(`${API_BASE_URL}/api/users?reporting_manager_id=${managerId}`, {
+    const response = await fetch(`${API_BASE_URL}/api/users?reporting_manager_id=${managerId}&permission=assign_lead`, {
       headers: getHeaders()
     });
 
@@ -341,38 +343,26 @@ export class RuleManagementService {
     const result = await response.json();
     const rows = (result?.data as Array<Record<string, unknown>> | undefined) || [];
 
-    return rows
-      .map((row) => ({
-        id: String(row.id || ''),
-        name: String(row.name || ''),
-        email: String(row.email || ''),
-        role: String(row.role || ''),
-        status: String(row.status || 'inactive'),
-        parent_id: row.parent_id ? String(row.parent_id) : null
-      }))
-      .filter((user): user is Omit<Agent, 'parent_id'> & { parent_id: string | null } => this.isAssignableAgentRole(user.role))
-      .map((user) => ({
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        status: user.status,
-        parent_id: user.parent_id
-      }));
+    return rows.map((row) => ({
+      id: String(row.id || ''),
+      name: String(row.name || ''),
+      email: String(row.email || ''),
+      role: String(row.role || '') as CrmRole,
+      status: String(row.status || 'inactive'),
+      parent_id: row.parent_id ? String(row.parent_id) : null
+    }));
   }
 
   static async getAvailableIndividualAgents(organizationId: string, selectedManagers: string[]): Promise<Agent[]> {
     const allAgents = await this.getAvailableAgents(organizationId);
-    const assignableAgents: Agent[] = allAgents
-      .filter((agent) => this.isAssignableAgentRole(agent.role))
-      .map((agent) => ({
-        id: agent.id,
-        name: agent.name,
-        email: agent.email,
-        role: agent.role as Agent['role'],
-        status: agent.status,
-        parent_id: agent.parent_id ?? null
-      }));
+    const assignableAgents: Agent[] = allAgents.map((agent) => ({
+      id: agent.id,
+      name: agent.name,
+      email: agent.email,
+      role: agent.role as CrmRole,
+      status: agent.status,
+      parent_id: agent.parent_id
+    }));
 
     return assignableAgents.filter((agent) => !agent.parent_id || !selectedManagers.includes(agent.parent_id));
   }

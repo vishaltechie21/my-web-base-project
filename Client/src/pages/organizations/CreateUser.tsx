@@ -63,6 +63,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<'hr' | 'manager' | 'agent' | 'other', Org
   ],
   manager: [
     'access_leads',
+    'assign_lead',
     'access_lead_profile',
     'access_open_tasks',
     'access_closed_tasks',
@@ -82,6 +83,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<'hr' | 'manager' | 'agent' | 'other', Org
   ],
   agent: [
     'access_leads',
+    'assign_lead',
     'access_lead_profile',
     'access_open_tasks',
     'access_closed_tasks',
@@ -121,6 +123,15 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
           return perms.filter((p) => p !== 'access_leads' && p !== 'access_leads_readonly')
         }
       }
+    },
+    {
+      id: 'assign_lead',
+      label: 'Assign Lead',
+      icon: 'fas fa-user-tag',
+      checked: (perms) => perms.includes('assign_lead'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'assign_lead' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'assign_lead')
     },
     {
       id: 'create_lead_page',

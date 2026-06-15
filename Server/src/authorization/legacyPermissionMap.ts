@@ -35,6 +35,7 @@ export const LEGACY_TO_PERMISSION_KEY: Record<string, string> = {
   delete_document_btn: 'hrms.documents.delete_btn',
   create_department_btn: 'hrms.departments.create_btn',
   access_leads: 'leads.view',
+  assign_lead: 'leads.assign_lead',
   access_leads_readonly: 'leads.view_readonly',
   access_lead_profile: 'leads.profile.view',
   access_open_tasks: 'tasks.open.view',

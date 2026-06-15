@@ -641,6 +641,13 @@ export default function PermissionsPage() {
                     onToggle={() => togglePermission("access_leads_readonly")}
                     disabled={!canManageRole(selectedRole)}
                   />
+                  <PermissionToggle
+                    permission="assign_lead"
+                    description="Allow lead to be assigned to this user and allow them to view their assigned leads"
+                    enabled={rolePermissions.includes("assign_lead")}
+                    onToggle={() => togglePermission("assign_lead")}
+                    disabled={!canManageRole(selectedRole)}
+                  />
                   <div className="pt-2 border-t border-neutral-200 mt-2">
                     <PermissionToggle
                       permission="access_lead_profile"

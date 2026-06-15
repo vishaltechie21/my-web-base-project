@@ -1188,7 +1188,7 @@ export default function MyOrganization() {
           .from('users')
           .select('*')
           .eq('parent_id', selectedManagerForLeadReassign)
-          .eq('role', 'agent')
+          .contains('permissions', ['assign_lead'])
           .eq('status', 'active')
 
         if (error) throw error
