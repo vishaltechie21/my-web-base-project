@@ -403,6 +403,22 @@ export default function App() {
                             />
 
                             <Route
+                              path="/team/create"
+                              element={
+                                <AuthorizedRoute
+                                  feature="team_management"
+                                  permissionBypass={[
+                                    "add_agents",
+                                    "add_managers",
+                                    "create_employees",
+                                  ]}
+                                >
+                                  <CreateUser />
+                                </AuthorizedRoute>
+                              }
+                            />
+
+                            <Route
                               path="/inventory/overdue-units"
                               element={
                                 <AuthorizedRoute
