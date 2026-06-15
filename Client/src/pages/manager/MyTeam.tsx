@@ -13,123 +13,41 @@ import TaskWidget from '../../components/TaskWidget'
 import AddAgentModal from '../../components/organizations/AddAgentModal'
 import AddManagerModal from '../../components/organizations/AddManagerModal'
 import AddHrOtherModal from '../../components/organizations/AddHrOtherModal'
+import TeamHierarchyView from '../../components/team/TeamHierarchyView'
+import { getHierarchyRoots } from '../../utils/teamHierarchy'
+import '../organizations/MyOrganization.css'
 
-interface TeamMemberCardProps {
-  member: CrmUserProfile
-  leadCount: number
-  canTransfer: boolean
-  onEdit: (agent: CrmUserProfile, event: React.MouseEvent) => void
-  onTransfer: (agent: CrmUserProfile, event: React.MouseEvent) => void
-  onAssignLead: (agent: CrmUserProfile, event: React.MouseEvent) => void
-  onViewLeads: (agent: CrmUserProfile) => void
+type CreateAgentFormData = {
+  name: string
+  email: string
+  password: string
+  phone?: string
+  profileImage?: string | null
+  can_call?: boolean
+  callerdesk_member_id?: string | number | null
+  callerdesk_extension?: string | null
+  agent_type?: 'human' | 'ai'
 }
 
-function getStatusBadge(status: string | null | undefined) {
-  const normalized = (status ?? 'active').toLowerCase()
-  if (normalized === 'suspended') {
-    return (
-      <span className="rounded-full bg-error-light px-2.5 py-0.5 text-xs font-semibold capitalize text-error">
-        suspended
-      </span>
-    )
-  }
-  if (normalized === 'inactive' || normalized === 'pending') {
-    return (
-      <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-semibold capitalize text-neutral-600">
-        {normalized}
-      </span>
-    )
-  }
-  return (
-    <span className="rounded-full bg-success-light px-2.5 py-0.5 text-xs font-semibold capitalize text-success">
-      active
-    </span>
-  )
+type CreateManagerFormData = {
+  name: string
+  email: string
+  password: string
+  phone: string
+  profileImage?: string | null
+  agents: Array<{ name: string; email: string; password: string; phone: string; profileImage: string | null }>
 }
 
-function TeamMemberCard({
-  member,
-  leadCount,
-  canTransfer,
-  onEdit,
-  onTransfer,
-  onAssignLead,
-  onViewLeads,
-}: TeamMemberCardProps) {
-  return (
-    <div className="flex flex-col rounded-xl border border-neutral-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-success-light">
-            {member.profile_image ? (
-              <img
-                src={member.profile_image}
-                alt={member.name}
-                className="h-11 w-11 rounded-full object-cover"
-              />
-            ) : (
-              <i className="fas fa-user text-lg text-success" aria-hidden></i>
-            )}
-          </div>
-          <div className="min-w-0">
-            <p className="truncate font-semibold text-neutral-900">{member.name}</p>
-            <p className="truncate text-sm text-neutral-500">{member.email}</p>
-          </div>
-        </div>
-        {getStatusBadge(member.status)}
-      </div>
-
-      <button
-        type="button"
-        onClick={() => onViewLeads(member)}
-        className="mb-3 w-full rounded-lg bg-neutral-100 px-4 py-5 text-center transition-colors hover:bg-neutral-200/80 cursor-pointer"
-      >
-        <span className="text-2xl font-bold text-neutral-900">{leadCount}</span>
-        <span className="mt-0.5 block text-sm font-medium text-neutral-600">Leads</span>
-      </button>
-
-      <button
-        type="button"
-        onClick={() => onViewLeads(member)}
-        className="mb-4 text-left text-sm font-medium text-primary hover:text-primary-dark cursor-pointer"
-      >
-        Click to view leads →
-      </button>
-
-      <div className="mt-auto flex gap-2">
-        <button
-          type="button"
-          onClick={(e) => onEdit(member, e)}
-          className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2.5 text-sm font-medium text-white transition-colors hover:bg-primary-dark cursor-pointer"
-        >
-          <i className="fas fa-pen-to-square text-xs" aria-hidden></i>
-          Edit
-        </button>
-        {canTransfer && (
-          <button
-            type="button"
-            onClick={(e) => onTransfer(member, e)}
-            className="inline-flex items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-medium text-neutral-600 transition-colors hover:bg-neutral-100 cursor-pointer"
-            title="Transfer"
-          >
-            <i className="fas fa-exchange-alt text-xs" aria-hidden></i>
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={(e) => onAssignLead(member, e)}
-          className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-warning/15 px-3 py-2.5 text-sm font-medium text-warning-dark transition-colors hover:bg-warning/25 cursor-pointer"
-        >
-          <i className="fas fa-list-check text-xs" aria-hidden></i>
-          Assign Lead
-        </button>
-      </div>
-    </div>
-  )
+type CreateHrOtherFormData = {
+  name: string
+  email: string
+  password: string
+  phone?: string
+  designation?: string
 }
 
-function isDirectReport(member: CrmUserProfile, managerId: string): boolean {
-  return member.parent_id === managerId || member.reporting_manager_id === managerId
+function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback
 }
 
 export default function MyTeam() {
@@ -158,11 +76,12 @@ export default function MyTeam() {
     }
   }, [])
 
-  const [teamMembers, setTeamMembers] = useState<CrmUserProfile[]>([])
+  const [allTeamMembers, setAllTeamMembers] = useState<CrmUserProfile[]>([])
   const [managers, setManagers] = useState<CrmUserProfile[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [agentLeadCounts, setAgentLeadCounts] = useState<Record<string, number>>({})
+  const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({})
 
   const [showTransferModal, setShowTransferModal] = useState(false)
   const [selectedAgentForTransfer, setSelectedAgentForTransfer] = useState<CrmUserProfile | null>(null)
@@ -184,10 +103,11 @@ export default function MyTeam() {
       setError(null)
 
       const teamData = (await UserService.listMyTeam()) as unknown as CrmUserProfile[]
-      const directReports = (teamData ?? []).filter((member) => isDirectReport(member, profile.id))
-      setTeamMembers(directReports)
+      const descendants = (teamData ?? []).filter((member) => member.id !== profile.id)
 
-      const memberIds = directReports.map((m) => m.id)
+      setAllTeamMembers(descendants)
+
+      const memberIds = descendants.map((m) => m.id)
       if (memberIds.length > 0) {
         const { data: leadsData, error: leadsError } = await supabase
           .from('leads')
@@ -257,9 +177,15 @@ export default function MyTeam() {
     navigate(`/leads/agent/${agent.id}`)
   }
 
-  const handleCreateAgent = async (agentData: any) => {
+  const handleCreateAgent = async (agentData: CreateAgentFormData) => {
     if (!profile?.organization_id || !profile?.id) return
     try {
+      const trimmedMemberId =
+        (typeof agentData.callerdesk_member_id === 'string'
+          ? agentData.callerdesk_member_id.trim()
+          : agentData.callerdesk_member_id?.toString().trim()) || null
+      const trimmedExtension = agentData.callerdesk_extension?.trim() || null
+
       const result = await UserService.createAgent({
         name: agentData.name.trim(),
         email: agentData.email.trim(),
@@ -269,8 +195,8 @@ export default function MyTeam() {
         organizationId: profile.organization_id,
         profileImage: agentData.profileImage ?? undefined,
         can_call: agentData.can_call,
-        callerdesk_member_id: agentData.callerdesk_member_id || null,
-        callerdesk_extension: agentData.callerdesk_extension || null,
+        callerdesk_member_id: trimmedMemberId,
+        callerdesk_extension: trimmedExtension,
         agent_type: agentData.agent_type || 'human'
       })
       if (result.success) {
@@ -285,17 +211,17 @@ export default function MyTeam() {
         setShowAddAgentModal(false)
         void loadTeam()
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       Swal.fire({
         title: 'Error!',
-        text: e.message || 'Failed to create agent',
+        text: getErrorMessage(e, 'Failed to create agent'),
         icon: 'error',
         confirmButtonColor: 'var(--color-error)'
       })
     }
   }
 
-  const handleCreateManager = async (managerData: any) => {
+  const handleCreateManager = async (managerData: CreateManagerFormData) => {
     if (!profile?.organization_id) return
     try {
       const result = await UserService.createManager({
@@ -305,7 +231,7 @@ export default function MyTeam() {
         phone: managerData.phone.trim(),
         organizationId: profile.organization_id,
         profileImage: managerData.profileImage ?? undefined,
-        initialAgents: managerData.agents.map((agent: any) => ({
+        initialAgents: managerData.agents.map((agent) => ({
           name: agent.name.trim(),
           email: agent.email.trim(),
           password: agent.password,
@@ -323,17 +249,17 @@ export default function MyTeam() {
         setShowAddManagerModal(false)
         void loadTeam()
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       Swal.fire({
         title: 'Error!',
-        text: e.message || 'Failed to create manager',
+        text: getErrorMessage(e, 'Failed to create manager'),
         icon: 'error',
         confirmButtonColor: 'var(--color-error)'
       })
     }
   }
 
-  const handleCreateHrOther = async (userData: any) => {
+  const handleCreateHrOther = async (userData: CreateHrOtherFormData) => {
     if (!profile?.organization_id || !showAddHrOtherModal) return
     try {
       const result = await UserService.createUser({
@@ -355,10 +281,10 @@ export default function MyTeam() {
         setShowAddHrOtherModal(null)
         void loadTeam()
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       Swal.fire({
         title: 'Error!',
-        text: e.message || 'Failed to create user',
+        text: getErrorMessage(e, 'Failed to create user'),
         icon: 'error',
         confirmButtonColor: 'var(--color-error)'
       })
@@ -520,16 +446,10 @@ export default function MyTeam() {
 
           await UserService.updateEmployeeProfile(agent.id, updateData)
 
-          setTeamMembers((prev) =>
-            prev.map((a) =>
-              a.id === agent.id
-                ? ({
-                    ...a,
-                    ...updateData,
-                  } as unknown as CrmUserProfile)
-                : a
-            )
-          )
+          const updateMember = (a: CrmUserProfile) =>
+            a.id === agent.id ? ({ ...a, ...updateData } as unknown as CrmUserProfile) : a
+
+          setAllTeamMembers((prev) => prev.map(updateMember))
 
           Swal.fire({
             title: 'Success!',
@@ -570,6 +490,19 @@ export default function MyTeam() {
   }
 
   const roleLabel = formatRoleLabel(profile?.role ?? null)
+
+  const hierarchyRoots = useMemo(
+    () => (profile?.id ? getHierarchyRoots(profile.id, allTeamMembers) : []),
+    [profile?.id, allTeamMembers]
+  )
+
+  const toggleNodeExpand = (nodeId: string) => {
+    setExpandedNodes((prev) => ({
+      ...prev,
+      [nodeId]: prev[nodeId] === false,
+    }))
+  }
+
   const transferManager = useMemo(
     () =>
       profile?.role === 'manager'
@@ -585,20 +518,14 @@ export default function MyTeam() {
           <div className="mb-8">
             <div className="h-24 rounded-lg bg-neutral-200 p-6"></div>
           </div>
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {[...Array(6)].map((_, i) => (
-              <div key={i} className="rounded-xl border bg-white p-6 shadow-sm">
-                <div className="mb-4 flex items-center">
-                  <div className="h-11 w-11 rounded-full bg-neutral-200"></div>
-                  <div className="ml-4 flex-1">
-                    <div className="mb-2 h-4 w-24 rounded bg-neutral-200"></div>
-                    <div className="h-3 w-32 rounded bg-neutral-200"></div>
-                  </div>
-                </div>
-                <div className="mb-4 h-16 rounded-lg bg-neutral-200"></div>
-                <div className="flex gap-2">
-                  <div className="h-10 flex-1 rounded-lg bg-neutral-200"></div>
-                  <div className="h-10 flex-1 rounded-lg bg-neutral-200"></div>
+          <div className="rounded-lg border border-neutral-200 bg-white shadow-sm">
+            {[...Array(5)].map((_, i) => (
+              <div key={i} className="flex items-center gap-3 border-b border-neutral-100 px-6 py-4 last:border-b-0">
+                <div className="h-5 w-5 rounded bg-neutral-200"></div>
+                <div className="h-9 w-9 rounded-full bg-neutral-200"></div>
+                <div className="flex-1">
+                  <div className="mb-2 h-4 w-32 rounded bg-neutral-200"></div>
+                  <div className="h-3 w-48 rounded bg-neutral-200"></div>
                 </div>
               </div>
             ))}
@@ -717,7 +644,7 @@ export default function MyTeam() {
         </div>
       </div>
 
-      {teamMembers.length === 0 ? (
+      {hierarchyRoots.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-neutral-200 bg-white px-6 py-16 text-center shadow-sm">
           <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-neutral-50">
             <i className="fas fa-users text-3xl text-neutral-300" aria-hidden></i>
@@ -801,19 +728,34 @@ export default function MyTeam() {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {teamMembers.map((member) => (
-            <TeamMemberCard
-              key={member.id}
-              member={member}
-              leadCount={agentLeadCounts[member.id] ?? 0}
-              canTransfer={canTransferAgents}
-              onEdit={handleEditAgent}
-              onTransfer={handleOpenTransfer}
-              onAssignLead={handleAssignLead}
-              onViewLeads={handleViewLeads}
-            />
-          ))}
+        <div className="rounded-lg border border-neutral-200 bg-white shadow-sm">
+          <div className="border-b border-neutral-200 px-6 py-4">
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-neutral-900">
+              <i className="fas fa-sitemap text-neutral-600" aria-hidden="true"></i>
+              Team Members
+              <span className="ml-1 rounded-full bg-neutral-100 px-2 py-0.5 text-sm font-medium text-neutral-500">
+                {allTeamMembers.length} listed
+              </span>
+            </h2>
+            <p className="mt-0.5 text-sm text-neutral-500">Your reporting hierarchy</p>
+          </div>
+
+          <div className="max-h-[calc(100vh-280px)] overflow-y-auto">
+            {profile?.id && (
+              <TeamHierarchyView
+                members={allTeamMembers}
+                viewerId={profile.id}
+                expandedNodes={expandedNodes}
+                onToggleExpand={toggleNodeExpand}
+                leadCounts={agentLeadCounts}
+                canTransfer={canTransferAgents}
+                onEdit={handleEditAgent}
+                onTransfer={handleOpenTransfer}
+                onAssignLead={handleAssignLead}
+                onViewLeads={handleViewLeads}
+              />
+            )}
+          </div>
         </div>
       )}
 
