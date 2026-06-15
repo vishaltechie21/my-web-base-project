@@ -1271,9 +1271,7 @@ export default function App() {
                               path="/hrms"
                               element={
                                 <HrmsModuleGuard>
-                                  <AuthorizedRoute feature="hrms">
-                                    <HRMSDashboard />
-                                  </AuthorizedRoute>
+                                  <HRMSDashboard />
                                 </HrmsModuleGuard>
                               }
                             />

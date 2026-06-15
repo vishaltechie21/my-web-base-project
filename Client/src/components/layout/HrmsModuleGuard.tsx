@@ -16,16 +16,20 @@ interface HrmsModuleGuardProps {
 
 /** Phase 3: HRMS routes require explicit HRMS feature + permission (not role name). */
 export function HrmsModuleGuard({ children }: HrmsModuleGuardProps) {
-  const { data: profile } = useProfile();
+  const { data: profile, loading: profileLoading } = useProfile();
   const { hasFeature, isLoading: featuresLoading } = useFeatures();
   const { hasPermission, isLoading: permissionsLoading } = usePermissions();
-  const { can } = useAuthorizationAccess();
+  const { can, isLoading: authLoading } = useAuthorizationAccess();
 
-  if (featuresLoading || permissionsLoading) {
+  if (profileLoading || featuresLoading || permissionsLoading || authLoading) {
     return <Loader label="Verifying HRMS access..." fullScreen />;
   }
 
-  if (!canAccessHrmsModule(profile ?? null, hasPermission, hasFeature)) {
+  if (!profile) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (!canAccessHrmsModule(profile, hasPermission, hasFeature)) {
     const fallback = resolveCrmEntryRoute(
       profile ?? null,
       hasPermission,

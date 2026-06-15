@@ -1,6 +1,5 @@
 import React, { useState } from 'react'
 import Swal from 'sweetalert2'
-import type { CrmUserProfile } from '../../types/user'
 import PasswordInput from '../PasswordInput'
 import {
   sanitizeAlphabeticInput,

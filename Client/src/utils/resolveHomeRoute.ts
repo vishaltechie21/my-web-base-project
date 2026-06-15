@@ -14,6 +14,17 @@ type PermissionCheck = (permission: OrganizationPermission) => boolean;
 type FeatureCheck = (feature: CRMFeature) => boolean;
 type ModuleCheck = (module: string, action: string) => boolean;
 
+/** True when user has employee self-service HRMS (feature flag or explicit profile row). */
+export function hasPersonalHrmsEntitlement(
+  profile: CrmUserProfile | null,
+  hasFeature: FeatureCheck
+): boolean {
+  if (!profile) return false;
+  if (hasFeature('personal_hrms')) return true;
+  const userFeatures = profile.features;
+  return Array.isArray(userFeatures) && userFeatures.includes('personal_hrms');
+}
+
 function isTopTierRole(role: CrmUserProfile['role'] | undefined): boolean {
   return (
     role === 'administrator' ||
@@ -202,7 +213,7 @@ export function canAccessHrmsModule(
 
   // Personal HRMS: allows employees to access their own attendance, leaves,
   // performance, tasks etc. without full HRMS admin rights.
-  if (hasFeature('personal_hrms')) {
+  if (hasPersonalHrmsEntitlement(profile, hasFeature)) {
     return true;
   }
 
@@ -216,6 +227,7 @@ export function canAccessHrmsModule(
   ) {
     const hasExplicitHrms =
       userFeatures.includes('hrms') ||
+      userFeatures.includes('personal_hrms') ||
       userFeatures.some((f) => f.startsWith('hrms_'));
     if (!hasExplicitHrms) {
       return false;
