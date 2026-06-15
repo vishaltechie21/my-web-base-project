@@ -41,6 +41,7 @@ const ROLE_PATH_TO_CANONICAL: Record<string, string> = {
   '/organization/deals/reopen': '/deals/reopen',
   '/agent/deals/unit-release-requests': '/deals/unit-release-requests',
   '/manager/inventory/unit-release-requests': '/deals/unit-release-requests',
+  '/manager/manage-inventory': '/manage-inventory',
   '/channel-partner/deals/unit-release-requests': '/deals/unit-release-requests',
   '/agent/calls/history': '/calls',
   '/manager/calls/history': '/calls',

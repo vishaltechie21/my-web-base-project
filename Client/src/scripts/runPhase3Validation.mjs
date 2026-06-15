@@ -117,6 +117,45 @@ function runChecks() {
     detail: 'other role no longer forced to all HRMS features',
   });
 
+  results.push({
+    name: 'App.tsx has no allowedRoles props',
+    passed: !app.includes('allowedRoles'),
+    detail: 'Deprecated role allow-lists removed from route guards',
+  });
+
+  results.push({
+    name: 'Canonical /team/create route',
+    passed: app.includes('path="/team/create"'),
+    detail: 'Add User navigation resolves to a registered route',
+  });
+
+  results.push({
+    name: 'Canonical /my-team route',
+    passed: app.includes('path="/my-team"'),
+    detail: 'My Team uses single canonical URL',
+  });
+
+  const duplicateManagerLeads = app.includes('path="/manager/leads"');
+  const duplicateAgentDashboard = app.includes('path="/agent/dashboard"');
+  results.push({
+    name: 'Role-prefixed duplicates collapsed',
+    passed: !duplicateManagerLeads && !duplicateAgentDashboard,
+    detail: 'No /manager/leads or /agent/dashboard — bookmarks use wildcards',
+  });
+
+  results.push({
+    name: 'Can component exists',
+    passed: existsSync(join(clientSrc, 'components/layout/Can.tsx')),
+    detail: 'Page-level can(module, action) gate available',
+  });
+
+  const sidebarNav = read('components/layout/SidebarNav.tsx');
+  results.push({
+    name: 'SidebarNav uses getSidebarAccess',
+    passed: sidebarNav.includes('getSidebarAccess'),
+    detail: 'Navigation visibility is permission-first via navAccess',
+  });
+
   return results;
 }
 

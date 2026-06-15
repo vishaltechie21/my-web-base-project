@@ -52,6 +52,8 @@ export function getSidebarAccess(
   const showUnitReleaseRequests =
     (role === 'agent' || role === 'channel_partner') &&
     canAccessFeatureModule('deals', hasFeature, hasPermission);
+  const showManagerUnitReleaseRequests =
+    role === 'manager' && canUserViewDeals(profile, hasPermission, hasFeature);
   const canAccessDealsMenu =
     showDeals ||
     showWonDeals ||
@@ -64,8 +66,10 @@ export function getSidebarAccess(
   const showTeamSection = role === 'organization' || teamAdminAccess;
   const showScopedTeamLink =
     (canAccessFeatureModule('team_management', hasFeature, hasPermission) &&
-      (role === 'manager' || role === 'agent' || role === 'other')) ||
+      hasPermission('module_access_team')) ||
     hasTeamMembers;
+  const showOrgTeamPage = role === 'organization';
+  const showMyTeamLink = showScopedTeamLink && role !== 'organization';
   const canAccessTeamManagement =
     hasTeamManagementFeature && (showTeamSection || showScopedTeamLink);
 
@@ -111,10 +115,13 @@ export function getSidebarAccess(
     showLostDeals,
     showReopenRequests,
     showUnitReleaseRequests,
+    showManagerUnitReleaseRequests,
     canAccessDealsMenu,
     canAccessTeamManagement,
     teamAdminAccess,
     showScopedTeamLink,
+    showOrgTeamPage,
+    showMyTeamLink,
     canCreateLeads,
     canImportLeads,
     canAccessWhatsapp,

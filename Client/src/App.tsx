@@ -42,7 +42,7 @@ import LeadForm from "./pages/leads/CreateLeads";
 import ImportLeads from "./pages/leads/ImportLeads";
 import CreateSampleFilePage from "./pages/leads/CreateSampleFilePage";
 import TeamPageRouter from "./components/layout/TeamPageRouter";
-import UnitReleaseRequests from "./pages/manager/UnitReleaseRequests";
+import UnitReleaseRequestsRouter from "./components/layout/UnitReleaseRequestsRouter";
 import ProfileSettings from "./pages/profile/ProfileSettings";
 import ManageInventory from "./pages/manager/ManageInventory";
 import HrmsProfileSettings from "./pages/hrms/ProfileSettings";
@@ -213,10 +213,11 @@ export default function App() {
                               path="/permission"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={[
-                                    "administrator",
+                                  feature="team_management"
+                                  permissionBypass={["module_access_team"]}
+                                  permissionExemptRoles={[
                                     "organization",
-                                    "manager",
+                                    "administrator",
                                     "other",
                                   ]}
                                 >
@@ -260,11 +261,6 @@ export default function App() {
                               path="/live-messages"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={[
-                                    "organization",
-                                    "manager",
-                                    "agent",
-                                  ]}
                                   feature="live_messages"
                                 >
                                   <LiveMessages />
@@ -315,10 +311,9 @@ export default function App() {
                               path="/deals/unit-release-requests"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["agent"]}
                                   feature="deals"
                                 >
-                                  <AgentUnitReleaseRequests />
+                                  <UnitReleaseRequestsRouter />
                                 </AuthorizedRoute>
                               }
                             />
@@ -327,14 +322,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                    "manager",
-                                    "agent",
-                                    "other",
-                                  ]}
                                 >
                                   <MyPerformance />
                                 </AuthorizedRoute>
@@ -345,12 +332,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                    "manager",
-                                  ]}
                                 >
                                   <EmployeePerformancePage />
                                 </AuthorizedRoute>
@@ -361,11 +342,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                  ]}
                                 >
                                   <OrganizationAnalytics />
                                 </AuthorizedRoute>
@@ -422,12 +398,6 @@ export default function App() {
                               path="/inventory/overdue-units"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "manager",
-                                    "agent",
-                                  ]}
                                   feature="units"
                                 >
                                   <OverdueUnits />
@@ -439,12 +409,6 @@ export default function App() {
                               path="/inventory/overdue-price-units"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "manager",
-                                    "agent",
-                                  ]}
                                   feature="units"
                                 >
                                   <OverduePriceUnits />
@@ -456,11 +420,7 @@ export default function App() {
                               path="/tools/notification"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "manager",
-                                  ]}
+                                  permissionExemptRoles={["administrator"]}
                                 >
                                   <CommunicationsTest />
                                 </AuthorizedRoute>
@@ -487,7 +447,6 @@ export default function App() {
                               path="/my-organization"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="team_management"
                                 >
                                   <MyOrganization />
@@ -498,8 +457,12 @@ export default function App() {
                               path="/organization/team/create"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="team_management"
+                                  permissionBypass={[
+                                    "add_agents",
+                                    "add_managers",
+                                    "create_employees",
+                                  ]}
                                 >
                                   <CreateUser />
                                 </AuthorizedRoute>
@@ -509,7 +472,6 @@ export default function App() {
                               path="/lead-management"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "other", "manager"]}
                                   feature="assignment_rules"
                                   permissionBypass={["manage_assignment_rules"]}
                                 >
@@ -521,7 +483,6 @@ export default function App() {
                               path="/lead-management/create"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "other", "manager"]}
                                   feature="assignment_rules"
                                   permissionBypass={["manage_assignment_rules"]}
                                 >
@@ -533,7 +494,6 @@ export default function App() {
                               path="/lead-management/edit/:ruleId"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "other", "manager"]}
                                   feature="assignment_rules"
                                   permissionBypass={["manage_assignment_rules"]}
                                 >
@@ -549,12 +509,6 @@ export default function App() {
                               path="/leads/create-leads"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={[
-                                    "organization",
-                                    "manager",
-                                    "agent",
-                                    "other",
-                                  ]}
                                   feature="leads"
                                   permissionBypass={["access_leads"]}
                                 >
@@ -574,7 +528,6 @@ export default function App() {
                               path="/integrations"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="integrations"
                                 >
                                   <AdPlatforms />
@@ -585,7 +538,6 @@ export default function App() {
                               path="/integrations/google-ads/callback"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="integrations"
                                 >
                                   <GoogleAdsCallback />
@@ -596,7 +548,6 @@ export default function App() {
                               path="/integrations/meta-ads/callback"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="integrations"
                                 >
                                   <MetaAdsCallback />
@@ -607,7 +558,6 @@ export default function App() {
                               path="/integrations/linkedin-ads/callback"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="integrations"
                                 >
                                   <LinkedInAdsCallback />
@@ -618,7 +568,6 @@ export default function App() {
                               path="/integrations/x-ads/callback"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="integrations"
                                 >
                                   <XAdsCallback />
@@ -629,7 +578,6 @@ export default function App() {
                               path="/integrations/tata-tele"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="integrations"
                                 >
                                   <TataTeleConfig />
@@ -640,7 +588,6 @@ export default function App() {
                               path="/integrations/caller-desk"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="integrations"
                                 >
                                   <CallerDeskConfig />
@@ -651,7 +598,6 @@ export default function App() {
                               path="/integrations/ivr-wale"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="integrations"
                                 >
                                   <IvrWaleConfig />
@@ -662,7 +608,6 @@ export default function App() {
                               path="/integrations/meta-webhook-config"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="integrations"
                                 >
                                   <MetaWebhookConfig />
@@ -674,7 +619,6 @@ export default function App() {
                               path="/integrations/setup/ad-platforms"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="integrations"
                                 >
                                   <AdPlatforms />
@@ -685,7 +629,6 @@ export default function App() {
                               path="/integrations/meta-ads/manual"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="integrations"
                                 >
                                   <MetaManualLinkPage />
@@ -696,7 +639,6 @@ export default function App() {
                               path="/integrations/setup/calling"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="integrations"
                                 >
                                   <CallingPlatforms />
@@ -707,7 +649,6 @@ export default function App() {
                               path="/integrations/setup/website"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="integrations"
                                 >
                                   <WebsiteIntegrations />
@@ -718,7 +659,6 @@ export default function App() {
                               path="/integrations/setup/webhook"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="integrations"
                                 >
                                   <WebhookIntegrations />
@@ -729,7 +669,6 @@ export default function App() {
                               path="/integrations/whatsapp/templates"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "manager", "agent"]}
                                   feature="integrations"
                                   permissions="access_whatsapp"
                                   permissionExemptRoles={["organization"]}
@@ -742,7 +681,6 @@ export default function App() {
                               path="/integrations/whatsapp/conversations"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "manager", "agent"]}
                                   feature="integrations"
                                   permissions="access_whatsapp"
                                   permissionExemptRoles={["organization"]}
@@ -755,7 +693,6 @@ export default function App() {
                               path="/integrations/whatsapp/data"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "manager", "agent"]}
                                   feature="integrations"
                                   permissions="access_whatsapp"
                                   permissionExemptRoles={["organization"]}
@@ -768,7 +705,6 @@ export default function App() {
                               path="/integrations/whatsapp/workflow"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "manager", "agent"]}
                                   feature="integrations"
                                   permissions="access_whatsapp"
                                   permissionExemptRoles={["organization"]}
@@ -781,7 +717,6 @@ export default function App() {
                               path="/integrations/whatsapp/workflow/:id"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "manager", "agent"]}
                                   feature="integrations"
                                   permissions="access_whatsapp"
                                   permissionExemptRoles={["organization"]}
@@ -794,7 +729,6 @@ export default function App() {
                               path="/integrations/whatsapp/demo-chat"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "manager", "agent"]}
                                   feature="integrations"
                                   permissions="access_whatsapp"
                                   permissionExemptRoles={["organization"]}
@@ -808,7 +742,6 @@ export default function App() {
                               path="/google-ads/dashboard"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "manager", "agent"]}
                                   feature="integrations"
                                   permissions="access_google_ads"
                                   permissionExemptRoles={["organization"]}
@@ -821,7 +754,6 @@ export default function App() {
                               path="/google-ads/campaigns"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "manager", "agent"]}
                                   feature="integrations"
                                   permissions="access_google_ads"
                                   permissionExemptRoles={["organization"]}
@@ -834,7 +766,6 @@ export default function App() {
                               path="/google-ads/campaigns/:campaignId"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "manager", "agent"]}
                                   feature="integrations"
                                   permissions="access_google_ads"
                                   permissionExemptRoles={["organization"]}
@@ -847,7 +778,6 @@ export default function App() {
                               path="/google-ads/ad-groups"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "manager", "agent"]}
                                   feature="integrations"
                                   permissions="access_google_ads"
                                   permissionExemptRoles={["organization"]}
@@ -860,7 +790,6 @@ export default function App() {
                               path="/google-ads/ad-groups/:adGroupId"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "manager", "agent"]}
                                   feature="integrations"
                                   permissions="access_google_ads"
                                   permissionExemptRoles={["organization"]}
@@ -873,7 +802,6 @@ export default function App() {
                               path="/google-ads/keywords"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "manager", "agent"]}
                                   feature="integrations"
                                   permissions="access_google_ads"
                                   permissionExemptRoles={["organization"]}
@@ -886,7 +814,6 @@ export default function App() {
                               path="/google-ads/keywords/:criterionId"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "manager", "agent"]}
                                   feature="integrations"
                                   permissions="access_google_ads"
                                   permissionExemptRoles={["organization"]}
@@ -899,7 +826,6 @@ export default function App() {
                               path="/google-ads/ads"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "manager", "agent"]}
                                   feature="integrations"
                                   permissions="access_google_ads"
                                   permissionExemptRoles={["organization"]}
@@ -912,7 +838,6 @@ export default function App() {
                               path="/google-ads/ads/:adId"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "manager", "agent"]}
                                   feature="integrations"
                                   permissions="access_google_ads"
                                   permissionExemptRoles={["organization"]}
@@ -925,7 +850,6 @@ export default function App() {
                               path="/google-ads/reports"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "manager", "agent"]}
                                   feature="integrations"
                                   permissions="access_google_ads"
                                   permissionExemptRoles={["organization"]}
@@ -938,7 +862,6 @@ export default function App() {
                               path="/google-ads/conversions"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "manager", "agent"]}
                                   feature="integrations"
                                   permissions="access_google_ads"
                                   permissionExemptRoles={["organization"]}
@@ -951,7 +874,6 @@ export default function App() {
                               path="/google-ads/conversions/:conversionId"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "manager", "agent"]}
                                   feature="integrations"
                                   permissions="access_google_ads"
                                   permissionExemptRoles={["organization"]}
@@ -964,7 +886,6 @@ export default function App() {
                               path="/google-ads/audiences"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "manager", "agent"]}
                                   feature="integrations"
                                   permissions="access_google_ads"
                                   permissionExemptRoles={["organization"]}
@@ -977,7 +898,6 @@ export default function App() {
                               path="/google-ads/bidding"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "manager", "agent"]}
                                   feature="integrations"
                                   permissions="access_google_ads"
                                   permissionExemptRoles={["organization"]}
@@ -990,7 +910,6 @@ export default function App() {
                               path="/google-ads/optimization"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "manager", "agent"]}
                                   feature="integrations"
                                   permissions="access_google_ads"
                                   permissionExemptRoles={["organization"]}
@@ -1003,7 +922,6 @@ export default function App() {
                               path="/google-ads/search-terms"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "manager", "agent"]}
                                   feature="integrations"
                                   permissions="access_google_ads"
                                   permissionExemptRoles={["organization"]}
@@ -1089,7 +1007,6 @@ export default function App() {
                               path="/organization/calls/live"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization", "administrator"]}
                                   feature="calling"
                                 >
                                   <CallerLivePage />
@@ -1137,32 +1054,9 @@ export default function App() {
                               }
                             />
                             <Route
-                              path="/manager/my-team"
-                              element={
-                                <AuthorizedRoute
-                                  feature="team_management"
-                                  permissionBypass={["module_access_team"]}
-                                >
-                                  <TeamPageRouter />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/manager/unit-release-requests"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                  feature="units"
-                                >
-                                  <UnitReleaseRequests />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
                               path="/inventory/dashboard"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["administrator", "organization"]}
                                   feature="units"
                                 >
                                   <InventoryDashboard />
@@ -1173,7 +1067,6 @@ export default function App() {
                               path="/inventory/details"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["administrator", "organization"]}
                                   feature="units"
                                 >
                                   <InventoryStatusDetails />
@@ -1184,12 +1077,6 @@ export default function App() {
                               path="/projects"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "manager",
-                                    "agent",
-                                  ]}
                                   feature="units"
                                 >
                                   <Projects />
@@ -1197,15 +1084,19 @@ export default function App() {
                               }
                             />
                             <Route
+                              path="/manage-inventory"
+                              element={
+                                <AuthorizedRoute
+                                  feature="units"
+                                >
+                                  <ManageInventory />
+                                </AuthorizedRoute>
+                              }
+                            />
+                            <Route
                               path="/projects/new"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "manager",
-                                    "agent",
-                                  ]}
                                   feature="units"
                                   permissions="can_add_projects"
                                 >
@@ -1217,12 +1108,6 @@ export default function App() {
                               path="/projects/:id"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "manager",
-                                    "agent",
-                                  ]}
                                   feature="units"
                                 >
                                   <ProjectDetail />
@@ -1233,12 +1118,6 @@ export default function App() {
                               path="/projects/:id/edit"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "manager",
-                                    "agent",
-                                  ]}
                                   feature="units"
                                   permissions="can_add_projects"
                                 >
@@ -1251,7 +1130,6 @@ export default function App() {
                               path="/subscriptions/plans"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                 >
                                   <PlanManagement />
                                 </AuthorizedRoute>
@@ -1261,24 +1139,12 @@ export default function App() {
                               path="/subscriptions/active"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                 >
                                   <ClientSubscriptions />
                                 </AuthorizedRoute>
                               }
                             />
 
-                            <Route
-                              path="/manager/manage-inventory"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                  feature="units"
-                                >
-                                  <ManageInventory />
-                                </AuthorizedRoute>
-                              }
-                            />
                             <Route
                               path="/profile"
                               element={<ProfileSettings />}
@@ -1296,12 +1162,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_employees"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                    "manager",
-                                  ]}
                                 >
                                   <Employees />
                                 </AuthorizedRoute>
@@ -1312,14 +1172,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_employees"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                    "manager",
-                                    "agent",
-                                    "other",
-                                  ]}
                                 >
                                   <EmployeeProfile />
                                 </AuthorizedRoute>
@@ -1330,14 +1182,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_attendance"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                    "manager",
-                                    "agent",
-                                    "other",
-                                  ]}
                                 >
                                   <Attendance />
                                 </AuthorizedRoute>
@@ -1348,7 +1192,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_attendance"
-                                  allowedRoles={["hr"]}
                                 >
                                   <ManualAttendance />
                                 </AuthorizedRoute>
@@ -1359,11 +1202,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_attendance"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                  ]}
                                 >
                                   <WorkingShifts />
                                 </AuthorizedRoute>
@@ -1374,11 +1212,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_attendance"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                  ]}
                                 >
                                   <EmployeeAttendanceDetail />
                                 </AuthorizedRoute>
@@ -1389,11 +1222,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_attendance"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                  ]}
                                 >
                                   <TodayAttendanceManagement />
                                 </AuthorizedRoute>
@@ -1404,14 +1232,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_leaves"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "manager",
-                                    "agent",
-                                    "hr",
-                                    "other",
-                                  ]}
                                 >
                                   <Leaves />
                                 </AuthorizedRoute>
@@ -1422,11 +1242,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_leaves"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                  ]}
                                 >
                                   <LeavePolicy />
                                 </AuthorizedRoute>
@@ -1437,11 +1252,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_leaves"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                  ]}
                                 >
                                   <LeaveApprovals />
                                 </AuthorizedRoute>
@@ -1452,7 +1262,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_leaves"
-                                  allowedRoles={["manager", "agent", "other"]}
                                 >
                                   <LeaveApply />
                                 </AuthorizedRoute>
@@ -1463,7 +1272,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_leaves"
-                                  allowedRoles={["manager", "agent", "other"]}
                                 >
                                   <LeaveBalance />
                                 </AuthorizedRoute>
@@ -1474,14 +1282,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_performance"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                    "manager",
-                                    "agent",
-                                    "other",
-                                  ]}
                                 >
                                   <Performance />
                                 </AuthorizedRoute>
@@ -1492,7 +1292,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_documents"
-                                  allowedRoles={["manager", "agent", "other"]}
                                 >
                                   <Documents />
                                 </AuthorizedRoute>
@@ -1503,13 +1302,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_documents"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                    "manager",
-                                    "agent",
-                                  ]}
                                 >
                                   <ManageDocuments />
                                 </AuthorizedRoute>
@@ -1520,14 +1312,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_tasks"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                    "manager",
-                                    "agent",
-                                    "other",
-                                  ]}
                                 >
                                   <Tasks />
                                 </AuthorizedRoute>
@@ -1538,11 +1322,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_appraisal"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                  ]}
                                 >
                                   <AppraisalDashboard />
                                 </AuthorizedRoute>
@@ -1553,11 +1332,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_appraisal"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                  ]}
                                 >
                                   <EmployeeAppraisalView />
                                 </AuthorizedRoute>
@@ -1568,14 +1342,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_attendance"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                    "manager",
-                                    "agent",
-                                    "other",
-                                  ]}
                                 >
                                   <HrmsProfileSettings />
                                 </AuthorizedRoute>
@@ -1586,12 +1352,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_onboarding"
-                                  allowedRoles={[
-                                    "organization",
-                                    "hr",
-                                    "manager",
-                                    "agent",
-                                  ]}
                                 >
                                   <Onboarding />
                                 </AuthorizedRoute>
@@ -1602,7 +1362,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_onboarding"
-                                  allowedRoles={["organization", "hr"]}
                                 >
                                   <CreateOnboarding />
                                 </AuthorizedRoute>
@@ -1613,11 +1372,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_onboarding"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                  ]}
                                 >
                                   <OnboardingChecklists />
                                 </AuthorizedRoute>
@@ -1628,13 +1382,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_onboarding"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                    "manager",
-                                    "agent",
-                                  ]}
                                 >
                                   <OnboardingDetail />
                                 </AuthorizedRoute>
@@ -1645,12 +1392,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_onboarding"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                    "manager",
-                                  ]}
                                 >
                                   <Offboarding />
                                 </AuthorizedRoute>
@@ -1661,11 +1402,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_onboarding"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                  ]}
                                 >
                                   <CreateOffboarding />
                                 </AuthorizedRoute>
@@ -1676,11 +1412,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_onboarding"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                  ]}
                                 >
                                   <OffboardingChecklists />
                                 </AuthorizedRoute>
@@ -1691,12 +1422,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_onboarding"
-                                  allowedRoles={[
-                                    "organization",
-                                    "hr",
-                                    "manager",
-                                    "agent",
-                                  ]}
                                 >
                                   <OffboardingDetail />
                                 </AuthorizedRoute>
@@ -1707,7 +1432,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_onboarding"
-                                  allowedRoles={["agent", "other"]}
                                 >
                                   <MyOffboardingStatus />
                                 </AuthorizedRoute>
@@ -1716,7 +1440,6 @@ export default function App() {
                             <Route path="/hrms/job-applications" element={
                               <AuthorizedRoute
                                 feature="hrms_recruitment"
-                                allowedRoles={['administrator', 'organization', 'hr']}
                               >
                                 <JobApplicationsDashboard />
                               </AuthorizedRoute>
@@ -1724,7 +1447,6 @@ export default function App() {
                             <Route path="/hrms/job-applications/:id" element={
                               <AuthorizedRoute
                                 feature="hrms_recruitment"
-                                allowedRoles={['administrator', 'organization', 'hr']}
                               >
                                 <JobApplicationDetail />
                               </AuthorizedRoute>
@@ -1732,7 +1454,6 @@ export default function App() {
                             <Route path="/hrms/recruitment/create-application" element={
                               <AuthorizedRoute
                                 feature="hrms_recruitment"
-                                allowedRoles={['administrator', 'organization', 'hr']}
                               >
                                 <CreateApplication />
                               </AuthorizedRoute>
@@ -1740,7 +1461,6 @@ export default function App() {
                             <Route path="/hrms/recruitment" element={
                               <AuthorizedRoute
                                 feature="hrms_recruitment"
-                                allowedRoles={['administrator', 'organization', 'hr']}
                               >
                                 <RecruitmentDashboard />
                               </AuthorizedRoute>
@@ -1748,7 +1468,6 @@ export default function App() {
                             <Route path="/hrms/recruitment/:id" element={
                               <AuthorizedRoute
                                 feature="hrms_recruitment"
-                                allowedRoles={['administrator', 'organization', 'hr']}
                               >
                                 <RecruitmentDetail />
                               </AuthorizedRoute>
@@ -1758,11 +1477,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_payroll"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                    "hr",
-                                  ]}
                                 >
                                   <NativePayrollDashboard />
                                 </AuthorizedRoute>
@@ -1773,10 +1487,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_payroll"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                  ]}
                                 >
                                   <PayrollIntegration />
                                 </AuthorizedRoute>
@@ -1787,10 +1497,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_attendance"
-                                  allowedRoles={[
-                                    "administrator",
-                                    "organization",
-                                  ]}
                                 >
                                   <BiometricIntegration />
                                 </AuthorizedRoute>
@@ -1801,7 +1507,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_employees"
-                                  allowedRoles={["organization"]}
                                 >
                                   <OrganizationHrList />
                                 </AuthorizedRoute>
@@ -1812,7 +1517,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_employees"
-                                  allowedRoles={["organization"]}
                                 >
                                   <CreateHr />
                                 </AuthorizedRoute>
@@ -1823,7 +1527,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_employees"
-                                  allowedRoles={["organization"]}
                                 >
                                   <AssignHr />
                                 </AuthorizedRoute>
@@ -1834,7 +1537,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_employees"
-                                  allowedRoles={["hr"]}
                                 >
                                   <HrEmployees />
                                 </AuthorizedRoute>
@@ -1845,7 +1547,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_leaves"
-                                  allowedRoles={["hr"]}
                                 >
                                   <HrLeaves />
                                 </AuthorizedRoute>
@@ -1856,7 +1557,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_attendance"
-                                  allowedRoles={["hr"]}
                                 >
                                   <Attendance />
                                 </AuthorizedRoute>
@@ -1867,11 +1567,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_attendance"
-                                  allowedRoles={[
-                                    "hr",
-                                    "organization",
-                                    "administrator",
-                                  ]}
                                 >
                                   <ManageNotices />
                                 </AuthorizedRoute>
@@ -1882,11 +1577,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_attendance"
-                                  allowedRoles={[
-                                    "hr",
-                                    "organization",
-                                    "administrator",
-                                  ]}
                                 >
                                   <CreateNotice />
                                 </AuthorizedRoute>
@@ -1898,11 +1588,6 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_departments"
-                                  allowedRoles={[
-                                    "hr",
-                                    "organization",
-                                    "administrator",
-                                  ]}
                                 >
                                   <Departments />
                                 </AuthorizedRoute>
@@ -1921,197 +1606,9 @@ export default function App() {
                             />
 
                             <Route
-                              path="/agent/leads"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["agent"]}
-                                  feature="leads"
-                                >
-                                  <Leads />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/agent/leads/create"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["agent"]}
-                                  feature="leads"
-                                >
-                                  <LeadForm />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/agent/leads/import"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["agent"]}
-                                  feature="leads"
-                                >
-                                  <ImportLeads />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/agent/leads/import/create-sample"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["agent"]}
-                                  feature="leads"
-                                >
-                                  <CreateSampleFilePage />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/agent/deals"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["agent"]}
-                                  feature="deals"
-                                >
-                                  <Deals />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/agent/deals/won"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["agent"]}
-                                  feature="deals"
-                                >
-                                  <Deals />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/agent/deals/lost"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["agent"]}
-                                  feature="deals"
-                                >
-                                  <Deals />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/agent/deals/reopen-requests"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["agent"]}
-                                  feature="deals"
-                                >
-                                  <Deals />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/agent/deals/unit-release-requests"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["agent"]}
-                                  feature="deals"
-                                >
-                                  <AgentUnitReleaseRequests />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/agent/inventory/overdue-units"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["agent"]}
-                                  feature="units"
-                                >
-                                  <OverdueUnits />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/agent/inventory/overdue-price-units"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["agent"]}
-                                  feature="units"
-                                >
-                                  <OverduePriceUnits />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/agent/calls/history"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["agent"]}
-                                  feature="calling"
-                                >
-                                  <IvrWalePage />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/agent/calls/:callId"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["agent"]}
-                                  feature="calling"
-                                >
-                                  <CallDetails />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/agent/calls/completed"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["agent"]}
-                                  feature="calling"
-                                >
-                                  <CompletedCalls />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/agent/calls/missed"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["agent"]}
-                                  feature="calling"
-                                >
-                                  <MissedCalls />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/agent/tasks/open"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["agent"]}
-                                  feature="tasks"
-                                >
-                                  <Activities />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/agent/tasks/closed"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["agent"]}
-                                  feature="tasks"
-                                >
-                                  <Activities />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
                               path="/channel-partner/dashboard"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["channel_partner"]}
                                 >
                                   <Dashboard />
                                 </AuthorizedRoute>
@@ -2121,7 +1618,6 @@ export default function App() {
                               path="/channel-partner/leads"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["channel_partner"]}
                                   feature="leads"
                                 >
                                   <Leads />
@@ -2132,7 +1628,6 @@ export default function App() {
                               path="/channel-partner/leads/create"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["channel_partner"]}
                                   feature="leads"
                                 >
                                   <LeadForm />
@@ -2143,7 +1638,6 @@ export default function App() {
                               path="/channel-partner/deals"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["channel_partner"]}
                                   feature="deals"
                                 >
                                   <Deals />
@@ -2154,7 +1648,6 @@ export default function App() {
                               path="/channel-partner/deals/won"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["channel_partner"]}
                                   feature="deals"
                                 >
                                   <Deals />
@@ -2165,7 +1658,6 @@ export default function App() {
                               path="/channel-partner/deals/lost"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["channel_partner"]}
                                   feature="deals"
                                 >
                                   <Deals />
@@ -2176,7 +1668,6 @@ export default function App() {
                               path="/channel-partner/deals/reopen-requests"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["channel_partner"]}
                                   feature="deals"
                                 >
                                   <Deals />
@@ -2187,7 +1678,6 @@ export default function App() {
                               path="/channel-partner/deals/unit-release-requests"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["channel_partner"]}
                                   feature="deals"
                                 >
                                   <AgentUnitReleaseRequests />
@@ -2198,7 +1688,6 @@ export default function App() {
                               path="/channel-partner/inventory/overdue-units"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["channel_partner"]}
                                   feature="units"
                                 >
                                   <OverdueUnits />
@@ -2209,7 +1698,6 @@ export default function App() {
                               path="/channel-partner/inventory/overdue-price-units"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["channel_partner"]}
                                   feature="units"
                                 >
                                   <OverduePriceUnits />
@@ -2220,7 +1708,6 @@ export default function App() {
                               path="/channel-partner/calls/history"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["channel_partner"]}
                                   feature="calling"
                                 >
                                   <IvrWalePage />
@@ -2231,7 +1718,6 @@ export default function App() {
                               path="/channel-partner/calls/completed"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["channel_partner"]}
                                   feature="calling"
                                 >
                                   <CompletedCalls />
@@ -2242,7 +1728,6 @@ export default function App() {
                               path="/channel-partner/calls/missed"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["channel_partner"]}
                                   feature="calling"
                                 >
                                   <MissedCalls />
@@ -2253,7 +1738,6 @@ export default function App() {
                               path="/channel-partner/tasks/open"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["channel_partner"]}
                                   feature="tasks"
                                 >
                                   <Activities />
@@ -2264,7 +1748,6 @@ export default function App() {
                               path="/channel-partner/tasks/closed"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["channel_partner"]}
                                   feature="tasks"
                                 >
                                   <Activities />
@@ -2272,392 +1755,12 @@ export default function App() {
                               }
                             />
 
-                            <Route
-                              path="/manager/dashboard"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                >
-                                  <Dashboard />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/other/dashboard"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["other"]}
-                                >
-                                  <Dashboard />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/manager/leads"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                  feature="leads"
-                                >
-                                  <Leads />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/manager/leads/create"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                  feature="leads"
-                                >
-                                  <LeadForm />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/manager/leads/import"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                  feature="leads"
-                                >
-                                  <ImportLeads />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/manager/leads/import/create-sample"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                  feature="leads"
-                                >
-                                  <CreateSampleFilePage />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/manager/deals"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                  feature="deals"
-                                >
-                                  <Deals />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/manager/inventory/overdue-units"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                  feature="units"
-                                >
-                                  <OverdueUnits />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/manager/inventory/overdue-price-units"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                  feature="units"
-                                >
-                                  <OverduePriceUnits />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/manager/deals/won"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                  feature="deals"
-                                >
-                                  <Deals />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/manager/deals/lost"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                  feature="deals"
-                                >
-                                  <Deals />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/manager/deals/reopen-requests"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                  feature="deals"
-                                >
-                                  <Deals />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/manager/calls/history"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                  feature="calling"
-                                >
-                                  <IvrWalePage />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/manager/calls/completed"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                  feature="calling"
-                                >
-                                  <CompletedCalls />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/manager/calls/missed"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                  feature="calling"
-                                >
-                                  <MissedCalls />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/manager/calls/:callId"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                  feature="calling"
-                                >
-                                  <CallDetails />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/manager/tasks/open"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                  feature="tasks"
-                                >
-                                  <Activities />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/manager/tasks/closed"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                  feature="tasks"
-                                >
-                                  <Activities />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/manager/team"
-                              element={
-                                <AuthorizedRoute
-                                  feature="team_management"
-                                  permissionBypass={["module_access_team"]}
-                                >
-                                  <TeamPageRouter />
-                                </AuthorizedRoute>
-                              }
-                            />
-                          <Route
-                            path="/manager/team/create"
-                            element={
-                              <AuthorizedRoute
-                                feature="team_management"
-                                permissionBypass={[
-                                  "add_agents",
-                                  "add_managers",
-                                  "create_employees",
-                                ]}
-                              >
-                                <CreateUser />
-                              </AuthorizedRoute>
-                            }
-                          />
-                            <Route
-                              path="/agent/team"
-                              element={
-                                <AuthorizedRoute
-                                  feature="team_management"
-                                  permissionBypass={["module_access_team"]}
-                                >
-                                  <TeamPageRouter />
-                                </AuthorizedRoute>
-                              }
-                            />
-                          <Route
-                            path="/agent/team/create"
-                            element={
-                              <AuthorizedRoute
-                                feature="team_management"
-                                permissionBypass={[
-                                  "add_agents",
-                                  "add_managers",
-                                  "create_employees",
-                                ]}
-                              >
-                                <CreateUser />
-                              </AuthorizedRoute>
-                            }
-                          />
-                            <Route
-                              path="/other/my-team"
-                              element={
-                                <AuthorizedRoute
-                                  feature="team_management"
-                                  permissionBypass={["module_access_team"]}
-                                >
-                                  <TeamPageRouter />
-                                </AuthorizedRoute>
-                              }
-                            />
-                          <Route
-                            path="/other/team/create"
-                            element={
-                              <AuthorizedRoute
-                                feature="team_management"
-                                permissionBypass={[
-                                  "add_agents",
-                                  "add_managers",
-                                  "create_employees",
-                                ]}
-                              >
-                                <CreateUser />
-                              </AuthorizedRoute>
-                            }
-                          />
-                            <Route
-                              path="/manager/projects"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                  feature="units"
-                                >
-                                  <Projects />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/agent/projects"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["agent"]}
-                                  feature="units"
-                                >
-                                  <Projects />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/manager/inventory/unit-release-requests"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                  feature="units"
-                                >
-                                  <UnitReleaseRequests />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/manager/lead-management"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                  feature="assignment_rules"
-                                  permissionBypass={["manage_assignment_rules"]}
-                                >
-                                  <LeadManagement />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/manager/lead-management/create"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                  feature="assignment_rules"
-                                  permissionBypass={["manage_assignment_rules"]}
-                                >
-                                  <CreateAssignmentRule />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/manager/lead-management/edit/:ruleId"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["manager"]}
-                                  feature="assignment_rules"
-                                  permissionBypass={["manage_assignment_rules"]}
-                                >
-                                  <CreateAssignmentRule />
-                                </AuthorizedRoute>
-                              }
-                            />
 
-                            <Route
-                              path="/other/lead-management"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["other"]}
-                                  feature="assignment_rules"
-                                  permissionBypass={["manage_assignment_rules"]}
-                                >
-                                  <LeadManagement />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/other/lead-management/create"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["other"]}
-                                  feature="assignment_rules"
-                                  permissionBypass={["manage_assignment_rules"]}
-                                >
-                                  <CreateAssignmentRule />
-                                </AuthorizedRoute>
-                              }
-                            />
-                            <Route
-                              path="/other/lead-management/edit/:ruleId"
-                              element={
-                                <AuthorizedRoute
-                                  allowedRoles={["other"]}
-                                  feature="assignment_rules"
-                                  permissionBypass={["manage_assignment_rules"]}
-                                >
-                                  <CreateAssignmentRule />
-                                </AuthorizedRoute>
-                              }
-                            />
 
                             <Route
                               path="/organization/dashboard"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                 >
                                   <Dashboard />
                                 </AuthorizedRoute>
@@ -2667,7 +1770,6 @@ export default function App() {
                               path="/organization/leads"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="leads"
                                 >
                                   <Leads />
@@ -2678,7 +1780,6 @@ export default function App() {
                               path="/organization/leads/create"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="leads"
                                 >
                                   <LeadForm />
@@ -2689,7 +1790,6 @@ export default function App() {
                               path="/organization/leads/import"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="leads"
                                 >
                                   <ImportLeads />
@@ -2700,7 +1800,6 @@ export default function App() {
                               path="/organization/leads/import/create-sample"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="leads"
                                 >
                                   <CreateSampleFilePage />
@@ -2711,7 +1810,6 @@ export default function App() {
                               path="/organization/deals"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="deals"
                                 >
                                   <Deals />
@@ -2722,7 +1820,6 @@ export default function App() {
                               path="/organization/deals/won"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="deals"
                                 >
                                   <Deals />
@@ -2733,7 +1830,6 @@ export default function App() {
                               path="/organization/deals/lost"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="deals"
                                 >
                                   <Deals />
@@ -2744,7 +1840,6 @@ export default function App() {
                               path="/organization/deals/reopen"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="deals"
                                 >
                                   <Deals />
@@ -2755,7 +1850,6 @@ export default function App() {
                               path="/organization/calls"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="calling"
                                 >
                                   <IvrWalePage />
@@ -2766,7 +1860,6 @@ export default function App() {
                               path="/organization/calls/completed"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="calling"
                                 >
                                   <CompletedCalls />
@@ -2777,7 +1870,6 @@ export default function App() {
                               path="/organization/calls/missed"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="calling"
                                 >
                                   <MissedCalls />
@@ -2788,7 +1880,6 @@ export default function App() {
                               path="/organization/calls/:callId"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="calling"
                                 >
                                   <CallDetails />
@@ -2799,7 +1890,6 @@ export default function App() {
                               path="/organization/tasks/open"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="tasks"
                                 >
                                   <Activities />
@@ -2810,7 +1900,6 @@ export default function App() {
                               path="/organization/tasks/closed"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="tasks"
                                 >
                                   <Activities />
@@ -2821,7 +1910,6 @@ export default function App() {
                               path="/organization/integrations/ad-platforms"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="integrations"
                                 >
                                   <AdPlatforms />
@@ -2832,7 +1920,6 @@ export default function App() {
                               path="/organization/integrations/calling"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="integrations"
                                 >
                                   <CallingPlatforms />
@@ -2843,7 +1930,6 @@ export default function App() {
                               path="/organization/integrations/website"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="integrations"
                                 >
                                   <WebsiteIntegrations />
@@ -2854,7 +1940,6 @@ export default function App() {
                               path="/organization/integrations/webhook"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="integrations"
                                 >
                                   <WebhookIntegrations />
@@ -2865,7 +1950,6 @@ export default function App() {
                               path="/organization/integrations/whatsapp/templates"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="integrations"
                                 >
                                   <WhatsAppTemplates />
@@ -2876,7 +1960,6 @@ export default function App() {
                               path="/organization/integrations/whatsapp/conversations"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="integrations"
                                 >
                                   <WhatsAppConversations />
@@ -2887,7 +1970,6 @@ export default function App() {
                               path="/organization/integrations/whatsapp/workflow"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="integrations"
                                 >
                                   <WhatsAppWorkflow />
@@ -2898,7 +1980,6 @@ export default function App() {
                               path="/organization/integrations/whatsapp/demo-chat"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="integrations"
                                 >
                                   <WhatsAppDemoChat />
@@ -2909,7 +1990,6 @@ export default function App() {
                               path="/organization/integrations/whatsapp/data"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="integrations"
                                 >
                                   <WhatsAppHistory />
@@ -2920,7 +2000,6 @@ export default function App() {
                               path="/organization/rules/lead"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="assignment_rules"
                                   permissionBypass={["manage_assignment_rules"]}
                                 >
@@ -2932,7 +2011,6 @@ export default function App() {
                               path="/organization/rules/lead/create"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="assignment_rules"
                                   permissionBypass={["manage_assignment_rules"]}
                                 >
@@ -2944,7 +2022,6 @@ export default function App() {
                               path="/organization/rules/lead/edit/:ruleId"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="assignment_rules"
                                   permissionBypass={["manage_assignment_rules"]}
                                 >
@@ -2956,7 +2033,6 @@ export default function App() {
                               path="/organization/team"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="team_management"
                                 >
                                   <MyOrganization />
@@ -2967,8 +2043,12 @@ export default function App() {
                               path="/organization/team/create"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="team_management"
+                                  permissionBypass={[
+                                    "add_agents",
+                                    "add_managers",
+                                    "create_employees",
+                                  ]}
                                 >
                                   <CreateUser />
                                 </AuthorizedRoute>
@@ -2978,7 +2058,6 @@ export default function App() {
                               path="/organization/projects"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="units"
                                 >
                                   <Projects />
@@ -2989,7 +2068,6 @@ export default function App() {
                               path="/organization/inventory/overdue-units"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="units"
                                 >
                                   <OverdueUnits />
@@ -3000,7 +2078,6 @@ export default function App() {
                               path="/organization/inventory/overdue-price-units"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="units"
                                 >
                                   <OverduePriceUnits />
@@ -3011,7 +2088,6 @@ export default function App() {
                               path="/organization/analytics"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="analytics"
                                 >
                                   <OrganizationAnalyticsCRM />
@@ -3022,7 +2098,6 @@ export default function App() {
                               path="/organization/analytics/property/:id"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="analytics"
                                 >
                                   <PropertyAnalyticsDetail />
@@ -3033,7 +2108,6 @@ export default function App() {
                               path="/organization/analytics/metric/:type"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                   feature="analytics"
                                 >
                                   <AnalyticsMetricDetail />
@@ -3045,7 +2119,6 @@ export default function App() {
                               path="/superadmin/dashboard"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["administrator"]}
                                 >
                                   <Dashboard />
                                 </AuthorizedRoute>
@@ -3055,7 +2128,6 @@ export default function App() {
                               path="/superadmin/leads"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["administrator"]}
                                   feature="leads"
                                 >
                                   <Leads />
@@ -3066,7 +2138,6 @@ export default function App() {
                               path="/superadmin/deals"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["administrator"]}
                                   feature="deals"
                                 >
                                   <Deals />
@@ -3077,7 +2148,6 @@ export default function App() {
                               path="/superadmin/deals/won"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["administrator"]}
                                   feature="deals"
                                 >
                                   <Deals />
@@ -3088,7 +2158,6 @@ export default function App() {
                               path="/superadmin/deals/lost"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["administrator"]}
                                   feature="deals"
                                 >
                                   <Deals />
@@ -3099,7 +2168,6 @@ export default function App() {
                               path="/superadmin/deals/reopen"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["administrator"]}
                                   feature="deals"
                                 >
                                   <Deals />
@@ -3110,7 +2178,6 @@ export default function App() {
                               path="/superadmin/organizations"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["administrator"]}
                                 >
                                   <Organizations />
                                 </AuthorizedRoute>
@@ -3120,7 +2187,6 @@ export default function App() {
                               path="/superadmin/organizations/alsdmlaiwwo4gdfogoenereo"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["administrator"]}
                                 >
                                   <AddOrganization />
                                 </AuthorizedRoute>
@@ -3130,7 +2196,6 @@ export default function App() {
                               path="/superadmin/organizations/tokens"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["administrator"]}
                                 >
                                   <OrganizationTokens />
                                 </AuthorizedRoute>
@@ -3140,7 +2205,6 @@ export default function App() {
                               path="/superadmin/users"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["administrator"]}
                                 >
                                   <UsersList />
                                 </AuthorizedRoute>
@@ -3150,7 +2214,6 @@ export default function App() {
                               path="/superadmin/channel-partners"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["administrator"]}
                                 >
                                   <ManageChannelPartners />
                                 </AuthorizedRoute>
@@ -3160,7 +2223,6 @@ export default function App() {
                               path="/superadmin/independent-team"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["administrator"]}
                                 >
                                   <ManageIndependentTeam />
                                 </AuthorizedRoute>
@@ -3170,7 +2232,6 @@ export default function App() {
                               path="/organization/channel-partners"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                 >
                                   <ManageChannelPartners />
                                 </AuthorizedRoute>
@@ -3180,7 +2241,6 @@ export default function App() {
                               path="/organization/independent-team"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["organization"]}
                                 >
                                   <ManageIndependentTeam />
                                 </AuthorizedRoute>
@@ -3190,7 +2250,6 @@ export default function App() {
                               path="/superadmin/inventory/overdue-units"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["administrator"]}
                                   feature="units"
                                 >
                                   <OverdueUnits />
@@ -3201,7 +2260,6 @@ export default function App() {
                               path="/superadmin/inventory/overdue-price-units"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["administrator", "organization", "manager", "agent"]}
                                   feature="units"
                                 >
                                   <OverduePriceUnits />
@@ -3213,7 +2271,6 @@ export default function App() {
                               path="/superadmin/analytics"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["administrator"]}
                                   feature="analytics"
                                 >
                                   <OrganizationAnalyticsCRM />
@@ -3225,7 +2282,6 @@ export default function App() {
                               path="/superadmin/inventory/dashboard"
                               element={
                                 <AuthorizedRoute
-                                  allowedRoles={["administrator"]}
                                   feature="units"
                                 >
                                   <InventoryDashboard />
@@ -3235,27 +2291,25 @@ export default function App() {
 
                             <Route path="/active-sessions" element={
                               <AuthorizedRoute
-                                allowedRoles={['organization', 'administrator', 'super_admin']}
                               >
                                 <ActiveSessions />
                               </AuthorizedRoute>
                             } />
                             <Route path="/performance-reports" element={
                               <AuthorizedRoute
-                                allowedRoles={['organization', 'administrator', 'super_admin']}
                               >
                                 <ReportsPage />
                               </AuthorizedRoute>
                             } />
                             <Route path="/activity-logs" element={
                               <AuthorizedRoute
-                                allowedRoles={['organization', 'administrator', 'super_admin']}
                               >
                                 <ActivityLogs />
                               </AuthorizedRoute>
                             } />
 
 
+                            {/* Phase 3: legacy role-prefixed bookmarks → canonical tree */}
                             <Route
                               path="/agent/*"
                               element={<RoleBasedRedirect />}

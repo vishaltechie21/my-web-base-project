@@ -1,5 +1,6 @@
 /**
  * Remove deprecated allowedRoles props from App.tsx (Phase 3 cleanup).
+ * Preserves indentation of following props (no trailing whitespace swallow).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -10,7 +11,8 @@ const appPath = join(__dirname, '..', 'App.tsx');
 let content = readFileSync(appPath, 'utf8');
 
 const before = (content.match(/allowedRoles/g) || []).length;
-content = content.replace(/\s*allowedRoles=\{[\s\S]*?\}\s*/g, '\n');
+// Multiline allowedRoles arrays — do not eat whitespace before the next prop
+content = content.replace(/\n[ \t]*allowedRoles=\{[\s\S]*?\}/g, '');
 const after = (content.match(/allowedRoles/g) || []).length;
 
 writeFileSync(appPath, content);

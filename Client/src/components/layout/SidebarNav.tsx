@@ -254,10 +254,11 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     showLostDeals,
     showReopenRequests,
     showUnitReleaseRequests,
+    showManagerUnitReleaseRequests,
     canAccessDealsMenu,
     canAccessTeamManagement,
-    teamAdminAccess,
-    showScopedTeamLink,
+    showOrgTeamPage,
+    showMyTeamLink,
     canCreateLeads,
     canImportLeads,
     canAccessWhatsapp,
@@ -772,10 +773,10 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             />
             {!collapsed && teamOpen && (
               <div className="mt-1 space-y-1 pl-10">
-                {profile?.role === 'organization' && (
+                {showOrgTeamPage && (
                   <NavItem to={getRoleBasedRoute('/my-organization', profile?.role)} icon={<i className="fas fa-users text-xs" aria-hidden></i>} label="Team Members" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
                 )}
-                {profile?.role !== 'organization' && (teamAdminAccess || showScopedTeamLink) && (
+                {showMyTeamLink && (
                   <NavItem
                     to={getRoleBasedRoute('/my-team', profile?.role)}
                     icon={<i className="fas fa-users text-xs" aria-hidden></i>}
@@ -791,10 +792,10 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
             {collapsed && teamOpen && (
               <CollapsedDropdown className="w-48">
-                {profile?.role === 'organization' && (
+                {showOrgTeamPage && (
                   <NavItem to={getRoleBasedRoute('/my-organization', profile?.role)} icon={<i className="fas fa-users text-xs" aria-hidden></i>} label="Team Members" onClick={() => { setTeamOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
                 )}
-                {profile?.role !== 'organization' && (teamAdminAccess || showScopedTeamLink) && (
+                {showMyTeamLink && (
                   <NavItem
                     to={getRoleBasedRoute('/my-team', profile?.role)}
                     icon={<i className="fas fa-users text-xs" aria-hidden></i>}
@@ -870,7 +871,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                     {...guardProps}
                   />
                 )}
-                {profile?.role === 'manager' && (
+                {showManagerUnitReleaseRequests && (
                   <NavItem
                     to={getRoleBasedRoute('/deals/unit-release-requests', profile?.role)}
                     icon={<i className="fas fa-unlock text-xs" aria-hidden></i>}
@@ -930,7 +931,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                     {...guardProps}
                   />
                 )}
-                {profile?.role === 'manager' && (
+                {showManagerUnitReleaseRequests && (
                   <NavItem
                     to={getRoleBasedRoute('/deals/unit-release-requests', profile?.role)}
                     icon={<i className="fas fa-unlock text-xs" aria-hidden></i>}

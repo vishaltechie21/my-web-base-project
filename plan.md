@@ -30,7 +30,7 @@ todos:
     content: Add auth to open routes (payments, payroll, biometric, upload), JWT refresh tokens, Socket.IO JWT handshake, remove dev header bypass
     status: pending
   - id: phase4-cleanup
-    content: Drop legacy crm_role enum for internal roles only; retain channel_partner/independent_agent legacy paths; drop users.permissions[], users.features[], parent_id for internal users; remove compat shim and deprecate v1 APIs
+    content: "Phase 4 (simplified): code cleanup only — keep users.role, permissions[], features[], parent_id; remove dead role guards, finish can() migration in pages, org auth_mode new_only; optional RLS; NO permission_grants tables, NO column drops"
     status: pending
 isProject: false
 ---
@@ -887,8 +887,12 @@ Phase 3 (frontend migration):
 - **No forced route change**: old URLs redirect, never 404
 - **Sidebar**: if new dynamic sidebar hides an item the old sidebar showed, treat as **parity failure** — block cutover
 
-Phase 4:
-- Remove dual-run only after all orgs are `new_only` for 30+ days with zero parity incidents
+Phase 4 (simplified — **legacy columns stay authoritative**):
+- **No** `permission_grants` / `modules` / `permission_definitions` tables (deferred indefinitely)
+- **No** dropping `users.role`, `users.permissions[]`, `users.features[]`, or `users.parent_id`
+- Code cleanup: remove dead compat paths, finish page-level `can()` where still using role-only gates
+- Per org: `auth_mode` → `new_only` when parity clean (still reads same DB columns)
+- Optional: Supabase RLS, security hardening, ERP-Mobile stays on v1 permission shape
 
 #### Deployment safety checklist (every release)
 
@@ -906,13 +910,9 @@ Phase 4:
 | Parity mismatch detected | Set org `auth_mode = legacy_only` | None — instant |
 | New engine bug in production | Deploy previous API build + `legacy_only` flag | None |
 | Bad data migration | Re-run migration script (idempotent); old columns still authoritative | None if `legacy_only` |
-| Phase 4 gone wrong | Restore `users.permissions[]` from `permission_grants` export taken pre-Phase-4 | Rare; requires backup |
+| Phase 4 regression | Set org `auth_mode = legacy_only` + redeploy previous build | None — columns unchanged |
 
-**Never drop** `users.role`, `users.permissions[]`, `users.features[]`, `users.parent_id` until:
-- All orgs are `new_only`
-- 30-day soak period complete
-- Parity report archived
-- Explicit sign-off
+**Never drop** `users.role`, `users.permissions[]`, `users.features[]`, `users.parent_id` in the simplified model — they remain the source of truth.
 
 ### Guiding principles
 - **Zero big-bang** — old and new systems run in parallel via compat layer
@@ -968,21 +968,75 @@ Keep `legacy_role`, `permissions[]`, `features[]`, `parent_id` columns as author
 7. Update [`PermissionsPage.tsx`](Client/src/components/PermissionsPage.tsx) → designation + grant editor (dual-write during transition)
 8. **Do not remove** `PermissionProvider`, `FeatureProvider`, `permissions.ts`, `features.ts`, `crmAccess.ts` until all orgs are `new_only`
 
-### Phase 4 — Cleanup (Weeks 12-14)
+### Phase 4 — Stabilize & cleanup (simplified; Weeks 12-13)
 
-1. Drop `users.role` (crm_role) for **internal** accounts; **retain** `legacy_role` column for `channel_partner` and `independent_agent`
-2. Drop `users.permissions[]`, `users.features[]`, `users.parent_id` for internal users only
-3. **Do not** remove `channel_partner` / `independent_agent` from `crm_role` enum until Partner Access initiative
-4. Remove compat shim for internal users
-5. Deprecate `/api/v1` permission endpoints (internal)
-6. Enable RLS on Supabase as defense-in-depth (optional; policy mirrors `organization_id`)
+**Decision:** Keep existing `users` columns as the **only** permission/feature store. Skip migrations `083`/`084` (no `permission_grants` catalog). Phase 4 is **code + ops**, not schema teardown.
+
+#### 4.1 — Per-org cutover (test DB first, then second DB)
+
+1. Run `npm run validate:phase2` and `npm run validate:phase3` — both green
+2. Manual smoke: org, manager, agent, HRMS-only, `personal_hrms` users
+3. When satisfied on DB-1, repeat env + `migrate:auth-data` + smoke on DB-2
+4. Set org to enforced new engine (columns unchanged):
+
+```sql
+UPDATE organizations
+SET settings = jsonb_set(COALESCE(settings, '{}'::jsonb), '{auth_mode}', '"new_only"')
+WHERE id = '<ORG_UUID>';
+```
+
+Rollback anytime: `'legacy_only'` or `'dual'`.
+
+#### 4.2 — Backend cleanup (no column drops)
+
+| Task | Detail |
+|------|--------|
+| Finish `authorize()` on remaining routes | Leads, users, deals, HRMS controllers still with raw `role ===` |
+| Single permission path | `auth_mode >= dual`: `can()` only; remove duplicate legacy branch when org is `new_only` |
+| Keep `PermissionResolver` on `users.permissions[]` | Do **not** add DB grant tables |
+| Keep `EntitlementService` on `users.features[]` | Org row = module entitlements |
+| Parity script | `npm run migrate:auth-parity` before each org `new_only` |
+
+#### 4.3 — Frontend cleanup (no PermissionProvider removal)
+
+| Task | Detail |
+|------|--------|
+| Page-level role gates | Replace remaining `profile.role === 'manager'` **access** checks with `can()` / `Can` where they gate UI (not data scoping) |
+| Remove dead code | Unused `RoleGuard`, duplicate role-prefixed routes (done in Phase 3) |
+| Keep `permissions.ts` + `features.ts` | Catalog stays in code — intentional |
+| `PermissionsPage` | Continues editing `users.permissions[]` via API — no dual-write to grant tables |
+
+#### 4.4 — Optional hardening (recommended, not blocking)
+
+- Open route auth audit (payroll, biometric, uploads) — **application layer only**
+- Socket JWT handshake
+- Remove dev header bypass in production
+
+**Out of scope for this project (do not add):**
+- Supabase RLS policies
+- DB triggers / trigger functions
+- New Postgres functions for auth or hierarchy (use app code + existing columns)
+
+#### 4.5 — Explicitly out of Phase 4 (do not do)
+
+- Drop `users.role`, `users.permissions[]`, `users.features[]`, `users.parent_id`
+- Create `permission_grants`, `modules`, `permission_definitions` tables
+- Remove `role` from login/session JSON (ERP-Mobile + web still need it)
+- Force all orgs to `new_only` in one release — one org at a time
+
+#### 4.6 — Done criteria
+
+- [ ] All target orgs on `new_only` with zero parity mismatches for 14+ days
+- [ ] `validate:phase2` + `validate:phase3` pass on release branch
+- [ ] No user loses access vs pre-refactor checklist
+- [ ] Both DBs (test + production) migrated with same steps
 
 ### Rollback strategy
 
 - `organizations.settings.auth_mode = 'legacy_only'` reverts to legacy code paths **instantly** (no deploy required)
-- Keep `legacy_role` + `permissions[]` + `features[]` + `parent_id` columns until Phase 4 sign-off
-- DB migrations are additive-only until Phase 4
-- Pre-Phase-4 nightly export: `permission_grants` → flat CSV for disaster recovery
+- Keep `permissions[]` + `features[]` + `parent_id` + `role` as authoritative **permanently** in simplified model
+- DB migrations stay additive-only (080 foundation OK; no 083/084 grant catalog)
+- Pre-cutover export: `users` permission/feature columns → CSV backup
 - API rollback: previous Docker image + `legacy_only` flag on all orgs
 
 ### Backward compatibility API
@@ -1177,7 +1231,7 @@ sequenceDiagram
 | Phase 1 Foundation | 3 weeks | 2 backend |
 | Phase 2 Backend | 4 weeks | 2 backend + 1 QA |
 | Phase 3 Frontend | 4 weeks | 2 frontend + 1 backend |
-| Phase 4 Cleanup | 2 weeks | full team |
+| Phase 4 Stabilize | 1-2 weeks | backend + frontend |
 | **Total** | **~13 weeks** | 3-4 engineers |
 
 ---

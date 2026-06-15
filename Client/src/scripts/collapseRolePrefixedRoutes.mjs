@@ -47,6 +47,9 @@ function extractPath(block) {
 
 function shouldRemove(path, block) {
   if (!path) return false;
+  if (path === '/agent/*' || path === '/manager/*' || path === '/other/*') {
+    return false;
+  }
   if (EARLY_EXACT.has(path)) return true;
   if (REMOVE_PREFIXES.some((p) => path.startsWith(p))) return true;
   if (
@@ -56,6 +59,45 @@ function shouldRemove(path, block) {
     return true;
   }
   return false;
+}
+
+function readRouteBlock(lines, startIdx) {
+  const block = [lines[startIdx]];
+  let i = startIdx + 1;
+  let elementBraceDepth = 0;
+  let inElement = false;
+
+  while (i < lines.length) {
+    const line = lines[i];
+    block.push(line);
+
+    if (line.includes('element={')) {
+      inElement = true;
+      const opens = (line.match(/\{/g) || []).length;
+      const closes = (line.match(/\}/g) || []).length;
+      elementBraceDepth = opens - closes;
+      if (elementBraceDepth <= 0) {
+        inElement = false;
+        elementBraceDepth = 0;
+      }
+    } else if (inElement) {
+      const opens = (line.match(/\{/g) || []).length;
+      const closes = (line.match(/\}/g) || []).length;
+      elementBraceDepth += opens - closes;
+      if (elementBraceDepth <= 0) {
+        inElement = false;
+        elementBraceDepth = 0;
+      }
+    }
+
+    if (!inElement && line.trim() === '/>') {
+      i += 1;
+      break;
+    }
+    i += 1;
+  }
+
+  return { block, nextIdx: i };
 }
 
 const out = [];
@@ -68,18 +110,8 @@ while (i < lines.length) {
     continue;
   }
 
-  const blockStart = i;
-  i += 1;
-  while (i < lines.length) {
-    const current = lines[i];
-    if (current.trim() === '/>' || current.trim().endsWith('/>')) {
-      i += 1;
-      break;
-    }
-    i += 1;
-  }
-
-  const block = lines.slice(blockStart, i);
+  const { block, nextIdx } = readRouteBlock(lines, i);
+  i = nextIdx;
   const path = extractPath(block);
   if (!shouldRemove(path, block)) {
     out.push(...block);
