@@ -32,6 +32,11 @@ export class HierarchyService {
     return descendants;
   }
 
+  /**
+   * Fallback when reporting_closure table has no data.
+   * Fetches ALL direct reports regardless of role — any user with parent_id pointing
+   * to this manager is a team member, regardless of their system role.
+   */
   private static async getDescendantUserIdsFallback(managerUserId: string): Promise<string[]> {
     const { data, error } = await supabase
       .from('users')

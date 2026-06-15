@@ -431,7 +431,6 @@ export default function MyOrganization() {
         .from('users')
         .select('id, organization_id')
         .eq('id', newManagerId)
-        .eq('role', 'manager')
         .single()
 
       if (managerError || !newManagerData) {
@@ -444,7 +443,6 @@ export default function MyOrganization() {
         .select('id, parent_id')
         .in('id', selectedAgentIds)
         .eq('parent_id', sourceManagerId)
-        .eq('role', 'agent')
 
       if (agentsError) {
         throw new Error(`Failed to verify agents: ${agentsError.message}`)

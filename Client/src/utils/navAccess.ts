@@ -29,7 +29,8 @@ export function getSidebarAccess(
   profile: CrmUserProfile | null,
   hasPermission: PermissionCheck,
   hasFeature: FeatureCheck,
-  can: ModuleCheck
+  can: ModuleCheck,
+  hasTeamMembers: boolean = false
 ) {
   const role = profile?.role;
 
@@ -62,8 +63,9 @@ export function getSidebarAccess(
   const teamAdminAccess = hasTeamAdminPermission(hasPermission);
   const showTeamSection = role === 'organization' || teamAdminAccess;
   const showScopedTeamLink =
-    canAccessFeatureModule('team_management', hasFeature, hasPermission) &&
-    (role === 'manager' || role === 'agent' || role === 'other');
+    (canAccessFeatureModule('team_management', hasFeature, hasPermission) &&
+      (role === 'manager' || role === 'agent' || role === 'other')) ||
+    hasTeamMembers;
   const canAccessTeamManagement =
     hasTeamManagementFeature && (showTeamSection || showScopedTeamLink);
 

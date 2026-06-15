@@ -259,6 +259,28 @@ export class UserService {
   }
 
   /**
+   * Returns the full transitive team of the authenticated user —
+   * all descendants at any depth, regardless of system role.
+   * Uses the dedicated /api/users/my-team endpoint backed by reporting_closure.
+   */
+  static async listMyTeam(): Promise<CrmUserProfile[]> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/my-team`, {
+        method: 'GET',
+        headers: this.getAuthHeaders(),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to load team: ${response.statusText}`);
+      }
+      return result.data || [];
+    } catch (error) {
+      console.error('Error listing my team:', error);
+      throw error;
+    }
+  }
+
+  /**
    * Update employee profile
    */
   static async updateEmployeeProfile(id: string, data: Partial<CrmUserProfile>): Promise<CrmUserProfile> {

@@ -104,7 +104,6 @@ export default function CreateOnboarding() {
           .from('users')
           .select('id, name, email')
           .eq('organization_id', organizationId)
-          .eq('role', 'manager')
           .order('name')
 
         const deptsPromise = DepartmentService.listDepartments()

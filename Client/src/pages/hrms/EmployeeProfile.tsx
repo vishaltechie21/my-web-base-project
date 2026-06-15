@@ -175,7 +175,7 @@ export default function EmployeeProfile() {
       const employeeService = new EmployeeService(profile)
 
       // Sync parent_id with reporting_manager_id if it's being updated
-      if (formData.reporting_manager_id !== undefined && (employee.role === 'agent' || employee.role === 'other')) {
+      if (formData.reporting_manager_id !== undefined) {
         formData.parent_id = formData.reporting_manager_id || employee.organization_id || profile.organization_id || profile.id
       }
 
