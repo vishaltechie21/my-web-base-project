@@ -10,6 +10,16 @@ export type {
 
 export { AuthorizationService } from './AuthorizationService.js';
 export { canAssignLeads, canFilterLeadsByAgent, toLeadAccessContext } from './leadAuthorization.js';
+export {
+  resolveLeadVisibilityTier,
+  canViewOrganizationLeads,
+  type LeadVisibilityTier,
+} from './leadScopeAuthorization.js';
+export {
+  resolveLeaveRequestFilters,
+  canInitializeLeaveBalanceForUser,
+  type LeaveRequestFilters,
+} from './hrmsScopeAuthorization.js';
 export { assertModuleAction, isModuleActionAllowed } from './serviceAuthorization.js';
 export {
   requireAuthContext,

@@ -1,16 +1,21 @@
-import {Request,Response} from 'express';
+import type { LeaveRequestStatus } from '../types/hrms.js';
+import type { Request, Response } from 'express';
 import { LeaveService } from '../services/leaveService.js';
-
-type AuthenticatedRequest = Request & {
-  userId?: string | null;
-  userRole?: string | null;
-}
+import type { CustomRequest } from '../middleware/auth.js';
+import {
+  requireAuthContext,
+  handleControllerAuthError,
+} from '../authorization/controllerAuthorization.js';
+import {
+  canInitializeLeaveBalanceForUser,
+  resolveLeaveRequestFilters,
+} from '../authorization/hrmsScopeAuthorization.js';
 
 function getRequestContext(req: Request): { userId: string | null; userRole: string | null } {
-  const typed = req as AuthenticatedRequest;
+  const typed = req as CustomRequest;
   return {
     userId: typed.userId ?? null,
-    userRole: typed.userRole ?? null
+    userRole: typed.userRole ?? null,
   };
 }
 
@@ -21,12 +26,12 @@ export class LeaveController {
    */
   static async getLeaveTypes(req: Request, res: Response): Promise<void> {
     try {
-      const { userId, userRole } = getRequestContext(req);
-      if (!userId || !userRole) {
+      const { userId } = getRequestContext(req);
+      if (!userId) {
         res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
       }
-      const organizationId = req.query.organizationId as string || userId;
+      const organizationId = (req.query.organizationId as string) || userId;
       const includeInactive = req.query.includeInactive === 'true';
       const data = await LeaveService.getLeaveTypes(organizationId, includeInactive);
       res.json({ success: true, data });
@@ -36,22 +41,18 @@ export class LeaveController {
   }
 
   /**
-   * Create leave type
+   * Create leave type — route: authz.hrms.leavesApprove
    * POST /api/leaves/types
    */
   static async createLeaveType(req: Request, res: Response): Promise<void> {
     try {
-      const { userRole, userId } = getRequestContext(req);
-      if (userRole !== 'administrator' && userRole !== 'organization' && userRole !== 'hr') {
-        res.status(403).json({ success: false, error: 'Permission denied' });
-        return;
-      }
+      const { userId } = getRequestContext(req);
       const { organizationId: reqOrgId, ...leaveTypeData } = req.body;
       const organizationId = reqOrgId || userId;
       const data = await LeaveService.createLeaveType(organizationId, leaveTypeData);
       res.status(201).json({ success: true, data });
     } catch (error) {
-      console.error("DEBUG Leave error:", error);
+      console.error('DEBUG Leave error:', error);
       if (error && typeof error === 'object' && 'code' in error && error.code === '23505') {
         res.status(409).json({ success: false, error: 'A leave type with this name already exists in your organization' });
         return;
@@ -103,51 +104,36 @@ export class LeaveController {
   }
 
   /**
-   * Get requests
+   * Get requests — scoped by permission/role via resolveLeaveRequestFilters
    * GET /api/leaves/requests
    */
   static async getLeaveRequests(req: Request, res: Response): Promise<void> {
     try {
-      const { userId, userRole } = getRequestContext(req);
-      if (!userId) {
-        res.status(401).json({ success: false, error: 'Unauthorized' });
-        return;
-      }
-
-      const filters: any = {
-        status: req.query.status as any,
-        startDate: req.query.startDate as string,
-        endDate: req.query.endDate as string,
-        userIds: req.query.userIds as string[],
-        userId: req.query.userId as string
-      };
-
-      if (userRole === 'agent') {
-        filters.userId = userId;
-      } else if (userRole === 'manager') {
-        filters.managerId = userId;
-      } else if (userRole === 'hr') {
-        filters.hrManagerId = userId;
-      } else {
-        filters.organizationId = (req.query.organizationId as string) || userId;
-      }
-
+      const ctx = await requireAuthContext(req as CustomRequest);
+      const filters = await resolveLeaveRequestFilters(ctx, {
+        status: req.query.status as LeaveRequestStatus | undefined,
+        startDate: req.query.startDate as string | undefined,
+        endDate: req.query.endDate as string | undefined,
+        userIds: req.query.userIds as string[] | undefined,
+        userId: req.query.userId as string | undefined,
+        organizationId: req.query.organizationId as string | undefined,
+      });
       const data = await LeaveService.getLeaveRequests(filters);
       res.json({ success: true, data });
     } catch (error) {
-      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+      handleControllerAuthError(res, error);
     }
   }
 
   /**
-   * Approve/Reject
+   * Approve — route: authz.hrms.leavesApprove
    * POST /api/leaves/approve
    */
   static async approveLeave(req: Request, res: Response): Promise<void> {
     try {
-      const { userRole, userId } = getRequestContext(req);
-      if (!userId || (userRole !== 'organization' && userRole !== 'manager' && userRole !== 'hr' && userRole !== 'administrator')) {
-        res.status(403).json({ success: false, error: 'Permission denied' });
+      const { userId } = getRequestContext(req);
+      if (!userId) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
       }
       const { requestId } = req.body;
@@ -159,14 +145,14 @@ export class LeaveController {
   }
 
   /**
-   * Reject
+   * Reject — route: authz.hrms.leavesApprove
    * POST /api/leaves/reject
    */
   static async rejectLeave(req: Request, res: Response): Promise<void> {
     try {
-      const { userRole, userId } = getRequestContext(req);
-      if (!userId || (userRole !== 'organization' && userRole !== 'manager' && userRole !== 'hr' && userRole !== 'administrator')) {
-        res.status(403).json({ success: false, error: 'Permission denied' });
+      const { userId } = getRequestContext(req);
+      if (!userId) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
       }
       const { requestId, reason } = req.body;
@@ -188,8 +174,8 @@ export class LeaveController {
         res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
       }
-      const targetUserId = req.query.userId as string || userId;
-      const year = parseInt(req.query.year as string) || new Date().getFullYear();
+      const targetUserId = (req.query.userId as string) || userId;
+      const year = parseInt(req.query.year as string, 10) || new Date().getFullYear();
       const data = await LeaveService.getLeaveBalances(targetUserId, year);
       res.json({ success: true, data });
     } catch (error) {
@@ -209,8 +195,8 @@ export class LeaveController {
         return;
       }
       const organizationId = (req.query.organizationId as string) || userId;
-      const month = parseInt(req.query.month as string) || new Date().getMonth() + 1;
-      const year = parseInt(req.query.year as string) || new Date().getFullYear();
+      const month = parseInt(req.query.month as string, 10) || new Date().getMonth() + 1;
+      const year = parseInt(req.query.year as string, 10) || new Date().getFullYear();
       const data = await LeaveService.getLeaveCalendar(organizationId, month, year);
       res.json({ success: true, data });
     } catch (error) {
@@ -219,16 +205,11 @@ export class LeaveController {
   }
 
   /**
-   * Update leave type
+   * Update leave type — route: authz.hrms.leavesApprove
    * PUT /api/leaves/types/:id
    */
   static async updateLeaveType(req: Request, res: Response): Promise<void> {
     try {
-      const { userRole } = getRequestContext(req);
-      if (userRole !== 'administrator' && userRole !== 'organization' && userRole !== 'hr') {
-        res.status(403).json({ success: false, error: 'Permission denied' });
-        return;
-      }
       const { id } = req.params;
       if (!id) {
         res.status(400).json({ success: false, error: 'ID is required' });
@@ -246,16 +227,11 @@ export class LeaveController {
   }
 
   /**
-   * Deactivate leave type
+   * Deactivate leave type — route: authz.hrms.leavesApprove
    * DELETE /api/leaves/types/:id
    */
   static async deactivateLeaveType(req: Request, res: Response): Promise<void> {
     try {
-      const { userRole } = getRequestContext(req);
-      if (userRole !== 'administrator' && userRole !== 'organization' && userRole !== 'hr') {
-        res.status(403).json({ success: false, error: 'Permission denied' });
-        return;
-      }
       const { id } = req.params;
       if (!id) {
         res.status(400).json({ success: false, error: 'ID is required' });
@@ -268,21 +244,22 @@ export class LeaveController {
         res.json({ success: true, message: 'Leave type has associated requests and was deactivated instead' });
       }
     } catch (error) {
-      console.error("DEBUG deactivateLeaveType error:", error);
+      console.error('DEBUG deactivateLeaveType error:', error);
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }
   }
 
   /**
-   * Initialize balances
+   * Initialize balances — route: authz.hrms.leavesApprove (self-init allowed)
    * POST /api/leaves/balances/initialize
    */
   static async initializeBalances(req: Request, res: Response): Promise<void> {
     try {
-      const { userId: requesterId, userRole } = getRequestContext(req);
+      const ctx = await requireAuthContext(req as CustomRequest);
       const { userId, organizationId, year } = req.body;
-      
-      if (userRole === 'agent' && requesterId !== userId) {
+
+      const allowed = await canInitializeLeaveBalanceForUser(ctx, userId);
+      if (!allowed) {
         res.status(403).json({ success: false, error: 'Permission denied' });
         return;
       }
@@ -290,21 +267,16 @@ export class LeaveController {
       const data = await LeaveService.initializeLeaveBalances(userId, organizationId, year);
       res.json({ success: true, data });
     } catch (error) {
-      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+      handleControllerAuthError(res, error);
     }
   }
 
   /**
-   * Override balance
+   * Override balance — route: authz.hrms.leavesApprove
    * POST /api/leaves/balances/override
    */
   static async overrideBalance(req: Request, res: Response): Promise<void> {
     try {
-      const { userRole } = getRequestContext(req);
-      if (userRole !== 'administrator' && userRole !== 'organization' && userRole !== 'hr') {
-        res.status(403).json({ success: false, error: 'Permission denied' });
-        return;
-      }
       const { userId, leaveTypeId, year, ...data } = req.body;
       const result = await LeaveService.overrideLeaveBalance(userId, leaveTypeId, year, data);
       res.json({ success: true, data: result });
@@ -324,7 +296,7 @@ export class LeaveController {
         res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
       }
-      const organizationId = (req.query.organizationId as string) || userId!;
+      const organizationId = (req.query.organizationId as string) || userId;
       const startDate = req.query.startDate as string;
       const endDate = req.query.endDate as string;
       const data = await LeaveService.getHolidays(organizationId, startDate, endDate);
@@ -335,14 +307,14 @@ export class LeaveController {
   }
 
   /**
-   * Create holiday
+   * Create holiday — route: authz.hrms.leavesApprove
    * POST /api/leaves/holidays
    */
   static async createHoliday(req: Request, res: Response): Promise<void> {
     try {
-      const { userRole, userId } = getRequestContext(req);
-      if (!userId || (userRole !== 'administrator' && userRole !== 'organization' && userRole !== 'hr')) {
-        res.status(403).json({ success: false, error: 'Permission denied' });
+      const { userId } = getRequestContext(req);
+      if (!userId) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
       }
       const { organizationId: reqOrgId, ...holidayData } = req.body;
@@ -355,16 +327,11 @@ export class LeaveController {
   }
 
   /**
-   * Update holiday
+   * Update holiday — route: authz.hrms.leavesApprove
    * PUT /api/leaves/holidays/:id
    */
   static async updateHoliday(req: Request, res: Response): Promise<void> {
     try {
-      const { userRole } = getRequestContext(req);
-      if (userRole !== 'administrator' && userRole !== 'organization' && userRole !== 'hr') {
-        res.status(403).json({ success: false, error: 'Permission denied' });
-        return;
-      }
       const { id } = req.params;
       if (!id) {
         res.status(400).json({ success: false, error: 'ID is required' });
@@ -378,16 +345,11 @@ export class LeaveController {
   }
 
   /**
-   * Delete holiday
+   * Delete holiday — route: authz.hrms.leavesApprove
    * DELETE /api/leaves/holidays/:id
    */
   static async deleteHoliday(req: Request, res: Response): Promise<void> {
     try {
-      const { userRole } = getRequestContext(req);
-      if (userRole !== 'administrator' && userRole !== 'organization' && userRole !== 'hr') {
-        res.status(403).json({ success: false, error: 'Permission denied' });
-        return;
-      }
       const { id } = req.params;
       if (!id) {
         res.status(400).json({ success: false, error: 'ID is required' });

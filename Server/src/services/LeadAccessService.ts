@@ -1,5 +1,7 @@
 import { supabase } from '../config/database.js';
 import { HierarchyService } from '../authorization/HierarchyService.js';
+import type { AuthContext } from '../authorization/types.js';
+import { resolveLeadVisibilityTier } from '../authorization/leadScopeAuthorization.js';
 import type { LeadAccessContext } from './leadAccess.js';
 import { effectiveOrganizationId } from './leadAccess.js';
 
@@ -82,6 +84,35 @@ export class LeadAccessService {
     }
 
     return query.in('assigned_to', allowed);
+  }
+
+  /** Permission-aware list visibility (Phase 2). Falls back to legacy role rules when tier matches. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  static async applyLeadListVisibilityFromAuth(
+    query: any,
+    authCtx: AuthContext,
+    leadCtx: LeadAccessContext,
+    options?: {
+      managerAssigneeIds?: string[];
+      agentViewId?: string | null;
+    }
+  ): Promise<any> {
+    const tier = await resolveLeadVisibilityTier(authCtx);
+    if (tier === 'platform') {
+      return query;
+    }
+    if (tier === 'organization') {
+      const agentViewId = options?.agentViewId ?? null;
+      if (agentViewId) {
+        return query.eq('assigned_to', agentViewId);
+      }
+      const orgId = effectiveOrganizationId(leadCtx);
+      if (orgId) {
+        return query.eq('organization_id', orgId);
+      }
+      return query;
+    }
+    return this.applyLeadListVisibility(query, leadCtx, options);
   }
 
   static assertCanViewLead(
