@@ -78,14 +78,18 @@ function TeamHierarchyNode({
     return (
       <div className="org-manager-row">
         <div className="org-manager-header">
-          <button
-            type="button"
-            className={`org-expand-btn ${isExpanded ? 'open' : ''}`}
-            onClick={() => onToggleExpand(member.id)}
-            aria-label="expand"
-          >
-            <i className="fas fa-chevron-right" style={{ fontSize: '11px' }} aria-hidden="true"></i>
-          </button>
+          {children.length > 0 ? (
+            <button
+              type="button"
+              className={`org-expand-btn ${isExpanded ? 'open' : ''}`}
+              onClick={() => onToggleExpand(member.id)}
+              aria-label="expand"
+            >
+              <i className="fas fa-chevron-right" style={{ fontSize: '11px' }} aria-hidden="true"></i>
+            </button>
+          ) : (
+            <span style={{ width: '22px', flexShrink: 0 }} />
+          )}
           <div className={`org-avatar-circle ${getAvatarClass(member.name)}`}>{getInitials(member.name)}</div>
           <div className="org-member-info">
             <div className="org-member-name">{member.name}</div>
@@ -131,31 +135,24 @@ function TeamHierarchyNode({
           </div>
         </div>
 
-        {isExpanded && (
+        {children.length > 0 && isExpanded && (
           <div className="org-agents-section">
-            {children.length === 0 ? (
-              <div className="org-empty-agents">
-                <i className="fas fa-user-slash" style={{ fontSize: '13px' }} aria-hidden="true"></i>
-                No team members assigned yet
-              </div>
-            ) : (
-              children.map((child) => (
-                <TeamHierarchyNode
-                  key={child.id}
-                  member={child}
-                  allMembers={allMembers}
-                  depth={depth + 1}
-                  expandedNodes={expandedNodes}
-                  onToggleExpand={onToggleExpand}
-                  leadCounts={leadCounts}
-                  canTransfer={canTransfer}
-                  onEdit={onEdit}
-                  onTransfer={onTransfer}
-                  onAssignLead={onAssignLead}
-                  onViewLeads={onViewLeads}
-                />
-              ))
-            )}
+            {children.map((child) => (
+              <TeamHierarchyNode
+                key={child.id}
+                member={child}
+                allMembers={allMembers}
+                depth={depth + 1}
+                expandedNodes={expandedNodes}
+                onToggleExpand={onToggleExpand}
+                leadCounts={leadCounts}
+                canTransfer={canTransfer}
+                onEdit={onEdit}
+                onTransfer={onTransfer}
+                onAssignLead={onAssignLead}
+                onViewLeads={onViewLeads}
+              />
+            ))}
           </div>
         )}
       </div>
