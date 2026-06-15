@@ -305,13 +305,8 @@ export default function MyOrganization() {
 
       setOrganization(profile)
 
-      // Fetch all users under this organization (managers, agents, hrs, others)
-      const { data: userData, error: userError } = await supabase
-        .from('users')
-        .select('*')
-        .eq('organization_id', profile.id)
-
-      if (userError) throw userError
+      // Fetch org members via API (service role) — direct Supabase reads fail under RLS
+      const userData = await UserService.listUsers({ organization_id: profile.id })
       const mappedUsers = toCrmUserProfiles(userData)
 
       // Separate pending users (awaiting permission grant) from active members
