@@ -3,6 +3,7 @@ import { AuthorizationService } from './AuthorizationService.js';
 import { shouldEnforceNewAuthorization } from './authMode.js';
 import { isModuleActionAllowed } from './serviceAuthorization.js';
 import { isOrgOrAdminAccount } from './scopeAuthorization.js';
+import { HierarchyService } from './HierarchyService.js';
 
 /** How broadly a user may see leads in list/single-lead queries. */
 export type LeadVisibilityTier = 'platform' | 'organization' | 'team' | 'own';
@@ -11,22 +12,32 @@ export async function resolveLeadVisibilityTier(ctx: AuthContext): Promise<LeadV
   if (ctx.legacyRole === 'administrator') {
     return 'platform';
   }
-  if (ctx.legacyRole === 'organization' || ctx.legacyRole === 'other') {
+  if (ctx.legacyRole === 'organization') {
     return 'organization';
   }
+
+  const orgId = ctx.organizationId ?? '';
+  let descendantIds: string[] = [];
+  if (orgId) {
+    descendantIds = await HierarchyService.getDescendantUserIds(orgId, ctx.userId);
+  } else {
+    // legacy fallback
+    descendantIds = [];
+  }
+  const isSupervisor = descendantIds.length > 0;
 
   const mode = await AuthorizationService.getOrgAuthMode(ctx);
   if (shouldEnforceNewAuthorization(mode)) {
     if (isOrgOrAdminAccount(ctx)) {
       return 'organization';
     }
-    if (ctx.legacyRole === 'manager' && (await isModuleActionAllowed(ctx, 'leads', 'view'))) {
+    if (isSupervisor && (await isModuleActionAllowed(ctx, 'leads', 'view'))) {
       return 'team';
     }
     return 'own';
   }
 
-  if (ctx.legacyRole === 'manager') {
+  if (isSupervisor) {
     return 'team';
   }
   return 'own';

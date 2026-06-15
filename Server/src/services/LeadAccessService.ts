@@ -10,7 +10,6 @@ import { effectiveOrganizationId } from './leadAccess.js';
  * Uses reporting_closure when available, falls back to parent_id (legacy).
  */
 export class LeadAccessService {
-  /** Team member IDs a manager can see leads for (agents + self), excluding manager id duplication. */
   static async getManagerVisibleAssigneeIds(
     managerUserId: string,
     organizationId?: string | null
@@ -24,8 +23,7 @@ export class LeadAccessService {
       const { data, error } = await supabase
         .from('users')
         .select('id')
-        .eq('parent_id', managerUserId)
-        .eq('role', 'agent');
+        .eq('parent_id', managerUserId);
 
       if (!error && data) {
         descendantIds = data.map((row) => String(row.id));
@@ -53,7 +51,7 @@ export class LeadAccessService {
     if (userRole === 'administrator') {
       return query;
     }
-    if (userRole === 'organization' || userRole === 'other') {
+    if (userRole === 'organization') {
       if (agentViewId) {
         return query.eq('assigned_to', agentViewId);
       }
@@ -131,13 +129,7 @@ export class LeadAccessService {
       }
       return;
     }
-    if (userRole === 'other') {
-      const orgId = effectiveOrganizationId(ctx);
-      if (lead.organization_id !== orgId) {
-        throw new Error('Unauthorized to access this lead');
-      }
-      return;
-    }
+
 
     // Restriction for below-level users who have assign_lead but not access_leads/access_leads_readonly
     const hasFullAccess = ctx.permissions?.includes('access_leads') || ctx.permissions?.includes('access_leads_readonly');
