@@ -43,8 +43,8 @@ router.get('/hierarchy/:id', authz.hrms.employeesView, UserController.getEmploye
 router.get('/departments', authz.hrms.employeesView, UserController.getDepartments);
 router.get('/designations', authz.hrms.employeesView, UserController.getDesignations);
 router.get('/me', UserController.getCurrentUserProfile);
-router.get('/:id', authz.users.view, UserController.getUserById);
-router.get('/', authz.users.view, UserController.listUsers);
+router.get('/:id', authz.managerTeam.teamView, UserController.getUserById);
+router.get('/', authz.managerTeam.teamView, UserController.listUsers);
 router.post(
   '/',
   authorizeRole(['administrator', 'organization', 'hr']),
