@@ -666,9 +666,7 @@ export default function CreateUser() {
   }, [])
 
   const supervisorOptions = allUsers.filter(
-    (member) =>
-      member.id !== userId &&
-      (member.role !== 'hr' || member.id === selectedSupervisorId)
+    (member) => member.id !== userId
   )
   const hrManagerOptions = allUsers.filter(
     (member) =>

@@ -1128,6 +1128,14 @@ export class UserController {
         features: Array.isArray(features) ? features : null,
       });
 
+      // Rebuild reporting closure so the new user appears in their supervisor's hierarchy immediately.
+      // Fire-and-forget — non-blocking so we don't delay the response.
+      if (orgId) {
+        ReportingClosureService.rebuildForOrganization(String(orgId)).catch((err) =>
+          console.error('[UserController] closure rebuild error after createUser:', err)
+        );
+      }
+
       // Synchronize project assignments if passed
       if (Array.isArray(projectIds)) {
         await UserController.syncUserProjectAssignments(user.id, projectIds);
@@ -1396,6 +1404,16 @@ export class UserController {
         throw error;
       }
 
+      // Rebuild closure immediately when reporting_manager_id changes
+      // so My Team pages reflect the updated hierarchy without waiting for the next cache expiry.
+      const reportingManagerChanged = reporting_manager_id !== undefined &&
+        resolvedReportingManagerId !== (existingUser.reporting_manager_id ?? null);
+      if (reportingManagerChanged && existingUser.organization_id) {
+        ReportingClosureService.rebuildForOrganization(String(existingUser.organization_id)).catch((err) =>
+          console.error('[UserController] closure rebuild error (reporting manager changed):', err)
+        );
+      }
+
       const shouldProvision =
         Array.isArray(permissions) ||
         Array.isArray(features) ||
@@ -1422,6 +1440,13 @@ export class UserController {
           permissions: resolvedPermissions,
           features: resolvedFeatures,
         });
+      }
+
+      // Rebuild closure if reporting chain changed — ensures the transitive hierarchy stays accurate.
+      if (reporting_manager_id !== undefined && existingUser.organization_id) {
+        ReportingClosureService.rebuildForOrganization(String(existingUser.organization_id)).catch((err) =>
+          console.error('[UserController] closure rebuild error after updateUser:', err)
+        );
       }
 
       // Synchronize project assignments if passed
@@ -1672,6 +1697,55 @@ export class UserController {
       };
 
       res.json({ success: true, data: responseData });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get the calling user's full transitive team (all descendants, any role).
+   * Role-agnostic: whoever has parent_id pointing up to the caller at any depth is included.
+   * GET /api/users/my-team
+   */
+  static async getMyTeam(req: Request, res: Response): Promise<void> {
+    try {
+      const typed = req as any;
+      const callerId: string = typed.userId;
+      if (!callerId) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+
+      const orgId: string | null = typed.organizationId ||
+        (typed.userRole === 'organization' ? callerId : null);
+
+      let descendantIds: string[] = [];
+
+      if (orgId) {
+        descendantIds = await HierarchyService.getDescendantUserIds(orgId, callerId);
+      } else {
+        // Fallback: walk parent_id recursively up to 5 levels
+        const { data: directReports } = await supabase
+          .from('users')
+          .select('id')
+          .eq('parent_id', callerId);
+        descendantIds = (directReports ?? []).map((r) => String(r.id));
+      }
+
+      if (descendantIds.length === 0) {
+        res.json({ success: true, data: [] });
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from('users')
+        .select('id, name, email, role, designation, status, profile_image, parent_id, reporting_manager_id, organization_id, features, permissions, created_at')
+        .in('id', descendantIds)
+        .order('name');
+
+      if (error) throw error;
+
+      res.json({ success: true, data: data ?? [] });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }

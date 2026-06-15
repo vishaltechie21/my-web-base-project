@@ -8,6 +8,7 @@ import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { getSidebarAccess } from '../../utils/navAccess'
 import { getInventoryProjectsPath } from '../../utils/unitsAccess'
+import { UserService } from '../../services/userService'
 
 type DisabledAttemptHandler = (to?: string) => void
 
@@ -215,9 +216,28 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const { hasPermission } = usePermissions()
   const { can } = useAuthorizationAccess()
 
+  const [hasTeamMembers, setHasTeamMembers] = useState<boolean>(false)
+
+  useEffect(() => {
+    if (!profile?.id) return
+    let isMounted = true
+    UserService.listMyTeam()
+      .then((team) => {
+        if (isMounted) {
+          setHasTeamMembers(team && team.length > 0)
+        }
+      })
+      .catch((err) => {
+        console.error('Error loading team for sidebar:', err)
+      })
+    return () => {
+      isMounted = false
+    }
+  }, [profile?.id])
+
   const navAccess = useMemo(
-    () => getSidebarAccess(profile ?? null, hasPermission, hasFeature, can),
-    [profile, hasPermission, hasFeature, can]
+    () => getSidebarAccess(profile ?? null, hasPermission, hasFeature, can, hasTeamMembers),
+    [profile, hasPermission, hasFeature, can, hasTeamMembers]
   )
 
   const {

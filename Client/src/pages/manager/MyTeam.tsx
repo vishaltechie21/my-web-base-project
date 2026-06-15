@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { UserService } from '../../services/userService'
@@ -11,6 +11,152 @@ import { formatRoleLabel } from '../../utils/permissions'
 import TransferAgentsModal from '../../components/TransferAgentsModal'
 import { supabase } from '../../lib/supabase'
 import TaskWidget from '../../components/TaskWidget'
+
+interface TreeNode {
+    member: CrmUserProfile
+    children: TreeNode[]
+}
+
+interface TeamNodeProps {
+    node: TreeNode
+    depth: number
+    onEdit: (agent: CrmUserProfile, event: React.MouseEvent) => void
+    onTransfer: (agent: CrmUserProfile, event: React.MouseEvent) => void
+    onAssignLead: (agent: CrmUserProfile, event: React.MouseEvent) => void
+    onViewLeads: (agent: CrmUserProfile) => void
+    canTransfer: boolean
+    currentUserId?: string
+    leadCount: number
+    renderTreeNodes: (nodes: TreeNode[], depth: number) => React.ReactNode
+}
+
+function TeamNode({
+    node,
+    depth,
+    onEdit,
+    onTransfer,
+    onAssignLead,
+    onViewLeads,
+    canTransfer,
+    currentUserId,
+    leadCount,
+    renderTreeNodes
+}: TeamNodeProps) {
+    const [isExpanded, setIsExpanded] = useState(true)
+    const { member, children } = node
+    const hasReports = children.length > 0
+    const totalReports = useMemo(() => {
+        let count = children.length
+        const countAll = (n: TreeNode): number => {
+            let c = n.children.length
+            n.children.forEach(child => c += countAll(child))
+            return c
+        }
+        children.forEach(child => count += countAll(child))
+        return count
+    }, [children])
+
+    const getRoleBadgeColor = (role: string) => {
+        switch (role) {
+            case 'manager':
+                return 'bg-primary/10 text-primary'
+            case 'hr':
+                return 'bg-warning/10 text-warning'
+            case 'agent':
+                return 'bg-success/10 text-success'
+            default:
+                return 'bg-neutral-100 text-neutral-600'
+        }
+    }
+
+    return (
+        <div className="relative group/node">
+            {/* Horizontal line connector for child nodes */}
+            {depth > 0 && (
+                <div className="absolute top-8 -left-8 w-8 h-px bg-neutral-200" />
+            )}
+
+            <div className="bg-background-secondary p-5 rounded-lg shadow border border-neutral-200 hover:shadow-md transition duration-200">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="flex items-center flex-1 min-w-0" onClick={() => onViewLeads(member)}>
+                        <div className="cursor-pointer w-10 h-10 bg-success-light rounded-full flex items-center justify-center flex-shrink-0">
+                            {member.profile_image ? (
+                                <img src={member.profile_image} alt={member.name} className="w-10 h-10 rounded-full" />
+                            ) : (
+                                <i className="fas fa-user text-success text-base"></i>
+                            )}
+                        </div>
+                        <div className="ml-3 min-w-0 cursor-pointer">
+                            <div className="flex items-center gap-2">
+                                <span className="font-semibold text-neutral-900 truncate">{member.name}</span>
+                                <span className={`px-2 py-0.5 text-[10px] font-medium rounded-full ${getRoleBadgeColor(member.role)}`}>
+                                    {member.role}
+                                </span>
+                            </div>
+                            <p className="text-xs text-neutral-600 truncate">{member.email}</p>
+                        </div>
+                    </div>
+
+                    <div className="flex items-center gap-6 flex-wrap md:flex-nowrap">
+                        <div className="flex items-center gap-4 text-center">
+                            <div>
+                                <div className="text-sm font-bold text-neutral-900">{leadCount}</div>
+                                <div className="text-[10px] uppercase tracking-wider text-neutral-600">Leads</div>
+                            </div>
+                            {hasReports && (
+                                <div className="border-l border-neutral-200 pl-4">
+                                    <div className="text-sm font-bold text-neutral-900">{totalReports}</div>
+                                    <div className="text-[10px] uppercase tracking-wider text-neutral-600">Team</div>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={(e) => onEdit(member, e)}
+                                className="p-2 bg-neutral-50 hover:bg-neutral-100 border border-neutral-200 text-neutral-600 rounded-md text-xs font-medium transition cursor-pointer"
+                                title="Edit"
+                            >
+                                <i className="fas fa-pen-to-square"></i>
+                            </button>
+                            {canTransfer && (
+                                <button
+                                    type="button"
+                                    onClick={(e) => onTransfer(member, e)}
+                                    className="p-2 bg-neutral-50 hover:bg-neutral-100 border border-neutral-200 text-neutral-600 rounded-md text-xs font-medium transition cursor-pointer"
+                                    title="Transfer"
+                                >
+                                    <i className="fas fa-exchange-alt"></i>
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={(e) => onAssignLead(member, e)}
+                                className="p-2 bg-neutral-50 hover:bg-neutral-100 border border-neutral-200 text-neutral-600 rounded-md text-xs font-medium transition cursor-pointer"
+                                title="Assign Lead"
+                            >
+                                <i className="fas fa-list-check"></i>
+                            </button>
+                            {hasReports && (
+                                <button
+                                    type="button"
+                                    onClick={() => setIsExpanded(!isExpanded)}
+                                    className="p-2 bg-neutral-50 hover:bg-neutral-100 border border-neutral-200 text-neutral-600 rounded-md text-xs font-medium transition flex items-center justify-center min-w-[32px] cursor-pointer"
+                                    title={isExpanded ? 'Collapse' : 'Expand'}
+                                >
+                                    <i className={`fas fa-chevron-down transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}></i>
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {hasReports && isExpanded && renderTreeNodes(children, depth + 1)}
+        </div>
+    )
+}
 
 export default function MyTeam() {
     const { data: profile } = useProfile()
@@ -38,16 +184,38 @@ export default function MyTeam() {
             setLoading(true)
             setError(null)
 
-            const agentData = await UserService.listUsers({
-                role: 'agent',
-                reporting_manager_id: profile.id,
-            })
+            // Fetch the full transitive team — all descendants at any depth, any role.
+            // The backend uses reporting_closure so a→b→c means a gets b and c.
+            const teamData = (await UserService.listMyTeam()) as unknown as CrmUserProfile[]
+            const teamList = teamData ?? []
+            setAgents(teamList)
 
-            setAgents((agentData as unknown as CrmUserProfile[]) ?? [])
-            setAgentLeadCounts({})
+            // Fetch lead counts dynamically from supabase for all team members
+            const memberIds = teamList.map(m => m.id)
+            if (memberIds.length > 0) {
+                const { data: leadsData, error: leadsError } = await supabase
+                    .from('leads')
+                    .select('assigned_to')
+                    .in('assigned_to', memberIds)
+
+                if (!leadsError && leadsData) {
+                    const counts: Record<string, number> = {}
+                    memberIds.forEach(id => counts[id] = 0)
+                    leadsData.forEach(lead => {
+                        if (lead.assigned_to) {
+                            counts[lead.assigned_to] = (counts[lead.assigned_to] || 0) + 1
+                        }
+                    })
+                    setAgentLeadCounts(counts)
+                } else {
+                    setAgentLeadCounts({})
+                }
+            } else {
+                setAgentLeadCounts({})
+            }
         } catch (e) {
             console.error('Error loading agents:', e)
-            setError(e instanceof Error ? e.message : 'Failed to load agents')
+            setError(e instanceof Error ? e.message : 'Failed to load team')
         } finally {
             setLoading(false)
         }
@@ -63,7 +231,6 @@ export default function MyTeam() {
                 .from('users')
                 .select('*')
                 .eq('organization_id', profile.organization_id)
-                .eq('role', 'manager')
                 .eq('status', 'active')
 
             if (managersError) {
@@ -129,7 +296,6 @@ export default function MyTeam() {
                 .from('users')
                 .select('id, organization_id')
                 .eq('id', newManagerId)
-                .eq('role', 'manager')
                 .single()
 
             if (managerError || !newManagerData) {
@@ -141,7 +307,6 @@ export default function MyTeam() {
                 .select('id, parent_id')
                 .in('id', selectedAgentIds)
                 .eq('parent_id', sourceManagerId)
-                .eq('role', 'agent')
 
             if (agentsError) {
                 throw new Error(`Failed to verify agents: ${agentsError.message}`)
@@ -305,6 +470,44 @@ export default function MyTeam() {
             ? profile
             : managers.find((manager) => manager.id === selectedAgentForTransfer?.parent_id) ?? null
 
+    const treeRoots = useMemo(() => {
+        const memberMap = new Map<string, TreeNode>()
+        agents.forEach(m => memberMap.set(m.id, { member: m, children: [] }))
+        const roots: TreeNode[] = []
+        agents.forEach(m => {
+            const node = memberMap.get(m.id)!
+            const parentId = m.parent_id || m.reporting_manager_id
+            if (parentId && parentId !== profile?.id && memberMap.has(parentId)) {
+                memberMap.get(parentId)!.children.push(node)
+            } else {
+                roots.push(node)
+            }
+        })
+        return roots
+    }, [agents, profile?.id])
+
+    const renderTreeNodes = (nodes: TreeNode[], depth: number = 0): React.ReactNode => {
+        return (
+            <div className={`space-y-6 ${depth > 0 ? 'border-l border-neutral-200 ml-8 pl-8 mt-6' : ''}`}>
+                {nodes.map((node) => (
+                    <TeamNode
+                        key={node.member.id}
+                        node={node}
+                        depth={depth}
+                        onEdit={handleEditAgent}
+                        onTransfer={handleOpenTransfer}
+                        onAssignLead={handleAssignLead}
+                        onViewLeads={handleViewLeads}
+                        canTransfer={canTransferAgents}
+                        currentUserId={profile?.id}
+                        leadCount={agentLeadCounts[node.member.id] || 0}
+                        renderTreeNodes={renderTreeNodes}
+                    />
+                ))}
+            </div>
+        )
+    }
+
     if (loading) {
         return (
             <div className="mx-auto w-full max-w-7xl">
@@ -400,93 +603,8 @@ export default function MyTeam() {
                     )}
                 </div>
             ) : (
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                    {agents.map((agent) => (
-                        <div
-                            key={agent.id}
-                            onClick={() => handleViewLeads(agent)}
-                            className="bg-white rounded-lg shadow-lg border overflow-hidden cursor-pointer hover:shadow-xl transition"
-                        >
-                            <div className="p-6">
-                                <div className="flex items-center justify-between mb-4">
-                                    <div className="flex items-center">
-                                        <div className="w-12 h-12 bg-success-light rounded-full flex items-center justify-center">
-                                            {agent.profile_image ? (
-                                                <img src={agent.profile_image} alt={agent.name} className="w-12 h-12 rounded-full" />
-                                            ) : (
-                                                <i className="fas fa-user text-success text-lg"></i>
-                                            )}
-                                        </div>
-                                        <div className="ml-4">
-                                            <h3 className="text-lg font-semibold text-neutral-900">{agent.name}</h3>
-                                            <p className="text-sm text-neutral-600">{agent.email}</p>
-                                        </div>
-                                    </div>
-                                    <span
-                                        className={`px-3 py-1 text-xs font-medium rounded-full ${
-                                            agent.status === 'active'
-                                                ? 'bg-success-light text-success'
-                                                : 'bg-error-light text-error'
-                                        }`}
-                                    >
-                                        {agent.status}
-                                    </span>
-                                </div>
-
-                                <div className="bg-neutral-100 rounded-lg p-4">
-                                    <div className="text-center">
-                                        <div className="text-2xl font-bold text-neutral-900">
-                                            {agentLeadCounts[agent.id] || 0}
-                                        </div>
-                                        <div className="text-sm text-neutral-600">Leads</div>
-                                    </div>
-                                </div>
-
-                                <div className="flex flex-col">
-                                    <div
-                                        onClick={(e) => {
-                                            e.stopPropagation()
-                                            handleViewLeads(agent)
-                                        }}
-                                        className="inline-flex items-center justify-center py-3 text-sm text-primary group-hover:text-primary-dark transition-colors duration-200"
-                                    >
-                                        <i className="fas fa-eye mr-2"></i>
-                                        <span className="font-medium">Click to view leads</span>
-                                        <i className="fas fa-arrow-right ml-2"></i>
-                                    </div>
-
-                                    <div className="flex flex-wrap gap-2">
-                                        <button
-                                            type="button"
-                                            onClick={(e) => handleEditAgent(agent, e)}
-                                            className="flex-1 min-w-[7rem] bg-primary-100 text-primary px-3 py-2 rounded-md text-sm font-medium hover:bg-primary-200 transition-colors duration-200 flex items-center justify-center"
-                                        >
-                                            <i className="fas fa-pen-to-square mr-2"></i>
-                                            Edit
-                                        </button>
-                                        {canTransferAgents && (
-                                            <button
-                                                type="button"
-                                                onClick={(e) => handleOpenTransfer(agent, e)}
-                                                className="flex-1 min-w-[7rem] bg-info-light text-info px-3 py-2 rounded-md text-sm font-medium hover:bg-info-light/80 transition-colors duration-200 flex items-center justify-center"
-                                            >
-                                                <i className="fas fa-exchange-alt mr-2"></i>
-                                                Transfer
-                                            </button>
-                                        )}
-                                        <button
-                                            type="button"
-                                            onClick={(e) => handleAssignLead(agent, e)}
-                                            className="flex-1 min-w-[7rem] bg-warning-light text-warning px-3 py-2 rounded-md text-sm font-medium hover:bg-warning-light/80 transition-colors duration-200 flex items-center justify-center"
-                                        >
-                                            <i className="fas fa-list-check mr-2"></i>
-                                            Assign Lead
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    ))}
+                <div className="space-y-6">
+                    {renderTreeNodes(treeRoots)}
                 </div>
             )}
 
