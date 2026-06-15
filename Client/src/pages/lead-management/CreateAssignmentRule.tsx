@@ -210,9 +210,9 @@ export default function CreateAssignmentRule() {
       const typedManagers = managers.map(m => ({
         ...m,
         role: 'manager' as const,
-        agents: m.agents?.filter(a => a.role === 'agent' || a.role === 'independent_agent' || a.role === 'channel_partner').map(a => ({ 
+        agents: m.agents?.map(a => ({ 
           ...a, 
-          role: a.role as 'agent' | 'independent_agent' | 'channel_partner',
+          role: a.role as Agent['role'],
           parent_id: a.parent_id ?? undefined
         })) || []
       }));
@@ -233,9 +233,9 @@ export default function CreateAssignmentRule() {
         selectedManagers
       );
       // Filter to ensure only agents
-      const agentOnlyList = individualAgents.filter(a => a.role === 'agent' || a.role === 'independent_agent' || a.role === 'channel_partner').map(a => ({ 
+      const agentOnlyList = individualAgents.map(a => ({ 
         ...a, 
-        role: a.role as 'agent' | 'independent_agent' | 'channel_partner',
+        role: a.role as Agent['role'],
         parent_id: a.parent_id ?? undefined
       }));
       setAvailableIndividualAgents(agentOnlyList);
@@ -419,15 +419,14 @@ export default function CreateAssignmentRule() {
         })
       );
       const flatAgentsFromManagers = agentsFromManagersList.flat()
-        .filter(a => a.role === 'agent' || a.role === 'independent_agent' || a.role === 'channel_partner')
-        .map(a => ({ ...a, role: a.role as 'agent' | 'independent_agent' | 'channel_partner', parent_id: a.parent_id ?? undefined }));
+        .map(a => ({ ...a, role: a.role as Agent['role'], parent_id: a.parent_id ?? undefined }));
       setAgentsFromManagers(flatAgentsFromManagers);
 
       // Get individual selected agents details
       const allAgents = await RuleManagementService.getAvailableAgents(profile.organization_id);
       const selectedIndividualAgentsList = allAgents
-        .filter(agent => selectedIndividualAgents.includes(agent.id) && (agent.role === 'agent' || agent.role === 'independent_agent' || agent.role === 'channel_partner'))
-        .map(a => ({ ...a, role: a.role as 'agent' | 'independent_agent' | 'channel_partner', parent_id: a.parent_id ?? undefined }));
+        .filter(agent => selectedIndividualAgents.includes(agent.id))
+        .map(a => ({ ...a, role: a.role as Agent['role'], parent_id: a.parent_id ?? undefined }));
 
       // Combine all selected agents (from managers + individual)
       const allSelected = [...flatAgentsFromManagers, ...selectedIndividualAgentsList];
@@ -777,7 +776,9 @@ export default function CreateAssignmentRule() {
     );
   }
 
-  const standardAgents = availableIndividualAgents.filter(agent => agent.role === 'agent');
+  const standardAgents = availableIndividualAgents.filter(
+    agent => agent.role !== 'independent_agent' && agent.role !== 'channel_partner'
+  );
   const independentAgents = availableIndividualAgents.filter(agent => agent.role === 'independent_agent');
   const channelPartnerAgents = availableIndividualAgents.filter(agent => agent.role === 'channel_partner');
 

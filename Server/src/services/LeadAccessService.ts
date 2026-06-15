@@ -64,6 +64,12 @@ export class LeadAccessService {
       return query;
     }
 
+    // Restriction for below-level users who have assign_lead but not access_leads/access_leads_readonly
+    const hasFullAccess = ctx.permissions?.includes('access_leads') || ctx.permissions?.includes('access_leads_readonly');
+    if (!hasFullAccess && ctx.permissions?.includes('assign_lead')) {
+      return query.eq('assigned_to', userId);
+    }
+
     const allowed = managerIds.length > 0 ? managerIds : [userId];
 
     if (agentViewId) {
@@ -128,6 +134,15 @@ export class LeadAccessService {
     if (userRole === 'other') {
       const orgId = effectiveOrganizationId(ctx);
       if (lead.organization_id !== orgId) {
+        throw new Error('Unauthorized to access this lead');
+      }
+      return;
+    }
+
+    // Restriction for below-level users who have assign_lead but not access_leads/access_leads_readonly
+    const hasFullAccess = ctx.permissions?.includes('access_leads') || ctx.permissions?.includes('access_leads_readonly');
+    if (!hasFullAccess && ctx.permissions?.includes('assign_lead')) {
+      if (lead.assigned_to !== userId) {
         throw new Error('Unauthorized to access this lead');
       }
       return;

@@ -6,6 +6,7 @@ export type LeadAccessContext = {
   userRole: string
   /** From JWT; may be undefined for organization-role users (org id === userId). */
   organizationId?: string | null | undefined
+  permissions?: string[] | null | undefined
 }
 
 export function effectiveOrganizationId(ctx: LeadAccessContext): string | null {

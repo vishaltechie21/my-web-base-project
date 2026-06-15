@@ -4,7 +4,8 @@
  */
 export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
   // Leads
-  'leads.view': ['access_leads', 'access_leads_readonly'],
+  'leads.view': ['access_leads', 'access_leads_readonly', 'assign_lead'],
+  'leads.assign_lead': 'assign_lead',
   'leads.create': 'access_leads',
   'leads.update': 'access_leads',
   'leads.delete': 'access_leads',

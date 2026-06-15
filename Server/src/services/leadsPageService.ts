@@ -88,16 +88,17 @@ export class LeadsPageService {
       .from('users')
       .select('id, name, email, role, organization_id, phone')
       .eq('status', 'active')
+      .contains('permissions', ['assign_lead'])
       .order('name')
 
     if (userRole === 'organization') {
-      q = q.in('role', ['agent', 'independent_agent', 'channel_partner']).eq('organization_id', userId)
+      q = q.eq('organization_id', userId)
     } else if (userRole === 'manager') {
-      q = q.eq('parent_id', userId).eq('role', 'agent')
+      const visibleIds = await LeadAccessService.getManagerVisibleAssigneeIds(userId, ctx.organizationId)
+      q = q.in('id', visibleIds)
     } else if (userRole === 'channel_partner') {
-      q = q.eq('parent_id', userId).eq('role', 'agent')
+      q = q.eq('parent_id', userId)
     } else if (userRole === 'administrator') {
-      q = q.in('role', ['agent', 'independent_agent', 'channel_partner'])
       if (forOrganizationId) {
         q = q.eq('organization_id', forOrganizationId)
       }

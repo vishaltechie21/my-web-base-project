@@ -20,6 +20,7 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   transfer_agents: 'Transfer agents to a different manager',
   delete_managers: 'Delete managers from the organization',
   delete_agents: 'Delete agents from the organization',
+  assign_lead: 'Allow lead to be assigned to this user and allow them to view their assigned leads',
   add_managers: 'Add managers to the organization',
   add_agents: 'Add agents to the organization',
   create_employees: 'Create new employee profiles',
@@ -111,6 +112,7 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'access_leads',
+  'assign_lead',
   'access_leads_readonly',
   'access_lead_profile',
   'access_open_tasks',
@@ -180,6 +182,7 @@ export const PERMISSION_TO_FEATURE_MAP: Partial<Record<OrganizationPermission, C
   transfer_agents: 'team_management',
   delete_managers: 'team_management',
   delete_agents: 'team_management',
+  assign_lead: 'leads',
   add_managers: 'team_management',
   add_agents: 'team_management',
   create_employees: 'hrms_employees',

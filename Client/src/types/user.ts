@@ -47,6 +47,7 @@ export function normalizeRole(role: string | null | undefined): CrmRole {
 export type OrganizationPermission =
   | 'delete_managers'
   | 'delete_agents'
+  | 'assign_lead'
   | 'add_managers'
   | 'add_agents'
   | 'create_employees'
