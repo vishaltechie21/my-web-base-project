@@ -391,6 +391,52 @@ export default function App() {
                             />
 
                             <Route
+                              path="/my-team"
+                              element={
+                                <AuthorizedRoute
+                                  feature="team_management"
+                                  permissionBypass={["module_access_team"]}
+                                >
+                                  <TeamPageRouter />
+                                </AuthorizedRoute>
+                              }
+                            />
+
+                            <Route
+                              path="/inventory/overdue-units"
+                              element={
+                                <AuthorizedRoute
+                                  allowedRoles={[
+                                    "administrator",
+                                    "organization",
+                                    "manager",
+                                    "agent",
+                                  ]}
+                                  feature="units"
+                                >
+                                  <OverdueUnits />
+                                </AuthorizedRoute>
+                              }
+                            />
+
+                            <Route
+                              path="/inventory/overdue-price-units"
+                              element={
+                                <AuthorizedRoute
+                                  allowedRoles={[
+                                    "administrator",
+                                    "organization",
+                                    "manager",
+                                    "agent",
+                                  ]}
+                                  feature="units"
+                                >
+                                  <OverduePriceUnits />
+                                </AuthorizedRoute>
+                              }
+                            />
+
+                            <Route
                               path="/tools/notification"
                               element={
                                 <AuthorizedRoute
@@ -3208,86 +3254,7 @@ export default function App() {
                               path="/other/*"
                               element={<RoleBasedRedirect />}
                             />
-                            <Route
-                              path="/dashboard"
-                              element={<RoleBasedRedirect />}
-                            />
-                            <Route
-                              path="/leads"
-                              element={<RoleBasedRedirect />}
-                            />
-                            <Route
-                              path="/leads/create-leads"
-                              element={<RoleBasedRedirect />}
-                            />
-                            <Route
-                              path="/calls"
-                              element={<RoleBasedRedirect />}
-                            />
-                            <Route
-                              path="/activities"
-                              element={<RoleBasedRedirect />}
-                            />
-                            <Route
-                              path="/activities/closed"
-                              element={<RoleBasedRedirect />}
-                            />
-                            <Route
-                              path="/my-organization"
-                              element={<RoleBasedRedirect />}
-                            />
-                            <Route
-                              path="/manager/my-team"
-                              element={<RoleBasedRedirect />}
-                            />
-                            <Route
-                              path="/projects"
-                              element={<RoleBasedRedirect />}
-                            />
-                            <Route
-                              path="/inventory/overdue-units"
-                              element={<RoleBasedRedirect />}
-                            />
-                            <Route
-                              path="/manager/unit-release-requests"
-                              element={<RoleBasedRedirect />}
-                            />
-                            <Route
-                              path="/integrations/ad-platforms"
-                              element={<RoleBasedRedirect />}
-                            />
-                            <Route
-                              path="/integrations/calling"
-                              element={<RoleBasedRedirect />}
-                            />
-                            <Route
-                              path="/integrations/website"
-                              element={<RoleBasedRedirect />}
-                            />
-                            <Route
-                              path="/integrations/webhook"
-                              element={<RoleBasedRedirect />}
-                            />
-                            <Route
-                              path="/lead-management"
-                              element={<RoleBasedRedirect />}
-                            />
-                            <Route
-                              path="/organizations"
-                              element={<RoleBasedRedirect />}
-                            />
-                            <Route
-                              path="/organizations/new"
-                              element={<RoleBasedRedirect />}
-                            />
-                            <Route
-                              path="/organizations/create"
-                              element={<RoleBasedRedirect />}
-                            />
-                            <Route
-                              path="/organizations/tokens"
-                              element={<RoleBasedRedirect />}
-                            />
+
                           </Route>
                           <Route path="*" element={<RoleBasedRedirect />} />
                         </Routes>

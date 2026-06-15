@@ -1,5 +1,6 @@
 import { supabase } from '../config/database.js'
 import { getManagerAgentIds } from './leadAccess.js'
+import { HierarchyService } from '../authorization/HierarchyService.js'
 
 export type DealsViewType = 'all' | 'won' | 'lost' | 'reopen'
 
@@ -41,25 +42,31 @@ export class DealsBoardService {
 
     if (profile.role === 'organization') {
       timelineQuery = timelineQuery.eq('organization_id', profile.id)
-    } else if (profile.role === 'manager') {
+    } else if (profile.role === 'administrator' && profile.organization_id) {
+      timelineQuery = timelineQuery.eq('organization_id', profile.organization_id)
+    } else if (profile.role !== 'administrator') {
       timelineQuery = timelineQuery.eq(
         'organization_id',
         profile.organization_id || profile.id
       )
-    } else if (profile.role === 'agent') {
-      timelineQuery = timelineQuery.contains('metadata', { requested_by_id: profile.id })
-    } else if (profile.role === 'administrator' && profile.organization_id) {
-      timelineQuery = timelineQuery.eq('organization_id', profile.organization_id)
     }
 
     const { data: timelineData, error: timelineError } = await timelineQuery
 
     if (timelineError) throw timelineError
 
-    let managerAgentIds: string[] = []
-    if (profile.role === 'manager') {
-      managerAgentIds = await getManagerAgentIds(profile.id)
+    const orgId = profile.organization_id || (profile.role === 'organization' ? profile.id : null);
+    let descendantIds: string[] = [];
+    if (orgId && profile.role !== 'organization' && profile.role !== 'administrator') {
+      descendantIds = await HierarchyService.getDescendantUserIds(orgId, profile.id);
+    } else if (profile.role !== 'organization' && profile.role !== 'administrator') {
+      const { data: legacyDescendants } = await supabase
+        .from('users')
+        .select('id')
+        .eq('parent_id', profile.id);
+      descendantIds = (legacyDescendants || []).map((u) => u.id);
     }
+    const allowedIds = [profile.id, ...descendantIds];
 
     const mappedRows = (timelineData ?? [])
       .map((event: Record<string, unknown>) => {
@@ -108,12 +115,11 @@ export class DealsBoardService {
       .filter((row): row is Record<string, unknown> => row !== null)
       .filter((row) => ['Closed Lost', 'Closed Won'].includes((row.deal_stage as string) || ''))
       .filter((row) => {
-        if (profile.role === 'manager') {
-          if (managerAgentIds.length === 0) return false
-          const rr = row.reopenRequest as { requestedById?: string | null }
-          return Boolean(rr?.requestedById && managerAgentIds.includes(rr.requestedById))
+        if (profile.role === 'organization' || profile.role === 'administrator') {
+          return true;
         }
-        return true
+        const rr = row.reopenRequest as { requestedById?: string | null }
+        return Boolean(rr?.requestedById && allowedIds.includes(rr.requestedById))
       })
 
     return mappedRows
@@ -147,18 +153,30 @@ export class DealsBoardService {
       query = query.in('deal_stage', ['Closed Won', 'Closed Lost'])
     }
 
-    if (profile.role === 'organization') {
-      query = query.eq('organization_id', profile.id)
-    } else if (profile.role === 'manager') {
-      // Match Client/src/pages/deals/Deals.tsx: list only deals assigned to manager's agents (not manager's own assignee slot).
-      const agentIds = await getManagerAgentIds(profile.id)
-      if (agentIds.length > 0) {
-        query = query.in('assigned_to', agentIds)
-      } else {
-        query = query.eq('id', 'no-deals-for-manager')
+    if (profile.role === 'administrator') {
+      if (profile.organization_id) {
+        query = query.eq('organization_id', profile.organization_id)
       }
-    } else if (profile.role === 'agent') {
-      query = query.eq('assigned_to', profile.id)
+    } else if (profile.role === 'organization') {
+      query = query.eq('organization_id', profile.id)
+    } else {
+      const orgId = profile.organization_id || null;
+      let descendantIds: string[] = [];
+      if (orgId) {
+        descendantIds = await HierarchyService.getDescendantUserIds(orgId, profile.id);
+      } else {
+        const { data: legacyDescendants } = await supabase
+          .from('users')
+          .select('id')
+          .eq('parent_id', profile.id);
+        descendantIds = (legacyDescendants || []).map((u) => u.id);
+      }
+
+      if (descendantIds.length > 0) {
+        query = query.in('assigned_to', [profile.id, ...descendantIds])
+      } else {
+        query = query.eq('assigned_to', profile.id)
+      }
     }
 
     const { data, error } = await query
@@ -179,43 +197,36 @@ export class DealsBoardService {
     negotiationCount: number
     otherDealsCount: number
   }> {
+    const orgId = profile.organization_id || (profile.role === 'organization' ? profile.id : null);
+    let descendantIds: string[] = [];
+    if (orgId && profile.role !== 'organization' && profile.role !== 'administrator') {
+      descendantIds = await HierarchyService.getDescendantUserIds(orgId, profile.id);
+    } else if (profile.role !== 'organization' && profile.role !== 'administrator') {
+      const { data: legacyDescendants } = await supabase
+        .from('users')
+        .select('id')
+        .eq('parent_id', profile.id);
+      descendantIds = (legacyDescendants || []).map((u) => u.id);
+    }
+
     const buildBaseQuery = () => {
       let q = supabase.from('leads').select('id', { count: 'exact', head: true }).eq('is_deal', true)
 
-      if (profile.role === 'organization') {
+      if (profile.role === 'administrator') {
+        if (profile.organization_id) {
+          q = q.eq('organization_id', profile.organization_id)
+        }
+      } else if (profile.role === 'organization') {
         q = q.eq('organization_id', profile.id)
-      } else if (profile.role === 'agent') {
-        q = q.eq('assigned_to', profile.id)
+      } else {
+        const allowedAssignees = [profile.id, ...descendantIds];
+        if (allowedAssignees.length > 1) {
+          q = q.in('assigned_to', allowedAssignees);
+        } else {
+          q = q.eq('assigned_to', profile.id);
+        }
       }
       return q
-    }
-
-    if (profile.role === 'manager') {
-      const agentIds = await getManagerAgentIds(profile.id)
-      const allowedAssignees = [profile.id, ...agentIds]
-
-      const mk = () =>
-        supabase
-          .from('leads')
-          .select('id', { count: 'exact', head: true })
-          .eq('is_deal', true)
-          .in('assigned_to', allowedAssignees)
-
-      const { count: totalCountManager } = await mk()
-      const { count: qualifiedManager } = await mk().or('deal_stage.eq.Qualified,deal_stage.is.null')
-      const { count: siteVisitManager } = await mk().eq('deal_stage', 'Site Visit')
-      const { count: quotationManager } = await mk().eq('deal_stage', 'Quotation')
-      const { count: negotiationManager } = await mk().eq('deal_stage', 'Negotiation')
-      const { count: otherDealsManager } = await mk().in('deal_stage', ['Closed Won', 'Closed Lost'])
-
-      return {
-        totalDealsCount: totalCountManager || 0,
-        qualifiedCount: qualifiedManager || 0,
-        siteVisitCount: siteVisitManager || 0,
-        quotationCount: quotationManager || 0,
-        negotiationCount: negotiationManager || 0,
-        otherDealsCount: otherDealsManager || 0
-      }
     }
 
     const { count: totalCount } = await buildBaseQuery()

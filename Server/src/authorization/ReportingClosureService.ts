@@ -14,6 +14,17 @@ export class ReportingClosureService {
       return;
     }
 
+    // Clear existing reporting closure rows for this organization
+    const { error: deleteError } = await supabase
+      .from('reporting_closure')
+      .delete()
+      .eq('organization_id', organizationId);
+
+    if (deleteError) {
+      console.error('[ReportingClosureService] delete failed:', deleteError.message);
+      return;
+    }
+
     const members = users
       .filter((user) => !isPartnerLegacyRole(String(user.role ?? '')))
       .map((user) => {

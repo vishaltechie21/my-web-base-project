@@ -1,5 +1,6 @@
 import { supabase } from '../config/database.js';
 import { parseISO } from 'date-fns';
+import { HierarchyService } from '../authorization/HierarchyService.js';
 
 /** Loaded from DB — organization users use id as org scope (matches client). */
 export interface InventoryDashboardActor {
@@ -150,60 +151,35 @@ export class InventoryDashboardBackendService {
         if (!this.user) throw new Error('User not authenticated')
 
         const isAdministrator = this.user.role === 'administrator'
-        const isAgent = this.user.role === 'agent'
-        const isManager = this.user.role === 'manager'
         const organization_id = this.getOrganizationId()
 
         if (!isAdministrator && !organization_id) throw new Error('Organization ID not found')
 
-        // If user is an agent, we need to find their assigned projects first
         let assignedProjectIds: string[] | null = null
-        if (isAgent) {
+        if (!isAdministrator && this.user.role !== 'organization') {
+            let descendants: string[] = [];
+            if (organization_id) {
+                descendants = await HierarchyService.getDescendantUserIds(organization_id, this.user.id);
+            } else {
+                const { data: legacyDescendants } = await supabase
+                    .from('users')
+                    .select('id')
+                    .eq('parent_id', this.user.id);
+                descendants = (legacyDescendants || []).map((u) => u.id);
+            }
+            const allowedUserIds = [this.user.id, ...descendants];
+
             const { data: assignments, error: assignmentsError } = await supabase
                 .from('project_agents')
                 .select('project_id')
-                .eq('agent_id', this.user.id)
+                .in('agent_id', allowedUserIds)
                 .eq('is_active', true)
 
             if (assignmentsError) {
-                console.error('Error fetching agent project assignments:', assignmentsError)
+                console.error('Error fetching project assignments:', assignmentsError)
                 throw assignmentsError
             }
-            assignedProjectIds = (assignments || []).map(a => a.project_id)
-            if (assignedProjectIds.length === 0) return []
-        }
-
-        // If user is a manager, find projects assigned to their agents
-        if (isManager) {
-            // Get agents under this manager
-            const { data: teamAgents, error: teamError } = await supabase
-                .from('users')
-                .select('id')
-                .eq('parent_id', this.user.id)
-                .eq('role', 'agent')
-
-            if (teamError) {
-                console.error('Error fetching manager team agents:', teamError)
-                throw teamError
-            }
-
-            const agentIds = (teamAgents || []).map(a => a.id)
-            if (agentIds.length === 0) return []
-
-            // Get projects assigned to these agents
-            const { data: agentAssignments, error: assignmentsError } = await supabase
-                .from('project_agents')
-                .select('project_id')
-                .in('agent_id', agentIds)
-                .eq('is_active', true)
-
-            if (assignmentsError) {
-                console.error('Error fetching manager agent project assignments:', assignmentsError)
-                throw assignmentsError
-            }
-
-            // Deduplicate project IDs
-            assignedProjectIds = [...new Set((agentAssignments || []).map(a => a.project_id))]
+            assignedProjectIds = [...new Set((assignments || []).map(a => a.project_id))]
             if (assignedProjectIds.length === 0) return []
         }
 
@@ -217,7 +193,7 @@ export class InventoryDashboardBackendService {
             query = query.eq('organization_id', organization_id)
         }
 
-        if ((isAgent || isManager) && assignedProjectIds) {
+        if (assignedProjectIds) {
             query = query.in('id', assignedProjectIds)
         }
 
@@ -231,7 +207,6 @@ export class InventoryDashboardBackendService {
         if (!this.user) throw new Error('User not authenticated')
 
         const isAdministrator = this.user.role === 'administrator'
-        const isAgent = this.user.role === 'agent'
         const organization_id = this.getOrganizationId()
 
         if (!isAdministrator && !organization_id) throw new Error('Organization ID not found')
@@ -248,14 +223,26 @@ export class InventoryDashboardBackendService {
             projectsQuery = projectsQuery.eq('organization_id', organization_id)
         }
 
-        if (isAgent) {
+        if (!isAdministrator && this.user.role !== 'organization') {
+            let descendants: string[] = [];
+            if (organization_id) {
+                descendants = await HierarchyService.getDescendantUserIds(organization_id, this.user.id);
+            } else {
+                const { data: legacyDescendants } = await supabase
+                    .from('users')
+                    .select('id')
+                    .eq('parent_id', this.user.id);
+                descendants = (legacyDescendants || []).map((u) => u.id);
+            }
+            const allowedUserIds = [this.user.id, ...descendants];
+
             const { data: assignments } = await supabase
                 .from('project_agents')
                 .select('project_id')
-                .eq('agent_id', this.user.id)
+                .in('agent_id', allowedUserIds)
                 .eq('is_active', true)
 
-            const assignedIds = (assignments || []).map(a => a.project_id)
+            const assignedIds = [...new Set((assignments || []).map(a => a.project_id))]
             if (assignedIds.length === 0) return this.getEmptyDashboardData()
             projectsQuery = projectsQuery.in('id', assignedIds)
         }

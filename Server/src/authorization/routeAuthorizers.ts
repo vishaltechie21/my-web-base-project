@@ -141,7 +141,10 @@ export const authz = {
   managerTeam: {
     leadsView: authorize('leads', 'view'),
     leadsAssign: authorize('leads', 'update'),
-    teamView: authorize('users', 'view'),
+    teamView: authorizeAny([
+      { module: 'users', action: 'view' },
+      { module: 'users', action: 'team.module' },
+    ]),
   },
   dealInventory: {
     read: authorizeAny([

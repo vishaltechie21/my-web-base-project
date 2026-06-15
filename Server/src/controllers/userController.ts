@@ -5,6 +5,7 @@ import { hashPassword, generateTempPassword } from '../utils/passwordHash.js';
 import crypto from 'crypto';
 import { UserProvisioningService } from '../authorization/UserProvisioningService.js';
 import { ReportingClosureService } from '../authorization/ReportingClosureService.js';
+import { HierarchyService } from '../authorization/HierarchyService.js';
 
 interface CreateOrganizationRequest {
   name: string;
@@ -1201,16 +1202,30 @@ export class UserController {
         }
       } else if (callerRole === 'organization') {
         query = query.eq('organization_id', callerId);
-      } else if (callerRole === 'manager') {
-        query = query.or(`id.eq.${callerId},reporting_manager_id.eq.${callerId},parent_id.eq.${callerId}`);
       } else if (callerRole === 'hr') {
         const orgId = typed.organizationId;
         if (orgId) {
           query = query.eq('organization_id', orgId);
         }
       } else {
-        // Agents only see themselves
-        query = query.eq('id', callerId);
+        const orgId = typed.organizationId || (callerRole === 'organization' ? callerId : null);
+        let descendants: string[] = [];
+        if (orgId) {
+          descendants = await HierarchyService.getDescendantUserIds(orgId, callerId);
+        } else {
+          const { data: legacyDescendants } = await supabase
+            .from('users')
+            .select('id')
+            .eq('parent_id', callerId);
+          descendants = (legacyDescendants || []).map((u) => u.id);
+        }
+
+        if (descendants.length > 0) {
+          const allowedIds = [callerId, ...descendants];
+          query = query.in('id', allowedIds);
+        } else {
+          query = query.eq('id', callerId);
+        }
       }
 
       if (search && typeof search === 'string') {
@@ -1350,7 +1365,7 @@ export class UserController {
       if (designation !== undefined) {
         updateData.designation = designation;
       }
-      if (resolvedRole === 'agent') {
+      if (reporting_manager_id !== undefined) {
         updateData.parent_id = resolvedReportingManagerId ?? existingUser.organization_id;
       }
 
@@ -1426,6 +1441,103 @@ export class UserController {
 
       res.json({ success: true, data });
     } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Bulk transfer users to a new reporting manager
+   * POST /api/users/transfer
+   */
+  static async transferUsers(req: Request, res: Response): Promise<void> {
+    try {
+      const { userIds, newManagerId } = req.body;
+      if (!Array.isArray(userIds) || userIds.length === 0) {
+        res.status(400).json({ success: false, error: 'userIds array is required' });
+        return;
+      }
+
+      // If newManagerId is empty string, convert to null
+      const targetManagerId = newManagerId === '' ? null : newManagerId;
+
+      // Get organization id from the first user
+      const { data: firstUser, error: firstUserError } = await supabase
+        .from('users')
+        .select('organization_id')
+        .eq('id', userIds[0])
+        .single();
+
+      if (firstUserError || !firstUser) {
+        res.status(404).json({ success: false, error: 'User(s) not found' });
+        return;
+      }
+
+      const orgId = firstUser.organization_id;
+      if (!orgId) {
+        res.status(400).json({ success: false, error: 'Users must belong to an organization' });
+        return;
+      }
+
+      // If targetManagerId is provided, verify scope and cycles
+      if (targetManagerId) {
+        const { data: targetManager, error: targetError } = await supabase
+          .from('users')
+          .select('id, organization_id, system_role, role')
+          .eq('id', targetManagerId)
+          .single();
+
+        if (targetError || !targetManager) {
+          res.status(404).json({ success: false, error: 'Target manager not found' });
+          return;
+        }
+
+        if (targetManager.system_role === 'administrator' || targetManager.role === 'administrator') {
+          res.status(400).json({ success: false, error: 'Target manager cannot be an administrator' });
+          return;
+        }
+
+        if (targetManager.organization_id !== orgId) {
+          res.status(400).json({ success: false, error: 'Target manager must belong to the same organization' });
+          return;
+        }
+
+        // Cycle check: target manager cannot be in userIds or their descendants
+        const { data: descendants, error: closureError } = await supabase
+          .from('reporting_closure')
+          .select('descendant_id')
+          .in('ancestor_id', userIds)
+          .eq('organization_id', orgId);
+
+        if (!closureError && descendants) {
+          const descendantIds = descendants.map((d) => d.descendant_id);
+          if (userIds.includes(targetManagerId) || descendantIds.includes(targetManagerId)) {
+            res.status(400).json({ success: false, error: 'Cycle detected: target manager cannot report to their own descendants' });
+            return;
+          }
+        }
+      }
+
+      // Update in Supabase
+      const { error: updateError } = await supabase
+        .from('users')
+        .update({
+          reporting_manager_id: targetManagerId,
+          manager_id: targetManagerId,
+          parent_id: targetManagerId ?? orgId,
+          updated_at: new Date().toISOString()
+        })
+        .in('id', userIds);
+
+      if (updateError) {
+        throw updateError;
+      }
+
+      // Rebuild closure tree once
+      await ReportingClosureService.rebuildForOrganization(orgId);
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('[UserController] Error in transferUsers:', error);
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }
   }
@@ -1540,7 +1652,26 @@ export class UserController {
         return;
       }
 
-      res.json({ success: true, data });
+      const orgId = data.organization_id || (data.role === 'organization' ? data.id : null);
+      let descendants: string[] = [];
+      if (orgId) {
+        descendants = await HierarchyService.getDescendantUserIds(orgId, userId);
+      } else {
+        const { data: legacyDescendants } = await supabase
+          .from('users')
+          .select('id')
+          .eq('parent_id', userId);
+        descendants = (legacyDescendants || []).map((u) => u.id);
+      }
+
+      const is_supervisor = descendants.length > 0;
+      const responseData = {
+        ...data,
+        is_supervisor,
+        descendant_ids: descendants
+      };
+
+      res.json({ success: true, data: responseData });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }

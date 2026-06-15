@@ -33,6 +33,12 @@ router.put('/permissions/:role', authorizeRole(['organization', 'administrator']
 
 router.get('/profile/:id', authz.hrms.employeesView, UserController.getEmployeeProfile);
 router.put('/profile/:id', authz.users.update, UserController.updateEmployeeProfile);
+router.post(
+  '/transfer',
+  authorizeRole(['administrator', 'organization', 'manager']),
+  authz.users.transfer,
+  UserController.transferUsers
+);
 router.get('/hierarchy/:id', authz.hrms.employeesView, UserController.getEmployeeHierarchy);
 router.get('/departments', authz.hrms.employeesView, UserController.getDepartments);
 router.get('/designations', authz.hrms.employeesView, UserController.getDesignations);

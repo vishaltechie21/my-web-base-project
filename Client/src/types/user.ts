@@ -200,6 +200,9 @@ export interface CrmUserProfile {
   working_day_plan_id?: string | null
   password?: string | null
   temp_password?: string | null
+  is_supervisor?: boolean | null
+  descendant_ids?: string[] | null
+  system_role?: 'administrator' | 'organization' | 'user' | null
 }
 
 export const AI_AGENT_TYPE = 'ai'

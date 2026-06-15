@@ -48,27 +48,34 @@ export class LeadAccessService {
     const agentViewId = options?.agentViewId ?? null;
     const managerIds = options?.managerAssigneeIds ?? [];
 
-    if (agentViewId && (userRole === 'organization' || userRole === 'manager')) {
-      return query.eq('assigned_to', agentViewId);
-    }
     if (userRole === 'administrator') {
       return query;
     }
     if (userRole === 'organization' || userRole === 'other') {
+      if (agentViewId) {
+        return query.eq('assigned_to', agentViewId);
+      }
       const orgId = effectiveOrganizationId(ctx);
       if (orgId) {
         return query.eq('organization_id', orgId);
       }
       return query;
     }
-    if (userRole === 'manager') {
-      const allowed = managerIds.length > 0 ? managerIds : [userId];
-      return query.in('assigned_to', allowed);
+
+    const allowed = managerIds.length > 0 ? managerIds : [userId];
+
+    if (agentViewId) {
+      if (allowed.includes(agentViewId)) {
+        return query.eq('assigned_to', agentViewId);
+      }
+      return query.eq('id', '00000000-0000-0000-0000-000000000000');
     }
-    if (userRole === 'agent' || userRole === 'independent_agent' || userRole === 'channel_partner') {
+
+    if (allowed.length === 1) {
       return query.eq('assigned_to', userId);
     }
-    return query;
+
+    return query.in('assigned_to', allowed);
   }
 
   static assertCanViewLead(
@@ -87,22 +94,6 @@ export class LeadAccessService {
       }
       return;
     }
-    if (userRole === 'manager') {
-      const allowed = managerAssigneeIds && managerAssigneeIds.length > 0
-        ? managerAssigneeIds
-        : [userId];
-      const assignedTo = lead.assigned_to as string | null;
-      if (!assignedTo || !allowed.includes(assignedTo)) {
-        throw new Error('Unauthorized to access this lead');
-      }
-      return;
-    }
-    if (userRole === 'agent' || userRole === 'independent_agent' || userRole === 'channel_partner') {
-      if (lead.assigned_to !== userId) {
-        throw new Error('Unauthorized to access this lead');
-      }
-      return;
-    }
     if (userRole === 'other') {
       const orgId = effectiveOrganizationId(ctx);
       if (lead.organization_id !== orgId) {
@@ -110,7 +101,14 @@ export class LeadAccessService {
       }
       return;
     }
-    throw new Error('Unauthorized to access this lead');
+
+    const allowed = managerAssigneeIds && managerAssigneeIds.length > 0
+      ? managerAssigneeIds
+      : [userId];
+    const assignedTo = lead.assigned_to as string | null;
+    if (!assignedTo || !allowed.includes(assignedTo)) {
+      throw new Error('Unauthorized to access this lead');
+    }
   }
 
   static async verifyAgentVisibleToOrgOrManager(
@@ -129,11 +127,7 @@ export class LeadAccessService {
       return !error && Boolean(data);
     }
 
-    if (userRole === 'manager') {
-      const visible = await this.getManagerVisibleAssigneeIds(userId, ctx.organizationId);
-      return visible.includes(agentId);
-    }
-
-    return false;
+    const visible = await this.getManagerVisibleAssigneeIds(userId, ctx.organizationId);
+    return visible.includes(agentId);
   }
 }

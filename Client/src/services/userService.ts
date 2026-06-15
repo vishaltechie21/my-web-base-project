@@ -283,6 +283,30 @@ export class UserService {
   }
 
   /**
+   * Transfer users to a new manager/parent via backend API
+   */
+  static async transferUsers(userIds: string[], newManagerId: string | null): Promise<{ success: boolean; error?: string }> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/transfer`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({ userIds, newManagerId }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to transfer users: ${response.statusText}`);
+      }
+
+      return result;
+    } catch (error) {
+      console.error('Error transferring users:', error);
+      throw error;
+    }
+  }
+
+  /**
    * Get user by ID
    */
   static async getUserById(id: string): Promise<CrmUserProfile> {
