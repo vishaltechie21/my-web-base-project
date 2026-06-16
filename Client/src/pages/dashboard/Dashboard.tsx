@@ -457,6 +457,8 @@ export default function Dashboard() {
 
   const isOrgOrAdminUser = ['administrator', 'organization'].includes(dashboardUser?.role || '');
 
+  const isOrganizationUser = dashboardUser?.role === 'organization';
+
   const showSystemAnalytics = hasFeature('organizations_management');
 
   const showPipelineOverview = canUserViewLeads(dashboardUser, hasPermission, hasFeature);
@@ -623,9 +625,15 @@ export default function Dashboard() {
 
 
       {showSystemAnalytics && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
+        <div className={`grid grid-cols-1 gap-6 mb-8 ${isOrganizationUser && showMissedCalls ? 'lg:grid-cols-2' : 'lg:grid-cols-3'}`}>
 
-          <div className="lg:col-span-2 h-full min-w-0">
+          <div className={`h-full min-w-0${
+            isOrganizationUser && !showMissedCalls
+              ? ' lg:col-span-3'
+              : !isOrganizationUser
+                ? ' lg:col-span-2'
+                : ''
+          }`}>
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col min-w-0">
               <div className="mb-6">
                 <div className="flex items-center justify-between">
@@ -649,6 +657,11 @@ export default function Dashboard() {
           </div>
 
 
+          {isOrganizationUser && showMissedCalls ? (
+            <div className="h-full min-w-0">
+              <MissedCallNotifications showAll />
+            </div>
+          ) : !isOrganizationUser ? (
           <div className="h-full">
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
               <div className="mb-6">
@@ -664,6 +677,7 @@ export default function Dashboard() {
               </div>
             </div>
           </div>
+          ) : null}
         </div>
       )}
 
