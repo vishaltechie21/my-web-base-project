@@ -188,6 +188,10 @@ export const PERMISSION_TO_FEATURE: Record<string, string> = {
   available_for_calls: 'leads',
   edit_lead_status: 'leads',
   edit_deal_stages: 'deals',
+  view_own_held_units: 'units',
+  view_own_strong_held_units: 'units',
+  view_own_booked_units: 'units',
+  change_unit_status_via_deal_stages: 'units',
 };
 
 const MANAGER_FALLBACK_MODULE_PERMISSIONS = [

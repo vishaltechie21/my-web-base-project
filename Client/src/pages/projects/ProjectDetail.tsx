@@ -18,6 +18,7 @@ import { useQuotationHolds } from '../../hooks/useQuotationHolds'
 import { getPlotTooltipContent } from '../../utils/plotTooltips'
 import { getBackNavigationUrl } from '../../utils/navigation'
 import { calculateGridDimensions } from '../../utils/gridCalculations'
+import { isPlotHoldOwnedByUser, isPlotSoldOwnedByUser } from '../../utils/unitsAccess'
 import {
   exportFilteredResults,
   downloadSampleTemplate,
@@ -50,8 +51,15 @@ export default function ProjectDetail() {
     return profile?.permissions?.includes(permission) ?? false
   }, [profile])
 
-  const hasTableView = hasPermission('access_units_table_view')
-  const hasGridView = hasPermission('access_units_grid_view')
+  const hasTableView = hasPermission('access_units_table_view') ||
+    hasPermission('access_units_grid_view') ||
+    hasPermission('view_own_held_units') ||
+    hasPermission('view_own_strong_held_units') ||
+    hasPermission('view_own_booked_units')
+  const hasGridView = hasPermission('access_units_grid_view') ||
+    hasPermission('view_own_held_units') ||
+    hasPermission('view_own_strong_held_units') ||
+    hasPermission('view_own_booked_units')
   const [project, setProject] = useState<ProjectWithPlots | null>(null)
   const [availableProjects, setAvailableProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
@@ -312,12 +320,35 @@ export default function ProjectDetail() {
             }
           }
         }
-        return filtered
+        return filtered.filter(plot => {
+          if (plot.status === 'hold' && hasPermission('view_own_held_units')) {
+            return isPlotHoldOwnedByUser(plot, profile)
+          }
+          if (plot.status === 'strong_hold' && hasPermission('view_own_strong_held_units')) {
+            return isPlotHoldOwnedByUser(plot, profile)
+          }
+          if (plot.status === 'sold' && hasPermission('view_own_booked_units')) {
+            return isPlotSoldOwnedByUser(plot, profile)
+          }
+          return true
+        })
       }
       return []
     }
-    return project.plots.filter(plot => isStatusAllowed(plot.status))
-  }, [project, hasBlocks, effectiveBlockId, inventoryViewMode, isStatusAllowed])
+    const basePlots = project.plots.filter(plot => isStatusAllowed(plot.status))
+    return basePlots.filter(plot => {
+      if (plot.status === 'hold' && hasPermission('view_own_held_units')) {
+        return isPlotHoldOwnedByUser(plot, profile)
+      }
+      if (plot.status === 'strong_hold' && hasPermission('view_own_strong_held_units')) {
+        return isPlotHoldOwnedByUser(plot, profile)
+      }
+      if (plot.status === 'sold' && hasPermission('view_own_booked_units')) {
+        return isPlotSoldOwnedByUser(plot, profile)
+      }
+      return true
+    })
+  }, [project, hasBlocks, effectiveBlockId, inventoryViewMode, isStatusAllowed, hasPermission, profile])
 
   const statusLabelKeyMap = useMemo(() => {
     const map = new Map<string, InventoryStatusKey>()

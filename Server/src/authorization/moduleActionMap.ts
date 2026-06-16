@@ -96,7 +96,10 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
     'view_tooltip_strong_hold',
     'view_tooltip_sold',
     'view_tooltip_registry',
-    'view_tooltip_resell'
+    'view_tooltip_resell',
+    'view_own_held_units',
+    'view_own_strong_held_units',
+    'view_own_booked_units'
   ],
   'units.edit': [
     'edit_unit_available',
@@ -121,6 +124,10 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
   'units.overdue_price.view': 'can_see_overdue_price',
   'units.add_projects': 'can_add_projects',
   'units.edit_projects': 'can_edit_projects',
+  'units.view_own_held': 'view_own_held_units',
+  'units.view_own_strong_held': 'view_own_strong_held_units',
+  'units.view_own_booked': 'view_own_booked_units',
+  'units.change_status_via_deals': 'change_unit_status_via_deal_stages',
 
   // Integrations
   'integrations.google_ads.view': 'access_google_ads',

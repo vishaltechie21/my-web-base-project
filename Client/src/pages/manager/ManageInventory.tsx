@@ -6,7 +6,7 @@ import type { Project, Plot } from '../../types/project'
 import Loader from '../../components/Loader'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { useAuthorizationAccess } from '../../components/layout/authorization-context'
-import { canUserViewUnitsGrid, canUserViewUnitsTable } from '../../utils/unitsAccess'
+import { canUserViewUnitsGrid, canUserViewUnitsTable, isPlotHoldOwnedByUser, isPlotSoldOwnedByUser } from '../../utils/unitsAccess'
 
 export default function ManageInventory() {
     const navigate = useNavigate()
@@ -138,7 +138,18 @@ export default function ManageInventory() {
         return styles[status] || 'bg-gray-50 text-gray-700 border-gray-100'
     }
 
-    const filteredPlots = plots.filter(p => p.status === statusFilter)
+    const filteredPlots = plots.filter(p => {
+        if (p.status === 'hold' && hasPermission('view_own_held_units')) {
+            if (!isPlotHoldOwnedByUser(p, profile)) return false
+        }
+        if (p.status === 'strong_hold' && hasPermission('view_own_strong_held_units')) {
+            if (!isPlotHoldOwnedByUser(p, profile)) return false
+        }
+        if (p.status === 'sold' && hasPermission('view_own_booked_units')) {
+            if (!isPlotSoldOwnedByUser(p, profile)) return false
+        }
+        return p.status === statusFilter
+    })
     const totalPages = Math.ceil(filteredPlots.length / itemsPerPage)
     const paginatedPlots = filteredPlots.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
 

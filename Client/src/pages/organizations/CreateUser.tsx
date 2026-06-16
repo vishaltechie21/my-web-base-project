@@ -328,13 +328,40 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
         : perms.filter((p) => p !== 'can_see_overdue_price')
     },
     {
-      id: 'units_table_view',
-      label: 'Table view access',
-      icon: 'fas fa-table',
-      checked: (perms) => perms.includes('access_units_table_view'),
+      id: 'view_own_held_units',
+      label: 'View own hold',
+      icon: 'fas fa-eye',
+      checked: (perms) => perms.includes('view_own_held_units'),
       toggle: (perms, checked) => checked
-        ? Array.from(new Set([...perms, 'access_units_table_view' as OrganizationPermission]))
-        : perms.filter((p) => p !== 'access_units_table_view')
+        ? Array.from(new Set([...perms, 'view_own_held_units' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'view_own_held_units')
+    },
+    {
+      id: 'view_own_strong_held_units',
+      label: 'View own strong hold',
+      icon: 'fas fa-eye',
+      checked: (perms) => perms.includes('view_own_strong_held_units'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'view_own_strong_held_units' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'view_own_strong_held_units')
+    },
+    {
+      id: 'view_own_booked_units',
+      label: 'View own booked',
+      icon: 'fas fa-eye',
+      checked: (perms) => perms.includes('view_own_booked_units'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'view_own_booked_units' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'view_own_booked_units')
+    },
+    {
+      id: 'change_unit_status_via_deal_stages',
+      label: 'Change status via deal stages',
+      icon: 'fas fa-sync-alt',
+      checked: (perms) => perms.includes('change_unit_status_via_deal_stages'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'change_unit_status_via_deal_stages' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'change_unit_status_via_deal_stages')
     },
     {
       id: 'units_grid_view',

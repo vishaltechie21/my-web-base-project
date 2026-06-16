@@ -18,6 +18,7 @@ import { useAuthorizationAccess } from '../components/layout/authorization-conte
 import { canSelectProjectInDealStage } from '../utils/unitsAccess'
 import { useProfile } from '../hooks/useProfile'
 import type { HoldEntry } from '../types/project'
+import { hasPermissionSync } from '../utils/permissions'
 import { DEAL_VALUE_DIGIT_LIMIT, formatDealValueInput, isDealValueWithinLimit } from '../utils/dealValue'
 import Loader from './Loader'
 import { API_BASE_URL } from '../api'
@@ -776,6 +777,16 @@ export default function DealClosedWonModal({
 
   const handleSave = async () => {
     if (!validateForm()) return
+
+    if (hasInventoryFeature && selectedSoldUnitIds.size > 0 && !hasPermissionSync(profile, 'change_unit_status_via_deal_stages')) {
+      await Swal.fire({
+        title: 'Permission Denied',
+        text: 'You do not have permission to change unit status via deal stages.',
+        icon: 'error',
+        didOpen: bringSwalToFront
+      })
+      return
+    }
 
     // Trigger OTP for marking as Sold
     try {

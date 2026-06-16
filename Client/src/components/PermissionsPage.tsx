@@ -959,10 +959,31 @@ export default function PermissionsPage() {
                   disabled={!canManageRole(selectedRole)}
                 />
                 <PermissionToggle
-                  permission="access_units_table_view"
-                  description="Allow table/list view access to projects/units"
-                  enabled={rolePermissions.includes("access_units_table_view")}
-                  onToggle={() => togglePermission("access_units_table_view")}
+                  permission="change_unit_status_via_deal_stages"
+                  description="Allow changing unit status via deal stages"
+                  enabled={rolePermissions.includes("change_unit_status_via_deal_stages")}
+                  onToggle={() => togglePermission("change_unit_status_via_deal_stages")}
+                  disabled={!canManageRole(selectedRole)}
+                />
+                <PermissionToggle
+                  permission="view_own_held_units"
+                  description="Only view units held by oneself"
+                  enabled={rolePermissions.includes("view_own_held_units")}
+                  onToggle={() => togglePermission("view_own_held_units")}
+                  disabled={!canManageRole(selectedRole)}
+                />
+                <PermissionToggle
+                  permission="view_own_strong_held_units"
+                  description="Only view units strong-held by oneself"
+                  enabled={rolePermissions.includes("view_own_strong_held_units")}
+                  onToggle={() => togglePermission("view_own_strong_held_units")}
+                  disabled={!canManageRole(selectedRole)}
+                />
+                <PermissionToggle
+                  permission="view_own_booked_units"
+                  description="Only view units booked (sold) by oneself"
+                  enabled={rolePermissions.includes("view_own_booked_units")}
+                  onToggle={() => togglePermission("view_own_booked_units")}
                   disabled={!canManageRole(selectedRole)}
                 />
               </div>

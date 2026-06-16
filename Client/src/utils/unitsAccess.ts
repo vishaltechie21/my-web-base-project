@@ -13,8 +13,10 @@ function hasUnitsModuleAccess(
   return (
     can('units', 'module') ||
     hasPermission('module_access_inventory') ||
-    hasPermission('access_units_table_view') ||
-    hasPermission('access_units_grid_view')
+    hasPermission('access_units_grid_view') ||
+    hasPermission('view_own_held_units') ||
+    hasPermission('view_own_strong_held_units') ||
+    hasPermission('view_own_booked_units')
   );
 }
 
@@ -85,7 +87,10 @@ export function canUserViewUnitsTable(
   return (
     can('units', 'module') ||
     hasPermission('module_access_inventory') ||
-    hasPermission('access_units_table_view')
+    hasPermission('access_units_grid_view') ||
+    hasPermission('view_own_held_units') ||
+    hasPermission('view_own_strong_held_units') ||
+    hasPermission('view_own_booked_units')
   );
 }
 
@@ -129,4 +134,45 @@ export function canSelectProjectInDealStage(
 
 export function getInventoryProjectsPath(profile: CrmUserProfile | null | undefined): string {
   return getRoleBasedRoute('/projects', profile?.role);
+}
+
+export function isPlotHoldOwnedByUser(plot: any, profile: CrmUserProfile | null): boolean {
+  if (!profile) return false;
+  const userName = (profile.name || '').trim().toLowerCase();
+  const userFullName = (profile.full_name || '').trim().toLowerCase();
+  const holdBy = plot.hold_by;
+  if (!holdBy) return false;
+
+  if (Array.isArray(holdBy)) {
+    return holdBy.some(h => {
+      const val = String(h).trim().toLowerCase();
+      return val === userName || val === userFullName;
+    });
+  }
+
+  if (typeof holdBy === 'string' && holdBy.trim().startsWith('[')) {
+    try {
+      const parsed = JSON.parse(holdBy);
+      if (Array.isArray(parsed)) {
+        return parsed.some(h => {
+          const name = typeof h === 'string' ? h : (typeof h === 'object' && h !== null && 'name' in h ? String((h as any).name) : '');
+          const val = name.trim().toLowerCase();
+          return val === userName || val === userFullName;
+        });
+      }
+    } catch {
+      // Fall back
+    }
+  }
+
+  const val = String(holdBy).trim().toLowerCase();
+  return val === userName || val === userFullName;
+}
+
+export function isPlotSoldOwnedByUser(plot: any, profile: CrmUserProfile | null): boolean {
+  if (!profile) return false;
+  const userName = (profile.name || '').trim().toLowerCase();
+  const userFullName = (profile.full_name || '').trim().toLowerCase();
+  const soldBy = (plot.sold_by || '').trim().toLowerCase();
+  return soldBy === userName || soldBy === userFullName;
 }
