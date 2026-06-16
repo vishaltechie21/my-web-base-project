@@ -159,6 +159,12 @@ export const authz = {
       { module: 'deals', action: 'view' },
       { module: 'units', action: 'view' },
     ]),
+    /** Hold / sold / release during deal stages — deals or leads update, or inventory edit */
+    write: authorizeAny([
+      { module: 'deals', action: 'update' },
+      { module: 'leads', action: 'update' },
+      { module: 'units', action: 'edit' },
+    ]),
   },
   crmSales: {
     view: authorize('deals', 'view'),

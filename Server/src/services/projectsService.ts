@@ -210,6 +210,41 @@ export class ProjectsService {
   }
 
   /**
+   * Scoped users may only modify plots in projects assigned to them (or their team).
+   */
+  private static async assertUserCanModifyPlot(
+    projectId: string,
+    plotOrganizationId: string,
+    organizationId: string | null,
+    userRole: string,
+    userId: string
+  ): Promise<void> {
+    if (userRole === 'administrator') {
+      return;
+    }
+
+    if (userRole === 'organization') {
+      if (plotOrganizationId !== userId) {
+        throw new Error('Access denied');
+      }
+      return;
+    }
+
+    if (organizationId && plotOrganizationId !== organizationId) {
+      throw new Error('Access denied');
+    }
+
+    const assignedProjectIds = await this.getAssignedProjectIdsForScopedUser(
+      organizationId,
+      userId,
+      userRole
+    );
+    if (assignedProjectIds !== null && !assignedProjectIds.includes(projectId)) {
+      throw new Error('Project not found or access denied');
+    }
+  }
+
+  /**
    * Get all projects for an organization
    */
   static async getLeadsProjects(organizationId: string, userRole: string, userId: string, includeHidden = false, projectOrganizationId?: string) {
@@ -513,9 +548,31 @@ export class ProjectsService {
    * @param requesterName - Optional: The name of the requester (for timeline event)
    * @param leadId - REQUIRED: The lead ID to release hold for. Only removes that specific lead's hold entry
    */
-  static async releaseUnitFromHold(plotId: string, userId: string, requesterName?: string, leadId?: string) {
-    const { data: plot } = await supabase.from('plots').select('*').eq('id', plotId).single();
+  static async releaseUnitFromHold(
+    plotId: string,
+    userId: string,
+    requesterName?: string,
+    leadId?: string,
+    userRole?: string,
+    organizationId?: string | null
+  ) {
+    const { data: plot } = await supabase
+      .from('plots')
+      .select('*, projects(id, organization_id)')
+      .eq('id', plotId)
+      .single();
     if (!plot || (plot.status !== 'hold' && plot.status !== 'strong_hold')) return;
+
+    const project = (Array.isArray(plot.projects) ? (plot.projects as any)[0] : (plot.projects as any)) || {};
+    if (userRole) {
+      await this.assertUserCanModifyPlot(
+        plot.project_id as string,
+        project.organization_id as string,
+        organizationId ?? null,
+        userRole,
+        userId
+      );
+    }
 
     // ✅ CRITICAL: leadId is REQUIRED to release hold
     if (!leadId) {
@@ -575,7 +632,7 @@ export class ProjectsService {
       .eq('id', plotId)
       .single();
 
-    const organizationId = (plotWithProject?.projects as any)?.organization_id;
+    const plotOrgId = (plotWithProject?.projects as any)?.organization_id;
 
     await supabase.from('unit_timeline_events').insert({
       plot_id: plotId,
@@ -583,7 +640,7 @@ export class ProjectsService {
       title: 'Hold Released',
       description: `Hold released by ${requesterName || 'System'} for lead ${leadId}`,
       created_by: userId,
-      organization_id: organizationId,
+      organization_id: plotOrgId,
       event_date: new Date().toISOString()
     });
   }
@@ -984,6 +1041,14 @@ export class ProjectsService {
     if (!isAdministrator && organizationId && project.organization_id !== organizationId) {
       throw new Error('Access denied');
     }
+
+    await this.assertUserCanModifyPlot(
+      plot.project_id as string,
+      project.organization_id as string,
+      organizationId,
+      userRole,
+      userId
+    );
 
     const previousStatus = plot.status;
     const previousHoldBy = plot.hold_by;

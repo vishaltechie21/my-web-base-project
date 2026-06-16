@@ -161,11 +161,18 @@ export class ProjectsController {
   static async releaseUnitFromHold(req: CustomRequest, res: Response) {
     try {
       const { plotId, requesterName, leadId } = req.body;
-      const { userId } = req;
+      const { userId, userRole, organizationId } = req;
       if (!plotId) return res.status(400).json({ error: 'Plot ID is required' });
       if (!leadId) return res.status(400).json({ error: 'Lead ID is required to release unit hold' });
 
-      await ProjectsService.releaseUnitFromHold(plotId, userId || '', requesterName, leadId);
+      await ProjectsService.releaseUnitFromHold(
+        plotId,
+        userId || '',
+        requesterName,
+        leadId,
+        userRole,
+        organizationId ?? null
+      );
       return res.status(200).json({ success: true });
     } catch (error: unknown) {
       console.error('Error in releaseUnitFromHold controller:', error);
