@@ -131,7 +131,7 @@ export class LeadsPageService {
   }> {
     const { data: target, error } = await supabase
       .from('users')
-      .select('id, name, email, role, organization_id, phone, status')
+      .select('id, name, email, role, organization_id, phone, status, parent_id')
       .eq('id', targetUserId)
       .single()
 
@@ -149,6 +149,7 @@ export class LeadsPageService {
       role: string
       organization_id: string | null
       phone?: string | null
+      parent_id?: string | null
     }
 
     if (ctx.userRole === 'organization') {
@@ -159,14 +160,10 @@ export class LeadsPageService {
         throw new Error('Forbidden')
       }
     } else if (ctx.userRole === 'manager' || ctx.userRole === 'channel_partner') {
-      const { data: row } = await supabase
-        .from('users')
-        .select('id')
-        .eq('id', targetUserId)
-        .eq('parent_id', ctx.userId)
-        .eq('role', 'agent')
-        .maybeSingle()
-      if (!row) throw new Error('Forbidden')
+      await LeadAccessService.assertCanAssignLeadTo(
+        { id: t.id, role: t.role, organization_id: t.organization_id, parent_id: t.parent_id ?? null },
+        ctx
+      )
     } else if (ctx.userRole === 'administrator') {
       if (!['agent', 'independent_agent', 'channel_partner'].includes(t.role)) {
         throw new Error('Forbidden')
