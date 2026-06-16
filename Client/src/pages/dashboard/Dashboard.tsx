@@ -581,8 +581,8 @@ export default function Dashboard() {
       </div>
 
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
-        {getMetricsCards({
+      {(() => {
+        const { cards, count } = getMetricsCards({
           userRole: user?.role,
           metrics,
           navigate,
@@ -602,8 +602,24 @@ export default function Dashboard() {
           handleDragEnd,
           managerHasPermission: hasPermission,
           hasFeature
-        })}
-      </div>
+        });
+
+        if (count === 0) return null;
+
+        const smColsClass = count === 1 ? 'sm:grid-cols-1' : 'sm:grid-cols-2';
+        const gridColsClass = 
+          count === 1 ? 'lg:grid-cols-1' :
+          count === 2 ? 'lg:grid-cols-2' :
+          count === 3 ? 'lg:grid-cols-3' :
+          count === 4 ? 'lg:grid-cols-4' :
+          'lg:grid-cols-5';
+
+        return (
+          <div className={`grid grid-cols-1 ${smColsClass} ${gridColsClass} gap-6 mb-8`}>
+            {cards}
+          </div>
+        );
+      })()}
 
 
       {showSystemAnalytics && (
@@ -1984,37 +2000,40 @@ function getMetricsCards({
     return 0
   }
 
-  return (
-    <>
-      {filteredOrder.map((cardId, index) => {
-        const config = cardConfigs[cardId]
-        if (!config) return null
+  return {
+    count: filteredOrder.length,
+    cards: (
+      <>
+        {filteredOrder.map((cardId, index) => {
+          const config = cardConfigs[cardId]
+          if (!config) return null
 
-        const val = config.value;
-        const isNumeric = val !== undefined && val !== null && (typeof val === 'number' || (typeof val === 'string' && !isNaN(Number(val.replace(/,/g, '')))));
+          const val = config.value;
+          const isNumeric = val !== undefined && val !== null && (typeof val === 'number' || (typeof val === 'string' && !isNaN(Number(val.replace(/,/g, '')))));
 
-        return (
-          <StatCard
-            key={cardId}
-            title={config.title}
-            value={isNumeric ? <CountUp value={parseNumericValue(val)} /> : val}
-            icon={config.icon}
-            onClick={config.onClick}
-            isActive={config.isActive}
-            variant={config.variant}
-            subtext={config.subtext}
-            draggable={true}
-            onDragStart={(e) => handleDragStart(e, index)}
-            onDragOver={(e) => handleDragOver(e, index)}
-            onDragEnd={handleDragEnd}
-            onDrop={(e) => handleDrop(e, index)}
-            isDragging={draggedIndex === index}
-            isDragOver={dragOverIndex === index}
-          />
-        )
-      })}
-    </>
-  )
+          return (
+            <StatCard
+              key={cardId}
+              title={config.title}
+              value={isNumeric ? <CountUp value={parseNumericValue(val)} /> : val}
+              icon={config.icon}
+              onClick={config.onClick}
+              isActive={config.isActive}
+              variant={config.variant}
+              subtext={config.subtext}
+              draggable={true}
+              onDragStart={(e) => handleDragStart(e, index)}
+              onDragOver={(e) => handleDragOver(e, index)}
+              onDragEnd={handleDragEnd}
+              onDrop={(e) => handleDrop(e, index)}
+              isDragging={draggedIndex === index}
+              isDragOver={dragOverIndex === index}
+            />
+          )
+        })}
+      </>
+    )
+  }
 }
 
 
