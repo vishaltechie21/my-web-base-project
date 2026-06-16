@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import type { Database } from '../types/db'
 import Swal from 'sweetalert2'
 import { fetchAssignableUsersForLeads, updateLeadApi } from '../services/leadsServerApi'
-import { timelineService } from '../services/timelineService'
+import { createAutoTimelineEvent } from '../utils/timelineUtils'
 import { notifyDealConversion } from '../utils/notifications'
 import { useActivityLog } from '../hooks/useActivityLog'
 
@@ -147,7 +147,10 @@ export default function DealConversionModal({
         status: 'Qualified',
         deal_stage: 'Qualified',
         deal_start_date: new Date().toISOString().split('T')[0],
-        assigned_to: dealOwner
+      }
+
+      if (dealOwner && dealOwner !== lead.assigned_to) {
+        updateData.assigned_to = dealOwner
       }
 
       await updateLeadApi(lead.id, updateData as Record<string, unknown>)
@@ -155,23 +158,26 @@ export default function DealConversionModal({
       const selectedOwner = assignableUsers.find(u => u.id === dealOwner)
       const ownerName = selectedOwner?.name || 'Unknown'
 
-      await timelineService.createTimelineEvent({
-        lead_id: lead.id,
-        event_type: 'status_change',
-        event_subtype: 'lead_assigned',
-        title: 'Lead Converted to Deal',
-        description: `Lead converted to deal and assigned to ${ownerName}`,
-        metadata: { owner_id: dealOwner, owner_name: ownerName },
-        priority: 'normal',
-        is_private: false
-      })
+      try {
+        await createAutoTimelineEvent({
+          leadId: lead.id,
+          eventType: 'status_change',
+          eventSubtype: 'status_updated',
+          title: 'Lead Converted to Deal',
+          description: `Lead converted to deal and assigned to ${ownerName}`,
+          metadata: { owner_id: dealOwner, owner_name: ownerName },
+        })
+      } catch (timelineError) {
+        console.error('Deal conversion timeline event failed (conversion succeeded):', timelineError)
+      }
 
-      // Send notifications to stakeholders
-      await notifyDealConversion({
+      void notifyDealConversion({
         leadId: lead.id,
         leadName: leadDisplayName,
         organizationId: lead.organization_id || '',
         agentId: dealOwner
+      }).catch((notificationError) => {
+        console.error('Deal conversion notifications failed (conversion succeeded):', notificationError)
       })
 
 
@@ -204,9 +210,10 @@ export default function DealConversionModal({
       }, 300)
     } catch (error) {
       console.error('Error converting lead to deal:', error)
+      const message = error instanceof Error ? error.message : 'Unknown error'
       await Swal.fire({
         title: 'Error!',
-        text: 'Failed to convert lead to deal. Please try again.',
+        text: message.includes('Failed') ? message : `Failed to convert lead to deal: ${message}`,
         icon: 'error',
         didOpen: () => {
           // Ensure SweetAlert appears above the modal

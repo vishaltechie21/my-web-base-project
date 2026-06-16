@@ -150,7 +150,9 @@ async function getAgentStakeholders(agentId: string, organizationId: string): Pr
     const agent = await UserService.getUserById(agentId)
     const admins = await UserService.listUsers({ role: 'administrator', status: 'active' })
     
-    const recipients = new Set<string>([agentId, organizationId])
+    const recipients = new Set<string>()
+    if (agentId?.trim()) recipients.add(agentId)
+    if (organizationId?.trim()) recipients.add(organizationId)
     
     if (agent?.parent_id) {
       recipients.add(agent.parent_id)
@@ -163,7 +165,7 @@ async function getAgentStakeholders(agentId: string, organizationId: string): Pr
     return Array.from(recipients)
   } catch (error) {
     console.error('Error finding agent stakeholders:', error)
-    return [agentId, organizationId]
+    return [agentId, organizationId].filter((id) => Boolean(id?.trim()))
   }
 }
 
@@ -572,9 +574,10 @@ export async function sendOrganizationWelcomeNotification(welcomeData: Organizat
  * Notify stakeholders when a lead is converted to a deal
  */
 export async function notifyDealConversion(data: DealNotificationData): Promise<void> {
-  const recipients = await getAgentStakeholders(data.agentId || '', data.organizationId)
-  
-  const promises = recipients.map(userId => {
+  const recipients = (await getAgentStakeholders(data.agentId || '', data.organizationId))
+    .filter((id) => Boolean(id && id.trim()))
+
+  const promises = recipients.map((userId) => {
     const notificationRequest: CreateNotificationRequest = {
       user_id: userId,
       title: 'Lead Converted to Deal',
@@ -583,7 +586,7 @@ export async function notifyDealConversion(data: DealNotificationData): Promise<
       priority: 'high',
       channels: ['in_app', 'push', 'email'],
       lead_id: data.leadId,
-      organization_id: data.organizationId,
+      organization_id: data.organizationId || undefined,
       action_type: 'deal_converted',
       metadata: {
         lead_name: data.leadName,
@@ -594,7 +597,12 @@ export async function notifyDealConversion(data: DealNotificationData): Promise<
     return NotificationService.createNotification(notificationRequest)
   })
 
-  await Promise.all(promises)
+  const results = await Promise.allSettled(promises)
+  results.forEach((result, index) => {
+    if (result.status === 'rejected') {
+      console.error(`Failed to send deal conversion notification to ${recipients[index]}:`, result.reason)
+    }
+  })
 }
 
 /**
