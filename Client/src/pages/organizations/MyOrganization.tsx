@@ -6,7 +6,7 @@ import Swal from 'sweetalert2'
 import { mapToCrmUserProfile, type CrmUserProfile } from '../../types/user'
 import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '../../utils/notifications'
 import { UserService } from '../../services/userService'
-import { hasPermission } from '../../utils/permissions'
+import { hasPermission, formatRoleLabel } from '../../utils/permissions'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { useFilterClearGuard, useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import { validatePasswordLength } from '../../utils/inputSanitizers'
@@ -1564,6 +1564,29 @@ export default function MyOrganization() {
     return classes[sum % classes.length]
   }
 
+  const getMemberRoleDisplay = (member: CrmUserProfile): string => {
+    const designation = member.designation?.trim()
+    if (designation) {
+      return designation.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+    }
+    return formatRoleLabel(member.role)
+  }
+
+  const getMemberDesignationDisplay = (member: CrmUserProfile): string => {
+    const designation = member.designation?.trim()
+    if (designation) {
+      return designation.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+    }
+    return 'Staff'
+  }
+
+  const getMemberRoleBadgeClass = (role: CrmUserProfile['role']): string => {
+    if (role === 'manager') return 'org-role-manager'
+    if (role === 'agent') return 'org-role-agent'
+    if (role === 'hr') return 'org-role-hr'
+    return 'org-role-other'
+  }
+
   // Filter & sort configurations
   const filterAndSortUsers = (usersList: CrmUserProfile[]) => {
     return usersList
@@ -2160,70 +2183,62 @@ export default function MyOrganization() {
               </div>
             </div>
             
-            <div className="org-panel-body" style={{ padding: '20px' }}>
+            <div className={`org-panel-body${selectedMember ? ' org-panel-body-profile' : ''}`}>
               {!selectedMember ? (
-                <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--color-gray-500)' }}>
-                  <i className="fas fa-mouse-pointer" style={{ fontSize: '36px', display: 'block', marginBottom: '12px' }} aria-hidden="true"></i>
-                  <div style={{ fontSize: '13px' }}>Select a member to view their profile, reporting structure, and actions</div>
+                <div className="org-profile-empty">
+                  <i className="fas fa-mouse-pointer org-profile-empty-icon" aria-hidden="true"></i>
+                  <div className="org-profile-empty-text">Select a member to view their profile, reporting structure, and actions</div>
                 </div>
               ) : (
-                <>
+                <div className="org-profile-content">
                   <div className="org-profile-hero">
                     <div className={`org-profile-av ${getAvatarClass(selectedMember.name)}`}>
                       {getInitials(selectedMember.name)}
                     </div>
-                    <div className="org-profile-name">{selectedMember.name}</div>
-                    <div className="org-profile-title capitalize">{selectedMember.role} Â· {selectedMember.designation || 'Staff'}</div>
-                    <div className="org-profile-badges">
-                      <span className={`org-member-role-badge ${
-                        selectedMember.role === 'manager' 
-                          ? 'org-role-manager' 
-                          : selectedMember.role === 'agent' 
-                            ? 'org-role-agent' 
-                            : selectedMember.role === 'hr' 
-                              ? 'org-role-hr' 
-                              : 'org-role-other'
-                      } capitalize`}>
-                        {selectedMember.designation || selectedMember.role || 'Member'}
-                      </span>
-                      <span style={{ 
-                        fontSize: '11px', 
-                        padding: '2px 8px', 
-                        borderRadius: '20px', 
-                        background: selectedMember.status === 'active' ? 'var(--color-success-light)' : 'var(--color-error-light)', 
-                        color: selectedMember.status === 'active' ? 'var(--color-success)' : 'var(--color-error)', 
-                        fontWeight: 500 
-                      }}>
-                        {selectedMember.status}
-                      </span>
+                    <div className="org-profile-identity">
+                      <div className="org-profile-name">{selectedMember.name}</div>
+                      <div className="org-profile-title">
+                        {formatRoleLabel(selectedMember.role)}
+                        <span className="org-profile-title-sep">·</span>
+                        {getMemberDesignationDisplay(selectedMember)}
+                      </div>
+                      <div className="org-profile-badges">
+                        <span className={`org-profile-role-badge ${getMemberRoleBadgeClass(selectedMember.role)}`}>
+                          {getMemberRoleDisplay(selectedMember)}
+                        </span>
+                        <span className={`org-profile-status ${selectedMember.status === 'active' ? 'org-profile-status-active' : 'org-profile-status-inactive'}`}>
+                          {selectedMember.status}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
-                  <div>
+                  <div className="org-profile-details">
+                    <div className="org-profile-section-label">Contact & Info</div>
                     <div className="org-detail-row">
                       <div className="org-detail-icon"><i className="fas fa-envelope" aria-hidden="true"></i></div>
-                      <div>
+                      <div className="org-detail-content">
                         <div className="org-detail-label">Email</div>
                         <div className="org-detail-value select-all">{selectedMember.email}</div>
                       </div>
                     </div>
                     <div className="org-detail-row">
                       <div className="org-detail-icon"><i className="fas fa-phone" aria-hidden="true"></i></div>
-                      <div>
+                      <div className="org-detail-content">
                         <div className="org-detail-label">Phone</div>
                         <div className="org-detail-value">{selectedMember.phone || '—'}</div>
                       </div>
                     </div>
                     <div className="org-detail-row">
                       <div className="org-detail-icon"><i className="fas fa-building" aria-hidden="true"></i></div>
-                      <div>
+                      <div className="org-detail-content">
                         <div className="org-detail-label">Department</div>
                         <div className="org-detail-value">{selectedMember.department || '—'}</div>
                       </div>
                     </div>
                     <div className="org-detail-row">
                       <div className="org-detail-icon"><i className="fas fa-calendar-alt" aria-hidden="true"></i></div>
-                      <div>
+                      <div className="org-detail-content">
                         <div className="org-detail-label">Joined</div>
                         <div className="org-detail-value">
                           {selectedMember.date_of_joining 
@@ -2233,11 +2248,10 @@ export default function MyOrganization() {
                       </div>
                     </div>
                     
-                    {/* Role Specific Detail: Direct Reports (Managers) */}
                     {selectedMember.role === 'manager' && (
                       <div className="org-detail-row">
                         <div className="org-detail-icon"><i className="fas fa-users" aria-hidden="true"></i></div>
-                        <div>
+                        <div className="org-detail-content">
                           <div className="org-detail-label">Direct Reports</div>
                           <div className="org-detail-value">
                             {allOrganizationAgents.filter(a => a.parent_id === selectedMember.id).length} agents
@@ -2246,48 +2260,52 @@ export default function MyOrganization() {
                       </div>
                     )}
 
-                    {/* Role Specific Detail: Leads Count (Agents) */}
                     {selectedMember.role === 'agent' && (
                       <div className="org-detail-row">
                         <div className="org-detail-icon"><i className="fas fa-chart-bar" aria-hidden="true"></i></div>
-                        <div>
+                        <div className="org-detail-content">
                           <div className="org-detail-label">Leads Count</div>
-                          <div className="org-detail-value hover:underline cursor-pointer" onClick={() => navigate(`/leads/agent/${selectedMember.id}`)}>
-                            {agentLeadCounts[selectedMember.id] || 0} leads (View Leads)
+                          <div className="org-detail-value">
+                            {agentLeadCounts[selectedMember.id] || 0} leads{' '}
+                            <button
+                              type="button"
+                              className="org-detail-link"
+                              onClick={() => navigate(`/leads/agent/${selectedMember.id}`)}
+                            >
+                              View Leads
+                            </button>
                           </div>
                         </div>
                       </div>
                     )}
 
-                    {/* Reporting Manager Chip */}
                     {(selectedMember.role === 'agent' || selectedMember.role === 'hr' || selectedMember.role === 'other') && selectedMember.parent_id && (() => {
                       const supervisor = managers.find(m => m.id === selectedMember.parent_id)
                       return supervisor ? (
-                        <div>
-                          <div className="org-detail-label" style={{ marginTop: '12px', marginBottom: '6px', fontSize: '11px', color: 'var(--color-gray-500)', textTransform: 'uppercase', letterSpacing: '.05em' }}>
-                            Reporting To
-                          </div>
-                          <div className="org-reporter-chip cursor-pointer" onClick={() => setSelectedMember(supervisor)}>
-                            <div className={`org-avatar-circle ${getAvatarClass(supervisor.name)}`} style={{ width: '28px', height: '28px', fontSize: '10px' }}>
+                        <div className="org-profile-reporting">
+                          <div className="org-profile-section-label">Reporting To</div>
+                          <div className="org-reporter-chip" onClick={() => setSelectedMember(supervisor)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setSelectedMember(supervisor) }}>
+                            <div className={`org-avatar-circle ${getAvatarClass(supervisor.name)} org-reporter-avatar`}>
                               {getInitials(supervisor.name)}
                             </div>
-                            <div>
-                              <div style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-text-primary)' }}>{supervisor.name}</div>
-                              <div style={{ fontSize: '11px', color: 'var(--color-gray-500)' }}>{supervisor.email}</div>
+                            <div className="org-reporter-info">
+                              <div className="org-reporter-name">{supervisor.name}</div>
+                              <div className="org-reporter-email">{supervisor.email}</div>
                             </div>
+                            <i className="fas fa-chevron-right org-reporter-chevron" aria-hidden="true"></i>
                           </div>
                         </div>
                       ) : null
                     })()}
                   </div>
 
-                  {/* Actions Drawer */}
                   <div className="org-side-actions">
-                    <button className="org-sa-btn" onClick={() => navigate(`/organization/team/create?userId=${selectedMember.id}`)}>
+                    <button type="button" className="org-sa-btn org-sa-btn-primary" onClick={() => navigate(`/organization/team/create?userId=${selectedMember.id}`)}>
                       <i className="fas fa-edit" aria-hidden="true"></i> Edit Profile & Overrides
                     </button>
                     {(selectedMember.role === 'manager' || selectedMember.role === 'agent') && (
                       <button
+                        type="button"
                         className="org-sa-btn"
                         onClick={() => {
                           if (selectedMember.role === 'manager') {
@@ -2302,6 +2320,7 @@ export default function MyOrganization() {
                     )}
                     {selectedMember.role === 'manager' && (
                       <button
+                        type="button"
                         className="org-sa-btn"
                         onClick={() => {
                           setSelectedManagerForAgent(selectedMember)
@@ -2312,17 +2331,17 @@ export default function MyOrganization() {
                       </button>
                     )}
                     {selectedMember.role === 'manager' && (
-                      <button className="org-sa-btn" onClick={() => navigate(`/organization/team/create?role=agent&managerId=${selectedMember.id}`)}>
+                      <button type="button" className="org-sa-btn" onClick={() => navigate(`/organization/team/create?role=agent&managerId=${selectedMember.id}`)}>
                         <i className="fas fa-user-plus" aria-hidden="true"></i> Add Agent (Full Form)
                       </button>
                     )}
                     {selectedMember.role === 'agent' && profile?.role !== 'administrator' && (
-                      <button className="org-sa-btn" onClick={() => handleAssignLead(selectedMember)}>
+                      <button type="button" className="org-sa-btn" onClick={() => handleAssignLead(selectedMember)}>
                         <i className="fas fa-tasks" aria-hidden="true"></i> Assign Lead
                       </button>
                     )}
                     {selectedMember.role === 'agent' && (profile?.role === 'organization' || hasPermissionSync('transfer_agents')) && (
-                      <button className="org-sa-btn" onClick={() => {
+                      <button type="button" className="org-sa-btn" onClick={() => {
                         setSelectedAgentForTransfer(selectedMember)
                         setSelectedManagerForTransfer(managers.find(m => m.id === selectedMember.parent_id) || null)
                         setShowTransferAgentsModal(true)
@@ -2331,7 +2350,7 @@ export default function MyOrganization() {
                       </button>
                     )}
                     {selectedMember.role === 'manager' && (profile?.role === 'organization' || hasPermissionSync('transfer_agents')) && (
-                      <button className="org-sa-btn" onClick={() => {
+                      <button type="button" className="org-sa-btn" onClick={() => {
                         setSelectedAgentForTransfer(null)
                         setSelectedManagerForTransfer(selectedMember)
                         setShowTransferAgentsModal(true)
@@ -2340,6 +2359,7 @@ export default function MyOrganization() {
                       </button>
                     )}
                     <button 
+                      type="button"
                       className="org-sa-btn org-sa-btn-danger" 
                       onClick={() => {
                         if (selectedMember.role === 'agent') {
@@ -2352,7 +2372,7 @@ export default function MyOrganization() {
                       <i className="fas fa-trash" aria-hidden="true"></i> Remove Member
                     </button>
                   </div>
-                </>
+                </div>
               )}
             </div>
           </div>
