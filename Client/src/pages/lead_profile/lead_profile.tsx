@@ -40,9 +40,10 @@ import { ProjectService } from '../../services/projectService'
 import type { PlotHoldCleanupInput } from '../../types/project'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
 import { validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_COMPANY_LENGTH, MAX_ADDRESS_LENGTH, MAX_GENERAL_TEXT_LENGTH, MAX_TITLE_LENGTH, sanitizeTitleInput } from '../../utils/inputSanitizers'
-import { canUserAssignLead, canUserEditLead } from '../../utils/crmAccess'
+import { canUserAssignLead, canUserEditLead, canUserEditLeadStatus } from '../../utils/crmAccess'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { useActivityLog } from '../../hooks/useActivityLog'
+import { hasPermissionSync } from '../../utils/permissions'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ content, className = "", maxLength = 20, children }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -379,7 +380,7 @@ export default function LeadProfile() {
     const canAssignLead = useMemo(() => canUserAssignLead(profile || null, hasPermission, hasFeature), [profile, hasPermission, hasFeature])
     const canEditLead = useMemo(() => canUserEditLead(profile || null, hasPermission, hasFeature), [profile, hasPermission, hasFeature])
 
-    const canEditLeadStatus = profile?.role === 'agent' && canEditLead
+    const canEditLeadStatus = hasPermissionSync(profile || null, 'edit_lead_status') && canEditLead && canUserEditLeadStatus(profile || null, lead?.assigned_to)
     const hasSiteVisitData = Boolean(
         lead?.date ||
         lead?.time ||

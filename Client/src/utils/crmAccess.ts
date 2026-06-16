@@ -242,15 +242,25 @@ export function canUserClickToCallOnLead(
   return hasCallingAccess;
 }
 
-/** Progress deal stages on a lead (assigned owner or deals update access). */
+/** Progress deal stages on a lead (assigned owner or admin/organization). */
 export function canUserProgressDealStage(
   profile: CrmUserProfile | null,
   leadAssignedTo: string | null | undefined,
-  can: (module: string, action: string) => boolean
+  can?: (module: string, action: string) => boolean
 ): boolean {
   if (!profile) return false;
-  if (leadAssignedTo && leadAssignedTo === profile.id) return true;
-  return can('deals', 'update');
+  if (profile.role === 'organization' || profile.role === 'administrator') return true;
+  return !!(leadAssignedTo && leadAssignedTo === profile.id);
+}
+
+/** Edit lead status on a lead (assigned owner or admin/organization). */
+export function canUserEditLeadStatus(
+  profile: CrmUserProfile | null,
+  leadAssignedTo: string | null | undefined
+): boolean {
+  if (!profile) return false;
+  if (profile.role === 'organization' || profile.role === 'administrator') return true;
+  return !!(leadAssignedTo && leadAssignedTo === profile.id);
 }
 
 export function canUserViewDeals(

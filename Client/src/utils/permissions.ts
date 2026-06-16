@@ -108,7 +108,10 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   working_days: 'Configure and assign working day plans',
   receive_leave: 'Receive and accept leave requests',
   delete_document_btn: 'Delete document button access',
-  create_department_btn: 'Create department button access'
+  create_department_btn: 'Create department button access',
+  available_for_calls: 'Available for calls (Show/hide the call button on lead profiles)',
+  edit_deal_stages: 'Edit deal stages (Allow progressing deal stages)',
+  edit_lead_status: 'Edit lead status (Allow updating the lead status dropdown)'
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
@@ -169,7 +172,10 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'can_see_overdue_price',
   'view_only_added_units',
   'can_add_projects',
-  'can_edit_projects'
+  'can_edit_projects',
+  'available_for_calls',
+  'edit_deal_stages',
+  'edit_lead_status'
 ]
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
@@ -273,6 +279,9 @@ export const PERMISSION_TO_FEATURE_MAP: Partial<Record<OrganizationPermission, C
   view_only_added_units: 'units',
   can_add_projects: 'units',
   can_edit_projects: 'units',
+  available_for_calls: 'leads',
+  edit_lead_status: 'leads',
+  edit_deal_stages: 'deals',
 }
 
 export function getRequiredFeatureForPermission(

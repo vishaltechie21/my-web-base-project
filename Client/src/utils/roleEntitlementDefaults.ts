@@ -54,6 +54,9 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<
     'module_access_team',
     'view_tooltip_available',
     'view_tooltip_hold',
+    'available_for_calls',
+    'edit_deal_stages',
+    'edit_lead_status',
   ],
   agent: [
     'access_leads',
@@ -69,6 +72,9 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<
     'module_access_deals',
     'module_access_calls',
     'module_access_tasks',
+    'available_for_calls',
+    'edit_deal_stages',
+    'edit_lead_status',
   ],
   other: [],
 }

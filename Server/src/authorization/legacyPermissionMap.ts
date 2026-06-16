@@ -90,6 +90,9 @@ export const LEGACY_TO_PERMISSION_KEY: Record<string, string> = {
   can_see_overdue_price: 'units.overdue_price.view',
   can_add_projects: 'units.add_projects',
   can_edit_projects: 'units.edit_projects',
+  available_for_calls: 'leads.available_for_calls',
+  edit_lead_status: 'leads.edit_lead_status',
+  edit_deal_stages: 'deals.edit_deal_stages',
 };
 
 export const ALL_LEGACY_PERMISSION_KEYS = Object.keys(LEGACY_TO_PERMISSION_KEY);

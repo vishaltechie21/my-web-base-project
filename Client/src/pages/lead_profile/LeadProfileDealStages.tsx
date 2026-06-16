@@ -5,6 +5,7 @@ import { formatDate } from '../../utils/dateFormat'
 import { useProfile } from '../../hooks/useProfile'
 import { useAuthorizationAccess } from '../../components/layout/authorization-context'
 import { canUserProgressDealStage } from '../../utils/crmAccess'
+import { hasPermissionSync } from '../../utils/permissions'
 
 /**
  * Deal stage progress navigator for lead profiles.
@@ -24,7 +25,15 @@ export default function LeadProfileDealStages({
 }: LeadProfileDealStagesProps) {
     const { data: profile } = useProfile()
     const { can } = useAuthorizationAccess()
-    const canProgressDealStage = canUserProgressDealStage(profile ?? null, lead.assigned_to, can)
+    const hasEditDealStagesPerm = hasPermissionSync(profile || null, 'edit_deal_stages')
+    const canProgressDealStage = canUserProgressDealStage(profile ?? null, lead.assigned_to, can) && hasEditDealStagesPerm
+
+    const getDealStageTooltip = () => {
+        if (isDealClosed) return 'This deal is closed and cannot be changed'
+        if (!hasEditDealStagesPerm) return 'You do not have permission to update deal stage'
+        if (!canProgressDealStage) return 'You can only update deal stages for deals assigned to you'
+        return undefined
+    }
 
     if (!lead.is_deal) {
         return null
@@ -177,23 +186,21 @@ export default function LeadProfileDealStages({
 
                     return (
                         <div key={stage} className="flex items-center">
-                            <button
-                                onClick={() => handleStageClick(stage)}
-                                disabled={!canChangeStage}
-                                aria-disabled={!canChangeStage}
-                                className={`px-6 py-3 rounded-lg font-semibold text-sm transition-all duration-200 whitespace-nowrap flex items-center ${!canChangeStage ? '!cursor-not-allowed opacity-60' : 'cursor-pointer'} ${stageClasses}`}
-                                title={
-                                    isDealClosed
-                                        ? 'This deal is closed and cannot be changed'
-                                        : !canProgressDealStage
-                                            ? 'Only the assigned owner or users with deal access can change stages'
-                                            : undefined
-                                }
+                            <div
+                                className={!canChangeStage ? 'cursor-not-allowed opacity-60' : ''}
+                                title={getDealStageTooltip()}
                             >
-                                <i className={`fas ${getStageIcon(stage)} mr-2`}></i>
-                                {stage}
-                                {active && <i className="fas fa-chevron-down ml-2 text-xs"></i>}
-                            </button>
+                                <button
+                                    onClick={() => handleStageClick(stage)}
+                                    disabled={!canChangeStage}
+                                    aria-disabled={!canChangeStage}
+                                    className={`px-6 py-3 rounded-lg font-semibold text-sm transition-all duration-200 whitespace-nowrap flex items-center ${!canChangeStage ? 'pointer-events-none' : 'cursor-pointer'} ${stageClasses}`}
+                                >
+                                    <i className={`fas ${getStageIcon(stage)} mr-2`}></i>
+                                    {stage}
+                                    {active && <i className="fas fa-chevron-down ml-2 text-xs"></i>}
+                                </button>
+                            </div>
                             {renderConnector(stage, index)}
                         </div>
                     )

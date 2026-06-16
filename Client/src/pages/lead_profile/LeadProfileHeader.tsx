@@ -10,6 +10,7 @@ import type { Database } from '../../types/db'
 import type { CrmUserProfile } from '../../types/user'
 import type { ReopenRequest } from '../../components/ReopenDealModal'
 import LeadProfileClickToCall from '../../components/LeadProfileClickToCall'
+import { hasPermissionSync } from '../../utils/permissions'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { useAuthorizationAccess } from '../../components/layout/authorization-context'
 import { useFeatures } from '../../hooks/useFeatures'
@@ -50,6 +51,22 @@ export default function LeadProfileHeader({
         hasFeature,
         can
     )
+
+    const getStatusChangeTooltip = () => {
+        if (canEditLeadStatus) return undefined
+        if (!profile) return 'You are not logged in'
+        if (!hasPermissionSync(profile, 'edit_lead_status')) {
+            return 'You do not have permission to update lead status'
+        }
+        if (!canEditLead) {
+            return 'You do not have permission to edit leads'
+        }
+        const isOwnerOrAdmin = profile.role === 'administrator' || profile.role === 'organization' || lead.assigned_to === profile.id
+        if (!isOwnerOrAdmin) {
+            return 'You can only update status for leads assigned to you'
+        }
+        return 'You do not have permission to update lead status'
+    }
 
     const handleBackClick = () => {
         if (shouldBlockTopAction()) {
@@ -228,7 +245,11 @@ export default function LeadProfileHeader({
             ? organizationStatuses
             : OrganizationLeadStatusService.LEGACY_STATUSES
 
-        return statusList.map((statusName) => (
+        const allowed = (profile?.lead_statuses && profile.lead_statuses.length > 0)
+            ? statusList.filter(statusName => profile.lead_statuses!.includes(statusName) || statusName === lead.status)
+            : statusList
+
+        return allowed.map((statusName) => (
             <option key={statusName} value={statusName}>
                 {statusName}
             </option>
@@ -321,7 +342,7 @@ export default function LeadProfileHeader({
                         </>
                     )}
 
-                    {canClickToCall && (
+                    {hasPermissionSync(profile, 'available_for_calls') && (
                         <>
                             <LeadProfileClickToCall
                                 leadId={lead.id}
@@ -386,11 +407,14 @@ export default function LeadProfileHeader({
                     )}
 
                     {!lead.is_deal && (
-                        <div className="relative inline-block">
+                        <div 
+                            className={`relative inline-block ${(areTopActionsTemporarilyDisabled || !canEditLeadStatus) ? 'cursor-not-allowed opacity-60' : ''}`}
+                            title={getStatusChangeTooltip()}
+                        >
                             <select
                                 value={lead.status || 'Not Contacted'}
                                 onChange={handleStatusChange}
-                                className={`appearance-none pl-10 pr-10 py-2 rounded-lg text-sm font-semibold border-2 focus:outline-none focus:ring-2 focus:ring-primary hover:shadow-md transition-all duration-200 ${getStatusColor(lead.status)} ${(areTopActionsTemporarilyDisabled || !canEditLeadStatus) ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
+                                className={`appearance-none pl-10 pr-10 py-2 rounded-lg text-sm font-semibold border-2 focus:outline-none focus:ring-2 focus:ring-primary hover:shadow-md transition-all duration-200 ${getStatusColor(lead.status)} ${(areTopActionsTemporarilyDisabled || !canEditLeadStatus) ? 'pointer-events-none' : 'cursor-pointer'}`}
                                 style={{
                                     backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
                                     backgroundPosition: 'right 0.5rem center',
@@ -399,7 +423,6 @@ export default function LeadProfileHeader({
                                 }}
                                 disabled={!canEditLeadStatus || areTopActionsTemporarilyDisabled}
                                 aria-disabled={!canEditLeadStatus || areTopActionsTemporarilyDisabled}
-                                title={!canEditLeadStatus ? 'Only agents can update lead status' : undefined}
                             >
                                 {statusOptions}
                             </select>

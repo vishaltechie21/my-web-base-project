@@ -35,7 +35,13 @@ export class OrganizationLeadStatusService {
     'Attempted to Contact',
     'Contacted',
     'Dealer',
-    // 'Associate Disposition'
+    'Junk Lead',
+    'Low Budget',
+    'Follow Up',
+    'Not Interested',
+    'Callback Requested',
+    'Location Issue',
+    'Wrong Number'
   ]
 
   /**
@@ -43,47 +49,17 @@ export class OrganizationLeadStatusService {
    * NOTE: Excludes deal stage values (Qualified, Site Visit, Quotation, Negotiation, Closed Won, Closed Lost)
    */
   static readonly AVAILABLE_STATUSES: LeadStatusMetadata[] = [
-    // Initial statuses (defaults)
     { status: 'Not Contacted', category: 'initial', icon: 'fa-user-clock', color: 'bg-neutral-50 text-neutral-700 border-neutral-200' },
     { status: 'Contacted', category: 'initial', icon: 'fa-phone', color: 'bg-primary-100 text-primary-dark border-primary-100' },
-
-    // Contact attempt statuses
     { status: 'Attempted to Contact', category: 'contact_attempt', icon: 'fa-clock', color: 'bg-warning-light text-warning-dark border-warning-light' },
-    { status: 'No Response', category: 'contact_attempt', icon: 'fa-phone-slash', color: 'bg-warning-light text-warning-dark border-warning-light' },
     { status: 'Wrong Number', category: 'contact_attempt', icon: 'fa-phone-alt', color: 'bg-error-light text-error-dark border-error-light' },
     { status: 'Callback Requested', category: 'contact_attempt', icon: 'fa-phone-volume', color: 'bg-info-light text-info-dark border-info-light' },
-
-    // Qualification statuses (NOTE: "Qualified" is NOT included as it's a deal stage)
-    { status: 'Unqualified', category: 'qualification', icon: 'fa-times-circle', color: 'bg-error-light text-error-dark border-error-light' },
-    { status: 'Cold Lead', category: 'qualification', icon: 'fa-snowflake', color: 'bg-neutral-100 text-neutral-600 border-neutral-200' },
-    { status: 'Warm Lead', category: 'qualification', icon: 'fa-sun', color: 'bg-warning-light text-warning-dark border-warning-light' },
-    { status: 'Hot Lead', category: 'qualification', icon: 'fa-fire', color: 'bg-neutral-50 text-neutral-700 border-neutral-200' },
     { status: 'Low Budget', category: 'qualification', icon: 'fa-wallet', color: 'bg-neutral-100 text-neutral-600 border-neutral-200' },
     { status: 'Dealer', category: 'qualification', icon: 'fa-handshake', color: 'bg-purple-100 text-purple-700 border-purple-200' },
-    { status: 'Associate Disposition', category: 'qualification', icon: 'fa-user-tag', color: 'bg-primary-100 text-primary-dark border-primary-100' },
-    { status: 'Pending Review', category: 'qualification', icon: 'fa-hourglass-half', color: 'bg-info-light text-info-dark border-info-light' },
     { status: 'Location Issue', category: 'exclusion', icon: 'fa-map-marker-alt', color: 'bg-error-light text-error-dark border-error-light' },
-
-    // Engagement statuses
-    { status: 'Interested', category: 'engagement', icon: 'fa-thumbs-up', color: 'bg-success-light text-success-dark border-success-light' },
     { status: 'Not Interested', category: 'engagement', icon: 'fa-thumbs-down', color: 'bg-error-light text-error-dark border-error-light' },
-    { status: 'Follow Up Required', category: 'engagement', icon: 'fa-redo', color: 'bg-warning-light text-warning-dark border-warning-light' },
     { status: 'Follow Up', category: 'engagement', icon: 'fa-history', color: 'bg-info-light text-info-dark border-info-light' },
-    { status: 'On Hold', category: 'engagement', icon: 'fa-pause-circle', color: 'bg-neutral-100 text-neutral-600 border-neutral-200' },
-
-    // Sales process statuses (NOTE: "Negotiating" and "Quotation" are NOT included as they are deal stages)
-    { status: 'Meeting Scheduled', category: 'sales_process', icon: 'fa-calendar-check', color: 'bg-primary-100 text-primary-dark border-primary-100' },
-    { status: 'Meeting Completed', category: 'sales_process', icon: 'fa-calendar-check', color: 'bg-success-light text-success-dark border-success-light' },
-    { status: 'Proposal Sent', category: 'sales_process', icon: 'fa-file-alt', color: 'bg-info-light text-info-dark border-info-light' },
-    { status: 'Requires Approval', category: 'sales_process', icon: 'fa-user-check', color: 'bg-warning-light text-warning-dark border-warning-light' },
-
-    // Outcome statuses (NOTE: "Lost Lead", "Closed Won", "Closed Lost" are NOT included as they conflict with deal stages)
-    { status: 'Converted', category: 'outcome', icon: 'fa-check-circle', color: 'bg-success text-white border-success' },
-    { status: 'Rejected', category: 'outcome', icon: 'fa-times-circle', color: 'bg-error-light text-error-dark border-error-light' },
-
-    // Exclusion statuses
-    { status: 'Junk Lead', category: 'exclusion', icon: 'fa-ban', color: 'bg-error-light text-error-dark border-error-light' },
-    { status: 'Do Not Contact', category: 'exclusion', icon: 'fa-ban', color: 'bg-error-light text-error-dark border-error-light' }
+    { status: 'Junk Lead', category: 'exclusion', icon: 'fa-ban', color: 'bg-error-light text-error-dark border-error-light' }
   ]
 
   /**
@@ -94,10 +70,14 @@ export class OrganizationLeadStatusService {
     'Not Contacted',
     'Attempted to Contact',
     'Contacted',
-    'Unqualified',
-    'Junk Lead',
     'Dealer',
-    'Associate Disposition'
+    'Junk Lead',
+    'Low Budget',
+    'Follow Up',
+    'Not Interested',
+    'Callback Requested',
+    'Location Issue',
+    'Wrong Number'
   ]
 
   /**

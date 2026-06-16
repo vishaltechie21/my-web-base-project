@@ -69,6 +69,9 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
     'module_access_team',
     'view_tooltip_available',
     'view_tooltip_hold',
+    'available_for_calls',
+    'edit_deal_stages',
+    'edit_lead_status',
   ],
   agent: [
     'access_leads',
@@ -85,6 +88,9 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
     'module_access_deals',
     'module_access_calls',
     'module_access_tasks',
+    'available_for_calls',
+    'edit_deal_stages',
+    'edit_lead_status',
   ],
   other: [],
 };
@@ -179,6 +185,9 @@ export const PERMISSION_TO_FEATURE: Record<string, string> = {
   access_units_grid_view: 'units',
   can_see_overdue_price: 'units',
   can_edit_projects: 'units',
+  available_for_calls: 'leads',
+  edit_lead_status: 'leads',
+  edit_deal_stages: 'deals',
 };
 
 const MANAGER_FALLBACK_MODULE_PERMISSIONS = [

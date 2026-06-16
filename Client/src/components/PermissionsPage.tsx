@@ -685,6 +685,24 @@ export default function PermissionsPage() {
                       disabled={!canManageRole(selectedRole)}
                     />
                   </div>
+                  <div className="pt-2 border-t border-neutral-200 mt-2">
+                    <PermissionToggle
+                      permission="available_for_calls"
+                      description="Available for calls (Show/hide the call button on lead profiles)"
+                      enabled={rolePermissions.includes("available_for_calls")}
+                      onToggle={() => togglePermission("available_for_calls")}
+                      disabled={!canManageRole(selectedRole)}
+                    />
+                  </div>
+                  <div className="pt-2 border-t border-neutral-200 mt-2">
+                    <PermissionToggle
+                      permission="edit_lead_status"
+                      description="Edit lead status (Allow updating the lead status dropdown)"
+                      enabled={rolePermissions.includes("edit_lead_status")}
+                      onToggle={() => togglePermission("edit_lead_status")}
+                      disabled={!canManageRole(selectedRole)}
+                    />
+                  </div>
                 </div>
               )}
             </div>
@@ -884,6 +902,15 @@ export default function PermissionsPage() {
                       description="Allow to view agents with CallerDesk availability active"
                       enabled={rolePermissions.includes("access_agent_filter_deals")}
                       onToggle={() => togglePermission("access_agent_filter_deals")}
+                      disabled={!canManageRole(selectedRole)}
+                    />
+                  </div>
+                  <div className="pt-2 border-t border-neutral-200 mt-2">
+                    <PermissionToggle
+                      permission="edit_deal_stages"
+                      description="Edit deal stages (Allow progressing deal stages)"
+                      enabled={rolePermissions.includes("edit_deal_stages")}
+                      onToggle={() => togglePermission("edit_deal_stages")}
                       disabled={!canManageRole(selectedRole)}
                     />
                   </div>

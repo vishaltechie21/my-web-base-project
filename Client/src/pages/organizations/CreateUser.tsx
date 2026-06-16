@@ -34,6 +34,7 @@ import { ProjectService } from '../../services/projectService'
 import { ProjectAgentService } from '../../services/projectAgentService'
 import type { Project } from '../../types/project'
 import { useProfile } from '../../hooks/useProfile'
+import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 
 // Defaults mapping
 const ROLE_DEFAULT_FEATURES: Record<'hr' | 'manager' | 'agent' | 'other', CRMFeature[]> = {
@@ -81,7 +82,10 @@ const ROLE_DEFAULT_PERMISSIONS: Record<'hr' | 'manager' | 'agent' | 'other', Org
     'module_access_tasks',
     'module_access_team',
     'view_tooltip_available',
-    'view_tooltip_hold'
+    'view_tooltip_hold',
+    'available_for_calls',
+    'edit_deal_stages',
+    'edit_lead_status'
   ],
   agent: [
     'access_leads',
@@ -97,7 +101,10 @@ const ROLE_DEFAULT_PERMISSIONS: Record<'hr' | 'manager' | 'agent' | 'other', Org
     'module_access_leads',
     'module_access_deals',
     'module_access_calls',
-    'module_access_tasks'
+    'module_access_tasks',
+    'available_for_calls',
+    'edit_deal_stages',
+    'edit_lead_status'
   ],
   other: []
 }
@@ -163,6 +170,24 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
           return perms.filter((p) => p !== 'export_leads')
         }
       }
+    },
+    {
+      id: 'available_for_calls',
+      label: 'Available for calls',
+      icon: 'fas fa-phone-volume',
+      checked: (perms) => perms.includes('available_for_calls'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'available_for_calls' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'available_for_calls')
+    },
+    {
+      id: 'edit_lead_status',
+      label: 'Edit lead status',
+      icon: 'fas fa-toggle-on',
+      checked: (perms) => perms.includes('edit_lead_status'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'edit_lead_status' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'edit_lead_status')
     }
   ],
   deals: [
@@ -201,6 +226,15 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
       toggle: (perms, checked) => checked
         ? Array.from(new Set([...perms, 'access_reopen_requests' as OrganizationPermission]))
         : perms.filter((p) => p !== 'access_reopen_requests')
+    },
+    {
+      id: 'edit_deal_stages',
+      label: 'Edit deal stages',
+      icon: 'fas fa-tasks',
+      checked: (perms) => perms.includes('edit_deal_stages'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'edit_deal_stages' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'edit_deal_stages')
     }
   ],
   calling: [
@@ -609,6 +643,9 @@ export default function CreateUser() {
   const [selectedFeatures, setSelectedFeatures] = useState<CRMFeature[]>([])
   const [selectedPermissions, setSelectedPermissions] = useState<OrganizationPermission[]>([])
   const [allUsers, setAllUsers] = useState<CrmUserProfile[]>([])
+  const [orgStatuses, setOrgStatuses] = useState<string[]>([])
+  const [userLeadStatuses, setUserLeadStatuses] = useState<string[]>([])
+  const hasLoadedLeadStatuses = useRef(false)
   const [existingDesignations, setExistingDesignations] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
   const [fetchingData, setFetchingData] = useState(true)
@@ -617,6 +654,7 @@ export default function CreateUser() {
   const [expandedFeatures, setExpandedFeatures] = useState<CRMFeature[]>([])
   const [coreExpanded, setCoreExpanded] = useState(false)
   const [isAddUserSubOpen, setIsAddUserSubOpen] = useState(false)
+  const [isStatusSubOpen, setIsStatusSubOpen] = useState(false)
   const [activeFeatureTab, setActiveFeatureTab] = useState<'crm' | 'hrms'>('crm')
   // CRM sub-group expanded state: each feature group is independently collapsible, all closed by default
   const [crmGroupExpanded, setCrmGroupExpanded] = useState<Record<string, boolean>>({
@@ -655,6 +693,10 @@ export default function CreateUser() {
 
     if (checked && !selectedFeatures.includes(feature)) {
       setSelectedFeatures((prev) => [...prev, feature])
+    }
+
+    if (pageId === 'edit_lead_status') {
+      setIsStatusSubOpen(checked)
     }
   }
 
@@ -726,6 +768,42 @@ export default function CreateUser() {
     loadOptions()
   }, [profile])
 
+  // Fetch organization lead statuses
+  useEffect(() => {
+    const fetchOrgStatuses = async () => {
+      const targetOrgId = profile?.role === 'organization' ? profile.id : profile?.organization_id
+      if (targetOrgId) {
+        try {
+          const statuses = await OrganizationLeadStatusService.getOrganizationStatuses(targetOrgId)
+          const filtered = statuses.filter(s => OrganizationLeadStatusService.LEGACY_STATUSES.includes(s))
+          setOrgStatuses(filtered)
+          if (!isEditMode) {
+            setUserLeadStatuses(filtered)
+          }
+        } catch (err) {
+          console.error('Error fetching org statuses in CreateUser:', err)
+          setOrgStatuses(OrganizationLeadStatusService.LEGACY_STATUSES)
+          if (!isEditMode) {
+            setUserLeadStatuses(OrganizationLeadStatusService.LEGACY_STATUSES)
+          }
+        }
+      } else {
+        setOrgStatuses(OrganizationLeadStatusService.LEGACY_STATUSES)
+        if (!isEditMode) {
+          setUserLeadStatuses(OrganizationLeadStatusService.LEGACY_STATUSES)
+        }
+      }
+    }
+    fetchOrgStatuses()
+  }, [profile, isEditMode])
+
+  // Sync user lead statuses once org statuses are loaded (if not explicitly restricted in edit mode)
+  useEffect(() => {
+    if (orgStatuses.length > 0 && !hasLoadedLeadStatuses.current) {
+      setUserLeadStatuses(orgStatuses)
+    }
+  }, [orgStatuses])
+
   // Load user details for edit mode when allUsers is ready
   useEffect(() => {
     if (!userId || allUsers.length === 0) return
@@ -761,7 +839,15 @@ export default function CreateUser() {
           )
 
           setSelectedSupervisorId(user.reporting_manager_id || '')
+          setIsStatusSubOpen(loadedPermissions.includes('edit_lead_status'))
           setSelectedHrManagerId(user.hr_manager_id || '')
+          if (user.lead_statuses && user.lead_statuses.length > 0) {
+            setUserLeadStatuses(user.lead_statuses.filter(s => OrganizationLeadStatusService.LEGACY_STATUSES.includes(s)))
+            hasLoadedLeadStatuses.current = true
+          } else {
+            setUserLeadStatuses([])
+            hasLoadedLeadStatuses.current = false
+          }
 
           try {
             const agentProjects = await ProjectAgentService.getAgentProjects(userId!)
@@ -964,6 +1050,7 @@ export default function CreateUser() {
         features: resolvedFeatures,
         permissions: resolvedPermissions,
         projectIds: selectedProjects,
+        lead_statuses: userLeadStatuses,
       }
 
       let success = false
@@ -1682,6 +1769,104 @@ export default function CreateUser() {
                             </div>
                           </div>
                         )}
+                        {/* Allowed Lead Statuses Section inside Leads feature box */}
+                        {feature === 'leads' && orgStatuses.length > 0 && (
+                          <div className="mt-4 pt-4 border-t border-gray-200" onClick={(e) => e.stopPropagation()}>
+                            {(() => {
+                              const isEditLeadStatusEnabled = selectedPermissions.includes('edit_lead_status')
+                              return (
+                                <>
+                                  <div className="flex items-center justify-between mb-2">
+                                    <div className={`text-xs font-bold uppercase tracking-wider ${
+                                      isEditLeadStatusEnabled ? 'text-neutral-400' : 'text-neutral-300'
+                                    }`}>
+                                      Allowed Lead Statuses
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                      {isEditLeadStatusEnabled && isStatusSubOpen && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            const allSelected = orgStatuses.every(s => userLeadStatuses.includes(s))
+                                            if (allSelected) {
+                                              setUserLeadStatuses([])
+                                            } else {
+                                              setUserLeadStatuses(orgStatuses)
+                                            }
+                                          }}
+                                          className="text-xs text-primary font-semibold hover:underline cursor-pointer"
+                                        >
+                                          {orgStatuses.every(s => userLeadStatuses.includes(s)) ? 'Deselect All' : 'Select All'}
+                                        </button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.preventDefault()
+                                          e.stopPropagation()
+                                          if (isEditLeadStatusEnabled) {
+                                            setIsStatusSubOpen(!isStatusSubOpen)
+                                          }
+                                        }}
+                                        disabled={!isEditLeadStatusEnabled}
+                                        className={`w-6 h-6 rounded flex items-center justify-center transition-colors ${
+                                          !isEditLeadStatusEnabled
+                                            ? 'opacity-40 cursor-not-allowed text-neutral-300'
+                                            : 'hover:bg-gray-100 text-neutral-500 cursor-pointer'
+                                        }`}
+                                        title={!isEditLeadStatusEnabled ? 'Enable "Edit lead status" to configure allowed statuses' : (isStatusSubOpen ? 'Collapse statuses' : 'Expand statuses')}
+                                      >
+                                        <i className={`fas fa-chevron-${(isStatusSubOpen && isEditLeadStatusEnabled) ? 'up' : 'down'} text-[10px]`}></i>
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  {(isStatusSubOpen && isEditLeadStatusEnabled) && (
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pl-4 border-l-2 border-primary/20">
+                                      {orgStatuses.map((statusName) => {
+                                        const isStatusChecked = userLeadStatuses.includes(statusName)
+                                        return (
+                                          <label
+                                            key={statusName}
+                                            className={`flex items-start gap-2.5 p-2 rounded-lg border text-xs transition-all bg-white ${
+                                              !isEditLeadStatusEnabled
+                                                ? 'opacity-50 cursor-not-allowed border-gray-100 bg-gray-50 text-neutral-400'
+                                                : isStatusChecked
+                                                  ? 'border-primary/30 shadow-sm bg-primary/5 font-semibold text-neutral-800 cursor-pointer'
+                                                  : 'border-gray-200 hover:border-gray-300 cursor-pointer'
+                                            }`}
+                                          >
+                                            <input
+                                              type="checkbox"
+                                              checked={isStatusChecked && isEditLeadStatusEnabled}
+                                              disabled={!isEditLeadStatusEnabled}
+                                              onChange={(e) => {
+                                                if (!isEditLeadStatusEnabled) return
+                                                if (e.target.checked) {
+                                                  setUserLeadStatuses((prev) => [...prev, statusName])
+                                                } else {
+                                                  setUserLeadStatuses((prev) => prev.filter((s) => s !== statusName))
+                                                }
+                                              }}
+                                              className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 disabled:cursor-not-allowed"
+                                            />
+                                            <div className={`font-semibold ${!isEditLeadStatusEnabled ? 'text-neutral-400' : 'text-neutral-700'}`}>{statusName}</div>
+                                          </label>
+                                        )
+                                      })}
+                                    </div>
+                                  )}
+                                  
+                                  {!isEditLeadStatusEnabled && (
+                                    <div className="text-[11px] text-neutral-400 italic mt-1">
+                                      Please enable "Edit lead status" permission above to configure allowed lead statuses.
+                                    </div>
+                                  )}
+                                </>
+                              )
+                            })()}
+                          </div>
+                        )}
 
                         {/* Assign Projects Section inside Units feature box */}
                         {feature === 'units' && projects.length > 1 && (
@@ -1705,6 +1890,27 @@ export default function CreateUser() {
 
                               {isProjDropdownOpen && (
                                 <div className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-xl max-h-60 overflow-y-auto p-2 space-y-1">
+                                  <label
+                                    className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all ${
+                                      projects.every(p => selectedProjects.includes(p.id))
+                                        ? 'bg-primary/5 border-primary/20 shadow-sm font-semibold'
+                                        : 'bg-white border-transparent hover:bg-gray-50'
+                                    }`}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={projects.every(p => selectedProjects.includes(p.id))}
+                                      onChange={(e) => {
+                                        if (e.target.checked) {
+                                          setSelectedProjects(projects.map(p => p.id))
+                                        } else {
+                                          setSelectedProjects([])
+                                        }
+                                      }}
+                                      className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer"
+                                    />
+                                    <div className="font-semibold text-primary">Select All Projects</div>
+                                  </label>
                                   {projects.map((proj) => {
                                     const isProjChecked = selectedProjects.includes(proj.id)
                                     return (

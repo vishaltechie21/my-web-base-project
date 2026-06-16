@@ -22,6 +22,7 @@ import { canUserClickToCallOnLead } from '../../utils/crmAccess'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_GENERAL_TEXT_LENGTH } from '../../utils/inputSanitizers'
 
 const sanitizeAlphaInput = (value: string) => sanitizeAlphabeticInput(value)
+import { hasPermissionSync } from '../../utils/permissions'
 
 /**
  * Overview tab content for the lead profile page.
@@ -70,7 +71,7 @@ export default function LeadProfileOverview({
         hasPermission,
         hasFeature,
         can
-    )
+    ) && hasPermissionSync(profile || null, 'available_for_calls')
     // const isManager = profile?.role === 'manager'
     const isOrganization = profile?.role === 'organization'
     // const isAdministrator = profile?.role === 'administrator'

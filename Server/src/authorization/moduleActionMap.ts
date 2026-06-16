@@ -12,6 +12,8 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
   'leads.export': 'export_leads',
   'leads.profile.view': 'access_lead_profile',
   'leads.assignment_rules.manage': 'manage_assignment_rules',
+  'leads.available_for_calls': 'available_for_calls',
+  'leads.edit_lead_status': 'edit_lead_status',
   'leads.module': 'module_access_leads',
 
   // Deals
@@ -22,6 +24,7 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
   'deals.export': 'export_deals',
   'deals.update': 'access_deals',
   'deals.delete': 'access_deals',
+  'deals.edit_deal_stages': 'edit_deal_stages',
   'deals.module': 'module_access_deals',
 
   // Tasks (CRM)
