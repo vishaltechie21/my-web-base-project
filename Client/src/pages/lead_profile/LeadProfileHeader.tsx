@@ -10,6 +10,10 @@ import type { Database } from '../../types/db'
 import type { CrmUserProfile } from '../../types/user'
 import type { ReopenRequest } from '../../components/ReopenDealModal'
 import LeadProfileClickToCall from '../../components/LeadProfileClickToCall'
+import { usePermissions } from '../../components/layout/permissions-context'
+import { useAuthorizationAccess } from '../../components/layout/authorization-context'
+import { useFeatures } from '../../hooks/useFeatures'
+import { canUserClickToCallOnLead } from '../../utils/crmAccess'
 
 /**
  * Lead profile header that encapsulates navigation, primary actions, and status management.
@@ -36,6 +40,17 @@ export default function LeadProfileHeader({
     canAssignLead,
     canEditLead
 }: LeadProfileHeaderProps) {
+    const { hasPermission } = usePermissions()
+    const { hasFeature } = useFeatures()
+    const { can } = useAuthorizationAccess()
+    const canClickToCall = canUserClickToCallOnLead(
+        profile ?? null,
+        lead.assigned_to,
+        hasPermission,
+        hasFeature,
+        can
+    )
+
     const handleBackClick = () => {
         if (shouldBlockTopAction()) {
             return
@@ -306,7 +321,7 @@ export default function LeadProfileHeader({
                         </>
                     )}
 
-                    {profile?.role === 'agent' && (
+                    {canClickToCall && (
                         <>
                             <LeadProfileClickToCall
                                 leadId={lead.id}

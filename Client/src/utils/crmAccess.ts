@@ -210,6 +210,38 @@ export function canUserViewIvrWale(
   return canUserViewCallerDesk(profile, hasPermission, hasFeature);
 }
 
+/** Lead profile click-to-call: assigned owner or users with calling module access */
+export function canUserClickToCallOnLead(
+  profile: CrmUserProfile | null,
+  leadAssignedTo: string | null | undefined,
+  hasPermission: (permission: OrganizationPermission) => boolean,
+  hasFeature: (feature: CRMFeature) => boolean,
+  can?: (module: string, action: string) => boolean
+): boolean {
+  if (!profile) return false;
+
+  const hasCallingAccess =
+    (can?.('calling', 'desk.view') ?? false) ||
+    (can?.('calling', 'history.view') ?? false) ||
+    hasPermission('module_access_calls') ||
+    hasPermission('access_caller_desk') ||
+    hasPermission('access_call_history');
+
+  if (profile.role === 'organization' || profile.role === 'administrator') {
+    return hasCallingAccess || memberCanViewModule(profile, 'calling', hasPermission, hasFeature, [
+      'module_access_calls',
+      'access_caller_desk',
+      'access_call_history',
+    ]);
+  }
+
+  if (leadAssignedTo && leadAssignedTo === profile.id) {
+    return true;
+  }
+
+  return hasCallingAccess;
+}
+
 /** Progress deal stages on a lead (assigned owner or deals update access). */
 export function canUserProgressDealStage(
   profile: CrmUserProfile | null,

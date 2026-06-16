@@ -14,6 +14,10 @@ import { formatDate } from '../../utils/dateFormat'
 import LeadUnitHoldCard from './LeadUnitHoldCard'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
 import { PretextContent } from '../../components/PretextContent'
+import { usePermissions } from '../../components/layout/permissions-context'
+import { useAuthorizationAccess } from '../../components/layout/authorization-context'
+import { useFeatures } from '../../hooks/useFeatures'
+import { canUserClickToCallOnLead } from '../../utils/crmAccess'
 
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_GENERAL_TEXT_LENGTH } from '../../utils/inputSanitizers'
 
@@ -57,6 +61,16 @@ export default function LeadProfileOverview({
     }
 
     const isAgent = profile?.role === 'agent'
+    const { hasPermission } = usePermissions()
+    const { hasFeature } = useFeatures()
+    const { can } = useAuthorizationAccess()
+    const canClickToCallOnLead = canUserClickToCallOnLead(
+        profile ?? null,
+        lead.assigned_to,
+        hasPermission,
+        hasFeature,
+        can
+    )
     // const isManager = profile?.role === 'manager'
     const isOrganization = profile?.role === 'organization'
     // const isAdministrator = profile?.role === 'administrator'
@@ -198,7 +212,7 @@ export default function LeadProfileOverview({
                                                 </p>
                                             </Tooltip>
                                         </div>
-                                        {isAgent && (
+                                        {canClickToCallOnLead && (
                                             <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-1/2 right-4 transform -translate-y-1/2">
                                                 <ClickToCall
                                                     leadId={lead.id}
@@ -278,7 +292,7 @@ export default function LeadProfileOverview({
                                                 </div>
                                                 {canEditLead && (
                                                     <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-1/2 right-4 transform -translate-y-1/2 flex items-center gap-2">
-                                                        {isAgent && (
+                                                        {canClickToCallOnLead && (
                                                             <ClickToCall
                                                                 leadId={lead.id}
                                                                 phoneNumber={lead.mobile}

@@ -128,10 +128,15 @@ export class LeadsPageService {
     role: string
     organization_id: string | null
     phone?: string | null
+    profile_type?: string | null
+    agent_type?: string | null
+    preferences?: Record<string, unknown> | null
   }> {
     const { data: target, error } = await supabase
       .from('users')
-      .select('id, name, email, role, organization_id, phone, status, parent_id')
+      .select(
+        'id, name, email, role, organization_id, phone, status, parent_id, profile_type, agent_type, preferences'
+      )
       .eq('id', targetUserId)
       .single()
 
@@ -150,12 +155,28 @@ export class LeadsPageService {
       organization_id: string | null
       phone?: string | null
       parent_id?: string | null
+      profile_type?: string | null
+      agent_type?: string | null
+      preferences?: Record<string, unknown> | null
+    }
+
+    const buildResult = () => ({
+      id: t.id,
+      name: t.name,
+      email: t.email,
+      role: t.role,
+      organization_id: t.organization_id,
+      phone: t.phone ?? null,
+      profile_type: t.profile_type ?? null,
+      agent_type: t.agent_type ?? null,
+      preferences: t.preferences ?? null
+    })
+
+    if (ctx.userId === targetUserId) {
+      return buildResult()
     }
 
     if (ctx.userRole === 'organization') {
-      if (!['agent', 'independent_agent', 'channel_partner'].includes(t.role)) {
-        throw new Error('Forbidden')
-      }
       if (t.organization_id !== ctx.userId) {
         throw new Error('Forbidden')
       }
@@ -165,14 +186,15 @@ export class LeadsPageService {
         ctx
       )
     } else if (ctx.userRole === 'administrator') {
-      if (!['agent', 'independent_agent', 'channel_partner'].includes(t.role)) {
-        throw new Error('Forbidden')
-      }
+      // administrators may look up assignees across orgs
     } else {
-      throw new Error('Forbidden')
+      await LeadAccessService.assertCanAssignLeadTo(
+        { id: t.id, role: t.role, organization_id: t.organization_id, parent_id: t.parent_id ?? null },
+        ctx
+      )
     }
 
-    return t
+    return buildResult()
   }
 
   static async getAgentRowForView(
