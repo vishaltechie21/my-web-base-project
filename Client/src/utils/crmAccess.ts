@@ -246,7 +246,7 @@ export function canUserClickToCallOnLead(
 export function canUserProgressDealStage(
   profile: CrmUserProfile | null,
   leadAssignedTo: string | null | undefined,
-  can?: (module: string, action: string) => boolean
+  _can?: (module: string, action: string) => boolean
 ): boolean {
   if (!profile) return false;
   if (profile.role === 'organization' || profile.role === 'administrator') return true;

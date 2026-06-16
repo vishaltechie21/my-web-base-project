@@ -12,9 +12,7 @@ import type { ReopenRequest } from '../../components/ReopenDealModal'
 import LeadProfileClickToCall from '../../components/LeadProfileClickToCall'
 import { hasPermissionSync } from '../../utils/permissions'
 import { usePermissions } from '../../components/layout/permissions-context'
-import { useAuthorizationAccess } from '../../components/layout/authorization-context'
 import { useFeatures } from '../../hooks/useFeatures'
-import { canUserClickToCallOnLead } from '../../utils/crmAccess'
 
 /**
  * Lead profile header that encapsulates navigation, primary actions, and status management.
@@ -43,14 +41,7 @@ export default function LeadProfileHeader({
 }: LeadProfileHeaderProps) {
     const { hasPermission } = usePermissions()
     const { hasFeature } = useFeatures()
-    const { can } = useAuthorizationAccess()
-    const canClickToCall = canUserClickToCallOnLead(
-        profile ?? null,
-        lead.assigned_to,
-        hasPermission,
-        hasFeature,
-        can
-    )
+
 
     const getStatusChangeTooltip = () => {
         if (canEditLeadStatus) return undefined
