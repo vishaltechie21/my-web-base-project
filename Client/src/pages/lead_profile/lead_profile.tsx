@@ -1730,16 +1730,18 @@ export default function LeadProfile() {
             setLead(updated)
 
             // Trigger deal stage change notification
-            notifyDealStageChange({
-                leadId: lead.id,
-                leadName: lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown',
-                oldStage: oldStage,
-                newStage: newStage,
-                agentId: lead.assigned_to || '',
-                organizationId: lead.organization_id || profile.organization_id || '',
-                updatedById: profile.id,
-                updatedByName: profile.name || profile.full_name || 'Team Member'
-            }).catch(err => console.error('Error sending deal stage change notification:', err))
+            if (profile) {
+                notifyDealStageChange({
+                    leadId: lead.id,
+                    leadName: lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown',
+                    oldStage: oldStage,
+                    newStage: newStage,
+                    agentId: lead.assigned_to || '',
+                    organizationId: lead.organization_id || profile.organization_id || '',
+                    updatedById: profile.id,
+                    updatedByName: profile.name || profile.full_name || 'Team Member'
+                }).catch(err => console.error('Error sending deal stage change notification:', err))
+            }
 
             const userName = profile?.name?.trim() || 'Unknown User'
 

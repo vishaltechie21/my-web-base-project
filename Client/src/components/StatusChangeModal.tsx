@@ -3,7 +3,7 @@ import Swal from 'sweetalert2'
 import { createLeadUpdateTimelineEvent } from '../utils/timelineUtils'
 import { updateLeadApi } from '../services/leadsServerApi'
 import type { Database } from '../types/db'
-import { useAuth } from './layout/auth-context'
+import { useProfile } from '../hooks/useProfile'
 import { notifyLeadStatusChange } from '../utils/notifications'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
@@ -97,7 +97,7 @@ export default function StatusChangeModal({
   onAddTask,
   callDetails
 }: StatusChangeModalProps) {
-  const { profile } = useAuth()
+  const { data: profile } = useProfile()
   const [description, setDescription] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [createTask, setCreateTask] = useState(false)
