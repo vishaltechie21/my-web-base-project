@@ -174,27 +174,12 @@ export class LeadsService {
       throw new Error('Assignee is not active');
     }
 
-    if (userRole === 'organization') {
-      if (!['agent', 'independent_agent', 'channel_partner'].includes(assignee.role)) {
-        throw new Error('Invalid assignee role');
-      }
-      if (assignee.organization_id !== userId) {
-        throw new Error('You can only assign to users in your organization');
-      }
-    } else if (userRole === 'manager' || userRole === 'channel_partner') {
-      if (assignee.role !== 'agent' || assignee.parent_id !== userId) {
-        throw new Error('You can only assign to agents under your management');
-      }
-    } else if (userRole === 'administrator') {
-      if (!['agent', 'independent_agent', 'channel_partner'].includes(assignee.role)) {
-        throw new Error('Invalid assignee role');
-      }
-      if (leadOrganizationId && assignee.organization_id !== leadOrganizationId) {
-        throw new Error('Assignee must belong to the lead organization');
-      }
-    } else {
-      throw new Error('Forbidden');
-    }
+    const ctx: LeadAccessContext = {
+      userId,
+      userRole,
+      organizationId: organizationId ?? null,
+    };
+    await LeadAccessService.assertCanAssignLeadTo(assignee, ctx, leadOrganizationId);
 
     return assignee;
   }

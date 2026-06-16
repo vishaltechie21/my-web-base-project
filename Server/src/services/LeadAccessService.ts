@@ -168,4 +168,52 @@ export class LeadAccessService {
     const visible = await this.getManagerVisibleAssigneeIds(userId, ctx.organizationId);
     return visible.includes(agentId);
   }
+
+  static async assertCanAssignLeadTo(
+    assignee: { id: string; role: string; organization_id: string | null; parent_id?: string | null },
+    ctx: LeadAccessContext,
+    leadOrganizationId?: string | null
+  ): Promise<void> {
+    const { userRole, userId } = ctx;
+
+    if (userRole === 'organization') {
+      if (!['agent', 'independent_agent', 'channel_partner'].includes(assignee.role)) {
+        throw new Error('Invalid assignee role');
+      }
+      if (assignee.organization_id !== userId) {
+        throw new Error('You can only assign to users in your organization');
+      }
+      return;
+    }
+
+    if (userRole === 'manager') {
+      if (assignee.role !== 'agent') {
+        throw new Error('You can only assign to agents under your management');
+      }
+      const visible = await this.verifyAgentVisibleToOrgOrManager(assignee.id, ctx);
+      if (!visible) {
+        throw new Error('You can only assign to agents under your management');
+      }
+      return;
+    }
+
+    if (userRole === 'channel_partner') {
+      if (assignee.role !== 'agent' || assignee.parent_id !== userId) {
+        throw new Error('You can only assign to agents under your management');
+      }
+      return;
+    }
+
+    if (userRole === 'administrator') {
+      if (!['agent', 'independent_agent', 'channel_partner'].includes(assignee.role)) {
+        throw new Error('Invalid assignee role');
+      }
+      if (leadOrganizationId && assignee.organization_id !== leadOrganizationId) {
+        throw new Error('Assignee must belong to the lead organization');
+      }
+      return;
+    }
+
+    throw new Error('Forbidden');
+  }
 }
