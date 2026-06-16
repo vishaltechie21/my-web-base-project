@@ -210,6 +210,17 @@ export function canUserViewIvrWale(
   return canUserViewCallerDesk(profile, hasPermission, hasFeature);
 }
 
+/** Progress deal stages on a lead (assigned owner or deals update access). */
+export function canUserProgressDealStage(
+  profile: CrmUserProfile | null,
+  leadAssignedTo: string | null | undefined,
+  can: (module: string, action: string) => boolean
+): boolean {
+  if (!profile) return false;
+  if (leadAssignedTo && leadAssignedTo === profile.id) return true;
+  return can('deals', 'update');
+}
+
 export function canUserViewDeals(
   profile: CrmUserProfile | null,
   hasPermission: (permission: OrganizationPermission) => boolean,

@@ -13,6 +13,9 @@ import { SaleService } from '../services/saleService'
 import { QuotationService } from '../services/quotationService'
 import { NumberInput } from './NumberInput'
 import { useFeatures } from '../hooks/useFeatures'
+import { usePermissions } from '../components/layout/permissions-context'
+import { useAuthorizationAccess } from '../components/layout/authorization-context'
+import { canSelectProjectInDealStage } from '../utils/unitsAccess'
 import { useProfile } from '../hooks/useProfile'
 import type { HoldEntry } from '../types/project'
 import { DEAL_VALUE_DIGIT_LIMIT, formatDealValueInput, isDealValueWithinLimit } from '../utils/dealValue'
@@ -94,8 +97,10 @@ export default function DealClosedWonModal({
   currentDealValue
 }: DealClosedWonModalProps) {
   const { hasFeature } = useFeatures()
-  const hasInventoryFeature = hasFeature('units')
   const { data: profile } = useProfile()
+  const { hasPermission } = usePermissions()
+  const { can } = useAuthorizationAccess()
+  const hasInventoryFeature = canSelectProjectInDealStage(profile ?? null, hasPermission, hasFeature, can)
   const { logActivity } = useActivityLog()
   const [amount, setAmount] = useState('')
   const [unitSoldPrices, setUnitSoldPrices] = useState<Map<string, string>>(new Map()) // Map<unitId, price>

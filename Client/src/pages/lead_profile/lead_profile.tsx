@@ -1679,8 +1679,33 @@ export default function LeadProfile() {
         }
         if (!lead) return
 
-        if (newStage === 'Negotiation' && hasInventoryFeature) {
+        if (newStage === 'Negotiation') {
             setShowNegotiationModal(true)
+            return
+        }
+
+        if (newStage === 'Quotation') {
+            setShowQuotationModal(true)
+            return
+        }
+
+        if (newStage === 'Site Visit') {
+            setShowSiteVisitModal(true)
+            return
+        }
+
+        if (newStage === 'Qualified') {
+            setShowQualifiedModal(true)
+            return
+        }
+
+        if (newStage === 'Closed Won') {
+            setShowClosedWonModal(true)
+            return
+        }
+
+        if (newStage === 'Closed Lost') {
+            setShowClosedLostModal(true)
             return
         }
 
@@ -2727,9 +2752,9 @@ export default function LeadProfile() {
                 onShowClosedWonModal={setShowClosedWonModal}
                 onShowClosedLostModal={setShowClosedLostModal}
                 onShowSiteVisitModal={setShowSiteVisitModal}
-                onShowNegotiationModal={hasInventoryFeature ? setShowNegotiationModal : undefined}
+                onShowNegotiationModal={setShowNegotiationModal}
                 onShowQualifiedModal={setShowQualifiedModal}
-                onShowQuotationModal={hasInventoryFeature ? setShowQuotationModal : undefined}
+                onShowQuotationModal={setShowQuotationModal}
                 onStageChange={handleStageChange}
             />
 
@@ -2849,7 +2874,6 @@ export default function LeadProfile() {
                 setShowQualifiedModal={setShowQualifiedModal}
                 showQuotationModal={showQuotationModal}
                 setShowQuotationModal={setShowQuotationModal}
-                hasInventoryFeature={hasInventoryFeature}
                 showStatusChangeModal={showStatusChangeModal}
                 setShowStatusChangeModal={setShowStatusChangeModal}
                 pendingStatusChange={pendingStatusChange}

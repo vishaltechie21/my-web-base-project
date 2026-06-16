@@ -46,7 +46,6 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
         setShowQualifiedModal,
         showQuotationModal,
         setShowQuotationModal,
-        hasInventoryFeature,
         showStatusChangeModal,
         setShowStatusChangeModal,
         pendingStatusChange,
@@ -346,7 +345,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                 />
             )}
 
-            {hasInventoryFeature && showQuotationModal && lead && (
+            {showQuotationModal && lead && (
                 <DealQuotationModal
                     isOpen={showQuotationModal}
                     onClose={() => setShowQuotationModal(false)}
@@ -360,7 +359,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                 />
             )}
 
-            {hasInventoryFeature && showNegotiationModal && lead && (
+            {showNegotiationModal && lead && (
                 <DealNegotiationPlotModal
                     isOpen={showNegotiationModal}
                     onClose={() => setShowNegotiationModal(false)}
@@ -635,7 +634,6 @@ type LeadProfileModalsProps = {
     setShowQualifiedModal: React.Dispatch<React.SetStateAction<boolean>>
     showQuotationModal: boolean
     setShowQuotationModal: React.Dispatch<React.SetStateAction<boolean>>
-    hasInventoryFeature: boolean
     showStatusChangeModal: boolean
     setShowStatusChangeModal: React.Dispatch<React.SetStateAction<boolean>>
     pendingStatusChange: {

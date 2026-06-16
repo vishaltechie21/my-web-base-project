@@ -153,6 +153,13 @@ export const authz = {
       { module: 'units', action: 'view' },
     ]),
   },
+  /** Deal-stage project/unit reads: inventory users or anyone with deals access */
+  dealStageInventory: {
+    read: authorizeAny([
+      { module: 'deals', action: 'view' },
+      { module: 'units', action: 'view' },
+    ]),
+  },
   crmSales: {
     view: authorize('deals', 'view'),
     manage: authorize('deals', 'update'),

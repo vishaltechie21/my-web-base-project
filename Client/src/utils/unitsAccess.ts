@@ -107,6 +107,26 @@ export function canUserViewUnitsGrid(
   );
 }
 
+/** Deal-stage modals: show assigned project picker when user can work deals or inventory */
+export function canSelectProjectInDealStage(
+  profile: CrmUserProfile | null,
+  hasPermission: PermissionCheck,
+  hasFeature: FeatureCheck,
+  can: ModuleCheck
+): boolean {
+  if (!profile) return false;
+  if (profile.role === 'organization') return true;
+  if (profile.role === 'administrator') return hasFeature('units');
+  return (
+    can('deals', 'view') ||
+    hasPermission('access_deals') ||
+    hasPermission('access_leads') ||
+    hasPermission('module_access_leads') ||
+    hasFeature('units') ||
+    hasUnitsModuleAccess(hasPermission, hasFeature, can)
+  );
+}
+
 export function getInventoryProjectsPath(profile: CrmUserProfile | null | undefined): string {
   return getRoleBasedRoute('/projects', profile?.role);
 }

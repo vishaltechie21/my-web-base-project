@@ -3,6 +3,8 @@ import type { Dispatch, SetStateAction } from 'react'
 import type { Database } from '../../types/db'
 import { formatDate } from '../../utils/dateFormat'
 import { useProfile } from '../../hooks/useProfile'
+import { useAuthorizationAccess } from '../../components/layout/authorization-context'
+import { canUserProgressDealStage } from '../../utils/crmAccess'
 
 /**
  * Deal stage progress navigator for lead profiles.
@@ -21,7 +23,8 @@ export default function LeadProfileDealStages({
     onStageChange
 }: LeadProfileDealStagesProps) {
     const { data: profile } = useProfile()
-    const isAgent = profile?.role === 'agent'
+    const { can } = useAuthorizationAccess()
+    const canProgressDealStage = canUserProgressDealStage(profile ?? null, lead.assigned_to, can)
 
     if (!lead.is_deal) {
         return null
@@ -107,7 +110,7 @@ export default function LeadProfileDealStages({
     }
 
     const handleStageClick = (stage: Stage) => {
-        if (!isAgent) {
+        if (!canProgressDealStage) {
             return
         }
         if (shouldBlockTopAction()) {
@@ -121,31 +124,19 @@ export default function LeadProfileDealStages({
         } else if (stage === 'Closed Lost') {
             onShowClosedLostModal(true)
         } else if (stage === 'Qualified') {
-            if (onShowQualifiedModal) {
-                onShowQualifiedModal(true)
-            } else {
-                onStageChange(stage)
-            }
+            onShowQualifiedModal(true)
         } else if (stage === 'Site Visit') {
             onShowSiteVisitModal(true)
         } else if (stage === 'Quotation') {
-            if (onShowQuotationModal) {
-                onShowQuotationModal(true)
-            } else {
-                onStageChange(stage)
-            }
+            onShowQuotationModal(true)
         } else if (stage === 'Negotiation') {
-            if (onShowNegotiationModal) {
-                onShowNegotiationModal(true)
-            } else {
-                onStageChange(stage)
-            }
+            onShowNegotiationModal(true)
         } else {
             onStageChange(stage)
         }
     }
 
-    const canChangeStage = isAgent && !isDealClosed && !areTopActionsTemporarilyDisabled
+    const canChangeStage = canProgressDealStage && !isDealClosed && !areTopActionsTemporarilyDisabled
 
     return (
         <div className="mb-6 bg-white rounded-lg shadow-lg border p-4">
@@ -194,8 +185,8 @@ export default function LeadProfileDealStages({
                                 title={
                                     isDealClosed
                                         ? 'This deal is closed and cannot be changed'
-                                        : !isAgent
-                                            ? 'Only agents can change deal stages'
+                                        : !canProgressDealStage
+                                            ? 'Only the assigned owner or users with deal access can change stages'
                                             : undefined
                                 }
                             >
@@ -219,9 +210,9 @@ type LeadProfileDealStagesProps = {
     onShowClosedWonModal: Dispatch<SetStateAction<boolean>>
     onShowClosedLostModal: Dispatch<SetStateAction<boolean>>
     onShowSiteVisitModal: Dispatch<SetStateAction<boolean>>
-    onShowNegotiationModal?: Dispatch<SetStateAction<boolean>>
-    onShowQualifiedModal?: Dispatch<SetStateAction<boolean>>
-    onShowQuotationModal?: Dispatch<SetStateAction<boolean>>
+    onShowNegotiationModal: Dispatch<SetStateAction<boolean>>
+    onShowQualifiedModal: Dispatch<SetStateAction<boolean>>
+    onShowQuotationModal: Dispatch<SetStateAction<boolean>>
     onStageChange: (stage: string) => void | Promise<void>
 }
 

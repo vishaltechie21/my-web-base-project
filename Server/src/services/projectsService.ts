@@ -1,4 +1,5 @@
 import { supabase } from '../config/database.js';
+import { HierarchyService } from '../authorization/HierarchyService.js';
 import {
   Project,
   ProjectWithPlots,
@@ -176,6 +177,39 @@ export class ProjectsService {
   }
 
   /**
+   * Project IDs visible to a scoped user (self + reporting descendants).
+   * Returns null for administrator/organization (no assignment filter).
+   */
+  private static async getAssignedProjectIdsForScopedUser(
+    organizationId: string | null | undefined,
+    userId: string,
+    userRole: string
+  ): Promise<string[] | null> {
+    if (userRole === 'administrator' || userRole === 'organization') {
+      return null;
+    }
+
+    let descendants: string[] = [];
+    if (organizationId) {
+      descendants = await HierarchyService.getDescendantUserIds(organizationId, userId);
+    } else {
+      const { data, error } = await supabase.from('users').select('id').eq('parent_id', userId);
+      if (error) throw error;
+      descendants = (data || []).map((row) => String(row.id));
+    }
+
+    const allowedUserIds = [userId, ...descendants];
+    const { data: assignments, error: assignmentsError } = await supabase
+      .from('project_agents')
+      .select('project_id')
+      .in('agent_id', allowedUserIds)
+      .eq('is_active', true);
+
+    if (assignmentsError) throw assignmentsError;
+    return [...new Set((assignments || []).map((row) => String(row.project_id)))];
+  }
+
+  /**
    * Get all projects for an organization
    */
   static async getLeadsProjects(organizationId: string, userRole: string, userId: string, includeHidden = false, projectOrganizationId?: string) {
@@ -191,18 +225,14 @@ export class ProjectsService {
       query = query.or('is_hidden.is.null,is_hidden.eq.false');
     }
 
-    // Filter projects by assignments for agent, manager, and other roles
-    if (userRole === 'agent' || userRole === 'manager' || userRole === 'other') {
-      const { data: assignments, error: assignmentsError } = await supabase
-        .from('project_agents')
-        .select('project_id')
-        .eq('agent_id', userId)
-        .eq('is_active', true);
-
-      if (assignmentsError) throw assignmentsError;
-      const projectIds = (assignments || []).map(a => a.project_id);
-      if (projectIds.length === 0) return [];
-      query = query.in('id', projectIds);
+    const assignedProjectIds = await this.getAssignedProjectIdsForScopedUser(
+      organizationId,
+      userId,
+      userRole
+    );
+    if (assignedProjectIds !== null) {
+      if (assignedProjectIds.length === 0) return [];
+      query = query.in('id', assignedProjectIds);
     }
 
     const { data, error } = await query.order('created_at', { ascending: false });
@@ -214,20 +244,16 @@ export class ProjectsService {
    * Get a single project with plots and blocks
    */
   static async getProject(projectId: string, organizationId: string | null, userRole: string, userId?: string) {
-    // Enforce assignment verification for non-admin/non-org users
-    if (userRole === 'agent' || userRole === 'manager' || userRole === 'other') {
+    if (userRole !== 'administrator' && userRole !== 'organization') {
       if (!userId) {
         throw new Error('Unauthorized');
       }
-      const { data: assignment, error: assignmentError } = await supabase
-        .from('project_agents')
-        .select('id')
-        .eq('project_id', projectId)
-        .eq('agent_id', userId)
-        .eq('is_active', true)
-        .maybeSingle();
-
-      if (assignmentError || !assignment) {
+      const assignedProjectIds = await this.getAssignedProjectIdsForScopedUser(
+        organizationId,
+        userId,
+        userRole
+      );
+      if (!assignedProjectIds?.includes(projectId)) {
         throw new Error('Project not found or access denied');
       }
     }
