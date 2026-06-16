@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '../lib/supabase'
 import Swal from 'sweetalert2'
 import { createLeadUpdateTimelineEvent } from '../utils/timelineUtils'
+import { updateLeadApi } from '../services/leadsServerApi'
 import type { Database } from '../types/db'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
@@ -186,16 +186,11 @@ export default function StatusChangeModal({
       const oldDescription = lead.description || ''
       const newDescription = description.trim()
 
-      // Update lead with new status and description
-      const { error } = await supabase
-        .from('leads')
-        .update({
-          status: activeNewStatus,
-          description: newDescription
-        })
-        .eq('id', leadId)
-
-      if (error) throw error
+      // Update lead with new status and description via server API (permission-checked)
+      await updateLeadApi(leadId, {
+        status: activeNewStatus,
+        description: newDescription
+      })
 
       // Store old data for timeline event
       const oldData = { ...lead }
@@ -253,9 +248,10 @@ export default function StatusChangeModal({
       }, 300)
     } catch (error) {
       console.error('Error updating status:', error)
+      const message = error instanceof Error ? error.message : 'Unknown error'
       await Swal.fire({
         title: 'Error!',
-        text: 'Failed to update status. Please try again.',
+        text: message.includes('Failed') ? message : `Failed to update status: ${message}`,
         icon: 'error',
         didOpen: () => {
           const container = document.querySelector('.swal2-container') as HTMLElement
