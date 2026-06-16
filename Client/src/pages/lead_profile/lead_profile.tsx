@@ -38,6 +38,7 @@ import UnitReleaseRequestModal from '../../components/UnitReleaseRequestModal'
 import { unitReleaseRequestService } from '../../services/unitReleaseRequestService'
 import { ProjectService } from '../../services/projectService'
 import type { PlotHoldCleanupInput } from '../../types/project'
+import { notifyLeadDelete, notifyDealStageChange } from '../../utils/notifications'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
 import { validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_COMPANY_LENGTH, MAX_ADDRESS_LENGTH, MAX_GENERAL_TEXT_LENGTH, MAX_TITLE_LENGTH, sanitizeTitleInput } from '../../utils/inputSanitizers'
 import { canUserAssignLead, canUserEditLead, canUserEditLeadStatus } from '../../utils/crmAccess'
@@ -1728,6 +1729,18 @@ export default function LeadProfile() {
             const updated = (await updateLeadApi(lead.id, { deal_stage: newStage })) as LeadRow
             setLead(updated)
 
+            // Trigger deal stage change notification
+            notifyDealStageChange({
+                leadId: lead.id,
+                leadName: lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown',
+                oldStage: oldStage,
+                newStage: newStage,
+                agentId: lead.assigned_to || '',
+                organizationId: lead.organization_id || profile.organization_id || '',
+                updatedById: profile.id,
+                updatedByName: profile.name || profile.full_name || 'Team Member'
+            }).catch(err => console.error('Error sending deal stage change notification:', err))
+
             const userName = profile?.name?.trim() || 'Unknown User'
 
             // Create timeline event for stage change
@@ -2684,6 +2697,16 @@ export default function LeadProfile() {
                     leadId: lead.id,
                     leadName: lead.full_name || lead.first_name || 'Unknown'
                 })
+
+                // Trigger deletion notification
+                notifyLeadDelete({
+                    leadId: lead.id,
+                    leadName: lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown',
+                    agentId: lead.assigned_to || '',
+                    organizationId: lead.organization_id || profile.organization_id || '',
+                    deletedById: profile.id,
+                    deletedByName: profile.name || profile.full_name || 'Team Member'
+                }).catch(err => console.error('Error sending lead delete notification:', err))
 
                 await Swal.fire(
                     'Deleted!',

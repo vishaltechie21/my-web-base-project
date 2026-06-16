@@ -3,6 +3,8 @@ import Swal from 'sweetalert2'
 import { createLeadUpdateTimelineEvent } from '../utils/timelineUtils'
 import { updateLeadApi } from '../services/leadsServerApi'
 import type { Database } from '../types/db'
+import { useAuth } from './layout/auth-context'
+import { notifyLeadStatusChange } from '../utils/notifications'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
@@ -95,6 +97,7 @@ export default function StatusChangeModal({
   onAddTask,
   callDetails
 }: StatusChangeModalProps) {
+  const { profile } = useAuth()
   const [description, setDescription] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [createTask, setCreateTask] = useState(false)
@@ -191,6 +194,20 @@ export default function StatusChangeModal({
         status: activeNewStatus,
         description: newDescription
       })
+
+      // Send status change notification to team/stakeholders
+      if (profile) {
+        notifyLeadStatusChange({
+          leadId,
+          leadName: lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown',
+          oldStatus: oldStatus || 'Not Contacted',
+          newStatus: activeNewStatus,
+          agentId: lead.assigned_to || '',
+          organizationId: lead.organization_id || profile.organization_id || '',
+          updatedById: profile.id,
+          updatedByName: profile.name || profile.full_name || 'Team Member'
+        }).catch(err => console.error('Error triggering status change notification:', err))
+      }
 
       // Store old data for timeline event
       const oldData = { ...lead }

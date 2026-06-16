@@ -938,8 +938,8 @@ export default function PlotDetailsModal({
 
         await ProjectService.updatePlot(plot.id, updateData, profile)
         
-        // Notify stakeholders for Hold or Registry
-        if (formData.status === 'hold' || formData.status === 'registry') {
+        // Notify stakeholders and inventory permissioned users on status change
+        if (plot && formData.status !== plot.status) {
           const { data: project } = await supabase
             .from('projects')
             .select('name')
@@ -951,7 +951,7 @@ export default function PlotDetailsModal({
             projectName: project?.name || 'Unknown Project',
             unitNumber: formData.plot_number.trim(),
             organizationId: profile.organization_id || profile.id,
-            status: formData.status as 'hold' | 'registry'
+            status: formData.status
           })
         }
 
@@ -988,22 +988,20 @@ export default function PlotDetailsModal({
 
         await ProjectService.createPlot(projectId, createData, profile)
 
-        // Notify stakeholders for Hold or Registry
-        if (formData.status === 'hold' || formData.status === 'registry') {
-          const { data: project } = await supabase
-            .from('projects')
-            .select('name')
-            .eq('id', projectId)
-            .single()
+        // Notify stakeholders and inventory permissioned users on creation
+        const { data: project } = await supabase
+          .from('projects')
+          .select('name')
+          .eq('id', projectId)
+          .single()
 
-          await notifyUnitEvent({
-            projectId,
-            projectName: project?.name || 'Unknown Project',
-            unitNumber: formData.plot_number.trim(),
-            organizationId: profile.organization_id || profile.id,
-            status: formData.status as 'hold' | 'registry'
-          })
-        }
+        await notifyUnitEvent({
+          projectId,
+          projectName: project?.name || 'Unknown Project',
+          unitNumber: formData.plot_number.trim(),
+          organizationId: profile.organization_id || profile.id,
+          status: formData.status
+        })
 
         void Swal.fire({
 

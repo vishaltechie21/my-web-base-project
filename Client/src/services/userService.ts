@@ -223,6 +223,7 @@ export class UserService {
     status?: string; 
     organization_id?: string;
     reporting_manager_id?: string;
+    permission?: string;
   }): Promise<CrmUserProfile[]> {
     try {
       const queryParams = new URLSearchParams();
@@ -237,6 +238,7 @@ export class UserService {
         if (filters.status) queryParams.append('status', filters.status);
         if (filters.organization_id) queryParams.append('organization_id', filters.organization_id);
         if (filters.reporting_manager_id) queryParams.append('reporting_manager_id', filters.reporting_manager_id);
+        if (filters.permission) queryParams.append('permission', filters.permission);
       }
 
       const url = `${API_BASE_URL}/api/users${queryParams.toString() ? `?${queryParams.toString()}` : ''}`;

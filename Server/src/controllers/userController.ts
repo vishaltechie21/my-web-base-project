@@ -1269,7 +1269,11 @@ export class UserController {
           descendants = (legacyDescendants || []).map((u) => u.id);
         }
 
-        if (descendants.length > 0) {
+        if (role === 'administrator') {
+          // System administrators are global, allow query
+        } else if (role === 'manager' && orgId) {
+          query = query.eq('organization_id', orgId);
+        } else if (descendants.length > 0) {
           const allowedIds = [callerId, ...descendants];
           query = query.in('id', allowedIds);
         } else {
@@ -1842,8 +1846,34 @@ export class UserController {
   static async getUserById(req: Request, res: Response): Promise<void> {
     try {
       const { id } = req.params;
+      const typed = req as any;
+      const callerId = typed.userId;
+      const callerRole = typed.userRole;
+      const callerOrgId = typed.organizationId;
+
+      if (!callerId) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+
       const { data, error } = await supabase.from('users').select('*').eq('id', id).single();
-      if (error) throw error;
+      if (error) {
+        res.status(404).json({ success: false, error: 'User not found' });
+        return;
+      }
+
+      // Enforce organization boundaries
+      if (callerRole !== 'administrator') {
+        const isSelf = callerId === data.id;
+        const isOrgMatch = callerOrgId && (callerOrgId === data.organization_id || id === callerOrgId);
+        const isUserOrg = callerRole === 'organization' && data.organization_id === callerId;
+        
+        if (!isSelf && !isOrgMatch && !isUserOrg) {
+          res.status(403).json({ success: false, error: 'Forbidden: Insufficient permissions' });
+          return;
+        }
+      }
+
       res.json({ success: true, data });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
