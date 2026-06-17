@@ -20,12 +20,12 @@ export class FeedbackService {
   private async getHeaders() {
     const headers: Record<string, string> = {
       ...getAuthHeaders(),
-      'x-user-id': this.user.id,
-      'x-user-role': this.user.role
+      'X-User-Id': this.user.id,
+      'X-User-Role': this.user.role
     };
 
     if (this.organizationId && this.organizationId !== 'undefined' && this.organizationId !== 'null') {
-      headers['x-organization-id'] = this.organizationId;
+      headers['X-Organization-Id'] = this.organizationId;
     }
 
     return headers;
