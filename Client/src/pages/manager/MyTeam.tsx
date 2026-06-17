@@ -89,6 +89,7 @@ export default function MyTeam() {
   const [showAddAgentModal, setShowAddAgentModal] = useState(false)
   const [showAddManagerModal, setShowAddManagerModal] = useState(false)
   const [showAddHrOtherModal, setShowAddHrOtherModal] = useState<'hr' | 'other' | null>(null)
+  const [selectedManagerForAddAgent, setSelectedManagerForAddAgent] = useState<CrmUserProfile | null>(null)
 
   const canAddUser = hasTeamAddPermission(hasPermission)
   const canTransferAgents = hasTeamTransferPermission(hasPermission)
@@ -178,7 +179,8 @@ export default function MyTeam() {
   }
 
   const handleCreateAgent = async (agentData: CreateAgentFormData) => {
-    if (!profile?.organization_id || !profile?.id) return
+    const managerToAssign = selectedManagerForAddAgent || profile
+    if (!profile?.organization_id || !managerToAssign?.id) return
     try {
       const trimmedMemberId =
         (typeof agentData.callerdesk_member_id === 'string'
@@ -191,7 +193,7 @@ export default function MyTeam() {
         email: agentData.email.trim(),
         password: agentData.password,
         phone: agentData.phone?.trim(),
-        managerId: profile.id,
+        managerId: managerToAssign.id,
         organizationId: profile.organization_id,
         profileImage: agentData.profileImage ?? undefined,
         can_call: agentData.can_call,
@@ -209,6 +211,7 @@ export default function MyTeam() {
           confirmButtonColor: 'var(--color-primary)'
         })
         setShowAddAgentModal(false)
+        setSelectedManagerForAddAgent(null)
         void loadTeam()
       }
     } catch (e: unknown) {
@@ -291,10 +294,114 @@ export default function MyTeam() {
     }
   }
 
-  const handleOpenTransfer = (agent: CrmUserProfile, event: React.MouseEvent) => {
+  const _handleOpenTransfer = (agent: CrmUserProfile, event: React.MouseEvent) => {
     event.stopPropagation()
     setSelectedAgentForTransfer(agent)
     setShowTransferModal(true)
+  }
+
+  const handleOpenAddAgentForManager = (manager: CrmUserProfile, event: React.MouseEvent) => {
+    event.stopPropagation()
+    setSelectedManagerForAddAgent(manager)
+    setShowAddAgentModal(true)
+  }
+
+  const handleOpenDeleteUser = async (member: CrmUserProfile, event: React.MouseEvent) => {
+    event.stopPropagation()
+
+    // Find all active team members/recipients in the organization, excluding the member themselves
+    // And including the logged-in user (profile)
+    const otherActiveUsers = allTeamMembers.filter(
+      (u) => u.id !== member.id && u.status === 'active'
+    )
+
+    if (profile && profile.id !== member.id && profile.status === 'active') {
+      if (!otherActiveUsers.find(u => u.id === profile.id)) {
+        otherActiveUsers.push(profile)
+      }
+    }
+
+    if (otherActiveUsers.length === 0) {
+      await Swal.fire({
+        title: 'Cannot Deactivate User',
+        text: 'There are no other active users in the organization to transfer data/leads to.',
+        icon: 'warning',
+        confirmButtonColor: 'var(--color-primary)'
+      })
+      return
+    }
+
+    // Build SweetAlert2 dropdown select options
+    const options: Record<string, string> = {}
+    otherActiveUsers.forEach((u) => {
+      const roleStr = formatRoleLabel(u.role)
+      options[u.id] = `${u.name} (${roleStr})`
+    })
+
+    const { value: recipientId } = await Swal.fire({
+      title: 'Deactivate User & Transfer Data',
+      text: `Please select an active user to transfer all of ${member.name}'s leads, active tasks, and reporting hierarchy to:`,
+      input: 'select',
+      inputOptions: options,
+      inputPlaceholder: 'Select recipient user',
+      showCancelButton: true,
+      confirmButtonText: 'Deactivate & Transfer',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: 'var(--color-error)',
+      cancelButtonColor: 'var(--color-primary)',
+      inputValidator: (value) => {
+        if (!value) {
+          return 'You need to select a recipient user!'
+        }
+      }
+    })
+
+    if (recipientId) {
+      const recipient = otherActiveUsers.find(u => u.id === recipientId)
+      const recipientName = recipient ? recipient.name : 'selected user'
+
+      const confirmResult = await Swal.fire({
+        title: 'Are you sure?',
+        text: `This will transfer all active leads, tasks, and team members from ${member.name} to ${recipientName}, and mark ${member.name} as inactive.`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, deactivate and transfer',
+        cancelButtonText: 'No, cancel',
+        confirmButtonColor: 'var(--color-error)',
+        cancelButtonColor: 'var(--color-primary)'
+      })
+
+      if (confirmResult.isConfirmed) {
+        try {
+          Swal.fire({
+            title: 'Deactivating and Transferring...',
+            text: 'Please wait while we update user status and reassign data.',
+            allowOutsideClick: false,
+            didOpen: () => {
+              Swal.showLoading()
+            }
+          })
+
+          const result = await UserService.deleteAndTransferUser(member.id, recipientId)
+          if (result.success) {
+            await Swal.fire({
+              title: 'Success!',
+              text: `${member.name} has been deactivated and all data has been successfully transferred to ${recipientName}.`,
+              icon: 'success',
+              confirmButtonColor: 'var(--color-primary)'
+            })
+            void loadTeam()
+          }
+        } catch (error) {
+          Swal.fire({
+            title: 'Error!',
+            text: error instanceof Error ? error.message : 'Failed to deactivate user.',
+            icon: 'error',
+            confirmButtonColor: 'var(--color-error)'
+          })
+        }
+      }
+    }
   }
 
   const handleTransferAgents = async (selectedAgentIds: string[], newManagerId: string) => {
@@ -465,7 +572,7 @@ export default function MyTeam() {
     })
   }
 
-  const handleAssignLead = (agent: CrmUserProfile, event: React.MouseEvent) => {
+  const _handleAssignLead = (agent: CrmUserProfile, event: React.MouseEvent) => {
     event.stopPropagation()
 
     Swal.fire({
@@ -748,10 +855,9 @@ export default function MyTeam() {
                 expandedNodes={expandedNodes}
                 onToggleExpand={toggleNodeExpand}
                 leadCounts={agentLeadCounts}
-                canTransfer={canTransferAgents}
                 onEdit={handleEditAgent}
-                onTransfer={handleOpenTransfer}
-                onAssignLead={handleAssignLead}
+                onAddAgent={handleOpenAddAgentForManager}
+                onDeleteUser={handleOpenDeleteUser}
                 onViewLeads={handleViewLeads}
               />
             )}
@@ -775,8 +881,11 @@ export default function MyTeam() {
 
       {showAddAgentModal && profile && (
         <AddAgentModal
-          manager={profile}
-          onClose={() => setShowAddAgentModal(false)}
+          manager={selectedManagerForAddAgent || profile}
+          onClose={() => {
+            setShowAddAgentModal(false)
+            setSelectedManagerForAddAgent(null)
+          }}
           onCreateAgent={handleCreateAgent}
         />
       )}

@@ -136,7 +136,7 @@ export function getInventoryProjectsPath(profile: CrmUserProfile | null | undefi
   return getRoleBasedRoute('/projects', profile?.role);
 }
 
-export function isPlotHoldOwnedByUser(plot: any, profile: CrmUserProfile | null): boolean {
+export function isPlotHoldOwnedByUser(plot: { hold_by?: unknown }, profile: CrmUserProfile | null): boolean {
   if (!profile) return false;
   const userName = (profile.name || '').trim().toLowerCase();
   const userFullName = (profile.full_name || '').trim().toLowerCase();
@@ -155,7 +155,7 @@ export function isPlotHoldOwnedByUser(plot: any, profile: CrmUserProfile | null)
       const parsed = JSON.parse(holdBy);
       if (Array.isArray(parsed)) {
         return parsed.some(h => {
-          const name = typeof h === 'string' ? h : (typeof h === 'object' && h !== null && 'name' in h ? String((h as any).name) : '');
+          const name = typeof h === 'string' ? h : (typeof h === 'object' && h !== null && 'name' in h ? String((h as { name?: unknown }).name ?? '') : '');
           const val = name.trim().toLowerCase();
           return val === userName || val === userFullName;
         });
@@ -169,10 +169,10 @@ export function isPlotHoldOwnedByUser(plot: any, profile: CrmUserProfile | null)
   return val === userName || val === userFullName;
 }
 
-export function isPlotSoldOwnedByUser(plot: any, profile: CrmUserProfile | null): boolean {
+export function isPlotSoldOwnedByUser(plot: { sold_by?: unknown }, profile: CrmUserProfile | null): boolean {
   if (!profile) return false;
   const userName = (profile.name || '').trim().toLowerCase();
   const userFullName = (profile.full_name || '').trim().toLowerCase();
-  const soldBy = (plot.sold_by || '').trim().toLowerCase();
+  const soldBy = typeof plot.sold_by === 'string' ? plot.sold_by.trim().toLowerCase() : '';
   return soldBy === userName || soldBy === userFullName;
 }

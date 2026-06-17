@@ -420,4 +420,28 @@ export class UserService {
       return [];
     }
   }
+
+  /**
+   * Deactivate user and transfer their leads and reporting structure to a recipient.
+   */
+  static async deleteAndTransferUser(id: string, transferToId: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/${id}/delete-and-transfer`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({ transferToId }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to delete user: ${response.statusText}`);
+      }
+
+      return result;
+    } catch (error) {
+      console.error('Error deleting user:', error);
+      throw error;
+    }
+  }
 }

@@ -10,9 +10,7 @@ import type { Database } from '../../types/db'
 import type { CrmUserProfile } from '../../types/user'
 import type { ReopenRequest } from '../../components/ReopenDealModal'
 import LeadProfileClickToCall from '../../components/LeadProfileClickToCall'
-import { hasPermissionSync } from '../../utils/permissions'
 import { usePermissions } from '../../components/layout/permissions-context'
-import { useFeatures } from '../../hooks/useFeatures'
 
 /**
  * Lead profile header that encapsulates navigation, primary actions, and status management.
@@ -40,13 +38,12 @@ export default function LeadProfileHeader({
     canEditLead
 }: LeadProfileHeaderProps) {
     const { hasPermission } = usePermissions()
-    const { hasFeature } = useFeatures()
 
 
     const getStatusChangeTooltip = () => {
         if (canEditLeadStatus) return undefined
         if (!profile) return 'You are not logged in'
-        if (!hasPermissionSync(profile, 'edit_lead_status')) {
+        if (!hasPermission('edit_lead_status')) {
             return 'You do not have permission to update lead status'
         }
         if (!canEditLead) {
@@ -333,7 +330,7 @@ export default function LeadProfileHeader({
                         </>
                     )}
 
-                    {hasPermissionSync(profile, 'available_for_calls') && (
+                    {hasPermission('available_for_calls') && (
                         <>
                             <LeadProfileClickToCall
                                 leadId={lead.id}

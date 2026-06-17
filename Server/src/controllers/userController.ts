@@ -1650,6 +1650,166 @@ export class UserController {
     }
   }
 
+  static async deleteAndTransferUser(req: Request, res: Response): Promise<void> {
+    try {
+      const { id: userIdToDelete } = req.params;
+      const { transferToId } = req.body;
+
+      if (!userIdToDelete) {
+        res.status(400).json({ success: false, error: 'User ID to delete is required' });
+        return;
+      }
+
+      if (!transferToId) {
+        res.status(400).json({ success: false, error: 'Recipient User ID is required' });
+        return;
+      }
+
+      if (userIdToDelete === transferToId) {
+        res.status(400).json({ success: false, error: 'Cannot delete and transfer to the same user' });
+        return;
+      }
+
+      // 1. Fetch user to delete
+      const { data: userToDelete, error: userError } = await supabase
+        .from('users')
+        .select('id, organization_id, role')
+        .eq('id', userIdToDelete)
+        .single();
+
+      if (userError || !userToDelete) {
+        res.status(404).json({ success: false, error: 'User to delete not found' });
+        return;
+      }
+
+      const orgId = userToDelete.organization_id;
+      if (!orgId) {
+        res.status(400).json({ success: false, error: 'User to delete must belong to an organization' });
+        return;
+      }
+
+      // 2. Fetch target recipient user
+      const { data: recipientUser, error: recipientError } = await supabase
+        .from('users')
+        .select('id, organization_id, status, role')
+        .eq('id', transferToId)
+        .single();
+
+      if (recipientError || !recipientUser) {
+        res.status(404).json({ success: false, error: 'Recipient user not found' });
+        return;
+      }
+
+      if (recipientUser.organization_id !== orgId) {
+        res.status(400).json({ success: false, error: 'Recipient user must belong to the same organization' });
+        return;
+      }
+
+      if (recipientUser.status !== 'active') {
+        res.status(400).json({ success: false, error: 'Recipient user must be active' });
+        return;
+      }
+
+      // 3. Reassign active leads
+      const { error: leadsError } = await supabase
+        .from('leads')
+        .update({
+          assigned_to: transferToId,
+          updated_at: new Date().toISOString()
+        })
+        .eq('assigned_to', userIdToDelete);
+
+      if (leadsError) {
+        throw new Error(`Failed to transfer leads: ${leadsError.message}`);
+      }
+
+      // 4. Reassign active hrms_tasks / tasks
+      try {
+        await supabase
+          .from('hrms_tasks')
+          .update({
+            assigned_to: transferToId,
+            updated_at: new Date().toISOString()
+          })
+          .eq('assigned_to', userIdToDelete);
+      } catch (e) {
+        console.warn('hrms_tasks table not available or error:', e);
+      }
+
+      try {
+        await supabase
+          .from('tasks')
+          .update({
+            assigned_to: transferToId,
+            updated_at: new Date().toISOString()
+          })
+          .eq('assigned_to', userIdToDelete);
+      } catch (e) {
+        console.warn('tasks table not available or error:', e);
+      }
+
+      // 5. Reassign reporting team members (depth 1)
+      const { data: subagents, error: subagentsError } = await supabase
+        .from('users')
+        .select('id')
+        .or(`parent_id.eq.${userIdToDelete},reporting_manager_id.eq.${userIdToDelete}`);
+
+      if (!subagentsError && subagents && subagents.length > 0) {
+        const subagentIds = subagents.map(s => s.id);
+        const { error: reassignError } = await supabase
+          .from('users')
+          .update({
+            reporting_manager_id: transferToId,
+            manager_id: transferToId,
+            parent_id: transferToId,
+            updated_at: new Date().toISOString()
+          })
+          .in('id', subagentIds);
+
+        if (reassignError) {
+          throw new Error(`Failed to transfer reporting agents: ${reassignError.message}`);
+        }
+
+        // Auto-assign projects of transferred agents to the new manager recursively
+        try {
+          const { data: userProjects } = await supabase
+            .from('project_agents')
+            .select('project_id')
+            .in('agent_id', subagentIds)
+            .eq('is_active', true);
+
+          if (userProjects && userProjects.length > 0) {
+            const projectIds = Array.from(new Set(userProjects.map(up => up.project_id)));
+            await ProjectAgentController.ensureSupervisorHasProjectsForManager(transferToId, projectIds);
+          }
+        } catch (projErr) {
+          console.error('[UserController] Error auto-assigning projects during deleteAndTransfer:', projErr);
+        }
+      }
+
+      // 6. Deactivate the user (set status to inactive)
+      const { error: deactivateError } = await supabase
+        .from('users')
+        .update({
+          status: 'inactive',
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', userIdToDelete);
+
+      if (deactivateError) {
+        throw new Error(`Failed to deactivate user: ${deactivateError.message}`);
+      }
+
+      // 7. Rebuild closure tree once
+      await ReportingClosureService.rebuildForOrganization(orgId);
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('[UserController] Error in deleteAndTransferUser:', error);
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
   /**
    * Get employee hierarchy
    * GET /api/users/hierarchy/:id

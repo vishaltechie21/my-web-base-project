@@ -48,10 +48,9 @@ interface TeamHierarchyNodeProps {
   expandedNodes: Record<string, boolean>
   onToggleExpand: (id: string) => void
   leadCounts: Record<string, number>
-  canTransfer: boolean
   onEdit: (agent: CrmUserProfile, event: React.MouseEvent) => void
-  onTransfer: (agent: CrmUserProfile, event: React.MouseEvent) => void
-  onAssignLead: (agent: CrmUserProfile, event: React.MouseEvent) => void
+  onAddAgent: (manager: CrmUserProfile, event: React.MouseEvent) => void
+  onDeleteUser: (agent: CrmUserProfile, event: React.MouseEvent) => void
   onViewLeads: (agent: CrmUserProfile) => void
 }
 
@@ -62,10 +61,9 @@ function TeamHierarchyNode({
   expandedNodes,
   onToggleExpand,
   leadCounts,
-  canTransfer,
   onEdit,
-  onTransfer,
-  onAssignLead,
+  onAddAgent,
+  onDeleteUser,
   onViewLeads,
 }: TeamHierarchyNodeProps) {
   const children = getDirectReports(member.id, allMembers)
@@ -73,6 +71,9 @@ function TeamHierarchyNode({
   const isRoot = depth === 0
   const childIndent = 48 + (depth > 0 ? depth * 34 : 0)
   const treeLineLeft = 25 + (depth > 0 ? depth * 34 : 0)
+
+  // Supervisor if they have reports OR they are of role 'manager'
+  const isSupervisor = children.length > 0 || member.role === 'manager'
 
   if (isRoot) {
     return (
@@ -103,34 +104,52 @@ function TeamHierarchyNode({
             title={member.status ?? 'active'}
           ></div>
           <div className="org-actions-row">
-            <button
-              type="button"
-              className="org-btn org-btn-sm"
-              onClick={() => onViewLeads(member)}
-              title={`View leads (${leadCounts[member.id] ?? 0})`}
-            >
-              <i className="fas fa-list" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-            </button>
-            <button type="button" className="org-btn org-btn-sm" onClick={(e) => onEdit(member, e)} title="Edit">
-              <i className="fas fa-edit" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-            </button>
-            {canTransfer && (
-              <button
-                type="button"
-                className="org-btn org-btn-sm"
-                onClick={(e) => onTransfer(member, e)}
-                title="Transfer"
-              >
-                <i className="fas fa-exchange-alt" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-              </button>
+            {isSupervisor ? (
+              <>
+                <button
+                  type="button"
+                  className="org-btn org-btn-sm"
+                  onClick={(e) => onEdit(member, e)}
+                  title="Edit"
+                >
+                  <i className="fas fa-edit" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+                </button>
+                <button
+                  type="button"
+                  className="org-btn org-btn-sm"
+                  onClick={(e) => onAddAgent(member, e)}
+                  title="Add Agent"
+                >
+                  <i className="fas fa-user-plus" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="org-btn org-btn-sm"
+                  onClick={() => onViewLeads(member)}
+                  title={`View leads (${leadCounts[member.id] ?? 0})`}
+                >
+                  <i className="fas fa-list" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+                </button>
+                <button
+                  type="button"
+                  className="org-btn org-btn-sm"
+                  onClick={(e) => onEdit(member, e)}
+                  title="Edit"
+                >
+                  <i className="fas fa-edit" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+                </button>
+              </>
             )}
             <button
               type="button"
-              className="org-btn org-btn-sm"
-              onClick={(e) => onAssignLead(member, e)}
-              title="Assign lead"
+              className="org-btn org-btn-sm org-btn-danger"
+              onClick={(e) => onDeleteUser(member, e)}
+              title="Delete User"
             >
-              <i className="fas fa-list-check" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+              <i className="fas fa-trash-alt" style={{ fontSize: '12px' }} aria-hidden="true"></i>
             </button>
           </div>
         </div>
@@ -146,10 +165,9 @@ function TeamHierarchyNode({
                 expandedNodes={expandedNodes}
                 onToggleExpand={onToggleExpand}
                 leadCounts={leadCounts}
-                canTransfer={canTransfer}
                 onEdit={onEdit}
-                onTransfer={onTransfer}
-                onAssignLead={onAssignLead}
+                onAddAgent={onAddAgent}
+                onDeleteUser={onDeleteUser}
                 onViewLeads={onViewLeads}
               />
             ))}
@@ -187,7 +205,7 @@ function TeamHierarchyNode({
         </div>
         <div className="org-member-info">
           <div className="org-member-name" style={{ fontSize: '12px' }}>
-            {member.name}
+             {member.name}
           </div>
           <div className="org-member-email">{member.email}</div>
         </div>
@@ -200,34 +218,52 @@ function TeamHierarchyNode({
           title={member.status ?? 'active'}
         ></div>
         <div className="org-actions-row">
-          <button
-            type="button"
-            className="org-btn org-btn-sm"
-            onClick={() => onViewLeads(member)}
-            title={`View leads (${leadCounts[member.id] ?? 0})`}
-          >
-            <i className="fas fa-list" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-          </button>
-          <button type="button" className="org-btn org-btn-sm" onClick={(e) => onEdit(member, e)} title="Edit">
-            <i className="fas fa-edit" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-          </button>
-          {canTransfer && (
-            <button
-              type="button"
-              className="org-btn org-btn-sm"
-              onClick={(e) => onTransfer(member, e)}
-              title="Transfer"
-            >
-              <i className="fas fa-exchange-alt" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-            </button>
+          {isSupervisor ? (
+            <>
+              <button
+                type="button"
+                className="org-btn org-btn-sm"
+                onClick={(e) => onEdit(member, e)}
+                title="Edit"
+              >
+                <i className="fas fa-edit" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+              </button>
+              <button
+                type="button"
+                className="org-btn org-btn-sm"
+                onClick={(e) => onAddAgent(member, e)}
+                title="Add Agent"
+              >
+                <i className="fas fa-user-plus" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="org-btn org-btn-sm"
+                onClick={() => onViewLeads(member)}
+                title={`View leads (${leadCounts[member.id] ?? 0})`}
+              >
+                <i className="fas fa-list" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+              </button>
+              <button
+                type="button"
+                className="org-btn org-btn-sm"
+                onClick={(e) => onEdit(member, e)}
+                title="Edit"
+              >
+                <i className="fas fa-edit" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+              </button>
+            </>
           )}
           <button
             type="button"
-            className="org-btn org-btn-sm"
-            onClick={(e) => onAssignLead(member, e)}
-            title="Assign lead"
+            className="org-btn org-btn-sm org-btn-danger"
+            onClick={(e) => onDeleteUser(member, e)}
+            title="Delete User"
           >
-            <i className="fas fa-list-check" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+            <i className="fas fa-trash-alt" style={{ fontSize: '12px' }} aria-hidden="true"></i>
           </button>
         </div>
       </div>
@@ -243,10 +279,9 @@ function TeamHierarchyNode({
               expandedNodes={expandedNodes}
               onToggleExpand={onToggleExpand}
               leadCounts={leadCounts}
-              canTransfer={canTransfer}
               onEdit={onEdit}
-              onTransfer={onTransfer}
-              onAssignLead={onAssignLead}
+              onAddAgent={onAddAgent}
+              onDeleteUser={onDeleteUser}
               onViewLeads={onViewLeads}
             />
           ))}
@@ -262,10 +297,9 @@ export interface TeamHierarchyViewProps {
   expandedNodes: Record<string, boolean>
   onToggleExpand: (id: string) => void
   leadCounts: Record<string, number>
-  canTransfer: boolean
   onEdit: (agent: CrmUserProfile, event: React.MouseEvent) => void
-  onTransfer: (agent: CrmUserProfile, event: React.MouseEvent) => void
-  onAssignLead: (agent: CrmUserProfile, event: React.MouseEvent) => void
+  onAddAgent: (manager: CrmUserProfile, event: React.MouseEvent) => void
+  onDeleteUser: (agent: CrmUserProfile, event: React.MouseEvent) => void
   onViewLeads: (agent: CrmUserProfile) => void
 }
 
@@ -275,10 +309,9 @@ export default function TeamHierarchyView({
   expandedNodes,
   onToggleExpand,
   leadCounts,
-  canTransfer,
   onEdit,
-  onTransfer,
-  onAssignLead,
+  onAddAgent,
+  onDeleteUser,
   onViewLeads,
 }: TeamHierarchyViewProps) {
   const roots = getHierarchyRoots(viewerId, members)
@@ -294,10 +327,9 @@ export default function TeamHierarchyView({
           expandedNodes={expandedNodes}
           onToggleExpand={onToggleExpand}
           leadCounts={leadCounts}
-          canTransfer={canTransfer}
           onEdit={onEdit}
-          onTransfer={onTransfer}
-          onAssignLead={onAssignLead}
+          onAddAgent={onAddAgent}
+          onDeleteUser={onDeleteUser}
           onViewLeads={onViewLeads}
         />
       ))}
