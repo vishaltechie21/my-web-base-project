@@ -695,7 +695,10 @@ export default function CreateUser() {
   const [loading, setLoading] = useState(false)
   const [fetchingData, setFetchingData] = useState(true)
   const [userStatus, setUserStatus] = useState<string>('')
-  const isInitialLoad = useRef(true)
+  /** Edit mode: skip role-default reset until API user row is loaded. */
+  const editEntitlementsLoaded = useRef(false)
+  /** Edit mode: apply role defaults only after the user changes role in the form. */
+  const applyRoleDefaultsOnNextRoleChange = useRef(false)
   const [expandedFeatures, setExpandedFeatures] = useState<CRMFeature[]>([])
   const [coreExpanded, setCoreExpanded] = useState(false)
   const [isAddUserSubOpen, setIsAddUserSubOpen] = useState(false)
@@ -882,6 +885,7 @@ export default function CreateUser() {
               effective
             )
           )
+          editEntitlementsLoaded.current = true
 
           setSelectedSupervisorId(user.reporting_manager_id || '')
           setIsStatusSubOpen(loadedPermissions.includes('edit_lead_status'))
@@ -939,11 +943,16 @@ export default function CreateUser() {
     }
   }, [searchParams, allUsers, isEditMode])
 
-  // Auto-populate features and permissions when role changes (except initial edit mode load)
+  // Auto-populate features and permissions when role changes (create mode, or manual role change in edit)
   useEffect(() => {
-    if (isEditMode && isInitialLoad.current) {
-      isInitialLoad.current = false
-      return
+    if (isEditMode) {
+      if (!editEntitlementsLoaded.current) {
+        return
+      }
+      if (!applyRoleDefaultsOnNextRoleChange.current) {
+        return
+      }
+      applyRoleDefaultsOnNextRoleChange.current = false
     }
     setSelectedFeatures(ROLE_DEFAULT_FEATURES[role])
     setSelectedPermissions(ROLE_DEFAULT_PERMISSIONS[role])
@@ -1433,7 +1442,12 @@ export default function CreateUser() {
                 </span>
                 <select
                   value={role}
-                  onChange={(e) => setRole(e.target.value as 'hr' | 'manager' | 'agent' | 'other')}
+                  onChange={(e) => {
+                    if (isEditMode) {
+                      applyRoleDefaultsOnNextRoleChange.current = true
+                    }
+                    setRole(e.target.value as 'hr' | 'manager' | 'agent' | 'other')
+                  }}
                   className="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary border-gray-300 bg-white"
                 >
                   <option value="agent">Agent</option>
