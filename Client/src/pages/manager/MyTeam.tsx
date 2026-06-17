@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useMemo, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { UserService } from '../../services/userService'
 import { useProfile } from '../../hooks/useProfile'
@@ -16,6 +16,12 @@ import AddHrOtherModal from '../../components/organizations/AddHrOtherModal'
 import EditAgentModal from '../../components/organizations/EditAgentModal'
 import TeamHierarchyView from '../../components/team/TeamHierarchyView'
 import { getHierarchyRoots, paginateList } from '../../utils/teamHierarchy'
+import {
+  resolveTeamItemsPerPage,
+  TEAM_ITEMS_PER_PAGE_OPTIONS,
+  TEAM_ITEMS_PER_PAGE_STORAGE_KEY,
+  withTeamItemsPerPageInSearchParams,
+} from '../../utils/pagination'
 import StatCard from '../../components/StatCards'
 import '../organizations/MyOrganization.css'
 
@@ -54,8 +60,6 @@ function getErrorMessage(error: unknown, fallback: string): string {
 
 type TeamViewMode = 'hierarchy' | 'top-level'
 
-const TEAM_PAGE_SIZE_OPTIONS = [2, 5, 10, 20, 50] as const
-
 function getTeamShowingLabel(
   viewMode: TeamViewMode,
   start: number,
@@ -81,6 +85,7 @@ export default function MyTeam() {
   const { data: profile } = useProfile()
   const { hasPermission } = usePermissions()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const [isAddUserDropdownOpen, setIsAddUserDropdownOpen] = useState(false)
   const addUserDropdownRef = useRef<HTMLDivElement>(null)
@@ -122,11 +127,32 @@ export default function MyTeam() {
   const [selectedAgentForEdit, setSelectedAgentForEdit] = useState<CrmUserProfile | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [teamCurrentPage, setTeamCurrentPage] = useState(1)
-  const [teamItemsPerPage, setTeamItemsPerPage] = useState<number>(2)
+  const [teamItemsPerPage, setTeamItemsPerPage] = useState(() => resolveTeamItemsPerPage(searchParams))
   const [teamViewMode, setTeamViewMode] = useState<TeamViewMode>('hierarchy')
 
   const canAddUser = hasTeamAddPermission(hasPermission)
   const canTransferAgents = hasTeamTransferPermission(hasPermission)
+
+  useEffect(() => {
+    const resolved = resolveTeamItemsPerPage(searchParams)
+    setTeamItemsPerPage((current) => (current === resolved ? current : resolved))
+  }, [searchParams])
+
+  const handleTeamItemsPerPageChange = (nextValue: number) => {
+    setTeamItemsPerPage(nextValue)
+    setTeamCurrentPage(1)
+    try {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(TEAM_ITEMS_PER_PAGE_STORAGE_KEY, String(nextValue))
+      }
+    } catch {
+      // ignore storage errors
+    }
+    const nextSearchParams = withTeamItemsPerPageInSearchParams(searchParams, nextValue)
+    if (nextSearchParams.toString() !== searchParams.toString()) {
+      setSearchParams(nextSearchParams, { replace: true })
+    }
+  }
 
   const loadTeam = useCallback(async () => {
     if (!profile?.id) {
@@ -1074,13 +1100,10 @@ export default function MyTeam() {
                 <select
                   id="team-items-per-page"
                   value={teamItemsPerPage}
-                  onChange={(e) => {
-                    setTeamItemsPerPage(Number(e.target.value))
-                    setTeamCurrentPage(1)
-                  }}
+                  onChange={(e) => handleTeamItemsPerPageChange(Number(e.target.value))}
                   className="px-3 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
                 >
-                  {TEAM_PAGE_SIZE_OPTIONS.map((size) => (
+                  {TEAM_ITEMS_PER_PAGE_OPTIONS.map((size) => (
                     <option key={size} value={size}>
                       {size} per page
                     </option>

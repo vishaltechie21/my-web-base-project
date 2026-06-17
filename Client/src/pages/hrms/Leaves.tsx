@@ -258,6 +258,13 @@ export default function Leaves() {
     }))
   }, [leaveBalances, leaveTypes, profile, currentYear, filteredTeamMemberId])
 
+  const isSelfLeaveView = useMemo(() => {
+    if (!profile) return true
+    if (profile.role === 'organization' || profile.role === 'administrator') return false
+    if (profile.role === 'hr' && isHrControlMode) return false
+    return !filteredTeamMemberId
+  }, [profile, filteredTeamMemberId, isHrControlMode])
+
   useEffect(() => {
     // Check for teamMemberId in URL params
     if (isHrSelfMode) {
@@ -463,7 +470,7 @@ export default function Leaves() {
     }
 
     loadData()
-  }, [currentYear, profile, filteredTeamMemberId, refreshKey, isHrControlMode, organizationId])
+  }, [currentYear, profile, filteredTeamMemberId, refreshKey, isHrControlMode, organizationId, isSelfLeaveView])
 
   const resetRequestForm = () => {
     setRequestForm(initialRequestForm)
@@ -661,13 +668,6 @@ export default function Leaves() {
       alert('Failed to reject leave')
     }
   }
-
-  const isSelfLeaveView = useMemo(() => {
-    if (!profile) return true
-    if (profile.role === 'organization' || profile.role === 'administrator') return false
-    if (profile.role === 'hr' && isHrControlMode) return false
-    return !filteredTeamMemberId
-  }, [profile, filteredTeamMemberId, isHrControlMode])
 
   const monthlyStats = useMemo(() => {
     const stats = Array(12).fill(0).map((_, i) => ({
