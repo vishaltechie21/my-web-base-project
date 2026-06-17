@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, type NavigateOptions, type To } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
+import { usePermissions } from '../../components/layout/permissions-context';
 import { API_BASE_URL, getAuthHeaders } from '../../api';
 import type { Database } from '../../types/db';
 import { sendNewLeadNotification } from '../../utils/notifications';
@@ -11,6 +12,7 @@ import { useNavigationGuard } from '../../hooks/useNavigationGuard';
 import { useFormContext } from '../../hooks/useFormContext';
 import { useActivityLog } from '../../hooks/useActivityLog';
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validateTitleInput, validateCompanyInput, sanitizeTitleInput, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_COMPANY_LENGTH, MAX_ADDRESS_LENGTH, MAX_GENERAL_TEXT_LENGTH, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers';
+import { shouldAutoAssignLeadToCreator } from '../../utils/crmAccess';
 
 type LeadFormState = {
   id: string;
@@ -285,6 +287,7 @@ const defaultState: LeadFormState = {
 const LeadForm: React.FC = () => {
   const navigate = useNavigate();
   const { data: me, loading: profileLoading } = useProfile();
+  const { hasPermission } = usePermissions();
   const { setIsFormActive, setFormType, setHasUserInteracted } = useFormContext();
   const { logActivity } = useActivityLog();
   const [form, setForm] = useState<LeadFormState>(defaultState);
@@ -952,8 +955,7 @@ const LeadForm: React.FC = () => {
         website: form.website || null,
         description: form.description || null,
         organization_id: organizationId || null,
-        // Automatically assign lead to agent if the creator is an agent
-        assigned_to: me?.role === 'agent' ? me.id : null,
+        assigned_to: shouldAutoAssignLeadToCreator(hasPermission) && me ? me.id : null,
       };
 
       const headers = getAuthHeaders();
@@ -1080,8 +1082,8 @@ const LeadForm: React.FC = () => {
           // Create timeline event asynchronously without blocking
           Promise.resolve().then(async () => {
             try {
-              // Check if lead was auto-assigned to the creating agent
-              const isAutoAssigned = insertedLead.assigned_to === me.id && me.role === 'agent';
+              const isAutoAssigned =
+                insertedLead.assigned_to === me.id && shouldAutoAssignLeadToCreator(hasPermission);
               const assignmentNote = isAutoAssigned
                 ? ` and automatically assigned to ${me.name}`
                 : '';

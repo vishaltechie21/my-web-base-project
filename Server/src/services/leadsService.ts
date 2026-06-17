@@ -1,6 +1,7 @@
 import { supabase } from '../config/database.js';
 import { assertCanViewLead, type LeadAccessContext } from './leadAccess.js';
 import { LeadAccessService } from './LeadAccessService.js';
+import { shouldAutoAssignLeadToCreator } from '../authorization/leadAuthorization.js';
 
 export interface CreateLeadParams {
   name: string;
@@ -246,16 +247,21 @@ export class LeadsService {
     return { success: true, updated: leadIds.length };
   }
 
-  static async createLead(userId: string, userRole: string, params: CreateLeadParams) {
+  static async createLead(
+    userId: string,
+    userRole: string,
+    params: CreateLeadParams,
+    creatorPermissions?: string[] | null
+  ) {
     // The frontend sends 'name' but the leads table uses 'full_name'
     const name = params.name || params.full_name as string | undefined;
     if (!name || !params.phone) {
       throw new Error('Name and phone are required fields');
     }
 
-    // Determine assigned_to logic based on role if not explicitly provided
+    // Auto-assign when creator has assign_lead (permission-based, not role-based)
     let assigned_to = params.assigned_to;
-    if (!assigned_to && (userRole === 'agent' || userRole === 'independent_agent' || userRole === 'manager' || userRole === 'channel_partner')) {
+    if (!assigned_to && shouldAutoAssignLeadToCreator(creatorPermissions)) {
       assigned_to = userId;
     }
 

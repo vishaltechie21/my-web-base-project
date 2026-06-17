@@ -51,3 +51,8 @@ export function userCanReceiveLeadTransfers(user: {
   }
   return Array.isArray(user.permissions) && user.permissions.includes('assign_lead');
 }
+
+/** Users who create leads and can hold assignments get the lead assigned to themselves. */
+export function shouldAutoAssignLeadToCreator(permissions: string[] | null | undefined): boolean {
+  return Array.isArray(permissions) && permissions.includes('assign_lead');
+}

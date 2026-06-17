@@ -88,8 +88,15 @@ export class LeadsController {
     try {
       const userRole = req.userRole;
       const userId = req.userId;
-      
-      const lead = await LeadsService.createLead(userId || '', userRole || '', req.body);
+      const authCtx = await getRequestAuthContext(req);
+      const creatorPermissions = authCtx?.permissions ?? null;
+
+      const lead = await LeadsService.createLead(
+        userId || '',
+        userRole || '',
+        req.body,
+        creatorPermissions
+      );
       return res.status(201).json({ success: true, lead });
     } catch (error: unknown) {
       console.error('createLead controller error:', error);

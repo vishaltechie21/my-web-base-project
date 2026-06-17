@@ -319,3 +319,10 @@ export function canUserViewReopenRequests(
   }
   return hasPermission('access_reopen_requests');
 }
+
+/** Auto-assign created leads when the creator has assign_lead permission. */
+export function shouldAutoAssignLeadToCreator(
+  hasPermission: (permission: OrganizationPermission) => boolean
+): boolean {
+  return hasPermission('assign_lead');
+}
