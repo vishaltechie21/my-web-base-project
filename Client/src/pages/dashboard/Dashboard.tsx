@@ -459,7 +459,8 @@ export default function Dashboard() {
 
   const isOrganizationUser = dashboardUser?.role === 'organization';
 
-  const showSystemAnalytics = hasFeature('organizations_management');
+  // System Analytics is platform-wide (administrator only). Organization users use Pipeline Overview (main parity).
+  const showSystemAnalytics = dashboardUser?.role === 'administrator';
 
   const showPipelineOverview = canUserViewLeads(dashboardUser, hasPermission, hasFeature);
 
