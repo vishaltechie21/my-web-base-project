@@ -222,3 +222,4 @@ create index IF not exists leads_primary_plot_id_idx on public.leads using btree
 create index IF not exists leads_plot_ids_gin_idx on public.leads using gin (plot_ids) TABLESPACE pg_default;
 
 create index IF not exists leads_form_data_idx on public.leads using gin (form_data) TABLESPACE pg_default;
+ALTER TABLE public.leads ADD COLUMN updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW();
