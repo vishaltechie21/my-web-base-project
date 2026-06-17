@@ -9,6 +9,7 @@ import Swal from 'sweetalert2'
 import Loader from '../../../components/Loader'
 import { hasPermissionSync } from '../../../utils/permissions'
 import { usePermissions } from '../../../components/layout/permissions-context'
+import { StatCard } from '../dashboard/components/StatCard'
 
 type StatusFilter = LeaveRequestStatus | 'all'
 
@@ -87,7 +88,6 @@ export default function TeamLeaves() {
       const memberIds = members.map(m => m.id)
       const response = await leaveRequestService.getLeaveRequests({
         userIds: memberIds,
-        status: statusFilter !== 'all' ? statusFilter : undefined,
         organizationId
       })
 
@@ -107,7 +107,7 @@ export default function TeamLeaves() {
     } finally {
       setLoading(false)
     }
-  }, [profile, canApproveLeaves, statusFilter])
+  }, [profile, canApproveLeaves])
 
   useEffect(() => {
     void loadTeamLeaves()
@@ -210,15 +210,24 @@ export default function TeamLeaves() {
   }
 
   const filteredRequests = useMemo(() => {
-    if (!searchTerm) return leaveRequests
-    const searchLower = searchTerm.toLowerCase()
     return leaveRequests.filter((request) => {
-      const name = request.user?.name?.toLowerCase() || ''
-      const email = request.user?.email?.toLowerCase() || ''
-      const leaveType = request.leave_type?.name?.toLowerCase() || ''
-      return name.includes(searchLower) || email.includes(searchLower) || leaveType.includes(searchLower)
+      // 1. Status Filter
+      if (statusFilter !== 'all' && request.status !== statusFilter) {
+        return false
+      }
+
+      // 2. Search Term Filter
+      if (searchTerm) {
+        const searchLower = searchTerm.toLowerCase()
+        const name = request.user?.name?.toLowerCase() || ''
+        const email = request.user?.email?.toLowerCase() || ''
+        const leaveType = request.leave_type?.name?.toLowerCase() || ''
+        return name.includes(searchLower) || email.includes(searchLower) || leaveType.includes(searchLower)
+      }
+
+      return true
     })
-  }, [leaveRequests, searchTerm])
+  }, [leaveRequests, searchTerm, statusFilter])
 
   // Summary stats
   const pendingCount = leaveRequests.filter(r => r.status === 'pending').length
@@ -277,115 +286,106 @@ export default function TeamLeaves() {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
-        <button
-          onClick={() => setStatusFilter(statusFilter === 'pending' ? 'all' : 'pending')}
-          className={`bg-background-secondary p-6 rounded-lg shadow-lg border text-left transition-all hover:border-warning/50 ${statusFilter === 'pending' ? 'border-warning ring-2 ring-warning/20' : ''}`}
-        >
-          <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 bg-warning/10 rounded-lg flex items-center justify-center">
-              <i className="fas fa-clock text-warning text-lg"></i>
-            </div>
-            {statusFilter === 'pending' && (
-              <span className="text-xs text-warning font-semibold bg-warning/10 px-2 py-0.5 rounded-full">Active filter</span>
-            )}
-          </div>
-          <p className="text-sm text-neutral-500 mb-1">Pending Requests</p>
-          <p className="text-3xl font-bold text-warning">{pendingCount}</p>
-        </button>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <StatCard
+          title="Team Members"
+          value={teamMembers.length}
+          icon="fas fa-users"
+          variant="primary"
+          onClick={() => {
+            setStatusFilter('all')
+          }}
+          isActive={statusFilter === 'all'}
+        />
 
-        <button
-          onClick={() => setStatusFilter(statusFilter === 'approved' ? 'all' : 'approved')}
-          className={`bg-background-secondary p-6 rounded-lg shadow-lg border text-left transition-all hover:border-success/50 ${statusFilter === 'approved' ? 'border-success ring-2 ring-success/20' : ''}`}
-        >
-          <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 bg-success/10 rounded-lg flex items-center justify-center">
-              <i className="fas fa-check-circle text-success text-lg"></i>
-            </div>
-            {statusFilter === 'approved' && (
-              <span className="text-xs text-success font-semibold bg-success/10 px-2 py-0.5 rounded-full">Active filter</span>
-            )}
-          </div>
-          <p className="text-sm text-neutral-500 mb-1">Approved</p>
-          <p className="text-3xl font-bold text-success">{approvedCount}</p>
-        </button>
+        <StatCard
+          title="Pending Requests"
+          value={pendingCount}
+          icon="fas fa-clock"
+          variant="warning"
+          onClick={() => {
+            setStatusFilter(statusFilter === 'pending' ? 'all' : 'pending')
+          }}
+          isActive={statusFilter === 'pending'}
+        />
 
-        <button
-          onClick={() => setStatusFilter(statusFilter === 'rejected' ? 'all' : 'rejected')}
-          className={`bg-background-secondary p-6 rounded-lg shadow-lg border text-left transition-all hover:border-error/50 ${statusFilter === 'rejected' ? 'border-error ring-2 ring-error/20' : ''}`}
-        >
-          <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 bg-error/10 rounded-lg flex items-center justify-center">
-              <i className="fas fa-times-circle text-error text-lg"></i>
-            </div>
-            {statusFilter === 'rejected' && (
-              <span className="text-xs text-error font-semibold bg-error/10 px-2 py-0.5 rounded-full">Active filter</span>
-            )}
-          </div>
-          <p className="text-sm text-neutral-500 mb-1">Rejected</p>
-          <p className="text-3xl font-bold text-error">{rejectedCount}</p>
-        </button>
+        <StatCard
+          title="Approved"
+          value={approvedCount}
+          icon="fas fa-check-circle"
+          variant="success"
+          onClick={() => {
+            setStatusFilter(statusFilter === 'approved' ? 'all' : 'approved')
+          }}
+          isActive={statusFilter === 'approved'}
+        />
+
+        <StatCard
+          title="Rejected"
+          value={rejectedCount}
+          icon="fas fa-times-circle"
+          variant="error"
+          onClick={() => {
+            setStatusFilter(statusFilter === 'rejected' ? 'all' : 'rejected')
+          }}
+          isActive={statusFilter === 'rejected'}
+        />
       </div>
 
-      {/* Filters */}
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
-        <div className="flex flex-col md:flex-row gap-4">
-          {/* Search */}
-          <div className="flex-1">
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Search
-            </label>
-            <div className="relative">
+      {/* Search and Filters Bar */}
+      <div className="bg-background-secondary p-4 rounded-lg shadow-lg border mb-6">
+        <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto flex-1">
+            {/* Search Bar */}
+            <div className="relative flex-1 max-w-md">
               <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"></i>
               <input
                 id="team-leaves-search"
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search by employee name, email or leave type..."
-                className="w-full pl-10 pr-4 py-2.5 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm"
+                placeholder="Search team leaves by employee or type..."
+                className="w-full pl-10 pr-10 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm"
               />
               {searchTerm && (
                 <button
                   onClick={() => setSearchTerm('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600"
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-600"
                 >
-                  <i className="fas fa-times"></i>
+                  <i className="fas fa-times-circle"></i>
                 </button>
               )}
             </div>
-          </div>
 
-          {/* Status filter */}
-          <div className="md:w-52">
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Status
-            </label>
-            <select
-              id="team-leaves-status-filter"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-              className="w-full px-3 py-2.5 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm cursor-pointer"
-            >
-              <option value="all">All Status</option>
-              <option value="pending">Pending</option>
-              <option value="approved">Approved</option>
-              <option value="rejected">Rejected</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
-          </div>
-
-          {/* Clear filters */}
-          {(statusFilter !== 'all' || searchTerm) && (
-            <div className="md:self-end">
-              <button
-                onClick={() => { setStatusFilter('all'); setSearchTerm('') }}
-                className="w-full px-4 py-2.5 text-sm font-medium text-error border-2 border-error/30 rounded-lg hover:bg-error/5 transition-colors"
+            {/* Status Select */}
+            <div className="relative min-w-[160px]">
+              <select
+                id="team-leaves-status-filter"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+                className="w-full pl-3 pr-10 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm bg-white appearance-none cursor-pointer"
               >
-                <i className="fas fa-times mr-1.5"></i>
-                Clear Filters
-              </button>
+                <option value="all">All Statuses</option>
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+              <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-neutral-400">
+                <i className="fas fa-chevron-down text-xs"></i>
+              </div>
             </div>
+          </div>
+
+          {/* Clear Filters Button */}
+          {(statusFilter !== 'all' || searchTerm) && (
+            <button
+              onClick={() => { setStatusFilter('all'); setSearchTerm('') }}
+              className="inline-flex items-center justify-center px-4 py-2 text-sm font-semibold rounded-lg bg-error/10 text-error border border-error/20 hover:bg-error/20 transition-all duration-200 w-full sm:w-auto"
+            >
+              <i className="fas fa-times-circle mr-1.5"></i>
+              Clear Filters
+            </button>
           )}
         </div>
       </div>
