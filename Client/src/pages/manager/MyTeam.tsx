@@ -993,6 +993,7 @@ export default function MyTeam() {
               <TeamHierarchyView
                 members={filteredMembers}
                 viewerId={profile.id}
+                canAddAgents={canAddAgent}
                 expandedNodes={expandedNodes}
                 onToggleExpand={toggleNodeExpand}
                 leadCounts={agentLeadCounts}

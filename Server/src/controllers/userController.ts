@@ -864,12 +864,24 @@ export class UserController {
         return;
       }
 
-      if ((creatorRole === 'manager' || creatorRole === 'channel_partner') && creatorId !== normalizedManagerId) {
-        res.status(403).json({
-          success: false,
-          error: 'Managers can only create agents under themselves'
-        });
-        return;
+      if (creatorRole === 'manager' || creatorRole === 'channel_partner') {
+        const canAssignUnderManager =
+          creatorId === normalizedManagerId ||
+          (creatorId
+            ? await HierarchyService.isDescendantOf(
+                normalizedOrganizationId,
+                creatorId,
+                normalizedManagerId
+              )
+            : false);
+
+        if (!canAssignUnderManager) {
+          res.status(403).json({
+            success: false,
+            error: 'Managers can only create agents under themselves or managers in their team'
+          });
+          return;
+        }
       }
 
       if (creatorRole === 'organization' && creatorId !== normalizedOrganizationId) {

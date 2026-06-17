@@ -120,6 +120,22 @@ export class HierarchyService {
     return descendants;
   }
 
+  /**
+   * True when candidateId is ancestorUserId or any user in their reporting subtree.
+   */
+  static async isDescendantOf(
+    organizationId: string,
+    ancestorUserId: string,
+    candidateId: string
+  ): Promise<boolean> {
+    if (ancestorUserId === candidateId) {
+      return true;
+    }
+
+    const descendants = await this.getDescendantUserIds(organizationId, ancestorUserId);
+    return descendants.includes(candidateId);
+  }
+
   static clearCache(): void {
     memoryCache.clear();
   }

@@ -1,6 +1,6 @@
 import type { CrmUserProfile } from '../../types/user'
 import { formatRoleLabel } from '../../utils/permissions'
-import { getDirectReports, getHierarchyRoots } from '../../utils/teamHierarchy'
+import { getDirectReports, getHierarchyRoots, canAddAgentUnderManager } from '../../utils/teamHierarchy'
 
 function getInitials(name?: string | null): string {
   if (!name) return '??'
@@ -44,6 +44,8 @@ function getRoleLabel(member: CrmUserProfile): string {
 interface TeamHierarchyNodeProps {
   member: CrmUserProfile
   allMembers: CrmUserProfile[]
+  viewerId: string
+  canAddAgents: boolean
   depth: number
   expandedNodes: Record<string, boolean>
   onToggleExpand: (id: string) => void
@@ -57,6 +59,8 @@ interface TeamHierarchyNodeProps {
 function TeamHierarchyNode({
   member,
   allMembers,
+  viewerId,
+  canAddAgents,
   depth,
   expandedNodes,
   onToggleExpand,
@@ -74,6 +78,8 @@ function TeamHierarchyNode({
 
   // Supervisor if they have reports OR they are of role 'manager'
   const isSupervisor = children.length > 0 || member.role === 'manager'
+  const showAddAgent =
+    canAddAgents && canAddAgentUnderManager(viewerId, member, allMembers)
 
   if (isRoot) {
     return (
@@ -115,15 +121,17 @@ function TeamHierarchyNode({
                   <i className="fas fa-edit" style={{ fontSize: '12px' }} aria-hidden="true"></i>
                   <span>Edit</span>
                 </button>
-                <button
-                  type="button"
-                  className="org-btn"
-                  onClick={(e) => onAddAgent(member, e)}
-                  title="Add Agent"
-                >
-                  <i className="fas fa-user-plus" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-                  <span>Add Agent</span>
-                </button>
+                {showAddAgent && (
+                  <button
+                    type="button"
+                    className="org-btn"
+                    onClick={(e) => onAddAgent(member, e)}
+                    title="Add Agent"
+                  >
+                    <i className="fas fa-user-plus" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+                    <span>Add Agent</span>
+                  </button>
+                )}
               </>
             ) : (
               <>
@@ -166,6 +174,8 @@ function TeamHierarchyNode({
                 key={child.id}
                 member={child}
                 allMembers={allMembers}
+                viewerId={viewerId}
+                canAddAgents={canAddAgents}
                 depth={depth + 1}
                 expandedNodes={expandedNodes}
                 onToggleExpand={onToggleExpand}
@@ -234,15 +244,17 @@ function TeamHierarchyNode({
                 <i className="fas fa-edit" style={{ fontSize: '12px' }} aria-hidden="true"></i>
                 <span>Edit</span>
               </button>
-              <button
-                type="button"
-                className="org-btn"
-                onClick={(e) => onAddAgent(member, e)}
-                title="Add Agent"
-              >
-                <i className="fas fa-user-plus" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-                <span>Add Agent</span>
-              </button>
+              {showAddAgent && (
+                <button
+                  type="button"
+                  className="org-btn"
+                  onClick={(e) => onAddAgent(member, e)}
+                  title="Add Agent"
+                >
+                  <i className="fas fa-user-plus" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+                  <span>Add Agent</span>
+                </button>
+              )}
             </>
           ) : (
             <>
@@ -285,6 +297,8 @@ function TeamHierarchyNode({
               key={child.id}
               member={child}
               allMembers={allMembers}
+              viewerId={viewerId}
+              canAddAgents={canAddAgents}
               depth={depth + 1}
               expandedNodes={expandedNodes}
               onToggleExpand={onToggleExpand}
@@ -304,6 +318,7 @@ function TeamHierarchyNode({
 export interface TeamHierarchyViewProps {
   members: CrmUserProfile[]
   viewerId: string
+  canAddAgents?: boolean
   expandedNodes: Record<string, boolean>
   onToggleExpand: (id: string) => void
   leadCounts: Record<string, number>
@@ -316,6 +331,7 @@ export interface TeamHierarchyViewProps {
 export default function TeamHierarchyView({
   members,
   viewerId,
+  canAddAgents = true,
   expandedNodes,
   onToggleExpand,
   leadCounts,
@@ -333,6 +349,8 @@ export default function TeamHierarchyView({
           key={member.id}
           member={member}
           allMembers={members}
+          viewerId={viewerId}
+          canAddAgents={canAddAgents}
           depth={0}
           expandedNodes={expandedNodes}
           onToggleExpand={onToggleExpand}

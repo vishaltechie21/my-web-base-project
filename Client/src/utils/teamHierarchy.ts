@@ -38,3 +38,50 @@ export function getHierarchyRoots(viewerId: string, members: CrmUserProfile[]): 
 export function hasDirectReports(memberId: string, members: CrmUserProfile[]): boolean {
   return members.some((member) => isDirectReportOf(member, memberId))
 }
+
+function isManagerRole(role: CrmUserProfile['role']): boolean {
+  const normalized = String(role || '').trim().toLowerCase()
+  return normalized === 'manager' || normalized === 'channel_partner'
+}
+
+/**
+ * Walk parent links within members until viewerId is reached.
+ */
+export function isDescendantOf(
+  viewerId: string,
+  memberId: string,
+  members: CrmUserProfile[]
+): boolean {
+  if (viewerId === memberId) {
+    return true
+  }
+
+  const membersById = new Map(members.map((member) => [member.id, member]))
+  let currentId: string | null = memberId
+  const visited = new Set<string>()
+
+  while (currentId && !visited.has(currentId)) {
+    if (currentId === viewerId) {
+      return true
+    }
+    visited.add(currentId)
+    const member = membersById.get(currentId)
+    if (!member) {
+      return false
+    }
+    currentId = getReportingToId(member)
+  }
+
+  return false
+}
+
+export function canAddAgentUnderManager(
+  viewerId: string,
+  manager: CrmUserProfile,
+  members: CrmUserProfile[]
+): boolean {
+  if (!isManagerRole(manager.role)) {
+    return false
+  }
+  return isDescendantOf(viewerId, manager.id, members)
+}
