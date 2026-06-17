@@ -18,15 +18,11 @@ export async function hasHrmsEmployeeAccess(ctx: AuthContext): Promise<boolean> 
 
 /** Team / user directory visibility (managers, HR, org). */
 export async function hasTeamDirectoryAccess(ctx: AuthContext): Promise<boolean> {
-  if (isOrgOrAdminAccount(ctx) || ctx.legacyRole === 'hr') {
+  if (isOrgOrAdminAccount(ctx) || ctx.legacyRole === 'hr' || ctx.legacyRole === 'manager') {
     return true;
   }
   if (await isModuleActionAllowed(ctx, 'users', 'view')) {
     return true;
-  }
-  const mode = await AuthorizationService.getOrgAuthMode(ctx);
-  if (!shouldEnforceNewAuthorization(mode)) {
-    return ctx.legacyRole === 'manager';
   }
   return false;
 }
@@ -52,7 +48,7 @@ export async function canViewEmployeeRecord(
   return false;
 }
 
-/** Organization-scoped session / user admin operations. */
+/** Use organization-scoped session / user admin operations. */
 export async function canManageOrgSessions(ctx: AuthContext): Promise<boolean> {
   if (ctx.legacyRole === 'organization') {
     return true;
@@ -92,15 +88,15 @@ export async function assertManagerDashboardAccess(ctx: AuthContext): Promise<vo
 }
 
 export async function assertAgentDashboardAccess(ctx: AuthContext): Promise<void> {
-  const allowed = await hasHrmsEmployeeAccess(ctx);
-  if (!allowed) {
+  const hasHrmsFeature = ctx.features.includes('hrms') || ctx.features.includes('personal_hrms') || ctx.features.some(f => f.startsWith('hrms_'));
+  if (!hasHrmsFeature && !isOrgOrAdminAccount(ctx)) {
     throw new Error('Forbidden: Insufficient permissions');
   }
 }
 
 export async function assertHrmsWidgetAccess(ctx: AuthContext): Promise<void> {
-  const allowed = await hasHrmsEmployeeAccess(ctx);
-  if (!allowed) {
+  const hasHrmsFeature = ctx.features.includes('hrms') || ctx.features.includes('personal_hrms') || ctx.features.some(f => f.startsWith('hrms_'));
+  if (!hasHrmsFeature && !isOrgOrAdminAccount(ctx)) {
     throw new Error('Forbidden: Insufficient permissions');
   }
 }

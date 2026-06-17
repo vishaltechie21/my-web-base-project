@@ -252,11 +252,13 @@ export default function HRMSSidebarNav({
   // Show sections based on permissions - strict permission control
   // Personal HRMS users see their own pages (attendance, leaves, performance, tasks)
   // without any management sections.
-  const showEmployees = (isAdministrator || isOrganization || isHr) && canViewEmployees && hasFeatureSync(profile, "hrms_employees");
+  const canManageManualAttendance =
+    isAdministrator ||
+    isOrganization ||
+    hasPermissionSync(profile, "manage_manual_attendance", contextPermissions);
+  const showEmployees = (isAdministrator || isOrganization || isHr || isManager || profile?.is_supervisor) && canViewEmployees && hasFeatureSync(profile, "hrms_employees");
   const showAttendance = (canManageAttendance || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_attendance") || hasPersonalHrms);
   const showLeaves = (canApproveLeaves || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_leaves") || hasPersonalHrms);
-  
-  // Show sections based on permissions - strict permission control
   const showPerformance = (canManagePerformance || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_performance") || hasPersonalHrms);
   const showAppraisal = (isAdministrator || isOrganization || isHr) && hasFeatureSync(profile, "hrms_appraisal");
   const showDocuments = hasFullHrms && (canManageDocuments || isOrganization || isHr || isManager || isAgent || isOther) && hasFeatureSync(profile, "hrms_documents");
@@ -385,7 +387,7 @@ export default function HRMSSidebarNav({
 
       {showAttendance && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('attendance')} onMouseLeave={handleMouseLeave}>
-          {isOrganization || isHr ? (
+          {isOrganization || isHr || isManager || profile?.is_supervisor ? (
             <>
               <SectionHeader
                 title="Attendance"
@@ -407,7 +409,7 @@ export default function HRMSSidebarNav({
                     iconColorClass="text-neutral-400"
                     {...guardProps}
                   />
-                  {isHr && canManageAttendance && (
+                  {canManageManualAttendance && (
                     <NavItem
                       to="/hrms/attendance/manual"
                       icon={<i className="fas fa-edit text-xs" aria-hidden></i>}
@@ -440,7 +442,7 @@ export default function HRMSSidebarNav({
                     iconColorClass="text-neutral-400"
                     {...guardProps}
                   />
-                  {isHr && canManageAttendance && (
+                  {canManageManualAttendance && (
                     <NavItem
                       to="/hrms/attendance/manual"
                       icon={<i className="fas fa-edit text-xs" aria-hidden></i>}

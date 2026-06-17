@@ -43,6 +43,7 @@ export default function Attendance() {
   const { organizationId, loading: organizationLoading } = useHRMSOrganization()
   const { hasPermission } = usePermissions()
   const [employeeShift, setEmployeeShift] = useState<WorkingShift | null>(null)
+  const [activeTab, setActiveTab] = useState<'my' | 'team'>('my')
 
   // Sync Logs State
   const [showSyncModal, setShowSyncModal] = useState(false)
@@ -226,6 +227,17 @@ export default function Attendance() {
   // Organizations should only monitor attendance; HR or users with manage_attendance can manage attendance
   const canManageAttendance = (profile?.role === 'hr') || hasPermission('manage_attendance')
   const isEmployee = profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'other'
+  const isManagerOrSupervisor = profile?.role === 'manager' || profile?.is_supervisor === true
+
+  const isEmployeeView = useMemo(() => {
+    if (profile?.role === 'hr' || profile?.role === 'organization' || profile?.role === 'administrator') {
+      return false
+    }
+    if (isManagerOrSupervisor) {
+      return activeTab === 'my'
+    }
+    return true // agents, others
+  }, [profile?.role, isManagerOrSupervisor, activeTab])
 
   // Clear attendance filters from localStorage on mount so page starts fresh on reload
   useEffect(() => {
@@ -365,8 +377,8 @@ export default function Attendance() {
         const today = new Date()
         today.setHours(0, 0, 0, 0)
 
-        // For agents, managers, and other role users, show only their own attendance
-        if (profile.role === 'agent' || profile.role === 'manager' || profile.role === 'other') {
+        // For agents and other non-supervisor/manager users, show only their own attendance
+        if ((profile.role === 'agent' || profile.role === 'other') && !profile.is_supervisor) {
           // Load only current user as employee
           setEmployees([profile])
           setTotalEmployees(1)
@@ -468,6 +480,113 @@ export default function Attendance() {
               setTodayPresent(0)
               setTodayAbsent(1)
             }
+          }
+        } else if (profile.role === 'manager' || profile.is_supervisor === true) {
+          // For managers and supervisors, load their team members (descendants)
+          const rawEmps = await employeeService.getEmployeesByOrganization(effectiveOrgId as string, {
+            roles: ['manager', 'agent', 'hr', 'other']
+          })
+          const emps = rawEmps.filter(e => !e.status || e.status === 'active')
+          setEmployees(emps)
+          setTotalEmployees(emps.length)
+
+          const empIds = emps.map(e => e.id)
+          allEmpIds = empIds
+
+          // Also load today's check-in/out and stats for the manager/supervisor themselves
+          let todayRecords: AttendanceRecord[] = []
+          try {
+            todayRecords = await attendanceService.getAttendanceRecords(profile.id, today, today)
+            if (todayRecords.length > 0) {
+              const todayRecord = todayRecords[0]
+              setTodayAttendance(todayRecord)
+            } else {
+              setTodayAttendance(null)
+            }
+          } catch (error) {
+            console.error('Error loading today attendance:', error)
+            setTodayAttendance(null)
+          }
+
+          // Load selected month summary for the manager/supervisor themselves
+          const [yearStr, monthStr] = selectedMonth.split('-')
+          const year = parseInt(yearStr, 10)
+          const month = parseInt(monthStr, 10)
+
+          const monthStart = new Date(year, month - 1, 1)
+          monthStart.setHours(0, 0, 0, 0)
+          const monthEnd = new Date(year, month, 0)
+          monthEnd.setHours(23, 59, 59, 999)
+
+          try {
+            const summary = await attendanceService.getAttendanceSummaryByDateRange(profile.id, monthStart, monthEnd)
+            setAttendanceSummary(summary)
+          } catch (error) {
+            console.error('Error loading attendance summary:', error)
+          }
+
+          // Load employee's assigned shift
+          try {
+            if (profile.shift_id) {
+              const shiftService = new ShiftService(profile)
+              const shiftData = await shiftService.getShiftById(profile.shift_id)
+              setEmployeeShift(shiftData)
+            } else {
+              setEmployeeShift(null)
+            }
+          } catch (error) {
+            console.error('Error loading employee shift:', error)
+          }
+
+          // Bulk load today's/history attendance records for the descendants
+          if (empIds.length > 0) {
+            try {
+              const bulkTodayRecords = await attendanceService.getBulkAttendanceRecords(empIds, today, today)
+              const todayAttendanceMap = new Map<string, AttendanceRecord>()
+              bulkTodayRecords.forEach(r => todayAttendanceMap.set(r.user_id, r))
+
+              let presentCount = 0
+              let absentCount = 0
+
+              for (const emp of emps) {
+                const record = todayAttendanceMap.get(emp.id)
+                if (record) {
+                  if (record.status === 'present' || record.status === 'half_day') {
+                    presentCount++
+                  } else if (record.status === 'absent') {
+                    absentCount++
+                  }
+                } else {
+                  absentCount++
+                }
+              }
+
+              setTodayPresent(presentCount)
+              setTodayAbsent(absentCount)
+              setEmployeeTodayAttendance(todayAttendanceMap)
+
+              // Make sure our own today attendance is set from the map if it was found
+              const ownRecord = todayAttendanceMap.get(profile.id)
+              if (ownRecord) {
+                setTodayAttendance(ownRecord)
+              }
+            } catch (error) {
+              console.error('Error loading bulk today attendance:', error)
+            }
+
+            try {
+              const allRecords = await attendanceService.getBulkAttendanceRecords(empIds, monthStart, monthEnd)
+              allRecords.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+              setAttendanceRecords(allRecords)
+            } catch (error) {
+              console.error('Error loading bulk history attendance:', error)
+              setAttendanceRecords([])
+            }
+          } else {
+            setTodayPresent(0)
+            setTodayAbsent(0)
+            setEmployeeTodayAttendance(new Map())
+            setAttendanceRecords([])
           }
         } else if (profile.role === 'organization') {
           // For organizations, load all employees in the organization (view-only)
@@ -765,7 +884,7 @@ export default function Attendance() {
 
   // Auto-mark employees as absent if their shift has ended and they haven't checked in (for admin/HR views)
   useEffect(() => {
-    if (profileLoading || !profile || isEmployee) return
+    if (profileLoading || !profile || isEmployeeView) return
     if (!employees || employees.length === 0) return
     if (profile.role === 'administrator' && !organizationId) return
 
@@ -828,11 +947,11 @@ export default function Attendance() {
     // Delay to allow initial data load to complete first
     const timer = setTimeout(autoMarkAbsent, 2000)
     return () => clearTimeout(timer)
-  }, [profile, isEmployee, employees, organizationId, profileLoading, employeeTodayAttendance, todayOnLeaveIds])
+  }, [profile, isEmployeeView, employees, organizationId, profileLoading, employeeTodayAttendance, todayOnLeaveIds])
 
   // Fetch available shifts for the organization (non-employee roles)
   useEffect(() => {
-    if (!profile || isEmployee) return
+    if (!profile || isEmployeeView) return
 
     const effectiveOrgId =
       profile.role === 'administrator'
@@ -848,7 +967,7 @@ export default function Attendance() {
       .getShifts(effectiveOrgId)
       .then(shifts => setAvailableShifts(shifts))
       .catch(err => console.error('Error loading shifts for filter:', err))
-  }, [profile, isEmployee, organizationId])
+  }, [profile, isEmployeeView, organizationId])
 
   // Close shift dropdown on outside click
   useEffect(() => {
@@ -1031,8 +1150,14 @@ export default function Attendance() {
 
   // Filter attendance records for employee view based on status zoho filter
   const filteredAttendanceRecords = useMemo(() => {
-    if (!isEmployee) return attendanceRecords
-    let filtered = [...attendanceRecords]
+    let baseRecords = [...attendanceRecords]
+    if (isEmployeeView) {
+      baseRecords = baseRecords.filter(r => r.user_id === profile?.id)
+    } else {
+      return baseRecords
+    }
+
+    let filtered = baseRecords
 
     if (zohoFilters?.fieldFilters) {
       zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
@@ -1047,7 +1172,7 @@ export default function Attendance() {
     }
 
     return filtered
-  }, [attendanceRecords, zohoFilters, isEmployee])
+  }, [attendanceRecords, zohoFilters, isEmployeeView, profile?.id])
 
   // Pagination calculations
   const totalItems = filteredEmployees.length
@@ -1473,7 +1598,7 @@ export default function Attendance() {
                   )}
 
                   {/* Shift Filter Dropdown */}
-                  {!isEmployee && availableShifts.length > 0 && (
+                  {!isEmployeeView && availableShifts.length > 0 && (
                     <div className="relative" ref={shiftDropdownRef}>
                       <button
                         onClick={() => setShowShiftDropdown(prev => !prev)}
@@ -1607,6 +1732,34 @@ export default function Attendance() {
               </div>
             </div>
 
+            {/* Tab Switcher for Manager/Supervisor */}
+            {isManagerOrSupervisor && (
+              <div className="flex gap-2 p-1 bg-neutral-100 rounded-xl mb-6 w-fit border border-neutral-200">
+                <button
+                  onClick={() => setActiveTab('my')}
+                  className={`px-4 py-2 text-sm font-semibold rounded-lg transition-all flex items-center ${
+                    activeTab === 'my'
+                      ? 'bg-primary text-white shadow-sm font-bold'
+                      : 'text-neutral-600 hover:text-neutral-800'
+                  }`}
+                >
+                  <i className="fas fa-user mr-2"></i>
+                  My Attendance
+                </button>
+                <button
+                  onClick={() => setActiveTab('team')}
+                  className={`px-4 py-2 text-sm font-semibold rounded-lg transition-all flex items-center ${
+                    activeTab === 'team'
+                      ? 'bg-primary text-white shadow-sm font-bold'
+                      : 'text-neutral-600 hover:text-neutral-800'
+                  }`}
+                >
+                  <i className="fas fa-users mr-2"></i>
+                  Team Attendance
+                </button>
+              </div>
+            )}
+
             {/* Active Filters Indicator */}
             {activeFilterCount > 0 && (
               <ActiveFiltersIndicator
@@ -1617,7 +1770,7 @@ export default function Attendance() {
               />
             )}
             {/* Employee Check-in/Check-out Widget - Only for Employees/Managers */}
-            {isEmployee && (
+            {isEmployeeView && (
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
                 <div className="w-full flex justify-between">
                   <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
@@ -1822,7 +1975,7 @@ export default function Attendance() {
             )}
 
             {/* Summary Cards */}
-            {!isEmployee && (
+            {!isEmployeeView && (
               <div className="grid grid-cols-1 md:grid-cols-5 gap-6 mb-6">
                 {cardOrder.map((key, index) => {
                   switch (key) {
@@ -1931,9 +2084,9 @@ export default function Attendance() {
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-lg font-semibold text-neutral-900">
-                  {isEmployee ? 'My Attendance History' : 'Attendance Records'}
+                  {isEmployeeView ? 'My Attendance History' : 'Attendance Records'}
                 </h2>
-                {isEmployee ? (
+                {isEmployeeView ? (
                   <div className="flex items-center gap-3">
                     {hasPermission('view_previous_month_attendance') && (
                       <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
@@ -1989,7 +2142,7 @@ export default function Attendance() {
               </div>
               
               {/* Show different views based on role */}
-              {isEmployee ? (
+              {isEmployeeView ? (
                 // For employees/managers: Show their own attendance history
                 attendanceRecords.length === 0 ? (
                   <div className="text-center py-12">
@@ -2343,7 +2496,7 @@ export default function Attendance() {
                 </div>
               )}
               {/* Pagination Controls */}
-              {totalItems > 0 && !isEmployee && (
+              {totalItems > 0 && !isEmployeeView && (
                 <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
