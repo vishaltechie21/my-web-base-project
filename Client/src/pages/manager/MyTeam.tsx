@@ -144,25 +144,28 @@ export default function MyTeam() {
 
       const memberIds = descendants.map((m) => m.id)
       if (memberIds.length > 0) {
-        const { data: leadsData, error: leadsError } = await supabase
-          .from('leads')
-          .select('assigned_to')
-          .in('assigned_to', memberIds)
+        const countResults = await Promise.all(
+          memberIds.map(async (memberId) => {
+            const { count, error: countError } = await supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('assigned_to', memberId)
+              .or('is_deal.is.null,is_deal.eq.false')
 
-        if (!leadsError && leadsData) {
-          const counts: Record<string, number> = {}
-          memberIds.forEach((id) => {
-            counts[id] = 0
-          })
-          leadsData.forEach((lead) => {
-            if (lead.assigned_to) {
-              counts[lead.assigned_to] = (counts[lead.assigned_to] || 0) + 1
+            if (countError) {
+              console.error(`Error fetching lead count for member ${memberId}:`, countError)
+              return { memberId, count: 0 }
             }
+
+            return { memberId, count: count ?? 0 }
           })
-          setAgentLeadCounts(counts)
-        } else {
-          setAgentLeadCounts({})
-        }
+        )
+
+        const counts: Record<string, number> = {}
+        countResults.forEach(({ memberId, count }) => {
+          counts[memberId] = count
+        })
+        setAgentLeadCounts(counts)
       } else {
         setAgentLeadCounts({})
       }

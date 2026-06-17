@@ -201,15 +201,17 @@ export class LeadsPageService {
     agentId: string,
     ctx: LeadAccessContext
   ): Promise<{ id: string; name: string; email: string; role: string } | null> {
-    let q = supabase.from('users').select('id, name, email, role').eq('id', agentId)
-    if (ctx.userRole === 'organization') {
-      q = q.eq('organization_id', ctx.userId)
-    } else if (ctx.userRole === 'manager') {
-      q = q.eq('parent_id', ctx.userId).eq('role', 'agent')
-    } else {
+    const visible = await LeadAccessService.verifyAgentVisibleToOrgOrManager(agentId, ctx)
+    if (!visible) {
       return null
     }
-    const { data, error } = await q.single()
+
+    const { data, error } = await supabase
+      .from('users')
+      .select('id, name, email, role')
+      .eq('id', agentId)
+      .maybeSingle()
+
     if (error || !data) return null
     return data as { id: string; name: string; email: string; role: string }
   }

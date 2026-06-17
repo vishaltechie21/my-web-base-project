@@ -271,17 +271,23 @@ export default function Leads() {
   useEffect(() => {
     let isMounted = true
       ; (async () => {
-        // Only fetch leads if user has permission
-        if (!canViewLeads) {
-          setLoading(false)
+        if (profileLoading) {
           return
         }
 
-        setLoading(true)
+        if (!canViewLeads) {
+          if (isMounted) {
+            setLoading(false)
+          }
+          return
+        }
 
-        // Check if we're viewing a specific agent's leads
-        if (agentId && (profile?.role === 'organization' || profile?.role === 'manager')) {
-          try {
+        if (isMounted) {
+          setLoading(true)
+        }
+
+        try {
+          if (agentId && (profile?.role === 'organization' || profile?.role === 'manager')) {
             const agentData = await fetchAgentForLeadsView(agentId)
             if (!agentData) {
               if (isMounted) {
@@ -298,17 +304,11 @@ export default function Leads() {
             if (!isMounted) return
             setRows(allLeads as LeadRow[])
             setError(null)
-          } catch (e) {
-            if (!isMounted) return
-            setError(e instanceof Error ? e.message : String(e))
-            setRows([])
-          }
-        } else {
-          if (isMounted) {
-            setViewMode('all')
-            setSelectedAgent(null)
-          }
-          try {
+          } else {
+            if (isMounted) {
+              setViewMode('all')
+              setSelectedAgent(null)
+            }
             const { leads: allLeads, organizations: orgData } = await fetchLeadsPageList(null)
             if (!isMounted) return
             setRows(allLeads as LeadRow[])
@@ -316,17 +316,19 @@ export default function Leads() {
             if (profile?.role === 'administrator' && orgData?.length) {
               setOrganizations(orgData)
             }
-          } catch (e) {
-            if (!isMounted) return
-            setError(e instanceof Error ? e.message : String(e))
-            setRows([])
+          }
+        } catch (e) {
+          if (!isMounted) return
+          setError(e instanceof Error ? e.message : String(e))
+          setRows([])
+        } finally {
+          if (isMounted) {
+            setLoading(false)
           }
         }
-
-        setLoading(false)
       })()
     return () => { isMounted = false }
-  }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role, agentId])
+  }, [canViewLeads, profileLoading, profile?.id, profile?.organization_id, profile?.role, agentId])
 
   // Fetch assignable users (organizations/administrators can assign agents; managers can assign their agents)
   useEffect(() => {
