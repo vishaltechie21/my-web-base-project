@@ -256,6 +256,10 @@ export default function HRMSSidebarNav({
     isAdministrator ||
     isOrganization ||
     hasPermissionSync(profile, "manage_manual_attendance", contextPermissions);
+  /** True for managers/supervisors who have been granted leave approval rights */
+  const canManageTeamLeaves =
+    (isManager || profile?.is_supervisor === true) &&
+    hasPermissionSync(profile, "approve_leaves", contextPermissions);
   const showEmployees = (isAdministrator || isOrganization || isHr || isManager || profile?.is_supervisor) && canViewEmployees && hasFeatureSync(profile, "hrms_employees");
   const showAttendance = (canManageAttendance || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_attendance") || hasPersonalHrms);
   const showLeaves = (canApproveLeaves || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_leaves") || hasPersonalHrms);
@@ -483,17 +487,77 @@ export default function HRMSSidebarNav({
 
       {showLeaves && (
         <div>
-          <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
-            <NavItem
-              to="/hrms/leaves"
-              icon={<i className="fas fa-calendar-times" aria-hidden></i>}
-              label={isHr || isManager || isAgent || isOther ? "My Leaves" : "Leaves"}
-              onClick={onNavigate}
-              collapsed={collapsed}
-              iconColorClass="text-rose-500"
-              {...guardProps}
-            />
-          </div>
+          {canManageTeamLeaves ? (
+            // Manager/Supervisor with approve_leaves — show dropdown with "My Leaves" + "Team Leaves"
+            <div className="relative" onMouseEnter={() => handleMouseEnter('hrAdmin')} onMouseLeave={handleMouseLeave}>
+              <SectionHeader
+                title="Leaves"
+                icon={<i className="fas fa-calendar-times" aria-hidden></i>}
+                isOpen={hrAdminOpen}
+                onClick={() => handleDropdownToggle('hrAdmin')}
+                collapsed={collapsed}
+                iconColorClass="text-rose-500"
+                {...guardProps}
+              />
+              {!collapsed && hrAdminOpen && (
+                <div className="mt-1 space-y-1 pl-10">
+                  <NavItem
+                    to="/hrms/leaves"
+                    icon={<i className="fas fa-calendar-minus text-xs" aria-hidden></i>}
+                    label="My Leaves"
+                    onClick={onNavigate}
+                    collapsed={collapsed}
+                    iconColorClass="text-neutral-400"
+                    {...guardProps}
+                  />
+                  <NavItem
+                    to="/hrms/leaves/team"
+                    icon={<i className="fas fa-users-cog text-xs" aria-hidden></i>}
+                    label="Team Leaves"
+                    onClick={onNavigate}
+                    collapsed={collapsed}
+                    iconColorClass="text-neutral-400"
+                    {...guardProps}
+                  />
+                </div>
+              )}
+              {collapsed && hrAdminOpen && (
+                <CollapsedDropdown className="w-52">
+                  <NavItem
+                    to="/hrms/leaves"
+                    icon={<i className="fas fa-calendar-minus text-xs" aria-hidden></i>}
+                    label="My Leaves"
+                    onClick={() => { setHrAdminOpen(false); onNavigate?.(); }}
+                    collapsed={false}
+                    iconColorClass="text-neutral-400"
+                    {...guardProps}
+                  />
+                  <NavItem
+                    to="/hrms/leaves/team"
+                    icon={<i className="fas fa-users-cog text-xs" aria-hidden></i>}
+                    label="Team Leaves"
+                    onClick={() => { setHrAdminOpen(false); onNavigate?.(); }}
+                    collapsed={false}
+                    iconColorClass="text-neutral-400"
+                    {...guardProps}
+                  />
+                </CollapsedDropdown>
+              )}
+            </div>
+          ) : (
+            // Simple direct link for agents/others
+            <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
+              <NavItem
+                to="/hrms/leaves"
+                icon={<i className="fas fa-calendar-times" aria-hidden></i>}
+                label={isHr || isManager || isAgent || isOther ? "My Leaves" : "Leaves"}
+                onClick={onNavigate}
+                collapsed={collapsed}
+                iconColorClass="text-rose-500"
+                {...guardProps}
+              />
+            </div>
+          )}
         </div>
       )}
 
