@@ -104,7 +104,8 @@ export function resolveHomeRoute(
         (hasFeature('hrms') &&
           (hasPermission('module_access_hrms') ||
             hasPermission('view_employees') ||
-            hasPermission('manage_attendance'))),
+            hasPermission('manage_attendance') ||
+            hasPermission('manage_manual_attendance'))),
       path: '/hrms',
     },
   ];
@@ -239,6 +240,7 @@ export function canAccessHrmsModule(
     (hasPermission('module_access_hrms') ||
       hasPermission('view_employees') ||
       hasPermission('manage_attendance') ||
+      hasPermission('manage_manual_attendance') ||
       hasPermission('approve_leaves'))
   );
 }

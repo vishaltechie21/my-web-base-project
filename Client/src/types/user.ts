@@ -56,6 +56,7 @@ export type OrganizationPermission =
   | 'edit_employees'
   | 'delete_employees'
   | 'manage_attendance'
+  | 'manage_manual_attendance'
   | 'approve_leaves'
   | 'manage_performance'
   | 'manage_documents'

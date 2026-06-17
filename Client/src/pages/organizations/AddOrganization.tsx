@@ -1356,6 +1356,7 @@ useEffect(() => {
                         requiredFeature: 'hrms_attendance',
                         perms: [
                           'manage_attendance',
+                          'manage_manual_attendance',
                           'configure_biometric',
                           'view_previous_month_attendance'
                         ]

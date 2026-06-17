@@ -413,6 +413,15 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
         : perms.filter((p) => p !== 'manage_attendance')
     },
     {
+      id: 'manual_attendance_page',
+      label: 'Manual Attendance page',
+      icon: 'fas fa-edit',
+      checked: (perms) => perms.includes('manage_manual_attendance'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'manage_manual_attendance' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'manage_manual_attendance')
+    },
+    {
       id: 'leave_requests_page',
       label: 'Leave requests page',
       icon: 'fas fa-envelope-open-text',
@@ -456,10 +465,10 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
       id: 'manual_attendance_page',
       label: 'Manual Attendance page',
       icon: 'fas fa-edit',
-      checked: (perms) => perms.includes('manage_attendance'),
+      checked: (perms) => perms.includes('manage_manual_attendance'),
       toggle: (perms, checked) => checked
-        ? Array.from(new Set([...perms, 'manage_attendance' as OrganizationPermission]))
-        : perms.filter((p) => p !== 'manage_attendance')
+        ? Array.from(new Set([...perms, 'manage_manual_attendance' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'manage_manual_attendance')
     }
   ],
   hrms_leaves: [

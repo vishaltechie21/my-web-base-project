@@ -28,6 +28,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<
     'view_employees',
     'edit_employees',
     'manage_attendance',
+    'manage_manual_attendance',
     'approve_leaves',
     'manage_performance',
     'manage_documents',

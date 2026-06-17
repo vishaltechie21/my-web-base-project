@@ -1182,6 +1182,7 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_attendance"
+                                  permissions="manage_attendance"
                                 >
                                   <Attendance />
                                 </AuthorizedRoute>
@@ -1192,6 +1193,7 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_attendance"
+                                  permissions="manage_manual_attendance"
                                 >
                                   <ManualAttendance />
                                 </AuthorizedRoute>
@@ -1557,6 +1559,7 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_attendance"
+                                  permissions="manage_attendance"
                                 >
                                   <Attendance />
                                 </AuthorizedRoute>
