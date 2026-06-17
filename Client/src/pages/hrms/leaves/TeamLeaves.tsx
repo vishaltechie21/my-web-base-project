@@ -65,18 +65,7 @@ export default function TeamLeaves() {
       const leaveRequestService = new LeaveRequestService(profile)
       const organizationId = profile.organization_id || profile.id
 
-      /**
-       * For HR/Organization, load all employees.
-       * For Manager/Supervisor, load only direct reports (reporting_manager_id = current user).
-       */
-      const isHrOrOrg =
-        profile.role === 'hr' ||
-        profile.role === 'organization' ||
-        profile.role === 'administrator'
-
-      const rawMembers = await employeeService.getEmployeesByOrganization(organizationId, {
-        ...(isHrOrOrg ? {} : { reporting_manager_id: profile.id })
-      })
+      const rawMembers = await employeeService.getEmployeesByOrganization(organizationId)
       const members = rawMembers.filter(m => m.id !== profile.id)
       setTeamMembers(members)
 
@@ -260,7 +249,7 @@ export default function TeamLeaves() {
     <div className="mx-auto w-full max-w-7xl p-6">
       {/* Page Header */}
       <div className="mb-8">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center">
             <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
               <i className="fas fa-users-cog text-white text-xl"></i>
@@ -273,15 +262,69 @@ export default function TeamLeaves() {
             </div>
           </div>
 
-          {/* Refresh button */}
-          <button
-            onClick={() => void loadTeamLeaves()}
-            disabled={loading}
-            className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary/5 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <i className={`fas fa-sync-alt mr-2 ${loading ? 'fa-spin' : ''}`}></i>
-            Refresh
-          </button>
+          {/* Top Right Filters */}
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Search Bar */}
+            <div className="relative w-64">
+              <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"></i>
+              <input
+                id="team-leaves-search"
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search team leaves by employee or type..."
+                className="w-full pl-10 pr-10 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm"
+              />
+              {searchTerm && (
+                <button
+                  onClick={() => setSearchTerm('')}
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-600"
+                >
+                  <i className="fas fa-times-circle text-xs"></i>
+                </button>
+              )}
+            </div>
+
+            {/* Status Select */}
+            <div className="relative min-w-[150px]">
+              <select
+                id="team-leaves-status-filter"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+                className="w-full pl-3 pr-10 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm bg-white appearance-none cursor-pointer"
+              >
+                <option value="all">All Statuses</option>
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+              <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-neutral-400">
+                <i className="fas fa-chevron-down text-xs"></i>
+              </div>
+            </div>
+
+            {/* Clear Filters Button */}
+            {(statusFilter !== 'all' || searchTerm) && (
+              <button
+                onClick={() => { setStatusFilter('all'); setSearchTerm('') }}
+                className="inline-flex items-center justify-center px-3 py-2 text-sm font-semibold rounded-lg bg-error/10 text-error border border-error/20 hover:bg-error/20 transition-all duration-200"
+                title="Clear Filters"
+              >
+                <i className="fas fa-times-circle"></i>
+              </button>
+            )}
+
+            {/* Refresh button */}
+            <button
+              onClick={() => void loadTeamLeaves()}
+              disabled={loading}
+              className="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary/5 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <i className={`fas fa-sync-alt ${loading ? 'fa-spin' : ''}`}></i>
+              <span className="hidden sm:inline ml-2">Refresh</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -330,64 +373,6 @@ export default function TeamLeaves() {
           }}
           isActive={statusFilter === 'rejected'}
         />
-      </div>
-
-      {/* Search and Filters Bar */}
-      <div className="bg-background-secondary p-4 rounded-lg shadow-lg border mb-6">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto flex-1">
-            {/* Search Bar */}
-            <div className="relative flex-1 max-w-md">
-              <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"></i>
-              <input
-                id="team-leaves-search"
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search team leaves by employee or type..."
-                className="w-full pl-10 pr-10 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm"
-              />
-              {searchTerm && (
-                <button
-                  onClick={() => setSearchTerm('')}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-600"
-                >
-                  <i className="fas fa-times-circle"></i>
-                </button>
-              )}
-            </div>
-
-            {/* Status Select */}
-            <div className="relative min-w-[160px]">
-              <select
-                id="team-leaves-status-filter"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-                className="w-full pl-3 pr-10 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm bg-white appearance-none cursor-pointer"
-              >
-                <option value="all">All Statuses</option>
-                <option value="pending">Pending</option>
-                <option value="approved">Approved</option>
-                <option value="rejected">Rejected</option>
-                <option value="cancelled">Cancelled</option>
-              </select>
-              <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-neutral-400">
-                <i className="fas fa-chevron-down text-xs"></i>
-              </div>
-            </div>
-          </div>
-
-          {/* Clear Filters Button */}
-          {(statusFilter !== 'all' || searchTerm) && (
-            <button
-              onClick={() => { setStatusFilter('all'); setSearchTerm('') }}
-              className="inline-flex items-center justify-center px-4 py-2 text-sm font-semibold rounded-lg bg-error/10 text-error border border-error/20 hover:bg-error/20 transition-all duration-200 w-full sm:w-auto"
-            >
-              <i className="fas fa-times-circle mr-1.5"></i>
-              Clear Filters
-            </button>
-          )}
-        </div>
       </div>
 
       {/* Leave Requests Table */}
