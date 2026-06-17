@@ -108,48 +108,53 @@ function TeamHierarchyNode({
               <>
                 <button
                   type="button"
-                  className="org-btn org-btn-sm"
+                  className="org-btn"
                   onClick={(e) => onEdit(member, e)}
                   title="Edit"
                 >
                   <i className="fas fa-edit" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+                  <span>Edit</span>
                 </button>
                 <button
                   type="button"
-                  className="org-btn org-btn-sm"
+                  className="org-btn"
                   onClick={(e) => onAddAgent(member, e)}
                   title="Add Agent"
                 >
                   <i className="fas fa-user-plus" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+                  <span>Add Agent</span>
                 </button>
               </>
             ) : (
               <>
                 <button
                   type="button"
-                  className="org-btn org-btn-sm"
+                  className="org-btn"
                   onClick={() => onViewLeads(member)}
                   title={`View leads (${leadCounts[member.id] ?? 0})`}
                 >
                   <i className="fas fa-list" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+                  <span>View Leads ({leadCounts[member.id] ?? 0})</span>
                 </button>
                 <button
                   type="button"
-                  className="org-btn org-btn-sm"
+                  className="org-btn"
                   onClick={(e) => onEdit(member, e)}
                   title="Edit"
                 >
                   <i className="fas fa-edit" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+                  <span>Edit</span>
                 </button>
               </>
             )}
             <button
               type="button"
-              className="org-btn org-btn-sm org-btn-danger"
+              className="org-btn org-btn-danger"
               onClick={(e) => onDeleteUser(member, e)}
               title="Delete User"
             >
               <i className="fas fa-trash-alt" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+              <span>Delete</span>
             </button>
           </div>
         </div>
@@ -222,48 +227,53 @@ function TeamHierarchyNode({
             <>
               <button
                 type="button"
-                className="org-btn org-btn-sm"
+                className="org-btn"
                 onClick={(e) => onEdit(member, e)}
                 title="Edit"
               >
                 <i className="fas fa-edit" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+                <span>Edit</span>
               </button>
               <button
                 type="button"
-                className="org-btn org-btn-sm"
+                className="org-btn"
                 onClick={(e) => onAddAgent(member, e)}
                 title="Add Agent"
               >
                 <i className="fas fa-user-plus" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+                <span>Add Agent</span>
               </button>
             </>
           ) : (
             <>
               <button
                 type="button"
-                className="org-btn org-btn-sm"
+                className="org-btn"
                 onClick={() => onViewLeads(member)}
                 title={`View leads (${leadCounts[member.id] ?? 0})`}
               >
                 <i className="fas fa-list" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+                <span>View Leads ({leadCounts[member.id] ?? 0})</span>
               </button>
               <button
                 type="button"
-                className="org-btn org-btn-sm"
+                className="org-btn"
                 onClick={(e) => onEdit(member, e)}
                 title="Edit"
               >
                 <i className="fas fa-edit" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+                <span>Edit</span>
               </button>
             </>
           )}
           <button
             type="button"
-            className="org-btn org-btn-sm org-btn-danger"
+            className="org-btn org-btn-danger"
             onClick={(e) => onDeleteUser(member, e)}
             title="Delete User"
           >
             <i className="fas fa-trash-alt" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+            <span>Delete</span>
           </button>
         </div>
       </div>
