@@ -185,8 +185,7 @@ export function resolveMemberEntitlements(input: {
     return finalizeMemberEntitlements(features, userPermissions)
   }
 
+  // Create/Edit User sends both arrays — honor explicit permission choices (do not re-merge role defaults).
   const features = capFeaturesByOrg(userFeatures ?? [], orgFeatures)
-  const derived = derivePermissionsForFeatures(features, role)
-  const permissions = Array.from(new Set([...(userPermissions ?? []), ...derived]))
-  return finalizeMemberEntitlements(features, permissions)
+  return finalizeMemberEntitlements(features, userPermissions ?? [])
 }

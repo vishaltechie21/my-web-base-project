@@ -1,4 +1,4 @@
-import type { OrganizationPermission } from '../types/user';
+import type { CrmUserProfile, OrganizationPermission } from '../types/user';
 
 const TEAM_ADD_PERMISSIONS: OrganizationPermission[] = [
   'add_agents',
@@ -29,4 +29,15 @@ export function hasTeamAdminPermission(
   check: (permission: OrganizationPermission) => boolean
 ): boolean {
   return TEAM_ADMIN_PERMISSIONS.some((permission) => check(permission));
+}
+
+/** Users who can receive transferred leads (organization account or assign_lead permission). */
+export function canUserReceiveLeadTransfers(member: CrmUserProfile): boolean {
+  if (member.status !== 'active') {
+    return false;
+  }
+  if (member.role === 'organization') {
+    return true;
+  }
+  return (member.permissions ?? []).includes('assign_lead');
 }

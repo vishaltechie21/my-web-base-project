@@ -5,7 +5,11 @@ import { UserService } from '../../services/userService'
 import { useProfile } from '../../hooks/useProfile'
 import { mapToCrmUserProfile, type CrmUserProfile } from '../../types/user'
 import { usePermissions } from '../../components/layout/permissions-context'
-import { hasTeamAddPermission, hasTeamTransferPermission } from '../../utils/teamAccess'
+import {
+  canUserReceiveLeadTransfers,
+  hasTeamAddPermission,
+  hasTeamTransferPermission,
+} from '../../utils/teamAccess'
 import { formatRoleLabel } from '../../utils/permissions'
 import TransferAgentsModal from '../../components/TransferAgentsModal'
 import { supabase } from '../../lib/supabase'
@@ -372,22 +376,23 @@ export default function MyTeam() {
   const handleOpenDeleteUser = async (member: CrmUserProfile, event: React.MouseEvent) => {
     event.stopPropagation()
 
-    // Find all active team members/recipients in the organization, excluding the member themselves
-    // And including the logged-in user (profile)
-    const otherActiveUsers = allTeamMembers.filter(
-      (u) => u.id !== member.id && u.status === 'active'
+    const eligibleRecipients = allTeamMembers.filter(
+      (u) => u.id !== member.id && canUserReceiveLeadTransfers(u)
     )
 
-    if (profile && profile.id !== member.id && profile.status === 'active') {
-      if (!otherActiveUsers.find(u => u.id === profile.id)) {
-        otherActiveUsers.push(profile)
-      }
+    if (
+      profile &&
+      profile.id !== member.id &&
+      canUserReceiveLeadTransfers(profile) &&
+      !eligibleRecipients.find((u) => u.id === profile.id)
+    ) {
+      eligibleRecipients.push(profile)
     }
 
-    if (otherActiveUsers.length === 0) {
+    if (eligibleRecipients.length === 0) {
       await Swal.fire({
-        title: 'Cannot Deactivate User',
-        text: 'There are no other active users in the organization to transfer data/leads to.',
+        title: 'Cannot Delete User',
+        text: 'There are no other active users with Assign Lead permission to transfer data to.',
         icon: 'warning',
         confirmButtonColor: 'var(--color-primary)'
       })
@@ -396,19 +401,19 @@ export default function MyTeam() {
 
     // Build SweetAlert2 dropdown select options
     const options: Record<string, string> = {}
-    otherActiveUsers.forEach((u) => {
+    eligibleRecipients.forEach((u) => {
       const roleStr = formatRoleLabel(u.role)
       options[u.id] = `${u.name} (${roleStr})`
     })
 
     const { value: recipientId } = await Swal.fire({
-      title: 'Deactivate User & Transfer Data',
-      text: `Please select an active user to transfer all of ${member.name}'s leads, active tasks, and reporting hierarchy to:`,
+      title: 'Delete User & Transfer Data',
+      text: `Please select a user with Assign Lead permission to transfer all of ${member.name}'s leads, active tasks, and reporting hierarchy to:`,
       input: 'select',
       inputOptions: options,
       inputPlaceholder: 'Select recipient user',
       showCancelButton: true,
-      confirmButtonText: 'Deactivate & Transfer',
+      confirmButtonText: 'Delete & Transfer',
       cancelButtonText: 'Cancel',
       confirmButtonColor: 'var(--color-error)',
       cancelButtonColor: 'var(--color-primary)',
@@ -420,15 +425,15 @@ export default function MyTeam() {
     })
 
     if (recipientId) {
-      const recipient = otherActiveUsers.find(u => u.id === recipientId)
+      const recipient = eligibleRecipients.find(u => u.id === recipientId)
       const recipientName = recipient ? recipient.name : 'selected user'
 
       const confirmResult = await Swal.fire({
         title: 'Are you sure?',
-        text: `This will transfer all active leads, tasks, and team members from ${member.name} to ${recipientName}, and mark ${member.name} as inactive.`,
+        text: `This will permanently delete ${member.name} after transferring all active leads, tasks, and team members to ${recipientName}. This action cannot be undone.`,
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonText: 'Yes, deactivate and transfer',
+        confirmButtonText: 'Yes, delete and transfer',
         cancelButtonText: 'No, cancel',
         confirmButtonColor: 'var(--color-error)',
         cancelButtonColor: 'var(--color-primary)'
@@ -437,8 +442,8 @@ export default function MyTeam() {
       if (confirmResult.isConfirmed) {
         try {
           Swal.fire({
-            title: 'Deactivating and Transferring...',
-            text: 'Please wait while we update user status and reassign data.',
+            title: 'Deleting and Transferring...',
+            text: 'Please wait while we reassign data and remove the user.',
             allowOutsideClick: false,
             didOpen: () => {
               Swal.showLoading()
@@ -449,7 +454,7 @@ export default function MyTeam() {
           if (result.success) {
             await Swal.fire({
               title: 'Success!',
-              text: `${member.name} has been deactivated and all data has been successfully transferred to ${recipientName}.`,
+              text: `${member.name} has been permanently deleted and all data has been successfully transferred to ${recipientName}.`,
               icon: 'success',
               confirmButtonColor: 'var(--color-primary)'
             })
@@ -458,7 +463,7 @@ export default function MyTeam() {
         } catch (error) {
           Swal.fire({
             title: 'Error!',
-            text: error instanceof Error ? error.message : 'Failed to deactivate user.',
+            text: error instanceof Error ? error.message : 'Failed to delete user.',
             icon: 'error',
             confirmButtonColor: 'var(--color-error)'
           })

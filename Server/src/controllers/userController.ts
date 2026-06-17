@@ -11,6 +11,7 @@ import { AuthorizationService } from '../authorization/AuthorizationService.js';
 import { LegacyPermissionEvaluator } from '../authorization/LegacyPermissionEvaluator.js';
 import { shouldEnforceNewAuthorization } from '../authorization/authMode.js';
 import { ProjectAgentController } from './projectAgentController.js';
+import { userCanReceiveLeadTransfers } from '../authorization/leadAuthorization.js';
 
 interface CreateOrganizationRequest {
   name: string;
@@ -1734,7 +1735,7 @@ export class UserController {
       // 2. Fetch target recipient user
       const { data: recipientUser, error: recipientError } = await supabase
         .from('users')
-        .select('id, organization_id, status, role')
+        .select('id, organization_id, status, role, permissions')
         .eq('id', transferToId)
         .single();
 
@@ -1750,6 +1751,14 @@ export class UserController {
 
       if (recipientUser.status !== 'active') {
         res.status(400).json({ success: false, error: 'Recipient user must be active' });
+        return;
+      }
+
+      if (!userCanReceiveLeadTransfers(recipientUser)) {
+        res.status(400).json({
+          success: false,
+          error: 'Recipient user must have Assign Lead permission',
+        });
         return;
       }
 
@@ -1830,20 +1839,39 @@ export class UserController {
         }
       }
 
-      // 6. Deactivate the user (set status to inactive)
-      const { error: deactivateError } = await supabase
-        .from('users')
-        .update({
-          status: 'inactive',
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', userIdToDelete);
-
-      if (deactivateError) {
-        throw new Error(`Failed to deactivate user: ${deactivateError.message}`);
+      // 6. Clear remaining user references that block deletion
+      try {
+        await supabase
+          .from('hrms_tasks')
+          .update({
+            assigned_by: transferToId,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('assigned_by', userIdToDelete);
+      } catch (e) {
+        console.warn('hrms_tasks assigned_by cleanup not available or error:', e);
       }
 
-      // 7. Rebuild closure tree once
+      try {
+        await supabase
+          .from('call_logs')
+          .update({ agent_id: null })
+          .eq('agent_id', userIdToDelete);
+      } catch (e) {
+        console.warn('call_logs agent_id cleanup not available or error:', e);
+      }
+
+      // 7. Permanently delete the user
+      const { error: deleteError } = await supabase
+        .from('users')
+        .delete()
+        .eq('id', userIdToDelete);
+
+      if (deleteError) {
+        throw new Error(`Failed to delete user: ${deleteError.message}`);
+      }
+
+      // 8. Rebuild closure tree once
       await ReportingClosureService.rebuildForOrganization(orgId);
 
       res.json({ success: true });
