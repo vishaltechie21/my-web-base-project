@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import Swal from 'sweetalert2'
 import type { CrmUserProfile } from '../../types/user'
 import {
@@ -10,6 +10,7 @@ import {
   MAX_EMAIL_LENGTH
 } from '../../utils/inputSanitizers'
 import OrganizationPasswordReset from './OrganizationPasswordReset'
+import { UserService } from '../../services/userService'
 
 interface EditAgentModalProps {
   agent: CrmUserProfile
@@ -23,6 +24,7 @@ interface EditAgentModalProps {
     preferences?: Record<string, unknown>
     callerdesk_member_id?: string | number | null
     callerdesk_extension?: string | null
+    reporting_manager_id?: string | null
   }) => void
 }
 
@@ -46,10 +48,15 @@ export default function EditAgentModal({
     is_available_for_callerdesk: Boolean((agent.preferences as Record<string, unknown> | null)?.is_available_for_callerdesk) || false,
     ai_calling_provider: existingAiProvider,
     callerdesk_member_id: agent.callerdesk_member_id || '',
-    callerdesk_extension: (agent as CrmUserProfile).callerdesk_extension || ''
+    callerdesk_extension: (agent as CrmUserProfile).callerdesk_extension || '',
+    reporting_manager_id: agent.reporting_manager_id || ''
   })
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [managers, setManagers] = useState<CrmUserProfile[]>([])
+  const [searchQuery, setSearchQuery] = useState('')
+  const [showDropdown, setShowDropdown] = useState(false)
+  const dropdownRef = useRef<HTMLDivElement>(null)
 
   // Helper to extract digits for display
   const extractPhoneDigits = (phone: string): string => {
@@ -85,18 +92,78 @@ export default function EditAgentModal({
     }
   }
 
+  // Load active managers for supervisor list
+  useEffect(() => {
+    const fetchManagers = async () => {
+      try {
+        const data = await UserService.listUsers({ role: 'manager', status: 'active' })
+        setManagers(data)
+      } catch (e) {
+        console.error('Failed to fetch managers for supervisor selection:', e)
+      }
+    }
+    void fetchManagers()
+  }, [])
+
+  // Sync searchQuery when managers load or reporting_manager_id changes
+  useEffect(() => {
+    if (formData.reporting_manager_id && managers.length > 0) {
+      const currentSupervisor = managers.find(m => m.id === formData.reporting_manager_id)
+      if (currentSupervisor) {
+        setSearchQuery(currentSupervisor.name)
+      } else {
+        setSearchQuery('Unknown Supervisor')
+      }
+    } else if (!formData.reporting_manager_id) {
+      setSearchQuery('None (Reports to Organization)')
+    }
+  }, [formData.reporting_manager_id, managers])
+
+  // Handle click outside dropdown
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setShowDropdown(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
+  // Filter managers based on typing
+  const filteredManagers = useMemo(() => {
+    const query = searchQuery.toLowerCase().trim()
+    
+    // If query matches current manager's name exactly or is the "None" placeholder, return all managers except self
+    const currentManager = managers.find(m => m.id === formData.reporting_manager_id)
+    const currentName = currentManager ? currentManager.name.toLowerCase().trim() : ''
+    
+    if (query === '' || query === 'none (reports to organization)' || query === currentName) {
+      return managers.filter(m => m.id !== agent.id)
+    }
+    
+    return managers.filter(m => 
+      m.id !== agent.id && 
+      (m.name.toLowerCase().includes(query) || m.email.toLowerCase().includes(query))
+    )
+  }, [managers, searchQuery, agent.id, formData.reporting_manager_id])
+
   const hasChanges =
     formData.name.trim() !== (agent.name || '').trim() ||
     formData.email.trim() !== (agent.email || '').trim() ||
     formData.status !== agent.status ||
     (formData.phone || '').trim() !== (agent.phone || '').trim() ||
-    Boolean(formData.is_available_for_calls) !== Boolean(agent.is_available_for_calls)
+    Boolean(formData.is_available_for_calls) !== Boolean(agent.is_available_for_calls) ||
+    Boolean(formData.is_available_for_callerdesk) !== Boolean((agent.preferences as Record<string, unknown> | null)?.is_available_for_callerdesk) ||
+    formData.callerdesk_member_id !== (agent.callerdesk_member_id || '') ||
+    formData.callerdesk_extension !== ((agent as CrmUserProfile).callerdesk_extension || '') ||
+    formData.reporting_manager_id !== (agent.reporting_manager_id || '')
 
   const handleClose = async () => {
     if (loading) {
       await Swal.fire({
         title: 'Please wait',
-        text: 'We are still updating the agent. This will only take a moment.',
+        text: 'We are still updating the user. This will only take a moment.',
         icon: 'info',
         confirmButtonText: 'OK'
       })
@@ -168,7 +235,8 @@ export default function EditAgentModal({
           ...(isAiAgent ? { ai_calling_provider: formData.ai_calling_provider } : {})
         },
         callerdesk_member_id: formData.callerdesk_member_id,
-        callerdesk_extension: formData.callerdesk_extension
+        callerdesk_extension: formData.callerdesk_extension,
+        reporting_manager_id: formData.reporting_manager_id || null
       }
       await onUpdate(updatePayload)
     } finally {
@@ -204,6 +272,8 @@ export default function EditAgentModal({
     }
   }
 
+  const roleTitle = agent.role === 'manager' ? 'Manager' : agent.role === 'hr' ? 'HR' : agent.role === 'other' ? 'User' : 'Agent'
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Backdrop */}
@@ -222,7 +292,7 @@ export default function EditAgentModal({
         {/* Header */}
         <div className="bg-gradient-success px-6 py-4 text-white">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold">Edit Agent</h2>
+            <h2 className="text-xl font-bold">Edit {roleTitle}</h2>
             <button
               onClick={() => { void handleClose() }}
               className="text-white hover:text-neutral-300 transition-colors"
@@ -310,6 +380,69 @@ export default function EditAgentModal({
             </select>
           </div>
 
+          {/* Supervisor Assignment */}
+          {!agent.reporting_manager_id && (
+            <div ref={dropdownRef} className="relative">
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
+                <i className="fas fa-user-tie text-success mr-2"></i>
+                Reporting Supervisor / Manager
+              </label>
+              <div className="relative">
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onFocus={() => setShowDropdown(true)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value)
+                    setShowDropdown(true)
+                  }}
+                  placeholder="Search to assign supervisor..."
+                  className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success pr-8 text-neutral-800 font-medium"
+                />
+                <span className="absolute inset-y-0 right-0 flex items-center pr-2 pointer-events-none">
+                  <i className="fas fa-chevron-down text-neutral-400 text-xs"></i>
+                </span>
+                
+                {showDropdown && (
+                  <div className="absolute z-20 w-full mt-1 bg-white border border-neutral-200 rounded-md shadow-lg max-h-48 overflow-y-auto divide-y divide-neutral-100">
+                    <div
+                      onClick={() => {
+                        setFormData(prev => ({ ...prev, reporting_manager_id: '' }))
+                        setSearchQuery('None (Reports to Organization)')
+                        setShowDropdown(false)
+                      }}
+                      className="px-4 py-2 hover:bg-success/10 cursor-pointer text-sm font-medium text-neutral-500 transition-colors text-left"
+                    >
+                      None (Reports to Organization)
+                    </div>
+                    {filteredManagers.map(m => (
+                      <div
+                        key={m.id}
+                        onClick={() => {
+                          setFormData(prev => ({ ...prev, reporting_manager_id: m.id }))
+                          setSearchQuery(m.name)
+                          setShowDropdown(false)
+                        }}
+                        className="px-4 py-2 hover:bg-success/10 cursor-pointer text-left transition-colors"
+                      >
+                        <div className="text-sm font-semibold text-neutral-700">{m.name}</div>
+                        <div className="text-xs text-neutral-500">{m.email}</div>
+                      </div>
+                    ))}
+                    {filteredManagers.length === 0 && searchQuery !== '' && (
+                      <div className="px-4 py-2 text-sm text-neutral-500 text-center">
+                        No matching supervisors found
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+              <p className="text-[11px] text-neutral-400 mt-1">
+                Select who this user reports to.
+              </p>
+            </div>
+          )}
+
           <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">
               <i className="fas fa-phone text-primary mr-2"></i>
@@ -368,19 +501,7 @@ export default function EditAgentModal({
             </div>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-neutral-600 mb-1">
-              Member ID (CallerDesk)
-            </label>
-            <input
-              type="text"
-              value={formData.callerdesk_member_id}
-              maxLength={10}
-              onChange={(e) => setFormData(prev => ({ ...prev, callerdesk_member_id: e.target.value }))}
-              placeholder="Enter CallerDesk Member ID"
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
-            />
-          </div>
+
 
           <div>
             <label className="flex items-center space-x-2">
@@ -416,7 +537,7 @@ export default function EditAgentModal({
               disabled={loading}
               className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors disabled:opacity-50"
             >
-              {loading ? "Updating..." : "Update Agent"}
+              {loading ? "Updating..." : `Update ${roleTitle}`}
             </button>
           </div>
         </form>

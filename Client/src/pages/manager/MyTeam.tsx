@@ -13,6 +13,7 @@ import TaskWidget from '../../components/TaskWidget'
 import AddAgentModal from '../../components/organizations/AddAgentModal'
 import AddManagerModal from '../../components/organizations/AddManagerModal'
 import AddHrOtherModal from '../../components/organizations/AddHrOtherModal'
+import EditAgentModal from '../../components/organizations/EditAgentModal'
 import TeamHierarchyView from '../../components/team/TeamHierarchyView'
 import { getHierarchyRoots } from '../../utils/teamHierarchy'
 import StatCard from '../../components/StatCards'
@@ -92,6 +93,8 @@ export default function MyTeam() {
   const [showAddHrOtherModal, setShowAddHrOtherModal] = useState<'hr' | 'other' | null>(null)
   const [selectedManagerForAddAgent, setSelectedManagerForAddAgent] = useState<CrmUserProfile | null>(null)
   const [activeRoleFilter, setActiveRoleFilter] = useState<'all' | 'manager' | 'agent' | 'hr' | 'other'>('all')
+  const [showEditAgentModal, setShowEditAgentModal] = useState(false)
+  const [selectedAgentForEdit, setSelectedAgentForEdit] = useState<CrmUserProfile | null>(null)
 
   const canAddUser = hasTeamAddPermission(hasPermission)
   const canTransferAgents = hasTeamTransferPermission(hasPermission)
@@ -484,94 +487,66 @@ export default function MyTeam() {
 
   const handleEditAgent = (agent: CrmUserProfile, event?: React.MouseEvent) => {
     event?.stopPropagation()
+    setSelectedAgentForEdit(agent)
+    setShowEditAgentModal(true)
+  }
 
-    Swal.fire({
-      title: 'Edit Agent',
-      html: `
-        <div class="text-left">
-          <div class="mb-4">
-            <label class="block text-sm font-medium text-neutral-700 mb-2">Agent Name</label>
-            <input id="agentName" class="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary" value="${agent.name}" />
-          </div>
-          <div class="mb-4">
-            <label class="block text-sm font-medium text-neutral-700 mb-2">Email</label>
-            <input id="agentEmail" class="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary" value="${agent.email}" />
-          </div>
-          <div class="mb-4">
-            <label class="block text-sm font-medium text-neutral-700 mb-2">Status</label>
-            <select id="agentStatus" class="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
-              <option value="active" ${agent.status === 'active' ? 'selected' : ''}>Active</option>
-              <option value="inactive" ${agent.status === 'inactive' ? 'selected' : ''}>Inactive</option>
-            </select>
-          </div>
-          <div class="mb-4">
-            <label class="block text-sm font-medium text-neutral-700 mb-2">Member ID (CallerDesk)</label>
-            <input id="agentCallerDeskId" class="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary" value="${agent.callerdesk_member_id || ''}" placeholder="Enter CallerDesk Member ID" />
-          </div>
-          <div class="mb-4">
-             <label class="flex items-center space-x-2">
-              <input type="checkbox" id="agentCallerDesk" class="rounded border-neutral-300 text-primary focus:ring-primary" ${agent.preferences?.is_available_for_callerdesk ? 'checked' : ''} />
-              <span class="text-sm font-medium text-neutral-700">Available for CallerDesk</span>
-            </label>
-          </div>
-        </div>
-      `,
-      showCancelButton: true,
-      confirmButtonText: 'Save Changes',
-      cancelButtonText: 'Cancel',
-      confirmButtonColor: '#3b82f6',
-      cancelButtonColor: '#6b7280',
-      preConfirm: async () => {
-        const name = (document.getElementById('agentName') as HTMLInputElement)?.value
-        const email = (document.getElementById('agentEmail') as HTMLInputElement)?.value
-        const status = (document.getElementById('agentStatus') as HTMLSelectElement)?.value
-        const callerdesk_member_id = (document.getElementById('agentCallerDeskId') as HTMLInputElement)?.value
-        const is_available_for_callerdesk = (document.getElementById('agentCallerDesk') as HTMLInputElement)?.checked
-
-        if (!name || !email) {
-          Swal.showValidationMessage('Please fill in all required fields')
-          return false
+  const handleUpdateAgent = async (updateData: {
+    name: string
+    email: string
+    status: CrmUserProfile['status']
+    phone?: string
+    is_available_for_calls?: boolean
+    preferences?: Record<string, unknown>
+    callerdesk_member_id?: string | number | null
+    callerdesk_extension?: string | null
+    reporting_manager_id?: string | null
+  }) => {
+    if (!selectedAgentForEdit) return
+    try {
+      Swal.fire({
+        title: 'Updating...',
+        text: 'Please wait while we save changes.',
+        allowOutsideClick: false,
+        didOpen: () => {
+          Swal.showLoading()
         }
+      })
+      
+      const parsedCallerdeskMemberId = updateData.callerdesk_member_id
+        ? (typeof updateData.callerdesk_member_id === 'string'
+            ? Number.parseInt(updateData.callerdesk_member_id, 10)
+            : updateData.callerdesk_member_id)
+        : null
+      const finalCallerdeskMemberId = Number.isNaN(parsedCallerdeskMemberId as number)
+        ? null
+        : parsedCallerdeskMemberId
 
-        try {
-          const parsedCallerdeskMemberId = callerdesk_member_id
-            ? Number.parseInt(callerdesk_member_id, 10)
-            : null
-          const finalCallerdeskMemberId = Number.isNaN(parsedCallerdeskMemberId as number)
-            ? null
-            : parsedCallerdeskMemberId
-          const preferences = {
-            ...((agent.preferences as Record<string, unknown>) || {}),
-            is_available_for_callerdesk,
-          }
+      const payload = {
+        ...updateData,
+        callerdesk_member_id: finalCallerdeskMemberId
+      }
 
-          const updateData = {
-            name,
-            email,
-            status: status as 'active' | 'inactive' | 'suspended',
-            callerdesk_member_id: finalCallerdeskMemberId,
-            preferences,
-          }
-
-          await UserService.updateEmployeeProfile(agent.id, updateData)
-
-          const updateMember = (a: CrmUserProfile) =>
-            a.id === agent.id ? ({ ...a, ...updateData } as unknown as CrmUserProfile) : a
-
-          setAllTeamMembers((prev) => prev.map(updateMember))
-
-          Swal.fire({
-            title: 'Success!',
-            text: 'Agent updated successfully',
-            icon: 'success',
-            confirmButtonColor: '#3b82f6',
-          })
-        } catch (updateError) {
-          Swal.showValidationMessage('Failed to update agent')
-          console.error('Error updating agent:', updateError)
-        }
-      },
-    })
+      await UserService.updateEmployeeProfile(selectedAgentForEdit.id, payload)
+      
+      await Swal.fire({
+        title: 'Success!',
+        text: 'User profile updated successfully.',
+        icon: 'success',
+        confirmButtonColor: 'var(--color-primary)'
+      })
+      
+      setShowEditAgentModal(false)
+      setSelectedAgentForEdit(null)
+      void loadTeam()
+    } catch (e: unknown) {
+      Swal.fire({
+        title: 'Error!',
+        text: getErrorMessage(e, 'Failed to update user profile'),
+        icon: 'error',
+        confirmButtonColor: 'var(--color-error)'
+      })
+    }
   }
 
   const _handleAssignLead = (agent: CrmUserProfile, event: React.MouseEvent) => {
@@ -1033,6 +1008,16 @@ export default function MyTeam() {
           role={showAddHrOtherModal}
           onClose={() => setShowAddHrOtherModal(null)}
           onCreateUser={handleCreateHrOther}
+        />
+      )}
+      {showEditAgentModal && selectedAgentForEdit && (
+        <EditAgentModal
+          agent={selectedAgentForEdit}
+          onClose={() => {
+            setShowEditAgentModal(false)
+            setSelectedAgentForEdit(null)
+          }}
+          onUpdate={handleUpdateAgent}
         />
       )}
 
