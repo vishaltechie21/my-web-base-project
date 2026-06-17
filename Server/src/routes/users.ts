@@ -42,7 +42,6 @@ router.post(
 router.post(
   '/:id/delete-and-transfer',
   authorizeRole(['administrator', 'organization', 'manager']),
-  authz.users.update,
   UserController.deleteAndTransferUser
 );
 router.get('/hierarchy/:id', authz.hrms.employeesView, UserController.getEmployeeHierarchy);

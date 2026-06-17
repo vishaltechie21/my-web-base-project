@@ -15,6 +15,7 @@ import AddManagerModal from '../../components/organizations/AddManagerModal'
 import AddHrOtherModal from '../../components/organizations/AddHrOtherModal'
 import TeamHierarchyView from '../../components/team/TeamHierarchyView'
 import { getHierarchyRoots } from '../../utils/teamHierarchy'
+import StatCard from '../../components/StatCards'
 import '../organizations/MyOrganization.css'
 
 type CreateAgentFormData = {
@@ -90,6 +91,7 @@ export default function MyTeam() {
   const [showAddManagerModal, setShowAddManagerModal] = useState(false)
   const [showAddHrOtherModal, setShowAddHrOtherModal] = useState<'hr' | 'other' | null>(null)
   const [selectedManagerForAddAgent, setSelectedManagerForAddAgent] = useState<CrmUserProfile | null>(null)
+  const [activeRoleFilter, setActiveRoleFilter] = useState<'all' | 'manager' | 'agent' | 'hr' | 'other'>('all')
 
   const canAddUser = hasTeamAddPermission(hasPermission)
   const canTransferAgents = hasTeamTransferPermission(hasPermission)
@@ -598,10 +600,122 @@ export default function MyTeam() {
 
   const roleLabel = formatRoleLabel(profile?.role ?? null)
 
+  const filteredMembers = useMemo(() => {
+    if (activeRoleFilter === 'all') return allTeamMembers
+    if (activeRoleFilter === 'other') {
+      return allTeamMembers.filter((m) => !['manager', 'agent', 'hr'].includes(m.role))
+    }
+    return allTeamMembers.filter((m) => m.role === activeRoleFilter)
+  }, [allTeamMembers, activeRoleFilter])
+
   const hierarchyRoots = useMemo(
-    () => (profile?.id ? getHierarchyRoots(profile.id, allTeamMembers) : []),
-    [profile?.id, allTeamMembers]
+    () => (profile?.id ? getHierarchyRoots(profile.id, filteredMembers) : []),
+    [profile?.id, filteredMembers]
   )
+
+  const cards = useMemo(() => {
+    const list: Array<{
+      id: 'all' | 'manager' | 'agent' | 'hr' | 'other'
+      title: string
+      value: number
+      icon: string
+      variant: string
+    }> = [
+      {
+        id: 'all',
+        title: 'All',
+        value: allTeamMembers.length,
+        icon: 'fas fa-users',
+        variant: 'primary'
+      }
+    ]
+
+    if (canAddManager) {
+      list.push({
+        id: 'manager' as const,
+        title: 'Managers',
+        value: allTeamMembers.filter((m) => m.role === 'manager').length,
+        icon: 'fas fa-user-tie',
+        variant: 'success'
+      })
+    }
+
+    if (canAddAgent) {
+      list.push({
+        id: 'agent' as const,
+        title: 'Agents',
+        value: allTeamMembers.filter((m) => m.role === 'agent').length,
+        icon: 'fas fa-user',
+        variant: 'info'
+      })
+    }
+
+    if (canAddHr) {
+      list.push({
+        id: 'hr' as const,
+        title: 'HR',
+        value: allTeamMembers.filter((m) => m.role === 'hr').length,
+        icon: 'fas fa-user-shield',
+        variant: 'warning'
+      })
+    }
+
+    if (canAddOther) {
+      list.push({
+        id: 'other' as const,
+        title: 'Others',
+        value: allTeamMembers.filter((m) => !['manager', 'agent', 'hr'].includes(m.role)).length,
+        icon: 'fas fa-users-cog',
+        variant: 'error'
+      })
+    }
+
+    // Fallback: If no permissions are set or available, show all cards to avoid empty state
+    if (list.length === 1) {
+      return [
+        ...list,
+        {
+          id: 'manager' as const,
+          title: 'Managers',
+          value: allTeamMembers.filter((m) => m.role === 'manager').length,
+          icon: 'fas fa-user-tie',
+          variant: 'success'
+        },
+        {
+          id: 'agent' as const,
+          title: 'Agents',
+          value: allTeamMembers.filter((m) => m.role === 'agent').length,
+          icon: 'fas fa-user',
+          variant: 'info'
+        },
+        {
+          id: 'hr' as const,
+          title: 'HR',
+          value: allTeamMembers.filter((m) => m.role === 'hr').length,
+          icon: 'fas fa-user-shield',
+          variant: 'warning'
+        },
+        {
+          id: 'other' as const,
+          title: 'Others',
+          value: allTeamMembers.filter((m) => !['manager', 'agent', 'hr'].includes(m.role)).length,
+          icon: 'fas fa-users-cog',
+          variant: 'error'
+        }
+      ]
+    }
+
+    return list
+  }, [allTeamMembers, canAddManager, canAddAgent, canAddHr, canAddOther])
+
+  const gridColsClass = useMemo(() => {
+    const count = cards.length
+    if (count === 1) return 'grid-cols-1'
+    if (count === 2) return 'grid-cols-2'
+    if (count === 3) return 'grid-cols-1 sm:grid-cols-3'
+    if (count === 4) return 'grid-cols-2 lg:grid-cols-4'
+    return 'grid-cols-2 md:grid-cols-3 lg:grid-cols-5'
+  }, [cards.length])
 
   const toggleNodeExpand = (nodeId: string) => {
     setExpandedNodes((prev) => ({
@@ -751,16 +865,35 @@ export default function MyTeam() {
         </div>
       </div>
 
+      {/* ── Stats Cards ─────────────────────────────────── */}
+      <div className={`grid ${gridColsClass} gap-4 mb-8`}>
+        {cards.map((card) => (
+          <StatCard
+            key={card.id}
+            title={card.title}
+            value={card.value}
+            icon={card.icon}
+            isActive={activeRoleFilter === card.id}
+            onClick={() => setActiveRoleFilter(card.id)}
+            variant={card.variant}
+          />
+        ))}
+      </div>
+
       {hierarchyRoots.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-neutral-200 bg-white px-6 py-16 text-center shadow-sm">
           <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-neutral-50">
             <i className="fas fa-users text-3xl text-neutral-300" aria-hidden></i>
           </div>
-          <h3 className="text-xl font-semibold text-neutral-800">No User available</h3>
+          <h3 className="text-xl font-semibold text-neutral-800">
+            {allTeamMembers.length > 0 ? 'No matching users' : 'No User available'}
+          </h3>
           <p className="mx-auto mt-2 max-w-md text-sm text-neutral-500">
-            You don&apos;t have any team members reporting to you yet. Add a user to get started.
+            {allTeamMembers.length > 0
+              ? 'No team members match the selected role filter. Try clicking another card above.'
+              : "You don't have any team members reporting to you yet. Add a user to get started."}
           </p>
-          {canAddUser && (
+          {canAddUser && allTeamMembers.length === 0 && (
             <div className="relative inline-block text-left mt-6" ref={addUserDropdownRef}>
               <button
                 type="button"
@@ -841,7 +974,7 @@ export default function MyTeam() {
               <i className="fas fa-sitemap text-neutral-600" aria-hidden="true"></i>
               Team Members
               <span className="ml-1 rounded-full bg-neutral-100 px-2 py-0.5 text-sm font-medium text-neutral-500">
-                {allTeamMembers.length} listed
+                {filteredMembers.length} listed
               </span>
             </h2>
             <p className="mt-0.5 text-sm text-neutral-500">Your reporting hierarchy</p>
@@ -850,7 +983,7 @@ export default function MyTeam() {
           <div className="max-h-[calc(100vh-280px)] overflow-y-auto">
             {profile?.id && (
               <TeamHierarchyView
-                members={allTeamMembers}
+                members={filteredMembers}
                 viewerId={profile.id}
                 expandedNodes={expandedNodes}
                 onToggleExpand={toggleNodeExpand}

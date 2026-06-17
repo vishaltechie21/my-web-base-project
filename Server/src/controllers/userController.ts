@@ -1688,6 +1688,37 @@ export class UserController {
         return;
       }
 
+      // Check hierarchy/role access permissions
+      const customReq = req as CustomRequest;
+      const reqRole = customReq.userRole;
+      const reqUserId = customReq.userId;
+
+      if (reqRole !== 'administrator') {
+        if (reqRole === 'organization') {
+          if (customReq.organizationId !== orgId) {
+            res.status(403).json({ success: false, error: 'Forbidden: Cannot delete user from another organization' });
+            return;
+          }
+        } else if (reqRole === 'manager') {
+          // Verify that userIdToDelete is a descendant of the manager reqUserId
+          const { data: closureData, error: closureError } = await supabase
+            .from('reporting_closure')
+            .select('descendant_id')
+            .eq('ancestor_id', reqUserId)
+            .eq('descendant_id', userIdToDelete)
+            .eq('organization_id', orgId)
+            .single();
+
+          if (closureError || !closureData) {
+            res.status(403).json({ success: false, error: 'Forbidden: You can only delete users reporting to you' });
+            return;
+          }
+        } else {
+          res.status(403).json({ success: false, error: 'Forbidden: Insufficient permissions to delete users' });
+          return;
+        }
+      }
+
       // 2. Fetch target recipient user
       const { data: recipientUser, error: recipientError } = await supabase
         .from('users')
