@@ -15,7 +15,7 @@ import AddManagerModal from '../../components/organizations/AddManagerModal'
 import AddHrOtherModal from '../../components/organizations/AddHrOtherModal'
 import EditAgentModal from '../../components/organizations/EditAgentModal'
 import TeamHierarchyView from '../../components/team/TeamHierarchyView'
-import { getHierarchyRoots } from '../../utils/teamHierarchy'
+import { getHierarchyRoots, paginateList } from '../../utils/teamHierarchy'
 import StatCard from '../../components/StatCards'
 import '../organizations/MyOrganization.css'
 
@@ -50,6 +50,31 @@ type CreateHrOtherFormData = {
 
 function getErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback
+}
+
+type TeamViewMode = 'hierarchy' | 'top-level'
+
+const TEAM_PAGE_SIZE_OPTIONS = [2, 5, 10, 20, 50] as const
+
+function getTeamShowingLabel(
+  viewMode: TeamViewMode,
+  start: number,
+  end: number,
+  pageTotal: number,
+  memberTotal: number
+): string {
+  if (pageTotal === 0) {
+    return 'Showing 0 of 0 members'
+  }
+
+  const rangeEnd = Math.min(end, pageTotal)
+  const rangeStart = start + 1
+
+  if (viewMode === 'hierarchy') {
+    return `Showing ${rangeStart}-${rangeEnd} of ${pageTotal} teams (${memberTotal} members in hierarchy)`
+  }
+
+  return `Showing ${rangeStart}-${rangeEnd} of ${pageTotal} members`
 }
 
 export default function MyTeam() {
@@ -96,6 +121,9 @@ export default function MyTeam() {
   const [showEditAgentModal, setShowEditAgentModal] = useState(false)
   const [selectedAgentForEdit, setSelectedAgentForEdit] = useState<CrmUserProfile | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
+  const [teamCurrentPage, setTeamCurrentPage] = useState(1)
+  const [teamItemsPerPage, setTeamItemsPerPage] = useState<number>(2)
+  const [teamViewMode, setTeamViewMode] = useState<TeamViewMode>('hierarchy')
 
   const canAddUser = hasTeamAddPermission(hasPermission)
   const canTransferAgents = hasTeamTransferPermission(hasPermission)
@@ -607,6 +635,21 @@ export default function MyTeam() {
     [profile?.id, filteredMembers]
   )
 
+  const teamPagination = useMemo(
+    () => paginateList(hierarchyRoots, teamCurrentPage, teamItemsPerPage),
+    [hierarchyRoots, teamCurrentPage, teamItemsPerPage]
+  )
+
+  useEffect(() => {
+    setTeamCurrentPage(1)
+  }, [filteredMembers, searchTerm, activeRoleFilter, teamItemsPerPage, teamViewMode])
+
+  useEffect(() => {
+    if (teamCurrentPage > teamPagination.totalPages) {
+      setTeamCurrentPage(teamPagination.totalPages)
+    }
+  }, [teamCurrentPage, teamPagination.totalPages])
+
   const cards = useMemo(() => {
     const list: Array<{
       id: 'all' | 'manager' | 'agent' | 'hr' | 'other'
@@ -988,11 +1031,69 @@ export default function MyTeam() {
             <p className="mt-0.5 text-sm text-neutral-500">Your reporting hierarchy</p>
           </div>
 
-          <div className="max-h-[calc(100vh-280px)] overflow-y-auto">
+          <div className="border-b border-neutral-200 bg-neutral-50 px-6 py-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-sm font-medium text-neutral-600">
+              {getTeamShowingLabel(
+                teamViewMode,
+                teamPagination.startIndex,
+                teamPagination.endIndex,
+                teamPagination.totalItems,
+                filteredMembers.length
+              )}
+            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="team-view-mode"
+                  className="text-sm font-semibold text-neutral-700 flex items-center gap-2 whitespace-nowrap"
+                >
+                  <i className="fas fa-sitemap text-primary" aria-hidden="true"></i>
+                  View:
+                </label>
+                <select
+                  id="team-view-mode"
+                  value={teamViewMode}
+                  onChange={(e) => setTeamViewMode(e.target.value as TeamViewMode)}
+                  className="px-3 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
+                >
+                  <option value="hierarchy">With hierarchy ({filteredMembers.length} members)</option>
+                  <option value="top-level">Top level only ({hierarchyRoots.length} members)</option>
+                </select>
+              </div>
+              <div className="flex items-center gap-2 bg-primary/5 px-3 py-1.5 rounded-lg">
+                <label
+                  htmlFor="team-items-per-page"
+                  className="text-sm font-semibold text-neutral-700 flex items-center gap-2 whitespace-nowrap"
+                >
+                  <i className="fas fa-list-ul text-primary" aria-hidden="true"></i>
+                  Show:
+                </label>
+                <select
+                  id="team-items-per-page"
+                  value={teamItemsPerPage}
+                  onChange={(e) => {
+                    setTeamItemsPerPage(Number(e.target.value))
+                    setTeamCurrentPage(1)
+                  }}
+                  className="px-3 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
+                >
+                  {TEAM_PAGE_SIZE_OPTIONS.map((size) => (
+                    <option key={size} value={size}>
+                      {size} per page
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div className="max-h-[calc(100vh-360px)] overflow-y-auto">
             {profile?.id && (
               <TeamHierarchyView
                 members={filteredMembers}
+                roots={teamPagination.pageItems}
                 viewerId={profile.id}
+                showNested={teamViewMode === 'hierarchy'}
                 canAddAgents={canAddAgent}
                 expandedNodes={expandedNodes}
                 onToggleExpand={toggleNodeExpand}
@@ -1004,6 +1105,60 @@ export default function MyTeam() {
               />
             )}
           </div>
+
+          {teamPagination.totalItems > 0 && (
+            <div className="border-t border-neutral-200 px-6 py-4 bg-white">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setTeamCurrentPage(1)}
+                    disabled={teamPagination.currentPage === 1}
+                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <i className="fas fa-angle-double-left mr-1" aria-hidden="true"></i>
+                    First
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTeamCurrentPage(Math.max(teamPagination.currentPage - 1, 1))}
+                    disabled={teamPagination.currentPage === 1}
+                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <i className="fas fa-angle-left mr-1" aria-hidden="true"></i>
+                    Previous
+                  </button>
+                </div>
+
+                <span className="text-sm text-neutral-600 text-center">
+                  Page {teamPagination.currentPage} of {teamPagination.totalPages}
+                </span>
+
+                <div className="flex items-center gap-2 sm:justify-end">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setTeamCurrentPage(Math.min(teamPagination.currentPage + 1, teamPagination.totalPages))
+                    }
+                    disabled={teamPagination.currentPage === teamPagination.totalPages}
+                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Next
+                    <i className="fas fa-angle-right ml-1" aria-hidden="true"></i>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTeamCurrentPage(teamPagination.totalPages)}
+                    disabled={teamPagination.currentPage === teamPagination.totalPages}
+                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Last
+                    <i className="fas fa-angle-double-right ml-1" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

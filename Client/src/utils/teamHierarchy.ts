@@ -85,3 +85,31 @@ export function canAddAgentUnderManager(
   }
   return isDescendantOf(viewerId, manager.id, members)
 }
+
+export function paginateList<T>(
+  items: T[],
+  page: number,
+  pageSize: number
+): {
+  pageItems: T[]
+  totalPages: number
+  startIndex: number
+  endIndex: number
+  totalItems: number
+  currentPage: number
+} {
+  const totalItems = items.length
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize) || 1)
+  const currentPage = Math.min(Math.max(1, page), totalPages)
+  const startIndex = (currentPage - 1) * pageSize
+  const endIndex = startIndex + pageSize
+
+  return {
+    pageItems: items.slice(startIndex, endIndex),
+    totalPages,
+    startIndex,
+    endIndex,
+    totalItems,
+    currentPage,
+  }
+}

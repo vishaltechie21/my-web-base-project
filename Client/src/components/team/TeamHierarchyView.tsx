@@ -46,6 +46,7 @@ interface TeamHierarchyNodeProps {
   allMembers: CrmUserProfile[]
   viewerId: string
   canAddAgents: boolean
+  showNested: boolean
   depth: number
   expandedNodes: Record<string, boolean>
   onToggleExpand: (id: string) => void
@@ -61,6 +62,7 @@ function TeamHierarchyNode({
   allMembers,
   viewerId,
   canAddAgents,
+  showNested,
   depth,
   expandedNodes,
   onToggleExpand,
@@ -70,7 +72,7 @@ function TeamHierarchyNode({
   onDeleteUser,
   onViewLeads,
 }: TeamHierarchyNodeProps) {
-  const children = getDirectReports(member.id, allMembers)
+  const children = showNested ? getDirectReports(member.id, allMembers) : []
   const isExpanded = expandedNodes[member.id] !== false
   const isRoot = depth === 0
   const childIndent = 48 + (depth > 0 ? depth * 34 : 0)
@@ -176,6 +178,7 @@ function TeamHierarchyNode({
                 allMembers={allMembers}
                 viewerId={viewerId}
                 canAddAgents={canAddAgents}
+                showNested={showNested}
                 depth={depth + 1}
                 expandedNodes={expandedNodes}
                 onToggleExpand={onToggleExpand}
@@ -299,6 +302,7 @@ function TeamHierarchyNode({
               allMembers={allMembers}
               viewerId={viewerId}
               canAddAgents={canAddAgents}
+              showNested={showNested}
               depth={depth + 1}
               expandedNodes={expandedNodes}
               onToggleExpand={onToggleExpand}
@@ -318,6 +322,8 @@ function TeamHierarchyNode({
 export interface TeamHierarchyViewProps {
   members: CrmUserProfile[]
   viewerId: string
+  roots?: CrmUserProfile[]
+  showNested?: boolean
   canAddAgents?: boolean
   expandedNodes: Record<string, boolean>
   onToggleExpand: (id: string) => void
@@ -331,6 +337,8 @@ export interface TeamHierarchyViewProps {
 export default function TeamHierarchyView({
   members,
   viewerId,
+  roots,
+  showNested = true,
   canAddAgents = true,
   expandedNodes,
   onToggleExpand,
@@ -340,17 +348,18 @@ export default function TeamHierarchyView({
   onDeleteUser,
   onViewLeads,
 }: TeamHierarchyViewProps) {
-  const roots = getHierarchyRoots(viewerId, members)
+  const displayRoots = roots ?? getHierarchyRoots(viewerId, members)
 
   return (
     <div className="divide-y divide-gray-200">
-      {roots.map((member) => (
+      {displayRoots.map((member) => (
         <TeamHierarchyNode
           key={member.id}
           member={member}
           allMembers={members}
           viewerId={viewerId}
           canAddAgents={canAddAgents}
+          showNested={showNested}
           depth={0}
           expandedNodes={expandedNodes}
           onToggleExpand={onToggleExpand}
