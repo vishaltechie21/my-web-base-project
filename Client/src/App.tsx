@@ -147,6 +147,7 @@ import LeavePolicy from "./pages/hrms/leaves/LeavePolicy";
 import LeaveApprovals from "./pages/hrms/leaves/LeaveApprovals";
 import LeaveApply from "./pages/hrms/leaves/LeaveApply";
 import LeaveBalance from "./pages/hrms/leaves/LeaveBalance";
+import TeamLeaves from "./pages/hrms/leaves/TeamLeaves";
 import FeedbackList from "./pages/feedback/FeedbackList";
 import CreateFeedback from "./pages/feedback/CreateFeedback";
 import FeedbackDetail from "./pages/feedback/FeedbackDetail";
@@ -1280,6 +1281,16 @@ export default function App() {
                               }
                             />
                             <Route
+                              path="/hrms/leaves/team"
+                              element={
+                                <AuthorizedRoute
+                                  feature="hrms_leaves"
+                                >
+                                  <TeamLeaves />
+                                </AuthorizedRoute>
+                              }
+                            />
+                            <Route
                               path="/hrms/performance-management"
                               element={
                                 <AuthorizedRoute
@@ -2379,7 +2390,7 @@ function DashboardRoute() {
   const { can, isLoading: authzLoading } = useAuthorizationAccess();
 
   if (profileLoading || permissionsLoading || featuresLoading || authzLoading) {
-    return <Loader label="Loading..." fullScreen />;
+    return <Loader label="..." fullScreen />;
   }
 
   if (!profile) {

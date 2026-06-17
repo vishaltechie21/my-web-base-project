@@ -480,6 +480,15 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
       toggle: (perms, checked) => checked
         ? Array.from(new Set([...perms, 'approve_leaves' as OrganizationPermission]))
         : perms.filter((p) => p !== 'approve_leaves')
+    },
+    {
+      id: 'manage_team_leaves_page',
+      label: 'My Team Leaves page',
+      icon: 'fas fa-users-cog',
+      checked: (perms) => perms.includes('approve_leaves'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'approve_leaves' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'approve_leaves')
     }
   ],
   hrms_performance: [
