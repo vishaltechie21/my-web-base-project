@@ -28,8 +28,12 @@ export default function DashboardRouter() {
     )
   }
 
-  if (profile.role === 'organization') {
+  if (profile.role === 'organization' || profile.role === 'administrator') {
     return <OrganizationDashboard />
+  }
+
+  if (profile.role === 'manager' || profile.is_supervisor === true) {
+    return <OtherDashboard profile={profile} />
   }
 
   if (

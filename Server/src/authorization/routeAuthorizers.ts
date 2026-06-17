@@ -44,7 +44,10 @@ export const authz = {
     employeesEdit: authorize('hrms', 'employees.edit'),
     employeesDelete: authorize('hrms', 'employees.delete'),
     attendanceManage: authorize('hrms', 'attendance.manage'),
-    leavesApprove: authorize('hrms', 'leaves.approve'),
+    leavesApprove: authorizeAny([
+      { module: 'hrms', action: 'leaves.approve' },
+      { module: 'hrms', action: 'leaves.receive_leave' },
+    ]),
     performanceManage: authorize('hrms', 'performance.manage'),
     documentsManage: authorize('hrms', 'documents.manage'),
     onboardingManage: authorize('hrms', 'onboarding.manage'),

@@ -104,7 +104,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
   const displayName = profile?.name && profile.name.trim().length > 0 ? profile.name : profile?.email ?? 'Team Member'
   const profileType = (profile?.profile_type as ProfileType) || 'other'
   const organizationId = profile?.organization_id || profile?.id
-  const isManager = profile.role === 'manager'
+  const isManager = profile.role === 'manager' || profile.is_supervisor === true
 
   useEffect(() => {
     let isMounted = true
@@ -178,7 +178,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
   // Helper to get configuration based on profile type & role
   const getConfig = () => {
     // 1. Role-based overrides
-    if (profile.role === 'manager') {
+    if (profile.role === 'manager' || profile.is_supervisor === true) {
       return {
         title: 'Manager Dashboard',
         subtitle: 'Lead your team and manage details',
