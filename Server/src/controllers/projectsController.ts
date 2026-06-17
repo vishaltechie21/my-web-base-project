@@ -4,6 +4,21 @@ import { ProjectsService } from '../services/projectsService.js';
 import { QuotationHoldMapService } from '../services/quotationHoldMapService.js';
 import { InventoryDashboardBackendService } from '../services/inventoryDashboardBackendService.js';
 
+function getErrorMessage(error: unknown): string {
+  if (!error) return 'Unknown error';
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'object') {
+    const errObj = error as Record<string, unknown>;
+    if (typeof errObj.message === 'string') return errObj.message;
+    if (typeof errObj.error === 'string') return errObj.error;
+    if (typeof errObj.error === 'object' && errObj.error !== null) {
+      const subErr = errObj.error as Record<string, unknown>;
+      if (typeof subErr.message === 'string') return subErr.message;
+    }
+  }
+  return String(error);
+}
+
 export class ProjectsController {
   private static parseDashboardDays(value: unknown): number {
     if (value === undefined || value === null || value === '') return 30;
@@ -379,7 +394,7 @@ export class ProjectsController {
       return res.status(201).json(plot);
     } catch (error: unknown) {
       console.error('Error in createPlot controller:', error);
-      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+      return res.status(500).json({ error: getErrorMessage(error) });
     }
   }
 
@@ -397,7 +412,7 @@ export class ProjectsController {
       return res.status(200).json(plot);
     } catch (error: unknown) {
       console.error('Error in updatePlot controller:', error);
-      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+      return res.status(500).json({ error: getErrorMessage(error) });
     }
   }
 
