@@ -41,3 +41,13 @@ export function toLeadAccessContext(ctx: AuthContext): LeadAccessContext {
     organizationId: ctx.organizationId,
   };
 }
+
+export function userCanReceiveLeadTransfers(user: {
+  role: string;
+  permissions?: string[] | null;
+}): boolean {
+  if (user.role === 'organization' || user.role === 'administrator') {
+    return true;
+  }
+  return Array.isArray(user.permissions) && user.permissions.includes('assign_lead');
+}
