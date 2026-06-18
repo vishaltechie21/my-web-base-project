@@ -320,6 +320,31 @@ export function canUserViewReopenRequests(
   return hasPermission('access_reopen_requests');
 }
 
+/** True when the user owns this lead via assigned_to (any role). */
+export function isAssignedLeadOwner(
+  profile: CrmUserProfile | null | undefined,
+  assignedTo: string | null | undefined
+): boolean {
+  return Boolean(profile?.id && assignedTo && profile.id === assignedTo);
+}
+
+/** Org/admin always; otherwise must be the assigned owner. */
+export function canManageAssignedLeadRecord(
+  profile: CrmUserProfile | null | undefined,
+  assignedTo: string | null | undefined
+): boolean {
+  if (!profile) return false;
+  if (profile.role === 'organization' || profile.role === 'administrator') {
+    return true;
+  }
+  return isAssignedLeadOwner(profile, assignedTo);
+}
+
+/** Roles that can open any org/team lead without being the assignee. */
+export function hasTeamWideLeadProfileAccess(role: string | undefined | null): boolean {
+  return role === 'organization' || role === 'administrator' || role === 'manager' || role === 'channel_partner';
+}
+
 /** Auto-assign created leads when the creator has assign_lead permission. */
 export function shouldAutoAssignLeadToCreator(
   hasPermission: (permission: OrganizationPermission) => boolean

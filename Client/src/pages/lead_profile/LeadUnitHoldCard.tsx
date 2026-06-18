@@ -6,6 +6,7 @@ import { formatDatePreserveInput } from '../../utils/dateFormat'
 import { QuotationService } from '../../services/quotationService'
 import { SaleService } from '../../services/saleService'
 import { UI_TERMINOLOGY } from '../../constants/terminology'
+import { canManageAssignedLeadRecord } from '../../utils/crmAccess'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
@@ -146,7 +147,7 @@ export default function LeadUnitHoldCard({
     return null
   }
 
-  const canRequestRelease = (profile?.role === 'agent' && lead.assigned_to === profile?.id) || profile?.role === 'organization' || profile?.role === 'administrator';
+  const canRequestRelease = canManageAssignedLeadRecord(profile, lead.assigned_to)
 
   const checkIsHolder = (unit: LeadUnitSummary, userName: string | undefined, currentLeadId: string | undefined): boolean => {
     const holdBy = unit.holdBy

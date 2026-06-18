@@ -17,7 +17,7 @@ import { PretextContent } from '../../components/PretextContent'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { useAuthorizationAccess } from '../../components/layout/authorization-context'
 import { useFeatures } from '../../hooks/useFeatures'
-import { canUserClickToCallOnLead } from '../../utils/crmAccess'
+import { canUserClickToCallOnLead, isAssignedLeadOwner } from '../../utils/crmAccess'
 
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_GENERAL_TEXT_LENGTH } from '../../utils/inputSanitizers'
 
@@ -61,7 +61,7 @@ export default function LeadProfileOverview({
         setIndividualFieldValues(prev => ({ ...prev, [field]: value }))
     }
 
-    const isAgent = profile?.role === 'agent'
+    const isAssignedOwner = isAssignedLeadOwner(profile, lead.assigned_to)
     const { hasPermission } = usePermissions()
     const { hasFeature } = useFeatures()
     const { can } = useAuthorizationAccess()
@@ -76,7 +76,7 @@ export default function LeadProfileOverview({
     const isOrganization = profile?.role === 'organization'
     // const isAdministrator = profile?.role === 'administrator'
 
-    const canEditRequirements = isAgent
+    const canEditRequirements = canEditLead && (isOrganization || isAssignedOwner)
 
     const leadDetailsVisibleCount = [
         lead.lead_source,
@@ -432,7 +432,7 @@ export default function LeadProfileOverview({
                                 <i className="fas fa-align-left mr-3 text-primary"></i>
                                 Description
                             </div>
-                            {!isEditing && !editingFields.has('description') && (isOrganization || isAgent) && (
+                            {!isEditing && !editingFields.has('description') && (isOrganization || (canEditLead && isAssignedOwner)) && (
                                 <button
                                     onClick={() => handleStartIndividualEdit('description')}
                                     className="px-2 py-1.5 text-neutral-600 hover:text-primary rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center"

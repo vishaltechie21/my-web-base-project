@@ -41,7 +41,7 @@ import type { PlotHoldCleanupInput } from '../../types/project'
 import { notifyLeadDelete, notifyDealStageChange } from '../../utils/notifications'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
 import { validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_COMPANY_LENGTH, MAX_ADDRESS_LENGTH, MAX_GENERAL_TEXT_LENGTH, MAX_TITLE_LENGTH, sanitizeTitleInput } from '../../utils/inputSanitizers'
-import { canUserAssignLead, canUserEditLead, canUserEditLeadStatus } from '../../utils/crmAccess'
+import { canUserAssignLead, canUserEditLead, canUserEditLeadStatus, hasTeamWideLeadProfileAccess } from '../../utils/crmAccess'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { useActivityLog } from '../../hooks/useActivityLog'
 import { hasPermissionSync } from '../../utils/permissions'
@@ -833,7 +833,7 @@ export default function LeadProfile() {
             return
         }
 
-        if (profile.role !== 'agent') {
+        if (hasTeamWideLeadProfileAccess(profile.role)) {
             return
         }
 
@@ -853,8 +853,8 @@ export default function LeadProfile() {
         hasShownAssignmentWarningRef.current = true
 
         const message = lead.assigned_to
-            ? 'This lead is assigned to another agent. You do not have permission to view or convert it.'
-            : 'This lead is currently unassigned. Leads must be assigned before agents can access or convert them.'
+            ? 'This lead is assigned to another user. You do not have permission to view or convert it.'
+            : 'This lead is currently unassigned. Leads must be assigned before you can access or convert them.'
 
         void Swal.fire({
             title: 'Access Restricted',
