@@ -191,3 +191,34 @@ export function resolveMemberEntitlements(input: {
   const features = capFeaturesByOrg(userFeatures ?? [], orgFeatures)
   return finalizeMemberEntitlements(features, userPermissions ?? [])
 }
+
+/**
+ * Edit form load only — show stored permissions as-is and derive feature checkboxes from them.
+ * Avoids cap/strip that would hide legacy rows where permissions[] is populated but features[] is empty/partial.
+ */
+export function resolveEntitlementsForEditLoad(input: {
+  role: 'hr' | 'manager' | 'agent' | 'other'
+  orgFeatures: CRMFeature[]
+  userPermissions: OrganizationPermission[]
+  userFeatures: CRMFeature[]
+}): { features: CRMFeature[]; permissions: OrganizationPermission[] } {
+  const { role, orgFeatures, userPermissions, userFeatures } = input
+  let features = [...userFeatures]
+  const permissions = [...userPermissions]
+
+  if (permissions.length > 0) {
+    const derived = deriveFeaturesFromPermissions(permissions, role, orgFeatures)
+    features = Array.from(new Set([...features, ...derived]))
+  } else if (features.length > 0) {
+    return {
+      features,
+      permissions: derivePermissionsForFeatures(features, role),
+    }
+  }
+
+  if (role === 'hr') {
+    features = Array.from(new Set([...features, 'hrms']))
+  }
+
+  return { features, permissions }
+}

@@ -14,8 +14,10 @@ import {
   isPermissionAvailableForFeatures,
   getRequiredFeatureForPermission,
 } from '../../utils/permissions'
-import { derivePermissionsForFeatures } from '../../utils/roleEntitlementDefaults'
+import { derivePermissionsForFeatures, resolveEntitlementsForEditLoad } from '../../utils/roleEntitlementDefaults'
 import type { CRMFeature, OrganizationPermission, CrmUserProfile } from '../../types/user'
+import { SessionContextApi } from '../../services/sessionContextService'
+import { validateFeatures } from '../../utils/features'
 import {
   sanitizeAlphabeticInput,
   sanitizeEmailInput,
@@ -904,21 +906,37 @@ export default function CreateUser() {
           setRole(userRole)
           setUserStatus(user.status || '')
 
-          const loadedFeatures = (user.features || []) as CRMFeature[]
+          const memberRole =
+            userRole === 'hr' || userRole === 'manager' || userRole === 'agent' || userRole === 'other'
+              ? userRole
+              : null
+
+          let loadedFeatures = (user.features || []) as CRMFeature[]
           let loadedPermissions = (user.permissions || []) as OrganizationPermission[]
-          if (loadedFeatures.length > 0 && loadedPermissions.length === 0) {
-            loadedPermissions = derivePermissionsForFeatures(loadedFeatures, userRole)
-          }
-          setSelectedFeatures(loadedFeatures)
-          const effective = userRole === 'hr'
-            ? Array.from(new Set([...loadedFeatures, 'hrms' as CRMFeature]))
-            : loadedFeatures
-          setSelectedPermissions(
-            stripPermissionsForFeatures(
-              loadedPermissions,
-              effective
+
+          if (memberRole) {
+            const orgId = user.organization_id
+            const orgFeaturesRaw = orgId ? await SessionContextApi.getOrganizationFeatures(orgId) : []
+            const orgFeatures = validateFeatures(
+              (Array.isArray(orgFeaturesRaw) ? orgFeaturesRaw : []).map(String)
             )
-          )
+            const resolved = resolveEntitlementsForEditLoad({
+              role: memberRole,
+              orgFeatures,
+              userPermissions: loadedPermissions,
+              userFeatures: loadedFeatures,
+            })
+            loadedFeatures = resolved.features
+            loadedPermissions = resolved.permissions
+          } else if (loadedFeatures.length > 0 && loadedPermissions.length === 0) {
+            loadedPermissions = derivePermissionsForFeatures(
+              loadedFeatures,
+              userRole === 'hr' ? 'hr' : 'manager'
+            )
+          }
+
+          setSelectedFeatures(loadedFeatures)
+          setSelectedPermissions(loadedPermissions)
           editEntitlementsLoaded.current = true
 
           setSelectedSupervisorId(user.reporting_manager_id || '')

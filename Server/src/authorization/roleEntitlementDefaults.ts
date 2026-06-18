@@ -227,8 +227,27 @@ function orgAllowsHrmsEntitlement(features: Set<string>): boolean {
   );
 }
 
+function normalizeFeatureToken(feature: string): string {
+  if (feature === 'inventory_management') {
+    return 'units';
+  }
+  return feature;
+}
+
+export function normalizeOrgFeatureList(features: string[]): string[] {
+  return Array.from(new Set(features.map((feature) => normalizeFeatureToken(String(feature)))));
+}
+
 function hasFeatureMatch(features: Set<string>, targetFeature: string): boolean {
-  if (features.has(targetFeature)) {
+  const normalizedTarget = normalizeFeatureToken(targetFeature);
+  if (features.has(targetFeature) || features.has(normalizedTarget)) {
+    return true;
+  }
+  // Legacy org rows may still store inventory_management while the UI uses units.
+  if (
+    (normalizedTarget === 'units' && features.has('inventory_management')) ||
+    (normalizedTarget === 'inventory_management' && features.has('units'))
+  ) {
     return true;
   }
   // personal_hrms may be granted when the org has any HRMS entitlement
@@ -252,8 +271,8 @@ function capByOrg(items: string[], orgItems: string[]): string[] {
   if (orgItems.length === 0) {
     return items;
   }
-  const orgSet = new Set(orgItems);
-  return items.filter((item) => hasFeatureMatch(orgSet, item));
+  const orgSet = new Set(normalizeOrgFeatureList(orgItems));
+  return items.map((item) => normalizeFeatureToken(item)).filter((item) => hasFeatureMatch(orgSet, item));
 }
 
 function stripPermissionsForFeatures(permissions: string[], features: string[]): string[] {

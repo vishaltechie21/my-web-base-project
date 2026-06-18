@@ -112,6 +112,13 @@ export function checkFeatureMatching(featuresList: CRMFeature[], targetFeature: 
   if (featuresList.includes(targetFeature)) {
     return true
   }
+  // Legacy org rows may still store inventory_management while the UI uses units.
+  if (
+    (targetFeature === 'units' && featuresList.some((f) => (f as string) === 'inventory_management')) ||
+    ((targetFeature as string) === 'inventory_management' && featuresList.includes('units'))
+  ) {
+    return true
+  }
   // personal_hrms may be granted when the org has any HRMS entitlement
   if (targetFeature === 'personal_hrms' && orgAllowsHrmsEntitlement(featuresList)) {
     return true

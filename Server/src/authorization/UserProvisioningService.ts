@@ -6,7 +6,7 @@ import { ReportingClosureService } from './ReportingClosureService.js';
 import { slugify } from './utils/slugify.js';
 import { clearAuthorizationCaches } from './authContextLoader.js';
 import { EntitlementService } from './EntitlementService.js';
-import { resolveMemberEntitlements } from './roleEntitlementDefaults.js';
+import { resolveMemberEntitlements, normalizeOrgFeatureList } from './roleEntitlementDefaults.js';
 
 export interface ProvisionUserInput {
   userId: string;
@@ -68,7 +68,9 @@ export class UserProvisioningService {
 
     return {
       permissions: Array.isArray(data.permissions) ? data.permissions.map(String) : [],
-      features: Array.isArray(data.features) ? data.features.map(String) : [],
+      features: Array.isArray(data.features)
+        ? normalizeOrgFeatureList(data.features.map(String))
+        : [],
     };
   }
 
@@ -284,6 +286,9 @@ export class UserProvisioningService {
       console.error('[UserProvisioningService] user update failed:', error.message);
       return;
     }
+
+    clearAuthorizationCaches();
+    EntitlementService.clearCache();
 
     if (options?.rebuildReportingClosure !== false) {
       await ReportingClosureService.rebuildForOrganization(organizationId);

@@ -318,11 +318,7 @@ export function isPermissionAvailableForFeatures(
   if (!requiredFeature) {
     return true
   }
-  // If user has master 'hrms' feature, they have access to all hrms permissions
-  if (requiredFeature.startsWith('hrms_') && selectedFeatures.includes('hrms')) {
-    return true
-  }
-  return selectedFeatures.includes(requiredFeature)
+  return checkFeatureMatching(selectedFeatures, requiredFeature)
 }
 
 export function stripPermissionsForFeatures(
