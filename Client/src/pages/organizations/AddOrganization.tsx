@@ -1346,7 +1346,8 @@ useEffect(() => {
                           'status_change',
                           'reporting_manager',
                           'working_shift',
-                          'working_days'
+                          'working_days',
+                          'change_team_password'
                         ]
                       },
                       {

@@ -35,6 +35,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<
     'manage_onboarding',
     'manage_offboarding',
     'create_hr_tasks',
+    'change_team_password',
   ],
   manager: [
     'access_leads',

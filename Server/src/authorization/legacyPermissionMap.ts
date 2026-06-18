@@ -32,6 +32,7 @@ export const LEGACY_TO_PERMISSION_KEY: Record<string, string> = {
   reporting_manager: 'hrms.employees.reporting_manager',
   working_shift: 'hrms.employees.working_shift',
   working_days: 'hrms.employees.working_days',
+  change_team_password: 'hrms.employees.change_password',
   receive_leave: 'hrms.leaves.receive_leave',
   delete_document_btn: 'hrms.documents.delete_btn',
   create_department_btn: 'hrms.departments.create_btn',

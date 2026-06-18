@@ -66,6 +66,7 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
   'hrms.employees.reporting_manager': 'reporting_manager',
   'hrms.employees.working_shift': 'working_shift',
   'hrms.employees.working_days': 'working_days',
+  'hrms.employees.change_password': 'change_team_password',
   'hrms.attendance.manage': 'manage_attendance',
   'hrms.leaves.approve': 'approve_leaves',
   'hrms.leaves.receive_leave': 'receive_leave',

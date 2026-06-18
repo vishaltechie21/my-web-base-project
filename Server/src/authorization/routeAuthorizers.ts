@@ -61,6 +61,10 @@ export const authz = {
     departmentsManage: authorize('hrms', 'departments.manage'),
     biometricConfigure: authorize('hrms', 'biometric.configure'),
     tasksManage: authorize('hrms', 'tasks.manage'),
+    changeTeamPassword: authorizeAny([
+      { module: 'hrms', action: 'onboarding.manage' },
+      { module: 'hrms', action: 'employees.change_password' },
+    ]),
   },
   units: {
     view: authorize('units', 'view'),

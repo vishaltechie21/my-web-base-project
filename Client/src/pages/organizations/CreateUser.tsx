@@ -61,7 +61,8 @@ const ROLE_DEFAULT_PERMISSIONS: Record<'hr' | 'manager' | 'agent' | 'other', Org
     'working_shift',
     'working_days',
     'receive_leave',
-    'create_hr_tasks'
+    'create_hr_tasks',
+    'change_team_password'
   ],
   manager: [
     'access_leads',
@@ -2327,7 +2328,8 @@ export default function CreateUser() {
                           'status_change',
                           'reporting_manager',
                           'working_shift',
-                          'working_days'
+                          'working_days',
+                          'change_team_password'
                         ]
                       },
                       {

@@ -5,6 +5,8 @@ import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import { EmployeeService } from '../../services/employeeService'
+import { usePermissions } from '../../components/layout/permissions-context'
+import { hasPermissionSync } from '../../utils/permissions'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter, type ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import type { CrmUserProfile } from '../../types/user'
@@ -36,8 +38,14 @@ function useDebounce<T>(value: T, delay: number): T {
 export default function Employees() {
   const { data: profile, loading: profileLoading } = useProfile()
   const { organizationId, loading: organizationLoading } = useHRMSOrganization()
+  const { permissions: contextPermissions } = usePermissions()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+
+  const canChangePassword =
+    profile?.role === 'administrator' ||
+    profile?.role === 'organization' ||
+    hasPermissionSync(profile, 'change_team_password', contextPermissions)
 
   const [loading, setLoading] = useState(false)
   const location = useLocation()

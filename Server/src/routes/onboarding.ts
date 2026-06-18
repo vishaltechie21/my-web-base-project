@@ -22,7 +22,7 @@ router.post('/start', authz.hrms.onboardingManage, OnboardingController.startOnb
 router.post('/approve', authz.hrms.onboardingManage, OnboardingController.approveOnboarding);
 router.post('/reject', authz.hrms.onboardingManage, OnboardingController.rejectOnboarding);
 router.post('/complete-checklist-item', OnboardingController.completeChecklistItem);
-router.post('/reset-password', authz.hrms.onboardingManage, OnboardingController.resetPassword);
+router.post('/reset-password', authz.hrms.changeTeamPassword, OnboardingController.resetPassword);
 
 router.get('/checklists/:organizationId', authz.hrms.onboardingManage, OnboardingController.getChecklists);
 router.post('/checklists', authz.hrms.onboardingManage, OnboardingController.createChecklist);

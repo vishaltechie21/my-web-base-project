@@ -121,7 +121,8 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   available_for_calls: 'Available for calls (Show/hide the call button on lead profiles)',
   edit_deal_stages: 'Edit deal stages (Allow progressing deal stages)',
   edit_lead_status: 'Edit lead status (Allow updating the lead status dropdown)',
-  create_hr_tasks: 'Create new HRMS tasks'
+  create_hr_tasks: 'Create new HRMS tasks',
+  change_team_password: 'Change password of team members'
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
@@ -226,6 +227,7 @@ export const PERMISSION_TO_FEATURE_MAP: Partial<Record<OrganizationPermission, C
   delete_document_btn: 'hrms_documents',
   manage_hr_tasks: 'hrms_tasks',
   create_hr_tasks: 'hrms_tasks',
+  change_team_password: 'hrms_employees',
   recruitment: 'hrms_recruitment',
   manage_onboarding: 'hrms_onboarding',
   manage_offboarding: 'hrms_onboarding',
@@ -365,7 +367,8 @@ export const HRMS_PERMISSIONS: OrganizationPermission[] = [
   'receive_leave',
   'delete_document_btn',
   'create_department_btn',
-  'create_hr_tasks'
+  'create_hr_tasks',
+  'change_team_password'
 ]
 
 // Cache for organization permissions to avoid repeated DB calls

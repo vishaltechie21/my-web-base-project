@@ -2025,7 +2025,8 @@ function PermissionManagementModal({
     'configure_biometric',
     'manage_hr_tasks',
     'manage_departments',
-    'view_previous_month_attendance'
+    'view_previous_month_attendance',
+    'change_team_password'
   ]
 
   const handlePermissionToggle = (permission: OrganizationPermission) => {

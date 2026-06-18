@@ -48,6 +48,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
     'working_days',
     'receive_leave',
     'create_hr_tasks',
+    'change_team_password',
   ],
   manager: [
     'access_leads',
@@ -111,6 +112,7 @@ export const PERMISSION_TO_FEATURE: Record<string, string> = {
   reporting_manager: 'hrms_employees',
   working_shift: 'hrms_employees',
   working_days: 'hrms_employees',
+  change_team_password: 'hrms_employees',
   manage_attendance: 'hrms_attendance',
   configure_biometric: 'hrms_attendance',
   view_previous_month_attendance: 'hrms_attendance',
