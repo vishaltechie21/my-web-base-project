@@ -999,7 +999,7 @@ export default function Employees() {
                                   <i className="fas fa-eye mr-2"></i>
                                   View
                                 </button>
-                                {profile?.role === 'organization' && (
+                                {canChangePassword && (
                                   <button
                                     onClick={async (e) => {
                                       e.stopPropagation()
