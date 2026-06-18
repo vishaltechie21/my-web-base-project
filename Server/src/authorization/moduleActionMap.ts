@@ -83,7 +83,7 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
   'hrms.departments.manage': 'manage_departments',
   'hrms.departments.create_btn': 'create_department_btn',
   'hrms.biometric.configure': 'configure_biometric',
-  'hrms.tasks.manage': 'manage_hr_tasks',
+  'hrms.tasks.manage': ['manage_hr_tasks', 'create_hr_tasks'],
   'hrms.module': 'module_access_hrms',
 
   // Units / inventory

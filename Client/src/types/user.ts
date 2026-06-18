@@ -144,7 +144,8 @@ export type OrganizationPermission =
   | 'working_days'
   | 'receive_leave'
   | 'delete_document_btn'
-  | 'create_department_btn';
+  | 'create_department_btn'
+  | 'create_hr_tasks';
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  

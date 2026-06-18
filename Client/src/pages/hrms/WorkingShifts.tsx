@@ -6,6 +6,8 @@ import { ShiftService } from '../../services/shiftService'
 import { WorkingDayPlanService, DAY_LABELS, ALL_WEEK_DAYS } from '../../services/workingDayPlanService'
 import Swal from 'sweetalert2'
 import type { WorkingShift, CreateShiftData, WorkingDayPlan, WeekDay } from '../../types/hrms'
+import { usePermissions } from '../../components/layout/permissions-context'
+import { hasPermissionSync } from '../../utils/permissions'
 
 interface PlanFormState {
   plan_name: string
@@ -51,11 +53,23 @@ export default function WorkingShifts() {
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null)
   const [showPlanForm, setShowPlanForm] = useState(false)
 
+  const { permissions: contextPermissions } = usePermissions()
+
   // Permission check
-  const canManage =
+  const canManageShifts =
     profile?.role === 'administrator' ||
     profile?.role === 'organization' ||
-    profile?.role === 'hr'
+    profile?.role === 'hr' ||
+    profile?.system_role === 'user'|| 
+    hasPermissionSync(profile, 'working_shift', contextPermissions)
+
+  const canManageDays =
+    profile?.role === 'administrator' ||
+    profile?.role === 'organization' ||
+    profile?.role === 'hr' ||
+    hasPermissionSync(profile, 'working_days', contextPermissions)
+
+  const canManage = canManageShifts || canManageDays
 
   useEffect(() => {
     if (!profile || !organizationId) return
@@ -101,7 +115,7 @@ export default function WorkingShifts() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!profile || !organizationId || !canManage) return
+    if (!profile || !organizationId || !canManageShifts) return
 
     // Validation
     if (!formData.shift_name.trim()) {
@@ -203,7 +217,7 @@ export default function WorkingShifts() {
   }
 
   const handleDelete = async (shift: WorkingShift) => {
-    if (!profile || !canManage) return
+    if (!profile || !canManageShifts) return
 
     const result = await Swal.fire({
       title: 'Delete Shift',
@@ -248,7 +262,7 @@ export default function WorkingShifts() {
 
   const handlePlanSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!profile || !organizationId || !canManage) return
+    if (!profile || !organizationId || !canManageDays) return
 
     if (!planFormData.plan_name.trim()) {
       await Swal.fire('Error', 'Plan name is required', 'error')
@@ -305,7 +319,7 @@ export default function WorkingShifts() {
   }
 
   const handlePlanDelete = async (plan: WorkingDayPlan) => {
-    if (!profile || !canManage) return
+    if (!profile || !canManageDays) return
 
     const result = await Swal.fire({
       title: 'Delete Plan',
@@ -379,7 +393,7 @@ export default function WorkingShifts() {
           <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
             <i className="fas fa-lock text-error text-2xl"></i>
           </div>
-          <p className="text-neutral-600 text-lg">You do not have permission to manage working shifts.</p>
+          <p className="text-neutral-600 text-lg">You do not have permission to manage working shifts or day plans.</p>
         </div>
       </div>
     )
@@ -399,7 +413,7 @@ export default function WorkingShifts() {
               <p className="text-neutral-600 text-lg">Define and manage employee working shifts</p>
             </div>
           </div>
-          {!showForm && (
+          {!showForm && canManageShifts && (
             <button
               onClick={() => setShowForm(true)}
               className="inline-flex items-center px-5 py-2.5 bg-primary text-white font-semibold rounded-lg hover:bg-primary-dark transition-all duration-200 shadow-md hover:shadow-lg"
@@ -553,10 +567,10 @@ export default function WorkingShifts() {
             <p className="text-sm text-neutral-500 mb-4">
               Create your first working shift to start managing employee schedules
             </p>
-            {!showForm && (
+            {!showForm && canManageShifts && (
               <button
                 onClick={() => setShowForm(true)}
-                className="inline-flex items-center px-4 py-2 bg-primary text-white font-medium rounded-lg hover:bg-primary-dark transition-colors"
+                className="inline-flex items-center px-4 py-2 bg-primary text-white font-semibold rounded-lg hover:bg-primary-dark transition-colors"
               >
                 <i className="fas fa-plus mr-2"></i>
                 Create First Shift
@@ -576,22 +590,24 @@ export default function WorkingShifts() {
                     <span className="w-3 h-3 bg-primary rounded-full mr-2 flex-shrink-0"></span>
                     {shift.shift_name}
                   </h3>
-                  <div className="flex items-center gap-1">
-                    <button
-                      onClick={() => handleEdit(shift)}
-                      className="px-2 py-1 text-blue-500 hover:text-blue-600 hover:bg-blue-100 cursor-pointer rounded-lg transition-colors"
-                      title="Edit shift"
-                    >
-                      <i className="fas fa-edit text-sm"></i>
-                    </button>
-                    <button
-                      onClick={() => handleDelete(shift)}
-                      className="px-2 py-1 text-red-500 hover:text-red-600 hover:bg-red-100 cursor-pointer rounded-lg transition-colors"
-                      title="Delete shift"
-                    >
-                      <i className="fas fa-trash text-sm"></i>
-                    </button>
-                  </div>
+                  {canManageShifts && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => handleEdit(shift)}
+                        className="px-2 py-1 text-blue-500 hover:text-blue-600 hover:bg-blue-100 cursor-pointer rounded-lg transition-colors"
+                        title="Edit shift"
+                      >
+                        <i className="fas fa-edit text-sm"></i>
+                      </button>
+                      <button
+                        onClick={() => handleDelete(shift)}
+                        className="px-2 py-1 text-red-500 hover:text-red-600 hover:bg-red-100 cursor-pointer rounded-lg transition-colors"
+                        title="Delete shift"
+                      >
+                        <i className="fas fa-trash text-sm"></i>
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* Shift Details */}
@@ -661,7 +677,7 @@ export default function WorkingShifts() {
               <p className="text-neutral-600 text-lg">Define and manage employee working days</p>
             </div>
           </div>
-          {!showPlanForm && (
+          {!showPlanForm && canManageDays && (
             <button
               onClick={() => setShowPlanForm(true)}
               className="inline-flex items-center px-5 py-2.5 bg-success text-white font-semibold rounded-lg hover:bg-success/90 transition-all duration-200 shadow-md hover:shadow-lg"
@@ -817,10 +833,10 @@ export default function WorkingShifts() {
             <p className="text-sm text-neutral-500 mb-4">
               Create your first working day plan to manage employee schedules
             </p>
-            {!showPlanForm && (
+            {!showPlanForm && canManageDays && (
               <button
                 onClick={() => setShowPlanForm(true)}
-                className="inline-flex items-center px-4 py-2 bg-success text-white font-medium rounded-lg hover:bg-success/90 transition-colors"
+                className="inline-flex items-center px-4 py-2 bg-success text-white font-semibold rounded-lg hover:bg-success/90 transition-colors"
               >
                 <i className="fas fa-plus mr-2"></i>
                 Create First Plan
@@ -843,22 +859,24 @@ export default function WorkingShifts() {
                       <span className="w-3 h-3 bg-success rounded-full mr-2 flex-shrink-0"></span>
                       {plan.plan_name}
                     </h3>
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => handlePlanEdit(plan)}
-                        className="px-2 py-1 text-blue-500 hover:text-blue-600 hover:bg-blue-100 cursor-pointer rounded-lg transition-colors"
-                        title="Edit plan"
-                      >
-                        <i className="fas fa-edit text-sm"></i>
-                      </button>
-                      <button
-                        onClick={() => handlePlanDelete(plan)}
-                        className="px-2 py-1 text-red-500 hover:text-red-600 hover:bg-red-100 cursor-pointer rounded-lg transition-colors"
-                        title="Delete plan"
-                      >
-                        <i className="fas fa-trash text-sm"></i>
-                      </button>
-                    </div>
+                    {canManageDays && (
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => handlePlanEdit(plan)}
+                          className="px-2 py-1 text-blue-500 hover:text-blue-600 hover:bg-blue-100 cursor-pointer rounded-lg transition-colors"
+                          title="Edit plan"
+                        >
+                          <i className="fas fa-edit text-sm"></i>
+                        </button>
+                        <button
+                          onClick={() => handlePlanDelete(plan)}
+                          className="px-2 py-1 text-red-500 hover:text-red-600 hover:bg-red-100 cursor-pointer rounded-lg transition-colors"
+                          title="Delete plan"
+                        >
+                          <i className="fas fa-trash text-sm"></i>
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   {/* Employee Count */}

@@ -23,6 +23,7 @@ export const LEGACY_TO_PERMISSION_KEY: Record<string, string> = {
   approve_payroll_org: 'hrms.payroll.approve_org',
   configure_biometric: 'hrms.biometric.configure',
   manage_hr_tasks: 'hrms.tasks.manage',
+  create_hr_tasks: 'hrms.tasks.manage',
   manage_departments: 'hrms.departments.manage',
   recruitment: 'hrms.recruitment.manage',
   view_previous_month_attendance: 'hrms.attendance.view_previous',
