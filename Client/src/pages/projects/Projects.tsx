@@ -11,6 +11,7 @@ import type { Project } from '../../types/project'
 import Swal from 'sweetalert2'
 import { formatDate } from '../../utils/dateFormat'
 import { StatCard } from '../../components/StatCards'
+import { calculateGridDimensions } from '../../utils/gridCalculations'
 
 interface ProjectAgent {
   id: string
@@ -449,56 +450,88 @@ export default function Projects() {
       </div>
 
 
-      {metrics && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 mb-10">
-          {cardOrder.map((key, index) => {
-            const metric = metrics[key as keyof typeof metrics]
-            if (!metric) return null
+      {metrics && (() => {
+        const visibleCardsCount = [
+          true, // totalUnits is always visible
+          hasPermission('view_tooltip_available') || hasPermission('edit_unit_available') || hasPermission('edit_timeline_available'),
+          hasPermission('view_tooltip_hold') || hasPermission('edit_unit_hold') || hasPermission('edit_timeline_hold'),
+          hasPermission('view_tooltip_strong_hold') || hasPermission('edit_unit_strong_hold') || hasPermission('edit_timeline_strong_hold'),
+          hasPermission('view_tooltip_sold') || hasPermission('edit_unit_sold') || hasPermission('edit_timeline_sold'),
+          hasPermission('view_tooltip_registry') || hasPermission('edit_unit_registry') || hasPermission('edit_timeline_registry')
+        ].filter(Boolean).length
 
-            const getIcon = () => {
-              switch (key) {
-                case 'totalUnits': return 'fas fa-home'
-                case 'availableUnits': return 'fas fa-circle-check'
-                case 'bookedUnits': return 'fas fa-bookmark'
-                case 'holdUnits': return 'fas fa-hand-paper'
-                case 'strongHoldUnits': return 'fas fa-lock'
-                case 'soldUnits': return 'fas fa-file-invoice'
-                default: return 'fas fa-chart-bar'
+        const gridColsClass = 
+          visibleCardsCount === 1 ? 'grid-cols-1 max-w-sm mx-auto' :
+          visibleCardsCount === 2 ? 'grid-cols-1 sm:grid-cols-2 max-w-2xl mx-auto' :
+          visibleCardsCount === 3 ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' :
+          visibleCardsCount === 4 ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' :
+          visibleCardsCount === 5 ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5' :
+          'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6'
+
+        const totalProjectsPlots = projects.reduce((sum, p) => sum + (p.number_of_plots || 0), 0)
+
+        return (
+          <div className={`grid ${gridColsClass} gap-6 mb-10`}>
+            {cardOrder.map((key, index) => {
+              const metric = metrics[key as keyof typeof metrics]
+              if (!metric) return null
+
+              // Check permission for status visibility
+              if (key === 'availableUnits' && !hasPermission('view_tooltip_available') && !hasPermission('edit_unit_available') && !hasPermission('edit_timeline_available')) return null
+              if (key === 'holdUnits' && !hasPermission('view_tooltip_hold') && !hasPermission('edit_unit_hold') && !hasPermission('edit_timeline_hold')) return null
+              if (key === 'strongHoldUnits' && !hasPermission('view_tooltip_strong_hold') && !hasPermission('edit_unit_strong_hold') && !hasPermission('edit_timeline_strong_hold')) return null
+              if (key === 'bookedUnits' && !hasPermission('view_tooltip_sold') && !hasPermission('edit_unit_sold') && !hasPermission('edit_timeline_sold')) return null
+              if (key === 'soldUnits' && !hasPermission('view_tooltip_registry') && !hasPermission('edit_unit_registry') && !hasPermission('edit_timeline_registry')) return null
+
+              const getIcon = () => {
+                switch (key) {
+                  case 'totalUnits': return 'fas fa-home'
+                  case 'availableUnits': return 'fas fa-circle-check'
+                  case 'bookedUnits': return 'fas fa-bookmark'
+                  case 'holdUnits': return 'fas fa-hand-paper'
+                  case 'strongHoldUnits': return 'fas fa-lock'
+                  case 'soldUnits': return 'fas fa-file-invoice'
+                  default: return 'fas fa-chart-bar'
+                }
               }
-            }
 
-            const getVariant = () => {
-              switch (key) {
-                case 'totalUnits': return 'primary'
-                case 'availableUnits': return 'success'
-                case 'bookedUnits': return 'error'
-                case 'holdUnits': return 'warning'
-                case 'strongHoldUnits': return 'primary'
-                case 'soldUnits': return 'info'
-                default: return 'primary'
+              const getVariant = () => {
+                switch (key) {
+                  case 'totalUnits': return 'primary'
+                  case 'availableUnits': return 'success'
+                  case 'bookedUnits': return 'error'
+                  case 'holdUnits': return 'warning'
+                  case 'strongHoldUnits': return 'primary'
+                  case 'soldUnits': return 'info'
+                  default: return 'primary'
+                }
               }
-            }
 
-            return (
-              <StatCard
-                key={key}
-                title={metric.label}
-                value={metric.value.toLocaleString()}
-                icon={getIcon()}
-                variant={getVariant()}
-                onClick={() => navigate(`/inventory/details?status=${key}`)}
-                draggable={true}
-                onDragStart={(e) => handleDragStart(e, index)}
-                onDragOver={(e) => handleDragOver(e, index)}
-                onDragEnd={handleDragEnd}
-                onDrop={(e) => handleDrop(e, index)}
-                isDragging={draggedIndex === index}
-                isDragOver={dragOverIndex === index}
-              />
-            )
-          })}
-        </div>
-      )}
+              return (
+                <StatCard
+                  key={key}
+                  title={metric.label}
+                  value={
+                    key === 'totalUnits'
+                      ? totalProjectsPlots.toLocaleString()
+                      : metric.value.toLocaleString()
+                  }
+                  icon={getIcon()}
+                  variant={getVariant()}
+                  onClick={() => navigate(`/inventory/details?status=${key}`)}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            })}
+          </div>
+        )
+      })()}
 
 
       {error && (
@@ -697,7 +730,7 @@ export default function Projects() {
                     <div className="min-w-0">
                       <span className="block text-[9px] font-bold uppercase tracking-wider text-neutral-400">Layout Grid</span>
                       <span className="block text-xs font-semibold text-neutral-800 truncate">
-                        {project.number_of_plots} Units <span className="text-neutral-500 font-normal">({project.number_of_plots}×{project.number_of_plots})</span>
+                        {project.number_of_plots} Units <span className="text-neutral-500 font-normal">({calculateGridDimensions(project.number_of_plots).rows}×{calculateGridDimensions(project.number_of_plots).cols})</span>
                       </span>
                     </div>
                   </div>
