@@ -60,7 +60,8 @@ const ROLE_DEFAULT_PERMISSIONS: Record<'hr' | 'manager' | 'agent' | 'other', Org
     'reporting_manager',
     'working_shift',
     'working_days',
-    'receive_leave'
+    'receive_leave',
+    'create_hr_tasks'
   ],
   manager: [
     'access_leads',
@@ -533,6 +534,15 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
       toggle: (perms, checked) => checked
         ? Array.from(new Set([...perms, 'manage_hr_tasks' as OrganizationPermission]))
         : perms.filter((p) => p !== 'manage_hr_tasks')
+    },
+    {
+      id: 'create_hr_tasks',
+      label: 'Create Task Button',
+      icon: 'fas fa-plus',
+      checked: (perms) => perms.includes('create_hr_tasks'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'create_hr_tasks' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'create_hr_tasks')
     }
   ],
   hrms_recruitment: [

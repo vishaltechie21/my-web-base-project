@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { usePermissions } from '../../components/layout/permissions-context'
+import { hasPermissionSync } from '../../utils/permissions'
 import { HrmsTaskService } from '../../services/hrmsTaskService'
 import { EmployeeService } from '../../services/employeeService'
 import { HrManagementService } from '../../services/hrManagementService'
@@ -45,7 +46,7 @@ function useDebounce<T>(value: T, delay: number): T {
 
 export default function Tasks() {
   const { data: profile } = useProfile()
-  usePermissions()
+  const { permissions: contextPermissions } = usePermissions()
   const [loading, setLoading] = useState(true)
   const [tasks, setTasks] = useState<HrmsTask[]>([])
 
@@ -712,7 +713,7 @@ export default function Tasks() {
     }
   }
 
-  const canCreateTask = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'hr' || profile?.role === 'manager'
+  const canCreateTask = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermissionSync(profile, 'create_hr_tasks', contextPermissions)
   const canDeleteTask = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'hr'
 
   const getStatusColor = (status: HrmsTaskStatus) => {
@@ -847,7 +848,6 @@ export default function Tasks() {
                   <h1 className="text-4xl font-bold text-neutral-800 mb-2">Task Management</h1>
                   <p className="text-neutral-600 text-lg">Manage employee tasks and track performance</p>
                 </div>
-                <p className="text-neutral-600 text-lg">Manage employee tasks and track performance</p>
               </div>
 
               

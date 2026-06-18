@@ -1,13 +1,17 @@
 import type { OrganizationPermission, CrmUserProfile, CRMFeature } from '../types/user'
 import { SessionContextApi } from '../services/sessionContextService'
 import { resolveMemberEntitlements } from './roleEntitlementDefaults'
-import { getCachedOrganizationFeatures, validateFeatures } from './features'
+import { getCachedOrganizationFeatures, validateFeatures, checkFeatureMatching } from './features'
 
 type InternalMemberRole = 'hr' | 'manager' | 'agent' | 'other'
 
-function asInternalMemberRole(role: CrmUserProfile['role']): InternalMemberRole | null {
+function asInternalMemberRole(user: CrmUserProfile): InternalMemberRole | null {
+  const role = user.role
   if (role === 'hr' || role === 'manager' || role === 'agent' || role === 'other') {
     return role
+  }
+  if (user.system_role === 'user') {
+    return 'other'
   }
   return null
 }
@@ -116,7 +120,8 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   create_department_btn: 'Create department button access',
   available_for_calls: 'Available for calls (Show/hide the call button on lead profiles)',
   edit_deal_stages: 'Edit deal stages (Allow progressing deal stages)',
-  edit_lead_status: 'Edit lead status (Allow updating the lead status dropdown)'
+  edit_lead_status: 'Edit lead status (Allow updating the lead status dropdown)',
+  create_hr_tasks: 'Create new HRMS tasks'
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
@@ -220,6 +225,7 @@ export const PERMISSION_TO_FEATURE_MAP: Partial<Record<OrganizationPermission, C
   manage_documents: 'hrms_documents',
   delete_document_btn: 'hrms_documents',
   manage_hr_tasks: 'hrms_tasks',
+  create_hr_tasks: 'hrms_tasks',
   recruitment: 'hrms_recruitment',
   manage_onboarding: 'hrms_onboarding',
   manage_offboarding: 'hrms_onboarding',
@@ -358,7 +364,8 @@ export const HRMS_PERMISSIONS: OrganizationPermission[] = [
   'working_days',
   'receive_leave',
   'delete_document_btn',
-  'create_department_btn'
+  'create_department_btn',
+  'create_hr_tasks'
 ]
 
 // Cache for organization permissions to avoid repeated DB calls
@@ -431,7 +438,7 @@ export function getEffectivePermissionsSync(user: CrmUserProfile): OrganizationP
     }).permissions
   }
 
-  const memberRole = asInternalMemberRole(user.role)
+  const memberRole = asInternalMemberRole(user)
   if (!memberRole) {
     return validatePermissions((user.permissions ?? []).map(String))
   }
@@ -484,7 +491,7 @@ export function hasPermissionSync(
     if (user.features && user.features.length > 0) {
       const requiredFeature = getRequiredFeatureForPermission(permission)
       if (requiredFeature && requiredFeature !== 'units') {
-        return user.features.includes(requiredFeature)
+        return checkFeatureMatching(user.features as CRMFeature[], requiredFeature)
       }
     }
     return true
@@ -494,7 +501,7 @@ export function hasPermissionSync(
     if (user.features && user.features.length > 0) {
       const requiredFeature = getRequiredFeatureForPermission(permission)
       if (requiredFeature) {
-        return user.features.includes(requiredFeature)
+        return checkFeatureMatching(user.features as CRMFeature[], requiredFeature)
       }
     }
     return true
@@ -514,7 +521,7 @@ export async function getUserPermissions(user: CrmUserProfile | null): Promise<O
     return getAvailablePermissions()
   }
 
-  const memberRole = asInternalMemberRole(user.role)
+  const memberRole = asInternalMemberRole(user)
   if (!memberRole) {
     return validatePermissions((user.permissions ?? []).map(String))
   }

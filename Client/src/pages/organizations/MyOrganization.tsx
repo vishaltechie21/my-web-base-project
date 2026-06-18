@@ -1650,7 +1650,7 @@ export default function MyOrganization() {
                 </div>
                 <div>
                   <h1 className="text-4xl font-bold text-neutral-800 mb-2">
-                    {organization.name}
+                  View Team
                   </h1>
                   <p className="text-neutral-600 text-lg">
                     Manage your organization's team members and hierarchy

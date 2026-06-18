@@ -111,6 +111,7 @@ import Leaves from "./pages/hrms/Leaves";
 import Performance from "./pages/hrms/Performance";
 import Documents from "./pages/hrms/EmployeeDocuments";
 import ManageDocuments from "./pages/hrms/ManageDocuments";
+import TeamDocuments from "./pages/hrms/TeamDocuments";
 import Tasks from "./pages/hrms/Tasks";
 import Onboarding from "./pages/hrms/Onboarding";
 import CreateOnboarding from "./pages/hrms/onboarding/CreateOnboarding";
@@ -132,6 +133,7 @@ import BiometricIntegration from "./pages/hrms/BiometricIntegration";
 import MyPerformance from "./pages/hrms/performance/MyPerformance";
 import EmployeePerformancePage from "./pages/hrms/performance/EmployeePerformancePage";
 import OrganizationAnalytics from "./pages/hrms/performance/OrganizationAnalytics";
+import TeamPerformance from "./pages/hrms/TeamPerformance";
 import OrganizationAnalyticsCRM from "./pages/organizations/Analytics";
 import OrganizationHrList from "./pages/organizations/hr/HrList";
 import CreateHr from "./pages/organizations/hr/CreateHr";
@@ -325,6 +327,16 @@ export default function App() {
                                   feature="hrms"
                                 >
                                   <MyPerformance />
+                                </AuthorizedRoute>
+                              }
+                            />
+                            <Route
+                              path="/hrms/team-performance"
+                              element={
+                                <AuthorizedRoute
+                                  feature="hrms"
+                                >
+                                  <TeamPerformance />
                                 </AuthorizedRoute>
                               }
                             />
@@ -1317,6 +1329,16 @@ export default function App() {
                                   feature="hrms_documents"
                                 >
                                   <ManageDocuments />
+                                </AuthorizedRoute>
+                              }
+                            />
+                            <Route
+                              path="/hrms/team-documents"
+                              element={
+                                <AuthorizedRoute
+                                  feature="hrms_documents"
+                                >
+                                  <TeamDocuments />
                                 </AuthorizedRoute>
                               }
                             />
