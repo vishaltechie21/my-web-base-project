@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react'
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { UserService, type CreateUserRequest } from '../../services/userService'
@@ -30,6 +30,7 @@ import {
 } from '../../utils/inputSanitizers'
 import { normalizePhone } from '../../utils/phoneUtils'
 import PasswordInput from '../../components/PasswordInput'
+import { CustomSelect } from '../../components/ui/CustomSelect'
 import { ProjectService } from '../../services/projectService'
 import { ProjectAgentService } from '../../services/projectAgentService'
 import type { Project } from '../../types/project'
@@ -801,6 +802,28 @@ export default function CreateUser() {
       (member.role === 'hr' || member.id === selectedHrManagerId)
   )
 
+  const supervisorSelectOptions = useMemo(
+    () => [
+      { value: '', label: 'Select supervisor' },
+      ...supervisorOptions.map((member) => ({
+        value: member.id,
+        label: `${member.name || member.email} (${member.role || 'No Role'})`,
+      })),
+    ],
+    [supervisorOptions]
+  )
+
+  const hrManagerSelectOptions = useMemo(
+    () => [
+      { value: '', label: 'Select HR manager' },
+      ...hrManagerOptions.map((member) => ({
+        value: member.id,
+        label: member.name || member.email || 'Unknown',
+      })),
+    ],
+    [hrManagerOptions]
+  )
+
   // Fetch initial option lists (organization members, unique designations, projects)
   useEffect(() => {
     if (!profile) return
@@ -1475,21 +1498,19 @@ export default function CreateUser() {
                 Assigned Supervisor
               </label>
               <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
+                <span className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center pl-3 text-gray-400">
                   <i className="fas fa-user-tie"></i>
                 </span>
-                <select
+                <CustomSelect
                   value={selectedSupervisorId}
-                  onChange={(e) => setSelectedSupervisorId(e.target.value)}
-                  className="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary border-gray-300 bg-white"
-                >
-                  <option value="">Select supervisor</option>
-                  {supervisorOptions.map((member) => (
-                    <option key={member.id} value={member.id}>
-                      {member.name || member.email} ({member.role || 'No Role'})
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val: string | number) => setSelectedSupervisorId(String(val))}
+                  options={supervisorSelectOptions}
+                  placeholder="Select supervisor"
+                  fullWidth
+                  searchInTrigger
+                  triggerClassName="pl-10"
+                  listMaxHeightClass="max-h-52"
+                />
               </div>
               <p className="text-xs text-neutral-500 mt-1">
                 Optional. When empty, this user reports directly to the organization.
@@ -1502,21 +1523,19 @@ export default function CreateUser() {
                 HR Manager
               </label>
               <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
+                <span className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center pl-3 text-gray-400">
                   <i className="fas fa-users"></i>
                 </span>
-                <select
+                <CustomSelect
                   value={selectedHrManagerId}
-                  onChange={(e) => setSelectedHrManagerId(e.target.value)}
-                  className="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary border-gray-300 bg-white"
-                >
-                  <option value="">Select HR manager</option>
-                  {hrManagerOptions.map((member) => (
-                    <option key={member.id} value={member.id}>
-                      {member.name || member.email}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val: string | number) => setSelectedHrManagerId(String(val))}
+                  options={hrManagerSelectOptions}
+                  placeholder="Select HR manager"
+                  fullWidth
+                  searchInTrigger
+                  triggerClassName="pl-10"
+                  listMaxHeightClass="max-h-52"
+                />
               </div>
               <p className="text-xs text-neutral-500 mt-1">
                 Optional. Used only for HRMS workflows (leaves, onboarding, etc.). Does not change team hierarchy.
