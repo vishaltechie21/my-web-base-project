@@ -1785,8 +1785,7 @@ export default function LeadProfile() {
 
     useEffect(() => {
         const fetchAssignableUsers = async () => {
-            // Only organizations, administrators, and managers can reassign
-            if (!profile || (profile.role !== 'organization' && profile.role !== 'manager' && profile.role !== 'administrator')) {
+            if (!profile || !canAssignLead) {
                 setAssignableUsers([])
                 return
             }
@@ -1811,7 +1810,7 @@ export default function LeadProfile() {
         }
 
         fetchAssignableUsers()
-    }, [profile?.id, profile?.role, profile, lead?.organization_id])
+    }, [profile?.id, profile?.role, profile, lead?.organization_id, canAssignLead])
 
     // Handle deal/lead reassignment
     const handleReassign = async (newAgentId: string, newAgentName: string) => {

@@ -1,24 +1,50 @@
 import type { AuthContext } from './types.js';
-import { AuthorizationService } from './AuthorizationService.js';
 import { isModuleActionAllowed } from './serviceAuthorization.js';
-import { shouldEnforceNewAuthorization } from './authMode.js';
 import type { LeadAccessContext } from '../services/leadAccess.js';
+import { HierarchyService } from './HierarchyService.js';
+
+export function userHasAssignLeadPermission(permissions: string[] | null | undefined): boolean {
+  return Array.isArray(permissions) && permissions.includes('assign_lead');
+}
+
+/** User can work with leads and initiate assignment (not role-based). */
+export function userCanInitiateLeadAssignment(permissions: string[] | null | undefined): boolean {
+  if (!Array.isArray(permissions)) {
+    return false;
+  }
+  return permissions.includes('assign_lead') || permissions.includes('access_leads');
+}
+
+async function hasAssignableDescendants(ctx: AuthContext): Promise<boolean> {
+  const orgId =
+    ctx.legacyRole === 'organization'
+      ? ctx.userId
+      : (ctx.organizationId ?? null);
+  if (!orgId) {
+    return false;
+  }
+  const descendants = await HierarchyService.getDescendantUserIds(orgId, ctx.userId);
+  return descendants.length > 0;
+}
 
 /**
- * Phase 2 helpers: permission-aware lead operations alongside legacy role checks.
- * On dual/new_only orgs, permission alone decides access; legacy_only keeps role shortcuts.
+ * True when the user may assign/reassign leads to others in their reporting subtree.
+ * Organization/administrator: org-wide. Everyone else: lead permission + at least one descendant.
  */
 export async function canAssignLeads(ctx: AuthContext): Promise<boolean> {
   if (!(await isModuleActionAllowed(ctx, 'leads', 'update'))) {
     return false;
   }
 
-  const mode = await AuthorizationService.getOrgAuthMode(ctx);
-  if (shouldEnforceNewAuthorization(mode)) {
+  if (ctx.legacyRole === 'organization' || ctx.legacyRole === 'administrator') {
     return true;
   }
 
-  return ['administrator', 'organization', 'manager'].includes(ctx.legacyRole);
+  if (!userCanInitiateLeadAssignment(ctx.permissions)) {
+    return false;
+  }
+
+  return hasAssignableDescendants(ctx);
 }
 
 export async function canFilterLeadsByAgent(ctx: AuthContext): Promise<boolean> {
@@ -26,12 +52,15 @@ export async function canFilterLeadsByAgent(ctx: AuthContext): Promise<boolean> 
     return false;
   }
 
-  const mode = await AuthorizationService.getOrgAuthMode(ctx);
-  if (shouldEnforceNewAuthorization(mode)) {
+  if (ctx.legacyRole === 'organization' || ctx.legacyRole === 'administrator') {
     return true;
   }
 
-  return ['administrator', 'organization', 'manager', 'channel_partner'].includes(ctx.legacyRole);
+  if (!userCanInitiateLeadAssignment(ctx.permissions)) {
+    return false;
+  }
+
+  return hasAssignableDescendants(ctx);
 }
 
 export function toLeadAccessContext(ctx: AuthContext): LeadAccessContext {

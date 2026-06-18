@@ -117,12 +117,15 @@ export class LeadsController {
         return res.status(400).json({ success: false, error: 'Lead ID is required' });
       }
 
+      const authCtx = await getRequestAuthContext(req);
+
       const lead = await LeadsService.updateLead({ 
         id, 
         updateData: req.body, 
         userRole: userRole || '', 
         userId: userId || '',
-        organizationId: req.organizationId ?? null
+        organizationId: req.organizationId ?? null,
+        assignerPermissions: authCtx?.permissions ?? null,
       });
       return res.status(200).json({ success: true, lead });
     } catch (error: unknown) {
@@ -375,7 +378,8 @@ export class LeadsController {
         assigneeId,
         req.userRole || '',
         req.userId || '',
-        req.organizationId
+        req.organizationId,
+        ctx.permissions
       );
       return res.status(200).json({ success: true, updated: result.updated });
     } catch (error: unknown) {

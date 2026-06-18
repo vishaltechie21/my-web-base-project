@@ -22,6 +22,7 @@ export interface UpdateLeadParams {
   userRole: string;
   userId: string;
   organizationId?: string | null;
+  assignerPermissions?: string[] | null;
 }
 
 export interface LeadQueryParams {
@@ -163,11 +164,12 @@ export class LeadsService {
     userRole: string,
     userId: string,
     organizationId: string | null | undefined,
-    leadOrganizationId: string | null | undefined
+    leadOrganizationId: string | null | undefined,
+    assignerPermissions?: string[] | null
   ) {
     const { data: assignee, error } = await supabase
       .from('users')
-      .select('id, name, email, role, organization_id, parent_id, status')
+      .select('id, name, email, role, organization_id, parent_id, status, permissions')
       .eq('id', assigneeId)
       .single();
     if (error || !assignee) throw new Error('Assignee not found');
@@ -179,6 +181,7 @@ export class LeadsService {
       userId,
       userRole,
       organizationId: organizationId ?? null,
+      permissions: assignerPermissions ?? null,
     };
     await LeadAccessService.assertCanAssignLeadTo(assignee, ctx, leadOrganizationId);
 
@@ -222,7 +225,8 @@ export class LeadsService {
     assigneeId: string,
     userRole: string,
     userId: string,
-    organizationId?: string | null
+    organizationId?: string | null,
+    assignerPermissions?: string[] | null
   ) {
     if (!leadIds.length) return { success: true, updated: 0 };
 
@@ -238,7 +242,8 @@ export class LeadsService {
         userRole,
         userId,
         organizationId,
-        lead.organization_id as string | null
+        lead.organization_id as string | null,
+        assignerPermissions
       );
     }
 
@@ -311,7 +316,7 @@ export class LeadsService {
   }
 
   static async updateLead(params: UpdateLeadParams) {
-    const { id, updateData, userRole, userId, organizationId } = params;
+    const { id, updateData, userRole, userId, organizationId, assignerPermissions } = params;
     
     // Verify access first
     const existing = await this.getLeadById(id, userRole, userId, organizationId);
@@ -327,7 +332,8 @@ export class LeadsService {
         userRole,
         userId,
         organizationId,
-        (existing as { organization_id?: string | null }).organization_id
+        (existing as { organization_id?: string | null }).organization_id,
+        assignerPermissions
       );
     }
 

@@ -2309,7 +2309,7 @@ export default function Leads() {
 
 
 
-            {selectedLeads.size > 0 && (profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'other') && (
+            {selectedLeads.size > 0 && canAssignLeads && (
               <div className="mb-6">
                 <div
                   className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-xl px-6 py-4 bg-gradient-to-r from-[#4f7cc4] to-[#3b6fc1] shadow-lg border border-[#3a67b1]"
@@ -2339,7 +2339,7 @@ export default function Leads() {
                     </button>
 
 
-                    {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'other') && (
+                    {canAssignLeads && (
                       <button
                         onClick={handleOpenBulkAssignModal}
                         disabled={!canBulkAssign || !canAssignLeads}
@@ -2416,7 +2416,7 @@ export default function Leads() {
                         </div>
 
                         <div className='flex flex-row items-center '>
-                          {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'other') && (
+                          {canAssignLeads && (
                             <div className="relative flex items-center mr-3">
                               <div className="relative">
                                 <button
@@ -2706,7 +2706,7 @@ export default function Leads() {
                               )}
                               <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500 text-center min-w-[200px]">
                                 <div className="flex items-center justify-center space-x-3">
-                                  {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator' || profile?.role === 'other') && (
+                                  {canAssignLeads && (
                                     <div className="flex flex-col items-center space-y-3">
                                       {row.assigned_user ? (
                                         <>

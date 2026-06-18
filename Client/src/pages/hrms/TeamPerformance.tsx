@@ -141,13 +141,6 @@ export default function TeamPerformance() {
         return 'bg-error text-white'
     };
 
-    const getScoreTextClass = (score: number) => {
-        if (score >= 80) return 'text-success'
-        if (score >= 60) return 'text-primary'
-        if (score >= 40) return 'text-warning'
-        return 'text-error'
-    };
-
     if (profileLoading || loading) {
         return <Loader />
     }

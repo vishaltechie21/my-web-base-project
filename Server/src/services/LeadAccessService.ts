@@ -2,6 +2,10 @@ import { supabase } from '../config/database.js';
 import { HierarchyService } from '../authorization/HierarchyService.js';
 import type { AuthContext } from '../authorization/types.js';
 import { resolveLeadVisibilityTier } from '../authorization/leadScopeAuthorization.js';
+import {
+  userCanInitiateLeadAssignment,
+  userHasAssignLeadPermission,
+} from '../authorization/leadAuthorization.js';
 import type { LeadAccessContext } from './leadAccess.js';
 import { effectiveOrganizationId } from './leadAccess.js';
 
@@ -170,50 +174,50 @@ export class LeadAccessService {
   }
 
   static async assertCanAssignLeadTo(
-    assignee: { id: string; role: string; organization_id: string | null; parent_id?: string | null },
+    assignee: {
+      id: string;
+      role: string;
+      organization_id: string | null;
+      parent_id?: string | null;
+      permissions?: string[] | null;
+    },
     ctx: LeadAccessContext,
     leadOrganizationId?: string | null
   ): Promise<void> {
     const { userRole, userId } = ctx;
+    const assigneePermissions = assignee.permissions ?? null;
+
+    if (!userHasAssignLeadPermission(assigneePermissions)) {
+      throw new Error('Assignee must have Assign Lead permission');
+    }
+
+    const leadOrgId = leadOrganizationId ?? effectiveOrganizationId(ctx);
 
     if (userRole === 'organization') {
-      if (!['agent', 'independent_agent', 'channel_partner'].includes(assignee.role)) {
-        throw new Error('Invalid assignee role');
-      }
       if (assignee.organization_id !== userId) {
         throw new Error('You can only assign to users in your organization');
       }
       return;
     }
 
-    if (userRole === 'manager') {
-      if (assignee.role !== 'agent') {
-        throw new Error('You can only assign to agents under your management');
-      }
-      const visible = await this.verifyAgentVisibleToOrgOrManager(assignee.id, ctx);
-      if (!visible) {
-        throw new Error('You can only assign to agents under your management');
-      }
-      return;
-    }
-
-    if (userRole === 'channel_partner') {
-      if (assignee.role !== 'agent' || assignee.parent_id !== userId) {
-        throw new Error('You can only assign to agents under your management');
-      }
-      return;
-    }
-
     if (userRole === 'administrator') {
-      if (!['agent', 'independent_agent', 'channel_partner'].includes(assignee.role)) {
-        throw new Error('Invalid assignee role');
-      }
-      if (leadOrganizationId && assignee.organization_id !== leadOrganizationId) {
+      if (leadOrgId && assignee.organization_id !== leadOrgId) {
         throw new Error('Assignee must belong to the lead organization');
       }
       return;
     }
 
-    throw new Error('Forbidden');
+    if (!userCanInitiateLeadAssignment(ctx.permissions)) {
+      throw new Error('Forbidden: Insufficient permissions to assign leads');
+    }
+
+    if (!leadOrgId || assignee.organization_id !== leadOrgId) {
+      throw new Error('Assignee must belong to the same organization');
+    }
+
+    const isInSubtree = await HierarchyService.isDescendantOf(leadOrgId, userId, assignee.id);
+    if (!isInSubtree) {
+      throw new Error('You can only assign to users in your reporting hierarchy');
+    }
   }
 }

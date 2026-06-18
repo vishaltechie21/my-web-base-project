@@ -73,13 +73,15 @@ export function canUserAssignLead(
   if (!canUserViewLeads(profile, hasPermission, hasFeature)) {
     return false;
   }
-  if (profile.role === 'organization') {
+  if (profile.role === 'organization' || profile.role === 'administrator') {
     return true;
   }
-  if (profile.role === 'manager') {
-    return hasPermission('access_leads');
+  const canInitiate =
+    hasPermission('assign_lead') || hasPermission('access_leads');
+  if (!canInitiate) {
+    return false;
   }
-  return hasPermission('access_leads');
+  return profile.is_supervisor === true;
 }
 
 export function canUserFilterLeadsByAgent(
@@ -91,10 +93,10 @@ export function canUserFilterLeadsByAgent(
   if (profile.role === 'administrator' || profile.role === 'organization') {
     return canUserViewLeads(profile, hasPermission, hasFeature);
   }
-  if (profile.role === 'manager' || profile.role === 'channel_partner') {
-    return canUserAssignLead(profile, hasPermission, hasFeature);
+  if (!canUserAssignLead(profile, hasPermission, hasFeature)) {
+    return false;
   }
-  return false;
+  return profile.is_supervisor === true;
 }
 
 export function canUserEditLead(
