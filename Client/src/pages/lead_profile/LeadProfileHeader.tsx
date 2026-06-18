@@ -11,6 +11,7 @@ import type { CrmUserProfile } from '../../types/user'
 import type { ReopenRequest } from '../../components/ReopenDealModal'
 import LeadProfileClickToCall from '../../components/LeadProfileClickToCall'
 import { usePermissions } from '../../components/layout/permissions-context'
+import { isAssignedLeadOwner } from '../../utils/crmAccess'
 
 /**
  * Lead profile header that encapsulates navigation, primary actions, and status management.
@@ -306,7 +307,7 @@ export default function LeadProfileHeader({
                                     <i className="fas fa-redo"></i>
                                     Reopen Deal
                                 </button>
-                            ) : profile?.role === 'agent' ? (
+                            ) : isAssignedLeadOwner(profile, lead.assigned_to) ? (
                                 latestReopenRequest ? (
                                     <button
                                         onClick={handleAgentManagerReopenClick}
@@ -369,7 +370,7 @@ export default function LeadProfileHeader({
                         <i className="fas fa-envelope text-lg"></i>
                     </button>
 
-                    {canEditLead && profile?.role === 'agent' && lead.assigned_to === profile.id && !lead.is_deal && lead.status === 'Contacted' && (
+                    {canEditLead && isAssignedLeadOwner(profile, lead.assigned_to) && !lead.is_deal && lead.status === 'Contacted' && (
                         <button
                             data-top-action-button="convert"
                             onClick={handleConvertClick}
