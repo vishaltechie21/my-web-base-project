@@ -5,7 +5,7 @@ import { SessionContextApi } from '../services/sessionContextService'
 const ADMIN_BLOCKED_FEATURES: CRMFeature[] = ['calling']
 
 // Feature descriptions for UI
-export const FEATURE_DESCRIPTIONS: Record<CRMFeature, string> = {
+export const FEATURE_DESCRIPTIONS: Partial<Record<CRMFeature, string>> = {
   leads: 'Manage and track all leads in your organization',
   deals: 'Track deals from lead to conversion',
   calling: 'Make and receive calls, view call history',
@@ -17,7 +17,6 @@ export const FEATURE_DESCRIPTIONS: Record<CRMFeature, string> = {
   units: 'Manage real estate projects and plot inventory',
   hrms: 'Complete HRMS with employee management, attendance, leaves, performance, and payroll',
   personal_hrms: 'Employee self-service HRMS – view personal attendance, leaves, performance, and tasks',
-  organizations_management: 'Create and manage organizations under administrator (Administrator-only)',
   live_messages: 'Real-time WhatsApp messages for all leads',
   hrms_employees: 'Manage employees, schedules, and profile status',
   hrms_attendance: 'Attendance records monitor and schedules',
@@ -69,8 +68,7 @@ export const CRM_FEATURES: CRMFeature[] = [
   'analytics',
   'team_management',
   'assignment_rules',
-  'units',
-  'organizations_management'
+  'units'
 ]
 
 export const HRMS_FEATURES: CRMFeature[] = [
