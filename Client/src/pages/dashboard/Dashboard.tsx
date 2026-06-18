@@ -818,75 +818,106 @@ export default function Dashboard() {
                   <div className="w-full flex items-center justify-center h-64">
                     <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary"></div>
                   </div>
-                ) : inventoryData ? (
-                  <>
-                    <div className="w-full max-w-[700px] h-[450px] relative min-w-0">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <Pie
-                            data={[
-                              { name: 'Available', value: inventoryData.metrics.availableUnits.value, color: '#fbbf24' },
-                              { name: 'Booked', value: inventoryData.metrics.bookedUnits.value, color: '#f97316' },
-                              { name: 'Hold', value: inventoryData.metrics.holdUnits.value, color: '#ec4899' },
-                              { name: 'Strong Hold', value: inventoryData.metrics.strongHoldUnits.value, color: '#ef4444' },
-                              { name: 'Registered', value: inventoryData.metrics.soldUnits.value, color: '#06b6d4' }
-                            ]}
-                            cx="50%"
-                            cy="50%"
-                            innerRadius="55%"
-                            outerRadius="80%"
-                            paddingAngle={5}
-                            dataKey="value"
-                            animationBegin={0}
-                            animationDuration={1500}
-                            animationEasing="ease-out"
-                          >
-                            {[
-                              '#fbbf24', // Available
-                              '#f97316', // Booked
-                              '#ec4899', // Hold
-                              '#ef4444', // Strong Hold
-                              '#06b6d4'  // Registered
-                            ].map((color, index) => (
-                              <Cell key={`cell-${index}`} fill={color} />
-                            ))}
-                          </Pie>
-                          <Tooltip
-                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                          />
-                        </PieChart>
-                      </ResponsiveContainer>
-                      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                        <span className="text-base text-neutral-500 font-bold uppercase tracking-wider">Total Units</span>
-                        <span className="text-5xl font-black text-neutral-900">
-                          {inventoryData.metrics.totalUnits.value.toLocaleString()}
-                        </span>
+                ) : inventoryData ? (() => {
+                  const allowedPieData = [
+                    { name: 'Available', value: inventoryData.metrics.availableUnits.value, color: '#fbbf24', permKey: 'available' },
+                    { name: 'Booked', value: inventoryData.metrics.bookedUnits.value, color: '#f97316', permKey: 'sold' },
+                    { name: 'Hold', value: inventoryData.metrics.holdUnits.value, color: '#ec4899', permKey: 'hold' },
+                    { name: 'Strong Hold', value: inventoryData.metrics.strongHoldUnits.value, color: '#ef4444', permKey: 'strong_hold' },
+                    { name: 'Registered', value: inventoryData.metrics.soldUnits.value, color: '#06b6d4', permKey: 'registry' }
+                  ].filter(item => {
+                    const viewPerm = `view_tooltip_${item.permKey}` as OrganizationPermission;
+                    const editUnitPerm = `edit_unit_${item.permKey}` as OrganizationPermission;
+                    const editTimelinePerm = `edit_timeline_${item.permKey}` as OrganizationPermission;
+                    return hasPermission(viewPerm) || hasPermission(editUnitPerm) || hasPermission(editTimelinePerm);
+                  });
+
+                  const totalVisibleUnits = allowedPieData.reduce((sum, item) => sum + item.value, 0);
+
+                  const visibleCardsCount = [
+                    hasPermission('view_tooltip_available') || hasPermission('edit_unit_available') || hasPermission('edit_timeline_available'),
+                    hasPermission('view_tooltip_sold') || hasPermission('edit_unit_sold') || hasPermission('edit_timeline_sold'),
+                    hasPermission('view_tooltip_hold') || hasPermission('edit_unit_hold') || hasPermission('edit_timeline_hold'),
+                    hasPermission('view_tooltip_strong_hold') || hasPermission('edit_unit_strong_hold') || hasPermission('edit_timeline_strong_hold'),
+                    hasPermission('view_tooltip_registry') || hasPermission('edit_unit_registry') || hasPermission('edit_timeline_registry')
+                  ].filter(Boolean).length;
+
+                  const gridColsClass = 
+                    visibleCardsCount === 1 ? 'grid-cols-1 max-w-sm mx-auto' :
+                    visibleCardsCount === 2 ? 'grid-cols-2 max-w-xl mx-auto' :
+                    visibleCardsCount === 3 ? 'grid-cols-3' :
+                    visibleCardsCount === 4 ? 'grid-cols-4' :
+                    'grid-cols-5';
+
+                  return (
+                    <>
+                      <div className="w-full max-w-[700px] h-[450px] relative min-w-0">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <PieChart>
+                            <Pie
+                              data={allowedPieData}
+                              cx="50%"
+                              cy="50%"
+                              innerRadius="55%"
+                              outerRadius="80%"
+                              paddingAngle={5}
+                              dataKey="value"
+                              animationBegin={0}
+                              animationDuration={1500}
+                              animationEasing="ease-out"
+                            >
+                              {allowedPieData.map((entry, index) => (
+                                <Cell key={`cell-${index}`} fill={entry.color} />
+                              ))}
+                            </Pie>
+                            <Tooltip
+                              contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+                            />
+                          </PieChart>
+                        </ResponsiveContainer>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                          <span className="text-base text-neutral-500 font-bold uppercase tracking-wider">Total Units</span>
+                          <span className="text-5xl font-black text-neutral-900">
+                            {totalVisibleUnits.toLocaleString()}
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                    <div className="w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 px-6">
-                      <div className="p-4 bg-amber-50 rounded-2xl border border-amber-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                        <p className="text-[10px] text-amber-600 font-bold uppercase mb-2">Total Available</p>
-                        <p className="text-2xl font-black text-amber-700">{inventoryData.metrics.availableUnits.value.toLocaleString()}</p>
+                      <div className={`w-full grid ${gridColsClass} gap-4 px-6`}>
+                        {(hasPermission('view_tooltip_available') || hasPermission('edit_unit_available') || hasPermission('edit_timeline_available')) && (
+                          <div className="p-4 bg-amber-50 rounded-2xl border border-amber-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
+                            <p className="text-[10px] text-amber-600 font-bold uppercase mb-2">Total Available</p>
+                            <p className="text-2xl font-black text-amber-700">{inventoryData.metrics.availableUnits.value.toLocaleString()}</p>
+                          </div>
+                        )}
+                        {(hasPermission('view_tooltip_sold') || hasPermission('edit_unit_sold') || hasPermission('edit_timeline_sold')) && (
+                          <div className="p-4 bg-orange-50 rounded-2xl border border-orange-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
+                            <p className="text-[10px] text-orange-600 font-bold uppercase mb-2">Total Booked</p>
+                            <p className="text-2xl font-black text-orange-700">{inventoryData.metrics.bookedUnits.value.toLocaleString()}</p>
+                          </div>
+                        )}
+                        {(hasPermission('view_tooltip_hold') || hasPermission('edit_unit_hold') || hasPermission('edit_timeline_hold')) && (
+                          <div className="p-4 bg-pink-50 rounded-2xl border border-pink-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
+                            <p className="text-[10px] text-pink-600 font-bold uppercase mb-2">Total Hold</p>
+                            <p className="text-2xl font-black text-pink-700">{inventoryData.metrics.holdUnits.value.toLocaleString()}</p>
+                          </div>
+                        )}
+                        {(hasPermission('view_tooltip_strong_hold') || hasPermission('edit_unit_strong_hold') || hasPermission('edit_timeline_strong_hold')) && (
+                          <div className="p-4 bg-red-50 rounded-2xl border border-red-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
+                            <p className="text-[10px] text-red-600 font-bold uppercase mb-2">Total Strong Hold</p>
+                            <p className="text-2xl font-black text-red-700">{inventoryData.metrics.strongHoldUnits.value.toLocaleString()}</p>
+                          </div>
+                        )}
+                        {(hasPermission('view_tooltip_registry') || hasPermission('edit_unit_registry') || hasPermission('edit_timeline_registry')) && (
+                          <div className="p-4 bg-cyan-50 rounded-2xl border border-cyan-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all col-span-2 sm:col-span-1 lg:col-span-1">
+                            <p className="text-[10px] text-cyan-600 font-bold uppercase mb-2">Registered Unit</p>
+                            <p className="text-2xl font-black text-cyan-700">{inventoryData.metrics.soldUnits.value.toLocaleString()}</p>
+                          </div>
+                        )}
                       </div>
-                      <div className="p-4 bg-orange-50 rounded-2xl border border-orange-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                        <p className="text-[10px] text-orange-600 font-bold uppercase mb-2">Total Booked</p>
-                        <p className="text-2xl font-black text-orange-700">{inventoryData.metrics.bookedUnits.value.toLocaleString()}</p>
-                      </div>
-                      <div className="p-4 bg-pink-50 rounded-2xl border border-pink-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                        <p className="text-[10px] text-pink-600 font-bold uppercase mb-2">Total Hold</p>
-                        <p className="text-2xl font-black text-pink-700">{inventoryData.metrics.holdUnits.value.toLocaleString()}</p>
-                      </div>
-                      <div className="p-4 bg-red-50 rounded-2xl border border-red-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                        <p className="text-[10px] text-red-600 font-bold uppercase mb-2">Total Strong Hold</p>
-                        <p className="text-2xl font-black text-red-700">{inventoryData.metrics.strongHoldUnits.value.toLocaleString()}</p>
-                      </div>
-                      <div className="p-4 bg-cyan-50 rounded-2xl border border-cyan-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all col-span-2 sm:col-span-1 lg:col-span-1">
-                        <p className="text-[10px] text-cyan-600 font-bold uppercase mb-2">Registered Unit</p>
-                        <p className="text-2xl font-black text-cyan-700">{inventoryData.metrics.soldUnits.value.toLocaleString()}</p>
-                      </div>
-                    </div>
-                  </>
-                ) : (
+                    </>
+                  );
+                })()
+                : (
                   <div className="w-full text-center text-neutral-500 py-12">No inventory data available</div>
                 )}
               </div>
