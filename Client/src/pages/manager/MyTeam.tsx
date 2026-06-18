@@ -980,75 +980,9 @@ export default function MyTeam() {
           </p>
           {canAddUser && allTeamMembers.length === 0 && (
             <div className="relative inline-block text-left mt-6" ref={addUserDropdownRef}>
-              <button
-                type="button"
-                className={`inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 shadow-sm ${
-                  canAddAny
-                    ? 'bg-primary text-white hover:bg-primary-dark cursor-pointer'
-                    : 'bg-neutral-200 text-neutral-400 cursor-not-allowed opacity-60'
-                }`}
-                onClick={() => setIsAddUserDropdownOpen(!isAddUserDropdownOpen)}
-                disabled={!canAddAny}
-              >
-                <i className="fas fa-plus" aria-hidden="true"></i>
-                Add User
-                <i className="fas fa-chevron-down text-xs ml-1" aria-hidden="true"></i>
-              </button>
+             
 
-              {isAddUserDropdownOpen && (
-                <div className="absolute left-1/2 transform -translate-x-1/2 mt-2 w-48 rounded-md shadow-lg bg-background-secondary border border-neutral-200 z-50 divide-y divide-neutral-100 focus:outline-none">
-                  <div className="py-1">
-                    {canAddManager && (
-                      <button
-                        onClick={() => {
-                          setIsAddUserDropdownOpen(false)
-                          setShowAddManagerModal(true)
-                        }}
-                        className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
-                      >
-                        <i className="fas fa-user-tie w-4 mr-2 text-neutral-500"></i>
-                        Manager
-                      </button>
-                    )}
-                    {canAddAgent && (
-                      <button
-                        onClick={() => {
-                          setIsAddUserDropdownOpen(false)
-                          setShowAddAgentModal(true)
-                        }}
-                        className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
-                      >
-                        <i className="fas fa-user w-4 mr-2 text-neutral-500"></i>
-                        Agent
-                      </button>
-                    )}
-                    {canAddHr && (
-                      <button
-                        onClick={() => {
-                          setIsAddUserDropdownOpen(false)
-                          setShowAddHrOtherModal('hr')
-                        }}
-                        className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
-                      >
-                        <i className="fas fa-user-shield w-4 mr-2 text-neutral-500"></i>
-                        HR
-                      </button>
-                    )}
-                    {canAddOther && (
-                      <button
-                        onClick={() => {
-                          setIsAddUserDropdownOpen(false)
-                          setShowAddHrOtherModal('other')
-                        }}
-                        className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
-                      >
-                        <i className="fas fa-users w-4 mr-2 text-neutral-500"></i>
-                        Other
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
+              
             </div>
           )}
         </div>
