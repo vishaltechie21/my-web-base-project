@@ -326,7 +326,7 @@ export class InventoryDashboardBackendService {
         const targetProjectIds = projectId ? [projectId] : allProjectIds
 
         // 3. Get real counts using ID-based count queries (more reliable than head-only in some environments)
-        const basePlotRangeQuery = () => supabase.from('plots').select('id', { count: 'exact' }).in('project_id', targetProjectIds)
+        const basePlotRangeQuery = () => supabase.from('plots').select('id', { count: 'exact', head: true }).in('project_id', targetProjectIds)
 
         // Filters for database query level scope check
         const buildHoldQueryScopeFilter = (query: any) => {

@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import Swal from 'sweetalert2'
@@ -38,6 +38,41 @@ type Lead = {
 
 import TaskWidget from '../../components/TaskWidget'
 import OrganizationHierarchyView from '../../components/team/OrganizationHierarchyView'
+import { getHierarchyRoots, paginateList } from '../../utils/teamHierarchy'
+import {
+  ORG_TEAM_ITEMS_PER_PAGE_STORAGE_KEY,
+  resolveOrgTeamItemsPerPage,
+  TEAM_ITEMS_PER_PAGE_OPTIONS,
+  withTeamItemsPerPageInSearchParams,
+} from '../../utils/pagination'
+
+type OrgHierarchyViewMode = 'hierarchy' | 'top-level'
+
+function getOrgTeamShowingLabel(
+  listViewMode: 'hierarchy' | 'flat',
+  hierarchySubMode: OrgHierarchyViewMode,
+  start: number,
+  end: number,
+  pageTotal: number,
+  memberTotal: number
+): string {
+  if (pageTotal === 0) {
+    return 'Showing 0 of 0 members'
+  }
+
+  const rangeEnd = Math.min(end, pageTotal)
+  const rangeStart = start + 1
+
+  if (listViewMode === 'flat') {
+    return `Showing ${rangeStart}-${rangeEnd} of ${pageTotal} members`
+  }
+
+  if (hierarchySubMode === 'hierarchy') {
+    return `Showing ${rangeStart}-${rangeEnd} of ${pageTotal} teams (${memberTotal} members in hierarchy)`
+  }
+
+  return `Showing ${rangeStart}-${rangeEnd} of ${pageTotal} members`
+}
 
 const toCrmUserProfiles = (
   users: unknown[] | null | undefined
@@ -49,6 +84,7 @@ const toCrmUserProfiles = (
 
 export default function MyOrganization() {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { data: profile } = useProfile()
   const { hasPermission: hasPermissionSync } = usePermissions()
 
@@ -191,8 +227,30 @@ export default function MyOrganization() {
   const hasActiveFilters = Boolean(searchTerm.trim()) || activeZohoFiltersCount > 0
 
   const [currentPage, setCurrentPage] = useState(1)
-  const itemsPerPage = 10
+  const [itemsPerPage, setItemsPerPage] = useState(() => resolveOrgTeamItemsPerPage(searchParams))
+  const [orgHierarchyViewMode, setOrgHierarchyViewMode] = useState<OrgHierarchyViewMode>('hierarchy')
   const [isPaginating, setIsPaginating] = useState(false)
+
+  useEffect(() => {
+    const resolved = resolveOrgTeamItemsPerPage(searchParams)
+    setItemsPerPage((current) => (current === resolved ? current : resolved))
+  }, [searchParams])
+
+  const handleItemsPerPageChange = (nextValue: number) => {
+    setItemsPerPage(nextValue)
+    setCurrentPage(1)
+    try {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(ORG_TEAM_ITEMS_PER_PAGE_STORAGE_KEY, String(nextValue))
+      }
+    } catch {
+      // ignore storage errors
+    }
+    const nextSearchParams = withTeamItemsPerPageInSearchParams(searchParams, nextValue)
+    if (nextSearchParams.toString() !== searchParams.toString()) {
+      setSearchParams(nextSearchParams, { replace: true })
+    }
+  }
 
   const handlePageChange = (newPage: number) => {
     if (newPage === currentPage) return
@@ -205,7 +263,7 @@ export default function MyOrganization() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchTerm, zohoFilters])
+  }, [searchTerm, zohoFilters, itemsPerPage, viewMode, orgHierarchyViewMode])
 
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     console.log('Applying filters:', filters)
@@ -1447,6 +1505,82 @@ export default function MyOrganization() {
     }
   }
 
+  const allOrgMembers = useMemo(
+    () => [...managers, ...hrs, ...others, ...allOrganizationAgents],
+    [managers, hrs, others, allOrganizationAgents]
+  )
+
+  const filteredFlatMembers = useMemo(() => {
+    return allOrgMembers
+      .filter((user) => {
+        const term = searchTerm.toLowerCase().trim()
+        const matchesSearch =
+          !term ||
+          (user.name || '').toLowerCase().includes(term) ||
+          (user.email || '').toLowerCase().includes(term) ||
+          (user.phone || '').toLowerCase().includes(term) ||
+          (user.role || '').toLowerCase().includes(term) ||
+          (user.designation || '').toLowerCase().includes(term)
+
+        const matchesFilters = checkFilterMatch(user, zohoFilters)
+        return matchesSearch && matchesFilters
+      })
+      .sort((a, b) => {
+        const nameA = (a.name || '').toLowerCase()
+        const nameB = (b.name || '').toLowerCase()
+        return nameA.localeCompare(nameB)
+      })
+  }, [allOrgMembers, searchTerm, zohoFilters])
+
+  const filteredHierarchyMembers = filteredFlatMembers
+
+  const filteredAgents = useMemo(() => {
+    return agents
+      .filter((user) => {
+        const term = searchTerm.toLowerCase().trim()
+        const matchesSearch =
+          !term ||
+          (user.name || '').toLowerCase().includes(term) ||
+          (user.email || '').toLowerCase().includes(term) ||
+          (user.phone || '').toLowerCase().includes(term) ||
+          (user.role || '').toLowerCase().includes(term) ||
+          (user.designation || '').toLowerCase().includes(term)
+
+        const matchesFilters = checkFilterMatch(user, zohoFilters)
+        return matchesSearch && matchesFilters
+      })
+      .sort((a, b) => {
+        const nameA = (a.name || '').toLowerCase()
+        const nameB = (b.name || '').toLowerCase()
+        return nameA.localeCompare(nameB)
+      })
+  }, [agents, searchTerm, zohoFilters])
+
+  const hierarchyRoots = useMemo(
+    () => (organization?.id ? getHierarchyRoots(organization.id, filteredHierarchyMembers) : []),
+    [organization?.id, filteredHierarchyMembers]
+  )
+
+  const hierarchyPagination = useMemo(
+    () => paginateList(hierarchyRoots, currentPage, itemsPerPage),
+    [hierarchyRoots, currentPage, itemsPerPage]
+  )
+
+  const flatPagination = useMemo(
+    () => paginateList(filteredFlatMembers, currentPage, itemsPerPage),
+    [filteredFlatMembers, currentPage, itemsPerPage]
+  )
+
+  const activePagination = viewMode === 'hierarchy' ? hierarchyPagination : flatPagination
+
+  useEffect(() => {
+    if (currentPage > activePagination.totalPages) {
+      setCurrentPage(activePagination.totalPages)
+    }
+  }, [currentPage, activePagination.totalPages])
+
+  const paginatedFlatMembers = flatPagination.pageItems
+
   if (loading) {
     return (
       <div className="mx-auto w-full max-w-7xl">
@@ -1586,41 +1720,6 @@ export default function MyOrganization() {
     if (role === 'hr') return 'org-role-hr'
     return 'org-role-other'
   }
-
-  // Filter & sort configurations
-  const filterAndSortUsers = (usersList: CrmUserProfile[]) => {
-    return usersList
-      .filter((user) => {
-        const term = searchTerm.toLowerCase().trim()
-        const matchesSearch =
-          !term ||
-          (user.name || '').toLowerCase().includes(term) ||
-          (user.email || '').toLowerCase().includes(term) ||
-          (user.phone || '').toLowerCase().includes(term) ||
-          (user.role || '').toLowerCase().includes(term) ||
-          (user.designation || '').toLowerCase().includes(term)
-
-        const matchesFilters = checkFilterMatch(user, zohoFilters)
-        return matchesSearch && matchesFilters
-      })
-      .sort((a, b) => {
-        const nameA = (a.name || '').toLowerCase()
-        const nameB = (b.name || '').toLowerCase()
-        return nameA.localeCompare(nameB)
-      })
-  }
-
-  const filteredAgents = filterAndSortUsers(agents)
-
-  const allOrgMembers = [...managers, ...hrs, ...others, ...allOrganizationAgents]
-  const filteredFlatMembers = filterAndSortUsers(allOrgMembers)
-  const filteredHierarchyMembers = filterAndSortUsers(allOrgMembers)
-
-  const totalItems = filteredFlatMembers.length
-  const totalPages = Math.ceil(totalItems / itemsPerPage)
-  const startIndex = (currentPage - 1) * itemsPerPage
-  const endIndex = startIndex + itemsPerPage
-  const paginatedFlatMembers = filteredFlatMembers.slice(startIndex, endIndex)
 
   const departmentsCount = Array.from(
     new Set(allOrgMembers.map((u) => u.department).filter(Boolean))
@@ -1934,11 +2033,7 @@ export default function MyOrganization() {
                       </span>
                     </h2>
                     <p className="text-sm text-neutral-500 mt-0.5">
-                      {viewMode === 'hierarchy' ? (
-                        'All team members'
-                      ) : (
-                        `View ${totalItems > 0 ? `${startIndex + 1}-${Math.min(endIndex, totalItems)}` : '0-0'} of total ${totalItems} items`
-                      )}
+                      {viewMode === 'hierarchy' ? 'All team members' : 'Flat list of all members'}
                     </p>
                   </div>
 
@@ -1961,214 +2056,280 @@ export default function MyOrganization() {
                   </div>
                 </div>
               </div>
-              {/* Member List Content */}
-              <div className="max-h-[810px] overflow-y-auto divide-y divide-gray-200">
-                {viewMode === 'hierarchy' ? (
-                  organization ? (
-                    <OrganizationHierarchyView
-                      members={filteredHierarchyMembers}
-                      organizationId={organization.id}
-                      expandedNodes={expandedManagers}
-                      onToggleExpand={toggleManagerExpand}
-                      selectedMemberId={selectedMember?.id}
-                      actions={{
-                        onSelectMember: handleSelectMember,
-                        onViewAgents: (mgr, e) => {
-                          e.stopPropagation()
-                          void handleViewAgents(mgr)
-                        },
-                        onAddAgent: (mgr, e) => {
-                          e.stopPropagation()
-                          setSelectedManagerForAgent(mgr)
-                          setShowAddAgentModal(true)
-                        },
-                        onEditManager: (mgr, e) => {
-                          e.stopPropagation()
-                          handleEditManager(mgr)
-                        },
-                        onEditAgent: (ag, e) => {
-                          e.stopPropagation()
-                          handleEditAgent(ag)
-                        },
-                        onEditMember: (member, e) => {
-                          e.stopPropagation()
-                          navigate(`/organization/team/create?userId=${member.id}`)
-                        },
-                        onDeleteManager: (member, e) => {
-                          e.stopPropagation()
-                          handleDeleteManager(member)
-                        },
-                        onDeleteAgent: (ag, e) => {
-                          e.stopPropagation()
-                          handleDeleteAgent(ag)
-                        },
-                        onTransferAgent: (ag, e) => {
-                          e.stopPropagation()
-                          setSelectedAgentForTransfer(ag)
-                          setSelectedManagerForTransfer(
-                            managers.find((m) => m.id === ag.parent_id) || null
-                          )
-                          setShowTransferAgentsModal(true)
-                        },
-                        canDeleteManagers: hasPermissionSync('delete_managers'),
-                        canDeleteAgents: hasPermissionSync('delete_agents'),
-                        canTransferAgents:
-                          profile?.role === 'organization' || hasPermissionSync('transfer_agents'),
-                      }}
-                    />
-                  ) : null
-                ) : isPaginating ? (
-                  <div className="py-20 text-center text-neutral-500">
-                    <i className="fas fa-spinner animate-spin mr-2"></i>
-                    Loading page...
-                  </div>
-                ) : (
-                  /* Flat view of all filtered members */
-                  paginatedFlatMembers.map((member) => {
-                    const isSel = selectedMember?.id === member.id
-                    return (
-                      <div
-                        key={member.id}
-                        className="org-manager-header"
-                        style={{ backgroundColor: isSel ? 'var(--color-primary-50)' : 'transparent', paddingLeft: '24px' }}
-                        onClick={() => handleSelectMember(member)}
-                      >
-                        <div className={`org-avatar-circle ${getAvatarClass(member.name)}`}>
-                          {getInitials(member.name)}
-                        </div>
-                        <div className="org-member-info">
-                          <div className="org-member-name">{member.name}</div>
-                          <div className="org-member-email">{member.email}</div>
-                        </div>
-                        <span className={`org-member-role-badge ${member.role === 'manager'
-                            ? 'org-role-manager'
-                            : member.role === 'agent'
-                              ? 'org-role-agent'
-                              : member.role === 'hr'
-                                ? 'org-role-hr'
-                                : 'org-role-other'
-                          } mr-4 capitalize`}>
-                          {member.designation || member.role || 'Member'}
-                        </span>
-                        <div className={`org-status-dot ${member.status === 'active' ? 'org-dot-active' : 'org-dot-inactive'} mr-4`} title={member.status}></div>
-                        <div className="org-actions-row">
-                          <button
-                            className="org-btn org-btn-sm"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              navigate(`/organization/team/create?userId=${member.id}`)
-                            }}
-                            title="Edit"
-                          >
-                            <i className="fas fa-edit" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-                          </button>
-                          {member.role === 'agent' && (profile?.role === 'organization' || hasPermissionSync('transfer_agents')) && (
-                            <button
-                              className="org-btn org-btn-sm"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setSelectedAgentForTransfer(member)
-                                setSelectedManagerForTransfer(managers.find(m => m.id === member.parent_id) || null)
-                                setShowTransferAgentsModal(true)
-                              }}
-                              title="Transfer"
-                            >
-                              <i className="fas fa-exchange-alt" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-                            </button>
-                          )}
-                          {(member.role === 'manager' && hasPermissionSync('delete_managers')) && (
-                            <button
-                              className="org-btn org-btn-sm org-btn-danger"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleDeleteManager(member)
-                              }}
-                              title="Remove"
-                            >
-                              <i className="fas fa-trash" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-                            </button>
-                          )}
-                          {(member.role === 'agent' && hasPermissionSync('delete_agents')) && (
-                            <button
-                              className="org-btn org-btn-sm org-btn-danger"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleDeleteAgent(member)
-                              }}
-                              title="Remove"
-                            >
-                              <i className="fas fa-trash" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-                            </button>
-                          )}
-                          {(member.role === 'hr' || member.role === 'other') && (
-                            <button
-                              className="org-btn org-btn-sm org-btn-danger"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleDeleteManager(member)
-                              }}
-                              title="Remove"
-                            >
-                              <i className="fas fa-trash" style={{ fontSize: '12px' }} aria-hidden="true"></i>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    )
-                  })
-                )}
-              </div>
 
-              {viewMode === 'flat' && totalItems > 0 && (
-                <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
-                      <button
-                        onClick={() => handlePageChange(1)}
-                        disabled={currentPage === 1 || isPaginating}
-                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              <div className="border-b border-neutral-200 bg-neutral-50 px-6 py-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between flex-shrink-0">
+                <span className="text-sm font-medium text-neutral-600">
+                  {getOrgTeamShowingLabel(
+                    viewMode,
+                    orgHierarchyViewMode,
+                    activePagination.startIndex,
+                    activePagination.endIndex,
+                    activePagination.totalItems,
+                    filteredHierarchyMembers.length
+                  )}
+                </span>
+                <div className="flex flex-wrap items-center gap-3">
+                  {viewMode === 'hierarchy' && (
+                    <div className="flex items-center gap-2">
+                      <label
+                        htmlFor="org-team-view-mode"
+                        className="text-sm font-semibold text-neutral-700 flex items-center gap-2 whitespace-nowrap"
                       >
-                        <i className="fas fa-angle-double-left mr-1"></i>
-                        First
-                      </button>
-                      <button
-                        onClick={() => handlePageChange(Math.max(currentPage - 1, 1))}
-                        disabled={currentPage === 1 || isPaginating}
-                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        <i className="fas fa-sitemap text-primary" aria-hidden="true"></i>
+                        View:
+                      </label>
+                      <select
+                        id="org-team-view-mode"
+                        value={orgHierarchyViewMode}
+                        onChange={(e) => setOrgHierarchyViewMode(e.target.value as OrgHierarchyViewMode)}
+                        className="px-3 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
                       >
-                        <i className="fas fa-angle-left mr-1"></i>
-                        Previous
-                      </button>
+                        <option value="hierarchy">
+                          With hierarchy ({filteredHierarchyMembers.length} members)
+                        </option>
+                        <option value="top-level">
+                          Top level only ({hierarchyRoots.length} members)
+                        </option>
+                      </select>
                     </div>
-
-                    <div className="flex items-center space-x-2">
-                      <span className="text-sm text-neutral-600">
-                        Page {currentPage} of {totalPages}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center space-x-2">
-                      <button
-                        onClick={() => handlePageChange(Math.min(currentPage + 1, totalPages))}
-                        disabled={currentPage === totalPages || isPaginating}
-                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                      >
-                        Next
-                        <i className="fas fa-angle-right ml-1"></i>
-                      </button>
-                      <button
-                        onClick={() => handlePageChange(totalPages)}
-                        disabled={currentPage === totalPages || isPaginating}
-                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                      >
-                        Last
-                        <i className="fas fa-angle-double-right ml-1"></i>
-                      </button>
-                    </div>
+                  )}
+                  <div className="flex items-center gap-2 bg-primary/5 px-3 py-1.5 rounded-lg">
+                    <label
+                      htmlFor="org-team-items-per-page"
+                      className="text-sm font-semibold text-neutral-700 flex items-center gap-2 whitespace-nowrap"
+                    >
+                      <i className="fas fa-list-ul text-primary" aria-hidden="true"></i>
+                      Show:
+                    </label>
+                    <select
+                      id="org-team-items-per-page"
+                      value={itemsPerPage}
+                      onChange={(e) => handleItemsPerPageChange(Number(e.target.value))}
+                      className="px-3 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
+                    >
+                      {TEAM_ITEMS_PER_PAGE_OPTIONS.map((size) => (
+                        <option key={size} value={size}>
+                          {size} per page
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
+              </div>
+
+            {/* Member List Content */}
+            <div className="max-h-[calc(100vh-360px)] overflow-y-auto divide-y divide-gray-200">
+              {viewMode === 'hierarchy' ? (
+                organization ? (
+                  <OrganizationHierarchyView
+                    members={filteredHierarchyMembers}
+                    organizationId={organization.id}
+                    roots={hierarchyPagination.pageItems}
+                    showNested={orgHierarchyViewMode === 'hierarchy'}
+                    expandedNodes={expandedManagers}
+                    onToggleExpand={toggleManagerExpand}
+                    selectedMemberId={selectedMember?.id}
+                    actions={{
+                      onSelectMember: handleSelectMember,
+                      onViewAgents: (mgr, e) => {
+                        e.stopPropagation()
+                        void handleViewAgents(mgr)
+                      },
+                      onAddAgent: (mgr, e) => {
+                        e.stopPropagation()
+                        setSelectedManagerForAgent(mgr)
+                        setShowAddAgentModal(true)
+                      },
+                      onEditManager: (mgr, e) => {
+                        e.stopPropagation()
+                        handleEditManager(mgr)
+                      },
+                      onEditAgent: (ag, e) => {
+                        e.stopPropagation()
+                        handleEditAgent(ag)
+                      },
+                      onEditMember: (member, e) => {
+                        e.stopPropagation()
+                        navigate(`/organization/team/create?userId=${member.id}`)
+                      },
+                      onDeleteManager: (member, e) => {
+                        e.stopPropagation()
+                        handleDeleteManager(member)
+                      },
+                      onDeleteAgent: (ag, e) => {
+                        e.stopPropagation()
+                        handleDeleteAgent(ag)
+                      },
+                      onTransferAgent: (ag, e) => {
+                        e.stopPropagation()
+                        setSelectedAgentForTransfer(ag)
+                        setSelectedManagerForTransfer(
+                          managers.find((m) => m.id === ag.parent_id) || null
+                        )
+                        setShowTransferAgentsModal(true)
+                      },
+                      canDeleteManagers: hasPermissionSync('delete_managers'),
+                      canDeleteAgents: hasPermissionSync('delete_agents'),
+                      canTransferAgents:
+                        profile?.role === 'organization' || hasPermissionSync('transfer_agents'),
+                    }}
+                  />
+                ) : null
+              ) : isPaginating ? (
+                <div className="py-20 text-center text-neutral-500">
+                  <i className="fas fa-spinner animate-spin mr-2"></i>
+                  Loading page...
+                </div>
+              ) : (
+                /* Flat view of all filtered members */
+                paginatedFlatMembers.map((member) => {
+                  const isSel = selectedMember?.id === member.id
+                  return (
+                    <div 
+                      key={member.id} 
+                      className="org-manager-header"
+                      style={{ backgroundColor: isSel ? 'var(--color-primary-50)' : 'transparent', paddingLeft: '24px' }}
+                      onClick={() => handleSelectMember(member)}
+                    >
+                      <div className={`org-avatar-circle ${getAvatarClass(member.name)}`}>
+                        {getInitials(member.name)}
+                      </div>
+                      <div className="org-member-info">
+                        <div className="org-member-name">{member.name}</div>
+                        <div className="org-member-email">{member.email}</div>
+                      </div>
+                      <span className={`org-member-role-badge ${
+                        member.role === 'manager' 
+                          ? 'org-role-manager' 
+                          : member.role === 'agent' 
+                            ? 'org-role-agent' 
+                            : member.role === 'hr' 
+                              ? 'org-role-hr' 
+                              : 'org-role-other'
+                      } mr-4 capitalize`}>
+                        {member.designation || member.role || 'Member'}
+                      </span>
+                      <div className={`org-status-dot ${member.status === 'active' ? 'org-dot-active' : 'org-dot-inactive'} mr-4`} title={member.status}></div>
+                      <div className="org-actions-row">
+                        <button 
+                          className="org-btn org-btn-sm" 
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            navigate(`/organization/team/create?userId=${member.id}`)
+                          }}
+                          title="Edit"
+                        >
+                          <i className="fas fa-edit" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+                        </button>
+                        {member.role === 'agent' && (profile?.role === 'organization' || hasPermissionSync('transfer_agents')) && (
+                          <button 
+                            className="org-btn org-btn-sm" 
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setSelectedAgentForTransfer(member)
+                              setSelectedManagerForTransfer(managers.find(m => m.id === member.parent_id) || null)
+                              setShowTransferAgentsModal(true)
+                            }}
+                            title="Transfer"
+                          >
+                            <i className="fas fa-exchange-alt" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+                          </button>
+                        )}
+                        {(member.role === 'manager' && hasPermissionSync('delete_managers')) && (
+                          <button 
+                            className="org-btn org-btn-sm org-btn-danger" 
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleDeleteManager(member)
+                            }}
+                            title="Remove"
+                          >
+                            <i className="fas fa-trash" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+                          </button>
+                        )}
+                        {(member.role === 'agent' && hasPermissionSync('delete_agents')) && (
+                          <button 
+                            className="org-btn org-btn-sm org-btn-danger" 
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleDeleteAgent(member)
+                            }}
+                            title="Remove"
+                          >
+                            <i className="fas fa-trash" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+                          </button>
+                        )}
+                        {(member.role === 'hr' || member.role === 'other') && (
+                          <button 
+                            className="org-btn org-btn-sm org-btn-danger" 
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleDeleteManager(member)
+                            }}
+                            title="Remove"
+                          >
+                            <i className="fas fa-trash" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })
               )}
             </div>
+
+            {activePagination.totalItems > 0 && (
+              <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handlePageChange(1)}
+                      disabled={activePagination.currentPage === 1 || isPaginating}
+                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <i className="fas fa-angle-double-left mr-1" aria-hidden="true"></i>
+                      First
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handlePageChange(Math.max(activePagination.currentPage - 1, 1))}
+                      disabled={activePagination.currentPage === 1 || isPaginating}
+                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <i className="fas fa-angle-left mr-1" aria-hidden="true"></i>
+                      Previous
+                    </button>
+                  </div>
+
+                  <span className="text-sm text-neutral-600 text-center">
+                    Page {activePagination.currentPage} of {activePagination.totalPages}
+                  </span>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handlePageChange(Math.min(activePagination.currentPage + 1, activePagination.totalPages))}
+                      disabled={activePagination.currentPage === activePagination.totalPages || isPaginating}
+                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      Next
+                      <i className="fas fa-angle-right ml-1" aria-hidden="true"></i>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handlePageChange(activePagination.totalPages)}
+                      disabled={activePagination.currentPage === activePagination.totalPages || isPaginating}
+                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      Last
+                      <i className="fas fa-angle-double-right ml-1" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
 
             {/* Right Panel: Selected Member Preview Detail */}
             <div className="org-panel org-side-panel">

@@ -412,7 +412,7 @@ export default function DealClosedWonModal({
               unitNumber: plot.plot_number || 'N/A',
               projectName,
               sectionName,
-              holdBy: typeof plot.hold_by === 'string' ? plot.hold_by : undefined,
+              holdBy: typeof plot.hold_by === 'string' ? plot.hold_by : (plot.hold_by ? JSON.stringify(plot.hold_by) : undefined),
               status: plot.status || 'available'
             })
           }

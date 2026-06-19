@@ -1180,6 +1180,7 @@ export class UserController {
         designationName: designation || null,
         permissions: Array.isArray(permissions) ? permissions : null,
         features: Array.isArray(features) ? features : null,
+        explicitEntitlements: Array.isArray(permissions) && Array.isArray(features),
       });
 
       // Rebuild reporting closure so the new user appears in their supervisor's hierarchy immediately.
@@ -1517,6 +1518,7 @@ export class UserController {
           designationName: resolvedDesignation,
           permissions: resolvedPermissions,
           features: resolvedFeatures,
+          explicitEntitlements: Array.isArray(permissions) && Array.isArray(features),
         });
       }
 

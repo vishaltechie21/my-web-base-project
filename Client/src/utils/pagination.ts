@@ -59,6 +59,7 @@ export const withCallsPerPageInSearchParams = (
 export const TEAM_ITEMS_PER_PAGE_OPTIONS = [2, 5, 10, 20, 50] as const
 export const DEFAULT_TEAM_ITEMS_PER_PAGE = 10
 export const TEAM_ITEMS_PER_PAGE_STORAGE_KEY = 'my-team-items-per-page'
+export const ORG_TEAM_ITEMS_PER_PAGE_STORAGE_KEY = 'org-team-items-per-page'
 
 export const parseTeamItemsPerPageParam = (value: string | null): number => {
   const parsed = Number(value)
@@ -91,6 +92,23 @@ export const resolveTeamItemsPerPage = (searchParams: URLSearchParams): number =
   try {
     if (typeof window !== 'undefined') {
       return parseTeamItemsPerPageParam(localStorage.getItem(TEAM_ITEMS_PER_PAGE_STORAGE_KEY))
+    }
+  } catch {
+    // ignore storage errors
+  }
+
+  return DEFAULT_TEAM_ITEMS_PER_PAGE
+}
+
+export const resolveOrgTeamItemsPerPage = (searchParams: URLSearchParams): number => {
+  const fromUrl = searchParams.get('perPage')
+  if (fromUrl) {
+    return parseTeamItemsPerPageParam(fromUrl)
+  }
+
+  try {
+    if (typeof window !== 'undefined') {
+      return parseTeamItemsPerPageParam(localStorage.getItem(ORG_TEAM_ITEMS_PER_PAGE_STORAGE_KEY))
     }
   } catch {
     // ignore storage errors

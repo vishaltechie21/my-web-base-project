@@ -260,7 +260,7 @@ export default function CreateOnboarding() {
       }
 
       // Validate required fields
-      const isReportingManagerRequired = formData.role !== 'manager' && ['administrator', 'organization'].includes(profile?.role || '')
+      const isReportingManagerRequired = formData.role !== 'manager' && ['administrator', 'organization', 'hr'].includes(profile?.role || '')
       if (!formData.name || !formData.email || !formData.department || !formData.hr_manager_id || !formData.date_of_joining || (isReportingManagerRequired && !formData.reporting_manager_id)) {
         throw new Error('Please fill all required fields')
       }
@@ -701,8 +701,8 @@ export default function CreateOnboarding() {
             <select
               value={formData.reporting_manager_id || ''}
               onChange={(e) => setFormData({ ...formData, reporting_manager_id: e.target.value || undefined })}
-              disabled={formData.role === 'manager' || !['administrator', 'organization'].includes(profile?.role || '')}
-              required={formData.role !== 'manager' && ['administrator', 'organization'].includes(profile?.role || '')}
+              disabled={formData.role === 'manager' || !['administrator', 'organization', 'hr'].includes(profile?.role || '')}
+              required={formData.role !== 'manager' && ['administrator', 'organization', 'hr'].includes(profile?.role || '')}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-neutral-100"
             >
               <option value="">{formData.role === 'manager' ? 'N/A' : 'Select Reporting Manager'}</option>

@@ -36,7 +36,7 @@ const ALL_CRM_FEATURES = [
 const ADMIN_SIDEBAR_FEATURES = [
   { key: 'leads', label: 'Lead Management', description: 'View and manage leads across all organizations' },
   { key: 'deals', label: 'Deals Management', description: 'View and manage deals across all organizations' },
-  { key: 'units', label: 'Units (Inventory)', description: 'View overdue units and inventory' },
+  { key: 'units', label: 'Units (Inventory)', description: 'View due units and inventory' },
   { key: 'organizations_management', label: 'Organizations', description: 'Create and manage organizations' }
 ]
 

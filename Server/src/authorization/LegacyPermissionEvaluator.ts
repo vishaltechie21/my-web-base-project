@@ -11,6 +11,18 @@ function checkFeatureMatching(features: string[], feature: string): boolean {
   if (feature === 'hrms' && (features.includes('hrms') || features.some(f => f.startsWith('hrms_')))) {
     return true;
   }
+  if (features.includes('personal_hrms')) {
+    if (
+      feature === 'hrms' ||
+      feature === 'hrms_employees' ||
+      feature === 'hrms_attendance' ||
+      feature === 'hrms_leaves' ||
+      feature === 'hrms_performance' ||
+      feature === 'hrms_tasks'
+    ) {
+      return true;
+    }
+  }
   return false;
 }
 

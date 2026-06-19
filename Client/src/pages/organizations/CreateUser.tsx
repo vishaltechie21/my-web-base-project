@@ -912,8 +912,12 @@ export default function CreateUser() {
               ? userRole
               : null
 
-          let loadedFeatures = (user.features || []) as CRMFeature[]
-          let loadedPermissions = (user.permissions || []) as OrganizationPermission[]
+          let loadedFeatures = Array.isArray(user.features)
+            ? (user.features as CRMFeature[])
+            : []
+          let loadedPermissions: OrganizationPermission[] | null = Array.isArray(user.permissions)
+            ? (user.permissions as OrganizationPermission[])
+            : null
 
           if (memberRole) {
             const orgId = user.organization_id
@@ -929,7 +933,7 @@ export default function CreateUser() {
             })
             loadedFeatures = resolved.features
             loadedPermissions = resolved.permissions
-          } else if (loadedFeatures.length > 0 && loadedPermissions.length === 0) {
+          } else if (loadedFeatures.length > 0 && (!loadedPermissions || loadedPermissions.length === 0)) {
             loadedPermissions = derivePermissionsForFeatures(
               loadedFeatures,
               userRole === 'hr' ? 'hr' : 'manager'
@@ -937,11 +941,11 @@ export default function CreateUser() {
           }
 
           setSelectedFeatures(loadedFeatures)
-          setSelectedPermissions(loadedPermissions)
+          setSelectedPermissions(loadedPermissions ?? [])
           editEntitlementsLoaded.current = true
 
           setSelectedSupervisorId(user.reporting_manager_id || '')
-          setIsStatusSubOpen(loadedPermissions.includes('edit_lead_status'))
+          setIsStatusSubOpen((loadedPermissions ?? []).includes('edit_lead_status'))
           setSelectedHrManagerId(user.hr_manager_id || '')
           if (user.lead_statuses && user.lead_statuses.length > 0) {
             setUserLeadStatuses(user.lead_statuses.filter(s => OrganizationLeadStatusService.LEGACY_STATUSES.includes(s)))

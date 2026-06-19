@@ -6,10 +6,13 @@ function finalizeMemberEntitlements(
   features: CRMFeature[],
   permissions: OrganizationPermission[]
 ): { features: CRMFeature[]; permissions: OrganizationPermission[] } {
-  return {
-    features,
-    permissions: stripPermissionsForFeatures(permissions, features),
+  let resolved = stripPermissionsForFeatures(permissions, features)
+  if (checkFeatureMatching(features, 'personal_hrms')) {
+    resolved = Array.from(
+      new Set([...resolved, ...PERSONAL_HRMS_SELF_SERVICE_PERMISSIONS])
+    )
   }
+  return { features, permissions: resolved }
 }
 
 export const ROLE_DEFAULT_FEATURES: Record<'hr' | 'manager' | 'agent' | 'other', CRMFeature[]> = {
@@ -82,6 +85,17 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<
   other: [],
 }
 
+/** Self-service HRMS permissions for personal_hrms employees (own profile, attendance, leaves, tasks). */
+export const PERSONAL_HRMS_SELF_SERVICE_PERMISSIONS: OrganizationPermission[] = [
+  'module_access_hrms',
+  'manage_attendance',
+  'view_previous_month_attendance',
+  'receive_leave',
+  'edit_profile',
+  'view_employees',
+  'create_hr_tasks',
+]
+
 const MANAGER_FALLBACK_MODULE_PERMISSIONS: OrganizationPermission[] = [
   'module_access_leads',
   'module_access_deals',
@@ -102,12 +116,11 @@ export function derivePermissionsForFeatures(
   features: CRMFeature[],
   role: 'hr' | 'manager' | 'agent' | 'other'
 ): OrganizationPermission[] {
-  const featureSet = new Set(features)
   const rolePerms = ROLE_DEFAULT_PERMISSIONS[role]
 
   let permissions = rolePerms.filter((permission) => {
     const requiredFeature = PERMISSION_TO_FEATURE_MAP[permission]
-    return !requiredFeature || featureSet.has(requiredFeature)
+    return !requiredFeature || checkFeatureMatching(features, requiredFeature)
   })
 
   if (role === 'manager') {
@@ -115,14 +128,20 @@ export function derivePermissionsForFeatures(
     if (!hasModulePerm) {
       const fallback = MANAGER_FALLBACK_MODULE_PERMISSIONS.filter((permission) => {
         const requiredFeature = PERMISSION_TO_FEATURE_MAP[permission]
-        return !requiredFeature || featureSet.has(requiredFeature)
+        return !requiredFeature || checkFeatureMatching(features, requiredFeature)
       })
       permissions = Array.from(new Set([...permissions, ...fallback]))
     }
   }
 
-  if (featureSet.has('assignment_rules')) {
+  if (checkFeatureMatching(features, 'assignment_rules')) {
     permissions.push('manage_assignment_rules')
+  }
+
+  if (checkFeatureMatching(features, 'personal_hrms')) {
+    permissions = Array.from(
+      new Set([...permissions, ...PERSONAL_HRMS_SELF_SERVICE_PERMISSIONS])
+    )
   }
 
   return Array.from(new Set(permissions))
@@ -157,6 +176,7 @@ export function resolveMemberEntitlements(input: {
   orgFeatures: CRMFeature[]
   userPermissions?: OrganizationPermission[] | null
   userFeatures?: CRMFeature[] | null
+  useExplicitEntitlements?: boolean
 }): { permissions: OrganizationPermission[]; features: CRMFeature[] } {
   const { role, orgFeatures } = input
   const userPermissions = input.userPermissions ?? null
@@ -164,6 +184,23 @@ export function resolveMemberEntitlements(input: {
 
   const hasUserPermissions = userPermissions !== null && userPermissions.length > 0
   const hasUserFeatures = userFeatures !== null && userFeatures.length > 0
+
+  if (
+    input.useExplicitEntitlements &&
+    userPermissions !== null &&
+    userFeatures !== null
+  ) {
+    if (role === 'hr') {
+      const features = capFeaturesByOrg(
+        userFeatures.length > 0 ? userFeatures : ROLE_DEFAULT_FEATURES.hr,
+        orgFeatures
+      )
+      return finalizeMemberEntitlements(features, userPermissions)
+    }
+
+    const features = capFeaturesByOrg(userFeatures, orgFeatures)
+    return finalizeMemberEntitlements(features, userPermissions)
+  }
 
   if (role === 'hr') {
     return {
@@ -187,38 +224,59 @@ export function resolveMemberEntitlements(input: {
     return finalizeMemberEntitlements(features, userPermissions)
   }
 
-  // Create/Edit User sends both arrays — honor explicit permission choices (do not re-merge role defaults).
+  // Create/Edit User sends both arrays — empty permissions derive from enabled features (e.g. personal_hrms).
   const features = capFeaturesByOrg(userFeatures ?? [], orgFeatures)
-  return finalizeMemberEntitlements(features, userPermissions ?? [])
+  const permissions =
+    userPermissions && userPermissions.length > 0
+      ? userPermissions
+      : derivePermissionsForFeatures(features, role)
+  return finalizeMemberEntitlements(features, permissions)
 }
 
 /**
- * Edit form load only — show stored permissions as-is and derive feature checkboxes from them.
- * Avoids cap/strip that would hide legacy rows where permissions[] is populated but features[] is empty/partial.
+ * Edit form load only — stored permissions are authoritative; never re-merge role defaults.
  */
 export function resolveEntitlementsForEditLoad(input: {
   role: 'hr' | 'manager' | 'agent' | 'other'
   orgFeatures: CRMFeature[]
-  userPermissions: OrganizationPermission[]
+  userPermissions: OrganizationPermission[] | null
   userFeatures: CRMFeature[]
 }): { features: CRMFeature[]; permissions: OrganizationPermission[] } {
-  const { role, orgFeatures, userPermissions, userFeatures } = input
-  let features = [...userFeatures]
-  const permissions = [...userPermissions]
+  const { role, orgFeatures, userFeatures } = input
 
-  if (permissions.length > 0) {
-    const derived = deriveFeaturesFromPermissions(permissions, role, orgFeatures)
-    features = Array.from(new Set([...features, ...derived]))
-  } else if (features.length > 0) {
+  if (input.userPermissions !== null && input.userPermissions !== undefined) {
+    const permissions = [...input.userPermissions]
+    let features = capFeaturesByOrg([...userFeatures], orgFeatures)
+
+    if (permissions.length > 0) {
+      const derived = deriveFeaturesFromPermissions(permissions, role, orgFeatures)
+      features = capFeaturesByOrg(
+        Array.from(new Set([...features, ...derived])),
+        orgFeatures
+      )
+    }
+
+    if (role === 'hr') {
+      features = capFeaturesByOrg(
+        Array.from(new Set([...features, 'hrms'])),
+        orgFeatures
+      )
+    }
+
+    return { features, permissions }
+  }
+
+  let features = capFeaturesByOrg([...userFeatures], orgFeatures)
+  if (features.length === 0) {
+    features = capFeaturesByOrg(ROLE_DEFAULT_FEATURES[role], orgFeatures)
     return {
       features,
       permissions: derivePermissionsForFeatures(features, role),
     }
   }
 
-  if (role === 'hr') {
-    features = Array.from(new Set([...features, 'hrms']))
+  return {
+    features,
+    permissions: derivePermissionsForFeatures(features, role),
   }
-
-  return { features, permissions }
 }

@@ -854,7 +854,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   <NavItem
                     to={getRoleBasedRoute('/inventory/overdue-units', profile?.role)}
                     icon={<i className="fas fa-clock text-xs" aria-hidden></i>}
-                    label="View Overdue Units"
+                    label="View due Units"
                     onClick={onNavigate}
                     collapsed={collapsed}
                     iconColorClass="text-neutral-400"
@@ -865,7 +865,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   <NavItem
                     to={getRoleBasedRoute('/inventory/overdue-price-units', profile?.role)}
                     icon={<i className="fas fa-indian-rupee-sign" aria-hidden></i>}
-                    label="View Overdue Price Units"
+                    label="View due Price Units"
                     onClick={onNavigate}
                     collapsed={collapsed}
                     {...guardProps}
@@ -913,7 +913,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   <NavItem
                     to={getRoleBasedRoute('/inventory/overdue-units', profile?.role)}
                     icon={<i className="fas fa-clock text-xs" aria-hidden></i>}
-                    label="View Overdue Units"
+                    label="View due Units"
                     onClick={() => { setInventoryOpen(false); onNavigate?.(); }}
                     collapsed={false}
                     iconColorClass="text-neutral-400"
@@ -924,7 +924,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   <NavItem
                     to={getRoleBasedRoute('/inventory/overdue-price-units', profile?.role)}
                     icon={<i className="fas fa-indian-rupee-sign text-xs" aria-hidden></i>}
-                    label="View Overdue Price Units"
+                    label="View due Price Units"
                     onClick={() => { setInventoryOpen(false); onNavigate?.(); }}
                     collapsed={false}
                     iconColorClass="text-neutral-400"

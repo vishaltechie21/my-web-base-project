@@ -268,22 +268,24 @@ export default function PlotDetailsModal({
       // 2. Add current hold_by and sold_by values from the plot
       if (plot) {
         if (plot.sold_by) {
-          uniqueNames.add(plot.sold_by)
+          uniqueNames.add(plot.sold_by.trim())
         }
         if (plot.hold_by) {
           const currentHoldBy = (() => {
-            if (Array.isArray(plot.hold_by)) return plot.hold_by.join(', ')
+            if (Array.isArray(plot.hold_by)) {
+              return plot.hold_by.map(h => typeof h === 'string' ? h.trim() : ((h as HoldEntry).name || '').trim()).join(', ')
+            }
             if (typeof plot.hold_by === 'string' && plot.hold_by.trim().startsWith('[')) {
               try {
                 const parsed = JSON.parse(plot.hold_by) as Array<string | HoldEntry>
                 if (Array.isArray(parsed)) {
-                  return parsed.map(h => typeof h === 'string' ? h : h.name || '').join(', ')
+                  return parsed.map(h => typeof h === 'string' ? h.trim() : (h.name || '').trim()).join(', ')
                 }
               } catch {
                 // Ignore
               }
             }
-            return String(plot.hold_by)
+            return String(plot.hold_by).trim()
           })()
 
           if (currentHoldBy) {
@@ -399,21 +401,23 @@ export default function PlotDetailsModal({
         plot_number: plot.plot_number || '',
         status: plot.status,
         sold_to: plot.sold_to || '',
-        sold_by: plot.sold_by || defaultUserName,
+        sold_by: plot.sold_by ? plot.sold_by.trim() : defaultUserName,
         hold_by: (() => {
           if (!plot.hold_by) return defaultUserName
-          if (Array.isArray(plot.hold_by)) return plot.hold_by.join(', ')
+          if (Array.isArray(plot.hold_by)) {
+            return plot.hold_by.map(h => typeof h === 'string' ? h.trim() : ((h as HoldEntry).name || '').trim()).join(', ')
+          }
           if (typeof plot.hold_by === 'string' && plot.hold_by.trim().startsWith('[')) {
             try {
               const parsed = JSON.parse(plot.hold_by) as Array<string | HoldEntry>
               if (Array.isArray(parsed)) {
-                return parsed.map(h => typeof h === 'string' ? h : h.name || '').join(', ')
+                return parsed.map(h => typeof h === 'string' ? h.trim() : (h.name || '').trim()).join(', ')
               }
             } catch {
               // Ignore parsing errors, fall back to string representation
             }
           }
-          return String(plot.hold_by)
+          return String(plot.hold_by).trim()
         })(),
         hold_valid_till: plot.hold_valid_till
           ? new Date(plot.hold_valid_till).toISOString().slice(0, 10)
