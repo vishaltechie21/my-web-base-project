@@ -202,6 +202,7 @@ export const authz = {
   notices: {
     view: authorizeAny([
       { module: 'hrms', action: 'employees.view' },
+      { module: 'hrms', action: 'attendance.manage' },
       { module: 'hrms', action: 'module' },
     ]),
     manage: authorize('hrms', 'performance.manage'),
