@@ -231,11 +231,8 @@ export default function Dashboard() {
   const [, setNonContactedLeadsCount] = useState<number>(0)
   // State for contacted leads count
   const [contactedLeadsCount, setContactedLeadsCount] = useState<number>(0)
-  // State for inventory data
-  const [inventoryData, setInventoryData] = useState<InventoryDashboardData | null>(null)
-  const [inventoryLoading, setInventoryLoading] = useState(false)
-  const [projects, setProjects] = useState<{ id: string, name: string }[]>([])
-  const [selectedProjectId, setSelectedProjectId] = useState<string>('')
+  // State for projects list
+  const [projects, setProjects] = useState<{ id: string, name: string, number_of_plots?: number }[]>([])
 
 
   // Load manager-specific data
@@ -381,24 +378,6 @@ export default function Dashboard() {
     fetchProjects()
   }, [user])
 
-  // Fetch inventory data
-  useEffect(() => {
-    const fetchInventoryData = async () => {
-      if (!user) return
-      setInventoryLoading(true)
-      try {
-        const service = inventoryDashboardService(user)
-        const data = await service.getInventoryDashboardData(30, selectedProjectId || undefined)
-        setInventoryData(data)
-      } catch (error) {
-        console.error('Failed to load inventory data:', error)
-      } finally {
-        setInventoryLoading(false)
-      }
-    }
-
-    fetchInventoryData()
-  }, [user, selectedProjectId])
 
   // Update analytics data when date range changes
   useEffect(() => {
@@ -739,7 +718,7 @@ export default function Dashboard() {
 
       {/* Dynamic Leads and Inventory grid */}
       {(showLeadsList || showInventoryDistribution) && (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-8">
+        <div className={`grid grid-cols-1 ${(showLeadsList && recentLeads && recentLeads.filter(l => l.status !== 'Qualified').length > 0) && showInventoryDistribution ? 'xl:grid-cols-2' : 'xl:grid-cols-1'} gap-6 mb-8`}>
           {showLeadsList && recentLeads && recentLeads.filter(l => l.status !== 'Qualified').length > 0 && (
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full">
               <div className="mb-6">
@@ -786,143 +765,59 @@ export default function Dashboard() {
             </div>
           )}
 
-          {showInventoryDistribution && (
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col items-center min-w-0">
-              <div className="w-full mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <h2 className="text-xl font-bold text-neutral-900 flex items-center">
-                  <i className="fas fa-boxes w-6 h-6 mr-2 text-neutral-600"></i>
-                  Inventory Distribution
-                </h2>
-
-                {/* Project Selector Dropdown */}
-                <div className="relative min-w-[200px]">
-                  <select
-                    value={selectedProjectId}
-                    onChange={(e) => setSelectedProjectId?.(e.target.value)}
-                    className="w-full bg-white border border-neutral-200 text-neutral-700 py-2 px-4 pr-8 rounded-xl appearance-none focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer text-sm font-medium"
-                  >
-                    <option value="">All Projects</option>
-                    {projects?.map(project => (
-                      <option key={project.id} value={project.id}>
-                        {project.name}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-neutral-500">
-                    <i className="fas fa-chevron-down text-xs"></i>
+          {showInventoryDistribution && (() => {
+            const totalAllProjectsPlots = (projects || []).reduce((sum, p) => sum + (p.number_of_plots || 0), 0);
+            return (
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col items-center min-w-0">
+                <div className="w-full mb-6 flex items-center justify-between gap-4">
+                  <h2 className="text-xl font-bold text-neutral-900 flex items-center">
+                    <i className="fas fa-boxes w-6 h-6 mr-2 text-neutral-600"></i>
+                    Inventory Distribution
+                  </h2>
+                </div>
+                <div className="flex-1 flex flex-col lg:flex-row items-center justify-center gap-8 lg:gap-16 w-full pb-6 px-4 min-w-0">
+                  {/* Left: Total Units Circle */}
+                  <div className="flex flex-col items-center justify-center shrink-0">
+                    <div className="relative w-56 h-56 flex flex-col items-center justify-center bg-white rounded-full shadow-lg border border-neutral-100 hover:shadow-xl transition-all duration-300">
+                      <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mb-3">
+                        <i className="fas fa-boxes text-primary text-xl"></i>
+                      </div>
+                      <span className="text-xs text-neutral-500 font-bold uppercase tracking-wider">Total Units</span>
+                      <span className="text-4xl font-extrabold text-neutral-800 mt-1">
+                        {totalAllProjectsPlots.toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
+                  
+                  {/* Right: Project List with Counts */}
+                  <div className="flex-1 w-full max-h-[320px] overflow-y-auto pr-2 custom-scrollbar">
+                    <h3 className="text-xs font-bold text-neutral-500 uppercase tracking-wider mb-4 text-left">Project Breakdown</h3>
+                    <div className="space-y-3">
+                      {projects.map((project) => (
+                        <div 
+                          key={project.id} 
+                          className="flex items-center justify-between p-3.5 bg-neutral-50 border border-neutral-100 hover:border-neutral-200 rounded-2xl transition-all"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-8 h-8 rounded-lg bg-neutral-200/50 flex items-center justify-center text-neutral-600 shrink-0">
+                              <i className="fas fa-warehouse text-sm"></i>
+                            </div>
+                            <span className="text-sm font-semibold text-neutral-800 truncate">{project.name}</span>
+                          </div>
+                          <span className="text-xs font-bold text-primary bg-primary/5 px-2.5 py-1 rounded-full border border-primary/10 shrink-0">
+                            {(project.number_of_plots || 0).toLocaleString()} Units
+                          </span>
+                        </div>
+                      ))}
+                      {projects.length === 0 && (
+                        <div className="text-center text-sm text-neutral-500 py-8 italic">No projects assigned</div>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
-              <div className="flex-1 flex flex-col items-center justify-center gap-10 w-full pb-6 min-w-0">
-                {inventoryLoading ? (
-                  <div className="w-full flex items-center justify-center h-64">
-                    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary"></div>
-                  </div>
-                ) : inventoryData ? (() => {
-                  const allowedPieData = [
-                    { name: 'Available', value: inventoryData.metrics.availableUnits.value, color: '#fbbf24', permKey: 'available' },
-                    { name: 'Booked', value: inventoryData.metrics.bookedUnits.value, color: '#f97316', permKey: 'sold' },
-                    { name: 'Hold', value: inventoryData.metrics.holdUnits.value, color: '#ec4899', permKey: 'hold' },
-                    { name: 'Strong Hold', value: inventoryData.metrics.strongHoldUnits.value, color: '#ef4444', permKey: 'strong_hold' },
-                    { name: 'Registered', value: inventoryData.metrics.soldUnits.value, color: '#06b6d4', permKey: 'registry' }
-                  ].filter(item => {
-                    const viewPerm = `view_tooltip_${item.permKey}` as OrganizationPermission;
-                    const editUnitPerm = `edit_unit_${item.permKey}` as OrganizationPermission;
-                    const editTimelinePerm = `edit_timeline_${item.permKey}` as OrganizationPermission;
-                    return hasPermission(viewPerm) || hasPermission(editUnitPerm) || hasPermission(editTimelinePerm);
-                  });
-
-                  const totalVisibleUnits = allowedPieData.reduce((sum, item) => sum + item.value, 0);
-
-                  const visibleCardsCount = [
-                    hasPermission('view_tooltip_available') || hasPermission('edit_unit_available') || hasPermission('edit_timeline_available'),
-                    hasPermission('view_tooltip_sold') || hasPermission('edit_unit_sold') || hasPermission('edit_timeline_sold'),
-                    hasPermission('view_tooltip_hold') || hasPermission('edit_unit_hold') || hasPermission('edit_timeline_hold'),
-                    hasPermission('view_tooltip_strong_hold') || hasPermission('edit_unit_strong_hold') || hasPermission('edit_timeline_strong_hold'),
-                    hasPermission('view_tooltip_registry') || hasPermission('edit_unit_registry') || hasPermission('edit_timeline_registry')
-                  ].filter(Boolean).length;
-
-                  const gridColsClass = 
-                    visibleCardsCount === 1 ? 'grid-cols-1 max-w-sm mx-auto' :
-                    visibleCardsCount === 2 ? 'grid-cols-2 max-w-xl mx-auto' :
-                    visibleCardsCount === 3 ? 'grid-cols-3' :
-                    visibleCardsCount === 4 ? 'grid-cols-4' :
-                    'grid-cols-5';
-
-                  return (
-                    <>
-                      <div className="w-full max-w-[700px] h-[450px] relative min-w-0">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <PieChart>
-                            <Pie
-                              data={allowedPieData}
-                              cx="50%"
-                              cy="50%"
-                              innerRadius="55%"
-                              outerRadius="80%"
-                              paddingAngle={5}
-                              dataKey="value"
-                              animationBegin={0}
-                              animationDuration={1500}
-                              animationEasing="ease-out"
-                            >
-                              {allowedPieData.map((entry, index) => (
-                                <Cell key={`cell-${index}`} fill={entry.color} />
-                              ))}
-                            </Pie>
-                            <Tooltip
-                              contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                            />
-                          </PieChart>
-                        </ResponsiveContainer>
-                        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                          <span className="text-base text-neutral-500 font-bold uppercase tracking-wider">Total Units</span>
-                          <span className="text-5xl font-black text-neutral-900">
-                            {totalVisibleUnits.toLocaleString()}
-                          </span>
-                        </div>
-                      </div>
-                      <div className={`w-full grid ${gridColsClass} gap-4 px-6`}>
-                        {(hasPermission('view_tooltip_available') || hasPermission('edit_unit_available') || hasPermission('edit_timeline_available')) && (
-                          <div className="p-4 bg-amber-50 rounded-2xl border border-amber-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                            <p className="text-[10px] text-amber-600 font-bold uppercase mb-2">Total Available</p>
-                            <p className="text-2xl font-black text-amber-700">{inventoryData.metrics.availableUnits.value.toLocaleString()}</p>
-                          </div>
-                        )}
-                        {(hasPermission('view_tooltip_sold') || hasPermission('edit_unit_sold') || hasPermission('edit_timeline_sold')) && (
-                          <div className="p-4 bg-orange-50 rounded-2xl border border-orange-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                            <p className="text-[10px] text-orange-600 font-bold uppercase mb-2">Total Booked</p>
-                            <p className="text-2xl font-black text-orange-700">{inventoryData.metrics.bookedUnits.value.toLocaleString()}</p>
-                          </div>
-                        )}
-                        {(hasPermission('view_tooltip_hold') || hasPermission('edit_unit_hold') || hasPermission('edit_timeline_hold')) && (
-                          <div className="p-4 bg-pink-50 rounded-2xl border border-pink-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                            <p className="text-[10px] text-pink-600 font-bold uppercase mb-2">Total Hold</p>
-                            <p className="text-2xl font-black text-pink-700">{inventoryData.metrics.holdUnits.value.toLocaleString()}</p>
-                          </div>
-                        )}
-                        {(hasPermission('view_tooltip_strong_hold') || hasPermission('edit_unit_strong_hold') || hasPermission('edit_timeline_strong_hold')) && (
-                          <div className="p-4 bg-red-50 rounded-2xl border border-red-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                            <p className="text-[10px] text-red-600 font-bold uppercase mb-2">Total Strong Hold</p>
-                            <p className="text-2xl font-black text-red-700">{inventoryData.metrics.strongHoldUnits.value.toLocaleString()}</p>
-                          </div>
-                        )}
-                        {(hasPermission('view_tooltip_registry') || hasPermission('edit_unit_registry') || hasPermission('edit_timeline_registry')) && (
-                          <div className="p-4 bg-cyan-50 rounded-2xl border border-cyan-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all col-span-2 sm:col-span-1 lg:col-span-1">
-                            <p className="text-[10px] text-cyan-600 font-bold uppercase mb-2">Registered Unit</p>
-                            <p className="text-2xl font-black text-cyan-700">{inventoryData.metrics.soldUnits.value.toLocaleString()}</p>
-                          </div>
-                        )}
-                      </div>
-                    </>
-                  );
-                })()
-                : (
-                  <div className="w-full text-center text-neutral-500 py-12">No inventory data available</div>
-                )}
-              </div>
-            </div>
-          )}
+            );
+          })()}
         </div>
       )}
 
