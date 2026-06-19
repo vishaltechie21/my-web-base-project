@@ -1058,7 +1058,7 @@ export default function CreateUser() {
         return !feat || !crmFeatures.includes(feat)
       }), ...crmPermissions])))
     } else {
-      const hrmsFeatures = HRMS_FEATURES
+      const hrmsFeatures = HRMS_FEATURES.filter(f => f !== 'hrms') as CRMFeature[]
       const hrmsPermissions = getAvailablePermissions().filter(p => {
         const feat = getRequiredFeatureForPermission(p)
         return feat && hrmsFeatures.includes(feat)
@@ -1080,7 +1080,7 @@ export default function CreateUser() {
         return !feat || !crmFeatures.includes(feat)
       }))
     } else {
-      const hrmsFeatures = HRMS_FEATURES
+      const hrmsFeatures = HRMS_FEATURES.filter(f => f !== 'hrms') as CRMFeature[]
       setSelectedFeatures(prev => prev.filter(f => !hrmsFeatures.includes(f)))
       setSelectedPermissions(prev => prev.filter(p => {
         const feat = getRequiredFeatureForPermission(p)
@@ -1618,7 +1618,7 @@ export default function CreateUser() {
             </div>
 
             <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2">
-              {(activeFeatureTab === 'crm' ? CRM_FEATURES : HRMS_FEATURES).map((feature) => {
+              {(activeFeatureTab === 'crm' ? CRM_FEATURES : HRMS_FEATURES.filter(f => f !== 'hrms')).map((feature) => {
                 const isChecked = selectedFeatures.includes(feature)
                 const isExpanded = expandedFeatures.includes(feature)
                 const iconClass = FEATURE_ICONS[feature] || 'fas fa-cog'
@@ -2377,14 +2377,6 @@ export default function CreateUser() {
                         perms: [
                           'configure_biometric',
                           'view_previous_month_attendance'
-                        ]
-                      },
-                      {
-                        key: 'hrms_leaves',
-                        label: 'Leaves Management',
-                        icon: 'fas fa-calendar-times',
-                        perms: [
-                          'receive_leave'
                         ]
                       },
                       {
