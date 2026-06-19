@@ -103,6 +103,7 @@ import managerRoutes from './src/routes/manager.js';
 import jobApplicationRoutes from './src/routes/jobApplication.js';
 import recruitmentRoutes from './src/routes/recruitment.js';
 import sessionManagementRoutes from './src/routes/sessionManagement.js';
+import supportTicketRoutes from './src/routes/supportTicket.js';
 
 
 
@@ -144,6 +145,23 @@ io.on('connection', (socket: Socket) => {
     socket.join(`user:${userId}`);
     console.log(`🔌 [Socket] User ${userId} joined room user:${userId}`);
   }
+
+  // ✅ OPTIMIZED: Support Ticket Real-time Handlers
+  socket.on('support-ticket:join', (ticketId: string) => {
+    socket.join(`ticket:${ticketId}`);
+    console.log(`🎫 [Socket] User ${userId} joined ticket room: ${ticketId}`);
+  });
+
+  socket.on('support-ticket:leave', (ticketId: string) => {
+    socket.leave(`ticket:${ticketId}`);
+    console.log(`🎫 [Socket] User ${userId} left ticket room: ${ticketId}`);
+  });
+
+  socket.on('support-ticket:message-sent', (data: { ticketId: string; message: any }) => {
+    console.log(`📨 [Socket] Broadcasting new message to ticket:${data.ticketId}`);
+    // Broadcast to all users in the ticket room EXCEPT the sender
+    socket.to(`ticket:${data.ticketId}`).emit('support-ticket:new-message', data.message);
+  });
 
   socket.on('disconnect', () => {
     if (userId) {
@@ -474,6 +492,7 @@ app.use('/api/notifications', userNotificationRoutes);
 app.use('/api/project-agents', projectAgentRoutes);
 app.use('/api/manager', managerRoutes);
 app.use('/api/call-logs', callLogRoutes);
+app.use('/api/support-tickets', supportTicketRoutes);
 
 // WhatsApp Integration Webhook (Tokenized)
 // This matches the format: /api/integrations/whatsapp/webhook/:token
