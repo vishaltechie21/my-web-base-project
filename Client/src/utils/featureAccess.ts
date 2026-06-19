@@ -5,6 +5,20 @@ import { stripPermissionsForFeatures } from './permissions';
 type PermissionCheck = (permission: OrganizationPermission) => boolean;
 type FeatureCheck = (feature: CRMFeature) => boolean;
 
+/** HRMS features reachable by personal_hrms self-service users. */
+export const PERSONAL_HRMS_SELF_SERVICE_FEATURES: CRMFeature[] = [
+  'hrms',
+  'hrms_employees',
+  'hrms_attendance',
+  'hrms_leaves',
+  'hrms_performance',
+  'hrms_tasks',
+];
+
+export function isPersonalHrmsSelfServiceFeature(feature: CRMFeature): boolean {
+  return PERSONAL_HRMS_SELF_SERVICE_FEATURES.includes(feature);
+}
+
 /** CRM features that map to module.action permission gates */
 const FEATURE_MODULE_MAP: Partial<Record<CRMFeature, string>> = {
   leads: 'leads',

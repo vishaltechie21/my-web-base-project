@@ -211,6 +211,7 @@ export const authz = {
     access: authorizeAny([
       { module: 'users', action: 'view' },
       { module: 'hrms', action: 'employees.view' },
+      { module: 'hrms', action: 'module' },
     ]),
   },
   notifications: {

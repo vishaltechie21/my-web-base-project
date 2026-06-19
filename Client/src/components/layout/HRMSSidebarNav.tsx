@@ -361,7 +361,7 @@ export default function HRMSSidebarNav({
           />
           {profile?.id && (
             <NavItem
-              to={`/hrms/employees/${profile.id}`}
+              to={hasPersonalHrms ? "/hrms/profile" : `/hrms/employees/${profile.id}`}
               icon={<i className="fas fa-user-circle" aria-hidden></i>}
               label="My Profile"
               onClick={onNavigate}
