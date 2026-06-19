@@ -4,7 +4,6 @@ import { useProfile } from '../../../hooks/useProfile'
 import { OnboardingManagementService } from '../../../services/onboardingManagementService'
 import { HrManagementService } from '../../../services/hrManagementService'
 import { DepartmentService } from '../../../services/departmentService'
-import { UserService } from '../../../services/userService'
 import { supabase } from '../../../lib/supabase'
 import type { HrUser } from '../../../services/hrManagementService'
 import type { CreateOnboardingData, EmploymentType, OnboardingSource } from '../../../types/hrms'
@@ -122,8 +121,8 @@ export default function CreateOnboarding() {
         setHrManagers(hrList)
 
         // Process managers
-        if (Array.isArray(managersRes)) {
-          const managerOptions: ManagerOption[] = managersRes.map((manager) => ({
+        if (managersRes.data) {
+          const managerOptions: ManagerOption[] = managersRes.data.map((manager) => ({
             id: String(manager.id),
             name: String(manager.name ?? ''),
             email: String(manager.email ?? '')
