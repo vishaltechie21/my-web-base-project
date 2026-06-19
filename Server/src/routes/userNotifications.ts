@@ -1,11 +1,12 @@
 import { Router, Response } from 'express';
 import { supabase } from '../config/database.js';
 import { CustomRequest, extractUserFromHeaders } from '../middleware/auth.js';
+import { authz } from '../authorization/routeAuthorizers.js';
 
 const router = Router();
 router.use(extractUserFromHeaders);
 
-router.get('/', async (req: CustomRequest, res: Response) => {
+router.get('/', authz.notifications.self, async (req: CustomRequest, res: Response) => {
   try {
     const { userId } = req;
     const limit = parseInt(req.query.limit as string) || 50;
@@ -30,7 +31,7 @@ router.get('/', async (req: CustomRequest, res: Response) => {
   }
 });
 
-router.patch('/:id/read', async (req: CustomRequest, res: Response) => {
+router.patch('/:id/read', authz.notifications.self, async (req: CustomRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { userId } = req;
@@ -50,7 +51,7 @@ router.patch('/:id/read', async (req: CustomRequest, res: Response) => {
   }
 });
 
-router.patch('/read-all', async (req: CustomRequest, res: Response) => {
+router.patch('/read-all', authz.notifications.self, async (req: CustomRequest, res: Response) => {
   try {
     const { userId } = req;
 
@@ -69,7 +70,7 @@ router.patch('/read-all', async (req: CustomRequest, res: Response) => {
   }
 });
 
-router.post('/', async (req: CustomRequest, res: Response) => {
+router.post('/', authz.notifications.send, async (req: CustomRequest, res: Response) => {
   try {
     const { userId: callerId, organizationId: callerOrgId, userRole: callerRole } = req;
     const request = req.body;
