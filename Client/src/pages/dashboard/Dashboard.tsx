@@ -796,15 +796,24 @@ export default function Dashboard() {
                       {projects.map((project) => (
                         <div 
                           key={project.id} 
-                          className="flex items-center justify-between p-3.5 bg-neutral-50 border border-neutral-100 hover:border-neutral-200 rounded-2xl transition-all"
+                          onClick={() => {
+                            const params = new URLSearchParams(window.location.search);
+                            const orgId = params.get('organization');
+                            if (profile?.role === 'administrator' && orgId) {
+                              navigate(`/projects/${project.id}?organization=${orgId}`);
+                            } else {
+                              navigate(`/projects/${project.id}`);
+                            }
+                          }}
+                          className="flex items-center justify-between p-3.5 bg-neutral-50 border border-neutral-100 hover:border-primary/30 hover:bg-primary-50/40 rounded-2xl transition-all duration-200 cursor-pointer shadow-sm hover:shadow-md group/item"
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-8 h-8 rounded-lg bg-neutral-200/50 flex items-center justify-center text-neutral-600 shrink-0">
+                            <div className="w-8 h-8 rounded-lg bg-neutral-200/50 flex items-center justify-center text-neutral-600 shrink-0 group-hover/item:bg-primary/10 group-hover/item:text-primary transition-colors">
                               <i className="fas fa-warehouse text-sm"></i>
                             </div>
-                            <span className="text-sm font-semibold text-neutral-800 truncate">{project.name}</span>
+                            <span className="text-sm font-semibold text-neutral-800 truncate group-hover/item:text-primary transition-colors">{project.name}</span>
                           </div>
-                          <span className="text-xs font-bold text-primary bg-primary/5 px-2.5 py-1 rounded-full border border-primary/10 shrink-0">
+                          <span className="text-xs font-bold text-primary bg-primary/5 px-2.5 py-1 rounded-full border border-primary/10 shrink-0 group-hover/item:scale-105 transition-transform">
                             {(project.number_of_plots || 0).toLocaleString()} Units
                           </span>
                         </div>
