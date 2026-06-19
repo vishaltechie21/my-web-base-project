@@ -53,8 +53,8 @@ export default function AppLayout() {
 
   const pageHint = useMemo(() => {
     const path = location.pathname
-    if (path === '/dashboard') return 'Overview'
-    if (path === '/hrms' || path === '/hrms/') return 'HRMS overview'
+    if (path === '/dashboard') return 'Dashboard'
+    if (path === '/hrms' || path === '/hrms/') return 'HRMS Dashboard'
     if (path.startsWith('/leads/profile/')) return 'Lead profile'
     if (path.startsWith('/hrms/')) {
       const seg = path.replace(/\/hrms\/?/, '').split('/').filter(Boolean)[0]
