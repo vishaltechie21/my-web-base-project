@@ -137,6 +137,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(intervalId)
   }, [session?.token])
 
+  // Track user activity and update last_activity_at
+  useEffect(() => {
+    if (!session?.token) return
+
+    let activityTimer: NodeJS.Timeout
+    const ACTIVITY_DEBOUNCE = 60000 // Update backend every 1 minute max
+
+    const updateActivity = async () => {
+      try {
+        await fetch(`${API_BASE_URL}/api/auth/activity`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${session.token}`,
+            'Content-Type': 'application/json'
+          }
+        })
+      } catch (_e) {
+        // Silent fail - activity update is non-critical
+      }
+    }
+
+    const handleActivity = () => {
+      clearTimeout(activityTimer)
+      activityTimer = setTimeout(updateActivity, ACTIVITY_DEBOUNCE)
+    }
+
+    // Listen to user activity events
+    const events = ['mousedown', 'keydown', 'scroll', 'touchstart']
+    events.forEach(event => {
+      window.addEventListener(event, handleActivity, { passive: true })
+    })
+
+    return () => {
+      clearTimeout(activityTimer)
+      events.forEach(event => {
+        window.removeEventListener(event, handleActivity)
+      })
+    }
+  }, [session?.token])
+
   // Listen for session revocation events from the backend
   useEffect(() => {
     const handleAuthError = (event: Event) => {

@@ -74,20 +74,20 @@ export class AuthController {
       // 6. Create user session record with the JWT token (optional - only if table exists)
       const userAgent = req.headers['user-agent'] || ''
       const { browser, device, os } = getDeviceInfo(userAgent)
-      
+
       // Robust IP detection using sessionUtils
       // Prioritize client-provided IP if server-detected IP is private (local testing)
       let ipAddress = getClientIp(req)
       const providedIp = req.body.clientIp ? cleanIpPrefix(req.body.clientIp) : null;
-      
+
       if (providedIp && isPrivateIp(ipAddress)) {
         ipAddress = providedIp;
       }
-      
+
       // Get location details, prioritizing client-provided city and country
       const geoLoc = getLocationFromIp(ipAddress)
       const city = req.body.clientCity || geoLoc.city
-      const country = req.body.clientCountry 
+      const country = req.body.clientCountry
         ? (req.body.clientCountry.length === 2 ? getCountryName(req.body.clientCountry) : req.body.clientCountry)
         : geoLoc.country
 
@@ -106,11 +106,12 @@ export class AuthController {
             location_country: country,
             user_agent: userAgent,
             is_active: true,
-            login_at: new Date().toISOString()
+            login_at: new Date().toISOString(),
+            last_activity_at: new Date().toISOString()
           })
           .select('id')
           .single()
-        
+
         if (sessionData) {
           sessionId = sessionData.id;
         }
@@ -228,6 +229,39 @@ export class AuthController {
     } catch (error) {
       console.error('Logout error:', error)
       res.status(500).json({ success: false, error: 'Internal server error' })
+    }
+  }
+
+  /**
+   * Update last activity timestamp for current session
+   */
+  static async updateActivity(req: Request & { userId?: string; user?: { sessionId?: string } }, res: Response): Promise<void> {
+    try {
+      const userId = req.userId
+      if (!userId) {
+        res.status(401).json({ success: false })
+        return
+      }
+
+      const authHeader = req.headers.authorization
+      const token = authHeader?.replace('Bearer ', '').trim()
+
+      if (!token) {
+        res.status(401).json({ success: false })
+        return
+      }
+
+      // Update last_activity_at for active session
+      await supabase
+        .from('user_sessions')
+        .update({ last_activity_at: new Date().toISOString() })
+        .eq('session_token', token)
+        .eq('is_active', true)
+
+      res.json({ success: true })
+    } catch (error) {
+      console.error('Error updating activity:', error)
+      res.status(500).json({ success: false })
     }
   }
 }

@@ -83,6 +83,14 @@ export async function authenticateJWT(req: CustomRequest, res: Response, next: N
           res.status(403).json({ success: false, error: 'Session has been revoked. Please log in again.' })
           return
         }
+
+        // Update last_activity_at for active session (non-blocking)
+        supabase
+          .from('user_sessions')
+          .update({ last_activity_at: new Date().toISOString() })
+          .eq('id', currentSessionId)
+          .then(() => { })
+          .catch(() => { }); // Silent fail - don't break the request
       }
     } catch (dbError) {
       // Session tracking is optional - if database query fails, allow the request
