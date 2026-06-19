@@ -1,6 +1,9 @@
 import { Request, Response, NextFunction } from 'express'
 import jwt from 'jsonwebtoken'
 import { supabase } from '../config/database.js'
+import type { AuthContext } from '../authorization/types.js'
+import { getOrganizationAuthMode } from '../authorization/authContextLoader.js'
+import { shouldEnforceNewAuthorization } from '../authorization/authMode.js'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-default-secret-change-me-in-production'
 
@@ -9,6 +12,7 @@ export interface CustomRequest extends Request {
   userRole?: string | undefined;
   organizationId?: string | undefined;
   sessionId?: string | undefined;
+  authContext?: AuthContext | undefined;
   user?: {
     id: string;
     role: string;
@@ -111,17 +115,32 @@ export async function authenticateJWT(req: CustomRequest, res: Response, next: N
   }
 }
 
+export interface AuthorizeRoleOptions {
+  /** When true, role check always applies (e.g. administrator-only system routes). */
+  alwaysEnforce?: boolean;
+}
+
 /**
- * Checks if the user has the required roles
+ * Legacy role gate. On dual/new_only orgs, defers to authz middleware unless alwaysEnforce is set.
  */
-export function authorizeRole(roles: string[]) {
-  return (req: CustomRequest, res: Response, next: NextFunction) => {
-    if (!req.userRole || !roles.includes(req.userRole)) {
-      res.status(403).json({ success: false, error: 'Forbidden: Insufficient permissions' })
-      return
+export function authorizeRole(roles: string[], options?: AuthorizeRoleOptions) {
+  return async (req: CustomRequest, res: Response, next: NextFunction): Promise<void> => {
+    if (!options?.alwaysEnforce && req.userId && req.userRole) {
+      const orgId =
+        req.organizationId ?? (req.userRole === 'organization' ? req.userId : null);
+      const mode = await getOrganizationAuthMode(orgId ?? null);
+      if (shouldEnforceNewAuthorization(mode)) {
+        next();
+        return;
+      }
     }
-    next()
-  }
+
+    if (!req.userRole || !roles.includes(req.userRole)) {
+      res.status(403).json({ success: false, error: 'Forbidden: Insufficient permissions' });
+      return;
+    }
+    next();
+  };
 }
 
 /** Alias used by API routes; same behavior as JWT/header auth extraction. */

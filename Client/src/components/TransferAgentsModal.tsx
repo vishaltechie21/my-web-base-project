@@ -9,6 +9,9 @@ interface TransferAgentsModalProps {
   agents: CrmUserProfile[];
   allManagers: CrmUserProfile[];
   onTransferAgents: (selectedAgentIds: string[], newManagerId: string) => void;
+  title?: string;
+  description?: string;
+  targetSelectLabel?: string;
 }
 
 const TransferAgentsModal: React.FC<TransferAgentsModalProps> = ({
@@ -18,6 +21,9 @@ const TransferAgentsModal: React.FC<TransferAgentsModalProps> = ({
   agents,
   allManagers,
   onTransferAgents,
+  title,
+  description,
+  targetSelectLabel,
 }) => {
   const [selectedAgentIds, setSelectedAgentIds] = useState<string[]>([]);
   const [newManagerId, setNewManagerId] = useState<string>('');
@@ -32,8 +38,7 @@ const TransferAgentsModal: React.FC<TransferAgentsModalProps> = ({
         const { data, error } = await supabase
           .from('users')
           .select('parent_id')
-          .in('parent_id', managerIds)
-          .eq('role', 'agent');
+          .in('parent_id', managerIds);
           
         if (error) throw error;
         
@@ -96,10 +101,31 @@ const TransferAgentsModal: React.FC<TransferAgentsModalProps> = ({
     onTransferAgents(selectedAgentIds, newManagerId);
   };
 
-  const availableManagers = allManagers.filter((m) => m.id !== manager?.id);
+  const availableManagers = allManagers.filter((m) => {
+    // Cannot report to self/manager of the transferred user(s)
+    if (m.id === manager?.id) return false;
+    
+    // Cannot report to any of the users being transferred
+    if (agents.some(agent => agent.id === m.id)) return false;
+    
+    // Cannot report to any descendant of the users being transferred (to prevent cycles)
+    const isDescendant = agents.some(agent => {
+      const descendants = agent.descendant_ids || [];
+      return descendants.includes(m.id);
+    });
+    if (isDescendant) return false;
+    
+    return true;
+  });
 
   if (!show) return null;
   const isSingleAgent = agents.length === 1;
+
+  const modalTitle = title || (agents.length === 1 && agents[0].role === 'manager' ? 'Transfer Manager' : 'Transfer Agents');
+  const modalDesc = description || (agents.length === 1 && agents[0].role === 'manager'
+    ? `Transfer manager ${agents[0].name} to report to another user`
+    : `Transfer agents from ${manager?.name || ''} to another manager`);
+  const selectLabel = targetSelectLabel || 'Transfer to Manager/User';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -122,8 +148,8 @@ const TransferAgentsModal: React.FC<TransferAgentsModalProps> = ({
         <div className="bg-gradient-info px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-xl font-bold">Transfer Agents</h2>
-              <p className="text-info-light">Transfer agents from {manager?.name || ''} to another manager</p>
+              <h2 className="text-xl font-bold">{modalTitle}</h2>
+              <p className="text-info-light">{modalDesc}</p>
             </div>
             <button
               onClick={onClose}
@@ -142,7 +168,7 @@ const TransferAgentsModal: React.FC<TransferAgentsModalProps> = ({
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-sm font-semibold text-neutral-700">
                   <i className="fas fa-users mr-2 text-primary"></i>
-                  Select Agents to Transfer ({selectedAgentIds.length} selected)
+                  Select {agents[0]?.role === 'agent' ? 'Agents' : agents[0]?.role === 'manager' ? 'Managers' : 'Members'} to Transfer ({selectedAgentIds.length} selected)
                 </h3>
                 {agents.length > 1 && (
                   <button
@@ -155,7 +181,7 @@ const TransferAgentsModal: React.FC<TransferAgentsModalProps> = ({
               </div>
               {agents.length === 0 ? (
                 <div className="bg-neutral-50 rounded-lg border border-neutral-200 p-4 text-center">
-                  <p className="text-neutral-500">No agents assigned to this manager.</p>
+                  <p className="text-neutral-500">No members assigned.</p>
                 </div>
               ) : (
                 <div className="bg-neutral-50 rounded-lg border border-neutral-200 p-4 max-h-64 overflow-y-auto">
@@ -181,7 +207,7 @@ const TransferAgentsModal: React.FC<TransferAgentsModalProps> = ({
 
                         <div className="flex items-center flex-1 min-w-0">
                           <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center mr-3 flex-shrink-0">
-                            <i className="fas fa-user text-primary text-sm"></i>
+                            <i className={`fas ${agent.role === 'manager' ? 'fa-user-tie' : 'fa-user'} text-primary text-sm`}></i>
                           </div>
                           <div className="min-w-0">
                             <p className="text-sm font-medium text-neutral-900 truncate">{agent.name}</p>
@@ -199,14 +225,14 @@ const TransferAgentsModal: React.FC<TransferAgentsModalProps> = ({
             <div>
               <h3 className="text-sm font-semibold text-neutral-700 mb-3">
                 <i className="fas fa-user-tie mr-2 text-success"></i>
-                Transfer to Manager
+                {selectLabel}
               </h3>
               {availableManagers.length === 0 ? (
                 <div className="bg-warning-light border border-warning rounded-lg p-4">
                   <div className="flex items-center">
                     <i className="fas fa-exclamation-triangle text-warning mr-2"></i>
                     <p className="text-sm text-warning-dark">
-                      No other managers available for transfer.
+                      No other managers or users available for transfer.
                     </p>
                   </div>
                 </div>
@@ -216,10 +242,10 @@ const TransferAgentsModal: React.FC<TransferAgentsModalProps> = ({
                   onChange={(e) => setNewManagerId(e.target.value)}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-neutral-900"
                 >
-                  <option value="">Select a manager...</option>
+                  <option value="">Select a user...</option>
                   {availableManagers.map((mgr) => {
                     const agentCount = managerAgentCounts[mgr.id];
-                    const countText = agentCount !== undefined ? ` - ${agentCount} agent${agentCount !== 1 ? 's' : ''}` : '';
+                    const countText = agentCount !== undefined ? ` - ${agentCount} report${agentCount !== 1 ? 's' : ''}` : '';
                     return (
                       <option className='w-36' key={mgr.id} value={mgr.id}>
                         {mgr.name} ({mgr.email}){countText}
@@ -246,7 +272,7 @@ const TransferAgentsModal: React.FC<TransferAgentsModalProps> = ({
             className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <i className="fas fa-exchange-alt mr-2"></i>
-            Transfer {selectedAgentIds.length > 0 ? `${selectedAgentIds.length} ` : ''}Agent{selectedAgentIds.length !== 1 ? 's' : ''}
+            Transfer {selectedAgentIds.length > 0 ? `${selectedAgentIds.length} ` : ''}{agents[0]?.role === 'agent' ? 'Agent' : agents[0]?.role === 'manager' ? 'Manager' : 'Member'}{selectedAgentIds.length !== 1 ? 's' : ''}
           </button>
         </div>
       </div>

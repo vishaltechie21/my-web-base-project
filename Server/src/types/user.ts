@@ -23,4 +23,7 @@ export interface CrmUserProfile {
   reporting_manager_id?: string | null;
   hr_manager_id?: string | null;
   parent_id?: string | null;
+  is_supervisor?: boolean;
+  descendant_ids?: string[];
+  system_role?: 'administrator' | 'organization' | 'user' | null;
 }

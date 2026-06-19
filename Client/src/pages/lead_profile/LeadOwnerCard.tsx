@@ -11,7 +11,7 @@ export default function LeadOwnerCard({
     isExpanded,
     onToggleExpanded,
     lead,
-    profile,
+    profile: _profile,
     shouldBlockTopAction,
     onOpenReassignModal,
     areTopActionsTemporarilyDisabled,
@@ -19,7 +19,7 @@ export default function LeadOwnerCard({
 }: LeadOwnerCardProps) {
     if (!assignedUser || !assignedUser.name) {
         // If the user has permission to reassign, show an unassigned card instead of null
-        const canAssign = canAssignLead && (profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator')
+        const canAssign = canAssignLead
         
         if (!canAssign) return null
 
@@ -118,7 +118,7 @@ export default function LeadOwnerCard({
                             </div>
                         )}
 
-                        {canAssignLead && (profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator') &&
+                        {canAssignLead &&
                         !(lead.is_deal && lead.deal_stage && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
                             <button
                                 onClick={() => {

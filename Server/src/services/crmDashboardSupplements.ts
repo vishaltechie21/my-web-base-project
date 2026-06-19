@@ -93,7 +93,7 @@ export async function getManagerDashboardTeamMembers(managerId: string): Promise
     .select(
       `
         *,
-        leads_count:leads(count)
+        leads_count:leads!leads_assigned_to_fkey(count)
       `
     )
     .eq('parent_id', managerId)

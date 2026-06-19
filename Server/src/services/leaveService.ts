@@ -1,4 +1,5 @@
 import { supabase } from "../config/database.js";
+import { HierarchyService } from "../authorization/HierarchyService.js";
 import type { 
   LeaveType, 
   LeaveRequest, 
@@ -263,13 +264,36 @@ export class LeaveService {
     let allowedUserIds: string[] | null = null;
 
     if (filters.managerId) {
-      const { data: members } = await supabase.from("users").select("id").eq("reporting_manager_id", filters.managerId);
-      allowedUserIds = (members || []).map(m => m.id);
-      allowedUserIds.push(filters.managerId);
+      const { data: mgrUser } = await supabase
+        .from("users")
+        .select("organization_id")
+        .eq("id", filters.managerId)
+        .single();
+      const orgId = mgrUser?.organization_id || null;
+      let descendants: string[] = [];
+      if (orgId) {
+        descendants = await HierarchyService.getDescendantUserIds(orgId, filters.managerId);
+      } else {
+        const { data: legacyDescendants } = await supabase
+          .from("users")
+          .select("id")
+          .eq("parent_id", filters.managerId);
+        descendants = (legacyDescendants || []).map((u) => u.id);
+      }
+      allowedUserIds = [filters.managerId, ...descendants];
     } else if (filters.hrManagerId) {
-      const { data: members } = await supabase.from("users").select("id").eq("hr_manager_id", filters.hrManagerId);
-      allowedUserIds = (members || []).map(m => m.id);
-      allowedUserIds.push(filters.hrManagerId);
+      const { data: hrUser } = await supabase
+        .from("users")
+        .select("organization_id")
+        .eq("id", filters.hrManagerId)
+        .single();
+      const orgId = hrUser?.organization_id || null;
+      if (orgId) {
+        const { data: members } = await supabase.from("users").select("id").eq("organization_id", orgId);
+        allowedUserIds = (members || []).map(m => m.id);
+      } else {
+        allowedUserIds = [filters.hrManagerId];
+      }
     } else if (filters.organizationId) {
       const { data: members } = await supabase.from("users").select("id").eq("organization_id", filters.organizationId);
       allowedUserIds = (members || []).map(m => m.id);

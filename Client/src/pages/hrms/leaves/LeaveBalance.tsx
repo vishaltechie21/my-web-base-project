@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from 'react'
 import { useProfile } from '../../../hooks/useProfile'
 import { LeaveBalanceService } from '../../../services/leaveBalanceService'
 import { LeaveRequestService } from '../../../services/leaveRequestService'
-import { RoleGuard } from '../../../components/layout/RoleGuard'
 import type { LeaveBalance, LeaveRequest } from '../../../types/hrms'
 import { formatDate } from '../../../utils/dateFormat'
 import { useNavigate } from 'react-router-dom'
@@ -53,7 +52,6 @@ export default function LeaveBalance() {
   }
 
   return (
-    <RoleGuard allowedRoles={['agent', 'manager', 'hr', 'organization', 'administrator', 'other']}>
       <div className="mx-auto w-full max-w-7xl p-6">
         
         <div className="mb-8 flex items-center justify-between">
@@ -237,7 +235,6 @@ export default function LeaveBalance() {
           )}
         </div>
       </div>
-    </RoleGuard>
   )
 }
 

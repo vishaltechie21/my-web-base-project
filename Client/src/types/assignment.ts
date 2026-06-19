@@ -64,12 +64,14 @@ export interface Manager {
   agents?: Agent[];
 }
 
+import type { CrmRole } from './user';
+
 // Agent interface (for manager-agent relationships)
 export interface Agent {
   id: string;
   name: string;
   email: string;
-  role: 'agent' | 'independent_agent' | 'channel_partner';
+  role: CrmRole;
   status: string;
   parent_id?: string | null; // Manager ID
 }

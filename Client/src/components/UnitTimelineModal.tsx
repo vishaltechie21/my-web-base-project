@@ -9,6 +9,7 @@ interface UnitTimelineModalProps {
   plotId: string
   plotNumber?: string
   unitTitle?: string
+  plotStatus?: string
 }
 
 export default function UnitTimelineModal({
@@ -16,7 +17,8 @@ export default function UnitTimelineModal({
   onClose,
   plotId,
   plotNumber,
-  unitTitle
+  unitTitle,
+  plotStatus
 }: UnitTimelineModalProps) {
   const [eventCount, setEventCount] = useState<number | null>(null)
 
@@ -87,6 +89,7 @@ export default function UnitTimelineModal({
             plotId={plotId}
             plotNumber={plotNumber}
             hideHeader={true}
+            plotStatus={plotStatus}
           />
         </div>
       </div>

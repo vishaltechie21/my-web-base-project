@@ -2,11 +2,14 @@ import type { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { useFeatures } from "../../hooks/useFeatures";
 import { usePermissions } from "./permissions-context";
+import { useAuthorizationAccess } from "./authorization-context";
 import {
   canUserViewCallHistory,
   canUserViewCallerDesk,
   canUserViewIvrWale,
 } from "../../utils/crmAccess";
+import { useProfile } from "../../hooks/useProfile";
+import { resolveDashboardRoute } from "../../utils/resolveHomeRoute";
 import Loader from "../Loader";
 
 interface CRMCallGuardProps {
@@ -23,20 +26,19 @@ interface CRMCallGuardProps {
 export function CRMCallGuard({
   children,
   type,
-  redirectTo = "/dashboard",
+  redirectTo,
 }: CRMCallGuardProps) {
+  const { data: profile } = useProfile();
   const { hasFeature, isLoading: featuresLoading } = useFeatures();
-  const {
-    hasPermission,
-    isLoading: permissionsLoading,
-    user,
-  } = usePermissions();
+  const { hasPermission, isLoading: permissionsLoading, user } = usePermissions();
+  const { can } = useAuthorizationAccess();
+  const resolvedRedirect =
+    redirectTo ?? resolveDashboardRoute(profile ?? null, hasPermission, hasFeature, can);
 
   if (featuresLoading || permissionsLoading) {
     return <Loader label="Verifying Call access..." fullScreen />;
   }
 
-  // Use the centralized utility to check access
   let hasAccess = false;
   if (type === "history") {
     hasAccess = canUserViewCallHistory(user, hasPermission, hasFeature);
@@ -47,7 +49,7 @@ export function CRMCallGuard({
   }
 
   if (!hasAccess) {
-    return <Navigate to={redirectTo} replace />;
+    return <Navigate to={resolvedRedirect} replace />;
   }
 
   return <>{children}</>;

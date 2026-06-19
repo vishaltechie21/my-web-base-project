@@ -1,4 +1,5 @@
 import { supabase } from '../config/database.js';
+import { HierarchyService } from '../authorization/HierarchyService.js';
 import {
   Project,
   ProjectWithPlots,
@@ -176,6 +177,74 @@ export class ProjectsService {
   }
 
   /**
+   * Project IDs visible to a scoped user (self + reporting descendants).
+   * Returns null for administrator/organization (no assignment filter).
+   */
+  private static async getAssignedProjectIdsForScopedUser(
+    organizationId: string | null | undefined,
+    userId: string,
+    userRole: string
+  ): Promise<string[] | null> {
+    if (userRole === 'administrator' || userRole === 'organization') {
+      return null;
+    }
+
+    let descendants: string[] = [];
+    if (organizationId) {
+      descendants = await HierarchyService.getDescendantUserIds(organizationId, userId);
+    } else {
+      const { data, error } = await supabase.from('users').select('id').eq('parent_id', userId);
+      if (error) throw error;
+      descendants = (data || []).map((row) => String(row.id));
+    }
+
+    const allowedUserIds = [userId, ...descendants];
+    const { data: assignments, error: assignmentsError } = await supabase
+      .from('project_agents')
+      .select('project_id')
+      .in('agent_id', allowedUserIds)
+      .eq('is_active', true);
+
+    if (assignmentsError) throw assignmentsError;
+    return [...new Set((assignments || []).map((row) => String(row.project_id)))];
+  }
+
+  /**
+   * Scoped users may only modify plots in projects assigned to them (or their team).
+   */
+  private static async assertUserCanModifyPlot(
+    projectId: string,
+    plotOrganizationId: string,
+    organizationId: string | null,
+    userRole: string,
+    userId: string
+  ): Promise<void> {
+    if (userRole === 'administrator') {
+      return;
+    }
+
+    if (userRole === 'organization') {
+      if (plotOrganizationId !== userId) {
+        throw new Error('Access denied');
+      }
+      return;
+    }
+
+    if (organizationId && plotOrganizationId !== organizationId) {
+      throw new Error('Access denied');
+    }
+
+    const assignedProjectIds = await this.getAssignedProjectIdsForScopedUser(
+      organizationId,
+      userId,
+      userRole
+    );
+    if (assignedProjectIds !== null && !assignedProjectIds.includes(projectId)) {
+      throw new Error('Project not found or access denied');
+    }
+  }
+
+  /**
    * Get all projects for an organization
    */
   static async getLeadsProjects(organizationId: string, userRole: string, userId: string, includeHidden = false, projectOrganizationId?: string) {
@@ -191,18 +260,14 @@ export class ProjectsService {
       query = query.or('is_hidden.is.null,is_hidden.eq.false');
     }
 
-    // Agent-specific logic
-    if (userRole === 'agent') {
-      const { data: assignments, error: assignmentsError } = await supabase
-        .from('project_agents')
-        .select('project_id')
-        .eq('agent_id', userId)
-        .eq('is_active', true);
-
-      if (assignmentsError) throw assignmentsError;
-      const projectIds = (assignments || []).map(a => a.project_id);
-      if (projectIds.length === 0) return [];
-      query = query.in('id', projectIds);
+    const assignedProjectIds = await this.getAssignedProjectIdsForScopedUser(
+      organizationId,
+      userId,
+      userRole
+    );
+    if (assignedProjectIds !== null) {
+      if (assignedProjectIds.length === 0) return [];
+      query = query.in('id', assignedProjectIds);
     }
 
     const { data, error } = await query.order('created_at', { ascending: false });
@@ -213,7 +278,21 @@ export class ProjectsService {
   /**
    * Get a single project with plots and blocks
    */
-  static async getProject(projectId: string, organizationId: string | null, userRole: string) {
+  static async getProject(projectId: string, organizationId: string | null, userRole: string, userId?: string) {
+    if (userRole !== 'administrator' && userRole !== 'organization') {
+      if (!userId) {
+        throw new Error('Unauthorized');
+      }
+      const assignedProjectIds = await this.getAssignedProjectIdsForScopedUser(
+        organizationId,
+        userId,
+        userRole
+      );
+      if (!assignedProjectIds?.includes(projectId)) {
+        throw new Error('Project not found or access denied');
+      }
+    }
+
     let projectQuery = supabase.from('projects').select('*').eq('id', projectId);
 
     if (userRole !== 'administrator' && organizationId) {
@@ -403,7 +482,7 @@ export class ProjectsService {
       let hasMore = true;
 
       while (hasMore) {
-        let query = supabase.from('plots').select('id, grid_row, grid_col').eq('project_id', projectId);
+        let query = supabase.from('plots').select('id, grid_row, grid_col, plot_number').eq('project_id', projectId);
         if (blockId) {
           query = query.eq('block_id', blockId);
         } else {
@@ -425,7 +504,7 @@ export class ProjectsService {
       }
     } else {
       // Use single query for smaller datasets
-      let query = supabase.from('plots').select('id, grid_row, grid_col').eq('project_id', projectId);
+      let query = supabase.from('plots').select('id, grid_row, grid_col, plot_number').eq('project_id', projectId);
       if (blockId) {
         query = query.eq('block_id', blockId);
       } else {
@@ -440,8 +519,20 @@ export class ProjectsService {
     if (!plots || plots.length === 0) return;
 
     plots.sort((a, b) => {
-      if (a.grid_row === b.grid_row) return a.grid_col - b.grid_col;
-      return a.grid_row - b.grid_row;
+      const cleanA = String(a.plot_number || '').trim();
+      const cleanB = String(b.plot_number || '').trim();
+      const numA = parseInt(cleanA);
+      const numB = parseInt(cleanB);
+      const isNumA = !isNaN(numA);
+      const isNumB = !isNaN(numB);
+
+      if (isNumA && isNumB) {
+        if (numA !== numB) return numA - numB;
+        return cleanA.localeCompare(cleanB, undefined, { numeric: true, sensitivity: 'base' });
+      }
+      if (isNumA) return -1;
+      if (isNumB) return 1;
+      return cleanA.localeCompare(cleanB, undefined, { numeric: true, sensitivity: 'base' });
     });
 
     // 3. Update positions
@@ -469,9 +560,31 @@ export class ProjectsService {
    * @param requesterName - Optional: The name of the requester (for timeline event)
    * @param leadId - REQUIRED: The lead ID to release hold for. Only removes that specific lead's hold entry
    */
-  static async releaseUnitFromHold(plotId: string, userId: string, requesterName?: string, leadId?: string) {
-    const { data: plot } = await supabase.from('plots').select('*').eq('id', plotId).single();
+  static async releaseUnitFromHold(
+    plotId: string,
+    userId: string,
+    requesterName?: string,
+    leadId?: string,
+    userRole?: string,
+    organizationId?: string | null
+  ) {
+    const { data: plot } = await supabase
+      .from('plots')
+      .select('*, projects(id, organization_id)')
+      .eq('id', plotId)
+      .single();
     if (!plot || (plot.status !== 'hold' && plot.status !== 'strong_hold')) return;
+
+    const project = (Array.isArray(plot.projects) ? (plot.projects as any)[0] : (plot.projects as any)) || {};
+    if (userRole) {
+      await this.assertUserCanModifyPlot(
+        plot.project_id as string,
+        project.organization_id as string,
+        organizationId ?? null,
+        userRole,
+        userId
+      );
+    }
 
     // ✅ CRITICAL: leadId is REQUIRED to release hold
     if (!leadId) {
@@ -531,7 +644,7 @@ export class ProjectsService {
       .eq('id', plotId)
       .single();
 
-    const organizationId = (plotWithProject?.projects as any)?.organization_id;
+    const plotOrgId = (plotWithProject?.projects as any)?.organization_id;
 
     await supabase.from('unit_timeline_events').insert({
       plot_id: plotId,
@@ -539,7 +652,7 @@ export class ProjectsService {
       title: 'Hold Released',
       description: `Hold released by ${requesterName || 'System'} for lead ${leadId}`,
       created_by: userId,
-      organization_id: organizationId,
+      organization_id: plotOrgId,
       event_date: new Date().toISOString()
     });
   }
@@ -912,18 +1025,34 @@ export class ProjectsService {
 
     if (error) throw error
 
+    // Reorder grids of this project/block so that they are sorted in ascending order of plot_number
+    try {
+      await this.reorderGrids(projectId, plot.block_id || null);
+    } catch (reorderError) {
+      console.error('Failed to automatically reorder grids on creation:', reorderError);
+    }
+
+    // Fetch the updated plot data (which now has the correct reordered grid_row and grid_col)
+    const { data: updatedPlot } = await supabase
+      .from('plots')
+      .select('*')
+      .eq('id', plot.id)
+      .single();
+
+    const finalPlot = updatedPlot || plot;
+
     // Create unit_created timeline event
     await supabase.from('unit_timeline_events').insert({
-      plot_id: plot.id,
+      plot_id: finalPlot.id,
       event_type: 'unit_created',
       title: 'Unit Created',
-      description: `Unit ${plot.plot_number} was created`,
+      description: `Unit ${finalPlot.plot_number} was created`,
       created_by: userId || null,
       organization_id: project.organization_id,
       event_date: new Date().toISOString()
     });
 
-    return plot as Plot
+    return finalPlot as Plot
   }
 
   /**
@@ -940,6 +1069,14 @@ export class ProjectsService {
     if (!isAdministrator && organizationId && project.organization_id !== organizationId) {
       throw new Error('Access denied');
     }
+
+    await this.assertUserCanModifyPlot(
+      plot.project_id as string,
+      project.organization_id as string,
+      organizationId,
+      userRole,
+      userId
+    );
 
     const previousStatus = plot.status;
     const previousHoldBy = plot.hold_by;
@@ -1005,8 +1142,27 @@ export class ProjectsService {
     }
 
     // Perform the update
-    const { data: plotData, error: updateError } = await supabase.from('plots').update(updatePayload).eq('id', plotId).select().single();
-    if (updateError || !plotData) throw new Error('Failed to update plot: ' + updateError?.message);
+    const { data: rawPlotData, error: updateError } = await supabase.from('plots').update(updatePayload).eq('id', plotId).select().single();
+    if (updateError || !rawPlotData) throw new Error('Failed to update plot: ' + updateError?.message);
+
+    // Reorder grids if plot_number or block_id changed
+    const plotNumberChanged = data.plot_number !== undefined && data.plot_number !== plot.plot_number;
+    const blockIdChanged = data.block_id !== undefined && data.block_id !== plot.block_id;
+
+    if (plotNumberChanged || blockIdChanged) {
+      try {
+        await this.reorderGrids(plot.project_id, rawPlotData.block_id || null);
+        if (blockIdChanged) {
+          await this.reorderGrids(plot.project_id, plot.block_id || null);
+        }
+      } catch (reorderError) {
+        console.error('Failed to automatically reorder grids on update:', reorderError);
+      }
+    }
+
+    // Fetch the final plot data with updated grid positions
+    const { data: finalPlot } = await supabase.from('plots').select('*').eq('id', plotId).single();
+    const plotData = finalPlot || rawPlotData;
 
     // Cascading lead updates if unit became exclusive
     const isSoldOrRegistryStatus = (data.status === 'sold' || data.status === 'registry') && previousStatus !== 'sold' && previousStatus !== 'registry';
@@ -1238,7 +1394,7 @@ export class ProjectsService {
    * Delete a plot
    */
   static async deletePlot(plotId: string, organizationId: string | null, userRole: string) {
-    const { data: plot } = await supabase.from('plots').select('project_id').eq('id', plotId).single()
+    const { data: plot } = await supabase.from('plots').select('project_id, block_id').eq('id', plotId).single()
     if (!plot) throw new Error('Plot not found')
 
     let checkQuery = supabase.from('projects').select('id').eq('id', plot.project_id)
@@ -1250,6 +1406,14 @@ export class ProjectsService {
 
     const { error } = await supabase.from('plots').delete().eq('id', plotId)
     if (error) throw error
+
+    // Reorder grids of this project/block so that they are compacted and sorted in ascending order of plot_number
+    try {
+      await this.reorderGrids(plot.project_id, plot.block_id || null);
+    } catch (reorderError) {
+      console.error('Failed to automatically reorder grids on deletion:', reorderError);
+    }
+
     return { success: true }
   }
 
@@ -1280,8 +1444,17 @@ export class ProjectsService {
   /**
    * Reassign plot to block
    */
-  static async reassignPlotToBlock(plotId: string, blockId: string | null, gridRow: number, gridCol: number, organizationId: string | null, userRole: string, userId: string) {
-    const { data: plot } = await supabase.from('plots').select('project_id').eq('id', plotId).single();
+  static async reassignPlotToBlock(
+    plotId: string,
+    blockId: string | null,
+    gridRow: number,
+    gridCol: number,
+    organizationId: string | null,
+    userRole: string,
+    userId: string,
+    skipReorder = false
+  ) {
+    const { data: plot } = await supabase.from('plots').select('project_id, block_id').eq('id', plotId).single();
     if (!plot) throw new Error('Plot not found');
 
     let checkQuery = supabase.from('projects').select('id').eq('id', plot.project_id);
@@ -1305,18 +1478,67 @@ export class ProjectsService {
       .single();
 
     if (error) throw error;
-    return updatedPlot as Plot;
+
+    if (!skipReorder) {
+      try {
+        await this.reorderGrids(plot.project_id, blockId);
+        if (plot.block_id !== blockId) {
+          await this.reorderGrids(plot.project_id, plot.block_id);
+        }
+      } catch (reorderError) {
+        console.error('Failed to automatically reorder grids on reassignment:', reorderError);
+      }
+    }
+
+    const { data: finalPlot } = await supabase.from('plots').select('*').eq('id', plotId).single();
+    return (finalPlot || updatedPlot) as Plot;
   }
 
   /**
    * Bulk reassign plots
    */
-  static async bulkReassignPlotsToBlocks(reassignments: Array<{ plotId: string, blockId: string | null, newGridRow: number, newGridCol: number }>, organizationId: string | null, userRole: string, userId: string) {
+  static async bulkReassignPlotsToBlocks(
+    reassignments: Array<{ plotId: string, blockId: string | null, newGridRow: number, newGridCol: number }>,
+    organizationId: string | null,
+    userRole: string,
+    userId: string
+  ) {
     const results = [];
+    const affectedBlocks = new Set<string | null>();
+    let projectId: string | null = null;
+
     for (const r of reassignments) {
-      const updated = await this.reassignPlotToBlock(r.plotId, r.blockId, r.newGridRow, r.newGridCol, organizationId, userRole, userId);
+      const { data: plot } = await supabase.from('plots').select('project_id, block_id').eq('id', r.plotId).single();
+      if (plot) {
+        projectId = plot.project_id;
+        affectedBlocks.add(plot.block_id || null);
+      }
+      affectedBlocks.add(r.blockId || null);
+
+      const updated = await this.reassignPlotToBlock(
+        r.plotId,
+        r.blockId,
+        r.newGridRow,
+        r.newGridCol,
+        organizationId,
+        userRole,
+        userId,
+        true // skipReorder
+      );
       results.push(updated);
     }
+
+    // Run reorderGrids exactly once for each unique block ID that was affected
+    if (projectId) {
+      for (const blockId of affectedBlocks) {
+        try {
+          await this.reorderGrids(projectId, blockId);
+        } catch (reorderError) {
+          console.error(`Failed to automatically reorder grids for block ${blockId} after bulk reassignment:`, reorderError);
+        }
+      }
+    }
+
     return results;
   }
 

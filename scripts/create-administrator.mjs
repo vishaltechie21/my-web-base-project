@@ -3,7 +3,8 @@ import { fileURLToPath } from 'url'
 import dotenv from 'dotenv'
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
-// Try to load .env from the project root (parent directory)
+// Try to load .env from Server directory first, then fallback to the project root
+dotenv.config({ path: path.join(__dirname, '..', 'Server', '.env') })
 dotenv.config({ path: path.join(__dirname, '..', '.env') })
 
 import { createClient } from '@supabase/supabase-js'
@@ -35,7 +36,7 @@ const ALL_CRM_FEATURES = [
 const ADMIN_SIDEBAR_FEATURES = [
   { key: 'leads', label: 'Lead Management', description: 'View and manage leads across all organizations' },
   { key: 'deals', label: 'Deals Management', description: 'View and manage deals across all organizations' },
-  { key: 'units', label: 'Units (Inventory)', description: 'View overdue units and inventory' },
+  { key: 'units', label: 'Units (Inventory)', description: 'View due units and inventory' },
   { key: 'organizations_management', label: 'Organizations', description: 'Create and manage organizations' }
 ]
 
@@ -248,12 +249,19 @@ async function main() {
     features = parseFeatureSelection(featureInput)
   }
 
-  const supabaseUrl = process.env.VITE_SUPABASE_URL;
+  let supabaseUrl = process.env.VITE_SUPABASE_URL;
   const serviceRole = process.env.VITE_SUPABASE_SERVICE_ROLE_KEY;
 
   if (!supabaseUrl || !serviceRole) {
     console.error('[create-admin] ✗ Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE in env')
     process.exit(1)
+  }
+
+  // Sanitize URL to remove trailing '/rest/v1/' or '/rest/v1' suffix if present
+  if (supabaseUrl.endsWith('/rest/v1/')) {
+    supabaseUrl = supabaseUrl.slice(0, -9)
+  } else if (supabaseUrl.endsWith('/rest/v1')) {
+    supabaseUrl = supabaseUrl.slice(0, -8)
   }
 
   const supabase = createClient(supabaseUrl, serviceRole)

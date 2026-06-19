@@ -16,6 +16,8 @@ import type { CrmUserProfile } from '../../types/user'
 import CallOverlay from '../CallOverlay'
 import Swal from 'sweetalert2'
 import { usePermissions } from './permissions-context'
+import { useAuthorizationAccess } from './authorization-context'
+import { canAccessCrmModule, canAccessHrmsModule, resolveCrmEntryRoute } from '../../utils/resolveHomeRoute'
 import GlobalBirthdayBanner from './GlobalBirthdayBanner'
 import { ActivityTracker } from './ActivityTracker'
 
@@ -28,6 +30,7 @@ export default function AppLayout() {
     name: string
     role: Database['public']['Enums']['crm_role']
     profileImage: string | null
+    designation?: string | null
   } | null>(null)
   const [profileImageOverride, setProfileImageOverride] = useState<string | null | undefined>(undefined)
   const [organization, setOrganization] = useState<CrmUserProfile | null>(null)
@@ -36,20 +39,22 @@ export default function AppLayout() {
   const [availableOrgsCount, setAvailableOrgsCount] = useState<number>(0)
   const { data: profile } = useProfile()
   const { attemptNavigation } = useNavigationGuard()
-  const { activeModule } = useModule()
+  const { activeModule, setActiveModule } = useModule()
   const { hasFeature } = useFeatures()
   const { isFormActive, formType, hasUserInteracted } = useFormContext()
   const { hasPermission } = usePermissions()
-  const hasHRMSFeature = hasFeature('hrms')
-  const canAccessLeads = hasPermission('access_leads') || hasPermission('access_leads_readonly')
-  const managerCanAccessHRMS = profile?.role === 'manager' ? !hasPermission('module_access_hrms') : true
+  const { can } = useAuthorizationAccess()
+  const showCrmModule = canAccessCrmModule(profile ?? null, hasPermission, hasFeature, can)
+  const showHrmsModule = canAccessHrmsModule(profile ?? null, hasPermission, hasFeature)
+  const showModuleToggle =
+    showCrmModule && showHrmsModule && (hasFeature('hrms') || hasFeature('personal_hrms'))
 
   const location = useLocation()
 
   const pageHint = useMemo(() => {
     const path = location.pathname
-    if (path === '/dashboard') return 'Overview'
-    if (path === '/hrms' || path === '/hrms/') return 'HRMS overview'
+    if (path === '/dashboard') return 'Dashboard'
+    if (path === '/hrms' || path === '/hrms/') return 'HRMS Dashboard'
     if (path.startsWith('/leads/profile/')) return 'Lead profile'
     if (path.startsWith('/hrms/')) {
       const seg = path.replace(/\/hrms\/?/, '').split('/').filter(Boolean)[0]
@@ -84,7 +89,8 @@ export default function AppLayout() {
         setUserData({
           name: parsed.name,
           role: normalizeRole(parsed.role),
-          profileImage: parsed.profile_image ?? null
+          profileImage: parsed.profile_image ?? null,
+          designation: parsed.designation ?? null
         })
       } catch (e) {
         console.error('Error parsing session:', e)
@@ -162,7 +168,7 @@ export default function AppLayout() {
           return { ...prev, profileImage: image }
         }
         if (profile) {
-          return { name: profile.name, role: normalizeRole(profile.role), profileImage: image }
+          return { name: profile.name, role: normalizeRole(profile.role), profileImage: image, designation: profile.designation ?? null }
         }
         return null
       })
@@ -182,7 +188,8 @@ export default function AppLayout() {
       setUserData({
         name: profile.name,
         role: normalizeRole(profile.role),
-        profileImage: profile.profile_image ?? null
+        profileImage: profile.profile_image ?? null,
+        designation: profile.designation ?? null
       })
     }
   }, [profile, normalizeRole])
@@ -328,9 +335,10 @@ export default function AppLayout() {
       name: string
       role: Database['public']['Enums']['crm_role']
       profileImage: string | null
+      designation?: string | null
     }
     | null = profile
-      ? { name: profile.name, role: normalizeRole(profile.role), profileImage: profile.profile_image ?? null }
+      ? { name: profile.name, role: normalizeRole(profile.role), profileImage: profile.profile_image ?? null, designation: profile.designation ?? null }
       : userData
 
   const isHRMSModule = activeModule === 'hrms'
@@ -421,7 +429,8 @@ export default function AppLayout() {
       window.dispatchEvent(new Event('hrmsOrgChanged'))
 
       // Navigate to HRMS
-      await attemptNavigation('/hrms')
+      const ok = await attemptNavigation('/hrms')
+      if (ok) setActiveModule('hrms')
     } catch (error) {
       console.error('Error selecting organization:', error)
       await Swal.fire({
@@ -662,7 +671,7 @@ export default function AppLayout() {
                     </span>
                     {profile && (
                       <span className="hidden xl:inline-flex items-center rounded-full border border-white/20 bg-white/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
-                        {formatRoleLabel(normalizeRole(profile.role))}
+                        {profile.designation || formatRoleLabel(normalizeRole(profile.role))}
                       </span>
                     )}
                   </div>
@@ -673,11 +682,19 @@ export default function AppLayout() {
             <div className="flex shrink-0 items-center gap-2 sm:gap-3">
               
               
-              {hasHRMSFeature && profile?.role !== 'hr' && managerCanAccessHRMS && (
-                (profile?.role !== 'other' || canAccessLeads || (profile.features && profile.features.some(f => f !== 'hrms'))) && (
+              {showModuleToggle && (
                   <div className="flex items-center gap-2 border-r border-white/20 pr-3 mr-2">
                     <button
-                      onClick={() => { void attemptNavigation('/dashboard') }}
+                      onClick={async () => {
+                        const target = resolveCrmEntryRoute(
+                          profile ?? null,
+                          hasPermission,
+                          hasFeature,
+                          can
+                        )
+                        const ok = await attemptNavigation(target)
+                        if (ok) setActiveModule('crm')
+                      }}
                       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer sm:text-sm ${activeModule === 'crm'
                         ? 'bg-white text-[#20AE9B] shadow-sm border border-transparent'
                         : 'text-white border border-white/60 hover:text-white hover:bg-white/10'
@@ -690,7 +707,10 @@ export default function AppLayout() {
                     {profile?.role === 'administrator' && selectedOrgForHRMS ? (
                       <div className="flex items-center gap-0.5">
                         <button
-                          onClick={() => { void attemptNavigation('/hrms') }}
+                          onClick={async () => {
+                            const ok = await attemptNavigation('/hrms')
+                            if (ok) setActiveModule('hrms')
+                          }}
                           className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer sm:text-sm ${activeModule === 'hrms'
                             ? 'bg-white text-[#20AE9B] shadow-sm border border-transparent'
                             : 'text-white border border-white/60 hover:text-white hover:bg-white/10'
@@ -718,9 +738,10 @@ export default function AppLayout() {
                         onClick={async () => {
                           if (profile?.role === 'administrator') {
                             await handleSelectOrganizationForHRMS()
-                          } else {
-                            void attemptNavigation('/hrms')
+                            return
                           }
+                          const ok = await attemptNavigation('/hrms')
+                          if (ok) setActiveModule('hrms')
                         }}
                         className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer sm:text-sm ${activeModule === 'hrms'
                           ? 'bg-white text-[#20AE9B] shadow-sm border border-transparent'
@@ -733,7 +754,6 @@ export default function AppLayout() {
                       </button>
                     )}
                   </div>
-                )
               )}
               <NotificationCentre />
               <ProfileDropdown userData={dropdownData} avatarImage={displayImage} formatRoleLabel={formatRoleLabel} />

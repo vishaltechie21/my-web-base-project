@@ -2,6 +2,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { UI_TERMINOLOGY } from '../../constants/terminology';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
+import {
+  getLeadManagementCreateRoute,
+  getLeadManagementEditRoute,
+} from '../../utils/roleBasedRoutes';
 import { RuleManagementService } from '../../services/ruleManagementService';
 import { DefaultRulesService } from '../../services/defaultRulesService';
 import type { AssignmentRule, AssignmentMethod } from '../../types/assignment';
@@ -46,7 +50,7 @@ const ASSIGNMENT_METHOD_META: Record<
 
 export default function LeadManagement() {
   const navigate = useNavigate();
-  const { data: profile } = useProfile();
+  const { data: profile, loading: profileLoading } = useProfile();
   const [rules, setRules] = useState<AssignmentRule[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -60,8 +64,8 @@ export default function LeadManagement() {
 
   // Load card order from localStorage or default on user role load
   useEffect(() => {
-    if (profile?.role) {
-      const savedOrder = localStorage.getItem(`lead_rules_metrics_order_${profile.role}`)
+    if (profile?.id) {
+      const savedOrder = localStorage.getItem(`lead_rules_metrics_order_${profile.id}`)
       if (savedOrder) {
         try {
           const parsed = JSON.parse(savedOrder)
@@ -79,7 +83,7 @@ export default function LeadManagement() {
       }
       setCardOrder(['activeRules', 'totalAgents', 'defaultRules', 'customRules'])
     }
-  }, [profile?.role])
+  }, [profile?.id])
 
   const handleDragStart = (e: React.DragEvent, index: number) => {
     setDraggedIndex(index)
@@ -107,7 +111,7 @@ export default function LeadManagement() {
 
     setCardOrder(newOrder)
     if (profile?.role) {
-      localStorage.setItem(`lead_rules_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+      localStorage.setItem(`lead_rules_metrics_order_${profile.id}`, JSON.stringify(newOrder))
     }
 
     setDraggedIndex(null)
@@ -120,7 +124,11 @@ export default function LeadManagement() {
   }
 
   const fetchRules = useCallback(async () => {
-    if (!profile?.organization_id) return;
+    if (!profile?.organization_id) {
+      setLoading(false);
+      setError('Organization context is missing.');
+      return;
+    }
 
     try {
       setLoading(true);
@@ -141,17 +149,25 @@ export default function LeadManagement() {
   }, [profile?.organization_id]);
 
   useEffect(() => {
-    if (profile?.role === 'organization') {
-      fetchRules();
+    if (profileLoading) {
+      return;
     }
-  }, [profile, fetchRules]);
+
+    if (!profile) {
+      setLoading(false);
+      setError('Unable to load user profile.');
+      return;
+    }
+
+    void fetchRules();
+  }, [profile, profileLoading, fetchRules]);
 
   const handleCreateRule = () => {
-    navigate('/lead-management/create');
+    navigate(getLeadManagementCreateRoute(profile?.role));
   };
 
   const handleEditRule = (rule: AssignmentRule) => {
-    navigate(`/lead-management/edit/${rule.id}`);
+    navigate(getLeadManagementEditRoute(rule.id, profile?.role));
   };
 
   const handleDeleteRule = async (rule: AssignmentRule) => {
@@ -409,7 +425,7 @@ export default function LeadManagement() {
               : 'Create your first assignment rule to automatically distribute leads to your team members.'
             }
           </p>
-          {!searchTerm && (
+          {!searchTerm && UI_TERMINOLOGY.SHOW_CREATE_RULE_BUTTON && (
             <button
               onClick={handleCreateRule}
               className="inline-flex items-center px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer"

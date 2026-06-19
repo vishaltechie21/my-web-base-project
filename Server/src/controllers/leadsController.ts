@@ -7,8 +7,20 @@ import { getManagerAgentIds, type LeadAccessContext } from '../services/leadAcce
 import { AssignmentService } from '../services/assignmentService.js';
 import { supabase } from '../config/database.js';
 import { CustomRequest } from '../middleware/auth.js';
+import { getRequestAuthContext } from '../authorization/requestAuthContext.js';
+import { canAssignLeads, canFilterLeadsByAgent } from '../authorization/leadAuthorization.js';
 
 export class LeadsController {
+  private static async buildLeadAccessContext(req: CustomRequest): Promise<LeadAccessContext> {
+    const authCtx = await getRequestAuthContext(req);
+    return {
+      userId: req.userId || '',
+      userRole: req.userRole || '',
+      organizationId: req.organizationId,
+      permissions: authCtx?.permissions || []
+    };
+  }
+
   static async getLeads(req: CustomRequest, res: Response) {
     try {
       const userRole = req.userRole;
@@ -19,7 +31,8 @@ export class LeadsController {
         return res.status(400).json({ success: false, error: 'organization_id is required' });
       }
 
-      const result = await LeadsService.getLeads(organizationId, userRole || '', userId || '', req.query as unknown as LeadQueryParams);
+      const authCtx = await getRequestAuthContext(req);
+      const result = await LeadsService.getLeads(organizationId, userRole || '', userId || '', req.query as unknown as LeadQueryParams, authCtx?.permissions || []);
       return res.status(200).json({ success: true, ...result });
     } catch (error: unknown) {  
       const message = error instanceof Error ? error.message : 'Unknown error';
@@ -37,11 +50,13 @@ export class LeadsController {
         return res.status(400).json({ success: false, error: 'Lead ID is required' });
       }
 
+      const authCtx = await getRequestAuthContext(req);
       const result = await LeadsService.getLeadById(
         id,
         userRole || '',
         userId || '',
-        req.organizationId ?? null
+        req.organizationId ?? null,
+        authCtx?.permissions || []
       );
 
       // Fetch assigned user profile if assigned_to is present
@@ -73,8 +88,15 @@ export class LeadsController {
     try {
       const userRole = req.userRole;
       const userId = req.userId;
-      
-      const lead = await LeadsService.createLead(userId || '', userRole || '', req.body);
+      const authCtx = await getRequestAuthContext(req);
+      const creatorPermissions = authCtx?.permissions ?? null;
+
+      const lead = await LeadsService.createLead(
+        userId || '',
+        userRole || '',
+        req.body,
+        creatorPermissions
+      );
       return res.status(201).json({ success: true, lead });
     } catch (error: unknown) {
       console.error('createLead controller error:', error);
@@ -95,12 +117,15 @@ export class LeadsController {
         return res.status(400).json({ success: false, error: 'Lead ID is required' });
       }
 
+      const authCtx = await getRequestAuthContext(req);
+
       const lead = await LeadsService.updateLead({ 
         id, 
         updateData: req.body, 
         userRole: userRole || '', 
         userId: userId || '',
-        organizationId: req.organizationId ?? null
+        organizationId: req.organizationId ?? null,
+        assignerPermissions: authCtx?.permissions ?? null,
       });
       return res.status(200).json({ success: true, lead });
     } catch (error: unknown) {
@@ -200,11 +225,7 @@ export class LeadsController {
 
   static async getPageList(req: CustomRequest, res: Response) {
     try {
-      const ctx: LeadAccessContext = {
-        userId: req.userId || '',
-        userRole: req.userRole || '',
-        organizationId: req.organizationId
-      };
+      const ctx = await LeadsController.buildLeadAccessContext(req);
       const agentViewId = (req.query.agentId as string) || undefined;
       const result = await LeadsPageService.fetchPageLeads(ctx, agentViewId || null);
       return res.status(200).json({ success: true, ...result });
@@ -217,11 +238,7 @@ export class LeadsController {
 
   static async getTotalLeadCount(req: CustomRequest, res: Response) {
     try {
-      const ctx: LeadAccessContext = {
-        userId: req.userId || '',
-        userRole: req.userRole || '',
-        organizationId: req.organizationId
-      };
+      const ctx = await LeadsController.buildLeadAccessContext(req);
       const agentViewId = (req.query.agentId as string) || undefined;
       const count = await LeadsPageService.fetchTotalLeadCount(ctx, agentViewId || null);
       return res.status(200).json({ success: true, count });
@@ -233,11 +250,7 @@ export class LeadsController {
 
   static async getStatusCounts(req: CustomRequest, res: Response) {
     try {
-      const ctx: LeadAccessContext = {
-        userId: req.userId || '',
-        userRole: req.userRole || '',
-        organizationId: req.organizationId
-      };
+      const ctx = await LeadsController.buildLeadAccessContext(req);
       const agentViewId = (req.query.agentId as string) || undefined;
       const counts = await LeadsPageService.fetchStatusCounts(ctx, agentViewId || null);
       return res.status(200).json({ success: true, ...counts });
@@ -249,11 +262,7 @@ export class LeadsController {
 
   static async getFilteredCount(req: CustomRequest, res: Response) {
     try {
-      const ctx: LeadAccessContext = {
-        userId: req.userId || '',
-        userRole: req.userRole || '',
-        organizationId: req.organizationId
-      };
+      const ctx = await LeadsController.buildLeadAccessContext(req);
       const agentViewId = (req.query.agentId as string) || undefined;
       const count = await LeadsPageService.fetchFilteredCount(ctx, {
         statusFilter: (req.query.statusFilter as string) || '',
@@ -270,11 +279,7 @@ export class LeadsController {
 
   static async getAssignableUsersForLeads(req: CustomRequest, res: Response) {
     try {
-      const ctx: LeadAccessContext = {
-        userId: req.userId || '',
-        userRole: req.userRole || '',
-        organizationId: req.organizationId
-      };
+      const ctx = await LeadsController.buildLeadAccessContext(req);
       const forOrganizationId = (req.query.forOrganizationId as string) || undefined;
       const users = await LeadsPageService.getAssignableUsersForLeadsList(ctx, forOrganizationId || null);
       return res.status(200).json({ success: true, users });
@@ -290,11 +295,7 @@ export class LeadsController {
       if (!agentId) {
         return res.status(400).json({ success: false, error: 'agentId is required' });
       }
-      const ctx: LeadAccessContext = {
-        userId: req.userId || '',
-        userRole: req.userRole || '',
-        organizationId: req.organizationId
-      };
+      const ctx = await LeadsController.buildLeadAccessContext(req);
       const agent = await LeadsPageService.getAgentRowForView(agentId, ctx);
       if (!agent) {
         return res.status(404).json({ success: false, error: 'Agent not found' });
@@ -312,11 +313,7 @@ export class LeadsController {
       if (!userId) {
         return res.status(400).json({ success: false, error: 'userId is required' })
       }
-      const ctx: LeadAccessContext = {
-        userId: req.userId || '',
-        userRole: req.userRole || '',
-        organizationId: req.organizationId
-      }
+      const ctx = await LeadsController.buildLeadAccessContext(req);
       const user = await LeadsPageService.getUserForAssignmentLookup(ctx, userId)
       return res.status(200).json({ success: true, user })
     } catch (error: unknown) {
@@ -328,7 +325,12 @@ export class LeadsController {
 
   static async getManagerAgentIds(req: CustomRequest, res: Response) {
     try {
-      if (req.userRole !== 'manager') {
+      const ctx = await getRequestAuthContext(req);
+      if (!ctx) {
+        return res.status(401).json({ success: false, error: 'Unauthorized' });
+      }
+      const allowed = await canFilterLeadsByAgent(ctx);
+      if (!allowed) {
         return res.status(403).json({ success: false, error: 'Forbidden' });
       }
       const agentIds = await getManagerAgentIds(req.userId || '');
@@ -345,11 +347,7 @@ export class LeadsController {
       if (!organizationId || !Array.isArray(phones)) {
         return res.status(400).json({ success: false, error: 'organizationId and phones[] are required' });
       }
-      const ctx: LeadAccessContext = {
-        userId: req.userId || '',
-        userRole: req.userRole || '',
-        organizationId: req.organizationId
-      };
+      const ctx = await LeadsController.buildLeadAccessContext(req);
       const map = await LeadsPageService.checkDuplicatePhones(organizationId, phones, ctx);
       const entries = Object.fromEntries(map.entries());
       return res.status(200).json({ success: true, duplicates: entries });
@@ -362,6 +360,15 @@ export class LeadsController {
 
   static async bulkAssign(req: CustomRequest, res: Response) {
     try {
+      const ctx = await getRequestAuthContext(req);
+      if (!ctx) {
+        return res.status(401).json({ success: false, error: 'Unauthorized' });
+      }
+      const allowed = await canAssignLeads(ctx);
+      if (!allowed) {
+        return res.status(403).json({ success: false, error: 'Forbidden' });
+      }
+
       const { leadIds, assigneeId } = req.body as { leadIds?: string[]; assigneeId?: string };
       if (!Array.isArray(leadIds) || !assigneeId) {
         return res.status(400).json({ success: false, error: 'leadIds and assigneeId are required' });
@@ -371,7 +378,8 @@ export class LeadsController {
         assigneeId,
         req.userRole || '',
         req.userId || '',
-        req.organizationId
+        req.organizationId,
+        ctx.permissions
       );
       return res.status(200).json({ success: true, updated: result.updated });
     } catch (error: unknown) {
@@ -409,11 +417,7 @@ export class LeadsController {
       if (!organizationId || !Array.isArray(leadIds) || !ruleId) {
         return res.status(400).json({ success: false, error: 'organizationId, leadIds, and ruleId are required' });
       }
-      const ctx: LeadAccessContext = {
-        userId: req.userId || '',
-        userRole: req.userRole || '',
-        organizationId: req.organizationId
-      };
+      const ctx = await LeadsController.buildLeadAccessContext(req);
       const { data: performer } = await supabase
         .from('users')
         .select('name')
@@ -445,11 +449,7 @@ export class LeadsController {
       if (!lead || !organizationId) {
         return res.status(400).json({ success: false, error: 'lead and organizationId are required' });
       }
-      const ctx: LeadAccessContext = {
-        userId: req.userId || '',
-        userRole: req.userRole || '',
-        organizationId: req.organizationId
-      };
+      const ctx = await LeadsController.buildLeadAccessContext(req);
       if (ctx.userRole === 'administrator') {
         // ok
       } else if (ctx.userRole === 'organization' && organizationId !== ctx.userId) {
@@ -476,11 +476,7 @@ export class LeadsController {
       if (!organizationId) {
         return res.status(400).json({ success: false, error: 'organizationId is required' });
       }
-      const ctx: LeadAccessContext = {
-        userId: req.userId || '',
-        userRole: req.userRole || '',
-        organizationId: req.organizationId
-      };
+      const ctx = await LeadsController.buildLeadAccessContext(req);
       if (ctx.userRole === 'administrator') {
         // ok
       } else if (ctx.userRole === 'organization' && organizationId !== ctx.userId) {

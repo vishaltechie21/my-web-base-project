@@ -36,7 +36,13 @@ import { CustomSelect } from '../../components/ui/CustomSelect'
 import { StatCard } from '../../components/StatCards'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { useFeatures } from '../../hooks/useFeatures'
-import { canUserViewLeads, canUserViewLeadProfile, canUserAssignLead, canUserExportLeads } from '../../utils/crmAccess'
+import {
+  canUserViewLeads,
+  canUserViewLeadProfile,
+  canUserAssignLead,
+  canUserExportLeads,
+  canUserFilterLeadsByAgent,
+} from '../../utils/crmAccess'
 
 const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
 const LEADS_ITEMS_PER_PAGE_STORAGE_KEY = 'leads-items-per-page'
@@ -216,6 +222,7 @@ export default function Leads() {
   // Check if user has permission to view leads using the centralized utility
   const canViewLeads = canUserViewLeads(profile, hasPermission, hasFeature)
   const canAssignLeads = canUserAssignLead(profile, hasPermission, hasFeature)
+  const canFilterByAgent = canUserFilterLeadsByAgent(profile, hasPermission, hasFeature)
   const canExportLeads = canUserExportLeads(profile, hasPermission, hasFeature)
 
   // Track whether we've already applied URL-based filters to avoid re-running effects
@@ -264,17 +271,23 @@ export default function Leads() {
   useEffect(() => {
     let isMounted = true
       ; (async () => {
-        // Only fetch leads if user has permission
-        if (!canViewLeads) {
-          setLoading(false)
+        if (profileLoading) {
           return
         }
 
-        setLoading(true)
+        if (!canViewLeads) {
+          if (isMounted) {
+            setLoading(false)
+          }
+          return
+        }
 
-        // Check if we're viewing a specific agent's leads
-        if (agentId && (profile?.role === 'organization' || profile?.role === 'manager')) {
-          try {
+        if (isMounted) {
+          setLoading(true)
+        }
+
+        try {
+          if (agentId && (profile?.role === 'organization' || profile?.role === 'manager')) {
             const agentData = await fetchAgentForLeadsView(agentId)
             if (!agentData) {
               if (isMounted) {
@@ -291,17 +304,11 @@ export default function Leads() {
             if (!isMounted) return
             setRows(allLeads as LeadRow[])
             setError(null)
-          } catch (e) {
-            if (!isMounted) return
-            setError(e instanceof Error ? e.message : String(e))
-            setRows([])
-          }
-        } else {
-          if (isMounted) {
-            setViewMode('all')
-            setSelectedAgent(null)
-          }
-          try {
+          } else {
+            if (isMounted) {
+              setViewMode('all')
+              setSelectedAgent(null)
+            }
             const { leads: allLeads, organizations: orgData } = await fetchLeadsPageList(null)
             if (!isMounted) return
             setRows(allLeads as LeadRow[])
@@ -309,17 +316,19 @@ export default function Leads() {
             if (profile?.role === 'administrator' && orgData?.length) {
               setOrganizations(orgData)
             }
-          } catch (e) {
-            if (!isMounted) return
-            setError(e instanceof Error ? e.message : String(e))
-            setRows([])
+          }
+        } catch (e) {
+          if (!isMounted) return
+          setError(e instanceof Error ? e.message : String(e))
+          setRows([])
+        } finally {
+          if (isMounted) {
+            setLoading(false)
           }
         }
-
-        setLoading(false)
       })()
     return () => { isMounted = false }
-  }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role, agentId])
+  }, [canViewLeads, profileLoading, profile?.id, profile?.organization_id, profile?.role, agentId])
 
   // Fetch assignable users (organizations/administrators can assign agents; managers can assign their agents)
   useEffect(() => {
@@ -331,12 +340,7 @@ export default function Leads() {
 
       setLoadingUsers(true)
       try {
-        if (
-          profile.role !== 'organization' &&
-          profile.role !== 'manager' &&
-          profile.role !== 'channel_partner' &&
-          profile.role !== 'administrator'
-        ) {
+        if (!canAssignLeads) {
           setAssignableUsers([])
           setLoadingUsers(false)
           return
@@ -352,7 +356,7 @@ export default function Leads() {
     }
 
     fetchAssignableUsers()
-  }, [profile, profile?.id, profile?.role])
+  }, [profile, profile?.id, canAssignLeads])
 
   // Fetch total leads count (excluding deals)
   useEffect(() => {
@@ -365,7 +369,7 @@ export default function Leads() {
 
         try {
           const count = await fetchLeadsTotalCount(
-            agentId && (profile.role === 'organization' || profile.role === 'manager') ? agentId : null
+            agentId && canFilterByAgent ? agentId : null
           )
           if (!isMounted) return
           setTotalLeadsCount(count)
@@ -377,7 +381,7 @@ export default function Leads() {
         }
       })()
     return () => { isMounted = false }
-  }, [canViewLeads, profile, profile?.id, profile?.organization_id, profile?.role, agentId])
+  }, [canViewLeads, profile, profile?.id, profile?.organization_id, canFilterByAgent, agentId])
 
   // Fetch status counts using count queries (not limited to 1000)
   useEffect(() => {
@@ -392,7 +396,7 @@ export default function Leads() {
 
         try {
           const counts = await fetchLeadsStatusCounts(
-            agentId && (profile.role === 'organization' || profile.role === 'manager') ? agentId : null
+            agentId && canFilterByAgent ? agentId : null
           )
           if (!isMounted) return
           setNotContactedCount(counts.notContacted)
@@ -408,7 +412,7 @@ export default function Leads() {
         }
       })()
     return () => { isMounted = false }
-  }, [canViewLeads, profile, profile?.id, profile?.organization_id, profile?.role, agentId])
+  }, [canViewLeads, profile, profile?.id, profile?.organization_id, canFilterByAgent, agentId])
 
   // Fetch filtered count using count query when filters are active (not limited to 1000)
   useEffect(() => {
@@ -429,7 +433,7 @@ export default function Leads() {
 
         try {
           const count = await fetchLeadsFilteredCount({
-            agentId: agentId && (profile.role === 'organization' || profile.role === 'manager') ? agentId : null,
+            agentId: agentId && canFilterByAgent ? agentId : null,
             statusFilter: statusFilter === 'all' ? '' : statusFilter,
             organizationFilter,
             leadSourceFilter
@@ -444,7 +448,7 @@ export default function Leads() {
         }
       })()
     return () => { isMounted = false }
-  }, [canViewLeads, profile, profile?.id, profile?.organization_id, profile?.role, agentId, debouncedSearchTerm, statusFilter, organizationFilter, leadSourceFilter, advancedFilters.conditions.length])
+  }, [canViewLeads, profile, profile?.id, profile?.organization_id, canFilterByAgent, agentId, debouncedSearchTerm, statusFilter, organizationFilter, leadSourceFilter, advancedFilters.conditions.length])
 
   useEffect(() => {
     try {
@@ -2305,7 +2309,7 @@ export default function Leads() {
 
 
 
-            {selectedLeads.size > 0 && (profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'other') && (
+            {selectedLeads.size > 0 && canAssignLeads && (
               <div className="mb-6">
                 <div
                   className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-xl px-6 py-4 bg-gradient-to-r from-[#4f7cc4] to-[#3b6fc1] shadow-lg border border-[#3a67b1]"
@@ -2335,7 +2339,7 @@ export default function Leads() {
                     </button>
 
 
-                    {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'other') && (
+                    {canAssignLeads && (
                       <button
                         onClick={handleOpenBulkAssignModal}
                         disabled={!canBulkAssign || !canAssignLeads}
@@ -2412,7 +2416,7 @@ export default function Leads() {
                         </div>
 
                         <div className='flex flex-row items-center '>
-                          {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'other') && (
+                          {canAssignLeads && (
                             <div className="relative flex items-center mr-3">
                               <div className="relative">
                                 <button
@@ -2702,7 +2706,7 @@ export default function Leads() {
                               )}
                               <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500 text-center min-w-[200px]">
                                 <div className="flex items-center justify-center space-x-3">
-                                  {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator' || profile?.role === 'other') && (
+                                  {canAssignLeads && (
                                     <div className="flex flex-col items-center space-y-3">
                                       {row.assigned_user ? (
                                         <>

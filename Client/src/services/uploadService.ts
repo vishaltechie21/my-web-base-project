@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { API_BASE_URL } from '../api';
+import { API_BASE_URL, getAuthHeaders } from '../api';
 
 export class UploadService {
   /**
@@ -18,8 +18,11 @@ export class UploadService {
       }
       formData.append('folder', folder);
 
+      const authHeaders = getAuthHeaders();
+      const { 'Content-Type': _contentType, ...sessionHeaders } = authHeaders;
       const response = await axios.post(`${API_BASE_URL}/api/upload`, formData, {
         headers: {
+          ...sessionHeaders,
           'Content-Type': 'multipart/form-data',
         },
       });

@@ -5,8 +5,7 @@ create table public.chats (
   seller_id uuid null,
   created_at timestamp with time zone null default now(),
   updated_at timestamp with time zone null default now(),
-  constraint chats_pkey primary key (id),
-  constraint chats_property_id_fkey foreign KEY (property_id) references properties (id) on delete CASCADE
+  constraint chats_pkey primary key (id)
 ) TABLESPACE pg_default;
 
 create index IF not exists idx_chats_buyer_id on public.chats using btree (buyer_id) TABLESPACE pg_default;

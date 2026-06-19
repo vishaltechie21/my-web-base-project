@@ -19,6 +19,7 @@ interface CreateHrRequest {
   email: string;
   password?: string;
   permissions?: string[];
+  designation?: string;
 }
 
 interface AssignRequest {
@@ -40,8 +41,15 @@ export class HrController {
         return;
       }
 
-      const { name, email, password, permissions }: CreateHrRequest = req.body ?? {};
-      const result = await HrService.createHrUser(orgId, name, email, password, permissions);
+      const { name, email, password, permissions, designation }: CreateHrRequest = req.body ?? {};
+      const result = await HrService.createHrUser(
+        orgId,
+        name,
+        email,
+        password,
+        permissions,
+        designation
+      );
 
       res.status(201).json({
         success: true,

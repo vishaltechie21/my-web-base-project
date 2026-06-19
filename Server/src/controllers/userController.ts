@@ -1,7 +1,17 @@
 import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
+import type { CustomRequest } from '../middleware/auth.js';
 import { hashPassword, generateTempPassword } from '../utils/passwordHash.js';
 import crypto from 'crypto';
+import { UserProvisioningService } from '../authorization/UserProvisioningService.js';
+import { ReportingClosureService } from '../authorization/ReportingClosureService.js';
+import { HierarchyService } from '../authorization/HierarchyService.js';
+import { loadAuthContext, getOrganizationAuthMode } from '../authorization/authContextLoader.js';
+import { AuthorizationService } from '../authorization/AuthorizationService.js';
+import { LegacyPermissionEvaluator } from '../authorization/LegacyPermissionEvaluator.js';
+import { shouldEnforceNewAuthorization } from '../authorization/authMode.js';
+import { ProjectAgentController } from './projectAgentController.js';
+import { userCanReceiveLeadTransfers } from '../authorization/leadAuthorization.js';
 
 interface CreateOrganizationRequest {
   name: string;
@@ -10,6 +20,7 @@ interface CreateOrganizationRequest {
   permissions?: string[];
   features?: string[];
   profileImage?: string;
+  designation?: string;
 }
 
 interface CreateManagerRequest {
@@ -20,6 +31,7 @@ interface CreateManagerRequest {
   organizationId: string;
   initialAgents?: InitialAgentRequest[];
   profileImage?: string;
+  designation?: string;
 }
 
 interface InitialAgentRequest {
@@ -42,9 +54,46 @@ interface CreateAgentRequest {
   callerdesk_extension?: string;
   can_call?: boolean;
   agent_type?: 'human' | 'ai';
+  designation?: string;
 }
 
 const MAX_PROFILE_IMAGE_BYTES = 250 * 1024;
+
+async function resolveManagerCreationAccess(
+  req: CustomRequest,
+  organizationId: string
+): Promise<{ allowed: boolean; parentManagerId: string }> {
+  const creatorId = req.userId;
+  const creatorRole = req.userRole;
+
+  if (!creatorId || !creatorRole) {
+    return { allowed: false, parentManagerId: organizationId };
+  }
+
+  if (creatorRole === 'administrator') {
+    return { allowed: true, parentManagerId: organizationId };
+  }
+
+  if (creatorRole === 'organization' && creatorId === organizationId) {
+    return { allowed: true, parentManagerId: organizationId };
+  }
+
+  const ctx = await loadAuthContext(creatorId, creatorRole, req.organizationId ?? undefined);
+  if (!ctx || ctx.organizationId !== organizationId) {
+    return { allowed: false, parentManagerId: organizationId };
+  }
+
+  const mode = await getOrganizationAuthMode(organizationId);
+  const hasAddManagersPermission = shouldEnforceNewAuthorization(mode)
+    ? await AuthorizationService.can(ctx, 'users', 'add_managers')
+    : LegacyPermissionEvaluator.hasLegacyPermission(ctx, 'add_managers');
+
+  if (!hasAddManagersPermission) {
+    return { allowed: false, parentManagerId: organizationId };
+  }
+
+  return { allowed: true, parentManagerId: creatorId };
+}
 
 const getApproxImageSizeFromDataUrl = (dataUrl: string | null | undefined): number | null => {
   if (!dataUrl) {
@@ -88,7 +137,8 @@ export class UserController {
         password,
         permissions,
         features,
-        profileImage
+        profileImage,
+        designation,
       }: CreateOrganizationRequest = req.body;
 
       // Validate required fields
@@ -172,6 +222,18 @@ export class UserController {
       // Hash password on backend
       const passwordHash = hashPassword(plainPassword);
 
+      const organizationAuthFields = await UserProvisioningService.buildUserInsertFields(
+        {
+          userId: organizationId,
+          legacyRole: 'organization',
+          organizationId,
+          permissions: permissions || [],
+          features: features || [],
+          designationName: designation ?? null,
+        },
+        { linkDesignation: false }
+      );
+
       // Create organization
       const { data: insertedOrg, error: insertError } = await supabase
         .from('users')
@@ -184,11 +246,10 @@ export class UserController {
           parent_id: creatorId,
           organization_id: organizationId,
           status: 'active',
-          permissions: permissions || [],
-          features: features || [],
           profile_image: profileImage || null,
           created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
+          updated_at: new Date().toISOString(),
+          ...organizationAuthFields,
         })
         .select()
         .single();
@@ -201,6 +262,22 @@ export class UserController {
         });
         return;
       }
+
+      await UserProvisioningService.afterUserCreated(
+        {
+          userId: organizationId,
+          legacyRole: 'organization',
+          organizationId,
+          permissions: permissions || [],
+          features: features || [],
+          designationName: designation ?? null,
+        },
+        {
+          organizationName: name,
+          organizationToken: insertedOrg.organization_token,
+          organizationStatus: insertedOrg.status,
+        }
+      );
 
       res.status(201).json({
         success: true,
@@ -239,7 +316,8 @@ export class UserController {
         phone,
         organizationId,
         initialAgents,
-        profileImage
+        profileImage,
+        designation,
       }: CreateManagerRequest = req.body;
 
       // Validate required fields
@@ -360,10 +438,6 @@ export class UserController {
         return;
       }
 
-      // Get creator info
-      const creatorId = (req as { userId?: string }).userId || null;
-      const creatorRole = (req as { userRole?: string }).userRole || null;
-
       // Verify organization exists and creator has permission
       const { data: organization, error: orgError } = await supabase
         .from('users')
@@ -380,14 +454,16 @@ export class UserController {
         return;
       }
 
-      // Verify creator is administrator or the organization itself
-      if (creatorRole !== 'administrator' && creatorId !== organizationId) {
+      const creationAccess = await resolveManagerCreationAccess(req as CustomRequest, organizationId);
+      if (!creationAccess.allowed) {
         res.status(403).json({
           success: false,
           error: 'Unauthorized to create managers for this organization'
         });
         return;
       }
+
+      const parentManagerId = creationAccess.parentManagerId;
 
       // Check if email already exists in users or clients
       const { data: existingUser } = await supabase
@@ -514,6 +590,14 @@ export class UserController {
       // Hash password on backend
       const passwordHash = hashPassword(plainPassword);
 
+      const managerAuthFields = await UserProvisioningService.buildUserInsertFields({
+        userId: '',
+        legacyRole: 'manager',
+        organizationId,
+        managerId: parentManagerId,
+        designationName: designation ?? null,
+      });
+
       // Create manager
       const { data: insertedManager, error: insertError } = await supabase
         .from('users')
@@ -523,12 +607,14 @@ export class UserController {
           phone,
           password_hash: passwordHash,
           role: 'manager',
-          parent_id: organizationId,
+          parent_id: parentManagerId,
+          reporting_manager_id: parentManagerId,
           organization_id: organizationId,
           status: 'active',
           profile_image: profileImage || null,
           created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
+          updated_at: new Date().toISOString(),
+          ...managerAuthFields,
         })
         .select()
         .single();
@@ -552,6 +638,13 @@ export class UserController {
       }> = [];
       const createdAgentIds: string[] = [];
 
+      const agentAuthFields = await UserProvisioningService.buildUserInsertFields({
+        userId: '',
+        legacyRole: 'agent',
+        organizationId,
+        managerId: insertedManager.id,
+      });
+
       for (const agentCandidate of trimmedAgents) {
         const agentPlainPassword = agentCandidate.password;
         const agentPasswordHash = hashPassword(agentPlainPassword);
@@ -570,7 +663,8 @@ export class UserController {
             status: 'active',
             profile_image: agentCandidate.profileImage || null,
             created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString()
+            updated_at: new Date().toISOString(),
+            ...agentAuthFields,
           })
           .select()
           .single();
@@ -606,6 +700,31 @@ export class UserController {
           status: insertedAgent.status
         });
       }
+
+      await UserProvisioningService.afterUserCreated(
+        {
+          userId: insertedManager.id,
+          legacyRole: 'manager',
+          organizationId,
+          managerId: organizationId,
+          designationName: designation ?? null,
+        },
+        { rebuildReportingClosure: false }
+      );
+
+      for (const createdAgent of createdAgents) {
+        await UserProvisioningService.afterUserCreated(
+          {
+            userId: createdAgent.id,
+            legacyRole: 'agent',
+            organizationId,
+            managerId: insertedManager.id,
+          },
+          { rebuildReportingClosure: false }
+        );
+      }
+
+      await ReportingClosureService.rebuildForOrganization(organizationId);
 
       res.status(201).json({
         success: true,
@@ -647,7 +766,8 @@ export class UserController {
         callerdesk_member_id,
         callerdesk_extension,
         can_call,
-        agent_type
+        agent_type,
+        designation,
       }: CreateAgentRequest = req.body;
 
       const normalizedName = String(name || '').trim();
@@ -745,12 +865,24 @@ export class UserController {
         return;
       }
 
-      if ((creatorRole === 'manager' || creatorRole === 'channel_partner') && creatorId !== normalizedManagerId) {
-        res.status(403).json({
-          success: false,
-          error: 'Managers can only create agents under themselves'
-        });
-        return;
+      if (creatorRole === 'manager' || creatorRole === 'channel_partner') {
+        const canAssignUnderManager =
+          creatorId === normalizedManagerId ||
+          (creatorId
+            ? await HierarchyService.isDescendantOf(
+                normalizedOrganizationId,
+                creatorId,
+                normalizedManagerId
+              )
+            : false);
+
+        if (!canAssignUnderManager) {
+          res.status(403).json({
+            success: false,
+            error: 'Managers can only create agents under themselves or managers in their team'
+          });
+          return;
+        }
       }
 
       if (creatorRole === 'organization' && creatorId !== normalizedOrganizationId) {
@@ -813,6 +945,14 @@ export class UserController {
       // Hash password on backend
       const passwordHash = hashPassword(plainPassword);
 
+      const agentAuthFields = await UserProvisioningService.buildUserInsertFields({
+        userId: '',
+        legacyRole: 'agent',
+        organizationId: normalizedOrganizationId,
+        managerId: normalizedManagerId,
+        designationName: designation ?? null,
+      });
+
       // Create agent
       const { data: insertedAgent, error: insertError } = await supabase
         .from('users')
@@ -832,7 +972,8 @@ export class UserController {
           callerdesk_extension: callerdesk_extension || null,
           is_available_for_calls: can_call === true,
           created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
+          updated_at: new Date().toISOString(),
+          ...agentAuthFields,
         })
         .select()
         .single();
@@ -845,6 +986,14 @@ export class UserController {
         });
         return;
       }
+
+      await UserProvisioningService.afterUserCreated({
+        userId: insertedAgent.id,
+        legacyRole: 'agent',
+        organizationId: normalizedOrganizationId,
+        managerId: normalizedManagerId,
+        designationName: designation ?? null,
+      });
 
       res.status(201).json({
         success: true,
@@ -943,7 +1092,19 @@ export class UserController {
       const typed = req as any;
       const callerId = typed.userId;
       const callerRole = typed.userRole;
-      const { name, email, password, role, organization_id, reporting_manager_id, ...extra } = req.body;
+      const {
+        name,
+        email,
+        password,
+        role,
+        organization_id,
+        reporting_manager_id,
+        designation,
+        permissions,
+        features,
+        projectIds,
+        ...extra
+      } = req.body;
 
       if (!callerId || !callerRole) {
         res.status(401).json({ success: false, error: 'Unauthorized' });
@@ -966,8 +1127,27 @@ export class UserController {
         return;
       }
 
-      const plainPassword = password || generateTempPassword();
+      const trimmedPassword = typeof password === 'string' ? password.trim() : '';
+      if (!trimmedPassword) {
+        res.status(400).json({ success: false, error: 'Password is required' });
+        return;
+      }
+      if (trimmedPassword.length < 8 || trimmedPassword.length > 16) {
+        res.status(400).json({
+          success: false,
+          error: 'Password must be between 8 and 16 characters',
+        });
+        return;
+      }
+
+      const plainPassword = trimmedPassword;
       const passwordHash = hashPassword(plainPassword);
+
+      const r_manager_id = reporting_manager_id || null;
+      const hierarchyParentId = r_manager_id ?? orgId;
+      let systemRoleValue = 'user';
+      if (role === 'administrator') systemRoleValue = 'administrator';
+      else if (role === 'organization') systemRoleValue = 'organization';
 
       const { data: user, error: insertError } = await supabase
         .from('users')
@@ -977,7 +1157,10 @@ export class UserController {
           password_hash: passwordHash,
           role: role || 'agent',
           organization_id: orgId,
-          reporting_manager_id: reporting_manager_id || null,
+          reporting_manager_id: r_manager_id,
+          parent_id: hierarchyParentId,
+          manager_id: hierarchyParentId,
+          system_role: systemRoleValue,
           status: 'active',
           ...extra,
           created_at: new Date().toISOString(),
@@ -988,10 +1171,43 @@ export class UserController {
 
       if (insertError) throw insertError;
 
+      // Invoke provisioning service for permissions, features, designation, and closure trees
+      await UserProvisioningService.afterUserCreated({
+        userId: user.id,
+        legacyRole: role || 'agent',
+        organizationId: orgId,
+        managerId: hierarchyParentId,
+        designationName: designation || null,
+        permissions: Array.isArray(permissions) ? permissions : null,
+        features: Array.isArray(features) ? features : null,
+        explicitEntitlements: Array.isArray(permissions) && Array.isArray(features),
+      });
+
+      // Rebuild reporting closure so the new user appears in their supervisor's hierarchy immediately.
+      // Fire-and-forget — non-blocking so we don't delay the response.
+      if (orgId) {
+        ReportingClosureService.rebuildForOrganization(String(orgId)).catch((err) =>
+          console.error('[UserController] closure rebuild error after createUser:', err)
+        );
+      }
+
+      // Synchronize project assignments if passed
+      if (Array.isArray(projectIds)) {
+        await UserController.syncUserProjectAssignments(user.id, projectIds);
+      }
+
+      // Query the fully populated user row
+      const { data: updatedUser, error: fetchError } = await supabase
+        .from('users')
+        .select('*')
+        .eq('id', user.id)
+        .single();
+
+      if (fetchError) throw fetchError;
+
       res.status(201).json({
         success: true,
-        data: user,
-        tempPassword: !password ? plainPassword : undefined
+        data: updatedUser,
       });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
@@ -1037,7 +1253,7 @@ export class UserController {
         return;
       }
 
-      const { role, organization_id, organizationId, reporting_manager_id, hr_manager_id, status, search } = req.query;
+      const { role, organization_id, organizationId, reporting_manager_id, hr_manager_id, status, search, permission } = req.query;
 
       let query = supabase.from('users').select('*');
 
@@ -1049,16 +1265,34 @@ export class UserController {
         }
       } else if (callerRole === 'organization') {
         query = query.eq('organization_id', callerId);
-      } else if (callerRole === 'manager') {
-        query = query.or(`id.eq.${callerId},reporting_manager_id.eq.${callerId},parent_id.eq.${callerId}`);
       } else if (callerRole === 'hr') {
         const orgId = typed.organizationId;
         if (orgId) {
           query = query.eq('organization_id', orgId);
         }
       } else {
-        // Agents only see themselves
-        query = query.eq('id', callerId);
+        const orgId = typed.organizationId || (callerRole === 'organization' ? callerId : null);
+        let descendants: string[] = [];
+        if (orgId) {
+          descendants = await HierarchyService.getDescendantUserIds(orgId, callerId);
+        } else {
+          const { data: legacyDescendants } = await supabase
+            .from('users')
+            .select('id')
+            .eq('parent_id', callerId);
+          descendants = (legacyDescendants || []).map((u) => u.id);
+        }
+
+        if (role === 'administrator') {
+          // System administrators are global, allow query
+        } else if (role === 'manager' && orgId) {
+          query = query.eq('organization_id', orgId);
+        } else if (descendants.length > 0) {
+          const allowedIds = [callerId, ...descendants];
+          query = query.in('id', allowedIds);
+        } else {
+          query = query.eq('id', callerId);
+        }
       }
 
       if (search && typeof search === 'string') {
@@ -1085,6 +1319,9 @@ export class UserController {
       if (status) query = query.eq('status', status);
       if (reporting_manager_id) query = query.eq('reporting_manager_id', reporting_manager_id);
       if (hr_manager_id) query = query.eq('hr_manager_id', hr_manager_id);
+      if (permission && typeof permission === 'string') {
+        query = query.contains('permissions', [permission]);
+      }
 
       const { data, error } = await query.order('name');
       if (error) throw error;
@@ -1145,19 +1382,72 @@ export class UserController {
    */
   static async updateEmployeeProfile(req: Request, res: Response): Promise<void> {
     try {
-      const { id } = req.params;
+      const { id: userId } = req.params;
+      if (!userId) {
+        res.status(400).json({ success: false, error: 'User id is required' });
+        return;
+      }
 
-      // Safely strip non-database fields from frontend payloads (e.g. document collections)
-      const { documents, password, ...updateFields } = req.body;
+      const {
+        documents,
+        password,
+        permissions,
+        features,
+        designation,
+        reporting_manager_id,
+        hr_manager_id,
+        role,
+        projectIds,
+        ...updateFields
+      } = req.body;
 
-      const updateData: any = {
+      const { data: existingUser, error: existingError } = await supabase
+        .from('users')
+        .select('id, role, organization_id, reporting_manager_id, permissions, features, designation')
+        .eq('id', userId)
+        .single();
+
+      if (existingError || !existingUser) {
+        res.status(404).json({ success: false, error: 'User not found' });
+        return;
+      }
+
+      const resolvedRole = (role ?? existingUser.role ?? 'other').toLowerCase();
+      const resolvedReportingManagerId =
+        reporting_manager_id === '' ? null : (reporting_manager_id ?? existingUser.reporting_manager_id ?? null);
+      const resolvedHrManagerId = hr_manager_id === '' ? null : hr_manager_id ?? null;
+
+      const updateData: Record<string, unknown> = {
         ...updateFields,
-        updated_at: new Date().toISOString()
+        updated_at: new Date().toISOString(),
       };
 
-      // Sanitize UUID fields - convert empty strings to null to avoid Postgres errors
-      const uuidFields = ['parent_id', 'reporting_manager_id', 'hr_manager_id', 'organization_id', 'shift_id', 'working_day_plan_id'];
-      uuidFields.forEach(field => {
+      if (role !== undefined) {
+        updateData.role = resolvedRole;
+      }
+      if (reporting_manager_id !== undefined) {
+        const hierarchyParentId = resolvedReportingManagerId ?? existingUser.organization_id;
+        updateData.reporting_manager_id = resolvedReportingManagerId;
+        updateData.parent_id = hierarchyParentId;
+        updateData.manager_id = hierarchyParentId;
+      }
+      if (hr_manager_id !== undefined) {
+        updateData.hr_manager_id = resolvedHrManagerId;
+      }
+      if (designation !== undefined) {
+        updateData.designation = designation;
+      }
+
+      const uuidFields = [
+        'parent_id',
+        'reporting_manager_id',
+        'hr_manager_id',
+        'organization_id',
+        'shift_id',
+        'working_day_plan_id',
+        'manager_id',
+      ];
+      uuidFields.forEach((field) => {
         if (updateData[field] === '') {
           updateData[field] = null;
         }
@@ -1165,24 +1455,430 @@ export class UserController {
 
       if (password) {
         updateData.password_hash = await hashPassword(password);
-        updateData.temp_password = password; // Preserve existing behavior of storing temp password
+        updateData.temp_password = password;
       }
 
-      console.log(`[UserController] Updating profile ${id}:`, JSON.stringify(updateData, null, 2));
-
-      const { data, error } = await supabase
-        .from('users')
-        .update(updateData)
-        .eq('id', id)
-        .select()
-        .single();
+      const { error } = await supabase.from('users').update(updateData).eq('id', userId);
 
       if (error) {
-        console.error(`[UserController] Error updating profile ${id}:`, error);
+        console.error(`[UserController] Error updating profile ${userId}:`, error);
         throw error;
       }
+
+      // Rebuild closure immediately when reporting_manager_id changes
+      // so My Team pages reflect the updated hierarchy without waiting for the next cache expiry.
+      const reportingManagerChanged = reporting_manager_id !== undefined &&
+        resolvedReportingManagerId !== (existingUser.reporting_manager_id ?? null);
+      if (reportingManagerChanged && existingUser.organization_id) {
+        ReportingClosureService.rebuildForOrganization(String(existingUser.organization_id)).catch((err) =>
+          console.error('[UserController] closure rebuild error (reporting manager changed):', err)
+        );
+
+        // If reporting manager changed, check all active projects of this user and assign them to the new manager recursively
+        if (resolvedReportingManagerId) {
+          try {
+            const { data: userProjects } = await supabase
+              .from('project_agents')
+              .select('project_id')
+              .eq('agent_id', userId)
+              .eq('is_active', true);
+            
+            if (userProjects && userProjects.length > 0) {
+              const projectIds = userProjects.map(up => up.project_id);
+              await ProjectAgentController.ensureSupervisorHasProjectsForManager(resolvedReportingManagerId, projectIds);
+            }
+          } catch (err) {
+            console.error('[UserController] Error auto-assigning projects to supervisor on manager change:', err);
+          }
+        }
+      }
+
+      const shouldProvision =
+        Array.isArray(permissions) ||
+        Array.isArray(features) ||
+        role !== undefined ||
+        designation !== undefined ||
+        reporting_manager_id !== undefined;
+
+      if (shouldProvision) {
+        const resolvedPermissions = Array.isArray(permissions)
+          ? permissions
+          : (existingUser.permissions as string[] | null);
+        const resolvedFeatures = Array.isArray(features)
+          ? features
+          : (existingUser.features as string[] | null);
+        const resolvedDesignation =
+          designation !== undefined ? designation : (existingUser.designation as string | null);
+
+        await UserProvisioningService.afterUserCreated({
+          userId,
+          legacyRole: resolvedRole,
+          organizationId: existingUser.organization_id ?? null,
+          managerId: resolvedReportingManagerId ?? existingUser.organization_id ?? null,
+          designationName: resolvedDesignation,
+          permissions: resolvedPermissions,
+          features: resolvedFeatures,
+          explicitEntitlements: Array.isArray(permissions) && Array.isArray(features),
+        });
+      }
+
+      // Rebuild closure if reporting chain changed — ensures the transitive hierarchy stays accurate.
+      if (reporting_manager_id !== undefined && existingUser.organization_id) {
+        ReportingClosureService.rebuildForOrganization(String(existingUser.organization_id)).catch((err) =>
+          console.error('[UserController] closure rebuild error after updateUser:', err)
+        );
+      }
+
+      // Synchronize project assignments if passed
+      if (Array.isArray(projectIds)) {
+        await UserController.syncUserProjectAssignments(userId, projectIds);
+      }
+
+      const { data, error: fetchError } = await supabase
+        .from('users')
+        .select('*')
+        .eq('id', userId)
+        .single();
+
+      if (fetchError) {
+        throw fetchError;
+      }
+
       res.json({ success: true, data });
     } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Bulk transfer users to a new reporting manager
+   * POST /api/users/transfer
+   */
+  static async transferUsers(req: Request, res: Response): Promise<void> {
+    try {
+      const { userIds, newManagerId } = req.body;
+      if (!Array.isArray(userIds) || userIds.length === 0) {
+        res.status(400).json({ success: false, error: 'userIds array is required' });
+        return;
+      }
+
+      // If newManagerId is empty string, convert to null
+      const targetManagerId = newManagerId === '' ? null : newManagerId;
+
+      // Get organization id from the first user
+      const { data: firstUser, error: firstUserError } = await supabase
+        .from('users')
+        .select('organization_id')
+        .eq('id', userIds[0])
+        .single();
+
+      if (firstUserError || !firstUser) {
+        res.status(404).json({ success: false, error: 'User(s) not found' });
+        return;
+      }
+
+      const orgId = firstUser.organization_id;
+      if (!orgId) {
+        res.status(400).json({ success: false, error: 'Users must belong to an organization' });
+        return;
+      }
+
+      // If targetManagerId is provided, verify scope and cycles
+      if (targetManagerId) {
+        const { data: targetManager, error: targetError } = await supabase
+          .from('users')
+          .select('id, organization_id, system_role, role')
+          .eq('id', targetManagerId)
+          .single();
+
+        if (targetError || !targetManager) {
+          res.status(404).json({ success: false, error: 'Target manager not found' });
+          return;
+        }
+
+        if (targetManager.system_role === 'administrator' || targetManager.role === 'administrator') {
+          res.status(400).json({ success: false, error: 'Target manager cannot be an administrator' });
+          return;
+        }
+
+        if (targetManager.organization_id !== orgId) {
+          res.status(400).json({ success: false, error: 'Target manager must belong to the same organization' });
+          return;
+        }
+
+        // Cycle check: target manager cannot be in userIds or their descendants
+        const { data: descendants, error: closureError } = await supabase
+          .from('reporting_closure')
+          .select('descendant_id')
+          .in('ancestor_id', userIds)
+          .eq('organization_id', orgId);
+
+        if (!closureError && descendants) {
+          const descendantIds = descendants.map((d) => d.descendant_id);
+          if (userIds.includes(targetManagerId) || descendantIds.includes(targetManagerId)) {
+            res.status(400).json({ success: false, error: 'Cycle detected: target manager cannot report to their own descendants' });
+            return;
+          }
+        }
+      }
+
+      // Update in Supabase
+      const { error: updateError } = await supabase
+        .from('users')
+        .update({
+          reporting_manager_id: targetManagerId,
+          manager_id: targetManagerId,
+          parent_id: targetManagerId ?? orgId,
+          updated_at: new Date().toISOString()
+        })
+        .in('id', userIds);
+
+      if (updateError) {
+        throw updateError;
+      }
+
+      // Rebuild closure tree once
+      await ReportingClosureService.rebuildForOrganization(orgId);
+
+      // Auto-assign projects of transferred users to the new manager recursively
+      if (targetManagerId) {
+        try {
+          const { data: userProjects } = await supabase
+            .from('project_agents')
+            .select('project_id')
+            .in('agent_id', userIds)
+            .eq('is_active', true);
+
+          if (userProjects && userProjects.length > 0) {
+            const projectIds = Array.from(new Set(userProjects.map(up => up.project_id)));
+            await ProjectAgentController.ensureSupervisorHasProjectsForManager(targetManagerId, projectIds);
+          }
+        } catch (err) {
+          console.error('[UserController] Error auto-assigning projects to supervisor on transferUsers:', err);
+        }
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('[UserController] Error in transferUsers:', error);
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  static async deleteAndTransferUser(req: Request, res: Response): Promise<void> {
+    try {
+      const { id: userIdToDelete } = req.params;
+      const { transferToId } = req.body;
+
+      if (!userIdToDelete) {
+        res.status(400).json({ success: false, error: 'User ID to delete is required' });
+        return;
+      }
+
+      if (!transferToId) {
+        res.status(400).json({ success: false, error: 'Recipient User ID is required' });
+        return;
+      }
+
+      if (userIdToDelete === transferToId) {
+        res.status(400).json({ success: false, error: 'Cannot delete and transfer to the same user' });
+        return;
+      }
+
+      // 1. Fetch user to delete
+      const { data: userToDelete, error: userError } = await supabase
+        .from('users')
+        .select('id, organization_id, role')
+        .eq('id', userIdToDelete)
+        .single();
+
+      if (userError || !userToDelete) {
+        res.status(404).json({ success: false, error: 'User to delete not found' });
+        return;
+      }
+
+      const orgId = userToDelete.organization_id;
+      if (!orgId) {
+        res.status(400).json({ success: false, error: 'User to delete must belong to an organization' });
+        return;
+      }
+
+      // Check hierarchy/role access permissions
+      const customReq = req as CustomRequest;
+      const reqRole = customReq.userRole;
+      const reqUserId = customReq.userId;
+
+      if (reqRole !== 'administrator') {
+        if (reqRole === 'organization') {
+          if (customReq.organizationId !== orgId) {
+            res.status(403).json({ success: false, error: 'Forbidden: Cannot delete user from another organization' });
+            return;
+          }
+        } else if (reqRole === 'manager') {
+          // Verify that userIdToDelete is a descendant of the manager reqUserId
+          const { data: closureData, error: closureError } = await supabase
+            .from('reporting_closure')
+            .select('descendant_id')
+            .eq('ancestor_id', reqUserId)
+            .eq('descendant_id', userIdToDelete)
+            .eq('organization_id', orgId)
+            .single();
+
+          if (closureError || !closureData) {
+            res.status(403).json({ success: false, error: 'Forbidden: You can only delete users reporting to you' });
+            return;
+          }
+        } else {
+          res.status(403).json({ success: false, error: 'Forbidden: Insufficient permissions to delete users' });
+          return;
+        }
+      }
+
+      // 2. Fetch target recipient user
+      const { data: recipientUser, error: recipientError } = await supabase
+        .from('users')
+        .select('id, organization_id, status, role, permissions')
+        .eq('id', transferToId)
+        .single();
+
+      if (recipientError || !recipientUser) {
+        res.status(404).json({ success: false, error: 'Recipient user not found' });
+        return;
+      }
+
+      if (recipientUser.organization_id !== orgId) {
+        res.status(400).json({ success: false, error: 'Recipient user must belong to the same organization' });
+        return;
+      }
+
+      if (recipientUser.status !== 'active') {
+        res.status(400).json({ success: false, error: 'Recipient user must be active' });
+        return;
+      }
+
+      if (!userCanReceiveLeadTransfers(recipientUser)) {
+        res.status(400).json({
+          success: false,
+          error: 'Recipient user must have Assign Lead permission',
+        });
+        return;
+      }
+
+      // 3. Reassign active leads
+      const { error: leadsError } = await supabase
+        .from('leads')
+        .update({
+          assigned_to: transferToId,
+          updated_at: new Date().toISOString()
+        })
+        .eq('assigned_to', userIdToDelete);
+
+      if (leadsError) {
+        throw new Error(`Failed to transfer leads: ${leadsError.message}`);
+      }
+
+      // 4. Reassign active hrms_tasks / tasks
+      try {
+        await supabase
+          .from('hrms_tasks')
+          .update({
+            assigned_to: transferToId,
+            updated_at: new Date().toISOString()
+          })
+          .eq('assigned_to', userIdToDelete);
+      } catch (e) {
+        console.warn('hrms_tasks table not available or error:', e);
+      }
+
+      try {
+        await supabase
+          .from('tasks')
+          .update({
+            assigned_to: transferToId,
+            updated_at: new Date().toISOString()
+          })
+          .eq('assigned_to', userIdToDelete);
+      } catch (e) {
+        console.warn('tasks table not available or error:', e);
+      }
+
+      // 5. Reassign reporting team members (depth 1)
+      const { data: subagents, error: subagentsError } = await supabase
+        .from('users')
+        .select('id')
+        .or(`parent_id.eq.${userIdToDelete},reporting_manager_id.eq.${userIdToDelete}`);
+
+      if (!subagentsError && subagents && subagents.length > 0) {
+        const subagentIds = subagents.map(s => s.id);
+        const { error: reassignError } = await supabase
+          .from('users')
+          .update({
+            reporting_manager_id: transferToId,
+            manager_id: transferToId,
+            parent_id: transferToId,
+            updated_at: new Date().toISOString()
+          })
+          .in('id', subagentIds);
+
+        if (reassignError) {
+          throw new Error(`Failed to transfer reporting agents: ${reassignError.message}`);
+        }
+
+        // Auto-assign projects of transferred agents to the new manager recursively
+        try {
+          const { data: userProjects } = await supabase
+            .from('project_agents')
+            .select('project_id')
+            .in('agent_id', subagentIds)
+            .eq('is_active', true);
+
+          if (userProjects && userProjects.length > 0) {
+            const projectIds = Array.from(new Set(userProjects.map(up => up.project_id)));
+            await ProjectAgentController.ensureSupervisorHasProjectsForManager(transferToId, projectIds);
+          }
+        } catch (projErr) {
+          console.error('[UserController] Error auto-assigning projects during deleteAndTransfer:', projErr);
+        }
+      }
+
+      // 6. Clear remaining user references that block deletion
+      try {
+        await supabase
+          .from('hrms_tasks')
+          .update({
+            assigned_by: transferToId,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('assigned_by', userIdToDelete);
+      } catch (e) {
+        console.warn('hrms_tasks assigned_by cleanup not available or error:', e);
+      }
+
+      try {
+        await supabase
+          .from('call_logs')
+          .update({ agent_id: null })
+          .eq('agent_id', userIdToDelete);
+      } catch (e) {
+        console.warn('call_logs agent_id cleanup not available or error:', e);
+      }
+
+      // 7. Permanently delete the user
+      const { error: deleteError } = await supabase
+        .from('users')
+        .delete()
+        .eq('id', userIdToDelete);
+
+      if (deleteError) {
+        throw new Error(`Failed to delete user: ${deleteError.message}`);
+      }
+
+      // 8. Rebuild closure tree once
+      await ReportingClosureService.rebuildForOrganization(orgId);
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('[UserController] Error in deleteAndTransferUser:', error);
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }
   }
@@ -1278,14 +1974,139 @@ export class UserController {
   }
 
   /**
+   * Get the authenticated user's own profile (no users.view permission required).
+   * GET /api/users/me
+   */
+  static async getCurrentUserProfile(req: Request, res: Response): Promise<void> {
+    try {
+      const typed = req as CustomRequest;
+      const userId = typed.userId;
+
+      if (!userId) {
+        res.status(401).json({ success: false, error: 'Not authenticated' });
+        return;
+      }
+
+      const { data, error } = await supabase.from('users').select('*').eq('id', userId).single();
+      if (error || !data) {
+        res.status(404).json({ success: false, error: 'User not found' });
+        return;
+      }
+
+      const orgId = data.organization_id || (data.role === 'organization' ? data.id : null);
+      let descendants: string[] = [];
+      if (orgId) {
+        descendants = await HierarchyService.getDescendantUserIds(orgId, userId);
+      } else {
+        const { data: legacyDescendants } = await supabase
+          .from('users')
+          .select('id')
+          .eq('parent_id', userId);
+        descendants = (legacyDescendants || []).map((u) => u.id);
+      }
+
+      const is_supervisor = descendants.length > 0;
+      const responseData = {
+        ...data,
+        is_supervisor,
+        descendant_ids: descendants
+      };
+
+      res.json({ success: true, data: responseData });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get the calling user's full transitive team (all descendants, any role).
+   * Role-agnostic: whoever has parent_id pointing up to the caller at any depth is included.
+   * GET /api/users/my-team
+   */
+  static async getMyTeam(req: Request, res: Response): Promise<void> {
+    try {
+      const typed = req as CustomRequest;
+      const callerId: string = typed.userId ?? '';
+      if (!callerId) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+
+      let orgId: string | null =
+        typed.organizationId ?? (typed.userRole === 'organization' ? callerId : null);
+
+      if (!orgId) {
+        const { data: callerRow } = await supabase
+          .from('users')
+          .select('organization_id, role')
+          .eq('id', callerId)
+          .maybeSingle();
+
+        if (callerRow) {
+          orgId =
+            (callerRow.organization_id as string | null) ??
+            (callerRow.role === 'organization' ? callerId : null);
+        }
+      }
+
+      const descendantIds = orgId
+        ? await HierarchyService.getDescendantUserIds(orgId, callerId)
+        : await HierarchyService.getDescendantUserIdsRecursive(callerId);
+
+      if (descendantIds.length === 0) {
+        res.json({ success: true, data: [] });
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from('users')
+        .select('id, name, email, role, designation, status, profile_image, parent_id, reporting_manager_id, organization_id, features, permissions, created_at')
+        .in('id', descendantIds)
+        .order('name');
+
+      if (error) throw error;
+
+      res.json({ success: true, data: data ?? [] });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
    * Get user by ID
    * GET /api/users/:id
    */
   static async getUserById(req: Request, res: Response): Promise<void> {
     try {
       const { id } = req.params;
+      const typed = req as any;
+      const callerId = typed.userId;
+      const callerRole = typed.userRole;
+      const callerOrgId = typed.organizationId;
+
+      if (!callerId) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+
       const { data, error } = await supabase.from('users').select('*').eq('id', id).single();
-      if (error) throw error;
+      if (error) {
+        res.status(404).json({ success: false, error: 'User not found' });
+        return;
+      }
+
+      // Enforce organization boundaries
+      if (callerRole !== 'administrator') {
+        const isSelf = callerId === data.id;
+        const isOrgMatch = callerOrgId && (callerOrgId === data.organization_id || id === callerOrgId);
+        const isUserOrg = callerRole === 'organization' && data.organization_id === callerId;
+        
+        if (!isSelf && !isOrgMatch && !isUserOrg) {
+          res.status(403).json({ success: false, error: 'Forbidden: Insufficient permissions' });
+          return;
+        }
+      }
+
       res.json({ success: true, data });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
@@ -1474,6 +2295,72 @@ export class UserController {
     } catch (error) {
       console.error('Error checking email availability:', error);
       res.status(500).json({ success: false, error: 'Internal server error' });
+    }
+  }
+
+  static async syncUserProjectAssignments(userId: string, projectIds: string[]): Promise<void> {
+    // 1. Get existing assignments
+    const { data: existingAssignments, error: getError } = await supabase
+      .from('project_agents')
+      .select('project_id')
+      .eq('agent_id', userId);
+
+    if (getError) throw getError;
+
+    const existingProjectIds = new Set((existingAssignments || []).map(a => a.project_id));
+    const projectsToDeactivate = Array.from(existingProjectIds).filter(id => !projectIds.includes(id));
+
+    if (projectsToDeactivate.length > 0) {
+      const { error: deactivateError } = await supabase
+        .from('project_agents')
+        .update({ is_active: false, updated_at: new Date().toISOString() })
+        .eq('agent_id', userId)
+        .in('project_id', projectsToDeactivate);
+
+      if (deactivateError) throw deactivateError;
+    }
+
+    if (projectIds.length > 0) {
+      const assignments = projectIds.map((projectId: string) => ({
+        project_id: projectId,
+        agent_id: userId,
+        is_active: true
+      }));
+
+      const { error: upsertError } = await supabase
+        .from('project_agents')
+        .upsert(assignments, { onConflict: 'project_id,agent_id' });
+
+      if (upsertError) throw upsertError;
+
+      // Ensure they are all set to active if they already existed but were inactive
+      const { error: activateError } = await supabase
+        .from('project_agents')
+        .update({ is_active: true, updated_at: new Date().toISOString() })
+        .eq('agent_id', userId)
+        .in('project_id', projectIds);
+
+      if (activateError) throw activateError;
+    }
+
+    // Ensure supervisor recursively has these projects
+    if (projectIds.length > 0) {
+      try {
+        const { data: user } = await supabase
+          .from('users')
+          .select('reporting_manager_id, parent_id')
+          .eq('id', userId)
+          .single();
+        
+        if (user) {
+          const supervisorId = user.reporting_manager_id || user.parent_id;
+          if (supervisorId) {
+            await ProjectAgentController.ensureSupervisorHasProjectsForManager(supervisorId, projectIds);
+          }
+        }
+      } catch (err) {
+        console.error('[UserController] Error in syncUserProjectAssignments supervisor check:', err);
+      }
     }
   }
 }

@@ -15,8 +15,15 @@ interface MissedCall {
   call_type: string;
 }
 
+const PREVIEW_LIMIT = 5;
+const ORG_FULL_LIMIT = 500;
 
-export default function MissedCallNotifications() {
+interface MissedCallNotificationsProps {
+  /** When true, loads all org missed calls (scrollable) instead of the latest 5 preview. */
+  showAll?: boolean;
+}
+
+export default function MissedCallNotifications({ showAll = false }: MissedCallNotificationsProps) {
   const { data: user } = useProfile();
   const navigate = useNavigate();
   const [missedCalls, setMissedCalls] = useState<MissedCall[]>([]);
@@ -35,7 +42,7 @@ export default function MissedCallNotifications() {
         const params: Record<string, string> = {
           status: 'missed',
           page: '1',
-          limit: '5',
+          limit: String(showAll ? ORG_FULL_LIMIT : PREVIEW_LIMIT),
           sortField: 'call_start_time',
           sortOrder: 'desc'
         };
@@ -68,7 +75,7 @@ export default function MissedCallNotifications() {
     };
 
     fetchMissedCalls();
-  }, [user, activeTab]);
+  }, [user, activeTab, showAll]);
 
 
   return (
@@ -97,20 +104,24 @@ export default function MissedCallNotifications() {
       {/* Sub Header */}
       <div className="mb-3">
         <h3 className="text-[14px] font-medium text-[#466a87]">
-          {activeTab === 'CallerDesk'
-            ? 'Latest 5 missed calls from CallerDesk'
-            : 'Latest 5 missed calls'}
+          {showAll
+            ? activeTab === 'CallerDesk'
+              ? 'All missed calls from CallerDesk'
+              : 'All missed calls'
+            : activeTab === 'CallerDesk'
+              ? 'Latest 5 missed calls from CallerDesk'
+              : 'Latest 5 missed calls'}
         </h3>
       </div>
 
-      <div className="flex-1 flex flex-col">
+      <div className={`flex-1 flex flex-col${showAll ? ' min-h-0' : ''}`}>
         {loading ? (
           <div className="flex-1 flex flex-col justify-center items-center py-6">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#cf3833] mb-2"></div>
             <p className="text-sm text-neutral-500">Loading missed calls...</p>
           </div>
         ) : missedCalls.length > 0 ? (
-          <div className="space-y-2.5">
+          <div className={`space-y-2.5${showAll ? ' flex-1 min-h-0 overflow-y-auto pr-1' : ''}`}>
             {missedCalls.map((call) => {
               const timeInfo = formatCallTime(call.call_start_time);
               const displayName = call.leads?.full_name || call.users?.name || call.tata_agent_name || call.caller_number || 'Unknown Caller';
@@ -151,13 +162,23 @@ export default function MissedCallNotifications() {
         )}
       </div>
 
-      {missedCalls.length > 0 && (
+      {!showAll && missedCalls.length > 0 && (
         <div className="mt-5 flex justify-end">
           <button
             onClick={() => navigate('/calls/missed')}
             className="flex items-center bg-[#346bb4] text-white px-5 py-2 rounded-lg text-[15px] font-semibold hover:bg-[#2b5894] transition-colors shadow-sm"
           >
             <i className="fas fa-arrow-right mr-2 text-[13px]"></i> Show More
+          </button>
+        </div>
+      )}
+      {showAll && totalCount > ORG_FULL_LIMIT && (
+        <div className="mt-4 flex justify-end">
+          <button
+            onClick={() => navigate('/calls/missed')}
+            className="text-[13px] font-semibold text-[#346bb4] hover:text-[#2b5894] transition-colors"
+          >
+            View all {totalCount} missed calls
           </button>
         </div>
       )}

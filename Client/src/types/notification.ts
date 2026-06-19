@@ -2,6 +2,8 @@ export type NotificationType =
   | 'lead_assigned'
   | 'lead_updated'
   | 'lead_created'
+  | 'lead_status_changed'
+  | 'lead_deleted'
   | 'user_created'
   | 'user_approved'
   | 'permission_granted'
@@ -23,8 +25,10 @@ export type NotificationType =
   | 'onboarding'
   | 'deal_created'
   | 'deal_won'
+  | 'deal_updated'
   | 'unit_booked'
-  | 'unit_registered';
+  | 'unit_registered'
+  | 'unit_status_changed';
 
 
 export type NotificationPriority = 'low' | 'normal' | 'high' | 'urgent';

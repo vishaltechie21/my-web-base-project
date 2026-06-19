@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { supabase } from '../config/database.js';
 import { CustomRequest } from '../middleware/auth.js';
 import { TimelineWriteService } from '../services/timelineWriteService.js';
+import { HierarchyService } from '../authorization/HierarchyService.js';
 
 export class TaskController {
   static async createTask(req: CustomRequest, res: Response) {
@@ -120,16 +121,26 @@ export class TaskController {
         .in('event_subtype', ['task_created', 'task_updated'])
         .order('created_at', { ascending: false });
 
-      // Apply role filtering
-      if (userRole === 'organization') {
+      // Role-independent hierarchy-based scoping
+      if (userRole === 'administrator') {
+        // no extra scoping
+      } else if (userRole === 'organization') {
         query = query.eq('organization_id', organizationId);
-      } else if (userRole === 'manager') {
-        const { data: team } = await supabase.from('users').select('id').eq('parent_id', userId);
-        const agentIds = team?.map(a => a.id) || [];
-        const allTargetIds = [...agentIds, userId];
-        query = query.or(`agent_id.in.(${allTargetIds.join(',')}),metadata->>assigned_to.in.(${allTargetIds.join(',')})`);
-      } else if (userRole === 'agent') {
-        query = query.or(`agent_id.eq.${userId},metadata->>assigned_to.eq.${userId}`);
+      } else {
+        const orgId = organizationId || null;
+        let descendants: string[] = [];
+        if (orgId) {
+          descendants = await HierarchyService.getDescendantUserIds(orgId, userId || '');
+        } else {
+          const { data: legacyDescendants } = await supabase
+            .from('users')
+            .select('id')
+            .eq('parent_id', userId);
+          descendants = (legacyDescendants || []).map((u) => u.id);
+        }
+
+        const allowedUserIds = [userId, ...descendants];
+        query = query.or(`agent_id.in.(${allowedUserIds.join(',')}),metadata->>assigned_to.in.(${allowedUserIds.join(',')})`);
       }
 
       const { data, error } = await query;

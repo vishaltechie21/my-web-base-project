@@ -38,11 +38,13 @@ import UnitReleaseRequestModal from '../../components/UnitReleaseRequestModal'
 import { unitReleaseRequestService } from '../../services/unitReleaseRequestService'
 import { ProjectService } from '../../services/projectService'
 import type { PlotHoldCleanupInput } from '../../types/project'
+import { notifyLeadDelete, notifyDealStageChange } from '../../utils/notifications'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
 import { validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_COMPANY_LENGTH, MAX_ADDRESS_LENGTH, MAX_GENERAL_TEXT_LENGTH, MAX_TITLE_LENGTH, sanitizeTitleInput } from '../../utils/inputSanitizers'
-import { canUserAssignLead, canUserEditLead } from '../../utils/crmAccess'
+import { canUserAssignLead, canUserEditLead, canUserEditLeadStatus, hasTeamWideLeadProfileAccess } from '../../utils/crmAccess'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { useActivityLog } from '../../hooks/useActivityLog'
+import { hasPermissionSync } from '../../utils/permissions'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ content, className = "", maxLength = 20, children }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -379,7 +381,7 @@ export default function LeadProfile() {
     const canAssignLead = useMemo(() => canUserAssignLead(profile || null, hasPermission, hasFeature), [profile, hasPermission, hasFeature])
     const canEditLead = useMemo(() => canUserEditLead(profile || null, hasPermission, hasFeature), [profile, hasPermission, hasFeature])
 
-    const canEditLeadStatus = profile?.role === 'agent' && canEditLead
+    const canEditLeadStatus = hasPermissionSync(profile || null, 'edit_lead_status') && canEditLead && canUserEditLeadStatus(profile || null, lead?.assigned_to)
     const hasSiteVisitData = Boolean(
         lead?.date ||
         lead?.time ||
@@ -831,7 +833,7 @@ export default function LeadProfile() {
             return
         }
 
-        if (profile.role !== 'agent') {
+        if (hasTeamWideLeadProfileAccess(profile.role)) {
             return
         }
 
@@ -851,8 +853,8 @@ export default function LeadProfile() {
         hasShownAssignmentWarningRef.current = true
 
         const message = lead.assigned_to
-            ? 'This lead is assigned to another agent. You do not have permission to view or convert it.'
-            : 'This lead is currently unassigned. Leads must be assigned before agents can access or convert them.'
+            ? 'This lead is assigned to another user. You do not have permission to view or convert it.'
+            : 'This lead is currently unassigned. Leads must be assigned before you can access or convert them.'
 
         void Swal.fire({
             title: 'Access Restricted',
@@ -1679,8 +1681,33 @@ export default function LeadProfile() {
         }
         if (!lead) return
 
-        if (newStage === 'Negotiation' && hasInventoryFeature) {
+        if (newStage === 'Negotiation') {
             setShowNegotiationModal(true)
+            return
+        }
+
+        if (newStage === 'Quotation') {
+            setShowQuotationModal(true)
+            return
+        }
+
+        if (newStage === 'Site Visit') {
+            setShowSiteVisitModal(true)
+            return
+        }
+
+        if (newStage === 'Qualified') {
+            setShowQualifiedModal(true)
+            return
+        }
+
+        if (newStage === 'Closed Won') {
+            setShowClosedWonModal(true)
+            return
+        }
+
+        if (newStage === 'Closed Lost') {
+            setShowClosedLostModal(true)
             return
         }
 
@@ -1701,6 +1728,20 @@ export default function LeadProfile() {
 
             const updated = (await updateLeadApi(lead.id, { deal_stage: newStage })) as LeadRow
             setLead(updated)
+
+            // Trigger deal stage change notification
+            if (profile) {
+                notifyDealStageChange({
+                    leadId: lead.id,
+                    leadName: lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown',
+                    oldStage: oldStage,
+                    newStage: newStage,
+                    agentId: lead.assigned_to || '',
+                    organizationId: lead.organization_id || profile.organization_id || '',
+                    updatedById: profile.id,
+                    updatedByName: profile.name || profile.full_name || 'Team Member'
+                }).catch(err => console.error('Error sending deal stage change notification:', err))
+            }
 
             const userName = profile?.name?.trim() || 'Unknown User'
 
@@ -1744,8 +1785,7 @@ export default function LeadProfile() {
 
     useEffect(() => {
         const fetchAssignableUsers = async () => {
-            // Only organizations, administrators, and managers can reassign
-            if (!profile || (profile.role !== 'organization' && profile.role !== 'manager' && profile.role !== 'administrator')) {
+            if (!profile || !canAssignLead) {
                 setAssignableUsers([])
                 return
             }
@@ -1770,7 +1810,7 @@ export default function LeadProfile() {
         }
 
         fetchAssignableUsers()
-    }, [profile?.id, profile?.role, profile, lead?.organization_id])
+    }, [profile?.id, profile?.role, profile, lead?.organization_id, canAssignLead])
 
     // Handle deal/lead reassignment
     const handleReassign = async (newAgentId: string, newAgentName: string) => {
@@ -2659,6 +2699,16 @@ export default function LeadProfile() {
                     leadName: lead.full_name || lead.first_name || 'Unknown'
                 })
 
+                // Trigger deletion notification
+                notifyLeadDelete({
+                    leadId: lead.id,
+                    leadName: lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown',
+                    agentId: lead.assigned_to || '',
+                    organizationId: lead.organization_id || profile.organization_id || '',
+                    deletedById: profile.id,
+                    deletedByName: profile.name || profile.full_name || 'Team Member'
+                }).catch(err => console.error('Error sending lead delete notification:', err))
+
                 await Swal.fire(
                     'Deleted!',
                     'The lead has been deleted.',
@@ -2727,9 +2777,9 @@ export default function LeadProfile() {
                 onShowClosedWonModal={setShowClosedWonModal}
                 onShowClosedLostModal={setShowClosedLostModal}
                 onShowSiteVisitModal={setShowSiteVisitModal}
-                onShowNegotiationModal={hasInventoryFeature ? setShowNegotiationModal : undefined}
+                onShowNegotiationModal={setShowNegotiationModal}
                 onShowQualifiedModal={setShowQualifiedModal}
-                onShowQuotationModal={hasInventoryFeature ? setShowQuotationModal : undefined}
+                onShowQuotationModal={setShowQuotationModal}
                 onStageChange={handleStageChange}
             />
 
@@ -2849,7 +2899,6 @@ export default function LeadProfile() {
                 setShowQualifiedModal={setShowQualifiedModal}
                 showQuotationModal={showQuotationModal}
                 setShowQuotationModal={setShowQuotationModal}
-                hasInventoryFeature={hasInventoryFeature}
                 showStatusChangeModal={showStatusChangeModal}
                 setShowStatusChangeModal={setShowStatusChangeModal}
                 pendingStatusChange={pendingStatusChange}

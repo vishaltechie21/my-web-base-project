@@ -1,5 +1,6 @@
 import { UAParser } from 'ua-parser-js'
-import * as geoip from 'geoip-lite'
+import * as geoipModule from 'geoip-lite'
+const geoip = (geoipModule as unknown as { default?: typeof geoipModule }).default || geoipModule
 import { Request } from 'express'
 
 export interface DeviceInfo {

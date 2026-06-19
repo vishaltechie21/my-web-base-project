@@ -1,18 +1,19 @@
 import { Router } from 'express';
 import { AssignmentRuleController } from '../controllers/assignmentRuleController.js';
 import { extractUserFromHeaders } from '../middleware/auth.js';
+import { authz } from '../authorization/routeAuthorizers.js';
 
 const router = Router();
 
 router.use(extractUserFromHeaders);
 
-router.get('/:organizationId', AssignmentRuleController.getOrganizationRules);
-router.post('/', AssignmentRuleController.createCustomRule);
-router.put('/:id', AssignmentRuleController.updateRule);
-router.delete('/:id', AssignmentRuleController.deleteRule);
-router.post('/add-agent', AssignmentRuleController.addAgentToRule);
-router.post('/remove-agent', AssignmentRuleController.removeAgentFromRule);
-router.post('/initialize', AssignmentRuleController.initializeDefaultRules);
-router.get('/performance/:managerId', AssignmentRuleController.getManagerPerformance);
+router.get('/:organizationId', authz.leads.assignmentRulesManage, AssignmentRuleController.getOrganizationRules);
+router.post('/', authz.leads.assignmentRulesManage, AssignmentRuleController.createCustomRule);
+router.put('/:id', authz.leads.assignmentRulesManage, AssignmentRuleController.updateRule);
+router.delete('/:id', authz.leads.assignmentRulesManage, AssignmentRuleController.deleteRule);
+router.post('/add-agent', authz.leads.assignmentRulesManage, AssignmentRuleController.addAgentToRule);
+router.post('/remove-agent', authz.leads.assignmentRulesManage, AssignmentRuleController.removeAgentFromRule);
+router.post('/initialize', authz.leads.assignmentRulesManage, AssignmentRuleController.initializeDefaultRules);
+router.get('/performance/:managerId', authz.leads.assignmentRulesManage, AssignmentRuleController.getManagerPerformance);
 
 export default router;
