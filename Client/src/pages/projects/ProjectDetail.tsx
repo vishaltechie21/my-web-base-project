@@ -419,7 +419,10 @@ export default function ProjectDetail() {
         let match = false
 
         if (Array.isArray(holdBy)) {
-          match = holdBy.some(h => inventoryFilterState.holdBy.includes(h))
+          match = holdBy.some(h => {
+            const name = typeof h === 'string' ? h : (typeof h === 'object' && h !== null && 'name' in h ? (h as { name: string }).name : '')
+            return inventoryFilterState.holdBy.includes(name)
+          })
         } else if (typeof holdBy === 'string' && holdBy.trim().startsWith('[')) {
           try {
             const parsed = JSON.parse(holdBy)
