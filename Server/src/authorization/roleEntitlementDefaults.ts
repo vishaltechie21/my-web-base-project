@@ -363,6 +363,8 @@ export interface MemberEntitlementInput {
   orgFeatures: string[];
   userPermissions?: string[] | null;
   userFeatures?: string[] | null;
+  /** When true (Create/Edit User), honor provided arrays exactly — including empty []. */
+  useExplicitEntitlements?: boolean;
 }
 
 /**
@@ -389,6 +391,23 @@ export function resolveMemberEntitlements(input: MemberEntitlementInput): {
 
   const hasUserPermissions = userPermissions !== null && userPermissions.length > 0;
   const hasUserFeatures = userFeatures !== null && userFeatures.length > 0;
+
+  if (
+    input.useExplicitEntitlements &&
+    userPermissions !== null &&
+    userFeatures !== null
+  ) {
+    if (role === 'hr') {
+      const features = capByOrg(
+        userFeatures.length > 0 ? userFeatures : getRoleDefaultFeatures('hr'),
+        orgFeatures
+      );
+      return finalizeMemberEntitlements(features, userPermissions);
+    }
+
+    const features = capByOrg(userFeatures, orgFeatures);
+    return finalizeMemberEntitlements(features, userPermissions);
+  }
 
   if (role === 'hr') {
     return {

@@ -11,7 +11,7 @@ import type { Props as LegendContentProps } from 'recharts/types/component/Defau
 import { useState, useEffect, useCallback } from 'react'
 import { DashboardService } from '../../services/dashboardService'
 import { ManagerService } from '../../services/managerService'
-import { inventoryDashboardService, type InventoryDashboardData } from '../../services/inventoryDashboardService'
+import { inventoryDashboardService } from '../../services/inventoryDashboardService'
 import MissedCallNotifications from '../../components/MissedCallNotifications'
 import TaskWidget from '../../components/TaskWidget'
 import { formatDate } from '../../utils/dateFormat'

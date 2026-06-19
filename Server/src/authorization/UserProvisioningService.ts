@@ -16,6 +16,8 @@ export interface ProvisionUserInput {
   designationName?: string | null;
   permissions?: string[] | null;
   features?: string[] | null;
+  /** Both arrays were sent from Create/Edit User — persist exact selections. */
+  explicitEntitlements?: boolean;
 }
 
 export interface ProvisionOrganizationInput {
@@ -183,6 +185,7 @@ export class UserProvisioningService {
       orgFeatures: orgEntitlements.features,
       userPermissions: input.permissions ?? null,
       userFeatures: input.features ?? null,
+      useExplicitEntitlements: input.explicitEntitlements === true,
     });
     const permissions = memberResolved.permissions;
     const features = memberResolved.features;
