@@ -124,8 +124,14 @@ export function checkFeatureMatching(featuresList: CRMFeature[], targetFeature: 
     return true
   }
   // personal_hrms users get self-service HRMS sub-modules only (not master hrms)
-  if (featuresList.includes('personal_hrms') && PERSONAL_HRMS_FEATURES.includes(targetFeature)) {
-    return true
+  if (featuresList.includes('personal_hrms')) {
+    if (
+      targetFeature === 'hrms' ||
+      targetFeature === 'hrms_employees' ||
+      PERSONAL_HRMS_FEATURES.includes(targetFeature)
+    ) {
+      return true
+    }
   }
   // If user has master 'hrms' feature, they have access to all hrms sub-features
   if (targetFeature.startsWith('hrms_') && featuresList.includes('hrms')) {

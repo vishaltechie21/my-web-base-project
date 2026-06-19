@@ -11,6 +11,21 @@ import {
   getLegacyPermissionsForModuleAction,
 } from './moduleActionMap.js';
 
+/** Module actions allowed for personal_hrms self-service (own data only; scoped in controllers). */
+const PERSONAL_HRMS_SELF_SERVICE_ACTIONS = new Set([
+  'hrms.module',
+  'hrms.employees.view',
+  'hrms.employees.edit_profile',
+  'hrms.attendance.manage',
+  'hrms.leaves.receive_leave',
+  'hrms.tasks.manage',
+  'users.view',
+]);
+
+function hasPersonalHrmsSelfServiceAction(module: string, action: string): boolean {
+  return PERSONAL_HRMS_SELF_SERVICE_ACTIONS.has(`${module}.${action}`);
+}
+
 export class AuthorizationService {
   static async getOrgAuthMode(ctx: AuthContext): Promise<OrgAuthMode> {
     const orgId = ctx.legacyRole === 'organization' ? ctx.userId : ctx.organizationId;
@@ -43,6 +58,8 @@ export class AuthorizationService {
       `${module}.${action}`
     );
 
+    let allowed: boolean;
+
     if (shouldRunShadowComparison(mode) && !shouldEnforceNewAuthorization(mode)) {
       if (legacyPermission && legacyResult !== newResult) {
         console.warn('[AuthZ Shadow] Permission mismatch', {
@@ -54,10 +71,8 @@ export class AuthorizationService {
           newResult,
         });
       }
-      return legacyResult;
-    }
-
-    if (shouldEnforceNewAuthorization(mode)) {
+      allowed = legacyResult;
+    } else if (shouldEnforceNewAuthorization(mode)) {
       if (legacyPermission && legacyResult !== newResult) {
         console.warn('[AuthZ Dual] Falling back to legacy (mismatch)', {
           userId: ctx.userId,
@@ -65,12 +80,23 @@ export class AuthorizationService {
           legacyResult,
           newResult,
         });
-        return legacyResult;
+        allowed = legacyResult;
+      } else {
+        allowed = newResult;
       }
-      return newResult;
+    } else {
+      allowed = legacyResult;
     }
 
-    return legacyResult;
+    if (
+      !allowed &&
+      ctx.features.includes('personal_hrms') &&
+      hasPersonalHrmsSelfServiceAction(module, action)
+    ) {
+      return true;
+    }
+
+    return allowed;
   }
 
   static async assert(
