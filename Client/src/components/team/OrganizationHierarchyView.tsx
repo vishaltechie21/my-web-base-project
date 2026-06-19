@@ -60,6 +60,7 @@ interface OrganizationHierarchyNodeProps {
   member: CrmUserProfile
   allMembers: CrmUserProfile[]
   depth: number
+  showNested: boolean
   expandedNodes: Record<string, boolean>
   onToggleExpand: (id: string) => void
   selectedMemberId?: string
@@ -210,12 +211,13 @@ function OrganizationHierarchyNode({
   member,
   allMembers,
   depth,
+  showNested,
   expandedNodes,
   onToggleExpand,
   selectedMemberId,
   actions,
 }: OrganizationHierarchyNodeProps) {
-  const children = getDirectReports(member.id, allMembers)
+  const children = showNested ? getDirectReports(member.id, allMembers) : []
   const isExpanded = expandedNodes[member.id] !== false
   const isSelected = selectedMemberId === member.id
   const isRoot = depth === 0
@@ -268,6 +270,7 @@ function OrganizationHierarchyNode({
                 member={child}
                 allMembers={allMembers}
                 depth={depth + 1}
+                showNested={showNested}
                 expandedNodes={expandedNodes}
                 onToggleExpand={onToggleExpand}
                 selectedMemberId={selectedMemberId}
@@ -338,6 +341,7 @@ function OrganizationHierarchyNode({
               member={child}
               allMembers={allMembers}
               depth={depth + 1}
+              showNested={showNested}
               expandedNodes={expandedNodes}
               onToggleExpand={onToggleExpand}
               selectedMemberId={selectedMemberId}
@@ -353,6 +357,8 @@ function OrganizationHierarchyNode({
 export interface OrganizationHierarchyViewProps {
   members: CrmUserProfile[]
   organizationId: string
+  roots?: CrmUserProfile[]
+  showNested?: boolean
   expandedNodes: Record<string, boolean>
   onToggleExpand: (id: string) => void
   selectedMemberId?: string
@@ -362,21 +368,24 @@ export interface OrganizationHierarchyViewProps {
 export default function OrganizationHierarchyView({
   members,
   organizationId,
+  roots,
+  showNested = true,
   expandedNodes,
   onToggleExpand,
   selectedMemberId,
   actions,
 }: OrganizationHierarchyViewProps) {
-  const roots = getHierarchyRoots(organizationId, members)
+  const displayRoots = roots ?? getHierarchyRoots(organizationId, members)
 
   return (
     <div className="divide-y divide-gray-200">
-      {roots.map((member) => (
+      {displayRoots.map((member) => (
         <OrganizationHierarchyNode
           key={member.id}
           member={member}
           allMembers={members}
           depth={0}
+          showNested={showNested}
           expandedNodes={expandedNodes}
           onToggleExpand={onToggleExpand}
           selectedMemberId={selectedMemberId}
