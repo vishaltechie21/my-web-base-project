@@ -10,11 +10,14 @@ import { existsSync } from 'fs';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-// Try multiple possible paths for .env file
+const isProduction = process.env.NODE_ENV === 'production';
+const envFile = isProduction ? '.env.production' : '.env';
+
+// Try multiple possible paths for env file
 const possiblePaths = [
-  resolve(__dirname, '../../../.env'),  // Production: custom-backend/dist/src/config/ -> root
-  resolve(__dirname, '../../.env'),     // Dev: custom-backend/src/config/ -> root
-  resolve(process.cwd(), '.env'),       // Fallback: current working directory
+  resolve(__dirname, `../../../${envFile}`),  // Production: custom-backend/dist/src/config/ -> root
+  resolve(__dirname, `../../${envFile}`),     // Dev: custom-backend/src/config/ -> root
+  resolve(process.cwd(), envFile),            // Fallback: current working directory
 ];
 
 let envPath: string | null = null;

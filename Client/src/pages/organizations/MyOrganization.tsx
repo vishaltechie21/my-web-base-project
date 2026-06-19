@@ -157,6 +157,15 @@ export default function MyOrganization() {
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
 
+  // Card filter state
+  const [selectedCardFilter, setSelectedCardFilter] = useState<'managers' | 'agents' | 'hrs' | 'others' | null>(null)
+
+  const handleCardClick = (cardKey: 'managers' | 'agents' | 'hrs' | 'others') => {
+    setSelectedCardFilter(prev => (prev === cardKey ? null : cardKey))
+    setViewMode('flat')
+    setCurrentPage(1)
+  }
+
   // Load card order from localStorage or default on user role load
   useEffect(() => {
     if (profile?.role) {
@@ -1513,6 +1522,14 @@ export default function MyOrganization() {
   const filteredFlatMembers = useMemo(() => {
     return allOrgMembers
       .filter((user) => {
+        // Filter by selected card (Managers, Agents, HR, Others)
+        if (selectedCardFilter) {
+          if (selectedCardFilter === 'managers' && user.role !== 'manager') return false
+          if (selectedCardFilter === 'agents' && user.role !== 'agent') return false
+          if (selectedCardFilter === 'hrs' && user.role !== 'hr') return false
+          if (selectedCardFilter === 'others' && user.role !== 'other') return false
+        }
+
         const term = searchTerm.toLowerCase().trim()
         const matchesSearch =
           !term ||
@@ -1530,7 +1547,7 @@ export default function MyOrganization() {
         const nameB = (b.name || '').toLowerCase()
         return nameA.localeCompare(nameB)
       })
-  }, [allOrgMembers, searchTerm, zohoFilters])
+  }, [allOrgMembers, searchTerm, zohoFilters, selectedCardFilter])
 
   const filteredHierarchyMembers = filteredFlatMembers
 
@@ -1866,7 +1883,7 @@ export default function MyOrganization() {
             </div>
           </div>
 
-          {/* ── Stats Cards (drag to reorder) ───────────────────── */}
+          {/* ── Stats Cards (drag to reorder / click to filter) ───────────────────── */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
             {cardOrder.map((cardKey, index) => {
               const config = metricCardConfig[cardKey]
@@ -1886,6 +1903,8 @@ export default function MyOrganization() {
                   onDragEnd={handleDragEnd}
                   isDragging={draggedIndex === index}
                   isDragOver={dragOverIndex === index}
+                  onClick={() => handleCardClick(cardKey as 'managers' | 'agents' | 'hrs' | 'others')}
+                  isActive={selectedCardFilter === cardKey}
                 />
               )
             })}
@@ -2036,6 +2055,21 @@ export default function MyOrganization() {
                     <p className="text-sm text-neutral-500 mt-0.5">
                       {viewMode === 'hierarchy' ? 'All team members' : 'Flat list of all members'}
                     </p>
+                    {selectedCardFilter && (
+                      <div className="mt-2 flex items-center">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-primary text-white shadow-sm">
+                          Role: {selectedCardFilter === 'managers' ? 'Managers' : selectedCardFilter === 'agents' ? 'Agents' : selectedCardFilter === 'hrs' ? 'HR Members' : 'Other Members'}
+                          <button
+                            type="button"
+                            onClick={() => setSelectedCardFilter(null)}
+                            className="text-white hover:text-neutral-200 cursor-pointer font-bold ml-1 focus:outline-none"
+                            title="Clear card filter"
+                          >
+                            &times;
+                          </button>
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Hierarchy / All Members tabs */}
