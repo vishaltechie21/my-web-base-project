@@ -155,25 +155,28 @@ export default function CreateSupportTicketModal({
       <div className="flex items-center justify-center min-h-screen px-4 py-4">
         {/* Background overlay */}
         <div
-          className="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity"
+          className="fixed inset-0 bg-neutral-900/50 backdrop-blur-sm transition-opacity"
           onClick={onClose}
           aria-hidden="true"
         />
 
         {/* Modal panel - must be relative to appear above overlay */}
-        <div className="relative bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all max-w-2xl w-full">
+        <div className="relative w-full max-w-2xl overflow-hidden rounded-xl border border-gray-200 bg-white text-left shadow-2xl transition-all">
           {/* Header */}
-          <div className="bg-gradient-to-r from-blue-500 to-blue-600 px-6 py-4">
+          <div className="bg-gradient-to-r from-primary to-primary-dark px-6 py-5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-white bg-opacity-20 rounded-lg flex items-center justify-center">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/20">
                   <i className="fas fa-ticket-alt text-white text-lg"></i>
                 </div>
-                <h3 id="modal-title" className="text-xl font-semibold text-white">Create Support Ticket</h3>
+                <div>
+                  <h3 id="modal-title" className="text-xl font-semibold text-white">Create Support Ticket</h3>
+                  <p className="text-sm text-white/80">Raise a new support request in the standard CRM workflow.</p>
+                </div>
               </div>
               <button
                 onClick={onClose}
-                className="text-white hover:text-gray-200 transition-colors"
+                className="text-white transition-colors hover:text-white/80"
                 disabled={isSubmitting}
                 type="button"
               >
@@ -187,15 +190,15 @@ export default function CreateSupportTicketModal({
             <div className="space-y-5">
               {/* Assigned To */}
               <div>
-                <label htmlFor="assigned_to" className="block text-sm font-medium text-gray-700 mb-2">
-                  Assign To <span className="text-red-500">*</span>
+                <label htmlFor="assigned_to" className="mb-2 block text-sm font-medium text-neutral-700">
+                  Assign To <span className="text-error">*</span>
                 </label>
                 <select
                   id="assigned_to"
                   value={formData.assigned_to}
                   onChange={(e) => handleInputChange('assigned_to', e.target.value)}
-                  className={`w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all ${
-                    errors.assigned_to ? 'border-red-500' : 'border-gray-300'
+                  className={`w-full rounded-lg border bg-white px-4 py-2.5 text-sm text-neutral-800 shadow-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 ${
+                    errors.assigned_to ? 'border-error' : 'border-gray-300'
                   }`}
                   disabled={isLoadingRecipients || isSubmitting}
                 >
@@ -210,17 +213,17 @@ export default function CreateSupportTicketModal({
                   ))}
                 </select>
                 {errors.assigned_to && (
-                  <p className="mt-1 text-sm text-red-500">{errors.assigned_to}</p>
+                  <p className="mt-1 text-sm text-error">{errors.assigned_to}</p>
                 )}
-                <p className="mt-1 text-xs text-gray-500">
+                <p className="mt-1 text-xs text-neutral-500">
                   You can only create tickets for your parent, grandparent, children, or descendants
                 </p>
               </div>
 
               {/* Subject */}
               <div>
-                <label htmlFor="subject" className="block text-sm font-medium text-gray-700 mb-2">
-                  Subject <span className="text-red-500">*</span>
+                <label htmlFor="subject" className="mb-2 block text-sm font-medium text-neutral-700">
+                  Subject <span className="text-error">*</span>
                 </label>
                 <input
                   id="subject"
@@ -228,20 +231,20 @@ export default function CreateSupportTicketModal({
                   value={formData.subject}
                   onChange={(e) => handleInputChange('subject', e.target.value)}
                   placeholder="Brief description of the issue"
-                  className={`w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all ${
-                    errors.subject ? 'border-red-500' : 'border-gray-300'
+                  className={`w-full rounded-lg border bg-white px-4 py-2.5 text-sm text-neutral-800 shadow-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 ${
+                    errors.subject ? 'border-error' : 'border-gray-300'
                   }`}
                   disabled={isSubmitting}
                   maxLength={255}
                 />
                 {errors.subject && (
-                  <p className="mt-1 text-sm text-red-500">{errors.subject}</p>
+                  <p className="mt-1 text-sm text-error">{errors.subject}</p>
                 )}
               </div>
 
               {/* Priority */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label className="mb-2 block text-sm font-medium text-neutral-700">
                   Priority
                 </label>
                 <div className="grid grid-cols-4 gap-3">
@@ -250,16 +253,16 @@ export default function CreateSupportTicketModal({
                       key={priority}
                       type="button"
                       onClick={() => handleInputChange('priority', priority)}
-                      className={`px-4 py-2.5 rounded-lg border-2 font-medium transition-all ${
+                      className={`rounded-lg border-2 px-4 py-2.5 text-sm font-medium transition-all ${
                         formData.priority === priority
                           ? priority === 'low'
-                            ? 'border-green-500 bg-green-50 text-green-700'
+                            ? 'border-success bg-success/10 text-success'
                             : priority === 'medium'
-                            ? 'border-blue-500 bg-blue-50 text-blue-700'
+                            ? 'border-info bg-info/10 text-info'
                             : priority === 'high'
-                            ? 'border-orange-500 bg-orange-50 text-orange-700'
-                            : 'border-red-500 bg-red-50 text-red-700'
-                          : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400'
+                            ? 'border-warning bg-warning/10 text-warning'
+                            : 'border-error bg-error/10 text-error'
+                          : 'border-gray-300 bg-white text-neutral-700 hover:border-primary/40 hover:text-primary'
                       }`}
                       disabled={isSubmitting}
                     >
@@ -271,7 +274,7 @@ export default function CreateSupportTicketModal({
 
               {/* Description */}
               <div>
-                <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-2">
+                <label htmlFor="description" className="mb-2 block text-sm font-medium text-neutral-700">
                   Description
                 </label>
                 <textarea
@@ -280,10 +283,10 @@ export default function CreateSupportTicketModal({
                   onChange={(e) => handleInputChange('description', e.target.value)}
                   placeholder="Detailed description of the issue..."
                   rows={6}
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all resize-none"
+                  className="w-full resize-none rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-neutral-800 shadow-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
                   disabled={isSubmitting}
                 />
-                <p className="mt-1 text-xs text-gray-500">
+                <p className="mt-1 text-xs text-neutral-500">
                   Provide as much detail as possible to help resolve your issue quickly
                 </p>
               </div>
@@ -295,14 +298,14 @@ export default function CreateSupportTicketModal({
                 type="button"
                 onClick={onClose}
                 disabled={isSubmitting}
-                className="px-6 py-2.5 border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="rounded-lg border border-gray-300 px-6 py-2.5 font-medium text-neutral-700 transition-colors hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting || isLoadingRecipients}
-                className="px-6 py-2.5 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                className="flex items-center gap-2 rounded-lg bg-primary px-6 py-2.5 font-medium text-white transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isSubmitting ? (
                   <>
