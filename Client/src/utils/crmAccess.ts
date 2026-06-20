@@ -156,13 +156,30 @@ export function canUserViewClosedTasks(
 export function canUserViewTaskPerformance(
   profile: CrmUserProfile | null,
   hasPermission: (permission: OrganizationPermission) => boolean,
-  hasFeature: (feature: CRMFeature) => boolean
+  hasFeature: (feature: CRMFeature) => boolean,
+  options?: { hasTeamMembers?: boolean }
 ): boolean {
   if (!profile) return false;
-  return memberCanViewModule(profile, 'tasks', hasPermission, hasFeature, [
-    'access_task_performance',
-    'module_access_tasks',
-  ]);
+  if (!hasFeature('tasks')) return false;
+
+  if (isOrgOrAdmin(profile)) {
+    return true;
+  }
+
+  const hasTeam =
+    options?.hasTeamMembers === true ||
+    (options?.hasTeamMembers !== false &&
+      ((profile.descendant_ids?.length ?? 0) > 0 || profile.is_supervisor === true));
+
+  if (!hasTeam) {
+    return false;
+  }
+
+  return (
+    hasPermission('access_task_performance') ||
+    profile.role === 'manager' ||
+    profile.is_supervisor === true
+  );
 }
 
 export function canUserCreateTask(

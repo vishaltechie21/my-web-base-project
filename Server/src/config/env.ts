@@ -15,19 +15,20 @@ const envFile = isProduction ? '.env.production' : '.env';
 // We want to reach the project root or the monorepo root
 const possiblePaths = [
     // If running from dist/src/config (production)
-    resolve(__dirname, `../../../../${envFile}`),
-    // If running from src/config (local dev) -> ../../.. goes to Maxpine_CRM/
     resolve(__dirname, `../../../${envFile}`),
+    // If running from src/config (local dev)
+    resolve(__dirname, `../../${envFile}`),
     // Fallback to current working directory
     resolve(process.cwd(), envFile),
+    resolve(process.cwd(), `Server/${envFile}`),
     resolve(process.cwd(), `../${envFile}`)
 ];
 
 // If production env file not found, fallback to standard .env
 if (isProduction) {
     possiblePaths.push(
-        resolve(__dirname, '../../../../.env'),
         resolve(__dirname, '../../../.env'),
+        resolve(__dirname, '../../.env'),
         resolve(process.cwd(), '.env'),
         resolve(process.cwd(), '../.env')
     );

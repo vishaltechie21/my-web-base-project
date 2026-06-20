@@ -361,11 +361,12 @@ export default function HRMSSidebarNav({
           />
           {profile?.id && (
             <NavItem
-              to={hasPersonalHrms ? "/hrms/profile" : `/hrms/employees/${profile.id}`}
+              to={`/hrms/employees/${profile.id}`}
               icon={<i className="fas fa-user-circle" aria-hidden></i>}
               label="My Profile"
               onClick={onNavigate}
               collapsed={collapsed}
+              end={true}
               iconColorClass="text-zinc-500"
               {...guardProps}
             />
@@ -393,6 +394,7 @@ export default function HRMSSidebarNav({
               label="Employees"
               onClick={onNavigate}
               collapsed={collapsed}
+              end={true}
               iconColorClass="text-teal-600"
               {...guardProps}
             />

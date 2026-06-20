@@ -88,7 +88,14 @@ export function canAccessFeatureModule(
 ): boolean {
   if (
     hasFeature('personal_hrms') &&
-    ['hrms', 'hrms_attendance', 'hrms_leaves', 'hrms_performance', 'hrms_tasks'].includes(feature)
+    [
+      'hrms',
+      'hrms_employees',
+      'hrms_attendance',
+      'hrms_leaves',
+      'hrms_performance',
+      'hrms_tasks',
+    ].includes(feature)
   ) {
     return true;
   }
@@ -119,7 +126,14 @@ export function canViewFeatureModule(
 ): boolean {
   if (
     hasFeature('personal_hrms') &&
-    ['hrms', 'hrms_attendance', 'hrms_leaves', 'hrms_performance', 'hrms_tasks'].includes(feature)
+    [
+      'hrms',
+      'hrms_employees',
+      'hrms_attendance',
+      'hrms_leaves',
+      'hrms_performance',
+      'hrms_tasks',
+    ].includes(feature)
   ) {
     return true;
   }

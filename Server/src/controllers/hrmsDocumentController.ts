@@ -40,19 +40,22 @@ export class HrmsDocumentController {
    */
   static async getDocuments(req: Request, res: Response): Promise<void> {
     try {
-      const { userId, documentType, organizationId } = req.query;
+      const { userId, documentType, organizationId, managerId } = req.query;
 
       let query = supabase
         .from('hrms_documents')
         .select(`
           *,
           uploaded_by_user:users!hrms_documents_uploaded_by_fkey (id, name),
-          user:users!hrms_documents_user_id_fkey (id, name, email, organization_id)
+          user:users!hrms_documents_user_id_fkey!inner (id, name, email, organization_id, reporting_manager_id)
         `);
       
       if (organizationId) {
         // Filter by organization via the joined users table
         query = query.eq('user.organization_id', organizationId);
+      } else if (managerId) {
+        // Filter by manager via the joined users table
+        query = query.eq('user.reporting_manager_id', managerId);
       } else if (userId) {
         if (Array.isArray(userId)) {
           const validIds = userId.filter(id => 

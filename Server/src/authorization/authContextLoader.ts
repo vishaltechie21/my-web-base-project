@@ -132,7 +132,7 @@ export async function loadAuthContext(
 
   if (
     orgIdForMerge &&
-    (legacyRole === 'manager' || legacyRole === 'agent')
+    (legacyRole === 'manager' || legacyRole === 'agent' || legacyRole === 'hr' || legacyRole === 'other')
   ) {
     orgEntitlements = await getOrgEntitlements(String(orgIdForMerge));
   }

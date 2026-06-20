@@ -6,6 +6,7 @@ import Swal from 'sweetalert2'
 import { mapToCrmUserProfile, type CrmUserProfile } from '../../types/user'
 import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '../../utils/notifications'
 import { UserService } from '../../services/userService'
+import { fetchLeadsTotalCount } from '../../services/leadsServerApi'
 import { hasPermission, formatRoleLabel } from '../../utils/permissions'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { useFilterClearGuard, useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
@@ -156,6 +157,15 @@ export default function MyOrganization() {
   const [cardOrder, setCardOrder] = useState<string[]>(['managers', 'agents', 'hrs', 'others'])
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Card filter state
+  const [selectedCardFilter, setSelectedCardFilter] = useState<'managers' | 'agents' | 'hrs' | 'others' | null>(null)
+
+  const handleCardClick = (cardKey: 'managers' | 'agents' | 'hrs' | 'others') => {
+    setSelectedCardFilter(prev => (prev === cardKey ? null : cardKey))
+    setViewMode('flat')
+    setCurrentPage(1)
+  }
 
   // Load card order from localStorage or default on user role load
   useEffect(() => {
@@ -422,6 +432,38 @@ export default function MyOrganization() {
     }
   }, [profile, fetchOrganizationDetails])
 
+  useEffect(() => {
+    if (allOrganizationAgents.length === 0) {
+      setAgentLeadCounts({})
+      return
+    }
+    void fetchAgentLeadCounts(allOrganizationAgents)
+  }, [allOrganizationAgents])
+
+  const selectedAgentIdForLeadCount =
+    selectedMember?.role === 'agent' ? selectedMember.id : null
+
+  // Refresh the selected agent's lead count when their profile is opened (leads only, not deals)
+  useEffect(() => {
+    if (!selectedAgentIdForLeadCount) return
+
+    let cancelled = false
+    void (async () => {
+      try {
+        const count = await fetchLeadsTotalCount(selectedAgentIdForLeadCount)
+        if (!cancelled) {
+          setAgentLeadCounts((prev) => ({ ...prev, [selectedAgentIdForLeadCount]: count }))
+        }
+      } catch (error) {
+        console.error(`Error fetching leads count for agent ${selectedAgentIdForLeadCount}:`, error)
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [selectedAgentIdForLeadCount])
+
   const handleViewAgents = async (manager: CrmUserProfile) => {
     setSelectedManager(manager)
     setShowAgents(true)
@@ -449,25 +491,20 @@ export default function MyOrganization() {
     }
   }
 
-  // Fetch lead counts for agents
+  // Fetch lead counts for agents via API (direct Supabase reads can fail under RLS)
   const fetchAgentLeadCounts = async (agentList: CrmUserProfile[]) => {
     try {
       const agentIds = agentList.map(agent => agent.id)
       if (agentIds.length === 0) return
 
-      // Use count queries for each agent to bypass 1000 limit
       const countPromises = agentIds.map(async (agentId) => {
-        const { count, error } = await supabase
-          .from('leads')
-          .select('id', { count: 'exact', head: true })
-          .eq('assigned_to', agentId)
-
-        if (error) {
+        try {
+          const count = await fetchLeadsTotalCount(agentId)
+          return { agentId, count }
+        } catch (error) {
           console.error(`Error fetching leads count for agent ${agentId}:`, error)
           return { agentId, count: 0 }
         }
-
-        return { agentId, count: count || 0 }
       })
 
       const results = await Promise.all(countPromises)
@@ -476,7 +513,7 @@ export default function MyOrganization() {
         counts[result.agentId] = result.count
       })
 
-      setAgentLeadCounts(counts)
+      setAgentLeadCounts(prev => ({ ...prev, ...counts }))
     } catch (err) {
       console.error('Error fetching lead counts:', err)
     }
@@ -568,7 +605,6 @@ export default function MyOrganization() {
     setShowAgents(false)
     setSelectedManager(null)
     setAgents([]) // Clear agents when closing the view
-    setAgentLeadCounts({})
     setSearchTerm(savedManagerSearchTermRef.current)
   }
 
@@ -1513,6 +1549,14 @@ export default function MyOrganization() {
   const filteredFlatMembers = useMemo(() => {
     return allOrgMembers
       .filter((user) => {
+        // Filter by selected card (Managers, Agents, HR, Others)
+        if (selectedCardFilter) {
+          if (selectedCardFilter === 'managers' && user.role !== 'manager') return false
+          if (selectedCardFilter === 'agents' && user.role !== 'agent') return false
+          if (selectedCardFilter === 'hrs' && user.role !== 'hr') return false
+          if (selectedCardFilter === 'others' && user.role !== 'other') return false
+        }
+
         const term = searchTerm.toLowerCase().trim()
         const matchesSearch =
           !term ||
@@ -1530,7 +1574,7 @@ export default function MyOrganization() {
         const nameB = (b.name || '').toLowerCase()
         return nameA.localeCompare(nameB)
       })
-  }, [allOrgMembers, searchTerm, zohoFilters])
+  }, [allOrgMembers, searchTerm, zohoFilters, selectedCardFilter])
 
   const filteredHierarchyMembers = filteredFlatMembers
 
@@ -1730,7 +1774,7 @@ export default function MyOrganization() {
   const toggleManagerExpand = (mgrId: string) => {
     setExpandedManagers((prev) => ({
       ...prev,
-      [mgrId]: prev[mgrId] === false ? true : false
+      [mgrId]: !prev[mgrId]
     }))
   }
 
@@ -1865,7 +1909,7 @@ export default function MyOrganization() {
             </div>
           </div>
 
-          {/* ── Stats Cards (drag to reorder) ───────────────────── */}
+          {/* ── Stats Cards (drag to reorder / click to filter) ───────────────────── */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
             {cardOrder.map((cardKey, index) => {
               const config = metricCardConfig[cardKey]
@@ -1885,6 +1929,8 @@ export default function MyOrganization() {
                   onDragEnd={handleDragEnd}
                   isDragging={draggedIndex === index}
                   isDragOver={dragOverIndex === index}
+                  onClick={() => handleCardClick(cardKey as 'managers' | 'agents' | 'hrs' | 'others')}
+                  isActive={selectedCardFilter === cardKey}
                 />
               )
             })}
@@ -2035,6 +2081,21 @@ export default function MyOrganization() {
                     <p className="text-sm text-neutral-500 mt-0.5">
                       {viewMode === 'hierarchy' ? 'All team members' : 'Flat list of all members'}
                     </p>
+                    {selectedCardFilter && (
+                      <div className="mt-2 flex items-center">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-primary text-white shadow-sm">
+                          Role: {selectedCardFilter === 'managers' ? 'Managers' : selectedCardFilter === 'agents' ? 'Agents' : selectedCardFilter === 'hrs' ? 'HR Members' : 'Other Members'}
+                          <button
+                            type="button"
+                            onClick={() => setSelectedCardFilter(null)}
+                            className="text-white hover:text-neutral-200 cursor-pointer font-bold ml-1 focus:outline-none"
+                            title="Clear card filter"
+                          >
+                            &times;
+                          </button>
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Hierarchy / All Members tabs */}

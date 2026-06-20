@@ -37,7 +37,12 @@ export function getSidebarAccess(
   const canAccessLeads = canUserViewLeads(profile, hasPermission, hasFeature);
   const showOpenTasks = canUserViewOpenTasks(profile, hasPermission, hasFeature);
   const showClosedTasks = canUserViewClosedTasks(profile, hasPermission, hasFeature);
-  const showTaskPerformance = canUserViewTaskPerformance(profile, hasPermission, hasFeature);
+  const showTaskPerformance = canUserViewTaskPerformance(
+    profile,
+    hasPermission,
+    hasFeature,
+    { hasTeamMembers }
+  );
   const canAccessTasks = showOpenTasks || showClosedTasks || showTaskPerformance;
 
   const showCallerDesk = canUserViewCallerDesk(profile, hasPermission, hasFeature);
