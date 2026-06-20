@@ -24,7 +24,8 @@
     "sync:auth-profiles:dry": "tsx src/scripts/syncAuthorizationProfiles.ts --dry-run",
     "validate:phase2": "tsx src/scripts/runPhase2Validation.ts",
     "validate:phase2:org": "tsx src/scripts/runPhase2Validation.ts --org",
-    "validate:phase2:integration": "tsx src/scripts/runPhase2IntegrationTests.ts"
+    "validate:phase2:integration": "tsx src/scripts/runPhase2IntegrationTests.ts",
+    "debug:org-docs": "tsx src/scripts/debug_org_docs.ts"
   },
   "type": "module",
   "engines": {
