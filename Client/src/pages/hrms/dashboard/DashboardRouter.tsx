@@ -1,6 +1,5 @@
 import { useProfile } from '../../../hooks/useProfile'
 import { useFeatures } from '../../../hooks/useFeatures'
-import { usePermissions } from '../../../components/layout/permissions-context'
 import { useAuthorizationAccess } from '../../../components/layout/authorization-context'
 import OrganizationDashboard from './OrganizationDashboard'
 import HrDashboard from './HrDashboard'
@@ -13,10 +12,9 @@ import Loader from '../../../components/Loader'
 export default function DashboardRouter() {
   const { data: profile, loading: profileLoading } = useProfile()
   const { isLoading: featuresLoading } = useFeatures()
-  const { hasPermission, isLoading: permissionsLoading } = usePermissions()
   const { isLoading: authLoading } = useAuthorizationAccess()
 
-  if (profileLoading || featuresLoading || permissionsLoading || authLoading) {
+  if (profileLoading || featuresLoading || authLoading) {
     return <Loader />
   }
 
@@ -36,11 +34,7 @@ export default function DashboardRouter() {
     return <OtherDashboard profile={profile} />
   }
 
-  if (
-    profile.role === 'hr' ||
-    hasPermission('module_access_hrms') ||
-    hasPermission('view_employees')
-  ) {
+  if (profile.role === 'hr') {
     return <HrDashboard />
   }
 
