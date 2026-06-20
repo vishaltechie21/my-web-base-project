@@ -1398,6 +1398,15 @@ export class UserController {
         hr_manager_id,
         role,
         projectIds,
+        // Exclude virtual/computed properties from going to supabase update payload
+        is_supervisor,
+        descendant_ids,
+        organization_token_inherited,
+        full_name,
+        system_role,
+        created_at,
+        updated_at,
+        id,
         ...updateFields
       } = req.body;
 
