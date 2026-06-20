@@ -90,13 +90,16 @@ export class DocumentService {
   async getDocuments(
     userId?: string | string[],
     documentType?: DocumentType,
-    organizationId?: string
+    organizationId?: string,
+    managerId?: string
   ): Promise<HRMSDocument[]> {
     try {
       const params = new URLSearchParams()
       
       if (organizationId) {
         params.append('organizationId', organizationId)
+      } else if (managerId) {
+        params.append('managerId', managerId)
       } else if (userId) {
         if (Array.isArray(userId)) {
           userId
