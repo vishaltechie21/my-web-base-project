@@ -1747,7 +1747,7 @@ export default function MyOrganization() {
   const toggleManagerExpand = (mgrId: string) => {
     setExpandedManagers((prev) => ({
       ...prev,
-      [mgrId]: prev[mgrId] === false ? true : false
+      [mgrId]: !prev[mgrId]
     }))
   }
 
