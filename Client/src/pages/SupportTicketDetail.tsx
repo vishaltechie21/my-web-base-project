@@ -31,6 +31,30 @@ export default function SupportTicketDetail() {
   const [activeTab, setActiveTab] = useState<DetailTab>('information');
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const loadTicket = useCallback(async () => {
+    if (!ticketId) return;
+
+    setIsLoading(true);
+    try {
+      const data = await SupportTicketService.getTicketById(ticketId);
+      setTicket(data);
+    } catch (error) {
+      console.error('Failed to load ticket:', error);
+      await Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'Failed to load ticket details'
+      });
+      navigate('/support-tickets');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [ticketId, navigate]);
+
   useEffect(() => {
     if (ticketId) {
       void loadTicket();
@@ -88,30 +112,6 @@ export default function SupportTicketDetail() {
       socket.off('support-ticket:status-update', handleStatusUpdate);
     };
   }, [socket, isConnected, ticketId]);
-
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
-
-  const loadTicket = useCallback(async () => {
-    if (!ticketId) return;
-
-    setIsLoading(true);
-    try {
-      const data = await SupportTicketService.getTicketById(ticketId);
-      setTicket(data);
-    } catch (error) {
-      console.error('Failed to load ticket:', error);
-      await Swal.fire({
-        icon: 'error',
-        title: 'Error',
-        text: 'Failed to load ticket details'
-      });
-      navigate('/support-tickets');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [ticketId, navigate]);
 
   const handleSendMessage = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
