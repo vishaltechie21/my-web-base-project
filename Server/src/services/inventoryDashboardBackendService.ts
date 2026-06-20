@@ -250,6 +250,7 @@ export class InventoryDashboardBackendService {
         };
 
         const checkHoldOwned = (plot: any): boolean => {
+            if (isAdministrator || this.user.role === 'organization') return true;
             if (!plot) return false;
             const holdBy = plot.hold_by;
             if (!holdBy) return false;
@@ -286,6 +287,7 @@ export class InventoryDashboardBackendService {
         };
 
         const checkSoldOwned = (plot: any): boolean => {
+            if (isAdministrator || this.user.role === 'organization') return true;
             if (!plot) return false;
             const soldBy = typeof plot.sold_by === 'string' ? plot.sold_by.trim().toLowerCase() : '';
             return scopeUserIds.includes(soldBy) || scopeNames.includes(soldBy) || scopeFullNames.includes(soldBy);
@@ -330,6 +332,7 @@ export class InventoryDashboardBackendService {
 
         // Filters for database query level scope check
         const buildHoldQueryScopeFilter = (query: any) => {
+            if (isAdministrator || this.user.role === 'organization') return query;
             if (!hasPermission('view_own_held_units')) return query;
             const orFilters: string[] = [];
             scopeUserIds.forEach(id => orFilters.push(`hold_by.ilike.%${id}%`));
@@ -340,6 +343,7 @@ export class InventoryDashboardBackendService {
         };
 
         const buildStrongHoldQueryScopeFilter = (query: any) => {
+            if (isAdministrator || this.user.role === 'organization') return query;
             if (!hasPermission('view_own_strong_held_units')) return query;
             const orFilters: string[] = [];
             scopeUserIds.forEach(id => orFilters.push(`hold_by.ilike.%${id}%`));
@@ -350,6 +354,7 @@ export class InventoryDashboardBackendService {
         };
 
         const buildSoldQueryScopeFilter = (query: any) => {
+            if (isAdministrator || this.user.role === 'organization') return query;
             if (!hasPermission('view_own_booked_units')) return query;
             const orFilters: string[] = [];
             scopeUserIds.forEach(id => orFilters.push(`sold_by.ilike.%${id}%`));
@@ -723,6 +728,7 @@ export class InventoryDashboardBackendService {
         };
 
         const checkHoldOwned = (plot: any): boolean => {
+            if (isAdministrator || this.user.role === 'organization') return true;
             if (!plot) return false;
             const holdBy = plot.hold_by;
             if (!holdBy) return false;
@@ -759,6 +765,7 @@ export class InventoryDashboardBackendService {
         };
 
         const checkSoldOwned = (plot: any): boolean => {
+            if (isAdministrator || this.user.role === 'organization') return true;
             if (!plot) return false;
             const soldBy = typeof plot.sold_by === 'string' ? plot.sold_by.trim().toLowerCase() : '';
             return scopeUserIds.includes(soldBy) || scopeNames.includes(soldBy) || scopeFullNames.includes(soldBy);

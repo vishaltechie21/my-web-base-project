@@ -1497,21 +1497,24 @@ export default function CreateUser() {
                 <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
                   <i className="fas fa-user-tag"></i>
                 </span>
-                <select
+                <CustomSelect
                   value={role}
-                  onChange={(e) => {
+                  onChange={(val: string | number) => {
                     if (isEditMode) {
                       applyRoleDefaultsOnNextRoleChange.current = true
                     }
-                    setRole(e.target.value as 'hr' | 'manager' | 'agent' | 'other')
+                    setRole(String(val) as 'hr' | 'manager' | 'agent' | 'other')
                   }}
-                  className="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary border-gray-300 bg-white"
-                >
-                  <option value="agent">Agent</option>
-                  <option value="manager">Manager</option>
-                  <option value="hr">HR</option>
-                  <option value="other">Other</option>
-                </select>
+                  options={[
+                    { value: 'agent', label: 'Agent' },
+                    { value: 'manager', label: 'Manager' },
+                    { value: 'hr', label: 'HR' },
+                    { value: 'other', label: 'Other' },
+                  ]}
+                  fullWidth
+                  searchable={false}
+                  triggerClassName="pl-10"
+                />
               </div>
             </div>
 
@@ -1530,7 +1533,7 @@ export default function CreateUser() {
                   options={supervisorSelectOptions}
                   placeholder="Select supervisor"
                   fullWidth
-                  searchInTrigger
+                  searchable
                   triggerClassName="pl-10"
                   listMaxHeightClass="max-h-52"
                 />
@@ -1555,7 +1558,7 @@ export default function CreateUser() {
                   options={hrManagerSelectOptions}
                   placeholder="Select HR manager"
                   fullWidth
-                  searchInTrigger
+                  searchable
                   triggerClassName="pl-10"
                   listMaxHeightClass="max-h-52"
                 />
