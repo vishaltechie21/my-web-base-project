@@ -1,5 +1,10 @@
-export type TicketStatus = 'pending' | 'in_progress' | 'resolved' | 'closed' | 'cancelled';
-export type TicketPriority = 'low' | 'medium' | 'high' | 'urgent';
+export type TicketStatus =
+  | "pending"
+  | "in_progress"
+  | "resolved"
+  | "closed"
+  | "cancelled";
+export type TicketPriority = "low" | "medium" | "high" | "urgent";
 
 export interface SupportTicket {
   id: string;
@@ -16,7 +21,7 @@ export interface SupportTicket {
   resolved_at?: string;
   closed_at?: string;
   tags?: string[];
-  attachments?: any[];
+  attachments?: unknown[];
   creator?: {
     id: string;
     name: string;
@@ -36,7 +41,7 @@ export interface TicketMessage {
   ticket_id: string;
   user_id: string;
   message: string;
-  attachments?: any[];
+  attachments?: unknown[];
   created_at: string;
   updated_at: string;
   is_internal: boolean;
@@ -58,7 +63,7 @@ export interface CreateTicketData {
   priority: TicketPriority;
   assigned_to: string;
   tags?: string[];
-  attachments?: any[];
+  attachments?: unknown[];
 }
 
 export interface EligibleRecipient {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { useNavigate, useParams } from 'react-router-dom';
 import Swal from 'sweetalert2';
@@ -35,7 +35,7 @@ export default function SupportTicketDetail() {
     if (ticketId) {
       void loadTicket();
     }
-  }, [ticketId]);
+  }, [ticketId, loadTicket]);
 
   useEffect(() => {
     if (activeTab === 'conversation') {
@@ -93,7 +93,7 @@ export default function SupportTicketDetail() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  const loadTicket = async () => {
+  const loadTicket = useCallback(async () => {
     if (!ticketId) return;
 
     setIsLoading(true);
@@ -111,7 +111,7 @@ export default function SupportTicketDetail() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [ticketId, navigate]);
 
   const handleSendMessage = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();

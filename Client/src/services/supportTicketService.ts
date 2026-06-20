@@ -122,7 +122,7 @@ export class SupportTicketService {
   static async addMessage(
     ticketId: string,
     message: string,
-    attachments?: any[],
+    attachments?: unknown[],
     isInternal?: boolean
   ): Promise<TicketMessage> {
     try {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
 import CreateSupportTicketModal from '../components/CreateSupportTicketModal';
@@ -116,9 +116,9 @@ export default function SupportTickets() {
   useEffect(() => {
     loadTickets();
     loadCounts();
-  }, [selectedStatus]);
+  }, [loadTickets, loadCounts]);
 
-  const loadTickets = async () => {
+  const loadTickets = useCallback(async () => {
     setIsLoading(true);
     try {
       const status = selectedStatus === 'all' ? undefined : selectedStatus;
@@ -129,16 +129,16 @@ export default function SupportTickets() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [selectedStatus]);
 
-  const loadCounts = async () => {
+  const loadCounts = useCallback(async () => {
     try {
       const data = await SupportTicketService.getTicketCounts();
       setCounts(data);
     } catch (error) {
       console.error('Failed to load counts:', error);
     }
-  };
+  }, []);
 
   const handleTicketCreated = () => {
     loadTickets();
@@ -508,8 +508,8 @@ export default function SupportTickets() {
               onClick={handleOpenFilters}
               data-filter-toggle="true"
               className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors ${appliedFilterCount > 0
-                  ? 'border-primary bg-primary/10 text-primary'
-                  : 'border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50'
+                ? 'border-primary bg-primary/10 text-primary'
+                : 'border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50'
                 }`}
             >
               <i className="fas fa-filter" data-filter-toggle="true"></i>
