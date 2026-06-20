@@ -6,6 +6,7 @@ import Swal from 'sweetalert2'
 import { mapToCrmUserProfile, type CrmUserProfile } from '../../types/user'
 import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '../../utils/notifications'
 import { UserService } from '../../services/userService'
+import { fetchLeadsTotalCount } from '../../services/leadsServerApi'
 import { hasPermission, formatRoleLabel } from '../../utils/permissions'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { useFilterClearGuard, useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
@@ -422,6 +423,38 @@ export default function MyOrganization() {
     }
   }, [profile, fetchOrganizationDetails])
 
+  useEffect(() => {
+    if (allOrganizationAgents.length === 0) {
+      setAgentLeadCounts({})
+      return
+    }
+    void fetchAgentLeadCounts(allOrganizationAgents)
+  }, [allOrganizationAgents])
+
+  const selectedAgentIdForLeadCount =
+    selectedMember?.role === 'agent' ? selectedMember.id : null
+
+  // Refresh the selected agent's lead count when their profile is opened (leads only, not deals)
+  useEffect(() => {
+    if (!selectedAgentIdForLeadCount) return
+
+    let cancelled = false
+    void (async () => {
+      try {
+        const count = await fetchLeadsTotalCount(selectedAgentIdForLeadCount)
+        if (!cancelled) {
+          setAgentLeadCounts((prev) => ({ ...prev, [selectedAgentIdForLeadCount]: count }))
+        }
+      } catch (error) {
+        console.error(`Error fetching leads count for agent ${selectedAgentIdForLeadCount}:`, error)
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [selectedAgentIdForLeadCount])
+
   const handleViewAgents = async (manager: CrmUserProfile) => {
     setSelectedManager(manager)
     setShowAgents(true)
@@ -449,25 +482,20 @@ export default function MyOrganization() {
     }
   }
 
-  // Fetch lead counts for agents
+  // Fetch lead counts for agents via API (direct Supabase reads can fail under RLS)
   const fetchAgentLeadCounts = async (agentList: CrmUserProfile[]) => {
     try {
       const agentIds = agentList.map(agent => agent.id)
       if (agentIds.length === 0) return
 
-      // Use count queries for each agent to bypass 1000 limit
       const countPromises = agentIds.map(async (agentId) => {
-        const { count, error } = await supabase
-          .from('leads')
-          .select('id', { count: 'exact', head: true })
-          .eq('assigned_to', agentId)
-
-        if (error) {
+        try {
+          const count = await fetchLeadsTotalCount(agentId)
+          return { agentId, count }
+        } catch (error) {
           console.error(`Error fetching leads count for agent ${agentId}:`, error)
           return { agentId, count: 0 }
         }
-
-        return { agentId, count: count || 0 }
       })
 
       const results = await Promise.all(countPromises)
@@ -476,7 +504,7 @@ export default function MyOrganization() {
         counts[result.agentId] = result.count
       })
 
-      setAgentLeadCounts(counts)
+      setAgentLeadCounts(prev => ({ ...prev, ...counts }))
     } catch (err) {
       console.error('Error fetching lead counts:', err)
     }
@@ -568,7 +596,6 @@ export default function MyOrganization() {
     setShowAgents(false)
     setSelectedManager(null)
     setAgents([]) // Clear agents when closing the view
-    setAgentLeadCounts({})
     setSearchTerm(savedManagerSearchTermRef.current)
   }
 
