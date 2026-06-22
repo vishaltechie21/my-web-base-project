@@ -39,7 +39,6 @@ export class SessionExpiryService {
         .lt('last_activity_at', inactivityThreshold.toISOString());
 
       if (error) {
-        console.error('[SessionExpiryService] Query error:', error);
         return;
       }
 
@@ -49,7 +48,6 @@ export class SessionExpiryService {
         .eq('is_active', true);
 
       if (allActiveSessions && allActiveSessions.length > 0) {
-        console.log(`📊 [SessionExpiryService] Active sessions: ${allActiveSessions.length}`);
 
         for (const session of allActiveSessions) {
           const lastActivity = new Date(session.last_activity_at);
@@ -62,13 +60,7 @@ export class SessionExpiryService {
           if (remainingSeconds > 0) {
             const remainingMinutes = Math.floor(remainingSeconds / 60);
             const remSeconds = remainingSeconds % 60;
-            console.log(`   ✅ Session ${session.id.substring(0, 8)}... (User: ${session.user_id.substring(0, 8)}...)`);
-            console.log(`      Last activity: ${lastActivity.toLocaleTimeString()} (${inactiveMinutes}m ${inactiveSeconds}s ago)`);
-            console.log(`      Time remaining: ${remainingMinutes}m ${remSeconds}s until logout`);
           } else {
-            console.log(`   ⚠️  Session ${session.id.substring(0, 8)}... (User: ${session.user_id.substring(0, 8)}...)`);
-            console.log(`      Last activity: ${lastActivity.toLocaleTimeString()} (${inactiveMinutes}m ${inactiveSeconds}s ago)`);
-            console.log(`      STATUS: EXPIRED - Will be logged out now`);
           }
         }
       }
@@ -95,14 +87,12 @@ export class SessionExpiryService {
           .eq('id', session.id);
 
         if (updateError) {
-          console.error(`[SessionExpiryService] Failed to revoke session:`, updateError);
           continue;
         }
 
         NotificationSocketService.emitSessionRevoked(session.user_id, session.id);
       }
     } catch (error) {
-      console.error('[SessionExpiryService] Unexpected error:', error);
     }
   }
 

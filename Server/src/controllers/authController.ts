@@ -117,8 +117,6 @@ export class AuthController {
           sessionId = sessionData.id;
         }
       } catch (sessionError) {
-        // Session tracking is optional - log but don't fail login
-        console.log('⚠️ Could not create session record (table may not exist):', sessionError instanceof Error ? sessionError.message : 'Unknown error');
       }
 
       // 7. Return user info and token (additive fields via LegacyCompatLayer; ERP-Mobile / web clients unchanged)
@@ -140,7 +138,6 @@ export class AuthController {
         user: enrichedUser,
       })
     } catch (error) {
-      console.error('Login error:', error)
       res.status(500).json({ success: false, error: 'Internal server error' })
     }
   }
@@ -191,7 +188,6 @@ export class AuthController {
         user: enrichedUser,
       })
     } catch (error) {
-      console.error('Session fetch error:', error)
       res.status(500).json({ success: false, error: 'Internal server error' })
     }
   }
@@ -236,7 +232,6 @@ export class AuthController {
 
       res.json({ success: true, message: 'Logged out successfully' })
     } catch (error) {
-      console.error('Logout error:', error)
       res.status(500).json({ success: false, error: 'Internal server error' })
     }
   }
@@ -275,7 +270,6 @@ export class AuthController {
         .select('id, user_id');
 
       if (error) {
-        console.error('[Activity Update] Database error:', error);
         res.status(500).json({ success: false });
         return;
       }
@@ -286,12 +280,10 @@ export class AuthController {
       }
 
       if (updatedSessions.length > 1) {
-        console.error(`[Activity Update] CRITICAL: ${updatedSessions.length} sessions updated! Check for duplicate tokens.`);
       }
 
       res.json({ success: true })
     } catch (error) {
-      console.error('[Activity Update] Error:', error)
       res.status(500).json({ success: false })
     }
   }
