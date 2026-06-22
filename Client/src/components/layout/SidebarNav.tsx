@@ -7,6 +7,7 @@ import { useAuthorizationAccess } from './authorization-context'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { getSidebarAccess } from '../../utils/navAccess'
+import { canViewTeamSessions } from '../../utils/teamSessionAccess'
 import { getInventoryProjectsPath } from '../../utils/unitsAccess'
 import { UserService } from '../../services/userService'
 
@@ -1100,7 +1101,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         </div>
       )} */}
 
-      {profile?.role === 'organization' && (
+      {canViewTeamSessions(profile, hasPermission) && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('sessions')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Sessions and Report"
@@ -1116,13 +1117,17 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           {!collapsed && sessionsOpen && (
             <div className="mt-1 space-y-1 pl-10">
               <NavItem to="/active-sessions" icon={<i className="fas fa-user-clock text-xs" aria-hidden></i>} label="Active Sessions" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
-              <NavItem to="/performance-reports" icon={<i className="fas fa-chart-line text-xs" aria-hidden></i>} label="Performance Reports" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+              {profile?.role === 'organization' && (
+                <NavItem to="/performance-reports" icon={<i className="fas fa-chart-line text-xs" aria-hidden></i>} label="Performance Reports" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+              )}
             </div>
           )}
           {collapsed && sessionsOpen && (
             <CollapsedDropdown className="w-56">
               <NavItem to="/active-sessions" icon={<i className="fas fa-user-clock text-xs" aria-hidden></i>} label="Active Sessions" onClick={() => { setSessionsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
-              <NavItem to="/performance-reports" icon={<i className="fas fa-chart-line text-xs" aria-hidden></i>} label="Performance Reports" onClick={() => { setSessionsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+              {profile?.role === 'organization' && (
+                <NavItem to="/performance-reports" icon={<i className="fas fa-chart-line text-xs" aria-hidden></i>} label="Performance Reports" onClick={() => { setSessionsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+              )}
             </CollapsedDropdown>
           )}
         </div>

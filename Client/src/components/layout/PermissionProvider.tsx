@@ -6,6 +6,7 @@ import {
   hasPermissionSync,
   getUserPermissions,
   getEffectivePermissionsSync,
+  validatePermissions,
 } from '../../utils/permissions'
 import { PermissionsContext } from './permissions-context'
 import { useAuthorization } from './authorization-context'
@@ -80,7 +81,12 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
       if (bundle.legacy_permissions.includes(permission)) {
         return true
       }
-      return user ? hasPermissionSync(user, permission, bundle.legacy_permissions) : false
+      // Profile may include newly granted keys before the auth bundle catalog includes them.
+      if (user?.permissions?.includes(permission)) {
+        const profilePerms = validatePermissions((user.permissions ?? []).map(String))
+        return hasPermissionSync(user, permission, profilePerms)
+      }
+      return false
     }
     return hasPermissionSync(user, permission, permissions)
   }

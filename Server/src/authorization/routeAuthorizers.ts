@@ -186,10 +186,8 @@ export const authz = {
     ]),
   },
   sessions: {
-    manage: authorizeAny([
-      { module: 'users', action: 'view' },
-      { module: 'users', action: 'delete' },
-    ]),
+    view: authorize('sessions', 'view'),
+    revoke: authorize('sessions', 'revoke'),
   },
   integrations: {
     googleAdsView: authorize('integrations', 'google_ads.view'),

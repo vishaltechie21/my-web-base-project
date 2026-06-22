@@ -55,6 +55,8 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
   'users.view': 'view_employees',
   'users.delete': 'delete_employees',
   'users.team.module': 'module_access_team',
+  'sessions.view': 'access_team_sessions',
+  'sessions.revoke': 'revoke_team_sessions',
 
   // HRMS
   'hrms.employees.create': 'create_employees',

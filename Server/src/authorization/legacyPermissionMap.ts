@@ -99,6 +99,8 @@ export const LEGACY_TO_PERMISSION_KEY: Record<string, string> = {
   view_own_strong_held_units: 'units.view_own_strong_held',
   view_own_booked_units: 'units.view_own_booked',
   change_unit_status_via_deal_stages: 'units.change_status_via_deals',
+  access_team_sessions: 'sessions.view',
+  revoke_team_sessions: 'sessions.revoke',
 };
 
 export const ALL_LEGACY_PERMISSION_KEYS = Object.keys(LEGACY_TO_PERMISSION_KEY);

@@ -122,7 +122,9 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   edit_deal_stages: 'Edit deal stages (Allow progressing deal stages)',
   edit_lead_status: 'Edit lead status (Allow updating the lead status dropdown)',
   create_hr_tasks: 'Create new HRMS tasks',
-  change_team_password: 'Change password of team members'
+  change_team_password: 'Change password of team members',
+  access_team_sessions: 'View active sessions for yourself and your visible team',
+  revoke_team_sessions: 'Revoke active sessions for users in your visible team'
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
@@ -189,7 +191,9 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'can_edit_projects',
   'available_for_calls',
   'edit_deal_stages',
-  'edit_lead_status'
+  'edit_lead_status',
+  'access_team_sessions',
+  'revoke_team_sessions',
 ]
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
@@ -302,6 +306,7 @@ export const PERMISSION_TO_FEATURE_MAP: Partial<Record<OrganizationPermission, C
   available_for_calls: 'leads',
   edit_lead_status: 'leads',
   edit_deal_stages: 'deals',
+  // Session permissions are standalone — grantable without enabling the Team Management module.
 }
 
 export function getRequiredFeatureForPermission(

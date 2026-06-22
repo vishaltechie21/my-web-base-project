@@ -313,7 +313,7 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
       toggle: (perms, checked) => checked
         ? Array.from(new Set([...perms, 'module_access_team' as OrganizationPermission]))
         : perms.filter((p) => p !== 'module_access_team')
-    }
+    },
   ],
   units: [
     {
@@ -1898,6 +1898,75 @@ export default function CreateUser() {
                                   </div>
                                 </div>
                               )}
+
+                              <label
+                                className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
+                                  selectedPermissions.includes('access_team_sessions')
+                                    ? 'border-primary/30 shadow-sm font-semibold text-neutral-800'
+                                    : 'border-gray-200 hover:border-gray-300'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={selectedPermissions.includes('access_team_sessions')}
+                                  onChange={(e) => {
+                                    const checked = e.target.checked
+                                    if (checked) {
+                                      setSelectedPermissions((prev) =>
+                                        Array.from(new Set([...prev, 'access_team_sessions']))
+                                      )
+                                    } else {
+                                      setSelectedPermissions((prev) =>
+                                        prev.filter(
+                                          (p) => p !== 'access_team_sessions' && p !== 'revoke_team_sessions'
+                                        )
+                                      )
+                                    }
+                                  }}
+                                  className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer"
+                                />
+                                <div>
+                                  <div className="font-semibold text-neutral-700">Active Sessions</div>
+                                  <div className="text-[11px] text-neutral-500 mt-0.5 font-normal">
+                                    View login sessions for yourself and users in your visible team (subtree + delegated visibility grants).
+                                  </div>
+                                </div>
+                              </label>
+
+                              <label
+                                className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-xs transition-all bg-white ${
+                                  !selectedPermissions.includes('access_team_sessions')
+                                    ? 'opacity-50 cursor-not-allowed border-gray-100'
+                                    : selectedPermissions.includes('revoke_team_sessions')
+                                      ? 'border-primary/30 shadow-sm font-semibold text-neutral-800 cursor-pointer'
+                                      : 'border-gray-200 hover:border-gray-300 cursor-pointer'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={selectedPermissions.includes('revoke_team_sessions')}
+                                  disabled={!selectedPermissions.includes('access_team_sessions')}
+                                  onChange={(e) => {
+                                    const checked = e.target.checked
+                                    if (checked) {
+                                      setSelectedPermissions((prev) =>
+                                        Array.from(new Set([...prev, 'revoke_team_sessions']))
+                                      )
+                                    } else {
+                                      setSelectedPermissions((prev) =>
+                                        prev.filter((p) => p !== 'revoke_team_sessions')
+                                      )
+                                    }
+                                  }}
+                                  className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer disabled:cursor-not-allowed"
+                                />
+                                <div>
+                                  <div className="font-semibold text-neutral-700">Revoke Team Sessions</div>
+                                  <div className="text-[11px] text-neutral-500 mt-0.5 font-normal">
+                                    Allow signing out active sessions for users in the visible team scope.
+                                  </div>
+                                </div>
+                              </label>
                             </div>
                           </div>
                         )}

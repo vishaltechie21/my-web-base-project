@@ -2327,6 +2327,10 @@ export default function App() {
 
                             <Route path="/active-sessions" element={
                               <AuthorizedRoute
+                                permissions="access_team_sessions"
+                                permissionExemptRoles={['organization', 'administrator']}
+                                module="sessions"
+                                action="view"
                               >
                                 <ActiveSessions />
                               </AuthorizedRoute>
