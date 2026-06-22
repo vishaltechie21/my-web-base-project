@@ -1071,6 +1071,10 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="units"
+                                  permissions="access_inventory_dashboard"
+                                  permissionExemptRoles={['organization', 'administrator']}
+                                  module="units"
+                                  action="dashboard"
                                 >
                                   <InventoryDashboard />
                                 </AuthorizedRoute>

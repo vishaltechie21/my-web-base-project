@@ -69,6 +69,7 @@ export const authz = {
   },
   units: {
     view: authorize('units', 'view'),
+    dashboard: authorize('units', 'dashboard'),
     edit: authorize('units', 'edit'),
     export: authorize('units', 'export'),
     timelineManage: authorize('units', 'timeline.manage'),

@@ -104,6 +104,7 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
     'view_own_strong_held_units',
     'view_own_booked_units'
   ],
+  'units.dashboard': 'access_inventory_dashboard',
   'units.edit': [
     'edit_unit_available',
     'edit_unit_hold',

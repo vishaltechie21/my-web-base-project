@@ -2070,7 +2070,46 @@ export default function CreateUser() {
                         )}
 
                         {/* Assign Projects Section inside Units feature box */}
-                        {feature === 'units' && projects.length > 1 && (
+                        {feature === 'units' && (
+                          <div className="mt-4 pt-4 border-t border-gray-200" onClick={(e) => e.stopPropagation()}>
+                            <div className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-2">
+                              Action Access
+                            </div>
+                            <label
+                              className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
+                                selectedPermissions.includes('access_inventory_dashboard')
+                                  ? 'border-primary/30 shadow-sm font-semibold text-neutral-800'
+                                  : 'border-gray-200 hover:border-gray-300'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={selectedPermissions.includes('access_inventory_dashboard')}
+                                onChange={(e) => {
+                                  const checked = e.target.checked
+                                  if (checked) {
+                                    setSelectedPermissions((prev) =>
+                                      Array.from(new Set([...prev, 'access_inventory_dashboard']))
+                                    )
+                                  } else {
+                                    setSelectedPermissions((prev) =>
+                                      prev.filter((p) => p !== 'access_inventory_dashboard')
+                                    )
+                                  }
+                                }}
+                                className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer"
+                              />
+                              <div>
+                                <div className="font-semibold text-neutral-700">Inventory Dashboard</div>
+                                <div className="text-[11px] text-neutral-500 mt-0.5 font-normal">
+                                  View inventory analytics and status trends for projects assigned to this user.
+                                </div>
+                              </div>
+                            </label>
+                          </div>
+                        )}
+
+                        {feature === 'units' && projects.length > 0 && (
                           <div className="mt-4 pt-4 border-t border-gray-200" onClick={(e) => e.stopPropagation()} ref={projDropdownRef}>
                             <div className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-2">
                               Assign Projects

@@ -140,7 +140,7 @@ export function getSidebarAccess(
       canAccessFeatureModule('integrations', hasFeature, hasPermission),
     hasInventoryManagementFeature,
     hasLiveMessagesFeature: hasFeature('live_messages'),
-    showInventoryDashboard: canUserViewInventoryDashboard(profile, hasFeature),
+    showInventoryDashboard: canUserViewInventoryDashboard(profile, hasPermission, hasFeature),
     showInventoryProjects: canUserViewInventoryProjects(profile, hasPermission, hasFeature, can),
     showOverdueUnits: canUserViewOverdueUnits(profile, hasPermission, hasFeature, can),
     showOverduePriceUnits: canUserViewOverduePriceUnits(profile, hasPermission),

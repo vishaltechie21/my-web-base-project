@@ -180,7 +180,7 @@ export class ProjectsService {
    * Project IDs visible to a scoped user (self + reporting descendants).
    * Returns null for administrator/organization (no assignment filter).
    */
-  private static async getAssignedProjectIdsForScopedUser(
+  static async getAssignedProjectIdsForScopedUser(
     organizationId: string | null | undefined,
     userId: string,
     userRole: string
