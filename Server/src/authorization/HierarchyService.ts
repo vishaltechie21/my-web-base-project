@@ -11,6 +11,8 @@ type UserHierarchyRow = {
   parent_id: string | null;
   reporting_manager_id: string | null;
   manager_id?: string | null;
+  hr_manager_id?: string | null;
+  role?: string | null;
 };
 
 /** Align with UI / legacy hierarchy: parent_id is authoritative for team trees. */
@@ -47,7 +49,7 @@ export class HierarchyService {
   ): Promise<string[]> {
     const { data: users, error } = await supabase
       .from('users')
-      .select('id, parent_id, reporting_manager_id, manager_id')
+      .select('id, parent_id, reporting_manager_id, manager_id, hr_manager_id, role')
       .eq('organization_id', organizationId);
 
     if (error || !users) {
@@ -63,14 +65,28 @@ export class HierarchyService {
   ): string[] {
     const childrenByParent = new Map<string, string[]>();
 
-    for (const user of users) {
-      const parentId = resolveReportingParentId(user);
-      if (!parentId) {
-        continue;
-      }
+    const addChild = (parentId: string, childId: string) => {
       const children = childrenByParent.get(parentId) ?? [];
-      children.push(String(user.id));
-      childrenByParent.set(parentId, children);
+      if (!children.includes(childId)) {
+        children.push(childId);
+        childrenByParent.set(parentId, children);
+      }
+    };
+
+    for (const user of users) {
+      const childId = String(user.id);
+      
+      const parentId = resolveReportingParentId(user);
+      if (parentId) {
+        addChild(parentId, childId);
+      }
+
+      if (user.hr_manager_id) {
+        const hrManager = users.find((u) => u.id === user.hr_manager_id);
+        if (hrManager?.role === 'hr') {
+          addChild(user.hr_manager_id, childId);
+        }
+      }
     }
 
     const descendants: string[] = [];
@@ -97,13 +113,30 @@ export class HierarchyService {
     const descendants: string[] = [];
     const queue = [ancestorUserId];
     const visited = new Set<string>([ancestorUserId]);
+    const userRoles = new Map<string, string>();
+
+    // Fetch the role of the ancestor user first to know if we check hr_manager_id
+    const { data: ancestorUser } = await supabase
+      .from('users')
+      .select('role')
+      .eq('id', ancestorUserId)
+      .maybeSingle();
+    if (ancestorUser?.role) {
+      userRoles.set(ancestorUserId, ancestorUser.role);
+    }
 
     while (queue.length > 0) {
       const currentId = queue.shift()!;
+      const currentRole = userRoles.get(currentId);
+
+      const orClause = `parent_id.eq.${currentId},reporting_manager_id.eq.${currentId}${
+        currentRole === 'hr' ? `,hr_manager_id.eq.${currentId}` : ''
+      }`;
+
       const { data, error } = await supabase
         .from('users')
-        .select('id, parent_id, reporting_manager_id, manager_id')
-        .or(`parent_id.eq.${currentId},reporting_manager_id.eq.${currentId}`);
+        .select('id, parent_id, reporting_manager_id, manager_id, hr_manager_id, role')
+        .or(orClause);
 
       if (error) {
         break;
@@ -114,6 +147,11 @@ export class HierarchyService {
         if (visited.has(childId)) {
           continue;
         }
+
+        if (row.role) {
+          userRoles.set(childId, row.role);
+        }
+
         visited.add(childId);
         descendants.push(childId);
         queue.push(childId);
