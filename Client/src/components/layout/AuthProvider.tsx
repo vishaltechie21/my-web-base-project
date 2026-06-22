@@ -20,7 +20,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<UnifiedSession | null>(null)
   const [loading, setLoading] = useState(true)
 
-  // Load initial auth state
   useEffect(() => {
     let isMounted = true
 
@@ -71,13 +70,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               if (isMounted) setSession(null)
             }
           } catch (e) {
-            console.error('Error parsing saved session:', e)
             localStorage.removeItem('user_session')
             if (isMounted) setSession(null)
           }
         }
       } catch (e) {
-        console.error('Error initializing auth:', e)
         localStorage.removeItem('user_session')
         if (isMounted) setSession(null)
       } finally {
@@ -98,7 +95,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           await requestNotificationPermission(session.user_id as string)
         } catch (error) {
-          console.error('❌ Failed to initialize notifications:', error)
         }
       }
     }
@@ -153,7 +149,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
         })
       } catch (err) {
-        console.error('Failed to update activity:', err)
       }
     }
 
@@ -190,13 +185,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('authError', handleAuthError)
   }, [])
 
-  // Global fetch interceptor to catch 403 errors
   useEffect(() => {
     const originalFetch = window.fetch
     window.fetch = async function (...args) {
       try {
         const response = await originalFetch.apply(this, args)
-        // If it's a 403 with "revoked" message, trigger logout
         if (response.status === 403) {
           const clone = response.clone()
           try {
@@ -207,7 +200,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               window.dispatchEvent(new CustomEvent('sessionUpdated'))
             }
           } catch (_e) {
-            // Ignore JSON parse errors
           }
         }
         return response
@@ -243,19 +235,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       currentRole,
       async signInWithPassword({ email, password }: { email: string; password: string }) {
         try {
-          // Attempt to get public IPv4 and geo info for better session tracking
           let clientIp = null;
           let clientCity = null;
           let clientCountry = null;
           
           try {
-            // Force IPv4 specifically (more recognizable and better for geo-mapping)
             const ipResponse = await fetch('https://api4.ipify.org?format=json');
             if (ipResponse.ok) {
               const ipData = await ipResponse.json();
               clientIp = ipData.ip;
               
-              // Use that IPv4 to get accurate geo info
               const geoResponse = await fetch(`https://ipapi.co/${clientIp}/json/`);
               if (geoResponse.ok) {
                 const geoData = await geoResponse.json();
@@ -324,7 +313,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
           return { role: data.user.role }
         } catch (err) {
-          console.error('Login error:', err)
           return { error: 'Login failed. Please try again.' }
         }
       },
@@ -333,7 +321,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           try {
             await removeFcmToken(session.user_id);
           } catch (e) {
-            console.error('Failed to remove FCM token on logout:', e);
           }
         }
         if (session?.session_id && session?.token) {
@@ -347,7 +334,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               body: JSON.stringify({ sessionId: session.session_id })
             })
           } catch (e) {
-            console.error('Failed to notify backend of logout:', e)
           }
         }
         setSession(null)
