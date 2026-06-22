@@ -2329,6 +2329,7 @@ export default function CreateUser() {
                         perms: [
                           'can_export_units',
                           'view_only_added_units',
+                          'view_unit_timeline',
                           'view_tooltip_available', 'edit_unit_available', 'edit_timeline_available',
                           'view_tooltip_hold', 'edit_unit_hold', 'edit_timeline_hold',
                           'view_tooltip_strong_hold', 'edit_unit_strong_hold', 'edit_timeline_strong_hold',
@@ -2402,6 +2403,29 @@ export default function CreateUser() {
                                         <div>
                                           <div className="font-semibold text-neutral-700 capitalize">
                                             Only View Added Unit Boxes
+                                          </div>
+                                          <div className="text-neutral-500 mt-0.5">{desc}</div>
+                                        </div>
+                                      </label>
+                                    )
+                                  })()}
+
+                                  {groupPerms.includes('view_unit_timeline' as OrganizationPermission) && (() => {
+                                    const isChecked = selectedPermissions.includes('view_unit_timeline' as OrganizationPermission)
+                                    const desc = PERMISSION_DESCRIPTIONS['view_unit_timeline' as OrganizationPermission] || 'Allow viewing unit history and timeline events'
+                                    return (
+                                      <label
+                                        className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${isChecked ? 'border-primary/30 shadow-sm bg-primary/5 font-semibold text-neutral-800' : 'border-gray-200 hover:border-gray-300'}`}
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={isChecked}
+                                          onChange={() => handleSubPermissionToggle('units', 'view_unit_timeline' as OrganizationPermission)}
+                                          className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
+                                        />
+                                        <div>
+                                          <div className="font-semibold text-neutral-700 capitalize">
+                                            View Unit Timeline
                                           </div>
                                           <div className="text-neutral-500 mt-0.5">{desc}</div>
                                         </div>

@@ -753,16 +753,25 @@ export default function Attendance() {
             const result = await leaveRequestService.getLeaveRequests({
               organizationId: effectiveOrgId as string,
               status: 'approved',
-              startDate: todayStr,
-              endDate: todayStr,
             })
 
             if (result.success && result.data) {
-              const leaveIds = new Set<string>(
-                result.data
-                  .filter((leave) => allEmpIds.includes(leave.user_id))
-                  .map((leave) => leave.user_id),
-              )
+              const activeLeaves = result.data.filter((leave) => {
+                if (!allEmpIds.includes(leave.user_id)) return false
+
+                if (leave.is_short_leave) {
+                  return leave.sl_date === todayStr
+                } else {
+                  return (
+                    leave.start_date &&
+                    leave.end_date &&
+                    todayStr >= leave.start_date &&
+                    todayStr <= leave.end_date
+                  )
+                }
+              })
+
+              const leaveIds = new Set<string>(activeLeaves.map((leave) => leave.user_id))
               setTodayOnLeave(leaveIds.size)
               setTodayOnLeaveIds(leaveIds)
               setLeaveDataLoaded(true)

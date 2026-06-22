@@ -103,7 +103,8 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
     'view_tooltip_resell',
     'view_own_held_units',
     'view_own_strong_held_units',
-    'view_own_booked_units'
+    'view_own_booked_units',
+    'view_unit_timeline'
   ],
   'units.dashboard': 'access_inventory_dashboard',
   'units.edit': [
@@ -115,6 +116,7 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
     'edit_unit_resell'
   ],
   'units.export': 'can_export_units',
+  'units.timeline.view': 'view_unit_timeline',
   'units.timeline.manage': [
     'edit_timeline_available',
     'edit_timeline_hold',

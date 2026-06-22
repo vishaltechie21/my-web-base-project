@@ -960,6 +960,15 @@ export default function PermissionsPage() {
                 disabled={!canManageRole(selectedRole)}
               />
 
+              {/* Standard checkbox for view unit timeline */}
+              <PermissionToggle
+                permission="view_unit_timeline"
+                description="Allow viewing unit history and timeline events"
+                enabled={rolePermissions.includes("view_unit_timeline")}
+                onToggle={() => togglePermission("view_unit_timeline")}
+                disabled={!canManageRole(selectedRole)}
+              />
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <PermissionToggle
                   permission="access_units_grid_view"

@@ -61,6 +61,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<
     'module_access_team',
     'view_tooltip_available',
     'view_tooltip_hold',
+    'view_unit_timeline',
     'available_for_calls',
     'edit_deal_stages',
     'edit_lead_status',
