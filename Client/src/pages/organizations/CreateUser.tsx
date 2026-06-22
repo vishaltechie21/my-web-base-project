@@ -2404,6 +2404,16 @@ export default function CreateUser() {
                         ]
                       },
                       {
+                        key: 'hrms_leaves',
+                        label: 'Leaves Management',
+                        icon: 'fas fa-envelope-open-text',
+                        perms: [
+                          'approve_leaves',
+                          'receive_leave',
+                          'accept_leave_request'
+                        ]
+                      },
+                      {
                         key: 'hrms_documents',
                         label: 'Documents',
                         icon: 'fas fa-folder-open',

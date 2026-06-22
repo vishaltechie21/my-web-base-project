@@ -14,6 +14,7 @@ import { validateInputLength } from '../../utils/inputSanitizers'
 import { format, eachDayOfInterval, parseISO } from 'date-fns'
 import { StatCard } from './dashboard/components/StatCard'
 import { hasTeamVisibility } from '../../utils/teamVisibility'
+import { hasPermissionSync } from '../../utils/permissions'
 import { LeaveRequestsTab, LeaveBalanceTab, TodayLeavesTab, LeaveCalendarTab, LeaveTypesTab, MonthLeavesTab } from './leaves/LeaveTabs'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 
@@ -24,12 +25,7 @@ export default function Leaves() {
   const isHr = profile?.role === 'hr'
   const isHrControlMode = isHr && searchParams.get('mode') === 'control'
   const isHrSelfMode = isHr && !isHrControlMode
-  const canApproveRequests =
-    profile?.role === 'administrator' ||
-    profile?.role === 'organization' ||
-    profile?.role === 'manager' ||
-    hasTeamVisibility(profile) ||
-    (profile?.role === 'hr' && isHrControlMode)
+  const canApproveRequests = hasPermissionSync(profile, 'accept_leave_request')
   const canManageLeaveTypes =
     profile?.role === 'administrator' ||
     profile?.role === 'organization' ||

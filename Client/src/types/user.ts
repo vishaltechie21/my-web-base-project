@@ -146,7 +146,8 @@ export type OrganizationPermission =
   | 'delete_document_btn'
   | 'create_department_btn'
   | 'create_hr_tasks'
-  | 'change_team_password';
+  | 'change_team_password'
+  | 'accept_leave_request';
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  

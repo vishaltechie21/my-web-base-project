@@ -47,6 +47,7 @@ export const authz = {
     leavesApprove: authorizeAny([
       { module: 'hrms', action: 'leaves.approve' },
       { module: 'hrms', action: 'leaves.receive_leave' },
+      { module: 'hrms', action: 'leaves.accept' },
     ]),
     performanceManage: authorize('hrms', 'performance.manage'),
     documentsManage: authorize('hrms', 'documents.manage'),
