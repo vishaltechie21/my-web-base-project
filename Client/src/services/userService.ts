@@ -1,5 +1,9 @@
 import { API_BASE_URL, getAuthHeaders } from '../api';
 import type { CrmUserProfile } from '../types/user';
+import type {
+  CreateHierarchyVisibilityGrantInput,
+  HierarchyVisibilityGrant,
+} from '../types/hierarchyVisibility';
 
 interface CreateOrganizationRequest {
   name: string;
@@ -418,6 +422,81 @@ export class UserService {
     } catch (error) {
       console.error('Error fetching designations:', error);
       return [];
+    }
+  }
+
+  /**
+   * List hierarchy visibility grants for the current organization.
+   */
+  static async listHierarchyVisibilityGrants(): Promise<HierarchyVisibilityGrant[]> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/hierarchy-visibility`, {
+        method: 'GET',
+        headers: this.getAuthHeaders(),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to list visibility grants: ${response.statusText}`);
+      }
+
+      return result.data || [];
+    } catch (error) {
+      console.error('Error listing hierarchy visibility grants:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Grant a user visibility into another user's team (optionally full subtree).
+   */
+  static async createHierarchyVisibilityGrant(
+    input: CreateHierarchyVisibilityGrantInput
+  ): Promise<HierarchyVisibilityGrant> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/hierarchy-visibility`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({
+          viewerId: input.viewerId,
+          anchorId: input.anchorId,
+          includeSubtree: input.includeSubtree ?? true,
+          notes: input.notes ?? null,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to create visibility grant: ${response.statusText}`);
+      }
+
+      return result.data;
+    } catch (error) {
+      console.error('Error creating hierarchy visibility grant:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Revoke a hierarchy visibility grant.
+   */
+  static async deleteHierarchyVisibilityGrant(grantId: string): Promise<void> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/hierarchy-visibility/${grantId}`, {
+        method: 'DELETE',
+        headers: this.getAuthHeaders(),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to delete visibility grant: ${response.statusText}`);
+      }
+    } catch (error) {
+      console.error('Error deleting hierarchy visibility grant:', error);
+      throw error;
     }
   }
 

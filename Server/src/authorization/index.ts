@@ -35,6 +35,8 @@ export {
   isOrgOrAdminAccount,
 } from './scopeAuthorization.js';
 export { LegacyCompatLayer } from './LegacyCompatLayer.js';
+export { HierarchyVisibilityService } from './HierarchyVisibilityService.js';
+export { HierarchyService, resolveReportingParentId } from './HierarchyService.js';
 export {
   loadAuthContext,
   getOrganizationAuthMode,

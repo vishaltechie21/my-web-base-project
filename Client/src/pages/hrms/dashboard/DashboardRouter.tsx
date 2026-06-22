@@ -5,6 +5,7 @@ import OrganizationDashboard from './OrganizationDashboard'
 import HrDashboard from './HrDashboard'
 import OtherDashboard from './OtherDashboard'
 import Loader from '../../../components/Loader'
+import { hasTeamVisibility } from '../../../utils/teamVisibility'
 
 /**
  * HRMS dashboard variant picker. Access is enforced by HrmsModuleGuard on the /hrms route.
@@ -30,7 +31,7 @@ export default function DashboardRouter() {
     return <OrganizationDashboard />
   }
 
-  if (profile.role === 'manager' || profile.is_supervisor === true) {
+  if (profile.role === 'manager' || hasTeamVisibility(profile)) {
     return <OtherDashboard profile={profile} />
   }
 

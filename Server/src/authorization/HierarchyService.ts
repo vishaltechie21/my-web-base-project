@@ -1,7 +1,10 @@
 import { supabase } from '../config/database.js';
 
 const memoryCache = new Map<string, { descendants: string[]; expiresAt: number }>();
+const visibleTeamCache = new Map<string, { userIds: string[]; expiresAt: number }>();
+const grantedCache = new Map<string, { userIds: string[]; expiresAt: number }>();
 const CACHE_TTL_MS = 10 * 60 * 1000;
+const GRANTED_CACHE_TTL_MS = 5 * 60 * 1000;
 
 type UserHierarchyRow = {
   id: string;
@@ -123,6 +126,10 @@ export class HierarchyService {
   /**
    * True when candidateId is ancestorUserId or any user in their reporting subtree.
    */
+  /**
+   * True when candidateId is ancestorUserId or any user in their structural reporting subtree.
+   * Use for management actions (assign-under, transfer, delete).
+   */
   static async isDescendantOf(
     organizationId: string,
     ancestorUserId: string,
@@ -136,7 +143,112 @@ export class HierarchyService {
     return descendants.includes(candidateId);
   }
 
+  /**
+   * True when candidateId is the viewer or in their visible team (structural + grants).
+   * Use for data visibility checks.
+   */
+  static async isVisibleTeamMember(
+    organizationId: string,
+    viewerUserId: string,
+    candidateId: string
+  ): Promise<boolean> {
+    if (viewerUserId === candidateId) {
+      return true;
+    }
+    const visible = await this.getVisibleTeamUserIds(organizationId, viewerUserId);
+    return visible.includes(candidateId);
+  }
+
+  /**
+   * Structural reporting descendants only (parent_id / reporting_manager_id tree).
+   * Use for management actions: transfer, delete, assign-under, etc.
+   */
+  static async getStructuralDescendantUserIds(
+    organizationId: string,
+    ancestorUserId: string
+  ): Promise<string[]> {
+    return this.getDescendantUserIds(organizationId, ancestorUserId);
+  }
+
+  /**
+   * User IDs visible via explicit grants (anchors + optional subtrees).
+   * Does not include structural reporting descendants.
+   */
+  static async getGrantedVisibleUserIds(
+    organizationId: string,
+    viewerId: string
+  ): Promise<string[]> {
+    const cacheKey = `${organizationId}:${viewerId}:granted`;
+    const cached = grantedCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.userIds;
+    }
+
+    const { data: grants, error } = await supabase
+      .from('hierarchy_visibility_grants')
+      .select('anchor_id, include_subtree')
+      .eq('organization_id', organizationId)
+      .eq('viewer_id', viewerId);
+
+    if (error || !grants || grants.length === 0) {
+      grantedCache.set(cacheKey, { userIds: [], expiresAt: Date.now() + GRANTED_CACHE_TTL_MS });
+      return [];
+    }
+
+    const visible = new Set<string>();
+
+    for (const grant of grants) {
+      const anchorId = String(grant.anchor_id);
+      visible.add(anchorId);
+
+      if (grant.include_subtree) {
+        const subtree = await this.getDescendantUserIds(organizationId, anchorId);
+        for (const id of subtree) {
+          visible.add(id);
+        }
+      }
+    }
+
+    visible.delete(viewerId);
+
+    const userIds = Array.from(visible);
+    grantedCache.set(cacheKey, { userIds, expiresAt: Date.now() + GRANTED_CACHE_TTL_MS });
+    return userIds;
+  }
+
+  /**
+   * All team members the user may view: structural descendants + delegated visibility grants.
+   * Use for data visibility: leads, attendance, leaves, my-team, dashboards.
+   */
+  static async getVisibleTeamUserIds(
+    organizationId: string,
+    viewerUserId: string
+  ): Promise<string[]> {
+    const cacheKey = `${organizationId}:${viewerUserId}:visible`;
+    const cached = visibleTeamCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.userIds;
+    }
+
+    const [structural, granted] = await Promise.all([
+      this.getDescendantUserIds(organizationId, viewerUserId),
+      this.getGrantedVisibleUserIds(organizationId, viewerUserId),
+    ]);
+
+    const merged = Array.from(new Set([...structural, ...granted]));
+    visibleTeamCache.set(cacheKey, { userIds: merged, expiresAt: Date.now() + CACHE_TTL_MS });
+    return merged;
+  }
+
+  static clearCacheForUser(organizationId: string, userId: string): void {
+    memoryCache.delete(`${organizationId}:${userId}`);
+    visibleTeamCache.delete(`${organizationId}:${userId}:visible`);
+    grantedCache.delete(`${organizationId}:${userId}:granted`);
+  }
+
   static clearCache(): void {
     memoryCache.clear();
+    visibleTeamCache.clear();
+    grantedCache.clear();
   }
 }

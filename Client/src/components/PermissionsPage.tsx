@@ -7,6 +7,7 @@ import {
 import type { OrganizationPermission } from "../types/user";
 import type { CrmRole, CrmUserProfile } from "../types/user";
 import Loader from "./Loader";
+import HierarchyVisibilityGrantsPanel from "./organizations/HierarchyVisibilityGrantsPanel";
 import Swal from "sweetalert2";
 import { usePermissions } from "./layout/permissions-context";
 import { useAuthorizationAccess, useAuthorization } from "./layout/authorization-context";
@@ -309,6 +310,9 @@ export default function PermissionsPage() {
     return false;
   };
 
+  const canManageVisibilityGrants =
+    profile?.role === "administrator" || profile?.role === "organization";
+
   const filteredUsers = otherUsers.filter(
     (user) =>
       user.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -405,6 +409,12 @@ export default function PermissionsPage() {
               Per-user overrides use Create/Edit User. This page applies role-wide permission templates.
             </p>
           </div>
+        </div>
+      )}
+
+      {canManageVisibilityGrants && (
+        <div className="mb-8">
+          <HierarchyVisibilityGrantsPanel canManage={canManageVisibilityGrants} />
         </div>
       )}
 

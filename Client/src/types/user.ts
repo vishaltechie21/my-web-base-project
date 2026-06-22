@@ -213,7 +213,9 @@ export interface CrmUserProfile {
   password?: string | null
   temp_password?: string | null
   is_supervisor?: boolean | null
+  has_team_visibility?: boolean | null
   descendant_ids?: string[] | null
+  visible_team_ids?: string[] | null
   system_role?: 'administrator' | 'organization' | 'user' | null
 }
 

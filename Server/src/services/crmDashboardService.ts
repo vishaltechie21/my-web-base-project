@@ -148,7 +148,7 @@ export class CrmDashboardService {
     if (!orgId) {
       return [];
     }
-    return await HierarchyService.getDescendantUserIds(orgId, this.user.id);
+    return await HierarchyService.getVisibleTeamUserIds(orgId, this.user.id);
   }
 
   /**

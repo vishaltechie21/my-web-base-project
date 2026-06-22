@@ -38,6 +38,7 @@ import { ProjectAgentService } from '../../services/projectAgentService'
 import type { Project } from '../../types/project'
 import { useProfile } from '../../hooks/useProfile'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
+import HierarchyVisibilityGrantsPanel from '../../components/organizations/HierarchyVisibilityGrantsPanel'
 
 // Defaults mapping
 const ROLE_DEFAULT_FEATURES: Record<'hr' | 'manager' | 'agent' | 'other', CRMFeature[]> = {
@@ -827,6 +828,12 @@ export default function CreateUser() {
     [hrManagerOptions]
   )
 
+  const canManageVisibilityGrants =
+    profile?.role === 'organization' || profile?.role === 'administrator'
+
+  const showVisibilityGrantsPanel =
+    isEditMode && !!userId && canManageVisibilityGrants
+
   // Fetch initial option lists (organization members, unique designations, projects)
   useEffect(() => {
     if (!profile) return
@@ -1569,6 +1576,16 @@ export default function CreateUser() {
             </div>
           </div>
         </div>
+
+        {showVisibilityGrantsPanel && userId && (
+          <HierarchyVisibilityGrantsPanel
+            viewerId={userId}
+            organizationUsers={allUsers}
+            canManage={canManageVisibilityGrants}
+            className="mb-0"
+          />
+        )}
+
         {/* Access Configuration: Features & Permissions */}
         <div className="flex border-b border-gray-200 mb-6 bg-background-secondary p-1.5 rounded-lg shadow-sm border border-gray-200">
           <button

@@ -22,6 +22,7 @@ import {
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal';
 import { CALL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils';
 import { API_BASE_URL, getAuthHeaders } from '../../api';
+import { getTeamScopeUserIds, hasTeamVisibility } from '../../utils/teamVisibility';
 
 interface CallLog {
     id: string;
@@ -205,8 +206,8 @@ export default function CallerDeskPage() {
                 .not('agent_id', 'is', null);
 
             if (user?.role !== 'administrator' && user?.role !== 'organization') {
-                if (user?.is_supervisor && user?.descendant_ids && user.descendant_ids.length > 0) {
-                    logsQuery = logsQuery.in('agent_id', [user.id, ...user.descendant_ids]);
+                if (hasTeamVisibility(user)) {
+                    logsQuery = logsQuery.in('agent_id', getTeamScopeUserIds(user));
                 } else {
                     logsQuery = logsQuery.eq('agent_id', user?.id || '');
                 }
@@ -273,8 +274,8 @@ export default function CallerDeskPage() {
 
             // Role-independent hierarchy-based scoping
             if (user?.role !== 'administrator' && user?.role !== 'organization') {
-                if (user?.is_supervisor && user?.descendant_ids && user.descendant_ids.length > 0) {
-                    query = query.in('agent_id', [user.id, ...user.descendant_ids]);
+                if (hasTeamVisibility(user)) {
+                    query = query.in('agent_id', getTeamScopeUserIds(user));
                 } else {
                     const variants = user?.phone ? buildPhoneVariants(user.phone) : [];
                     if (variants.length > 0) {

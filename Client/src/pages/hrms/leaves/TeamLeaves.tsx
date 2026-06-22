@@ -10,6 +10,7 @@ import Loader from '../../../components/Loader'
 import { hasPermissionSync } from '../../../utils/permissions'
 import { usePermissions } from '../../../components/layout/permissions-context'
 import { StatCard } from '../dashboard/components/StatCard'
+import { hasTeamVisibility } from '../../../utils/teamVisibility'
 
 type StatusFilter = LeaveRequestStatus | 'all'
 
@@ -43,21 +44,28 @@ export default function TeamLeaves() {
    * Permission gate: only managers/supervisors with `approve_leaves`
    * OR organization/admin/hr can access this page.
    */
-  const canApproveLeaves = useMemo(() => {
+  const canViewTeamLeaves = useMemo(() => {
     if (!profile) return false
     if (
       profile.role === 'administrator' ||
       profile.role === 'organization' ||
       profile.role === 'hr'
     ) return true
-    if (profile.role === 'manager' || profile.is_supervisor === true) {
-      return hasPermissionSync(profile, 'approve_leaves', contextPermissions)
-    }
-    return false
-  }, [profile, contextPermissions])
+    return profile.role === 'manager' || hasTeamVisibility(profile)
+  }, [profile])
+
+  const canApproveLeaves = useMemo(() => {
+    if (!profile || !canViewTeamLeaves) return false
+    if (
+      profile.role === 'administrator' ||
+      profile.role === 'organization' ||
+      profile.role === 'hr'
+    ) return true
+    return hasPermissionSync(profile, 'approve_leaves', contextPermissions)
+  }, [profile, contextPermissions, canViewTeamLeaves])
 
   const loadTeamLeaves = useCallback(async () => {
-    if (!profile || !canApproveLeaves) return
+    if (!profile || !canViewTeamLeaves) return
 
     setLoading(true)
     try {
@@ -96,7 +104,7 @@ export default function TeamLeaves() {
     } finally {
       setLoading(false)
     }
-  }, [profile, canApproveLeaves])
+  }, [profile, canViewTeamLeaves])
 
   useEffect(() => {
     void loadTeamLeaves()
@@ -226,7 +234,7 @@ export default function TeamLeaves() {
   if (!profile) return <Loader />
 
   // Access denied
-  if (!canApproveLeaves) {
+  if (!canViewTeamLeaves) {
     return (
       <div className="mx-auto w-full max-w-7xl p-6">
         <div className="flex flex-col items-center justify-center py-24">
@@ -235,8 +243,8 @@ export default function TeamLeaves() {
           </div>
           <h2 className="text-2xl font-bold text-neutral-800 mb-2">Access Restricted</h2>
           <p className="text-neutral-500 text-center max-w-md">
-            You do not have permission to view or manage team leave requests.
-            Please contact your administrator to grant the <strong>approve_leaves</strong> permission.
+            You do not have visibility into any team leave requests.
+            Please contact your administrator if you need delegated team access.
           </p>
         </div>
       </div>
@@ -516,6 +524,7 @@ export default function TeamLeaves() {
                     {/* Actions */}
                     <td className="py-4 px-5">
                       {request.status === 'pending' ? (
+                        canApproveLeaves ? (
                         <div className="flex items-center gap-2">
                           <button
                             onClick={() => void handleApprove(request.id)}
@@ -532,6 +541,9 @@ export default function TeamLeaves() {
                             Reject
                           </button>
                         </div>
+                        ) : (
+                          <span className="text-xs text-neutral-400">View only</span>
+                        )
                       ) : (
                         <div className="text-xs text-neutral-500">
                           {request.status === 'approved' && request.approver && (
