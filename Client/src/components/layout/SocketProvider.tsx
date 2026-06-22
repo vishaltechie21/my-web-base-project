@@ -159,7 +159,7 @@ export function SocketProvider({ children }: SocketProviderProps) {
               }`} />
 
             <div className="flex flex-1 items-center p-4">
-              <div className="flex-shrink-0">
+              <div className="shrink-0">
                 <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-50 border border-neutral-100 shadow-sm text-xl">
                   {getNotificationIcon(data.type)}
                 </div>
@@ -172,7 +172,7 @@ export function SocketProvider({ children }: SocketProviderProps) {
                   {data.body}
                 </p>
               </div>
-              <div className="ml-4 flex-shrink-0">
+              <div className="ml-4 shrink-0">
                 <button
                   onClick={() => toast.dismiss(data.id)}
                   className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 transition-all duration-200"
@@ -208,20 +208,70 @@ export function SocketProvider({ children }: SocketProviderProps) {
       });
 
       // Listen for session revocation
+      // Helper function to perform logout
+      const performLogout = (reason: string) => {
+        toast.error('Session Expired', {
+          description: reason,
+          duration: 5000,
+        });
+        
+        console.log(`🔴 Logging out: ${reason}`);
+        window.dispatchEvent(new CustomEvent('authError', {
+          detail: { status: 403, message: reason }
+        }));
+      };
+
       socketInstance.on('session-revoked', (data: { sessionId: string }) => {
+        console.log('🔴 [Socket] Session revocation event received');
+        console.log(`   Revoked session ID: ${data.sessionId}`);
+        
         const savedSession = localStorage.getItem('user_session');
-        if (savedSession) {
-          try {
-            const parsed = JSON.parse(savedSession);
-            if (data.sessionId === 'all' || data.sessionId === parsed.session_id) {
-              console.log('🔴 Session revoked via socket, triggering logout...');
-              window.dispatchEvent(new CustomEvent('authError', {
-                detail: { status: 403, message: 'Your session has been revoked by an administrator.' }
-              }));
-            }
-          } catch (e) {
-            console.error('Error parsing session for revocation check:', e);
+        if (!savedSession) {
+          console.log('⚠️  [Socket] No saved session in localStorage - user might already be logged out');
+          return;
+        }
+
+        try {
+          const parsed = JSON.parse(savedSession);
+          const currentSessionId = parsed.session_id || parsed.sessionId;
+          
+          console.log(`   Current session ID: ${currentSessionId || 'NOT SET'}`);
+          
+          // Check if this revocation applies to the current session
+          if (data.sessionId === 'all') {
+            console.log('🚨 [Auto-Logout] ALL sessions revoked by administrator');
+            performLogout('All sessions revoked by administrator');
+            return;
           }
+          
+          if (data.sessionId === currentSessionId) {
+            console.log('🚨 [Auto-Logout] Current session revoked - logging out immediately');
+            performLogout('Your session has expired due to inactivity');
+            return;
+          }
+          
+          // If the revoked session doesn't match, it might be an old session
+          // But we should still verify our current session is valid
+          console.log(`ℹ️  [Socket] Revoked session ${data.sessionId.substring(0, 8)}... doesn't match current ${currentSessionId?.substring(0, 8) || 'UNKNOWN'}...`);
+          console.log(`   Verifying current session is still valid...`);
+          
+          // Validate current session with backend
+          if (parsed.token) {
+            fetch(`${import.meta.env.VITE_API_BASE_URL || window.location.origin}/api/auth/session`, {
+              headers: { 'Authorization': `Bearer ${parsed.token}` }
+            }).then(res => {
+              if (res.status === 403 || res.status === 401) {
+                console.log('🚨 [Auto-Logout] Current session validation failed - session is also expired');
+                performLogout('Your session has expired');
+              } else {
+                console.log('✅ [Socket] Current session is still valid - keeping user logged in');
+              }
+            }).catch(err => {
+              console.error('❌ [Socket] Failed to validate session:', err);
+            });
+          }
+        } catch (e) {
+          console.error('Error parsing session for revocation check:', e);
         }
       });
 
@@ -238,6 +288,7 @@ export function SocketProvider({ children }: SocketProviderProps) {
         socketInstance.off('call-status-update');
         socketInstance.off('inventory-updated');
         socketInstance.off('notification');
+        socketInstance.off('session-revoked');
       }
 
     };

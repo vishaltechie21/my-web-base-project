@@ -114,7 +114,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!session?.token) return
 
-    // Check every 60 seconds
+    // Check every 30 seconds (matches server check interval)
     const intervalId = setInterval(async () => {
       try {
         const response = await fetch(`${API_BASE_URL}/api/auth/session`, {
@@ -132,48 +132,122 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } catch (_e) {
         // Silent fail on network errors during background check
       }
-    }, 60000)
+    }, 30000) // Changed from 60000 to 30000 (30 seconds)
 
     return () => clearInterval(intervalId)
   }, [session?.token])
 
   // Track user activity and update last_activity_at
+  // CRITICAL: Only genuine user interactions should update last_activity_at
+  // Background API calls, polling, heartbeats must NOT update activity
   useEffect(() => {
     if (!session?.token) return
 
-    let activityTimer: NodeJS.Timeout
-    const ACTIVITY_DEBOUNCE = 60000 // Update backend every 1 minute max
+    let activityTimer: ReturnType<typeof setTimeout>
+    let lastActivityUpdate = 0
+    const ACTIVITY_THROTTLE = 60000 // Update backend max once every 60 seconds (1 minute)
+    const INACTIVITY_TIMEOUT = 60 * 60 * 1000 // 60 minutes (must match server setting)
+
+    // Log initial session start
+    console.log('\n═══════════════════════════════════════════════════════')
+    console.log('🔐 [Auto-Logout] SESSION STARTED - Activity tracking enabled')
+    console.log(`⏱️  [Auto-Logout] Inactivity timeout: ${INACTIVITY_TIMEOUT / 1000} seconds (${INACTIVITY_TIMEOUT / 60000} minutes)`)
+    console.log(`⚠️  [Auto-Logout] You will be logged out after ${INACTIVITY_TIMEOUT / 60000} minutes of NO mouse click/keyboard/touch activity`)
+    console.log(`💡 [Auto-Logout] Timer will start on your FIRST interaction (click, type, or touch)`)
+    console.log(`🔍 [Auto-Logout] NOTE: Scrolling and console interactions do NOT count as activity`)
+    console.log('═══════════════════════════════════════════════════════\n')
 
     const updateActivity = async () => {
+      const now = Date.now()
+      // Throttle: prevent rapid-fire updates
+      if (now - lastActivityUpdate < ACTIVITY_THROTTLE) {
+        console.log('⚡ [Auto-Logout] Activity detected but throttled (too soon since last update)')
+        return
+      }
+      
+      lastActivityUpdate = now
+      const timestamp = new Date(now).toLocaleTimeString()
+      console.log(`\n✅ [Auto-Logout] 🎯 USER ACTIVITY DETECTED at ${timestamp}`)
+      console.log(`   Event: User interacted (mouse click, keyboard, or touch)`)
+      console.log(`   Action: Updating backend to keep session alive...`)
+      
       try {
-        await fetch(`${API_BASE_URL}/api/auth/activity`, {
+        const response = await fetch(`${API_BASE_URL}/api/auth/activity`, {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${session.token}`,
             'Content-Type': 'application/json'
           }
         })
-      } catch (_e) {
-        // Silent fail - activity update is non-critical
+        if (response.ok) {
+          console.log(`✅ [Auto-Logout] Activity timestamp updated successfully - Session refreshed!`)
+          console.log(`   Next logout check: ${new Date(now + INACTIVITY_TIMEOUT).toLocaleTimeString()}`)
+        } else {
+          console.error(`❌ [Auto-Logout] Failed to update activity - Server responded with ${response.status}`)
+        }
+      } catch (err) {
+        console.error('❌ [Auto-Logout] Failed to update activity:', err)
       }
     }
 
-    const handleActivity = () => {
+    const handleActivity = (event: Event) => {
       clearTimeout(activityTimer)
-      activityTimer = setTimeout(updateActivity, ACTIVITY_DEBOUNCE)
+      // Update immediately on activity, but throttled
+      activityTimer = setTimeout(updateActivity, 100)
     }
 
-    // Listen to user activity events
-    const events = ['mousedown', 'keydown', 'scroll', 'touchstart']
+    // Listen to ONLY genuine INTENTIONAL user interaction events
+    // NOTE: We removed 'scroll' because it can be triggered by:
+    // - Console logs auto-scrolling
+    // - Page content updating
+    // - Dev tools interactions
+    // Only mouse clicks, key presses, and touch are considered genuine activity
+    const events = ['mousedown', 'keydown', 'touchstart'] as const
     events.forEach(event => {
-      window.addEventListener(event, handleActivity, { passive: true })
+      window.addEventListener(event, handleActivity as EventListener, { passive: true })
     })
+
+    // Real-time countdown display (updates every 5 seconds)
+    const countdownInterval = setInterval(() => {
+      if (lastActivityUpdate === 0) {
+        // No activity since session started
+        console.log(`⏰ [Auto-Logout] WAITING FOR FIRST ACTIVITY - Timer hasn't started yet`)
+        console.log(`   💡 Click anywhere, type, or touch screen to start the timer`)
+        return
+      }
+
+      const now = Date.now()
+      const timeSinceLastActivity = now - lastActivityUpdate
+      const timeRemaining = INACTIVITY_TIMEOUT - timeSinceLastActivity
+      
+      if (timeRemaining > 0) {
+        const minutesRemaining = Math.floor(timeRemaining / 60000)
+        const secondsRemaining = Math.floor((timeRemaining % 60000) / 1000)
+        const lastActivityTime = new Date(lastActivityUpdate).toLocaleTimeString()
+        
+        console.log(`\n⏱️  [Auto-Logout] ⏰ COUNTDOWN UPDATE`)
+        console.log(`   Last Activity: ${lastActivityTime}`)
+        console.log(`   Time Since Activity: ${Math.floor(timeSinceLastActivity / 60000)}m ${Math.floor((timeSinceLastActivity % 60000) / 1000)}s`)
+        console.log(`   ⏳ Time Remaining: ${minutesRemaining}m ${secondsRemaining}s`)
+        console.log(`   🚨 Will AUTO-LOGOUT at: ${new Date(lastActivityUpdate + INACTIVITY_TIMEOUT).toLocaleTimeString()}`)
+        console.log(`   💡 Click, type, or touch to stay logged in (scrolling doesn't count)\n`)
+      } else {
+        const overdueSeconds = Math.floor(Math.abs(timeRemaining) / 1000)
+        console.log(`\n🚨🚨🚨 [Auto-Logout] ⏰ SESSION EXPIRED! 🚨🚨🚨`)
+        console.log(`   Overdue by: ${overdueSeconds}s`)
+        console.log(`   Status: Waiting for server to detect and revoke session...`)
+        console.log(`   Expected: Server checks every 30 seconds`)
+        console.log(`   If not logged out soon, check server logs!\n`)
+      }
+    }, 5000) // Update every 5 seconds for real-time monitoring
 
     return () => {
       clearTimeout(activityTimer)
+      clearInterval(countdownInterval)
       events.forEach(event => {
-        window.removeEventListener(event, handleActivity)
+        window.removeEventListener(event, handleActivity as EventListener)
       })
+      console.log('🔓 [Auto-Logout] Activity tracking stopped')
     }
   }, [session?.token])
 
