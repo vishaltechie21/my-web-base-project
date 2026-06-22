@@ -178,7 +178,7 @@ export default function AttendanceRecordsTable({
                   key={key}
                   title="On Leave Today"
                   value={todayOnLeave}
-                  icon="fas fa-times-circle"
+                  icon="fas fa-calendar-times"
                   variant="warning"
                   onClick={() =>
                     onStatusFilterChange(selectedStatusFilter === 'on_leave' ? 'all' : 'on_leave')
