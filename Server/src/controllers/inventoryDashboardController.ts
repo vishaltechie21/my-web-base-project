@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import type { CustomRequest } from '../middleware/auth.js';
 import { supabase } from '../config/database.js';
+import { loadAuthContext } from '../authorization/authContextLoader.js';
 import {
   InventoryDashboardBackendService,
   type InventoryDashboardActor,
@@ -32,11 +33,20 @@ async function resolveInventoryActor(
     return { error: 'Session role does not match user record', status: 403 };
   }
 
+  const authContext =
+    typed.authContext ??
+    (await loadAuthContext(
+      userRow.id as string,
+      role,
+      (userRow.organization_id as string | null) ?? typed.organizationId ?? null
+    ));
+
   return {
     actor: {
       id: userRow.id as string,
       role,
       organization_id: (userRow.organization_id as string | null) ?? null,
+      permissions: authContext?.permissions ?? [],
     },
   };
 }

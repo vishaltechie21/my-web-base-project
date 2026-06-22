@@ -19,25 +19,25 @@ export async function resolveLeadVisibilityTier(ctx: AuthContext): Promise<LeadV
   const orgId = ctx.organizationId ?? '';
   let descendantIds: string[] = [];
   if (orgId) {
-    descendantIds = await HierarchyService.getDescendantUserIds(orgId, ctx.userId);
+    descendantIds = await HierarchyService.getVisibleTeamUserIds(orgId, ctx.userId);
   } else {
     // legacy fallback
     descendantIds = [];
   }
-  const isSupervisor = descendantIds.length > 0;
+  const hasTeamVisibility = descendantIds.length > 0;
 
   const mode = await AuthorizationService.getOrgAuthMode(ctx);
   if (shouldEnforceNewAuthorization(mode)) {
     if (isOrgOrAdminAccount(ctx)) {
       return 'organization';
     }
-    if (isSupervisor && (await isModuleActionAllowed(ctx, 'leads', 'view'))) {
+    if (hasTeamVisibility && (await isModuleActionAllowed(ctx, 'leads', 'view'))) {
       return 'team';
     }
     return 'own';
   }
 
-  if (isSupervisor) {
+  if (hasTeamVisibility) {
     return 'team';
   }
   return 'own';

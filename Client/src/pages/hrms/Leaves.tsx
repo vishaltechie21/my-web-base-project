@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, type DragEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { LeaveService } from '../../services/leaveService'
@@ -13,6 +13,8 @@ import Loader from '../../components/Loader'
 import { validateInputLength } from '../../utils/inputSanitizers'
 import { format, eachDayOfInterval, parseISO } from 'date-fns'
 import { StatCard } from './dashboard/components/StatCard'
+import { hasTeamVisibility } from '../../utils/teamVisibility'
+import { hasPermissionSync } from '../../utils/permissions'
 import { LeaveRequestsTab, LeaveBalanceTab, TodayLeavesTab, LeaveCalendarTab, LeaveTypesTab, MonthLeavesTab } from './leaves/LeaveTabs'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 
@@ -23,12 +25,7 @@ export default function Leaves() {
   const isHr = profile?.role === 'hr'
   const isHrControlMode = isHr && searchParams.get('mode') === 'control'
   const isHrSelfMode = isHr && !isHrControlMode
-  const canApproveRequests =
-    profile?.role === 'administrator' ||
-    profile?.role === 'organization' ||
-    profile?.role === 'manager' ||
-    profile?.is_supervisor === true ||
-    (profile?.role === 'hr' && isHrControlMode)
+  const canApproveRequests = hasPermissionSync(profile, 'accept_leave_request')
   const canManageLeaveTypes =
     profile?.role === 'administrator' ||
     profile?.role === 'organization' ||
@@ -70,13 +67,13 @@ export default function Leaves() {
     }
   }, [profile?.role])
 
-  const handleDragStart = (e: React.DragEvent, index: number) => {
+  const handleDragStart = (e: DragEvent, index: number) => {
     setDraggedIndex(index)
     e.dataTransfer.effectAllowed = 'move'
     e.dataTransfer.setData('text/plain', index.toString())
   }
 
-  const handleDragOver = (e: React.DragEvent, index: number) => {
+  const handleDragOver = (e: DragEvent, index: number) => {
     e.preventDefault()
     if (draggedIndex === null || draggedIndex === index) return
     if (dragOverIndex !== index) {
@@ -84,7 +81,7 @@ export default function Leaves() {
     }
   }
 
-  const handleDrop = (e: React.DragEvent, index: number) => {
+  const handleDrop = (e: DragEvent, index: number) => {
     e.preventDefault()
     if (draggedIndex === null) return
 
@@ -285,7 +282,7 @@ export default function Leaves() {
   // Fetch employees for filtering (for managers, organizations, HR, and administrator)
   useEffect(() => {
     const loadEmployees = async () => {
-      const isManagerOrSupervisor = profile?.role === 'manager' || profile?.is_supervisor === true
+      const isManagerOrSupervisor = profile?.role === 'manager' || hasTeamVisibility(profile)
       if (!profile || (!isManagerOrSupervisor && profile.role !== 'organization' && profile.role !== 'hr' && profile.role !== 'administrator')) {
         return
       }
@@ -365,11 +362,11 @@ export default function Leaves() {
           } = {}
 
           // If filtering by specific team member, use userId filter
-          if (filteredTeamMemberId && (profile.role === 'manager' || profile.is_supervisor === true || (profile.role === 'hr' && isHrControlMode) || profile.role === 'organization' || profile.role === 'administrator')) {
+          if (filteredTeamMemberId && (profile.role === 'manager' || hasTeamVisibility(profile) || (profile.role === 'hr' && isHrControlMode) || profile.role === 'organization' || profile.role === 'administrator')) {
             requestFilters.userId = filteredTeamMemberId
           } else if (isSelfLeaveView) {
             requestFilters.userId = profile.id
-          } else if (profile.role === 'manager' || profile.is_supervisor === true) {
+          } else if (profile.role === 'manager' || hasTeamVisibility(profile)) {
             requestFilters.managerId = profile.id
           } else if (profile.role === 'hr') {
             if (isHrControlMode) {
@@ -603,7 +600,7 @@ export default function Leaves() {
   }
 
   const handleApproveLeave = async (requestId: string) => {
-    if (!profile || (profile.role !== 'organization' && profile.role !== 'administrator' && profile.role !== 'manager' && !profile.is_supervisor && !(profile.role === 'hr' && isHrControlMode))) {
+    if (!profile || (profile.role !== 'organization' && profile.role !== 'administrator' && profile.role !== 'manager' && !hasTeamVisibility(profile) && !(profile.role === 'hr' && isHrControlMode))) {
       await Swal.fire({
         title: 'Permission Denied',
         text: 'Only organization, administrator, manager, and HR (Leave Control) accounts can approve leave requests.',
@@ -631,7 +628,7 @@ export default function Leaves() {
   }
 
   const handleRejectLeave = async (requestId: string) => {
-    if (!profile || (profile.role !== 'organization' && profile.role !== 'administrator' && profile.role !== 'manager' && !profile.is_supervisor && !(profile.role === 'hr' && isHrControlMode))) {
+    if (!profile || (profile.role !== 'organization' && profile.role !== 'administrator' && profile.role !== 'manager' && !hasTeamVisibility(profile) && !(profile.role === 'hr' && isHrControlMode))) {
       await Swal.fire({
         title: 'Permission Denied',
         text: 'Only organization, administrator, manager, and HR (Leave Control) accounts can reject leave requests.',
@@ -753,7 +750,7 @@ export default function Leaves() {
         </div>
 
         <div className="flex items-center space-x-4">
-          {(profile?.role === 'organization' || profile?.role === 'administrator' || isHrControlMode || profile?.role === 'manager' || profile?.is_supervisor === true) && (
+          {(profile?.role === 'organization' || profile?.role === 'administrator' || isHrControlMode || profile?.role === 'manager' || hasTeamVisibility(profile)) && (
             <div className="flex items-center space-x-2">
               <div className="relative" ref={searchContainerRef}>
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -879,7 +876,7 @@ export default function Leaves() {
       </div>
 
       {/* Summary Cards for all relevant roles */}
-      {(profile?.role === 'administrator' || profile?.role === 'agent' || profile?.role === 'manager' || profile?.is_supervisor === true || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization') && (
+      {(profile?.role === 'administrator' || profile?.role === 'agent' || profile?.role === 'manager' || hasTeamVisibility(profile) || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization') && (
         <>
           <div className="mb-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {cardOrder.map((key, index) => {
@@ -895,10 +892,10 @@ export default function Leaves() {
                       variant="warning"
                       isActive={activeTab === 'requests' && requestSubView === 'pendingRequests'}
                       draggable={true}
-                      onDragStart={(e) => handleDragStart(e, index)}
-                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragStart={(e: DragEvent) => handleDragStart(e, index)}
+                      onDragOver={(e: DragEvent) => handleDragOver(e, index)}
                       onDragEnd={handleDragEnd}
-                      onDrop={(e) => handleDrop(e, index)}
+                      onDrop={(e: DragEvent) => handleDrop(e, index)}
                       isDragging={draggedIndex === index}
                       isDragOver={dragOverIndex === index}
                       onClick={() => {
@@ -939,10 +936,10 @@ export default function Leaves() {
                       variant="primary"
                       isActive={activeTab === 'requests' && requestSubView === 'monthLeaves'}
                       draggable={true}
-                      onDragStart={(e) => handleDragStart(e, index)}
-                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragStart={(e: DragEvent) => handleDragStart(e, index)}
+                      onDragOver={(e: DragEvent) => handleDragOver(e, index)}
                       onDragEnd={handleDragEnd}
-                      onDrop={(e) => handleDrop(e, index)}
+                      onDrop={(e: DragEvent) => handleDrop(e, index)}
                       isDragging={draggedIndex === index}
                       isDragOver={dragOverIndex === index}
                       onClick={() => {
@@ -982,10 +979,10 @@ export default function Leaves() {
                       variant="success"
                       isActive={activeTab === 'requests' && requestSubView === 'approvedRequests'}
                       draggable={true}
-                      onDragStart={(e) => handleDragStart(e, index)}
-                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragStart={(e: DragEvent) => handleDragStart(e, index)}
+                      onDragOver={(e: DragEvent) => handleDragOver(e, index)}
                       onDragEnd={handleDragEnd}
-                      onDrop={(e) => handleDrop(e, index)}
+                      onDrop={(e: DragEvent) => handleDrop(e, index)}
                       isDragging={draggedIndex === index}
                       isDragOver={dragOverIndex === index}
                       onClick={() => {
@@ -1025,10 +1022,10 @@ export default function Leaves() {
                       variant="info"
                       isActive={activeTab === 'requests' && requestSubView === 'todayLeaves' || activeTab == 'balance'}
                       draggable={true}
-                      onDragStart={(e) => handleDragStart(e, index)}
-                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragStart={(e: DragEvent) => handleDragStart(e, index)}
+                      onDragOver={(e: DragEvent) => handleDragOver(e, index)}
                       onDragEnd={handleDragEnd}
-                      onDrop={(e) => handleDrop(e, index)}
+                      onDrop={(e: DragEvent) => handleDrop(e, index)}
                       isDragging={draggedIndex === index}
                       isDragOver={dragOverIndex === index}
                       onClick={() => {
@@ -1091,7 +1088,7 @@ export default function Leaves() {
           {[
             { id: 'requests', label: requestsTabLabel, icon: 'fas fa-list' },
             // Show Leave Balance tab for everyone (including organizations and administrators)
-            ...(profile?.role === 'agent' || profile?.role === 'manager' || profile?.is_supervisor === true || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization' || profile?.role === 'administrator' ? [{ id: 'balance', label: 'Leave Balance', icon: 'fas fa-chart-pie' }] : []),
+            ...(profile?.role === 'agent' || profile?.role === 'manager' || hasTeamVisibility(profile) || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization' || profile?.role === 'administrator' ? [{ id: 'balance', label: 'Leave Balance', icon: 'fas fa-chart-pie' }] : []),
             { id: 'calendar', label: 'Calendar', icon: 'fas fa-calendar' },
             ...(canManageLeaveTypes ? [{ id: 'types', label: 'Leave Types', icon: 'fas fa-cog' }] : []),
           ].map((tab) => (
@@ -1189,7 +1186,7 @@ export default function Leaves() {
             loadingGlobalEmployees={loadingEmployees}
           />
         )}
-        {activeTab === 'balance' && (profile?.role === 'agent' || profile?.role === 'manager' || profile?.is_supervisor === true || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization' || profile?.role === 'administrator') && (
+        {activeTab === 'balance' && (profile?.role === 'agent' || profile?.role === 'manager' || hasTeamVisibility(profile) || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization' || profile?.role === 'administrator') && (
           <LeaveBalanceTab balances={displayBalances} year={currentYear} />
         )}
         {activeTab === 'calendar' && (

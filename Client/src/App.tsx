@@ -1071,6 +1071,10 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="units"
+                                  permissions="access_inventory_dashboard"
+                                  permissionExemptRoles={['organization', 'administrator']}
+                                  module="units"
+                                  action="dashboard"
                                 >
                                   <InventoryDashboard />
                                 </AuthorizedRoute>
@@ -2327,12 +2331,20 @@ export default function App() {
 
                             <Route path="/active-sessions" element={
                               <AuthorizedRoute
+                                permissions="access_team_sessions"
+                                permissionExemptRoles={['organization', 'administrator']}
+                                module="sessions"
+                                action="view"
                               >
                                 <ActiveSessions />
                               </AuthorizedRoute>
                             } />
                             <Route path="/performance-reports" element={
                               <AuthorizedRoute
+                                permissions="access_performance_reports"
+                                permissionExemptRoles={['organization', 'administrator']}
+                                module="sessions"
+                                action="reports"
                               >
                                 <ReportsPage />
                               </AuthorizedRoute>

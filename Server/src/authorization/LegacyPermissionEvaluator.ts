@@ -138,6 +138,7 @@ function legacyPermissionToFeature(legacyPermission: string): string | null {
     working_shift: 'hrms_employees',
     working_days: 'hrms_employees',
     receive_leave: 'hrms_leaves',
+    accept_leave_request: 'hrms_leaves',
     delete_document_btn: 'hrms_documents',
     create_department_btn: 'hrms_departments',
     manage_unit_timeline: 'units',

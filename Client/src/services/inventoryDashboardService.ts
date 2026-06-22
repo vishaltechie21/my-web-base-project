@@ -38,6 +38,7 @@ export interface InventoryDashboardData {
   actionTrends: InventoryActionData[]
   statusDistribution: StatusDistribution[]
   recentActions: RecentAction[]
+  assignedProjectCount?: number
 }
 
 export interface UnitDetail {

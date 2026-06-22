@@ -1,5 +1,6 @@
 import type { CrmUserProfile, OrganizationPermission, CRMFeature } from '../types/user';
 import { canAccessFeatureModule, canViewFeatureModule } from './featureAccess';
+import { hasTeamVisibility } from './teamVisibility';
 
 function isOrgOrAdmin(profile: CrmUserProfile): boolean {
   return profile.role === 'organization' || profile.role === 'administrator';
@@ -81,7 +82,7 @@ export function canUserAssignLead(
   if (!canInitiate) {
     return false;
   }
-  return profile.is_supervisor === true;
+  return hasTeamVisibility(profile);
 }
 
 export function canUserFilterLeadsByAgent(
@@ -96,7 +97,7 @@ export function canUserFilterLeadsByAgent(
   if (!canUserAssignLead(profile, hasPermission, hasFeature)) {
     return false;
   }
-  return profile.is_supervisor === true;
+  return hasTeamVisibility(profile);
 }
 
 export function canUserEditLead(
@@ -168,8 +169,7 @@ export function canUserViewTaskPerformance(
 
   const hasTeam =
     options?.hasTeamMembers === true ||
-    (options?.hasTeamMembers !== false &&
-      ((profile.descendant_ids?.length ?? 0) > 0 || profile.is_supervisor === true));
+    (options?.hasTeamMembers !== false && hasTeamVisibility(profile));
 
   if (!hasTeam) {
     return false;
@@ -178,7 +178,7 @@ export function canUserViewTaskPerformance(
   return (
     hasPermission('access_task_performance') ||
     profile.role === 'manager' ||
-    profile.is_supervisor === true
+    hasTeamVisibility(profile)
   );
 }
 

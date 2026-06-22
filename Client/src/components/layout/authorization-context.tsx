@@ -35,7 +35,10 @@ export function useAuthorizationAccess() {
   const hasLegacyPermission = useCallback(
     (permission: OrganizationPermission): boolean => {
       if (authCtx?.isAuthEnforced && authCtx.bundle) {
-        return authCtx.bundle.legacy_permissions.includes(permission);
+        if (authCtx.bundle.legacy_permissions.includes(permission)) {
+          return true;
+        }
+        return hasPermission(permission);
       }
       return hasPermission(permission);
     },

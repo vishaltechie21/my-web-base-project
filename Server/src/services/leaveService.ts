@@ -272,7 +272,7 @@ export class LeaveService {
       const orgId = mgrUser?.organization_id || null;
       let descendants: string[] = [];
       if (orgId) {
-        descendants = await HierarchyService.getDescendantUserIds(orgId, filters.managerId);
+        descendants = await HierarchyService.getVisibleTeamUserIds(orgId, filters.managerId);
       } else {
         const { data: legacyDescendants } = await supabase
           .from("users")

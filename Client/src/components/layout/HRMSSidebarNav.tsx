@@ -5,6 +5,7 @@ import { hasPermissionSync } from "../../utils/permissions";
 import { hasFeatureSync } from "../../utils/features";
 import { usePermissions } from "./permissions-context";
 import { useNavigationGuard } from "../../hooks/useNavigationGuard";
+import { hasTeamVisibility } from "../../utils/teamVisibility";
 
 type DisabledAttemptHandler = (to?: string) => void;
 
@@ -266,9 +267,9 @@ export default function HRMSSidebarNav({
     hasPermissionSync(profile, "working_days", contextPermissions);
   /** True for managers/supervisors who have been granted leave approval rights */
   const canManageTeamLeaves =
-    (isManager || profile?.is_supervisor === true) &&
+    (isManager || hasTeamVisibility(profile)) &&
     hasPermissionSync(profile, "approve_leaves", contextPermissions);
-  const showEmployees = (isAdministrator || isOrganization || isHr || isManager || profile?.is_supervisor) && canViewEmployees && hasFeatureSync(profile, "hrms_employees");
+  const showEmployees = (isAdministrator || isOrganization || isHr || isManager || hasTeamVisibility(profile)) && canViewEmployees && hasFeatureSync(profile, "hrms_employees");
   const showAttendance = (canManageAttendance || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_attendance") || hasPersonalHrms);
   const showLeaves = (canApproveLeaves || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_leaves") || hasPersonalHrms);
   const showPerformance = (canManagePerformance || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_performance") || hasPersonalHrms);
@@ -404,7 +405,7 @@ export default function HRMSSidebarNav({
 
       {showAttendance && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('attendance')} onMouseLeave={handleMouseLeave}>
-          {isOrganization || isHr || isManager || profile?.is_supervisor || canManageShiftsOrDays ? (
+          {isOrganization || isHr || isManager || hasTeamVisibility(profile) || canManageShiftsOrDays ? (
             <>
               <SectionHeader
                 title="Attendance"
@@ -614,7 +615,7 @@ export default function HRMSSidebarNav({
                     iconColorClass="text-neutral-400"
                     {...guardProps}
                   />
-                  {(isManager || profile?.is_supervisor || isHr || isOrganization || isAdministrator) && (
+                  {(isManager || hasTeamVisibility(profile) || isHr || isOrganization || isAdministrator) && (
                     <NavItem
                       to="/hrms/team-performance"
                       icon={<i className="fas fa-users-cog text-xs" aria-hidden></i>}
@@ -649,7 +650,7 @@ export default function HRMSSidebarNav({
                     iconColorClass="text-neutral-400"
                     {...guardProps}
                   />
-                  {(isManager || profile?.is_supervisor || isHr || isOrganization || isAdministrator) && (
+                  {(isManager || hasTeamVisibility(profile) || isHr || isOrganization || isAdministrator) && (
                     <NavItem
                       to="/hrms/team-performance"
                       icon={<i className="fas fa-users-cog text-xs" aria-hidden></i>}
@@ -714,7 +715,7 @@ export default function HRMSSidebarNav({
                     iconColorClass="text-neutral-400"
                     {...guardProps}
                   />
-                  {(isManager || profile?.is_supervisor || isHr || isOrganization || isAdministrator) && (
+                  {(isManager || hasTeamVisibility(profile) || isHr || isOrganization || isAdministrator) && (
                     <NavItem
                       to="/hrms/team-documents"
                       icon={<i className="fas fa-users-cog text-xs" aria-hidden></i>}
@@ -750,7 +751,7 @@ export default function HRMSSidebarNav({
                     iconColorClass="text-neutral-400"
                     {...guardProps}
                   />
-                  {(isManager || profile?.is_supervisor || isHr || isOrganization || isAdministrator) && (
+                  {(isManager || hasTeamVisibility(profile) || isHr || isOrganization || isAdministrator) && (
                     <NavItem
                       to="/hrms/team-documents"
                       icon={<i className="fas fa-users-cog text-xs" aria-hidden></i>}
