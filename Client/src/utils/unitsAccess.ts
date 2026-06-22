@@ -20,12 +20,34 @@ function hasUnitsModuleAccess(
   );
 }
 
-/** Inventory dashboard — administrator only */
+/** Inventory dashboard — org/admin or explicit dashboard permission */
 export function canUserViewInventoryDashboard(
   profile: CrmUserProfile | null,
+  hasPermission: PermissionCheck,
   hasFeature: FeatureCheck
 ): boolean {
-  return profile?.role === 'administrator' && hasFeature('units');
+  if (!profile) return false;
+  if (!hasFeature('units')) return false;
+  if (profile.role === 'administrator' || profile.role === 'organization') {
+    return true;
+  }
+  return hasPermission('access_inventory_dashboard');
+}
+
+/** Whether a dashboard metric/status slice is visible in charts and cards */
+export function canViewInventoryDashboardMetric(
+  hasPermission: PermissionCheck,
+  viewPerm: OrganizationPermission,
+  editUnitPerm: OrganizationPermission,
+  editTimelinePerm: OrganizationPermission
+): boolean {
+  if (hasPermission('access_inventory_dashboard')) return true;
+  if (hasPermission('module_access_inventory')) return true;
+  return (
+    hasPermission(viewPerm) ||
+    hasPermission(editUnitPerm) ||
+    hasPermission(editTimelinePerm)
+  );
 }
 
 /** Projects / manage-inventory list — org and scoped members with inventory permissions */

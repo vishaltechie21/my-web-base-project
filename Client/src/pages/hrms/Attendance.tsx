@@ -21,6 +21,7 @@ import type { CrmUserProfile } from '../../types/user'
 import { LeaveRequestService } from '../../services/leaveRequestService'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { getItemsPerPageFromSearchParams } from '../../utils/pagination'
+import { hasTeamVisibility } from '../../utils/teamVisibility'
 
 // Sub-components
 import MyAttendanceView from './attendance/MyAttendanceView'
@@ -228,7 +229,7 @@ export default function Attendance() {
   const canManageAttendance = profile?.role === 'hr' || hasPermission('manage_attendance')
   const isEmployee =
     profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'other'
-  const isManagerOrSupervisor = profile?.role === 'manager' || profile?.is_supervisor === true
+  const isManagerOrSupervisor = profile?.role === 'manager' || hasTeamVisibility(profile)
 
   const isEmployeeView = useMemo(() => {
     if (
@@ -355,7 +356,7 @@ export default function Attendance() {
         const today = new Date()
         today.setHours(0, 0, 0, 0)
 
-        if ((profile.role === 'agent' || profile.role === 'other') && !profile.is_supervisor) {
+        if ((profile.role === 'agent' || profile.role === 'other') && !hasTeamVisibility(profile)) {
           // Agent-only view
           setEmployees([profile])
           setTotalEmployees(1)
@@ -447,7 +448,7 @@ export default function Attendance() {
             setTodayPresent(0)
             setTodayAbsent(1)
           }
-        } else if (profile.role === 'manager' || profile.is_supervisor === true) {
+        } else if (profile.role === 'manager' || hasTeamVisibility(profile)) {
           // Manager / Supervisor view
           const rawEmps = await employeeService.getEmployeesByOrganization(
             effectiveOrgId as string,

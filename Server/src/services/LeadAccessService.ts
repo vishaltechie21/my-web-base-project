@@ -22,7 +22,7 @@ export class LeadAccessService {
     let descendantIds: string[] = [];
 
     if (orgId) {
-      descendantIds = await HierarchyService.getDescendantUserIds(orgId, managerUserId);
+      descendantIds = await HierarchyService.getVisibleTeamUserIds(orgId, managerUserId);
     } else {
       const { data, error } = await supabase
         .from('users')
@@ -215,9 +215,9 @@ export class LeadAccessService {
       throw new Error('Assignee must belong to the same organization');
     }
 
-    const isInSubtree = await HierarchyService.isDescendantOf(leadOrgId, userId, assignee.id);
+    const isInSubtree = await HierarchyService.isVisibleTeamMember(leadOrgId, userId, assignee.id);
     if (!isInSubtree) {
-      throw new Error('You can only assign to users in your reporting hierarchy');
+      throw new Error('You can only assign to users in your visible team');
     }
   }
 }

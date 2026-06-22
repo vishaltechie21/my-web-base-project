@@ -7,8 +7,8 @@ const router = Router();
 
 router.use(extractUserFromHeaders);
 
-router.get('/', authz.units.view, InventoryDashboardController.getDashboard);
-router.get('/projects', authz.units.view, InventoryDashboardController.getProjects);
-router.get('/status-units/:statusLabel', authz.units.view, InventoryDashboardController.getStatusUnits);
+router.get('/', authz.units.dashboard, InventoryDashboardController.getDashboard);
+router.get('/projects', authz.units.dashboard, InventoryDashboardController.getProjects);
+router.get('/status-units/:statusLabel', authz.units.dashboard, InventoryDashboardController.getStatusUnits);
 
 export default router;

@@ -38,6 +38,7 @@ import { ProjectAgentService } from '../../services/projectAgentService'
 import type { Project } from '../../types/project'
 import { useProfile } from '../../hooks/useProfile'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
+import HierarchyVisibilityGrantsPanel from '../../components/organizations/HierarchyVisibilityGrantsPanel'
 
 // Defaults mapping
 const ROLE_DEFAULT_FEATURES: Record<'hr' | 'manager' | 'agent' | 'other', CRMFeature[]> = {
@@ -312,7 +313,7 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
       toggle: (perms, checked) => checked
         ? Array.from(new Set([...perms, 'module_access_team' as OrganizationPermission]))
         : perms.filter((p) => p !== 'module_access_team')
-    }
+    },
   ],
   units: [
     {
@@ -826,6 +827,12 @@ export default function CreateUser() {
     ],
     [hrManagerOptions]
   )
+
+  const canManageVisibilityGrants =
+    profile?.role === 'organization' || profile?.role === 'administrator'
+
+  const showVisibilityGrantsPanel =
+    isEditMode && !!userId && canManageVisibilityGrants
 
   // Fetch initial option lists (organization members, unique designations, projects)
   useEffect(() => {
@@ -1569,6 +1576,16 @@ export default function CreateUser() {
             </div>
           </div>
         </div>
+
+        {showVisibilityGrantsPanel && userId && (
+          <HierarchyVisibilityGrantsPanel
+            viewerId={userId}
+            organizationUsers={allUsers}
+            canManage={canManageVisibilityGrants}
+            className="mb-0"
+          />
+        )}
+
         {/* Access Configuration: Features & Permissions */}
         <div className="flex border-b border-gray-200 mb-6 bg-background-secondary p-1.5 rounded-lg shadow-sm border border-gray-200">
           <button
@@ -1881,6 +1898,107 @@ export default function CreateUser() {
                                   </div>
                                 </div>
                               )}
+
+                              <label
+                                className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
+                                  selectedPermissions.includes('access_team_sessions')
+                                    ? 'border-primary/30 shadow-sm font-semibold text-neutral-800'
+                                    : 'border-gray-200 hover:border-gray-300'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={selectedPermissions.includes('access_team_sessions')}
+                                  onChange={(e) => {
+                                    const checked = e.target.checked
+                                    if (checked) {
+                                      setSelectedPermissions((prev) =>
+                                        Array.from(new Set([...prev, 'access_team_sessions']))
+                                      )
+                                    } else {
+                                      setSelectedPermissions((prev) =>
+                                        prev.filter(
+                                          (p) => p !== 'access_team_sessions' && p !== 'revoke_team_sessions'
+                                        )
+                                      )
+                                    }
+                                  }}
+                                  className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer"
+                                />
+                                <div>
+                                  <div className="font-semibold text-neutral-700">Active Sessions</div>
+                                  <div className="text-[11px] text-neutral-500 mt-0.5 font-normal">
+                                    View login sessions for yourself and users in your visible team (subtree + delegated visibility grants).
+                                  </div>
+                                </div>
+                              </label>
+
+                              <label
+                                className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-xs transition-all bg-white ${
+                                  !selectedPermissions.includes('access_team_sessions')
+                                    ? 'opacity-50 cursor-not-allowed border-gray-100'
+                                    : selectedPermissions.includes('revoke_team_sessions')
+                                      ? 'border-primary/30 shadow-sm font-semibold text-neutral-800 cursor-pointer'
+                                      : 'border-gray-200 hover:border-gray-300 cursor-pointer'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={selectedPermissions.includes('revoke_team_sessions')}
+                                  disabled={!selectedPermissions.includes('access_team_sessions')}
+                                  onChange={(e) => {
+                                    const checked = e.target.checked
+                                    if (checked) {
+                                      setSelectedPermissions((prev) =>
+                                        Array.from(new Set([...prev, 'revoke_team_sessions']))
+                                      )
+                                    } else {
+                                      setSelectedPermissions((prev) =>
+                                        prev.filter((p) => p !== 'revoke_team_sessions')
+                                      )
+                                    }
+                                  }}
+                                  className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer disabled:cursor-not-allowed"
+                                />
+                                <div>
+                                  <div className="font-semibold text-neutral-700">Revoke Team Sessions</div>
+                                  <div className="text-[11px] text-neutral-500 mt-0.5 font-normal">
+                                    Allow signing out active sessions for users in the visible team scope.
+                                  </div>
+                                </div>
+                              </label>
+
+                              <label
+                                className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
+                                  selectedPermissions.includes('access_performance_reports')
+                                    ? 'border-primary/30 shadow-sm font-semibold text-neutral-800'
+                                    : 'border-gray-200 hover:border-gray-300'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={selectedPermissions.includes('access_performance_reports')}
+                                  onChange={(e) => {
+                                    const checked = e.target.checked
+                                    if (checked) {
+                                      setSelectedPermissions((prev) =>
+                                        Array.from(new Set([...prev, 'access_performance_reports']))
+                                      )
+                                    } else {
+                                      setSelectedPermissions((prev) =>
+                                        prev.filter((p) => p !== 'access_performance_reports')
+                                      )
+                                    }
+                                  }}
+                                  className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer"
+                                />
+                                <div>
+                                  <div className="font-semibold text-neutral-700">Performance Reports</div>
+                                  <div className="text-[11px] text-neutral-500 mt-0.5 font-normal">
+                                    View performance and activity reports for yourself and users in your visible team.
+                                  </div>
+                                </div>
+                              </label>
                             </div>
                           </div>
                         )}
@@ -1984,7 +2102,46 @@ export default function CreateUser() {
                         )}
 
                         {/* Assign Projects Section inside Units feature box */}
-                        {feature === 'units' && projects.length > 1 && (
+                        {feature === 'units' && (
+                          <div className="mt-4 pt-4 border-t border-gray-200" onClick={(e) => e.stopPropagation()}>
+                            <div className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-2">
+                              Action Access
+                            </div>
+                            <label
+                              className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
+                                selectedPermissions.includes('access_inventory_dashboard')
+                                  ? 'border-primary/30 shadow-sm font-semibold text-neutral-800'
+                                  : 'border-gray-200 hover:border-gray-300'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={selectedPermissions.includes('access_inventory_dashboard')}
+                                onChange={(e) => {
+                                  const checked = e.target.checked
+                                  if (checked) {
+                                    setSelectedPermissions((prev) =>
+                                      Array.from(new Set([...prev, 'access_inventory_dashboard']))
+                                    )
+                                  } else {
+                                    setSelectedPermissions((prev) =>
+                                      prev.filter((p) => p !== 'access_inventory_dashboard')
+                                    )
+                                  }
+                                }}
+                                className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer"
+                              />
+                              <div>
+                                <div className="font-semibold text-neutral-700">Inventory Dashboard</div>
+                                <div className="text-[11px] text-neutral-500 mt-0.5 font-normal">
+                                  View inventory analytics and status trends for projects assigned to this user.
+                                </div>
+                              </div>
+                            </label>
+                          </div>
+                        )}
+
+                        {feature === 'units' && projects.length > 0 && (
                           <div className="mt-4 pt-4 border-t border-gray-200" onClick={(e) => e.stopPropagation()} ref={projDropdownRef}>
                             <div className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-2">
                               Assign Projects
@@ -2384,6 +2541,16 @@ export default function CreateUser() {
                         perms: [
                           'configure_biometric',
                           'view_previous_month_attendance'
+                        ]
+                      },
+                      {
+                        key: 'hrms_leaves',
+                        label: 'Leaves Management',
+                        icon: 'fas fa-envelope-open-text',
+                        perms: [
+                          'approve_leaves',
+                          'receive_leave',
+                          'accept_leave_request'
                         ]
                       },
                       {

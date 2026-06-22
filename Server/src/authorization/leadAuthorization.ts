@@ -23,7 +23,7 @@ async function hasAssignableDescendants(ctx: AuthContext): Promise<boolean> {
   if (!orgId) {
     return false;
   }
-  const descendants = await HierarchyService.getDescendantUserIds(orgId, ctx.userId);
+  const descendants = await HierarchyService.getVisibleTeamUserIds(orgId, ctx.userId);
   return descendants.length > 0;
 }
 

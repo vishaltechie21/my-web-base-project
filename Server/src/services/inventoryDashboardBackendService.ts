@@ -1,12 +1,14 @@
 import { supabase } from '../config/database.js';
 import { parseISO } from 'date-fns';
 import { HierarchyService } from '../authorization/HierarchyService.js';
+import { ProjectsService } from './projectsService.js';
 
 /** Loaded from DB — organization users use id as org scope (matches client). */
 export interface InventoryDashboardActor {
     id: string;
     role: string;
     organization_id: string | null;
+    permissions?: string[];
 }
 
 export interface InventoryMetric {
@@ -46,6 +48,7 @@ export interface InventoryDashboardData {
     actionTrends: InventoryActionData[]
     statusDistribution: StatusDistribution[]
     recentActions: RecentAction[]
+    assignedProjectCount?: number
 }
 
 export interface UnitDetail {
@@ -84,6 +87,20 @@ export class InventoryDashboardBackendService {
         if (this.user.role === 'administrator') return null
         if (this.user.role === 'organization') return this.user.id
         return this.user.organization_id
+    }
+
+    /** Active project assignments — same scope as /api/projects list. */
+    private async getScopedProjectIds(isAdministrator: boolean): Promise<string[] | null> {
+        if (isAdministrator || this.user.role === 'organization') {
+            return null
+        }
+
+        const organizationId = this.getOrganizationId()
+        return ProjectsService.getAssignedProjectIdsForScopedUser(
+            organizationId,
+            this.user.id,
+            this.user.role
+        )
     }
 
     private getDateRangeBounds(days: number): { startDate: Date, endDate: Date } {
@@ -155,32 +172,9 @@ export class InventoryDashboardBackendService {
 
         if (!isAdministrator && !organization_id) throw new Error('Organization ID not found')
 
-        let assignedProjectIds: string[] | null = null
-        if (!isAdministrator && this.user.role !== 'organization') {
-            let descendants: string[] = [];
-            if (organization_id) {
-                descendants = await HierarchyService.getDescendantUserIds(organization_id, this.user.id);
-            } else {
-                const { data: legacyDescendants } = await supabase
-                    .from('users')
-                    .select('id')
-                    .eq('parent_id', this.user.id);
-                descendants = (legacyDescendants || []).map((u) => u.id);
-            }
-            const allowedUserIds = [this.user.id, ...descendants];
-
-            const { data: assignments, error: assignmentsError } = await supabase
-                .from('project_agents')
-                .select('project_id')
-                .in('agent_id', allowedUserIds)
-                .eq('is_active', true)
-
-            if (assignmentsError) {
-                console.error('Error fetching project assignments:', assignmentsError)
-                throw assignmentsError
-            }
-            assignedProjectIds = [...new Set((assignments || []).map(a => a.project_id))]
-            if (assignedProjectIds.length === 0) return []
+        const assignedProjectIds = await this.getScopedProjectIds(isAdministrator)
+        if (assignedProjectIds && assignedProjectIds.length === 0) {
+            return []
         }
 
         let query = supabase
@@ -236,8 +230,12 @@ export class InventoryDashboardBackendService {
             .in('id', allUserIds);
 
         const requestingUserProfile = userProfiles?.find(u => u.id === this.user.id);
-        const userPermissions = requestingUserProfile?.permissions || [];
-        
+        const userPermissions = (
+            Array.isArray(this.user.permissions) && this.user.permissions.length > 0
+                ? this.user.permissions
+                : (requestingUserProfile?.permissions ?? [])
+        ).map(String);
+
         const scopeUserIds = (userProfiles || []).map(u => u.id);
         const scopeNames = (userProfiles || []).map(u => (u.name || '').trim().toLowerCase()).filter(Boolean);
         const scopeFullNames = (userProfiles || []).map(u => (u.full_name || '').trim().toLowerCase()).filter(Boolean);
@@ -247,6 +245,29 @@ export class InventoryDashboardBackendService {
                 return true;
             }
             return userPermissions.includes(permission);
+        };
+
+        const hasDashboardAccess = hasPermission('access_inventory_dashboard');
+        const hasInventoryModuleAccess = hasPermission('module_access_inventory');
+        const canViewAllUnitsInAssignedProjects =
+            isAdministrator ||
+            this.user.role === 'organization' ||
+            hasDashboardAccess ||
+            hasInventoryModuleAccess;
+        const shouldLimitToOwnUnits = (ownPermission: string) =>
+            !canViewAllUnitsInAssignedProjects && hasPermission(ownPermission);
+
+        const canCountStatus = (
+            viewPerm: string,
+            editUnitPerm: string,
+            editTimelinePerm: string
+        ): boolean => {
+            if (canViewAllUnitsInAssignedProjects) return true;
+            return (
+                hasPermission(viewPerm) ||
+                hasPermission(editUnitPerm) ||
+                hasPermission(editTimelinePerm)
+            );
         };
 
         const checkHoldOwned = (plot: any): boolean => {
@@ -293,6 +314,28 @@ export class InventoryDashboardBackendService {
             return scopeUserIds.includes(soldBy) || scopeNames.includes(soldBy) || scopeFullNames.includes(soldBy);
         };
 
+        const isStatusEventAllowed = (transitionedStatus: string, plot: any): boolean => {
+            if (transitionedStatus === 'available') {
+                return canCountStatus('view_tooltip_available', 'edit_unit_available', 'edit_timeline_available');
+            }
+            if (transitionedStatus === 'hold') {
+                if (!canCountStatus('view_tooltip_hold', 'edit_unit_hold', 'edit_timeline_hold')) return false;
+                return !shouldLimitToOwnUnits('view_own_held_units') || checkHoldOwned(plot);
+            }
+            if (transitionedStatus === 'strong_hold') {
+                if (!canCountStatus('view_tooltip_strong_hold', 'edit_unit_strong_hold', 'edit_timeline_strong_hold')) return false;
+                return !shouldLimitToOwnUnits('view_own_strong_held_units') || checkHoldOwned(plot);
+            }
+            if (transitionedStatus === 'sold') {
+                if (!canCountStatus('view_tooltip_sold', 'edit_unit_sold', 'edit_timeline_sold')) return false;
+                return !shouldLimitToOwnUnits('view_own_booked_units') || checkSoldOwned(plot);
+            }
+            if (transitionedStatus === 'registry') {
+                return canCountStatus('view_tooltip_registry', 'edit_unit_registry', 'edit_timeline_registry');
+            }
+            return false;
+        };
+
         // 1. Fetch ALL relevant project IDs for the organization
         let projectsQuery = supabase
             .from('projects')
@@ -304,14 +347,8 @@ export class InventoryDashboardBackendService {
         }
 
         if (!isAdministrator && this.user.role !== 'organization') {
-            const { data: assignments } = await supabase
-                .from('project_agents')
-                .select('project_id')
-                .in('agent_id', allUserIds)
-                .eq('is_active', true)
-
-            const assignedIds = [...new Set((assignments || []).map(a => a.project_id))]
-            if (assignedIds.length === 0) return this.getEmptyDashboardData()
+            const assignedIds = await this.getScopedProjectIds(isAdministrator)
+            if (!assignedIds || assignedIds.length === 0) return this.getEmptyDashboardData()
             projectsQuery = projectsQuery.in('id', assignedIds)
         }
 
@@ -333,7 +370,7 @@ export class InventoryDashboardBackendService {
         // Filters for database query level scope check
         const buildHoldQueryScopeFilter = (query: any) => {
             if (isAdministrator || this.user.role === 'organization') return query;
-            if (!hasPermission('view_own_held_units')) return query;
+            if (!shouldLimitToOwnUnits('view_own_held_units')) return query;
             const orFilters: string[] = [];
             scopeUserIds.forEach(id => orFilters.push(`hold_by.ilike.%${id}%`));
             scopeNames.forEach(name => orFilters.push(`hold_by.ilike.%${name}%`));
@@ -344,7 +381,7 @@ export class InventoryDashboardBackendService {
 
         const buildStrongHoldQueryScopeFilter = (query: any) => {
             if (isAdministrator || this.user.role === 'organization') return query;
-            if (!hasPermission('view_own_strong_held_units')) return query;
+            if (!shouldLimitToOwnUnits('view_own_strong_held_units')) return query;
             const orFilters: string[] = [];
             scopeUserIds.forEach(id => orFilters.push(`hold_by.ilike.%${id}%`));
             scopeNames.forEach(name => orFilters.push(`hold_by.ilike.%${name}%`));
@@ -355,7 +392,7 @@ export class InventoryDashboardBackendService {
 
         const buildSoldQueryScopeFilter = (query: any) => {
             if (isAdministrator || this.user.role === 'organization') return query;
-            if (!hasPermission('view_own_booked_units')) return query;
+            if (!shouldLimitToOwnUnits('view_own_booked_units')) return query;
             const orFilters: string[] = [];
             scopeUserIds.forEach(id => orFilters.push(`sold_by.ilike.%${id}%`));
             scopeNames.forEach(name => orFilters.push(`sold_by.ilike.%${name}%`));
@@ -371,13 +408,13 @@ export class InventoryDashboardBackendService {
         let soldCount = 0;
         let registryCount = 0;
 
-        if (hasPermission('view_tooltip_available') || hasPermission('edit_unit_available') || hasPermission('edit_timeline_available')) {
+        if (canCountStatus('view_tooltip_available', 'edit_unit_available', 'edit_timeline_available')) {
             const { count, error } = await basePlotRangeQuery().eq('status', 'available');
             if (error) console.error('Error fetching available units:', error);
             availableCount = count || 0;
         }
 
-        if (hasPermission('view_tooltip_hold') || hasPermission('edit_unit_hold') || hasPermission('edit_timeline_hold')) {
+        if (canCountStatus('view_tooltip_hold', 'edit_unit_hold', 'edit_timeline_hold')) {
             let q = basePlotRangeQuery().eq('status', 'hold');
             q = buildHoldQueryScopeFilter(q);
             const { count, error } = await q;
@@ -385,7 +422,7 @@ export class InventoryDashboardBackendService {
             holdCount = count || 0;
         }
 
-        if (hasPermission('view_tooltip_strong_hold') || hasPermission('edit_unit_strong_hold') || hasPermission('edit_timeline_strong_hold')) {
+        if (canCountStatus('view_tooltip_strong_hold', 'edit_unit_strong_hold', 'edit_timeline_strong_hold')) {
             let q = basePlotRangeQuery().eq('status', 'strong_hold');
             q = buildStrongHoldQueryScopeFilter(q);
             const { count, error } = await q;
@@ -393,7 +430,7 @@ export class InventoryDashboardBackendService {
             strongHoldCount = count || 0;
         }
 
-        if (hasPermission('view_tooltip_sold') || hasPermission('edit_unit_sold') || hasPermission('edit_timeline_sold')) {
+        if (canCountStatus('view_tooltip_sold', 'edit_unit_sold', 'edit_timeline_sold')) {
             let q = basePlotRangeQuery().eq('status', 'sold');
             q = buildSoldQueryScopeFilter(q);
             const { count, error } = await q;
@@ -401,7 +438,7 @@ export class InventoryDashboardBackendService {
             soldCount = count || 0;
         }
 
-        if (hasPermission('view_tooltip_registry') || hasPermission('edit_unit_registry') || hasPermission('edit_timeline_registry')) {
+        if (canCountStatus('view_tooltip_registry', 'edit_unit_registry', 'edit_timeline_registry')) {
             const { count, error } = await basePlotRangeQuery().eq('status', 'registry');
             if (error) console.error('Error fetching registry units:', error);
             registryCount = count || 0;
@@ -438,6 +475,8 @@ export class InventoryDashboardBackendService {
 
         if (projectId) {
             eventsQuery = eventsQuery.eq('plots.project_id', projectId)
+        } else if (!isAdministrator && this.user.role !== 'organization' && targetProjectIds.length > 0) {
+            eventsQuery = eventsQuery.in('plots.project_id', targetProjectIds)
         }
 
         const { data: events, error: eventsError } = await eventsQuery
@@ -445,40 +484,8 @@ export class InventoryDashboardBackendService {
 
         ; (events || []).forEach(event => {
             const transitionedStatus = this.getStatusTransitionFromEvent(event)
-            if (transitionedStatus) {
-                let isAllowed = false;
-                const plot = event.plot;
-                
-                if (transitionedStatus === 'available') {
-                    isAllowed = hasPermission('view_tooltip_available') || hasPermission('edit_unit_available') || hasPermission('edit_timeline_available');
-                } else if (transitionedStatus === 'hold') {
-                    if (hasPermission('view_tooltip_hold') || hasPermission('edit_unit_hold') || hasPermission('edit_timeline_hold')) {
-                        isAllowed = true;
-                        if (hasPermission('view_own_held_units')) {
-                            isAllowed = checkHoldOwned(plot);
-                        }
-                    }
-                } else if (transitionedStatus === 'strong_hold') {
-                    if (hasPermission('view_tooltip_strong_hold') || hasPermission('edit_unit_strong_hold') || hasPermission('edit_timeline_strong_hold')) {
-                        isAllowed = true;
-                        if (hasPermission('view_own_strong_held_units')) {
-                            isAllowed = checkHoldOwned(plot);
-                        }
-                    }
-                } else if (transitionedStatus === 'sold') {
-                    if (hasPermission('view_tooltip_sold') || hasPermission('edit_unit_sold') || hasPermission('edit_timeline_sold')) {
-                        isAllowed = true;
-                        if (hasPermission('view_own_booked_units')) {
-                            isAllowed = checkSoldOwned(plot);
-                        }
-                    }
-                } else if (transitionedStatus === 'registry') {
-                    isAllowed = hasPermission('view_tooltip_registry') || hasPermission('edit_unit_registry') || hasPermission('edit_timeline_registry');
-                }
-                
-                if (isAllowed) {
-                    periodCounts[transitionedStatus] = (periodCounts[transitionedStatus] || 0) + 1
-                }
+            if (transitionedStatus && isStatusEventAllowed(transitionedStatus, event.plot)) {
+                periodCounts[transitionedStatus] = (periodCounts[transitionedStatus] || 0) + 1
             }
         })
 
@@ -506,49 +513,17 @@ export class InventoryDashboardBackendService {
             const dayData = trendsMap.get(dateStr)
             if (dayData) {
                 const transitionedStatus = this.getStatusTransitionFromEvent(event)
-                if (transitionedStatus) {
-                    let isAllowed = false;
-                    const plot = event.plot;
-                    
+                if (transitionedStatus && isStatusEventAllowed(transitionedStatus, event.plot)) {
                     if (transitionedStatus === 'sold') {
-                        if (hasPermission('view_tooltip_sold') || hasPermission('edit_unit_sold') || hasPermission('edit_timeline_sold')) {
-                            isAllowed = true;
-                            if (hasPermission('view_own_booked_units')) {
-                                isAllowed = checkSoldOwned(plot);
-                            }
-                        }
-                    } else if (transitionedStatus === 'hold') {
-                        if (hasPermission('view_tooltip_hold') || hasPermission('edit_unit_hold') || hasPermission('edit_timeline_hold')) {
-                            isAllowed = true;
-                            if (hasPermission('view_own_held_units')) {
-                                isAllowed = checkHoldOwned(plot);
-                            }
-                        }
-                    } else if (transitionedStatus === 'strong_hold') {
-                        if (hasPermission('view_tooltip_strong_hold') || hasPermission('edit_unit_strong_hold') || hasPermission('edit_timeline_strong_hold')) {
-                            isAllowed = true;
-                            if (hasPermission('view_own_strong_held_units')) {
-                                isAllowed = checkHoldOwned(plot);
-                            }
-                        }
+                        dayData.booked++
+                    } else if (transitionedStatus === 'hold' || transitionedStatus === 'strong_hold') {
+                        dayData.held++
                     } else if (transitionedStatus === 'registry') {
-                        isAllowed = hasPermission('view_tooltip_registry') || hasPermission('edit_unit_registry') || hasPermission('edit_timeline_registry');
+                        dayData.sold++
                     } else if (transitionedStatus === 'available') {
-                        isAllowed = hasPermission('view_tooltip_available') || hasPermission('edit_unit_available') || hasPermission('edit_timeline_available');
+                        dayData.released++
                     }
-                    
-                    if (isAllowed) {
-                        if (transitionedStatus === 'sold') {
-                            dayData.booked++
-                        } else if (transitionedStatus === 'hold' || transitionedStatus === 'strong_hold') {
-                            dayData.held++
-                        } else if (transitionedStatus === 'registry') {
-                            dayData.sold++
-                        } else if (transitionedStatus === 'available') {
-                            dayData.released++
-                        }
-                        dayData.total++
-                    }
+                    dayData.total++
                 }
             }
         })
@@ -579,6 +554,8 @@ export class InventoryDashboardBackendService {
 
         if (projectId) {
             recentQuery = recentQuery.eq('plots.project_id', projectId)
+        } else if (!isAdministrator && this.user.role !== 'organization' && targetProjectIds.length > 0) {
+            recentQuery = recentQuery.in('plots.project_id', targetProjectIds)
         }
 
         const { data: recentActions, error: recentError } = await recentQuery
@@ -589,49 +566,20 @@ export class InventoryDashboardBackendService {
         for (const action of (recentActions || [])) {
             const plot = action.plot
             if (!plot) continue
-            
-            const status = plot.status
-            let isAllowed = false
-            
-            if (status === 'available') {
-                isAllowed = hasPermission('view_tooltip_available') || hasPermission('edit_unit_available') || hasPermission('edit_timeline_available')
-            } else if (status === 'hold') {
-                if (hasPermission('view_tooltip_hold') || hasPermission('edit_unit_hold') || hasPermission('edit_timeline_hold')) {
-                    isAllowed = true
-                    if (hasPermission('view_own_held_units')) {
-                        isAllowed = checkHoldOwned(plot)
-                    }
-                }
-            } else if (status === 'strong_hold') {
-                if (hasPermission('view_tooltip_strong_hold') || hasPermission('edit_unit_strong_hold') || hasPermission('edit_timeline_strong_hold')) {
-                    isAllowed = true
-                    if (hasPermission('view_own_strong_held_units')) {
-                        isAllowed = checkHoldOwned(plot)
-                    }
-                }
-            } else if (status === 'sold') {
-                if (hasPermission('view_tooltip_sold') || hasPermission('edit_unit_sold') || hasPermission('edit_timeline_sold')) {
-                    isAllowed = true
-                    if (hasPermission('view_own_booked_units')) {
-                        isAllowed = checkSoldOwned(plot)
-                    }
-                }
-            } else if (status === 'registry') {
-                isAllowed = hasPermission('view_tooltip_registry') || hasPermission('edit_unit_registry') || hasPermission('edit_timeline_registry')
-            }
-            
-            if (isAllowed) {
-                filteredRecentActions.push({
-                    id: action.id,
-                    title: action.title,
-                    description: action.description,
-                    event_type: action.event_type,
-                    event_date: action.event_date,
-                    creator: action.creator
-                })
-                if (filteredRecentActions.length >= 10) {
-                    break
-                }
+
+            const status = plot.status as string
+            if (!isStatusEventAllowed(status, plot)) continue
+
+            filteredRecentActions.push({
+                id: action.id,
+                title: action.title,
+                description: action.description,
+                event_type: action.event_type,
+                event_date: action.event_date,
+                creator: action.creator
+            })
+            if (filteredRecentActions.length >= 10) {
+                break
             }
         }
 
@@ -682,7 +630,8 @@ export class InventoryDashboardBackendService {
             },
             actionTrends,
             statusDistribution,
-            recentActions: filteredRecentActions
+            recentActions: filteredRecentActions,
+            assignedProjectCount: allProjectIds.length,
         }
     }
 
@@ -714,7 +663,11 @@ export class InventoryDashboardBackendService {
             .in('id', allUserIds);
 
         const requestingUserProfile = userProfiles?.find(u => u.id === this.user.id);
-        const userPermissions = requestingUserProfile?.permissions || [];
+        const userPermissions = (
+            Array.isArray(this.user.permissions) && this.user.permissions.length > 0
+                ? this.user.permissions
+                : (requestingUserProfile?.permissions ?? [])
+        ).map(String);
         
         const scopeUserIds = (userProfiles || []).map(u => u.id);
         const scopeNames = (userProfiles || []).map(u => (u.name || '').trim().toLowerCase()).filter(Boolean);
@@ -726,6 +679,16 @@ export class InventoryDashboardBackendService {
             }
             return userPermissions.includes(permission);
         };
+
+        const hasDashboardAccess = hasPermission('access_inventory_dashboard');
+        const hasInventoryModuleAccess = hasPermission('module_access_inventory');
+        const canViewAllUnitsInAssignedProjects =
+            isAdministrator ||
+            this.user.role === 'organization' ||
+            hasDashboardAccess ||
+            hasInventoryModuleAccess;
+        const shouldLimitToOwnUnits = (ownPermission: string) =>
+            !canViewAllUnitsInAssignedProjects && hasPermission(ownPermission);
 
         const checkHoldOwned = (plot: any): boolean => {
             if (isAdministrator || this.user.role === 'organization') return true;
@@ -811,11 +774,11 @@ export class InventoryDashboardBackendService {
                 if (transitionedStatus === targetStatus) {
                     let isAllowed = true;
                     const plot = t.plots || (t as any).plot;
-                    if (transitionedStatus === 'hold' && hasPermission('view_own_held_units')) {
+                    if (transitionedStatus === 'hold' && shouldLimitToOwnUnits('view_own_held_units')) {
                         isAllowed = checkHoldOwned(plot);
-                    } else if (transitionedStatus === 'strong_hold' && hasPermission('view_own_strong_held_units')) {
+                    } else if (transitionedStatus === 'strong_hold' && shouldLimitToOwnUnits('view_own_strong_held_units')) {
                         isAllowed = checkHoldOwned(plot);
-                    } else if (transitionedStatus === 'sold' && hasPermission('view_own_booked_units')) {
+                    } else if (transitionedStatus === 'sold' && shouldLimitToOwnUnits('view_own_booked_units')) {
                         isAllowed = checkSoldOwned(plot);
                     }
 
@@ -850,7 +813,7 @@ export class InventoryDashboardBackendService {
 
         // Filters for database query level scope check
         const buildHoldQueryScopeFilter = (query: any) => {
-            if (!hasPermission('view_own_held_units')) return query;
+            if (!shouldLimitToOwnUnits('view_own_held_units')) return query;
             const orFilters: string[] = [];
             scopeUserIds.forEach(id => orFilters.push(`hold_by.ilike.%${id}%`));
             scopeNames.forEach(name => orFilters.push(`hold_by.ilike.%${name}%`));
@@ -860,7 +823,7 @@ export class InventoryDashboardBackendService {
         };
 
         const buildStrongHoldQueryScopeFilter = (query: any) => {
-            if (!hasPermission('view_own_strong_held_units')) return query;
+            if (!shouldLimitToOwnUnits('view_own_strong_held_units')) return query;
             const orFilters: string[] = [];
             scopeUserIds.forEach(id => orFilters.push(`hold_by.ilike.%${id}%`));
             scopeNames.forEach(name => orFilters.push(`hold_by.ilike.%${name}%`));
@@ -870,7 +833,7 @@ export class InventoryDashboardBackendService {
         };
 
         const buildSoldQueryScopeFilter = (query: any) => {
-            if (!hasPermission('view_own_booked_units')) return query;
+            if (!shouldLimitToOwnUnits('view_own_booked_units')) return query;
             const orFilters: string[] = [];
             scopeUserIds.forEach(id => orFilters.push(`sold_by.ilike.%${id}%`));
             scopeNames.forEach(name => orFilters.push(`sold_by.ilike.%${name}%`));
@@ -974,7 +937,8 @@ export class InventoryDashboardBackendService {
                 { name: 'Booked', value: 0, color: '#3b82f6' },
                 { name: 'Registered', value: 0, color: '#ef4444' }
             ],
-            recentActions: []
+            recentActions: [],
+            assignedProjectCount: 0,
         }
     }
 }

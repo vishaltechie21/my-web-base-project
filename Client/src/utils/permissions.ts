@@ -116,13 +116,18 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   working_shift: 'Configure and assign working shifts',
   working_days: 'Configure and assign working day plans',
   receive_leave: 'Receive and accept leave requests',
+  accept_leave_request: 'Approve or reject leave requests (Approve/Reject buttons access)',
   delete_document_btn: 'Delete document button access',
   create_department_btn: 'Create department button access',
   available_for_calls: 'Available for calls (Show/hide the call button on lead profiles)',
   edit_deal_stages: 'Edit deal stages (Allow progressing deal stages)',
   edit_lead_status: 'Edit lead status (Allow updating the lead status dropdown)',
   create_hr_tasks: 'Create new HRMS tasks',
-  change_team_password: 'Change password of team members'
+  change_team_password: 'Change password of team members',
+  access_team_sessions: 'View active sessions for yourself and your visible team',
+  revoke_team_sessions: 'Revoke active sessions for users in your visible team',
+  access_performance_reports: 'View performance reports for yourself and your visible team',
+  access_inventory_dashboard: 'View Inventory Dashboard for your assigned projects',
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
@@ -189,7 +194,11 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'can_edit_projects',
   'available_for_calls',
   'edit_deal_stages',
-  'edit_lead_status'
+  'edit_lead_status',
+  'access_team_sessions',
+  'revoke_team_sessions',
+  'access_performance_reports',
+  'access_inventory_dashboard',
 ]
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
@@ -222,6 +231,7 @@ export const PERMISSION_TO_FEATURE_MAP: Partial<Record<OrganizationPermission, C
   view_previous_month_attendance: 'hrms_attendance',
   approve_leaves: 'hrms_leaves',
   receive_leave: 'hrms_leaves',
+  accept_leave_request: 'hrms_leaves',
   manage_performance: 'hrms_performance',
   manage_documents: 'hrms_documents',
   delete_document_btn: 'hrms_documents',
@@ -302,6 +312,7 @@ export const PERMISSION_TO_FEATURE_MAP: Partial<Record<OrganizationPermission, C
   available_for_calls: 'leads',
   edit_lead_status: 'leads',
   edit_deal_stages: 'deals',
+  // Session permissions are standalone — grantable without enabling the Team Management module.
 }
 
 export function getRequiredFeatureForPermission(
@@ -361,6 +372,7 @@ export const HRMS_PERMISSIONS: OrganizationPermission[] = [
   'working_shift',
   'working_days',
   'receive_leave',
+  'accept_leave_request',
   'delete_document_btn',
   'create_department_btn',
   'create_hr_tasks',

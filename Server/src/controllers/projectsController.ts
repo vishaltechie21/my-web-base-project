@@ -3,6 +3,7 @@ import { CustomRequest } from '../middleware/auth.js';
 import { ProjectsService } from '../services/projectsService.js';
 import { QuotationHoldMapService } from '../services/quotationHoldMapService.js';
 import { InventoryDashboardBackendService } from '../services/inventoryDashboardBackendService.js';
+import { loadAuthContext } from '../authorization/authContextLoader.js';
 
 function getErrorMessage(error: unknown): string {
   if (!error) return 'Unknown error';
@@ -257,10 +258,15 @@ export class ProjectsController {
         return res.status(401).json({ error: 'Unauthorized' });
       }
 
+      const authContext =
+        req.authContext ??
+        (await loadAuthContext(userId, userRole, organizationId ?? null));
+
       const service = new InventoryDashboardBackendService({
         id: userId,
         role: userRole || '',
-        organization_id: organizationId || null
+        organization_id: organizationId || null,
+        permissions: authContext?.permissions ?? [],
       });
 
       const data = await service.getInventoryDashboardData(days, projectId);
@@ -295,10 +301,15 @@ export class ProjectsController {
         return res.status(401).json({ error: 'Unauthorized' });
       }
 
+      const authContext =
+        req.authContext ??
+        (await loadAuthContext(userId, userRole, organizationId ?? null));
+
       const service = new InventoryDashboardBackendService({
         id: userId,
         role: userRole || '',
-        organization_id: organizationId || null
+        organization_id: organizationId || null,
+        permissions: authContext?.permissions ?? [],
       });
 
       const units = await service.getStatusUnits(statusLabel, days, projectId);

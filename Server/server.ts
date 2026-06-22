@@ -38,6 +38,12 @@ import { sipService } from './src/services/sipService.js';
 import { aiCallingService } from './src/services/aiCallingService.js';
 import { ActivityLogController } from './src/controllers/activityLogController.js';
 import { AnalyticsService } from './src/services/AnalyticsService.js';
+import { loadAuthContext } from './src/authorization/authContextLoader.js';
+import {
+  canViewPerformanceReports,
+  assertPerformanceReportUserInScope,
+} from './src/authorization/sessionScopeAuthorization.js';
+import { ControllerAuthError } from './src/authorization/controllerAuthorization.js';
 import { CallerDeskService } from './src/services/callerdeskService.js';
 import { supabase } from './src/config/database.js';
 import { FacebookLeadsService } from './src/services/facebookLeadsService.js';
@@ -1150,11 +1156,31 @@ io.on('connection', async (socket: Socket) => {
       const userId = socket.handshake.query.userId || socket.handshake.auth.userId;
       if (!userId) { callback?.({ success: false, error: 'Not authenticated' }); return; }
 
+      const ctx = await loadAuthContext(String(userId));
+      if (!ctx) { callback?.({ success: false, error: 'Not authenticated' }); return; }
+
+      if (!(await canViewPerformanceReports(ctx))) {
+        callback?.({ success: false, error: 'Forbidden: Insufficient permissions' });
+        return;
+      }
+
       const { targetUserId, startDate, endDate } = params || {};
       if (!startDate || !endDate) { callback?.({ success: false, error: 'Start and End dates required' }); return; }
 
+      const resolvedTargetUserId = targetUserId || String(userId);
+      try {
+        await assertPerformanceReportUserInScope(ctx, resolvedTargetUserId);
+      } catch (scopeError) {
+        const message =
+          scopeError instanceof ControllerAuthError
+            ? scopeError.message
+            : 'Forbidden: Insufficient permissions';
+        callback?.({ success: false, error: message });
+        return;
+      }
+
       const report = await AnalyticsService.generatePerformanceReport({
-        userId: targetUserId,
+        userId: resolvedTargetUserId,
         startDate,
         endDate
       });
