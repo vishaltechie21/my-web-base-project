@@ -26,7 +26,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     async function init() {
       try {
-        // Check for saved session in localStorage
         const savedSession = localStorage.getItem('user_session')
 
         if (savedSession) {
@@ -39,14 +38,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               return
             }
 
-            // Validate session via backend
             const response = await fetch(`${API_BASE_URL}/api/auth/session`, {
               headers: {
                 'Authorization': `Bearer ${parsed.token}`
               }
             })
 
-            // Handle session revoked (403) or other auth errors
             if (response.status === 403) {
               localStorage.removeItem('user_session')
               if (isMounted) setSession(null)
@@ -95,7 +92,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  // Initialize notifications when user is validated
   useEffect(() => {
     const initializeNotifications = async () => {
       if (session?.user_id && !loading) {
@@ -110,11 +106,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     initializeNotifications()
   }, [session?.user_id, loading])
 
-  // Background "Cron Job" for session validation
   useEffect(() => {
     if (!session?.token) return
 
-    // Check every 30 seconds
     const intervalId = setInterval(async () => {
       try {
         const response = await fetch(`${API_BASE_URL}/api/auth/session`, {
@@ -129,27 +123,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           window.dispatchEvent(new CustomEvent('sessionUpdated'))
         }
       } catch (_e) {
-        // Silent fail on network errors during background check
       }
     }, 30000)
 
     return () => clearInterval(intervalId)
   }, [session?.token])
 
-  // Track user activity and update last_activity_at
-  // CRITICAL: Only genuine user interactions should update last_activity_at
-  // Background API calls, polling, heartbeats must NOT update activity
   useEffect(() => {
     if (!session?.token) return
 
     let activityTimer: ReturnType<typeof setTimeout>
     let lastActivityUpdate = 0
-    const ACTIVITY_THROTTLE = 60000 // Update backend max once every 60 seconds (1 minute)
-    const INACTIVITY_TIMEOUT = 60 * 60 * 1000 // 60 minutes (must match server setting)
+    const ACTIVITY_THROTTLE = 60000
 
     const updateActivity = async () => {
       const now = Date.now()
-      // Throttle: prevent rapid-fire updates
       if (now - lastActivityUpdate < ACTIVITY_THROTTLE) {
         return
       }
@@ -171,16 +159,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const handleActivity = () => {
       clearTimeout(activityTimer)
-      // Update immediately on activity, but throttled
       activityTimer = setTimeout(updateActivity, 100)
     }
 
-    // Listen to ONLY genuine INTENTIONAL user interaction events
-    // NOTE: We removed 'scroll' because it can be triggered by:
-    // - Console logs auto-scrolling
-    // - Page content updating
-    // - Dev tools interactions
-    // Only mouse clicks, key presses, and touch are considered genuine activity
     const events = ['mousedown', 'keydown', 'touchstart'] as const
     events.forEach(event => {
       window.addEventListener(event, handleActivity as EventListener, { passive: true })
@@ -194,7 +175,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [session?.token])
 
-  // Listen for session revocation events from the backend
   useEffect(() => {
     const handleAuthError = (event: Event) => {
       const customEvent = event as CustomEvent
@@ -222,7 +202,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           try {
             const data = await clone.json()
             if (data.error?.includes('revoked')) {
-              console.log('🔴 Session revoked via API, logging out...')
               setSession(null)
               localStorage.removeItem('user_session')
               window.dispatchEvent(new CustomEvent('sessionUpdated'))
@@ -299,7 +278,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               }
             }
           } catch (e) {
-            console.log('IPv4 detection failed, falling back to default geo lookup:', e);
             try {
               const geoResponse = await fetch('https://ipapi.co/json/');
               if (geoResponse.ok) {
@@ -309,7 +287,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 clientCountry = geoData.country_name || geoData.country;
               }
             } catch (innerE) {
-              console.log('All IP detection services failed:', innerE);
             }
           }
 

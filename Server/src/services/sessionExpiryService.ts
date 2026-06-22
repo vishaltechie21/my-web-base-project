@@ -3,8 +3,8 @@ import { NotificationSocketService } from './notificationSocketService.js';
 
 export class SessionExpiryService {
   private static intervalId: NodeJS.Timeout | null = null;
-  private static readonly CHECK_INTERVAL = 5 * 60 * 1000; // 5 minutes
-  private static readonly INACTIVITY_TIMEOUT = 60 * 60 * 1000; // 60 minutes (1 hour)
+  private static readonly CHECK_INTERVAL = 5 * 60 * 1000;
+  private static readonly INACTIVITY_TIMEOUT = 60 * 60 * 1000;
 
   static start(): void {
     if (this.intervalId) {
@@ -14,7 +14,7 @@ export class SessionExpiryService {
     // Run immediately on start
     this.checkInactiveSessions();
 
-    // Then check every 30 seconds
+    // Then check every 5 minutes
     this.intervalId = setInterval(() => {
       this.checkInactiveSessions();
     }, this.CHECK_INTERVAL);
@@ -32,7 +32,6 @@ export class SessionExpiryService {
       const now = new Date();
       const inactivityThreshold = new Date(now.getTime() - this.INACTIVITY_TIMEOUT);
 
-      // Find sessions that have been inactive for longer than the timeout
       const { data: inactiveSessions, error } = await supabase
         .from('user_sessions')
         .select('id, user_id, login_at, last_activity_at')
@@ -44,7 +43,6 @@ export class SessionExpiryService {
         return;
       }
 
-      // Also get all active sessions for monitoring
       const { data: allActiveSessions } = await supabase
         .from('user_sessions')
         .select('id, user_id, login_at, last_activity_at')
@@ -53,7 +51,6 @@ export class SessionExpiryService {
       if (allActiveSessions && allActiveSessions.length > 0) {
         console.log(`📊 [SessionExpiryService] Active sessions: ${allActiveSessions.length}`);
 
-        // Log status of each active session
         for (const session of allActiveSessions) {
           const lastActivity = new Date(session.last_activity_at);
           const inactiveFor = Math.floor((now.getTime() - lastActivity.getTime()) / 1000);
@@ -80,7 +77,6 @@ export class SessionExpiryService {
         return;
       }
 
-      // Revoke each inactive session
       for (const session of inactiveSessions) {
         const loginTime = new Date(session.login_at);
         const logoutTime = new Date();
@@ -103,7 +99,6 @@ export class SessionExpiryService {
           continue;
         }
 
-        // Emit socket event for immediate logout on client side
         NotificationSocketService.emitSessionRevoked(session.user_id, session.id);
       }
     } catch (error) {
@@ -111,9 +106,6 @@ export class SessionExpiryService {
     }
   }
 
-  /**
-   * Get current configuration
-   */
   static getConfig(): { checkIntervalMs: number; inactivityTimeoutMs: number } {
     return {
       checkIntervalMs: this.CHECK_INTERVAL,
