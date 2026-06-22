@@ -12,6 +12,7 @@ const debugLog = (...args: unknown[]): void => {
   }
 };
 import { KeepAliveService } from './src/services/keepAliveService.js';
+import { SessionExpiryService } from './src/services/sessionExpiryService.js';
 import googleAdsRoutes from './src/routes/googleAds.js';
 import googleAdsManagementRoutes from './src/routes/googleAdsManagement.js';
 import googleAdsOptimizationRoutes from './src/routes/googleAdsOptimization.js';
@@ -148,7 +149,6 @@ io.on('connection', (socket: Socket) => {
 
   if (userId && typeof userId === 'string') {
     socket.join(`user:${userId}`);
-    console.log(`🔌 [Socket] User ${userId} joined room user:${userId}`);
   }
 
   socket.on('disconnect', () => {
@@ -880,6 +880,9 @@ server.listen(SERVER_CONFIG.PORT, () => {
   // Start quotation expiry scheduled check
   QuotationExpiryService.startScheduledCheck();
 
+  // Start session expiry service (auto-logout after 1 hour of inactivity)
+  SessionExpiryService.start();
+
   // Start Google Ads hourly sync job
   import('./src/jobs/googleAdsSyncJob.js').then(({ initializeGoogleAdsSyncJob }) => {
     initializeGoogleAdsSyncJob();
@@ -1206,6 +1209,7 @@ io.on('connection_error', (err: Error) => {
 process.on('SIGTERM', () => {
   sipService.unregister();
   KeepAliveService.stop();
+  SessionExpiryService.stop();
   server.close(() => {
     console.log('Server closed');
     process.exit(0);
@@ -1215,6 +1219,7 @@ process.on('SIGTERM', () => {
 process.on('SIGINT', () => {
   sipService.unregister();
   KeepAliveService.stop();
+  SessionExpiryService.stop();
   server.close(() => {
     console.log('Server closed');
     process.exit(0);
