@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
+import type { OrganizationPermission } from '../../types/user'
 import { ProjectService } from '../../services/projectService'
-import type { ProjectWithPlots, Plot, Block } from '../../types/project'
+import type { ProjectWithPlots, Plot, Block, Project } from '../../types/project'
 import PlotDetailsModal from '../../components/PlotDetailsModal'
 import UnitTimelineModal from '../../components/UnitTimelineModal'
 import ZohoStyleFilterPanel, { type ZohoFilterData, type ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
@@ -17,6 +18,7 @@ import { useQuotationHolds } from '../../hooks/useQuotationHolds'
 import { getPlotTooltipContent } from '../../utils/plotTooltips'
 import { getBackNavigationUrl } from '../../utils/navigation'
 import { calculateGridDimensions } from '../../utils/gridCalculations'
+import { isPlotHoldOwnedByUser, isPlotSoldOwnedByUser } from '../../utils/unitsAccess'
 import {
   exportFilteredResults,
   downloadSampleTemplate,
@@ -39,9 +41,42 @@ export default function ProjectDetail() {
   const { id } = useParams<{ id: string }>()
   const [searchParams] = useSearchParams()
   const { data: profile, loading: profileLoading } = useProfile()
+
+  const hasPermission = useCallback((permission: OrganizationPermission): boolean => {
+    if (profile?.role === 'organization') {
+      if (permission === 'view_only_added_units') return false
+      return true
+    }
+    if (profile?.role === 'administrator') return true
+    return profile?.permissions?.includes(permission) ?? false
+  }, [profile])
+
+  const hasTableView = hasPermission('access_units_table_view') ||
+    hasPermission('access_units_grid_view') ||
+    hasPermission('view_own_held_units') ||
+    hasPermission('view_own_strong_held_units') ||
+    hasPermission('view_own_booked_units')
+  const hasGridView = hasPermission('access_units_grid_view') ||
+    hasPermission('view_own_held_units') ||
+    hasPermission('view_own_strong_held_units') ||
+    hasPermission('view_own_booked_units')
   const [project, setProject] = useState<ProjectWithPlots | null>(null)
+  const [availableProjects, setAvailableProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    async function fetchAvailableProjects() {
+      if (!profile || profileLoading) return
+      try {
+        const list = await ProjectService.getProjects(profile)
+        setAvailableProjects(list)
+      } catch (err) {
+        console.error('Failed to fetch available projects:', err)
+      }
+    }
+    fetchAvailableProjects()
+  }, [profile, profileLoading])
   const [selectedPlot, setSelectedPlot] = useState<{
     plot: Plot | null
     gridRow: number
@@ -58,6 +93,22 @@ export default function ProjectDetail() {
   const gridContainerRef = useRef<HTMLDivElement>(null)
   const filterPanelRef = useRef<ZohoStyleFilterPanelHandle>(null)
 
+  const handleInventoryViewModeChange = useCallback((mode: 'grid' | 'list') => {
+    if (hasTableView && hasGridView) {
+      setInventoryViewMode(mode)
+    }
+  }, [hasTableView, hasGridView])
+
+  useEffect(() => {
+    if (profileLoading || !profile) return
+
+    if (hasGridView && !hasTableView) {
+      setInventoryViewMode('grid')
+    } else if (hasTableView && !hasGridView) {
+      setInventoryViewMode('list')
+    }
+  }, [profile, profileLoading, hasTableView, hasGridView])
+
   // Unit distribution modal state (for manual distribution)
   const [showDistributionModal, setShowDistributionModal] = useState(false)
   const [showExportModal, setShowExportModal] = useState(false)
@@ -65,7 +116,7 @@ export default function ProjectDetail() {
   // Get blocks and determine if project has blocks
   const blockCount = project?.blocks?.length ?? 0
   const hasBlocks = blockCount > 0
-  const showInventoryViewToggle = blockCount > 1
+  const showInventoryViewToggle = blockCount > 1 && hasTableView && hasGridView
 
   // Use extracted hooks
   const {
@@ -165,6 +216,25 @@ export default function ProjectDetail() {
     return project.blocks.find(block => block.id === effectiveBlockId) || null
   }, [hasBlocks, project, effectiveBlockId])
 
+  const isStatusAllowed = useCallback((status: string | null | undefined): boolean => {
+    if (!status) return true
+    const s = status.toLowerCase()
+    if (s === 'empty') return true
+    
+    let key = s
+    if (s === 'booked') key = 'sold'
+    if (s === 'registered') key = 'registry'
+    
+    const validKeys = ['available', 'hold', 'strong_hold', 'sold', 'registry', 'resell']
+    if (!validKeys.includes(key)) return true
+    
+    const viewPerm = `view_tooltip_${key}` as OrganizationPermission
+    const editUnitPerm = `edit_unit_${key}` as OrganizationPermission
+    const editTimelinePerm = `edit_timeline_${key}` as OrganizationPermission
+    
+    return hasPermission(viewPerm) || hasPermission(editUnitPerm) || hasPermission(editTimelinePerm)
+  }, [hasPermission])
+
   // Collect plots for current context (block vs legacy)
   const blockScopedPlots = useMemo(() => {
     if (!project) return []
@@ -212,14 +282,14 @@ export default function ProjectDetail() {
     
     if (hasBlocks) {
       if (inventoryViewMode === 'list') {
-        return project.plots
+        return project.plots.filter(plot => isStatusAllowed(plot.status))
       }
       if (effectiveBlockId === 'other') {
         // Return plots with block_id = null for "Other" block
-        return project.plots.filter(plot => plot.block_id === null)
+        return project.plots.filter(plot => plot.block_id === null && isStatusAllowed(plot.status))
       }
       if (effectiveBlockId) {
-        const filtered = project.plots.filter(plot => plot.block_id === effectiveBlockId)
+        const filtered = project.plots.filter(plot => plot.block_id === effectiveBlockId && isStatusAllowed(plot.status))
         // Debug: Log plot numbers to help identify missing plots
         if (filtered.length > 0) {
           const plotNumbers = filtered.map(p => p.plot_number).sort((a, b) => {
@@ -250,156 +320,37 @@ export default function ProjectDetail() {
             }
           }
         }
-        return filtered
+        return filtered.filter(plot => {
+          const isSuperUser = profile?.role === 'administrator' || profile?.role === 'organization'
+          if (plot.status === 'hold' && !isSuperUser && hasPermission('view_own_held_units')) {
+            return isPlotHoldOwnedByUser(plot, profile)
+          }
+          if (plot.status === 'strong_hold' && !isSuperUser && hasPermission('view_own_strong_held_units')) {
+            return isPlotHoldOwnedByUser(plot, profile)
+          }
+          if (plot.status === 'sold' && !isSuperUser && hasPermission('view_own_booked_units')) {
+            return isPlotSoldOwnedByUser(plot, profile)
+          }
+          return true
+        })
       }
       return []
     }
-    return project.plots
-  }, [project, hasBlocks, effectiveBlockId, inventoryViewMode])
-
-  // Calculate total slots for current view context
-  const totalSlotsForView = useMemo(() => {
-    if (hasBlocks) {
-      if (inventoryViewMode === 'grid' && activeBlock) {
-        // For single block view, use the ACTUAL number of plots in this block
-        // This ensures all plots are shown even if block.number_of_plots is outdated
-        const actualPlotCount = blockScopedPlots.length
-        const configuredCount = activeBlock.number_of_plots || 0
-        // Use the maximum to ensure all plots are visible
-        return Math.max(actualPlotCount, configuredCount)
-      } else if (inventoryViewMode === 'list' && project?.blocks) {
-        // For list view (all blocks), use actual total plot count
-        return project.plots?.length || 0
+    const basePlots = project.plots.filter(plot => isStatusAllowed(plot.status))
+    return basePlots.filter(plot => {
+      const isSuperUser = profile?.role === 'administrator' || profile?.role === 'organization'
+      if (plot.status === 'hold' && !isSuperUser && hasPermission('view_own_held_units')) {
+        return isPlotHoldOwnedByUser(plot, profile)
       }
-    } else if (project) {
-      // For projects without blocks, use actual plot count
-      const actualPlotCount = project.plots?.length || 0
-      const configuredCount = project.number_of_plots || 0
-      return Math.max(actualPlotCount, configuredCount)
-    }
-    return 0
-  }, [hasBlocks, inventoryViewMode, activeBlock, project, blockScopedPlots])
-
-  const baseGridDimensions = useMemo(() => {
-    if (activeBlock) {
-      // Calculate grid dimensions based on ACTUAL plot count, not configured count
-      const actualPlotCount = blockScopedPlots.length
-      const configuredCount = activeBlock.number_of_plots || 0
-      const totalSlots = Math.max(actualPlotCount, configuredCount)
-      
-      // If the configured grid can accommodate all plots, use it
-      const configuredCapacity = (activeBlock.grid_rows || 0) * (activeBlock.grid_cols || 0)
-      if (configuredCapacity >= totalSlots && activeBlock.grid_rows && activeBlock.grid_cols) {
-        return {
-          rows: activeBlock.grid_rows,
-          cols: activeBlock.grid_cols,
-          total: totalSlots
-        }
+      if (plot.status === 'strong_hold' && !isSuperUser && hasPermission('view_own_strong_held_units')) {
+        return isPlotHoldOwnedByUser(plot, profile)
       }
-      
-      // Otherwise, recalculate grid dimensions to fit all plots
-      const { rows, cols } = calculateGridDimensions(totalSlots)
-      return { rows, cols, total: totalSlots }
-    }
-    
-    const actualPlotCount = project?.plots?.length || 0
-    const configuredCount = project?.number_of_plots ?? 0
-    const total = Math.max(actualPlotCount, configuredCount)
-    
-    if (total <= 0) {
-      return { rows: 0, cols: 0, total: 0 }
-    }
-    const { rows, cols } = calculateGridDimensions(total)
-    return { rows, cols, total }
-  }, [activeBlock, project, blockScopedPlots])
-
-  const gridCols = baseGridDimensions.cols
-
-  /** Map (row,col) to plot for slot-based grid lookup; uses block-scoped plots (unfiltered). */
-  const plotByPosition = useMemo(() => {
-    const map = new Map<string, Plot>()
-    const plotsWithoutPosition: Plot[] = []
-    const duplicatePositionPlots: Plot[] = []
-    
-    console.log(`Building plotByPosition map for ${blockScopedPlots.length} plots`)
-    
-    // First pass: add plots with valid grid positions
-    blockScopedPlots.forEach(plot => {
-      if (plot.grid_row != null && plot.grid_col != null) {
-        const posKey = `${plot.grid_row},${plot.grid_col}`
-        
-        // Check if this position is already occupied
-        if (map.has(posKey)) {
-          const existingPlot = map.get(posKey)
-          // This plot has a duplicate position - add it to the list for reassignment
-          duplicatePositionPlots.push(plot)
-          console.warn(`Plot ${plot.plot_number} has duplicate grid position (${plot.grid_row},${plot.grid_col}) - already occupied by plot ${existingPlot?.plot_number}`)
-        } else {
-          map.set(posKey, plot)
-          if (String(plot.plot_number).trim() === '8') {
-            console.log(`Plot 8 added to map at position (${plot.grid_row},${plot.grid_col})`)
-          }
-        }
-      } else {
-        plotsWithoutPosition.push(plot)
-        if (String(plot.plot_number).trim() === '8') {
-          console.log(`Plot 8 has no grid position (grid_row: ${plot.grid_row}, grid_col: ${plot.grid_col})`)
-        }
+      if (plot.status === 'sold' && !isSuperUser && hasPermission('view_own_booked_units')) {
+        return isPlotSoldOwnedByUser(plot, profile)
       }
+      return true
     })
-    
-    console.log(`Plots in map: ${map.size}, without position: ${plotsWithoutPosition.length}, duplicates: ${duplicatePositionPlots.length}`)
-    
-    // Combine plots without positions and plots with duplicate positions
-    const plotsNeedingPosition = [...plotsWithoutPosition, ...duplicatePositionPlots]
-    
-    // Second pass: auto-assign positions to plots without grid coordinates or with duplicate positions
-    // This ensures all plots are visible even if they don't have grid positions set
-    if (plotsNeedingPosition.length > 0) {
-      const cols = baseGridDimensions.cols || 10
-      const totalSlots = baseGridDimensions.total || 0
-      
-      console.log(`Auto-assigning ${plotsNeedingPosition.length} plots to empty slots (grid: ${baseGridDimensions.rows}x${cols}, total slots: ${totalSlots})`)
-      
-      // Find empty slots and assign them to plots without positions
-      let assignedCount = 0
-      for (let i = 0; i < totalSlots && assignedCount < plotsNeedingPosition.length; i++) {
-        const row = Math.floor(i / cols)
-        const col = i % cols
-        const posKey = `${row},${col}`
-        
-        if (!map.has(posKey)) {
-          // This slot is empty, assign it to a plot without position
-          const plotToAssign = plotsNeedingPosition[assignedCount]
-          map.set(posKey, plotToAssign)
-          if (String(plotToAssign.plot_number).trim() === '8') {
-            console.log(`Plot 8 auto-assigned to position (${row},${col})`)
-          }
-          assignedCount++
-        }
-      }
-      
-      // If we still have unassigned plots, extend the grid
-      if (assignedCount < plotsNeedingPosition.length) {
-        console.log(`Extending grid to accommodate ${plotsNeedingPosition.length - assignedCount} more plots`)
-        const startSlot = totalSlots
-        for (let i = assignedCount; i < plotsNeedingPosition.length; i++) {
-          const slotIndex = startSlot + (i - assignedCount)
-          const row = Math.floor(slotIndex / cols)
-          const col = slotIndex % cols
-          const plotToAssign = plotsNeedingPosition[i]
-          map.set(`${row},${col}`, plotToAssign)
-          if (String(plotToAssign.plot_number).trim() === '8') {
-            console.log(`Plot 8 assigned to extended grid position (${row},${col})`)
-          }
-        }
-      }
-    }
-    
-    console.log(`Final map size: ${map.size}`)
-    
-    return map
-  }, [blockScopedPlots, baseGridDimensions])
+  }, [project, hasBlocks, effectiveBlockId, inventoryViewMode, isStatusAllowed, hasPermission, profile])
 
   const statusLabelKeyMap = useMemo(() => {
     const map = new Map<string, InventoryStatusKey>()
@@ -507,8 +458,169 @@ export default function ProjectDetail() {
     return plots
   }, [hasBlocks, inventoryFilterState, statusLabelKeyMap])
 
+  const matchedAddedPlots = useMemo(() => {
+    return applyInventoryFilters(blockScopedPlots, true)
+  }, [applyInventoryFilters, blockScopedPlots])
+
+  // Calculate total slots for current view context
+  const totalSlotsForView = useMemo(() => {
+    if (hasPermission('view_only_added_units')) {
+      return matchedAddedPlots.length
+    }
+    if (hasBlocks) {
+      if (inventoryViewMode === 'grid' && activeBlock) {
+        // For single block view, use the ACTUAL number of plots in this block
+        // This ensures all plots are shown even if block.number_of_plots is outdated
+        const actualPlotCount = blockScopedPlots.length
+        const configuredCount = activeBlock.number_of_plots || 0
+        // Use the maximum to ensure all plots are visible
+        return Math.max(actualPlotCount, configuredCount)
+      } else if (inventoryViewMode === 'list' && project?.blocks) {
+        // For list view (all blocks), use actual total plot count
+        return project.plots?.length || 0
+      }
+    } else if (project) {
+      // For projects without blocks, use actual plot count
+      const actualPlotCount = project.plots?.length || 0
+      const configuredCount = project.number_of_plots || 0
+      return Math.max(actualPlotCount, configuredCount)
+    }
+    return 0
+  }, [hasBlocks, inventoryViewMode, activeBlock, project, blockScopedPlots, matchedAddedPlots, hasPermission])
+
+  const baseGridDimensions = useMemo(() => {
+    if (activeBlock) {
+      // Calculate grid dimensions based on ACTUAL plot count, not configured count
+      const actualPlotCount = blockScopedPlots.length
+      const configuredCount = activeBlock.number_of_plots || 0
+      const totalSlots = Math.max(actualPlotCount, configuredCount)
+      
+      // If the configured grid can accommodate all plots, use it
+      const configuredCapacity = (activeBlock.grid_rows || 0) * (activeBlock.grid_cols || 0)
+      if (configuredCapacity >= totalSlots && activeBlock.grid_rows && activeBlock.grid_cols) {
+        return {
+          rows: activeBlock.grid_rows,
+          cols: activeBlock.grid_cols,
+          total: totalSlots
+        }
+      }
+      
+      // Otherwise, recalculate grid dimensions to fit all plots
+      const { rows, cols } = calculateGridDimensions(totalSlots)
+      return { rows, cols, total: totalSlots }
+    }
+    
+    const actualPlotCount = project?.plots?.length || 0
+    const configuredCount = project?.number_of_plots ?? 0
+    const total = Math.max(actualPlotCount, configuredCount)
+    
+    if (total <= 0) {
+      return { rows: 0, cols: 0, total: 0 }
+    }
+    const { rows, cols } = calculateGridDimensions(total)
+    return { rows, cols, total }
+  }, [activeBlock, project, blockScopedPlots])
+
+  const gridCols = useMemo(() => {
+    if (hasPermission('view_only_added_units')) {
+      const count = matchedAddedPlots.length
+      return Math.max(1, Math.min(10, count))
+    }
+    return baseGridDimensions.cols
+  }, [baseGridDimensions.cols, matchedAddedPlots, hasPermission])
+
+  /** Map (row,col) to plot for slot-based grid lookup; uses block-scoped plots (unfiltered). */
+  const plotByPosition = useMemo(() => {
+    const map = new Map<string, Plot>()
+    const plotsWithoutPosition: Plot[] = []
+    const duplicatePositionPlots: Plot[] = []
+    
+    console.log(`Building plotByPosition map for ${blockScopedPlots.length} plots`)
+    
+    // First pass: add plots with valid grid positions
+    blockScopedPlots.forEach(plot => {
+      if (plot.grid_row != null && plot.grid_col != null) {
+        const posKey = `${plot.grid_row},${plot.grid_col}`
+        
+        // Check if this position is already occupied
+        if (map.has(posKey)) {
+          const existingPlot = map.get(posKey)
+          // This plot has a duplicate position - add it to the list for reassignment
+          duplicatePositionPlots.push(plot)
+          console.warn(`Plot ${plot.plot_number} has duplicate grid position (${plot.grid_row},${plot.grid_col}) - already occupied by plot ${existingPlot?.plot_number}`)
+        } else {
+          map.set(posKey, plot)
+          if (String(plot.plot_number).trim() === '8') {
+            console.log(`Plot 8 added to map at position (${plot.grid_row},${plot.grid_col})`)
+          }
+        }
+      } else {
+        plotsWithoutPosition.push(plot)
+        if (String(plot.plot_number).trim() === '8') {
+          console.log(`Plot 8 has no grid position (grid_row: ${plot.grid_row}, grid_col: ${plot.grid_col})`)
+        }
+      }
+    })
+    
+    console.log(`Plots in map: ${map.size}, without position: ${plotsWithoutPosition.length}, duplicates: ${duplicatePositionPlots.length}`)
+    
+    // Combine plots without positions and plots with duplicate positions
+    const plotsNeedingPosition = [...plotsWithoutPosition, ...duplicatePositionPlots]
+    
+    // Second pass: auto-assign positions to plots without grid coordinates or with duplicate positions
+    // This ensures all plots are visible even if they don't have grid positions set
+    if (plotsNeedingPosition.length > 0) {
+      const cols = baseGridDimensions.cols || 10
+      const totalSlots = baseGridDimensions.total || 0
+      
+      console.log(`Auto-assigning ${plotsNeedingPosition.length} plots to empty slots (grid: ${baseGridDimensions.rows}x${cols}, total slots: ${totalSlots})`)
+      
+      // Find empty slots and assign them to plots without positions
+      let assignedCount = 0
+      for (let i = 0; i < totalSlots && assignedCount < plotsNeedingPosition.length; i++) {
+        const row = Math.floor(i / cols)
+        const col = i % cols
+        const posKey = `${row},${col}`
+        
+        if (!map.has(posKey)) {
+          // This slot is empty, assign it to a plot without position
+          const plotToAssign = plotsNeedingPosition[assignedCount]
+          map.set(posKey, plotToAssign)
+          if (String(plotToAssign.plot_number).trim() === '8') {
+            console.log(`Plot 8 auto-assigned to position (${row},${col})`)
+          }
+          assignedCount++
+        }
+      }
+      
+      // If we still have unassigned plots, extend the grid
+      if (assignedCount < plotsNeedingPosition.length) {
+        console.log(`Extending grid to accommodate ${plotsNeedingPosition.length - assignedCount} more plots`)
+        const startSlot = totalSlots
+        for (let i = assignedCount; i < plotsNeedingPosition.length; i++) {
+          const slotIndex = startSlot + (i - assignedCount)
+          const row = Math.floor(slotIndex / cols)
+          const col = slotIndex % cols
+          const plotToAssign = plotsNeedingPosition[i]
+          map.set(`${row},${col}`, plotToAssign)
+          if (String(plotToAssign.plot_number).trim() === '8') {
+            console.log(`Plot 8 assigned to extended grid position (${row},${col})`)
+          }
+        }
+      }
+    }
+    
+    console.log(`Final map size: ${map.size}`)
+    
+    return map
+  }, [blockScopedPlots, baseGridDimensions])
+
   const filteredPlots = useMemo(() => {
-    const plots = applyInventoryFilters(blockScopedPlots, true)
+    const plots = matchedAddedPlots
+
+    if (hasPermission('view_only_added_units')) {
+      return plots
+    }
 
     // Check if Empty status is selected (handle include/exclude)
     const normalizedStatuses = inventoryFilterState.statuses.map(status => {
@@ -575,7 +687,7 @@ export default function ProjectDetail() {
     }
 
     return [...plots, ...emptyPlots]
-  }, [applyInventoryFilters, blockScopedPlots, inventoryFilterState, statusLabelKeyMap, baseGridDimensions.cols, totalSlotsForView, plotByPosition, effectiveBlockId, id])
+  }, [matchedAddedPlots, hasPermission, inventoryFilterState, statusLabelKeyMap, baseGridDimensions.cols, totalSlotsForView, plotByPosition, effectiveBlockId, id])
 
   const statusSummaryPlots = useMemo(() => (
     applyInventoryFilters(blockScopedPlots, false)
@@ -632,18 +744,18 @@ export default function ProjectDetail() {
     return getBackNavigationUrl(searchParams, profile, project)
   }, [searchParams, profile, project])
 
-  const handlePlotClick = (gridRow: number, gridCol: number) => {
+  const handlePlotClick = (gridRow: number, gridCol: number, plotParam?: Plot | null) => {
     if (!project) return
 
-    // Use unfiltered block-scoped plots to determine actual occupancy
-    const actualPlot =
-      blockScopedPlots.find(p => p.grid_row === gridRow && p.grid_col === gridCol) || null
-    const plot = actualPlot
+    // If plotParam is provided, use it directly (useful for view_only_added_units compacted layout)
+    // Otherwise, look it up by row/col in blockScopedPlots
+    const plot = plotParam !== undefined ? plotParam : (blockScopedPlots.find(p => p.grid_row === gridRow && p.grid_col === gridCol) || null)
 
-    // Check if unit is sold or registry and user is not an administrator
-    const isSoldOrRegistry = plot?.status === 'sold' || plot?.status === 'registry'
-    const isAdministrator = profile?.role === 'administrator'
-    if (plot && isSoldOrRegistry && !isAdministrator) {
+    // Check status-specific tooltip/view or edit permission
+    const statusSuffix = plot?.status === 'empty' || !plot ? 'available' : plot.status
+    const viewPermKey = `view_tooltip_${statusSuffix}` as OrganizationPermission
+    const editPermKey = `edit_unit_${statusSuffix}` as OrganizationPermission
+    if (!hasPermission(viewPermKey) && !hasPermission(editPermKey)) {
       return
     }
 
@@ -680,10 +792,11 @@ export default function ProjectDetail() {
   }
 
   const handlePlotRowClick = (plot: Plot) => {
-    // Check if unit is sold or registry and user is not an administrator
-    const isSoldOrRegistry = plot.status === 'sold' || plot.status === 'registry'
-    const isAdministrator = profile?.role === 'administrator'
-    if (isSoldOrRegistry && !isAdministrator) {
+    // Check status-specific tooltip/view or edit permission
+    const statusSuffix = plot.status === 'empty' ? 'available' : plot.status
+    const viewPermKey = `view_tooltip_${statusSuffix}` as OrganizationPermission
+    const editPermKey = `edit_unit_${statusSuffix}` as OrganizationPermission
+    if (!hasPermission(viewPermKey) && !hasPermission(editPermKey)) {
       return
     }
 
@@ -693,6 +806,9 @@ export default function ProjectDetail() {
 
   const handleEmptySlotSelection = (blockId: string | null, gridRow: number, gridCol: number) => {
     if (!project) return
+    if (!hasPermission('view_tooltip_available') && !hasPermission('edit_unit_available')) {
+      return
+    }
     setSelectedPlot({
       plot: null,
       gridRow,
@@ -1101,21 +1217,21 @@ export default function ProjectDetail() {
     }
   }, [project, profile, fetchProject])
 
+
   const getPlotTooltip = useCallback((plot: Plot | null): string => {
     if (!plot) return ''
-    const isSoldOrRegistry = plot.status === 'sold' || plot.status === 'registry'
-    const isAdministrator = profile?.role === 'administrator'
-    if (isSoldOrRegistry && !isAdministrator) {
-      return ''
-    }
+    const statusSuffix = plot.status === 'empty' ? 'available' : plot.status
+    const permKey = `view_tooltip_${statusSuffix}` as OrganizationPermission
+    if (!hasPermission(permKey)) return ''
     return getPlotTooltipContent(plot, quotationHoldInfoMap)
-  }, [profile, quotationHoldInfoMap])
+  }, [hasPermission, quotationHoldInfoMap])
 
   const isPlotEditable = useCallback((plot: Plot | null): boolean => {
-    if (profile?.role === 'administrator') return true
     if (!plot) return true
-    return plot.status !== 'sold' && plot.status !== 'registry'
-  }, [profile?.role])
+    const statusSuffix = plot.status === 'empty' ? 'available' : plot.status
+    const permKey = `edit_unit_${statusSuffix}` as OrganizationPermission
+    return hasPermission(permKey)
+  }, [hasPermission])
 
 
   const statusSummary = useMemo(() => {
@@ -1236,6 +1352,38 @@ export default function ProjectDetail() {
   }, [activeInventoryFiltersCount, inventoryFilterState]);
 
   const gridCells = useMemo(() => {
+    if (hasPermission('view_only_added_units')) {
+      const sortedAddedPlots = [...matchedAddedPlots].sort((a, b) => {
+        const numA = parseInt(a.plot_number)
+        const numB = parseInt(b.plot_number)
+        const isNumA = !isNaN(numA)
+        const isNumB = !isNaN(numB)
+        if (isNumA && isNumB) {
+          if (numA !== numB) return numA - numB
+          return a.plot_number.localeCompare(b.plot_number)
+        }
+        if (isNumA) return -1
+        if (isNumB) return 1
+        return a.plot_number.localeCompare(b.plot_number)
+      })
+
+      return sortedAddedPlots.map((plot, i) => {
+        const gridRow = Math.floor(i / gridCols)
+        const gridCol = i % gridCols
+        return {
+          key: `${gridRow}-${gridCol}`,
+          gridRow,
+          gridCol,
+          plot,
+          isEmpty: false,
+          statusColors: PLOT_STATUS_COLORS[plot.status] || null,
+          isEditable: isPlotEditable(plot),
+          tooltipContent: getPlotTooltip(plot),
+          matchesFilter: true
+        }
+      })
+    }
+
     const allCells = Array.from({ length: totalSlotsForView }, (_, i) => {
       const gridRow = Math.floor(i / gridCols)
       const gridCol = i % gridCols
@@ -1269,6 +1417,8 @@ export default function ProjectDetail() {
     }
     return allCells;
   }, [
+    hasPermission,
+    matchedAddedPlots,
     activeInventoryFiltersCount,
     totalSlotsForView,
     gridCols,
@@ -1287,8 +1437,8 @@ export default function ProjectDetail() {
       color: STATUS_COLOR_TOKENS[status]
     }))
 
-    return primarySegments.filter(segment => segment.value > 0)
-  }, [statusSummary])
+    return primarySegments.filter(segment => segment.value > 0 && isStatusAllowed(segment.key))
+  }, [statusSummary, isStatusAllowed])
 
   const pieChartFooter = inventoryViewMode === 'grid'
     ? 'Current block snapshot'
@@ -1302,6 +1452,20 @@ export default function ProjectDetail() {
             <div className="h-24 bg-neutral-200 rounded-lg"></div>
           </div>
           <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-96"></div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!profileLoading && !loading && !hasTableView && !hasGridView) {
+    return (
+      <div className="mx-auto w-full max-w-7xl p-6">
+        <div className="text-center py-12">
+          <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
+            <i className="fas fa-ban text-error text-2xl"></i>
+          </div>
+          <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
+          <p className="text-neutral-600">You do not have permission to view this project details page.</p>
         </div>
       </div>
     )
@@ -1356,7 +1520,7 @@ export default function ProjectDetail() {
               activeFilterCount={activeInventoryFiltersCount}
               onClose={() => setShowInventoryFilters(false)}
               inventoryScope={inventoryViewMode}
-              onInventoryScopeChange={setInventoryViewMode}
+              onInventoryScopeChange={handleInventoryViewModeChange}
             />
           </div>
         )}
@@ -1382,7 +1546,37 @@ export default function ProjectDetail() {
                   )}
                 </div>
                 <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2 break-words line-clamp-1">{project.name}</h1>
+                  {availableProjects.length > 1 ? (
+                    <div className="relative inline-block text-left mb-2">
+                      <select
+                        value={id}
+                        onChange={(e) => {
+                          const newId = e.target.value
+                          const organizationId = searchParams.get('organization')
+                          if (profile?.role === 'administrator' && organizationId) {
+                            navigate(`/projects/${newId}?organization=${organizationId}`)
+                          } else {
+                            navigate(`/projects/${newId}`)
+                          }
+                        }}
+                        className="text-4xl font-bold text-neutral-800 bg-transparent border-b-2 border-neutral-300 focus:border-primary focus:outline-none pr-8 py-1 cursor-pointer font-sans appearance-none select-none"
+                        style={{
+                          backgroundImage: `url("data:image/svg+xml;utf8,<svg fill='%23666666' height='24' viewBox='0 0 24 24' width='24' xmlns='http://www.w3.org/2000/svg'><path d='M7 10l5 5 5-5z'/><path d='M0 0h24v24H0z' fill='none'/></svg>")`,
+                          backgroundRepeat: 'no-repeat',
+                          backgroundPosition: 'right center',
+                          backgroundSize: '24px',
+                        }}
+                      >
+                        {availableProjects.map((p) => (
+                          <option key={p.id} value={p.id} className="text-base text-neutral-800 bg-background-secondary font-sans font-semibold">
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : (
+                    <h1 className="text-4xl font-bold text-neutral-800 mb-2 break-words line-clamp-1">{project.name}</h1>
+                  )}
                   <p
                     className="text-neutral-600 text-lg break-words line-clamp-2 max-w-3xl"
                     title={project.address}
@@ -1418,7 +1612,7 @@ export default function ProjectDetail() {
                     </button>
                   </div>
                 )}
-                {['organization', 'administrator'].includes(profile?.role || '') && profile?.permissions?.includes('can_export_units') && project?.plots && project.plots.length > 0 && (
+                {hasPermission('can_export_units') && project?.plots && project.plots.length > 0 && (
                   <button
                     type="button"
                     onClick={handleOpenExportModal}
@@ -1447,38 +1641,38 @@ export default function ProjectDetail() {
                     </span>
                   )}
                 </button>
-                {profile?.role === 'organization' && (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={handleDownloadSampleTemplate}
-                        className="px-3 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 cursor-pointer flex items-center gap-2 border border-neutral-300"
-                        title="Download Sample Template"
-                      >
-                        <i className="fas fa-download"></i>
-                        <span className="hidden sm:inline">Template</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleImportUnits}
-                        className="px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg"
-                        title="Import Units from Excel"
-                      >
-                        <i className="fas fa-file-import"></i>
-                        <span>Import Units</span>
-                      </button>
-                    </div>
+                {hasPermission('can_add_projects') && (
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => navigate(`/projects/${id}/edit`)}
-                      className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg"
-                      title="Edit Project"
+                      onClick={handleDownloadSampleTemplate}
+                      className="px-3 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 cursor-pointer flex items-center gap-2 border border-neutral-300"
+                      title="Download Sample Template"
                     >
-                      <i className="fas fa-edit"></i>
-                      <span>Edit Project</span>
+                      <i className="fas fa-download"></i>
+                      <span className="hidden sm:inline">Template</span>
                     </button>
-                  </>
+                    <button
+                      type="button"
+                      onClick={handleImportUnits}
+                      className="px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg"
+                      title="Import Units from Excel"
+                    >
+                      <i className="fas fa-file-import"></i>
+                      <span>Import Units</span>
+                    </button>
+                  </div>
+                )}
+                {hasPermission('can_edit_projects') && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/projects/${id}/edit`)}
+                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg"
+                    title="Edit Project"
+                  >
+                    <i className="fas fa-edit"></i>
+                    <span>Edit Project</span>
+                  </button>
                 )}
               </div>
             </div>
@@ -1526,7 +1720,7 @@ export default function ProjectDetail() {
                   </div>
                 </div>
                 <div className="flex items-center space-x-2">
-                  {profile?.role === 'organization' && (
+                  {hasPermission('can_export_units') && (
                     <button
                       type="button"
                       onClick={handleOpenExportModal}
@@ -1562,6 +1756,7 @@ export default function ProjectDetail() {
             statusSummary={statusSummary}
             onCardClick={handleInventoryStatusCardClick}
             activeStatus={activeInventoryStatusFilter}
+            isStatusAllowed={isStatusAllowed}
           />
 
           {inventoryViewMode === 'grid' ? (
@@ -1631,7 +1826,7 @@ export default function ProjectDetail() {
                             plot={cell.plot}
                             statusColors={cell.statusColors}
                             isEditable={cell.isEditable}
-                            onClick={() => handlePlotClick(cell.gridRow, cell.gridCol)}
+                            onClick={() => handlePlotClick(cell.gridRow, cell.gridCol, cell.plot)}
                             tooltipContent={cell.tooltipContent}
                           />
                         </div>
@@ -1696,6 +1891,7 @@ export default function ProjectDetail() {
           plotId={timelinePlot.id}
           plotNumber={timelinePlot.plot_number || undefined}
           unitTitle={timelinePlot.plot_number || undefined}
+          plotStatus={timelinePlot.status}
         />
       )}
 

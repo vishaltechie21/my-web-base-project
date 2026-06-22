@@ -113,6 +113,9 @@ export async function fetchUserForAssignment(userId: string): Promise<{
   role: string
   organization_id: string | null
   phone?: string | null
+  profile_type?: string | null
+  agent_type?: string | null
+  preferences?: Record<string, unknown> | null
 }> {
   const res = await fetch(
     `${API_BASE_URL}/api/leads/context/user-for-assignment?userId=${encodeURIComponent(userId)}`,

@@ -197,12 +197,22 @@ export default function CallerDeskPage() {
             const organizationId = user?.organization_id || user?.id;
             if (!organizationId) return;
 
-            const { data: callLogsData, error: callLogsError } = await supabase
+            let logsQuery = supabase
                 .from('call_logs')
                 .select('agent_id')
                 .eq('organization_id', organizationId)
                 .eq('calling_platform', 'callerdesk')
                 .not('agent_id', 'is', null);
+
+            if (user?.role !== 'administrator' && user?.role !== 'organization') {
+                if (user?.is_supervisor && user?.descendant_ids && user.descendant_ids.length > 0) {
+                    logsQuery = logsQuery.in('agent_id', [user.id, ...user.descendant_ids]);
+                } else {
+                    logsQuery = logsQuery.eq('agent_id', user?.id || '');
+                }
+            }
+
+            const { data: callLogsData, error: callLogsError } = await logsQuery;
 
             if (callLogsError) {
                 console.error('Error loading agent IDs from calls:', callLogsError);
@@ -261,33 +271,23 @@ export default function CallerDeskPage() {
                 query = query.eq('call_status', 'missed');
             }
 
-            // Role-based visibility
-            if (user?.role === 'agent') {
-                const variants = user.phone ? buildPhoneVariants(user.phone) : [];
-
-                if (variants.length > 0) {
-                    const orParts: string[] = [];
-                    variants.forEach((v) => {
-                        orParts.push(`caller_number.ilike.%${v}%`);
-                        orParts.push(`called_number.ilike.%${v}%`);
-                    });
-                    orParts.push(`agent_id.eq.${user.id}`);
-                    query = query.or(orParts.join(','));
+            // Role-independent hierarchy-based scoping
+            if (user?.role !== 'administrator' && user?.role !== 'organization') {
+                if (user?.is_supervisor && user?.descendant_ids && user.descendant_ids.length > 0) {
+                    query = query.in('agent_id', [user.id, ...user.descendant_ids]);
                 } else {
-                    query = query.eq('agent_id', user.id);
-                }
-            } else if (user?.role === 'manager') {
-                const { data: teamAgents } = await supabase
-                    .from('users')
-                    .select('id')
-                    .eq('parent_id', user.id)
-                    .eq('role', 'agent');
-
-                const agentIds = (teamAgents || []).map(a => a.id);
-                if (agentIds.length > 0) {
-                    query = query.in('agent_id', agentIds);
-                } else {
-                    query = query.eq('id', 'no-matching-calls-manager-no-agents');
+                    const variants = user?.phone ? buildPhoneVariants(user.phone) : [];
+                    if (variants.length > 0) {
+                        const orParts: string[] = [];
+                        variants.forEach((v) => {
+                            orParts.push(`caller_number.ilike.%${v}%`);
+                            orParts.push(`called_number.ilike.%${v}%`);
+                        });
+                        orParts.push(`agent_id.eq.${user?.id}`);
+                        query = query.or(orParts.join(','));
+                    } else {
+                        query = query.eq('agent_id', user?.id || '');
+                    }
                 }
             }
 

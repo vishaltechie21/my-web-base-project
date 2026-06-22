@@ -57,13 +57,13 @@ create table public.users (
   callerdesk_extension text null,
   tata_extension text null,
   agent_type text null default 'human'::text,
-  department_id uuid null,
   google_id character varying(255) null,
   auth_provider character varying(50) null default 'email'::character varying,
   email_verified boolean null default false,
   last_login timestamp without time zone null,
   last_logout timestamp without time zone null,
   picture character varying(500) null,
+  form_type character varying(50) null,
   expo_push_token text null,
   expo_token_active boolean null default true,
   expo_token_updated_at timestamp with time zone null default now(),
@@ -81,17 +81,15 @@ create table public.users (
   esi_amount numeric(12, 2) null default 0,
   temp_password text null,
   constraint users_pkey primary key (id),
-  constraint users_organization_token_key unique (organization_token),
-  constraint users_google_id_key unique (google_id),
-  constraint users_email_key unique (email),
   constraint users_employee_id_key unique (employee_id),
+  constraint users_google_id_key unique (google_id),
+  constraint users_organization_token_key unique (organization_token),
+  constraint users_email_key unique (email),
   constraint users_shift_id_fkey foreign KEY (shift_id) references working_shifts (id),
-  constraint users_working_day_plan_id_fkey foreign KEY (working_day_plan_id) references working_day_plans (id) on delete set null,
   constraint users_hr_manager_id_fkey foreign KEY (hr_manager_id) references users (id) on delete set null,
   constraint users_organization_id_fkey foreign KEY (organization_id) references users (id) on delete set null,
   constraint users_parent_id_fkey foreign KEY (parent_id) references users (id) on delete set null,
   constraint users_reporting_manager_id_fkey foreign KEY (reporting_manager_id) references users (id) on delete set null,
-  constraint users_department_id_fkey foreign KEY (department_id) references departments (id) on delete set null,
   constraint users_source_check check (
     (
       (
@@ -104,13 +102,17 @@ create table public.users (
   )
 ) TABLESPACE pg_default;
 
-create index IF not exists idx_users_google_id on public.users using btree (google_id) TABLESPACE pg_default;
+create index IF not exists idx_users_expo_push_token on public.users using btree (expo_push_token) TABLESPACE pg_default
+where
+  (expo_push_token is not null);
 
-create index IF not exists idx_users_email on public.users using btree (email) TABLESPACE pg_default;
-
-create index IF not exists idx_users_auth_provider on public.users using btree (auth_provider) TABLESPACE pg_default;
+create index IF not exists idx_users_expo_token_active on public.users using btree (expo_token_active) TABLESPACE pg_default
+where
+  (expo_token_active = true);
 
 create index IF not exists idx_users_working_day_plan on public.users using btree (working_day_plan_id) TABLESPACE pg_default;
+
+create index IF not exists idx_users_form_type on public.users using btree (form_type) TABLESPACE pg_default;
 
 create index IF not exists idx_users_role on public.users using btree (role) TABLESPACE pg_default;
 
@@ -139,6 +141,8 @@ create index IF not exists idx_users_organization_id on public.users using btree
 create index IF not exists idx_users_features on public.users using gin (features) TABLESPACE pg_default;
 
 create index IF not exists idx_users_lead_statuses on public.users using gin (lead_statuses) TABLESPACE pg_default;
+
+create index IF not exists idx_users_callerdesk_extension on public.users using btree (callerdesk_extension) TABLESPACE pg_default;
 
 create index IF not exists idx_users_employee_id on public.users using btree (employee_id) TABLESPACE pg_default
 where
@@ -172,31 +176,27 @@ create index IF not exists idx_users_biometric_id on public.users using btree (b
 where
   (biometric_id is not null);
 
-create index IF not exists idx_users_source on public.users using btree (source) TABLESPACE pg_default
-where
-  (source is not null);
-
 create index IF not exists idx_users_onboarding_status on public.users using btree (onboarding_status) TABLESPACE pg_default
 where
   (onboarding_status is not null);
+
+create index IF not exists idx_users_source on public.users using btree (source) TABLESPACE pg_default
+where
+  (source is not null);
 
 create index IF not exists idx_users_resume_path on public.users using btree (resume_path) TABLESPACE pg_default
 where
   (resume_path is not null);
 
-create index IF not exists idx_users_callerdesk_extension on public.users using btree (callerdesk_extension) TABLESPACE pg_default;
-
 create index IF not exists idx_users_tata_extension on public.users using btree (tata_extension) TABLESPACE pg_default;
 
 create index IF not exists idx_users_profile_type on public.users using btree (profile_type) TABLESPACE pg_default;
 
-create index IF not exists idx_users_expo_push_token on public.users using btree (expo_push_token) TABLESPACE pg_default
-where
-  (expo_push_token is not null);
+create index IF not exists idx_users_google_id on public.users using btree (google_id) TABLESPACE pg_default;
 
-create index IF not exists idx_users_expo_token_active on public.users using btree (expo_token_active) TABLESPACE pg_default
-where
-  (expo_token_active = true);
+create index IF not exists idx_users_email on public.users using btree (email) TABLESPACE pg_default;
+
+create index IF not exists idx_users_auth_provider on public.users using btree (auth_provider) TABLESPACE pg_default;
 
 create trigger trg_users_touch_updated_at BEFORE
 update on users for EACH row
@@ -206,3 +206,8 @@ create trigger trg_users_validate_hierarchy BEFORE INSERT
 or
 update on users for EACH row
 execute FUNCTION fn_validate_user_hierarchy ();
+
+-- Add foreign key constraints to working_shifts now that users table is created
+ALTER TABLE public.working_shifts
+  ADD CONSTRAINT working_shifts_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE CASCADE,
+  ADD CONSTRAINT working_shifts_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES public.users(id) ON DELETE CASCADE;

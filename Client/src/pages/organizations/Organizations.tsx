@@ -1984,8 +1984,6 @@ function PermissionManagementModal({
   )
 
   const CORE_PERMISSIONS: OrganizationPermission[] = [
-    'add_managers',
-    'add_agents',
     'delete_managers',
     'delete_agents',
     'transfer_agents'
@@ -2012,6 +2010,7 @@ function PermissionManagementModal({
     'edit_employees',
     'delete_employees',
     'manage_attendance',
+    'manage_manual_attendance',
     'approve_leaves',
     'manage_performance',
     'manage_documents',
@@ -2026,7 +2025,8 @@ function PermissionManagementModal({
     'configure_biometric',
     'manage_hr_tasks',
     'manage_departments',
-    'view_previous_month_attendance'
+    'view_previous_month_attendance',
+    'change_team_password'
   ]
 
   const handlePermissionToggle = (permission: OrganizationPermission) => {

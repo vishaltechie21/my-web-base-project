@@ -27,6 +27,7 @@ export default function Leaves() {
     profile?.role === 'administrator' ||
     profile?.role === 'organization' ||
     profile?.role === 'manager' ||
+    profile?.is_supervisor === true ||
     (profile?.role === 'hr' && isHrControlMode)
   const canManageLeaveTypes =
     profile?.role === 'administrator' ||
@@ -257,6 +258,13 @@ export default function Leaves() {
     }))
   }, [leaveBalances, leaveTypes, profile, currentYear, filteredTeamMemberId])
 
+  const isSelfLeaveView = useMemo(() => {
+    if (!profile) return true
+    if (profile.role === 'organization' || profile.role === 'administrator') return false
+    if (profile.role === 'hr' && isHrControlMode) return false
+    return !filteredTeamMemberId
+  }, [profile, filteredTeamMemberId, isHrControlMode])
+
   useEffect(() => {
     // Check for teamMemberId in URL params
     if (isHrSelfMode) {
@@ -277,7 +285,8 @@ export default function Leaves() {
   // Fetch employees for filtering (for managers, organizations, HR, and administrator)
   useEffect(() => {
     const loadEmployees = async () => {
-      if (!profile || (profile.role !== 'manager' && profile.role !== 'organization' && profile.role !== 'hr' && profile.role !== 'administrator')) {
+      const isManagerOrSupervisor = profile?.role === 'manager' || profile?.is_supervisor === true
+      if (!profile || (!isManagerOrSupervisor && profile.role !== 'organization' && profile.role !== 'hr' && profile.role !== 'administrator')) {
         return
       }
 
@@ -298,11 +307,9 @@ export default function Leaves() {
             roles: ['manager', 'agent', 'hr', 'other']
           })
           setEmployees(orgEmployees)
-        } else if (profile.role === 'manager') {
-          const teamData = await employeeService.getEmployeesByOrganization(targetOrgId, {
-            reporting_manager_id: profile.id
-          })
-          setEmployees([profile, ...teamData])
+        } else if (isManagerOrSupervisor) {
+          const teamData = await employeeService.getEmployeesByOrganization(targetOrgId)
+          setEmployees(teamData)
         } else if (profile.role === 'hr') {
           const hrTeam = await employeeService.getEmployeesByOrganization(targetOrgId, {
             hr_manager_id: profile.id
@@ -358,11 +365,11 @@ export default function Leaves() {
           } = {}
 
           // If filtering by specific team member, use userId filter
-          if (filteredTeamMemberId && (profile.role === 'manager' || (profile.role === 'hr' && isHrControlMode) || profile.role === 'organization' || profile.role === 'administrator')) {
+          if (filteredTeamMemberId && (profile.role === 'manager' || profile.is_supervisor === true || (profile.role === 'hr' && isHrControlMode) || profile.role === 'organization' || profile.role === 'administrator')) {
             requestFilters.userId = filteredTeamMemberId
-          } else if (profile.role === 'agent' || profile.role === 'other') {
+          } else if (isSelfLeaveView) {
             requestFilters.userId = profile.id
-          } else if (profile.role === 'manager') {
+          } else if (profile.role === 'manager' || profile.is_supervisor === true) {
             requestFilters.managerId = profile.id
           } else if (profile.role === 'hr') {
             if (isHrControlMode) {
@@ -463,7 +470,7 @@ export default function Leaves() {
     }
 
     loadData()
-  }, [currentYear, profile, filteredTeamMemberId, refreshKey, isHrControlMode, organizationId])
+  }, [currentYear, profile, filteredTeamMemberId, refreshKey, isHrControlMode, organizationId, isSelfLeaveView])
 
   const resetRequestForm = () => {
     setRequestForm(initialRequestForm)
@@ -596,7 +603,7 @@ export default function Leaves() {
   }
 
   const handleApproveLeave = async (requestId: string) => {
-    if (!profile || (profile.role !== 'organization' && profile.role !== 'administrator' && profile.role !== 'manager' && !(profile.role === 'hr' && isHrControlMode))) {
+    if (!profile || (profile.role !== 'organization' && profile.role !== 'administrator' && profile.role !== 'manager' && !profile.is_supervisor && !(profile.role === 'hr' && isHrControlMode))) {
       await Swal.fire({
         title: 'Permission Denied',
         text: 'Only organization, administrator, manager, and HR (Leave Control) accounts can approve leave requests.',
@@ -624,7 +631,7 @@ export default function Leaves() {
   }
 
   const handleRejectLeave = async (requestId: string) => {
-    if (!profile || (profile.role !== 'organization' && profile.role !== 'administrator' && profile.role !== 'manager' && !(profile.role === 'hr' && isHrControlMode))) {
+    if (!profile || (profile.role !== 'organization' && profile.role !== 'administrator' && profile.role !== 'manager' && !profile.is_supervisor && !(profile.role === 'hr' && isHrControlMode))) {
       await Swal.fire({
         title: 'Permission Denied',
         text: 'Only organization, administrator, manager, and HR (Leave Control) accounts can reject leave requests.',
@@ -661,8 +668,6 @@ export default function Leaves() {
       alert('Failed to reject leave')
     }
   }
-
-  const isSelfLeaveView = profile?.role === 'agent' || profile?.role === 'other' || isHrSelfMode
 
   const monthlyStats = useMemo(() => {
     const stats = Array(12).fill(0).map((_, i) => ({
@@ -735,12 +740,12 @@ export default function Leaves() {
           </div>
           <div>
             <h1 className="text-4xl font-bold text-neutral-800 mb-2">
-              {isSelfLeaveView || (profile?.role === 'manager' && !filteredTeamMemberId) ? "My Leaves" : "Leave Management"}
+              {isSelfLeaveView ? "My Leaves" : "Leave Management"}
             </h1>
             <p className="text-neutral-600 text-lg">
               {filteredTeamMemberId
                 ? 'Viewing team member leaves'
-                : isHrSelfMode
+                : isSelfLeaveView
                   ? 'Check your leave balance and apply leave'
                   : 'Manage leave requests and balances'}
             </p>
@@ -748,7 +753,7 @@ export default function Leaves() {
         </div>
 
         <div className="flex items-center space-x-4">
-          {(profile?.role === 'organization' || profile?.role === 'administrator' || isHrControlMode) && (
+          {(profile?.role === 'organization' || profile?.role === 'administrator' || isHrControlMode || profile?.role === 'manager' || profile?.is_supervisor === true) && (
             <div className="flex items-center space-x-2">
               <div className="relative" ref={searchContainerRef}>
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -789,7 +794,7 @@ export default function Leaves() {
                   onFocus={() => {
                     if (employeeSearchQuery.length > 0) setShowSearchDropdown(true)
                   }}
-                  className="pl-10 pr-4 py-2 border border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm w-[250px] lg:w-[300px]"
+                  className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm w-[250px] lg:w-[300px]"
                 />
                 {showSearchDropdown && (
                   <div className="absolute z-10 w-full mt-1 bg-white border border-neutral-200 rounded-lg shadow-lg max-h-80 overflow-y-auto">
@@ -874,7 +879,7 @@ export default function Leaves() {
       </div>
 
       {/* Summary Cards for all relevant roles */}
-      {(profile?.role === 'administrator' || profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization') && (
+      {(profile?.role === 'administrator' || profile?.role === 'agent' || profile?.role === 'manager' || profile?.is_supervisor === true || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization') && (
         <>
           <div className="mb-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {cardOrder.map((key, index) => {
@@ -1086,7 +1091,7 @@ export default function Leaves() {
           {[
             { id: 'requests', label: requestsTabLabel, icon: 'fas fa-list' },
             // Show Leave Balance tab for everyone (including organizations and administrators)
-            ...(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization' || profile?.role === 'administrator' ? [{ id: 'balance', label: 'Leave Balance', icon: 'fas fa-chart-pie' }] : []),
+            ...(profile?.role === 'agent' || profile?.role === 'manager' || profile?.is_supervisor === true || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization' || profile?.role === 'administrator' ? [{ id: 'balance', label: 'Leave Balance', icon: 'fas fa-chart-pie' }] : []),
             { id: 'calendar', label: 'Calendar', icon: 'fas fa-calendar' },
             ...(canManageLeaveTypes ? [{ id: 'types', label: 'Leave Types', icon: 'fas fa-cog' }] : []),
           ].map((tab) => (
@@ -1184,7 +1189,7 @@ export default function Leaves() {
             loadingGlobalEmployees={loadingEmployees}
           />
         )}
-        {activeTab === 'balance' && (profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization' || profile?.role === 'administrator') && (
+        {activeTab === 'balance' && (profile?.role === 'agent' || profile?.role === 'manager' || profile?.is_supervisor === true || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization' || profile?.role === 'administrator') && (
           <LeaveBalanceTab balances={displayBalances} year={currentYear} />
         )}
         {activeTab === 'calendar' && (

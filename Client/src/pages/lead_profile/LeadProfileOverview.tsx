@@ -14,10 +14,15 @@ import { formatDate } from '../../utils/dateFormat'
 import LeadUnitHoldCard from './LeadUnitHoldCard'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
 import { PretextContent } from '../../components/PretextContent'
+import { usePermissions } from '../../components/layout/permissions-context'
+import { useAuthorizationAccess } from '../../components/layout/authorization-context'
+import { useFeatures } from '../../hooks/useFeatures'
+import { canUserClickToCallOnLead, isAssignedLeadOwner } from '../../utils/crmAccess'
 
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_GENERAL_TEXT_LENGTH } from '../../utils/inputSanitizers'
 
 const sanitizeAlphaInput = (value: string) => sanitizeAlphabeticInput(value)
+import { hasPermissionSync } from '../../utils/permissions'
 
 /**
  * Overview tab content for the lead profile page.
@@ -56,12 +61,22 @@ export default function LeadProfileOverview({
         setIndividualFieldValues(prev => ({ ...prev, [field]: value }))
     }
 
-    const isAgent = profile?.role === 'agent'
+    const isAssignedOwner = isAssignedLeadOwner(profile, lead.assigned_to)
+    const { hasPermission } = usePermissions()
+    const { hasFeature } = useFeatures()
+    const { can } = useAuthorizationAccess()
+    const canClickToCallOnLead = canUserClickToCallOnLead(
+        profile ?? null,
+        lead.assigned_to,
+        hasPermission,
+        hasFeature,
+        can
+    ) && hasPermissionSync(profile || null, 'available_for_calls')
     // const isManager = profile?.role === 'manager'
     const isOrganization = profile?.role === 'organization'
     // const isAdministrator = profile?.role === 'administrator'
 
-    const canEditRequirements = isAgent
+    const canEditRequirements = canEditLead && (isOrganization || isAssignedOwner)
 
     const leadDetailsVisibleCount = [
         lead.lead_source,
@@ -198,7 +213,7 @@ export default function LeadProfileOverview({
                                                 </p>
                                             </Tooltip>
                                         </div>
-                                        {isAgent && (
+                                        {canClickToCallOnLead && (
                                             <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-1/2 right-4 transform -translate-y-1/2">
                                                 <ClickToCall
                                                     leadId={lead.id}
@@ -278,7 +293,7 @@ export default function LeadProfileOverview({
                                                 </div>
                                                 {canEditLead && (
                                                     <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-1/2 right-4 transform -translate-y-1/2 flex items-center gap-2">
-                                                        {isAgent && (
+                                                        {canClickToCallOnLead && (
                                                             <ClickToCall
                                                                 leadId={lead.id}
                                                                 phoneNumber={lead.mobile}
@@ -417,7 +432,7 @@ export default function LeadProfileOverview({
                                 <i className="fas fa-align-left mr-3 text-primary"></i>
                                 Description
                             </div>
-                            {!isEditing && !editingFields.has('description') && (isOrganization || isAgent) && (
+                            {!isEditing && !editingFields.has('description') && (isOrganization || (canEditLead && isAssignedOwner)) && (
                                 <button
                                     onClick={() => handleStartIndividualEdit('description')}
                                     className="px-2 py-1.5 text-neutral-600 hover:text-primary rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center"

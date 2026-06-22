@@ -7,6 +7,10 @@ import { ProjectService } from '../services/projectService'
 import { unitReleaseRequestService } from '../services/unitReleaseRequestService'
 import { NumberInput } from './NumberInput'
 import { useFeatures } from '../hooks/useFeatures'
+import { usePermissions } from '../components/layout/permissions-context'
+import { useAuthorizationAccess } from '../components/layout/authorization-context'
+import { canSelectProjectInDealStage } from '../utils/unitsAccess'
+import { hasPermissionSync } from '../utils/permissions'
 import { useProfile } from '../hooks/useProfile'
 import { useActivityLog } from '../hooks/useActivityLog'
 import { DEAL_VALUE_DIGIT_LIMIT, formatDealValueInput, isDealValueWithinLimit } from '../utils/dealValue'
@@ -69,8 +73,10 @@ export default function DealClosedLostModal({
 }: DealClosedLostModalProps) {
   const { hasFeature } = useFeatures()
   const { data: profile } = useProfile()
+  const { hasPermission } = usePermissions()
+  const { can } = useAuthorizationAccess()
   const { logActivity } = useActivityLog()
-  const hasInventoryFeature = hasFeature('units')
+  const hasInventoryFeature = canSelectProjectInDealStage(profile ?? null, hasPermission, hasFeature, can)
   const [budget, setBudget] = useState('')
   const [lossReason, setLossReason] = useState('')
   const [customReason, setCustomReason] = useState('')
@@ -198,6 +204,17 @@ export default function DealClosedLostModal({
           plot_id?: string | null
         }
       )
+
+      if (hasInventoryFeature && linkedPlotIds.length > 0 && !hasPermissionSync(profile, 'change_unit_status_via_deal_stages')) {
+        await Swal.fire({
+          title: 'Permission Denied',
+          text: 'You do not have permission to change unit status via deal stages.',
+          icon: 'error',
+          didOpen: bringSwalToFront
+        })
+        setIsSaving(false)
+        return
+      }
 
       // Determine the final reason text
       const finalReason = lossReason === 'Other' ? customReason.trim() : lossReason

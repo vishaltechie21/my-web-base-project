@@ -162,8 +162,10 @@ export interface LeaveRequest {
   updated_at: string
   // Joined data
   leave_type?: LeaveType
-  user?: { id: string; name: string; email: string }
-  approver?: { id: string; name: string; email: string; role: string }
+  user?: { id: string; name: string; email: string;profileimage:string }
+  approver?: { id: string; name: string; email: string; role: string; profileimage:string }
+  
+  
 }
 
 export type LeaveRequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled'

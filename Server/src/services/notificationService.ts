@@ -250,7 +250,8 @@ export async function notifyAdPlatformLeadSync(syncData: AdPlatformSyncNotificat
  */
 async function triggerNotificationWebhook(notification: Record<string, unknown>): Promise<void> {
   try {
-    const webhookUrl = process.env.NOTIFICATION_WEBHOOK_URL || 'http://localhost:3002/webhook/notification/process';
+    const port = process.env.PORT || 3002;
+    const webhookUrl = process.env.NOTIFICATION_WEBHOOK_URL || `http://localhost:${port}/webhook/notification/process`;
     
     const response = await fetch(webhookUrl, {
       method: 'POST',

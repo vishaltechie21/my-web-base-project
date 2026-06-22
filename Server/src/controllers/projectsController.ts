@@ -4,6 +4,21 @@ import { ProjectsService } from '../services/projectsService.js';
 import { QuotationHoldMapService } from '../services/quotationHoldMapService.js';
 import { InventoryDashboardBackendService } from '../services/inventoryDashboardBackendService.js';
 
+function getErrorMessage(error: unknown): string {
+  if (!error) return 'Unknown error';
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'object') {
+    const errObj = error as Record<string, unknown>;
+    if (typeof errObj.message === 'string') return errObj.message;
+    if (typeof errObj.error === 'string') return errObj.error;
+    if (typeof errObj.error === 'object' && errObj.error !== null) {
+      const subErr = errObj.error as Record<string, unknown>;
+      if (typeof subErr.message === 'string') return subErr.message;
+    }
+  }
+  return String(error);
+}
+
 export class ProjectsController {
   private static parseDashboardDays(value: unknown): number {
     if (value === undefined || value === null || value === '') return 30;
@@ -47,7 +62,7 @@ export class ProjectsController {
       if (!id) return res.status(400).json({ error: 'Project ID is required' });
       if (!userId) return res.status(401).json({ error: 'Unauthorized' });
 
-      const project = await ProjectsService.getProject(id, organizationId || null, userRole || '');
+      const project = await ProjectsService.getProject(id, organizationId || null, userRole || '', userId || '');
       const plots = (project as { plots?: { id: string }[] }).plots || [];
       const plotIds = plots.map((p) => p.id);
 
@@ -72,11 +87,11 @@ export class ProjectsController {
   static async getProject(req: CustomRequest, res: Response) {
     try {
       const { id } = req.params;
-      const { organizationId, userRole } = req;
+      const { organizationId, userRole, userId } = req;
 
       if (!id) return res.status(400).json({ error: 'Project ID is required' });
 
-      const project = await ProjectsService.getProject(id, organizationId || null, userRole || '');
+      const project = await ProjectsService.getProject(id, organizationId || null, userRole || '', userId || '');
       return res.status(200).json(project);
     } catch (error: unknown) {
       console.error('Error in getProject controller:', error);
@@ -161,11 +176,18 @@ export class ProjectsController {
   static async releaseUnitFromHold(req: CustomRequest, res: Response) {
     try {
       const { plotId, requesterName, leadId } = req.body;
-      const { userId } = req;
+      const { userId, userRole, organizationId } = req;
       if (!plotId) return res.status(400).json({ error: 'Plot ID is required' });
       if (!leadId) return res.status(400).json({ error: 'Lead ID is required to release unit hold' });
 
-      await ProjectsService.releaseUnitFromHold(plotId, userId || '', requesterName, leadId);
+      await ProjectsService.releaseUnitFromHold(
+        plotId,
+        userId || '',
+        requesterName,
+        leadId,
+        userRole,
+        organizationId ?? null
+      );
       return res.status(200).json({ success: true });
     } catch (error: unknown) {
       console.error('Error in releaseUnitFromHold controller:', error);
@@ -372,7 +394,7 @@ export class ProjectsController {
       return res.status(201).json(plot);
     } catch (error: unknown) {
       console.error('Error in createPlot controller:', error);
-      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+      return res.status(500).json({ error: getErrorMessage(error) });
     }
   }
 
@@ -390,7 +412,7 @@ export class ProjectsController {
       return res.status(200).json(plot);
     } catch (error: unknown) {
       console.error('Error in updatePlot controller:', error);
-      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+      return res.status(500).json({ error: getErrorMessage(error) });
     }
   }
 

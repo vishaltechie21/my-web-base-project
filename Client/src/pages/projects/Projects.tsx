@@ -1,6 +1,9 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
+import { usePermissions } from '../../components/layout/permissions-context'
+import { useAuthorizationAccess } from '../../components/layout/authorization-context'
+import { canUserViewUnitsGrid, canUserViewUnitsTable } from '../../utils/unitsAccess'
 import { ProjectService } from '../../services/projectService'
 import { ProjectAgentService } from '../../services/projectAgentService'
 import { inventoryDashboardService, type InventoryDashboardData } from '../../services/inventoryDashboardService'
@@ -8,6 +11,7 @@ import type { Project } from '../../types/project'
 import Swal from 'sweetalert2'
 import { formatDate } from '../../utils/dateFormat'
 import { StatCard } from '../../components/StatCards'
+import { calculateGridDimensions } from '../../utils/gridCalculations'
 
 interface ProjectAgent {
   id: string
@@ -28,11 +32,28 @@ export default function Projects() {
   const navigate = useNavigate()
   const location = useLocation()
   const { data: profile, loading: profileLoading } = useProfile()
+  const { hasPermission } = usePermissions()
+  const { can } = useAuthorizationAccess()
+  const hasTableView = canUserViewUnitsTable(profile ?? null, hasPermission, can)
+  const hasGridView = canUserViewUnitsGrid(profile ?? null, hasPermission, can)
   const [projects, setProjects] = useState<ProjectWithAgents[]>([])
   const [loading, setLoading] = useState(true)
   const [metrics, setMetrics] = useState<InventoryDashboardData['metrics'] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [searchParams] = useSearchParams()
+
+  useEffect(() => {
+    if (profileLoading || loading) return
+    if (!hasTableView && hasGridView && projects.length > 0) {
+      const firstProjId = projects[0].id
+      const organizationId = searchParams.get('organization')
+      if (profile?.role === 'administrator' && organizationId) {
+        navigate(`/projects/${firstProjId}?organization=${organizationId}`, { replace: true })
+      } else {
+        navigate(`/projects/${firstProjId}`, { replace: true })
+      }
+    }
+  }, [profileLoading, loading, hasTableView, hasGridView, projects, navigate, searchParams, profile])
 
   // Drag and drop states for metrics cards
   const [cardOrder, setCardOrder] = useState<string[]>(['totalUnits', 'availableUnits', 'bookedUnits', 'holdUnits', 'strongHoldUnits', 'soldUnits'])
@@ -183,8 +204,8 @@ export default function Projects() {
     e.stopPropagation()
     if (!project.agents || project.agents.length === 0) {
       void Swal.fire({
-        title: 'No Agents',
-        text: 'This project has no assigned agents.',
+        title: 'No Members',
+        text: 'This project has no assigned members.',
         icon: 'info'
       })
       return
@@ -212,7 +233,7 @@ export default function Projects() {
     `
 
     void Swal.fire({
-      title: `<span class="text-neutral-800 font-bold">Project Agents</span>`,
+      title: `<span class="text-neutral-800 font-bold">Project Members</span>`,
       html: agentsListHtml,
       width: '400px',
       showConfirmButton: true,
@@ -322,6 +343,34 @@ export default function Projects() {
     )
   }
 
+  if (!profileLoading && !loading && !hasTableView) {
+    if (hasGridView) {
+      return (
+        <div className="mx-auto w-full max-w-7xl p-6">
+          <div className="text-center py-12">
+            <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <i className="fas fa-warehouse text-neutral-400 text-2xl"></i>
+            </div>
+            <h2 className="text-2xl font-bold text-neutral-900 mb-2">No Projects Assigned</h2>
+            <p className="text-neutral-600">You have grid layout access, but there are no projects currently assigned to you.</p>
+          </div>
+        </div>
+      )
+    }
+
+    return (
+      <div className="mx-auto w-full max-w-7xl p-6">
+        <div className="text-center py-12">
+          <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
+            <i className="fas fa-ban text-error text-2xl"></i>
+          </div>
+          <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
+          <p className="text-neutral-600">You do not have permission to view the projects list.</p>
+        </div>
+      </div>
+    )
+  }
+
   if (error && projects.length === 0) {
     return (
       <div className="mx-auto w-full max-w-7xl">
@@ -385,7 +434,7 @@ export default function Projects() {
               <h1 className="text-4xl font-bold text-neutral-800">Your Projects</h1>
             </div>
           </div>
-          {profile?.role === 'organization' && (
+          {hasPermission('can_add_projects') && (
             <button
               onClick={handleAddProject}
               className="bg-primary text-white px-6 py-3 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg"
@@ -401,56 +450,88 @@ export default function Projects() {
       </div>
 
 
-      {metrics && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 mb-10">
-          {cardOrder.map((key, index) => {
-            const metric = metrics[key as keyof typeof metrics]
-            if (!metric) return null
+      {metrics && (() => {
+        const visibleCardsCount = [
+          true, // totalUnits is always visible
+          hasPermission('view_tooltip_available') || hasPermission('edit_unit_available') || hasPermission('edit_timeline_available'),
+          hasPermission('view_tooltip_hold') || hasPermission('edit_unit_hold') || hasPermission('edit_timeline_hold'),
+          hasPermission('view_tooltip_strong_hold') || hasPermission('edit_unit_strong_hold') || hasPermission('edit_timeline_strong_hold'),
+          hasPermission('view_tooltip_sold') || hasPermission('edit_unit_sold') || hasPermission('edit_timeline_sold'),
+          hasPermission('view_tooltip_registry') || hasPermission('edit_unit_registry') || hasPermission('edit_timeline_registry')
+        ].filter(Boolean).length
 
-            const getIcon = () => {
-              switch (key) {
-                case 'totalUnits': return 'fas fa-home'
-                case 'availableUnits': return 'fas fa-circle-check'
-                case 'bookedUnits': return 'fas fa-bookmark'
-                case 'holdUnits': return 'fas fa-hand-paper'
-                case 'strongHoldUnits': return 'fas fa-lock'
-                case 'soldUnits': return 'fas fa-file-invoice'
-                default: return 'fas fa-chart-bar'
+        const gridColsClass = 
+          visibleCardsCount === 1 ? 'grid-cols-1 max-w-sm mx-auto' :
+          visibleCardsCount === 2 ? 'grid-cols-1 sm:grid-cols-2 max-w-2xl mx-auto' :
+          visibleCardsCount === 3 ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' :
+          visibleCardsCount === 4 ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' :
+          visibleCardsCount === 5 ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5' :
+          'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6'
+
+        const totalProjectsPlots = projects.reduce((sum, p) => sum + (p.number_of_plots || 0), 0)
+
+        return (
+          <div className={`grid ${gridColsClass} gap-6 mb-10`}>
+            {cardOrder.map((key, index) => {
+              const metric = metrics[key as keyof typeof metrics]
+              if (!metric) return null
+
+              // Check permission for status visibility
+              if (key === 'availableUnits' && !hasPermission('view_tooltip_available') && !hasPermission('edit_unit_available') && !hasPermission('edit_timeline_available')) return null
+              if (key === 'holdUnits' && !hasPermission('view_tooltip_hold') && !hasPermission('edit_unit_hold') && !hasPermission('edit_timeline_hold')) return null
+              if (key === 'strongHoldUnits' && !hasPermission('view_tooltip_strong_hold') && !hasPermission('edit_unit_strong_hold') && !hasPermission('edit_timeline_strong_hold')) return null
+              if (key === 'bookedUnits' && !hasPermission('view_tooltip_sold') && !hasPermission('edit_unit_sold') && !hasPermission('edit_timeline_sold')) return null
+              if (key === 'soldUnits' && !hasPermission('view_tooltip_registry') && !hasPermission('edit_unit_registry') && !hasPermission('edit_timeline_registry')) return null
+
+              const getIcon = () => {
+                switch (key) {
+                  case 'totalUnits': return 'fas fa-home'
+                  case 'availableUnits': return 'fas fa-circle-check'
+                  case 'bookedUnits': return 'fas fa-bookmark'
+                  case 'holdUnits': return 'fas fa-hand-paper'
+                  case 'strongHoldUnits': return 'fas fa-lock'
+                  case 'soldUnits': return 'fas fa-file-invoice'
+                  default: return 'fas fa-chart-bar'
+                }
               }
-            }
 
-            const getVariant = () => {
-              switch (key) {
-                case 'totalUnits': return 'primary'
-                case 'availableUnits': return 'success'
-                case 'bookedUnits': return 'error'
-                case 'holdUnits': return 'warning'
-                case 'strongHoldUnits': return 'primary'
-                case 'soldUnits': return 'info'
-                default: return 'primary'
+              const getVariant = () => {
+                switch (key) {
+                  case 'totalUnits': return 'primary'
+                  case 'availableUnits': return 'success'
+                  case 'bookedUnits': return 'error'
+                  case 'holdUnits': return 'warning'
+                  case 'strongHoldUnits': return 'primary'
+                  case 'soldUnits': return 'info'
+                  default: return 'primary'
+                }
               }
-            }
 
-            return (
-              <StatCard
-                key={key}
-                title={metric.label}
-                value={metric.value.toLocaleString()}
-                icon={getIcon()}
-                variant={getVariant()}
-                onClick={() => navigate(`/inventory/details?status=${key}`)}
-                draggable={true}
-                onDragStart={(e) => handleDragStart(e, index)}
-                onDragOver={(e) => handleDragOver(e, index)}
-                onDragEnd={handleDragEnd}
-                onDrop={(e) => handleDrop(e, index)}
-                isDragging={draggedIndex === index}
-                isDragOver={dragOverIndex === index}
-              />
-            )
-          })}
-        </div>
-      )}
+              return (
+                <StatCard
+                  key={key}
+                  title={metric.label}
+                  value={
+                    key === 'totalUnits'
+                      ? totalProjectsPlots.toLocaleString()
+                      : metric.value.toLocaleString()
+                  }
+                  icon={getIcon()}
+                  variant={getVariant()}
+                  onClick={() => navigate(`/inventory/details?status=${key}`)}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            })}
+          </div>
+        )
+      })()}
 
 
       {error && (
@@ -475,7 +556,7 @@ export default function Projects() {
           <p className="text-neutral-600 mb-6 max-w-md mx-auto">
             Get started by creating your first project. Each project can have multiple plots that you can track and manage.
           </p>
-          {profile?.role === 'organization' && (
+          {hasPermission('can_add_projects') && (
             <button
               onClick={handleAddProject}
               className="bg-primary text-white px-6 py-3 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer inline-flex items-center gap-2 shadow-lg"
@@ -649,7 +730,7 @@ export default function Projects() {
                     <div className="min-w-0">
                       <span className="block text-[9px] font-bold uppercase tracking-wider text-neutral-400">Layout Grid</span>
                       <span className="block text-xs font-semibold text-neutral-800 truncate">
-                        {project.number_of_plots} Units <span className="text-neutral-500 font-normal">({project.number_of_plots}×{project.number_of_plots})</span>
+                        {project.number_of_plots} Units <span className="text-neutral-500 font-normal">({calculateGridDimensions(project.number_of_plots).rows}×{calculateGridDimensions(project.number_of_plots).cols})</span>
                       </span>
                     </div>
                   </div>
@@ -681,7 +762,7 @@ export default function Projects() {
                       )}
                     </div>
                     {project.agents && project.agents.length > 0 && (
-                      <span className="text-[9px] font-bold text-neutral-400 uppercase tracking-wider">Agents</span>
+                      <span className="text-[9px] font-bold text-neutral-400 uppercase tracking-wider">Members</span>
                     )}
                   </div>
 

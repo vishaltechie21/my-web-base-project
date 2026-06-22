@@ -17,6 +17,7 @@ import { UnitSelectionList } from './UnitSelectionList'
 import { formatDate } from '../utils/dateFormat'
 import type { Project, ProjectWithPlots, HoldEntry } from '../types/project'
 import type { CrmUserProfile } from '../types/user'
+import { hasPermissionSync } from '../utils/permissions'
 import OtpVerificationModal from './OtpVerificationModal'
 import { API_BASE_URL } from '../api'
 
@@ -626,6 +627,16 @@ export default function DealNegotiationPlotModal({
   const handleSave = async () => {
     const isValid = await validateSelection()
     if (!isValid || selectedUnitIds.size === 0) {
+      return
+    }
+
+    if (!hasPermissionSync(profile, 'change_unit_status_via_deal_stages')) {
+      await Swal.fire({
+        title: 'Permission Denied',
+        text: 'You do not have permission to change unit status via deal stages.',
+        icon: 'error',
+        didOpen: bringSwalToFront
+      })
       return
     }
 

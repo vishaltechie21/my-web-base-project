@@ -1,5 +1,6 @@
 import { supabase } from '../config/database.js';
 import { hashPassword, generateTempPassword } from '../utils/passwordHash.js';
+import { UserProvisioningService } from '../authorization/UserProvisioningService.js';
 
 interface HrUserRecord {
   id: string;
@@ -72,7 +73,14 @@ export class HrService {
     return name.trim().replace(/\s+/g, ' ');
   }
 
-  static async createHrUser(orgId: string, name: string, email: string, password?: string, permissions?: string[]): Promise<{
+  static async createHrUser(
+    orgId: string,
+    name: string,
+    email: string,
+    password?: string,
+    permissions?: string[],
+    designation?: string
+  ): Promise<{
     hr: HrUserRecord;
     tempPassword?: string;
   }> {
@@ -115,6 +123,15 @@ export class HrService {
     const chosenPassword = password?.trim() || generateTempPassword();
     const passwordHash = hashPassword(chosenPassword);
 
+    const hrAuthFields = await UserProvisioningService.buildUserInsertFields({
+      userId: '',
+      legacyRole: 'hr',
+      organizationId: orgId,
+      managerId: orgId,
+      permissions: permissions || [],
+      designationName: designation ?? null,
+    });
+
     const { data: created, error: insertError } = await supabase
       .from('users')
       .insert({
@@ -125,9 +142,9 @@ export class HrService {
         parent_id: orgId,
         organization_id: orgId,
         status: 'active',
-        permissions: permissions || [],
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
+        ...hrAuthFields,
       })
       .select()
       .single();
@@ -135,6 +152,15 @@ export class HrService {
     if (insertError || !created) {
       throw new Error(insertError?.message || 'Failed to create HR user');
     }
+
+    await UserProvisioningService.afterUserCreated({
+      userId: created.id,
+      legacyRole: 'hr',
+      organizationId: orgId,
+      managerId: orgId,
+      permissions: permissions || [],
+      designationName: designation ?? null,
+    });
 
     return {
       hr: created as HrUserRecord,

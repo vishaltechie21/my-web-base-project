@@ -3,6 +3,30 @@ import { UserService } from '../services/userService'
 import { API_BASE_URL, getAuthHeaders } from '../api'
 import type { TimelineEventType, TimelineEventSubtype, TimelineEventOutcome } from '../types/timeline'
 
+/** Resolve display name for timeline actor without users.view (uses session, then /api/users/me). */
+async function resolveCurrentActorName(): Promise<string> {
+  try {
+    const savedSession = localStorage.getItem('user_session')
+    if (savedSession) {
+      const parsed = JSON.parse(savedSession) as { name?: string }
+      const sessionName = parsed.name?.trim()
+      if (sessionName) {
+        return sessionName
+      }
+    }
+  } catch (error) {
+    console.error('Error parsing session for timeline actor:', error)
+  }
+
+  try {
+    const profile = await UserService.getCurrentUserProfile()
+    return profile.name?.trim() || 'Unknown User'
+  } catch (error) {
+    console.error('Error resolving timeline actor name:', error)
+    return 'Unknown User'
+  }
+}
+
 export interface AutoTimelineEventData {
   leadId: string
   eventType: TimelineEventType
@@ -266,36 +290,12 @@ export async function createLeadUpdateTimelineEvent(
       return
     }
 
-    // Get current user from session (avoid direct supabase calls)
-    let userId: string | null = null
-    const savedSession = localStorage.getItem('user_session')
-
-    if (savedSession) {
-      try {
-        const parsed = JSON.parse(savedSession)
-        userId = parsed.user_id
-      } catch (e) {
-        console.error('Error parsing session:', e)
-      }
-    }
-
-    if (!userId) {
-      console.error('No user ID found in session')
-      return
-    }
-
-    // Get user details via backend API
-    const profile = await UserService.getUserById(userId)
-
-    if (!profile) {
-      console.error('User profile not found')
-      return
-    }
+    const actorName = await resolveCurrentActorName()
 
     // Create descriptive message with special handling for status changes
     let description: string
     const metadata: Record<string, unknown> = {
-      updated_by: profile.name,
+      updated_by: actorName,
       updated_fields: fields,
       updated_sections: sections,
       updated_at: new Date().toISOString()

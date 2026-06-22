@@ -1,6 +1,7 @@
 import { NotificationService } from '../services/notificationService'
 import { UserService } from '../services/userService'
 import type { CreateNotificationRequest } from '../types/notification'
+import type { CrmUserProfile } from '../types/user'
 
 /**
  * Comprehensive notification utilities for Maxpine CRM
@@ -106,7 +107,38 @@ export interface UnitNotificationData {
   organizationId: string
   agentId?: string
   managerId?: string
-  status: 'hold' | 'registry'
+  status: string
+}
+
+export interface LeadStatusChangeData {
+  leadId: string
+  leadName: string
+  oldStatus: string
+  newStatus: string
+  agentId: string
+  organizationId: string
+  updatedById: string
+  updatedByName: string
+}
+
+export interface LeadDeleteData {
+  leadId: string
+  leadName: string
+  agentId: string
+  organizationId: string
+  deletedById: string
+  deletedByName: string
+}
+
+export interface DealStageChangeData {
+  leadId: string
+  leadName: string
+  oldStage: string
+  newStage: string
+  agentId: string
+  organizationId: string
+  updatedById: string
+  updatedByName: string
 }
 
 // ============================================================================
@@ -150,7 +182,9 @@ async function getAgentStakeholders(agentId: string, organizationId: string): Pr
     const agent = await UserService.getUserById(agentId)
     const admins = await UserService.listUsers({ role: 'administrator', status: 'active' })
     
-    const recipients = new Set<string>([agentId, organizationId])
+    const recipients = new Set<string>()
+    if (agentId?.trim()) recipients.add(agentId)
+    if (organizationId?.trim()) recipients.add(organizationId)
     
     if (agent?.parent_id) {
       recipients.add(agent.parent_id)
@@ -163,7 +197,7 @@ async function getAgentStakeholders(agentId: string, organizationId: string): Pr
     return Array.from(recipients)
   } catch (error) {
     console.error('Error finding agent stakeholders:', error)
-    return [agentId, organizationId]
+    return [agentId, organizationId].filter((id) => Boolean(id?.trim()))
   }
 }
 
@@ -572,9 +606,10 @@ export async function sendOrganizationWelcomeNotification(welcomeData: Organizat
  * Notify stakeholders when a lead is converted to a deal
  */
 export async function notifyDealConversion(data: DealNotificationData): Promise<void> {
-  const recipients = await getAgentStakeholders(data.agentId || '', data.organizationId)
-  
-  const promises = recipients.map(userId => {
+  const recipients = (await getAgentStakeholders(data.agentId || '', data.organizationId))
+    .filter((id) => Boolean(id && id.trim()))
+
+  const promises = recipients.map((userId) => {
     const notificationRequest: CreateNotificationRequest = {
       user_id: userId,
       title: 'Lead Converted to Deal',
@@ -583,7 +618,7 @@ export async function notifyDealConversion(data: DealNotificationData): Promise<
       priority: 'high',
       channels: ['in_app', 'push', 'email'],
       lead_id: data.leadId,
-      organization_id: data.organizationId,
+      organization_id: data.organizationId || undefined,
       action_type: 'deal_converted',
       metadata: {
         lead_name: data.leadName,
@@ -594,7 +629,12 @@ export async function notifyDealConversion(data: DealNotificationData): Promise<
     return NotificationService.createNotification(notificationRequest)
   })
 
-  await Promise.all(promises)
+  const results = await Promise.allSettled(promises)
+  results.forEach((result, index) => {
+    if (result.status === 'rejected') {
+      console.error(`Failed to send deal conversion notification to ${recipients[index]}:`, result.reason)
+    }
+  })
 }
 
 /**
@@ -629,34 +669,190 @@ export async function notifyDealWon(data: DealNotificationData): Promise<void> {
 /**
  * Notify stakeholders when a unit is booked or registered
  */
+/**
+ * Helper to check if a user has inventory module/page access
+ */
+function hasInventoryPermission(user: CrmUserProfile): boolean {
+  if (user.role === 'administrator' || user.role === 'organization') return true;
+  
+  const features = user.features || [];
+  const permissions = user.permissions || [];
+  
+  return (
+    features.includes('units') ||
+    permissions.includes('module_access_inventory') ||
+    permissions.includes('access_units_table_view') ||
+    permissions.includes('access_units_grid_view')
+  );
+}
+
+/**
+ * Notify stakeholders and inventory-authorized users when a unit status changes
+ */
 export async function notifyUnitEvent(data: UnitNotificationData): Promise<void> {
-  const recipients = await getOrganizationStakeholders(data.organizationId)
-  if (data.agentId) recipients.push(data.agentId)
-  if (data.managerId && !recipients.includes(data.managerId)) recipients.push(data.managerId)
-
-  const uniqueRecipients = Array.from(new Set(recipients))
-  const isBooking = data.status === 'hold'
-
-  const promises = uniqueRecipients.map(userId => {
-    const notificationRequest: CreateNotificationRequest = {
-      user_id: userId,
-      title: isBooking ? 'Unit Booked' : 'Unit Registered',
-      body: `Unit ${data.unitNumber} in ${data.projectName} has been ${isBooking ? 'booked (Hold)' : 'registered'}`,
-      type: isBooking ? 'unit_booked' : 'unit_registered',
-      priority: 'high',
-      channels: ['in_app', 'push', 'email'],
+  try {
+    // Fetch all active users in the organization
+    const orgUsers = await UserService.listUsers({
       organization_id: data.organizationId,
-      action_type: isBooking ? 'unit_booked' : 'unit_registered',
-      metadata: {
-        unit_number: data.unitNumber,
-        project_name: data.projectName,
-        project_id: data.projectId,
-        status: data.status,
-        timestamp: new Date().toISOString()
-      }
+      status: 'active'
+    });
+    
+    // Filter users who have inventory permission
+    const recipients = orgUsers.filter(hasInventoryPermission).map(u => u.id);
+    
+    // Fetch global administrators
+    const admins = await UserService.listUsers({ role: 'administrator', status: 'active' });
+    if (admins) {
+      admins.forEach(a => recipients.push(a.id));
     }
-    return NotificationService.createNotification(notificationRequest)
-  })
+    
+    // Include the direct agent and manager if specified
+    if (data.agentId) recipients.push(data.agentId);
+    if (data.managerId) recipients.push(data.managerId);
+    
+    // Include organization
+    recipients.push(data.organizationId);
+    
+    const uniqueRecipients = Array.from(new Set(recipients));
+    const isBooking = data.status === 'hold';
+    
+    const promises = uniqueRecipients.map(userId => {
+      const notificationRequest: CreateNotificationRequest = {
+        user_id: userId,
+        title: isBooking ? 'Unit Booked' : data.status === 'registry' ? 'Unit Registered' : 'Unit Status Changed',
+        body: `Unit ${data.unitNumber} in "${data.projectName}" status has been updated to "${data.status}"`,
+        type: 'unit_status_changed',
+        priority: 'normal',
+        channels: ['in_app', 'push', 'email'],
+        organization_id: data.organizationId,
+        action_type: 'unit_status_changed',
+        metadata: {
+          unit_number: data.unitNumber,
+          project_name: data.projectName,
+          project_id: data.projectId,
+          status: data.status,
+          timestamp: new Date().toISOString()
+        }
+      };
+      return NotificationService.createNotification(notificationRequest);
+    });
+    
+    await Promise.all(promises);
+  } catch (error) {
+    console.error('Failed to send unit status change notifications:', error);
+  }
+}
 
-  await Promise.all(promises)
+/**
+ * Notify stakeholders when a lead's status is changed
+ */
+export async function notifyLeadStatusChange(data: LeadStatusChangeData): Promise<void> {
+  try {
+    const recipients = (await getAgentStakeholders(data.agentId, data.organizationId))
+      .filter(id => id !== data.updatedById);
+      
+    const promises = recipients.map(userId => {
+      const isAgent = userId === data.agentId;
+      const notificationRequest: CreateNotificationRequest = {
+        user_id: userId,
+        title: 'Lead Status Updated',
+        body: isAgent
+          ? `Your lead "${data.leadName}" status was updated from ${data.oldStatus} to ${data.newStatus} by ${data.updatedByName}`
+          : `Lead "${data.leadName}" status was updated from ${data.oldStatus} to ${data.newStatus} by ${data.updatedByName}`,
+        type: 'lead_status_changed',
+        priority: 'normal',
+        channels: ['in_app', 'push', 'email'],
+        lead_id: data.leadId,
+        organization_id: data.organizationId,
+        action_type: 'lead_status_changed',
+        metadata: {
+          lead_name: data.leadName,
+          old_status: data.oldStatus,
+          new_status: data.newStatus,
+          updated_by: data.updatedByName,
+          timestamp: new Date().toISOString()
+        }
+      };
+      return NotificationService.createNotification(notificationRequest);
+    });
+    
+    await Promise.all(promises);
+  } catch (error) {
+    console.error('Failed to send lead status change notifications:', error);
+  }
+}
+
+/**
+ * Notify stakeholders when a lead is deleted
+ */
+export async function notifyLeadDelete(data: LeadDeleteData): Promise<void> {
+  try {
+    const recipients = (await getAgentStakeholders(data.agentId, data.organizationId))
+      .filter(id => id !== data.deletedById);
+      
+    const promises = recipients.map(userId => {
+      const isAgent = userId === data.agentId;
+      const notificationRequest: CreateNotificationRequest = {
+        user_id: userId,
+        title: 'Lead Deleted',
+        body: isAgent
+          ? `Your lead "${data.leadName}" has been deleted by ${data.deletedByName}`
+          : `Lead "${data.leadName}" has been deleted by ${data.deletedByName}`,
+        type: 'lead_deleted',
+        priority: 'high',
+        channels: ['in_app', 'push', 'email'],
+        organization_id: data.organizationId,
+        action_type: 'lead_deleted',
+        metadata: {
+          lead_name: data.leadName,
+          deleted_by: data.deletedByName,
+          timestamp: new Date().toISOString()
+        }
+      };
+      return NotificationService.createNotification(notificationRequest);
+    });
+    
+    await Promise.all(promises);
+  } catch (error) {
+    console.error('Failed to send lead delete notifications:', error);
+  }
+}
+
+/**
+ * Notify stakeholders when a deal stage changes
+ */
+export async function notifyDealStageChange(data: DealStageChangeData): Promise<void> {
+  try {
+    const recipients = (await getAgentStakeholders(data.agentId, data.organizationId))
+      .filter(id => id !== data.updatedById);
+      
+    const promises = recipients.map(userId => {
+      const isAgent = userId === data.agentId;
+      const notificationRequest: CreateNotificationRequest = {
+        user_id: userId,
+        title: 'Deal Stage Updated',
+        body: isAgent
+          ? `Your deal for "${data.leadName}" stage was updated from ${data.oldStage} to ${data.newStage} by ${data.updatedByName}`
+          : `Deal for "${data.leadName}" stage was updated from ${data.oldStage} to ${data.newStage} by ${data.updatedByName}`,
+        type: 'deal_updated',
+        priority: 'normal',
+        channels: ['in_app', 'push', 'email'],
+        lead_id: data.leadId,
+        organization_id: data.organizationId,
+        action_type: 'deal_updated',
+        metadata: {
+          lead_name: data.leadName,
+          old_stage: data.oldStage,
+          new_stage: data.newStage,
+          updated_by: data.updatedByName,
+          timestamp: new Date().toISOString()
+        }
+      };
+      return NotificationService.createNotification(notificationRequest);
+    });
+    
+    await Promise.all(promises);
+  } catch (error) {
+    console.error('Failed to send deal stage change notifications:', error);
+  }
 }

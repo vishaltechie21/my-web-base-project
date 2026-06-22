@@ -11,7 +11,6 @@ create table public.employee_onboarding (
   updated_at timestamp with time zone not null default now(),
   constraint employee_onboarding_pkey primary key (id),
   constraint employee_onboarding_assigned_hr_id_fkey foreign KEY (assigned_hr_id) references users (id) on delete RESTRICT,
-  constraint employee_onboarding_checklist_template_id_fkey foreign KEY (checklist_template_id) references onboarding_checklists (id) on delete RESTRICT,
   constraint employee_onboarding_user_id_fkey foreign KEY (user_id) references users (id) on delete CASCADE
 ) TABLESPACE pg_default;
 

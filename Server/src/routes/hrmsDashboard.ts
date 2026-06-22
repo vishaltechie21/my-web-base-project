@@ -1,10 +1,12 @@
 import { Router } from 'express';
 import { HrmsDashboardController } from '../controllers/hrmsDashboardController.js';
 import { extractUserFromHeaders } from '../middleware/auth.js';
+import { authz } from '../authorization/routeAuthorizers.js';
 
 const router = Router();
 
 router.use(extractUserFromHeaders);
+router.use(authz.hrmsDashboard.view);
 
 router.get('/org', HrmsDashboardController.getOrganizationDashboard);
 router.get('/hr', HrmsDashboardController.getHrDashboard);
@@ -19,4 +21,3 @@ router.get('/manager-team', HrmsDashboardController.getManagerTeam);
 router.get('/workspace-summary', HrmsDashboardController.getWorkspaceSummary);
 
 export default router;
-

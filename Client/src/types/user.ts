@@ -47,6 +47,7 @@ export function normalizeRole(role: string | null | undefined): CrmRole {
 export type OrganizationPermission =
   | 'delete_managers'
   | 'delete_agents'
+  | 'assign_lead'
   | 'add_managers'
   | 'add_agents'
   | 'create_employees'
@@ -55,6 +56,7 @@ export type OrganizationPermission =
   | 'edit_employees'
   | 'delete_employees'
   | 'manage_attendance'
+  | 'manage_manual_attendance'
   | 'approve_leaves'
   | 'manage_performance'
   | 'manage_documents'
@@ -93,10 +95,31 @@ export type OrganizationPermission =
   | 'access_agent_filter_tasks'
   | 'access_agent_filter_calls'
   | 'access_agent_filter_deals'
-  | 'manage_unit_timeline'
-  | 'edit_unit_btn'
+  | 'view_tooltip_available'
+  | 'edit_unit_available'
+  | 'edit_timeline_available'
+  | 'view_tooltip_hold'
+  | 'edit_unit_hold'
+  | 'edit_timeline_hold'
+  | 'view_tooltip_strong_hold'
+  | 'edit_unit_strong_hold'
+  | 'edit_timeline_strong_hold'
+  | 'view_tooltip_sold'
+  | 'edit_unit_sold'
+  | 'edit_timeline_sold'
+  | 'view_tooltip_registry'
+  | 'edit_unit_registry'
+  | 'edit_timeline_registry'
+  | 'view_tooltip_resell'
+  | 'edit_unit_resell'
+  | 'edit_timeline_resell'
   | 'can_export_units'
-  | 'only_view_available_units'
+  | 'access_units_table_view'
+  | 'access_units_grid_view'
+  | 'view_own_held_units'
+  | 'view_own_strong_held_units'
+  | 'view_own_booked_units'
+  | 'change_unit_status_via_deal_stages'
   | 'module_access_leads'
   | 'module_access_deals'
   | 'module_access_calls'
@@ -104,8 +127,26 @@ export type OrganizationPermission =
   | 'module_access_inventory'
   | 'module_access_team'
   | 'module_access_hrms'
+  | 'view_previous_month_attendance'
+  | 'access_whatsapp'
+  | 'access_google_ads'
   | 'can_see_overdue_price'
-  | 'view_previous_month_attendance';
+  | 'view_only_added_units'
+  | 'can_add_projects'
+  | 'can_edit_projects'
+  | 'available_for_calls'
+  | 'edit_deal_stages'
+  | 'edit_lead_status'
+  | 'edit_profile'
+  | 'status_change'
+  | 'reporting_manager'
+  | 'working_shift'
+  | 'working_days'
+  | 'receive_leave'
+  | 'delete_document_btn'
+  | 'create_department_btn'
+  | 'create_hr_tasks'
+  | 'change_team_password';
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  
@@ -116,9 +157,21 @@ export type CRMFeature =
   | 'team_management'    // Team Management Module
   | 'assignment_rules'   // Assignment Rules Module
   | 'units'                // Inventory Management (Units) Module
-  | 'hrms'               // Human Resource Management System Module
+  | 'hrms'               // Human Resource Management System Module (full admin)
+  | 'personal_hrms'      // Personal HRMS Module – employee self-service (attendance, leaves, performance, tasks)
   | 'organizations_management' // Organizations Management Module (Administrator-only)
   | 'live_messages'      // Live Messages Module
+  | 'hrms_employees'
+  | 'hrms_attendance'
+  | 'hrms_leaves'
+  | 'hrms_performance'
+  | 'hrms_appraisal'
+  | 'hrms_documents'
+  | 'hrms_tasks'
+  | 'hrms_recruitment'
+  | 'hrms_onboarding'
+  | 'hrms_departments'
+  | 'hrms_payroll'
 
 export interface CrmUserProfile {
   full_name: string
@@ -135,7 +188,7 @@ export interface CrmUserProfile {
   organization_id: string | null
   organization_token: string | null
   organization_token_inherited?: string | null
-  status: 'active' | 'inactive' | 'suspended'
+  status: 'active' | 'inactive' | 'suspended' | 'pending'
   phone?: string | null
   is_available_for_calls?: boolean | null
   is_approved?: boolean | null
@@ -152,12 +205,16 @@ export interface CrmUserProfile {
   created_at: string
   updated_at: string
   employee_id?: string | null
+  date_of_joining?: string | null
   salary?: number | null
   per_day_salary?: number | null
   shift_id?: string | null
   working_day_plan_id?: string | null
   password?: string | null
   temp_password?: string | null
+  is_supervisor?: boolean | null
+  descendant_ids?: string[] | null
+  system_role?: 'administrator' | 'organization' | 'user' | null
 }
 
 export const AI_AGENT_TYPE = 'ai'
@@ -179,6 +236,6 @@ export function mapToCrmUserProfile(data: unknown): CrmUserProfile | null {
     agent_type: d.agent_type as 'human' | 'ai' | null,
     permissions: d.permissions as OrganizationPermission[] | null,
     features: d.features as CRMFeature[] | null,
-    status: d.status as 'active' | 'inactive' | 'suspended'
+    status: d.status as 'active' | 'inactive' | 'suspended' | 'pending'
   } as unknown as CrmUserProfile
 }

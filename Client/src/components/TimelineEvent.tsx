@@ -4,6 +4,7 @@ import { timelineService } from '../services/timelineService'
 import { useProfile } from '../hooks/useProfile'
 import Swal from 'sweetalert2'
 import { formatDate } from '../utils/dateFormat'
+import { UI_TERMINOLOGY } from '../constants/terminology'
 
 interface TimelineEventProps {
   event: TimelineEventType
@@ -676,7 +677,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
                           {showAbsoluteTime ? formatDetailedTime(note.created_at) : formatNoteDate(note.created_at)}
                         </span>
                         
-                        {canEditNote(note) && (
+                        {canEditNote(note) && UI_TERMINOLOGY.SHOW_TIMELINE_ACTIONS && (
                           <button
                             onClick={() => handleEditNote(note)}
                             disabled={guardBlocksTimeline}
@@ -762,7 +763,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
             )}
 
             
-            {allowAddNote && (
+            {allowAddNote && UI_TERMINOLOGY.SHOW_TIMELINE_ACTIONS && (
               <div className="flex items-center">
                 <button
                   onClick={async () => {

@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useProfile } from '../../../hooks/useProfile'
 import { LeaveRequestService } from '../../../services/leaveRequestService'
-import { RoleGuard } from '../../../components/layout/RoleGuard'
 import type { LeaveRequest, LeaveRequestStatus } from '../../../types/hrms'
 import { formatDate } from '../../../utils/dateFormat'
 import Swal from 'sweetalert2'
@@ -184,7 +183,6 @@ export default function LeaveApprovals() {
   }
 
   return (
-    <RoleGuard allowedRoles={['organization']}>
       <div className="mx-auto w-full max-w-7xl p-6">
         
         <div className="mb-8 flex items-center justify-between">
@@ -360,7 +358,6 @@ export default function LeaveApprovals() {
           )}
         </div>
       </div>
-    </RoleGuard>
   )
 }
 

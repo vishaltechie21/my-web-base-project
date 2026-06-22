@@ -111,9 +111,19 @@ const InventoryListView = memo(function InventoryListView({
       color: { border: string; bg: string; dot: string; dotOpacity?: string; name: string },
       sectionPlots: Plot[]
     ): InventoryBlockSection => {
-      const sortedPlots = sectionPlots.slice().sort((a, b) =>
-        (a.plot_number || '').localeCompare(b.plot_number || '')
-      )
+      const sortedPlots = sectionPlots.slice().sort((a, b) => {
+        const numA = parseInt(a.plot_number)
+        const numB = parseInt(b.plot_number)
+        const isNumA = !isNaN(numA)
+        const isNumB = !isNaN(numB)
+        if (isNumA && isNumB) {
+          if (numA !== numB) return numA - numB
+          return a.plot_number.localeCompare(b.plot_number)
+        }
+        if (isNumA) return -1
+        if (isNumB) return 1
+        return (a.plot_number || '').localeCompare(b.plot_number || '')
+      })
 
       const baseCols = Math.max(0, config.grid_cols || 0)
       // For list view, we only want to show actual units, effectively collapsing empty slots.
@@ -200,6 +210,22 @@ const InventoryListView = memo(function InventoryListView({
     return entries
   }, [normalizedBlocks, blockColors, blockCounts, unassignedPlots, blockNameMap])
 
+  const sortedPlotsForTable = useMemo(() => {
+    return [...plots].sort((a, b) => {
+      const numA = parseInt(a.plot_number)
+      const numB = parseInt(b.plot_number)
+      const isNumA = !isNaN(numA)
+      const isNumB = !isNaN(numB)
+      if (isNumA && isNumB) {
+        if (numA !== numB) return numA - numB
+        return a.plot_number.localeCompare(b.plot_number)
+      }
+      if (isNumA) return -1
+      if (isNumB) return 1
+      return (a.plot_number || '').localeCompare(b.plot_number || '')
+    })
+  }, [plots])
+
   if (!canRenderUnifiedGrid) {
     return (
       <div className="bg-background-secondary rounded-2xl shadow-lg border border-neutral-200 p-6">
@@ -225,7 +251,7 @@ const InventoryListView = memo(function InventoryListView({
                 </tr>
               </thead>
               <tbody>
-                {plots.map(plot => {
+                {sortedPlotsForTable.map(plot => {
                   const statusColors = PLOT_STATUS_COLORS[plot.status]
                   const isEditable = plot.status !== 'sold'
                   return (

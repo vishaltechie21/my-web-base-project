@@ -2,19 +2,17 @@ import type { Request, Response } from 'express';
 import type { CustomRequest } from '../middleware/auth.js';
 import { HrmsDashboardService } from '../services/hrmsDashboardService.js';
 import { HrmsDashboardExtrasService } from '../services/hrmsDashboardExtrasService.js';
-
-type AuthenticatedRequest = Request & {
-  userId?: string | null;
-  userRole?: string | null;
-};
-
-function getRequestContext(req: Request): { userId: string | null; userRole: string | null } {
-  const typed = req as AuthenticatedRequest;
-  return {
-    userId: typed.userId ?? null,
-    userRole: typed.userRole ?? null,
-  };
-}
+import { getRequestAuthContext } from '../authorization/requestAuthContext.js';
+import {
+  assertAgentDashboardAccess,
+  assertHrDashboardAccess,
+  assertHrmsWidgetAccess,
+  assertManagerDashboardAccess,
+  assertOrgDashboardAccess,
+  hasHrmsEmployeeAccess,
+  hasTeamDirectoryAccess,
+} from '../authorization/scopeAuthorization.js';
+import { handleControllerAuthError } from '../authorization/controllerAuthorization.js';
 
 function getOrganizationHeader(req: Request): string | undefined {
   const fromReq = (req as CustomRequest).organizationId;
@@ -23,207 +21,206 @@ function getOrganizationHeader(req: Request): string | undefined {
   return trimmed || undefined;
 }
 
-const WIDGET_ROLES = new Set(['organization', 'administrator', 'hr', 'other', 'manager']);
-const BIRTHDAY_ROLES = new Set(['organization', 'administrator', 'hr', 'other', 'manager', 'agent']);
-const WORKSPACE_ROLES = new Set(['organization', 'administrator', 'hr', 'other', 'manager', 'agent']);
-
 export class HrmsDashboardController {
   static async getOrganizationDashboard(req: Request, res: Response): Promise<void> {
     try {
-      const { userRole, userId } = getRequestContext(req);
-
-      // Allow both organization and administrator roles
-      if ((userRole !== 'organization' && userRole !== 'administrator') || !userId) {
-        res.status(403).json({ success: false, error: 'Only organization and administrator accounts can access this dashboard' });
+      const ctx = await getRequestAuthContext(req as CustomRequest);
+      if (!ctx) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
       }
+      await assertOrgDashboardAccess(ctx);
 
-      // For administrators, check if X-Organization-Id header is present (selected organization)
-      // For organization users, use their own ID
-      const organizationId = userRole === 'administrator' 
-        ? (req.headers['x-organization-id'] as string | undefined) || userId
-        : userId;
+      const organizationId = ctx.legacyRole === 'administrator'
+        ? (req.headers['x-organization-id'] as string | undefined) || ctx.userId
+        : ctx.userId;
 
       const data = await HrmsDashboardService.getOrganizationDashboard(organizationId);
       res.json({ success: true, data });
     } catch (error) {
-      res.status(500).json({
-        success: false,
-        error: error instanceof Error ? error.message : 'Failed to load organization dashboard',
-      });
+      handleControllerAuthError(res, error);
     }
   }
 
   static async getHrDashboard(req: Request, res: Response): Promise<void> {
     try {
-      const { userRole, userId } = getRequestContext(req);
-
-      // Allow both 'hr' and 'other' roles to access HR dashboard
-      if ((userRole !== 'hr' && userRole !== 'other') || !userId) {
-        res.status(403).json({ success: false, error: 'Only HR and Other role accounts can access this dashboard' });
+      const ctx = await getRequestAuthContext(req as CustomRequest);
+      if (!ctx) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
       }
+      await assertHrDashboardAccess(ctx);
 
-      const data = await HrmsDashboardService.getHrDashboard(userId);
+      const data = await HrmsDashboardService.getHrDashboard(ctx.userId);
       res.json({ success: true, data });
     } catch (error) {
-      res.status(500).json({
-        success: false,
-        error: error instanceof Error ? error.message : 'Failed to load HR dashboard',
-      });
+      handleControllerAuthError(res, error);
     }
   }
 
   static async getManagerDashboard(req: Request, res: Response): Promise<void> {
     try {
-      const { userRole, userId } = getRequestContext(req);
-
-      if (userRole !== 'manager' || !userId) {
-        res.status(403).json({ success: false, error: 'Only manager accounts can access this dashboard' });
+      const ctx = await getRequestAuthContext(req as CustomRequest);
+      if (!ctx) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
       }
+      await assertManagerDashboardAccess(ctx);
 
-      const data = await HrmsDashboardService.getManagerDashboard(userId);
+      const data = await HrmsDashboardService.getManagerDashboard(ctx.userId);
       res.json({ success: true, data });
     } catch (error) {
-      res.status(500).json({
-        success: false,
-        error: error instanceof Error ? error.message : 'Failed to load manager dashboard',
-      });
+      handleControllerAuthError(res, error);
     }
   }
 
   static async getAgentDashboard(req: Request, res: Response): Promise<void> {
     try {
-      const { userRole, userId } = getRequestContext(req);
-
-      if (userRole !== 'agent' || !userId) {
-        res.status(403).json({ success: false, error: 'Only agent accounts can access this dashboard' });
+      const ctx = await getRequestAuthContext(req as CustomRequest);
+      if (!ctx) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
       }
+      await assertAgentDashboardAccess(ctx);
 
-      const data = await HrmsDashboardService.getAgentDashboard(userId);
+      const data = await HrmsDashboardService.getAgentDashboard(ctx.userId);
       res.json({ success: true, data });
     } catch (error) {
-      res.status(500).json({
-        success: false,
-        error: error instanceof Error ? error.message : 'Failed to load agent dashboard',
-      });
+      handleControllerAuthError(res, error);
     }
   }
 
   static async getUpcomingBirthdays(req: Request, res: Response): Promise<void> {
     try {
-      const { userRole, userId } = getRequestContext(req);
-      if (!userId || !userRole || !BIRTHDAY_ROLES.has(userRole)) {
-        res.status(403).json({ success: false, error: 'Forbidden' });
+      const ctx = await getRequestAuthContext(req as CustomRequest);
+      if (!ctx) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
       }
-      const data = await HrmsDashboardExtrasService.getUpcomingBirthdays(userId, userRole, getOrganizationHeader(req), {
-        ...(req.query.days ? { days: String(req.query.days) } : {}),
-        ...(req.query.organizationId ? { organizationId: String(req.query.organizationId) } : {}),
-        ...(req.query.userIds ? { userIds: String(req.query.userIds) } : {}),
-      });
+      await assertHrmsWidgetAccess(ctx);
+
+      const data = await HrmsDashboardExtrasService.getUpcomingBirthdays(
+        ctx.userId,
+        ctx.legacyRole,
+        getOrganizationHeader(req),
+        {
+          ...(req.query.days ? { days: String(req.query.days) } : {}),
+          ...(req.query.organizationId ? { organizationId: String(req.query.organizationId) } : {}),
+          ...(req.query.userIds ? { userIds: String(req.query.userIds) } : {}),
+        }
+      );
       res.json({ success: true, data });
     } catch (error) {
-      res.status(500).json({
-        success: false,
-        error: error instanceof Error ? error.message : 'Failed to load birthdays',
-      });
+      handleControllerAuthError(res, error);
     }
   }
 
   static async getEmployeePerformance(req: Request, res: Response): Promise<void> {
     try {
-      const { userRole, userId } = getRequestContext(req);
-      if (!userId || !userRole || !WIDGET_ROLES.has(userRole)) {
-        res.status(403).json({ success: false, error: 'Forbidden' });
+      const ctx = await getRequestAuthContext(req as CustomRequest);
+      if (!ctx) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
       }
-      const data = await HrmsDashboardExtrasService.getEmployeePerformanceSummary(userId, getOrganizationHeader(req), {
-        ...(req.query.organizationId ? { organizationId: String(req.query.organizationId) } : {}),
-        ...(req.query.userIds ? { userIds: String(req.query.userIds) } : {}),
-      });
+      await assertHrmsWidgetAccess(ctx);
+
+      const data = await HrmsDashboardExtrasService.getEmployeePerformanceSummary(
+        ctx.userId,
+        getOrganizationHeader(req),
+        {
+          ...(req.query.organizationId ? { organizationId: String(req.query.organizationId) } : {}),
+          ...(req.query.userIds ? { userIds: String(req.query.userIds) } : {}),
+        }
+      );
       res.json({ success: true, data });
     } catch (error) {
-      res.status(500).json({
-        success: false,
-        error: error instanceof Error ? error.message : 'Failed to load performance summary',
-      });
+      handleControllerAuthError(res, error);
     }
   }
 
   static async getAttendanceSummaryWidget(req: Request, res: Response): Promise<void> {
     try {
-      const { userRole, userId } = getRequestContext(req);
-      if (!userId || !userRole || !WIDGET_ROLES.has(userRole)) {
-        res.status(403).json({ success: false, error: 'Forbidden' });
+      const ctx = await getRequestAuthContext(req as CustomRequest);
+      if (!ctx) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
       }
-      const data = await HrmsDashboardExtrasService.getAttendanceSummary(userId, getOrganizationHeader(req), {
-        ...(req.query.organizationId ? { organizationId: String(req.query.organizationId) } : {}),
-        ...(req.query.userIds ? { userIds: String(req.query.userIds) } : {}),
-      });
+      await assertHrmsWidgetAccess(ctx);
+
+      const data = await HrmsDashboardExtrasService.getAttendanceSummary(
+        ctx.userId,
+        getOrganizationHeader(req),
+        {
+          ...(req.query.organizationId ? { organizationId: String(req.query.organizationId) } : {}),
+          ...(req.query.userIds ? { userIds: String(req.query.userIds) } : {}),
+        }
+      );
       res.json({ success: true, data });
     } catch (error) {
-      res.status(500).json({
-        success: false,
-        error: error instanceof Error ? error.message : 'Failed to load attendance summary',
-      });
+      handleControllerAuthError(res, error);
     }
   }
 
   static async getHrAssignedEmployees(req: Request, res: Response): Promise<void> {
     try {
-      const { userRole, userId } = getRequestContext(req);
-      if (!userId || !userRole || (userRole !== 'hr' && userRole !== 'other')) {
-        res.status(403).json({ success: false, error: 'Only HR accounts can access this resource' });
+      const ctx = await getRequestAuthContext(req as CustomRequest);
+      if (!ctx) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
       }
-      const ids = await HrmsDashboardExtrasService.getHrAssignedEmployeeIds(userId);
+      const allowed = await hasHrmsEmployeeAccess(ctx);
+      if (!allowed) {
+        res.status(403).json({ success: false, error: 'Forbidden' });
+        return;
+      }
+
+      const ids = await HrmsDashboardExtrasService.getHrAssignedEmployeeIds(ctx.userId);
       res.json({ success: true, data: { ids } });
     } catch (error) {
-      res.status(500).json({
-        success: false,
-        error: error instanceof Error ? error.message : 'Failed to load assigned employees',
-      });
+      handleControllerAuthError(res, error);
     }
   }
 
   static async getManagerTeam(req: Request, res: Response): Promise<void> {
     try {
-      const { userRole, userId } = getRequestContext(req);
-      if (!userId || userRole !== 'manager') {
-        res.status(403).json({ success: false, error: 'Only manager accounts can access this resource' });
+      const ctx = await getRequestAuthContext(req as CustomRequest);
+      if (!ctx) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
       }
-      const team = await HrmsDashboardExtrasService.getManagerTeamMembers(userId);
+      const allowed = await hasTeamDirectoryAccess(ctx);
+      if (!allowed) {
+        res.status(403).json({ success: false, error: 'Forbidden' });
+        return;
+      }
+
+      const team = await HrmsDashboardExtrasService.getManagerTeamMembers(ctx.userId);
       res.json({ success: true, data: { team } });
     } catch (error) {
-      res.status(500).json({
-        success: false,
-        error: error instanceof Error ? error.message : 'Failed to load team',
-      });
+      handleControllerAuthError(res, error);
     }
   }
 
   static async getWorkspaceSummary(req: Request, res: Response): Promise<void> {
     try {
-      const { userRole, userId } = getRequestContext(req);
-      if (!userId || !userRole || !WORKSPACE_ROLES.has(userRole)) {
-        res.status(403).json({ success: false, error: 'Forbidden' });
+      const ctx = await getRequestAuthContext(req as CustomRequest);
+      if (!ctx) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
       }
+      await assertHrmsWidgetAccess(ctx);
+
       const month = parseInt(String(req.query.month || ''), 10) || new Date().getMonth() + 1;
       const year = parseInt(String(req.query.year || ''), 10) || new Date().getFullYear();
-      const data = await HrmsDashboardExtrasService.getWorkspaceSummary(userId, userRole, month, year);
+      const data = await HrmsDashboardExtrasService.getWorkspaceSummary(
+        ctx.userId,
+        ctx.legacyRole,
+        month,
+        year
+      );
       res.json({ success: true, data });
     } catch (error) {
-      res.status(500).json({
-        success: false,
-        error: error instanceof Error ? error.message : 'Failed to load workspace summary',
-      });
+      handleControllerAuthError(res, error);
     }
   }
 }
-

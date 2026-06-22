@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken'
 import { supabase } from '../config/database.js'
 import { verifyPassword } from '../utils/passwordHash.js'
 import { getDeviceInfo, getLocationFromIp, getClientIp, isPrivateIp, cleanIpPrefix, getCountryName } from '../utils/sessionUtils.js'
+import { LegacyCompatLayer } from '../authorization/LegacyCompatLayer.js'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-default-secret-change-me-in-production'
 
@@ -120,20 +121,23 @@ export class AuthController {
         console.log('⚠️ Could not create session record (table may not exist):', sessionError instanceof Error ? sessionError.message : 'Unknown error');
       }
 
-      // 7. Return user info and token
+      // 7. Return user info and token (additive fields via LegacyCompatLayer; ERP-Mobile / web clients unchanged)
+      const baseUser = {
+        user_id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        status: user.status,
+        permissions: user.permissions || [],
+        organization_id: user.organization_id,
+      }
+      const enrichedUser = await LegacyCompatLayer.enrichUserResponse(baseUser)
+
       res.json({
         success: true,
         token,
         sessionId,
-        user: {
-          user_id: user.id,
-          email: user.email,
-          name: user.name,
-          role: user.role,
-          status: user.status,
-          permissions: user.permissions || [],
-          organization_id: user.organization_id
-        }
+        user: enrichedUser,
       })
     } catch (error) {
       console.error('Login error:', error)
@@ -169,17 +173,20 @@ export class AuthController {
         return
       }
 
+      const baseUser = {
+        user_id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        status: user.status,
+        permissions: user.permissions || [],
+        organization_id: user.organization_id,
+      }
+      const enrichedUser = await LegacyCompatLayer.enrichUserResponse(baseUser)
+
       res.json({
         success: true,
-        user: {
-          user_id: user.id,
-          email: user.email,
-          name: user.name,
-          role: user.role,
-          status: user.status,
-          permissions: user.permissions || [],
-          organization_id: user.organization_id
-        }
+        user: enrichedUser,
       })
     } catch (error) {
       console.error('Session fetch error:', error)

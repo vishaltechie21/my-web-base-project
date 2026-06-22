@@ -4,6 +4,7 @@ import { ProjectsService } from './projectsService.js'
 import { CrmQuotationService } from './crmQuotationService.js'
 import { TimelineWriteService } from './timelineWriteService.js'
 import { UnitTimelineService } from './unitTimelineService.js'
+import { HierarchyService } from '../authorization/HierarchyService.js'
 
 type UnitReleaseRequestRow = Database['public']['Tables']['unit_release_requests']['Row']
 
@@ -263,16 +264,33 @@ export class UnitReleaseRequestService {
 
   private static isRequestFromManagersAgent(
     request: Partial<UnitReleaseRequestWithRelations>,
-    managerId: string
+    descendantIds: string[]
   ): boolean {
     const requester = request.requested_by_user
     if (!requester) {
       return false
     }
-    return requester.reporting_manager_id === managerId || requester.parent_id === managerId
+    return descendantIds.includes(requester.id)
   }
 
   static async getManagerPendingRequests(managerId: string): Promise<UnitReleaseRequestWithRelations[]> {
+    const { data: managerUser } = await supabase
+      .from('users')
+      .select('organization_id')
+      .eq('id', managerId)
+      .single();
+    const orgId = managerUser?.organization_id || null;
+    let descendantIds: string[] = [];
+    if (orgId) {
+      descendantIds = await HierarchyService.getDescendantUserIds(orgId, managerId);
+    } else {
+      const { data: legacyDescendants } = await supabase
+        .from('users')
+        .select('id')
+        .eq('parent_id', managerId);
+      descendantIds = (legacyDescendants || []).map((u) => u.id);
+    }
+
     const { data, error } = await supabase
       .from('unit_release_requests')
       .select(requestSelect)
@@ -286,7 +304,7 @@ export class UnitReleaseRequestService {
     const filtered = (data ?? []).filter(request =>
       this.isRequestFromManagersAgent(
         request as Partial<UnitReleaseRequestWithRelations>,
-        managerId
+        descendantIds
       )
     )
 
@@ -299,6 +317,23 @@ export class UnitReleaseRequestService {
   }
 
   static async getManagerRecentDecisions(managerId: string): Promise<UnitReleaseRequestWithRelations[]> {
+    const { data: managerUser } = await supabase
+      .from('users')
+      .select('organization_id')
+      .eq('id', managerId)
+      .single();
+    const orgId = managerUser?.organization_id || null;
+    let descendantIds: string[] = [];
+    if (orgId) {
+      descendantIds = await HierarchyService.getDescendantUserIds(orgId, managerId);
+    } else {
+      const { data: legacyDescendants } = await supabase
+        .from('users')
+        .select('id')
+        .eq('parent_id', managerId);
+      descendantIds = (legacyDescendants || []).map((u) => u.id);
+    }
+
     const { data, error } = await supabase
       .from('unit_release_requests')
       .select(requestSelect)
@@ -313,7 +348,7 @@ export class UnitReleaseRequestService {
     const filtered = (data ?? []).filter(request =>
       this.isRequestFromManagersAgent(
         request as Partial<UnitReleaseRequestWithRelations>,
-        managerId
+        descendantIds
       )
     )
 

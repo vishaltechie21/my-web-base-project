@@ -2,12 +2,15 @@ import type { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { useFeatures } from "../../hooks/useFeatures";
 import { usePermissions } from "./permissions-context";
+import { useAuthorizationAccess } from "./authorization-context";
 import {
   canUserViewDeals,
   canUserViewWonDeals,
   canUserViewLostDeals,
   canUserViewReopenRequests
 } from "../../utils/crmAccess";
+import { useProfile } from "../../hooks/useProfile";
+import { resolveDashboardRoute } from "../../utils/resolveHomeRoute";
 import Loader from "../Loader";
 
 interface CRMDealGuardProps {
@@ -24,22 +27,21 @@ interface CRMDealGuardProps {
 export function CRMDealGuard({
   children,
   type = "all",
-  redirectTo = "/dashboard",
+  redirectTo,
 }: CRMDealGuardProps) {
+  const { data: profile } = useProfile();
   const { hasFeature, isLoading: featuresLoading } = useFeatures();
-  const {
-    hasPermission,
-    isLoading: permissionsLoading,
-    user,
-  } = usePermissions();
+  const { hasPermission, isLoading: permissionsLoading, user } = usePermissions();
+  const { can } = useAuthorizationAccess();
+  const resolvedRedirect =
+    redirectTo ?? resolveDashboardRoute(profile ?? null, hasPermission, hasFeature, can);
 
   if (featuresLoading || permissionsLoading) {
     return <Loader label="Verifying Deal access..." fullScreen />;
   }
 
-  // Use the centralized utility to check access
   let hasAccess = false;
-  
+
   if (type === "all") {
     hasAccess = canUserViewDeals(user, hasPermission, hasFeature);
   } else if (type === "won") {
@@ -51,7 +53,7 @@ export function CRMDealGuard({
   }
 
   if (!hasAccess) {
-    return <Navigate to={redirectTo} replace />;
+    return <Navigate to={resolvedRedirect} replace />;
   }
 
   return <>{children}</>;

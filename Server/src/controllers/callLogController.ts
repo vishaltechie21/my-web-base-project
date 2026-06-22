@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
 import { CustomRequest } from '../middleware/auth.js';
+import { HierarchyService } from '../authorization/HierarchyService.js';
 import axios from 'axios';
 
 function toResponseHeaderValue(value: unknown): string | number | undefined {
@@ -78,19 +79,22 @@ export class CallLogController {
         query = query.eq('call_type', callType);
       }
 
-      // Role-based visibility
-      if (userRole === 'agent') {
-        query = query.eq('agent_id', userId);
-      } else if (userRole === 'manager') {
-        const { data: teamAgents } = await supabase
-          .from('users')
-          .select('id')
-          .eq('parent_id', userId)
-          .eq('role', 'agent');
-        
-        const agentIds = (teamAgents || []).map(a => a.id);
-        if (agentIds.length > 0) {
-          query = query.or(`agent_id.in.(${agentIds.join(',')}),agent_id.eq.${userId}`);
+      // Role-independent hierarchy-based scoping
+      if (userRole !== 'administrator' && userRole !== 'organization') {
+        const orgId = organizationId || null;
+        let descendants: string[] = [];
+        if (orgId) {
+          descendants = await HierarchyService.getDescendantUserIds(orgId, userId);
+        } else {
+          const { data: legacyDescendants } = await supabase
+            .from('users')
+            .select('id')
+            .eq('parent_id', userId);
+          descendants = (legacyDescendants || []).map((u) => u.id);
+        }
+
+        if (descendants.length > 0) {
+          query = query.in('agent_id', [userId, ...descendants]);
         } else {
           query = query.eq('agent_id', userId);
         }
@@ -127,12 +131,15 @@ export class CallLogController {
     }
   }
 
-  static async getCallLogStats(req: Request, res: Response): Promise<void | Response> {
+  static async getCallLogStats(req: CustomRequest, res: Response): Promise<void | Response> {
     const { organizationId, callingPlatform, callStatus } = req.query;
 
     if (!organizationId) {
       return res.status(400).json({ error: 'Organization ID is required' });
     }
+
+    const userId = req.userId;
+    const userRole = req.userRole;
 
     try {
       const statusFilter = callStatus ? String(callStatus).split(',') : ['completed', 'answered', 'missed'];
@@ -145,6 +152,27 @@ export class CallLogController {
 
       if (callingPlatform) {
         query = query.eq('calling_platform', callingPlatform);
+      }
+
+      // Role-independent hierarchy-based scoping for stats
+      if (userId && userRole && userRole !== 'administrator' && userRole !== 'organization') {
+        const orgId = (organizationId as string) || null;
+        let descendants: string[] = [];
+        if (orgId) {
+          descendants = await HierarchyService.getDescendantUserIds(orgId, userId);
+        } else {
+          const { data: legacyDescendants } = await supabase
+            .from('users')
+            .select('id')
+            .eq('parent_id', userId);
+          descendants = (legacyDescendants || []).map((u) => u.id);
+        }
+
+        if (descendants.length > 0) {
+          query = query.in('agent_id', [userId, ...descendants]);
+        } else {
+          query = query.eq('agent_id', userId);
+        }
       }
 
       const { count, error } = await query;

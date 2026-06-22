@@ -1,5 +1,6 @@
 import { supabase } from '../config/database.js';
 import { formatDistanceToNow, parseISO } from 'date-fns';
+import { HierarchyService } from '../authorization/HierarchyService.js';
 
 /** User context loaded from DB by the controller (do not trust headers alone). */
 export interface DashboardActor {
@@ -139,25 +140,39 @@ export class CrmDashboardService {
     this.user = user;
   }
 
+  private async getDescendantIds(): Promise<string[]> {
+    if (!this.user?.id || this.user.role === 'administrator' || this.user.role === 'organization') {
+      return [];
+    }
+    const orgId = this.user.organization_id || '';
+    if (!orgId) {
+      return [];
+    }
+    return await HierarchyService.getDescendantUserIds(orgId, this.user.id);
+  }
+
   /**
    * Get dashboard data based on user role and permissions
    */
   async getDashboardData(): Promise<DashboardData> {
-    // For managers, get leads with agent info, otherwise get regular leads
-    const recentLeadsPromise = this.user.role === 'manager'
-      ? this.getRecentLeadsWithAgentInfo()
+    const descendantIds = await this.getDescendantIds();
+    const isSupervisor = descendantIds.length > 0;
+
+    // For supervisors, get leads with agent info, otherwise get regular leads
+    const recentLeadsPromise = isSupervisor
+      ? this.getRecentLeadsWithAgentInfo(descendantIds)
       : this.getRecentLeads()
 
     const [metrics, pipelineStages, recentTasks, recentLeads, teamMembers, systemAnalytics, systemActivity, leadActivities, pipelineAnalytics] = await Promise.all([
-      this.getMetrics(),
+      this.getMetrics(descendantIds),
       this.getPipelineStages(),
       this.getRecentTasks(),
       recentLeadsPromise,
-      this.getTeamMembers(),
+      this.getTeamMembers(descendantIds),
       this.getSystemAnalytics(),
       this.getSystemActivity(),
       this.getLeadActivities(),
-      this.getPipelineAnalytics()
+      this.getPipelineAnalytics(descendantIds)
     ])
 
     const result: DashboardData = {
@@ -195,30 +210,22 @@ export class CrmDashboardService {
    * Get pipeline analytics data with custom date range
    */
   async getPipelineAnalyticsWithDateRange(startYear?: number, startMonth?: number, endYear?: number, endMonth?: number): Promise<PipelineAnalyticsData[] | undefined> {
-    return this.getPipelineAnalytics(startYear, startMonth, endYear, endMonth)
+    const descendantIds = await this.getDescendantIds();
+    return this.getPipelineAnalytics(descendantIds, startYear, startMonth, endYear, endMonth)
   }
 
-  /**
-   * Get metrics based on user role
-   */
-  private async getMetrics(): Promise<DashboardMetrics> {
-    switch (this.user?.role) {
-      case 'administrator':
-        return await this.getAdministratorMetrics()
-      case 'organization':
-        return await this.getOrganizationMetrics()
-      case 'manager':
-        return await this.getManagerMetrics()
-      case 'agent':
-        return await this.getAgentMetrics()
-      case 'other':
-        if (this.user?.permissions?.includes('access_leads') || this.user?.permissions?.includes('access_leads_readonly')) {
-          return await this.getOrganizationMetrics()
-        }
-        return this.getDefaultMetrics()
-      default:
-        return this.getDefaultMetrics()
+  private async getMetrics(descendantIds: string[]): Promise<DashboardMetrics> {
+    if (this.user?.role === 'administrator') {
+      return await this.getAdministratorMetrics()
     }
+    if (this.user?.role === 'organization') {
+      return await this.getOrganizationMetrics()
+    }
+
+    if (descendantIds.length > 0) {
+      return await this.getManagerMetrics(descendantIds)
+    }
+    return await this.getAgentMetrics()
   }
 
   /**
@@ -563,24 +570,7 @@ export class CrmDashboardService {
     }
   }
 
-  /**
-   * Manager metrics - Team level data
-   */
-  private async getManagerMetrics(): Promise<DashboardMetrics> {
-    // Get team members under this manager
-    const { data: teamMembers, error: teamError } = await supabase
-      .from('users')
-      .select('id')
-      .eq('parent_id', this.user?.id)
-      .eq('role', 'agent')
-
-    if (teamError) {
-      console.error('Error fetching team members:', teamError)
-      return this.getDefaultMetrics()
-    }
-
-    const agentIds = teamMembers?.map(agent => agent.id) || []
-
+  private async getManagerMetrics(agentIds: string[]): Promise<DashboardMetrics> {
     if (agentIds.length === 0) {
       // If manager has no agents, return empty metrics
       return this.getDefaultMetrics()
@@ -993,33 +983,11 @@ export class CrmDashboardService {
       .slice(0, 10)
   }
 
-  /**
-   * Get recent leads with agent assignment data for managers
-   */
-  private async getRecentLeadsWithAgentInfo(): Promise<LeadRow[]> {
-    if (this.user?.role !== 'manager') {
-      return []
-    }
-
-    // Get team members under this manager
-    const { data: teamMembers, error: teamError } = await supabase
-      .from('users')
-      .select('id, name, email')
-      .eq('parent_id', this.user.id)
-      .eq('role', 'agent')
-
-    if (teamError) {
-      console.error('Error fetching team members:', teamError)
-      return []
-    }
-
-    const agentIds = teamMembers?.map(agent => agent.id) || []
-
+  private async getRecentLeadsWithAgentInfo(agentIds: string[]): Promise<LeadRow[]> {
     if (agentIds.length === 0) {
       return []
     }
 
-    // Get leads assigned to team members with agent info
     const { data: leadsData, error: leadsError } = await supabase
       .from('leads')
       .select(`
@@ -1043,46 +1011,28 @@ export class CrmDashboardService {
       .slice(0, 10) as unknown as LeadRow[]
   }
 
-  /**
-   * Get team members based on user role
-   */
-  private async getTeamMembers(): Promise<UserRow[] | undefined> {
-    if (this.user?.role === 'agent') {
-      return undefined // Agents don't see team members
+  private async getTeamMembers(descendantIds: string[]): Promise<UserRow[] | undefined> {
+    if (this.user?.role === 'administrator') {
+      return (await supabase.from('users').select('*').eq('role', 'organization').limit(10)).data || []
+    }
+    if (this.user?.role === 'organization') {
+      return (await supabase.from('users').select('*').eq('organization_id', this.user.id)).data || []
     }
 
-    let query = supabase.from('users').select('*')
-
-    switch (this.user?.role) {
-      case 'administrator':
-        // Administrator sees Organizations only
-        query = query.eq('role', 'organization')
-        break
-      case 'organization':
-        // Organization sees users in their organization (no limit to show all managers and agents)
-        query = query.eq('organization_id', this.user.id)
-        break
-      case 'manager':
-        // Manager sees users under them
-        query = query.eq('parent_id', this.user.id)
-        break
-      default:
+    if (descendantIds.length > 0) {
+      const { data, error } = await supabase
+        .from('users')
+        .select('*')
+        .in('id', descendantIds)
+        .limit(10)
+      if (error) {
+        console.error('Error fetching team members:', error)
         return undefined
+      }
+      return data || []
     }
 
-    // Only apply limit for non-organization roles
-    if (this.user?.role !== 'organization') {
-      query = query.limit(10)
-    }
-
-    const { data, error } = await query
-
-    if (error) {
-      console.error('Error fetching team members:', error)
-      return undefined
-    }
-
-    return data || []
+    return undefined
   }
 
   /**
@@ -1275,13 +1225,20 @@ export class CrmDashboardService {
     }
   }
 
-  private async getPipelineAnalytics(startYear?: number, startMonth?: number, endYear?: number, endMonth?: number): Promise<PipelineAnalyticsData[] | undefined> {
+  private async getPipelineAnalytics(
+    descendantIds?: string[],
+    startYear?: number,
+    startMonth?: number,
+    endYear?: number,
+    endMonth?: number
+  ): Promise<PipelineAnalyticsData[] | undefined> {
     // Only show pipeline analytics for agents, managers, and organizations
     if (this.user?.role === 'administrator') {
       return undefined
     }
 
     try {
+      const resolvedDescendantIds = descendantIds || (this.user?.role === 'manager' ? await this.getDescendantIds() : []);
       // Generate month range based on date range parameters or default to 10 months
       const now = new Date()
       let startDate: Date
@@ -1433,14 +1390,7 @@ export class CrmDashboardService {
             month.data.agents = agentsResult.count || 0
             month.data.totalLeads = leadsResult.count || 0
           } else if (this.user?.role === 'manager') {
-            // Get agent IDs for this manager
-            const { data: managerAgents } = await supabase
-              .from('users')
-              .select('id')
-              .eq('parent_id', this.user.id)
-              .eq('role', 'agent')
-
-            const agentIds = managerAgents?.map(agent => agent.id) || []
+            const agentIds = resolvedDescendantIds
 
             if (agentIds.length > 0) {
               // Count agents for this month (agents under this manager)
@@ -1565,7 +1515,7 @@ export class CrmDashboardService {
           id,
           created_at,
           organization_id,
-          organizations!inner(name)
+          organizations:users!leads_organization_id_fkey!inner(name)
         `)
         .order('created_at', { ascending: false })
         .limit(5)

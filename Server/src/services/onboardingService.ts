@@ -121,7 +121,7 @@ export class OnboardingService {
         phone: data.phone?.trim() || null,
         role: userRole,
         parent_id: parentId,
-        status: 'inactive',
+        status: 'pending',
         onboarding_status: 'pending',
         source: data.source || null,
         organization_id: organizationId,

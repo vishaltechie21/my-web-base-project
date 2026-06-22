@@ -1,15 +1,12 @@
 import { Router, Response } from 'express';
 import { supabase } from '../config/database.js';
 import { CustomRequest, extractUserFromHeaders } from '../middleware/auth.js';
+import { authz } from '../authorization/routeAuthorizers.js';
 
 const router = Router();
 router.use(extractUserFromHeaders);
 
-/**
- * Get notifications for current user
- * GET /api/notifications
- */
-router.get('/', async (req: CustomRequest, res: Response) => {
+router.get('/', authz.notifications.self, async (req: CustomRequest, res: Response) => {
   try {
     const { userId } = req;
     const limit = parseInt(req.query.limit as string) || 50;
@@ -34,11 +31,7 @@ router.get('/', async (req: CustomRequest, res: Response) => {
   }
 });
 
-/**
- * Mark notification as read
- * PATCH /api/notifications/:id/read
- */
-router.patch('/:id/read', async (req: CustomRequest, res: Response) => {
+router.patch('/:id/read', authz.notifications.self, async (req: CustomRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { userId } = req;
@@ -58,11 +51,7 @@ router.patch('/:id/read', async (req: CustomRequest, res: Response) => {
   }
 });
 
-/**
- * Mark all notifications as read
- * PATCH /api/notifications/read-all
- */
-router.patch('/read-all', async (req: CustomRequest, res: Response) => {
+router.patch('/read-all', authz.notifications.self, async (req: CustomRequest, res: Response) => {
   try {
     const { userId } = req;
 
@@ -81,19 +70,41 @@ router.patch('/read-all', async (req: CustomRequest, res: Response) => {
   }
 });
 
-/**
- * Create a notification (for server-side triggers from client)
- * POST /api/notifications
- */
-router.post('/', async (req: CustomRequest, res: Response) => {
+router.post('/', authz.notifications.send, async (req: CustomRequest, res: Response) => {
   try {
-    const { userRole, organizationId: callerOrgId } = req;
+    const { userId: callerId, organizationId: callerOrgId, userRole: callerRole } = req;
     const request = req.body;
 
-    // Permissions check
-    if (userRole !== 'administrator' && userRole !== 'organization' && userRole !== 'hr') {
-        // Only allow certain roles to trigger notifications manually if needed
-        // For now, let's keep it restricted or add specific logic
+    if (!callerId) {
+      return res.status(401).json({ success: false, error: 'Unauthorized' });
+    }
+
+    const recipientId = request.user_id;
+    if (!recipientId) {
+      return res.status(400).json({ success: false, error: 'Recipient user_id is required' });
+    }
+
+    // Enforce organization scoping
+    if (callerRole !== 'administrator') {
+      const { data: recipientUser, error: recipientError } = await supabase
+        .from('users')
+        .select('organization_id, role')
+        .eq('id', recipientId)
+        .single();
+
+      if (recipientError || !recipientUser) {
+        // Fallback: Check if they are notifying their own organization directly (where recipientId is the organization ID)
+        const isNotifyingOwnOrg = callerOrgId && recipientId === callerOrgId;
+        if (!isNotifyingOwnOrg) {
+          return res.status(403).json({ success: false, error: 'Forbidden: Recipient not found or access denied' });
+        }
+      } else {
+        const isSameOrg = callerOrgId && (callerOrgId === recipientUser.organization_id || recipientId === callerOrgId);
+        const isSelf = callerId === recipientId;
+        if (!isSameOrg && !isSelf) {
+          return res.status(403).json({ success: false, error: 'Forbidden: Recipient is in a different organization' });
+        }
+      }
     }
 
     const { data, error } = await supabase
@@ -116,8 +127,7 @@ router.post('/', async (req: CustomRequest, res: Response) => {
 
     if (error) throw error;
 
-    // Trigger webhook for processing (push/email)
-    const webhookUrl = process.env.NOTIFICATION_WEBHOOK_URL || `http://localhost:${process.env.PORT || 3001}/webhook/notification/process`;
+    const webhookUrl = process.env.NOTIFICATION_WEBHOOK_URL || `http://localhost:${process.env.PORT || 3002}/webhook/notification/process`;
     fetch(webhookUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

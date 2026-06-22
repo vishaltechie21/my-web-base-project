@@ -53,16 +53,22 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
       case 'lead_assigned':
       case 'lead_updated':
       case 'lead_created':
+      case 'lead_status_changed':
         return notification.lead_id ? `/leads/profile/${notification.lead_id}` : '/leads';
+
+      case 'lead_deleted':
+        return '/leads';
 
       // Deal-related
       case 'deal_created':
       case 'deal_won':
+      case 'deal_updated':
         return notification.lead_id ? `/leads/profile/${notification.lead_id}` : '/deals';
 
       case 'unit_booked':
       case 'unit_registered':
-        return notification.lead_id ? `/leads/profile/${notification.lead_id}` : null;
+      case 'unit_status_changed':
+        return meta.project_id ? `/projects/${meta.project_id}` : (notification.lead_id ? `/leads/profile/${notification.lead_id}` : '/projects');
 
       // Leave management
       case 'leave_request':
@@ -401,17 +407,6 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
                             <span className="text-xs text-neutral-600 font-medium">
                               <i className="fa-regular fa-clock mr-1 text-neutral-500"></i>
                               {formatTimeAgo(notification.created_at)}
-                            </span>
-
-                            {notification.channels.includes('push') && (
-                              <span className="text-xs bg-success-light text-success px-2 py-1 rounded-full font-semibold border border-success">
-                                <i className="fa-solid fa-paper-plane mr-1"></i>
-                                Push
-                              </span>
-                            )}
-
-                            <span className={`text-xs px-2 py-1 rounded-full font-semibold border ${getPriorityBadgeStyle(notification.priority)}`}>
-                              {notification.priority}
                             </span>
                           </div>
                         </div>

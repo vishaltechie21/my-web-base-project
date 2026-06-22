@@ -11,9 +11,12 @@ interface UnitTimelineProps {
   plotNumber?: string
   className?: string
   hideHeader?: boolean
+  plotStatus?: string
 }
 
-export default function UnitTimeline({ plotId, plotNumber, className = '', hideHeader = false }: UnitTimelineProps) {
+import type { OrganizationPermission } from '../types/user'
+
+export default function UnitTimeline({ plotId, plotNumber, className = '', hideHeader = false, plotStatus }: UnitTimelineProps) {
   const [events, setEvents] = useState<UnitTimelineEventWithCreator[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -21,20 +24,13 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
   const { data: profile } = useProfile()
   const { hasPermission } = usePermissions()
 
-  // Logic: Visible if empty (permissions is null or empty array)
-  // OR if manage_unit_timeline is explicitly granted
-  // AND NOT if manage_unit_timeline:false is explicitly present
   const canManageTimeline = (() => {
-    // Check for explicit denial string
-    if ((profile?.permissions as string[])?.includes('manage_unit_timeline:false')) return false;
+    if (profile?.role === 'administrator' || profile?.role === 'organization') return true;
 
-    // Administrators with restricted features must have the 'units' feature
-    if (profile?.role === 'administrator' && profile.features && profile.features.length > 0) {
-      return hasPermission('manage_unit_timeline');
-    }
+    const statusSuffix = plotStatus === 'empty' || !plotStatus ? 'available' : plotStatus;
+    const permKey = `edit_timeline_${statusSuffix}` as OrganizationPermission;
 
-    // Visible if empty OR has the permission
-    return !profile?.permissions || profile.permissions.length === 0 || hasPermission('manage_unit_timeline');
+    return hasPermission(permKey);
   })();
 
   // Format hold information (could be JSON array string, array of strings, or single string)

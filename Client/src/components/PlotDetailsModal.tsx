@@ -23,6 +23,7 @@ import { UI_TERMINOLOGY } from '../constants/terminology'
 import { notifyUnitEvent } from '../utils/notifications'
 import { supabase } from '../lib/supabase'
 import { usePermissions } from './layout/permissions-context'
+import type { OrganizationPermission } from '../types/user'
 import { fetchAssignableUsersForLeads } from '../services/leadsServerApi'
 
 
@@ -101,17 +102,14 @@ export default function PlotDetailsModal({
   // OR if edit_unit_btn is explicitly granted
   // AND NOT if edit_unit_btn:false is explicitly present
   const canEditUnit = useMemo(() => {
-    // Check for explicit denial string
-    if ((profile?.permissions as string[])?.includes('edit_unit_btn:false')) return false;
+    if (profile?.role === 'administrator' || profile?.role === 'organization') return true;
 
-    // Administrators with restricted features must have the 'units' feature
-    if (profile?.role === 'administrator' && profile.features && profile.features.length > 0) {
-      return hasPermission('edit_unit_btn');
-    }
+    const currentStatus = plot?.status || 'available';
+    const statusSuffix = currentStatus === 'empty' ? 'available' : currentStatus;
+    const permKey = `edit_unit_${statusSuffix}` as OrganizationPermission;
 
-    // Visible if empty OR has the permission
-    return !profile?.permissions || profile.permissions.length === 0 || hasPermission('edit_unit_btn');
-  }, [profile, hasPermission]);
+    return hasPermission(permKey);
+  }, [profile, plot?.status, hasPermission]);
 
   const [formData, setFormData] = useState<{
     plot_number: string
@@ -944,8 +942,8 @@ export default function PlotDetailsModal({
 
         await ProjectService.updatePlot(plot.id, updateData, profile)
         
-        // Notify stakeholders for Hold or Registry
-        if (formData.status === 'hold' || formData.status === 'registry') {
+        // Notify stakeholders and inventory permissioned users on status change
+        if (plot && formData.status !== plot.status) {
           const { data: project } = await supabase
             .from('projects')
             .select('name')
@@ -957,7 +955,7 @@ export default function PlotDetailsModal({
             projectName: project?.name || 'Unknown Project',
             unitNumber: formData.plot_number.trim(),
             organizationId: profile.organization_id || profile.id,
-            status: formData.status as 'hold' | 'registry'
+            status: formData.status
           })
         }
 
@@ -994,22 +992,20 @@ export default function PlotDetailsModal({
 
         await ProjectService.createPlot(projectId, createData, profile)
 
-        // Notify stakeholders for Hold or Registry
-        if (formData.status === 'hold' || formData.status === 'registry') {
-          const { data: project } = await supabase
-            .from('projects')
-            .select('name')
-            .eq('id', projectId)
-            .single()
+        // Notify stakeholders and inventory permissioned users on creation
+        const { data: project } = await supabase
+          .from('projects')
+          .select('name')
+          .eq('id', projectId)
+          .single()
 
-          await notifyUnitEvent({
-            projectId,
-            projectName: project?.name || 'Unknown Project',
-            unitNumber: formData.plot_number.trim(),
-            organizationId: profile.organization_id || profile.id,
-            status: formData.status as 'hold' | 'registry'
-          })
-        }
+        await notifyUnitEvent({
+          projectId,
+          projectName: project?.name || 'Unknown Project',
+          unitNumber: formData.plot_number.trim(),
+          organizationId: profile.organization_id || profile.id,
+          status: formData.status
+        })
 
         void Swal.fire({
 
@@ -2191,6 +2187,7 @@ export default function PlotDetailsModal({
           plotId={plot.id}
           plotNumber={plot.plot_number || undefined}
           unitTitle={plot.plot_number || undefined}
+          plotStatus={plot.status}
         />
       )}
       {showOtpModal && (

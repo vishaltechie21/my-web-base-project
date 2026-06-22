@@ -1,13 +1,20 @@
 import { useProfile } from '../../../hooks/useProfile'
+import { useFeatures } from '../../../hooks/useFeatures'
+import { useAuthorizationAccess } from '../../../components/layout/authorization-context'
 import OrganizationDashboard from './OrganizationDashboard'
 import HrDashboard from './HrDashboard'
 import OtherDashboard from './OtherDashboard'
 import Loader from '../../../components/Loader'
 
+/**
+ * HRMS dashboard variant picker. Access is enforced by HrmsModuleGuard on the /hrms route.
+ */
 export default function DashboardRouter() {
-  const { data: profile, loading } = useProfile()
+  const { data: profile, loading: profileLoading } = useProfile()
+  const { isLoading: featuresLoading } = useFeatures()
+  const { isLoading: authLoading } = useAuthorizationAccess()
 
-  if (loading) {
+  if (profileLoading || featuresLoading || authLoading) {
     return <Loader />
   }
 
@@ -19,21 +26,17 @@ export default function DashboardRouter() {
     )
   }
 
-  switch (profile.role) {
-    case 'organization':
-      return <OrganizationDashboard />
-    case 'hr':
-      return <HrDashboard />
-    case 'manager':
-      // Managers now use the unified employee dashboard (with team stats)
-      return <OtherDashboard profile={profile} />
-    case 'agent':
-      // Agents now use the unified employee dashboard
-      return <OtherDashboard profile={profile} />
-    case 'other':
-      // Trainers and other roles use the unified employee dashboard
-      return <OtherDashboard profile={profile} />
-    default:
-      return <OrganizationDashboard />
+  if (profile.role === 'organization' || profile.role === 'administrator') {
+    return <OrganizationDashboard />
   }
+
+  if (profile.role === 'manager' || profile.is_supervisor === true) {
+    return <OtherDashboard profile={profile} />
+  }
+
+  if (profile.role === 'hr') {
+    return <HrDashboard />
+  }
+
+  return <OtherDashboard profile={profile} />
 }
