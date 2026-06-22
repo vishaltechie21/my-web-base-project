@@ -102,7 +102,8 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, OrganizationPermission | Or
     'view_tooltip_strong_hold',
     'view_tooltip_sold',
     'view_tooltip_registry',
-    'view_tooltip_resell'
+    'view_tooltip_resell',
+    'view_unit_timeline'
   ],
   'units.edit': [
     'edit_unit_available',
@@ -113,6 +114,7 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, OrganizationPermission | Or
     'edit_unit_resell'
   ],
   'units.export': 'can_export_units',
+  'units.timeline.view': 'view_unit_timeline',
   'units.timeline.manage': [
     'edit_timeline_available',
     'edit_timeline_hold',

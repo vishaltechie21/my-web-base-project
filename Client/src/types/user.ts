@@ -151,7 +151,8 @@ export type OrganizationPermission =
   | 'revoke_team_sessions'
   | 'access_performance_reports'
   | 'access_inventory_dashboard'
-  | 'accept_leave_request';
+  | 'accept_leave_request'
+  | 'view_unit_timeline';
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  
