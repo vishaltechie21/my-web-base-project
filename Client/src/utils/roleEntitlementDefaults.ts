@@ -33,6 +33,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<
     'manage_attendance',
     'manage_manual_attendance',
     'approve_leaves',
+    'accept_leave_request',
     'manage_performance',
     'manage_documents',
     'manage_onboarding',

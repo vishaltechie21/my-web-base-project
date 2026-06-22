@@ -56,12 +56,7 @@ export default function TeamLeaves() {
 
   const canApproveLeaves = useMemo(() => {
     if (!profile || !canViewTeamLeaves) return false
-    if (
-      profile.role === 'administrator' ||
-      profile.role === 'organization' ||
-      profile.role === 'hr'
-    ) return true
-    return hasPermissionSync(profile, 'approve_leaves', contextPermissions)
+    return hasPermissionSync(profile, 'accept_leave_request', contextPermissions)
   }, [profile, contextPermissions, canViewTeamLeaves])
 
   const loadTeamLeaves = useCallback(async () => {

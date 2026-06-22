@@ -148,7 +148,8 @@ export type OrganizationPermission =
   | 'create_hr_tasks'
   | 'change_team_password'
   | 'access_team_sessions'
-  | 'revoke_team_sessions';
+  | 'revoke_team_sessions'
+  | 'accept_leave_request';
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  
