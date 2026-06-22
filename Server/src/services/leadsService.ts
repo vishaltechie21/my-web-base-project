@@ -2,6 +2,7 @@ import { supabase } from '../config/database.js';
 import { assertCanViewLead, type LeadAccessContext } from './leadAccess.js';
 import { LeadAccessService } from './LeadAccessService.js';
 import { shouldAutoAssignLeadToCreator } from '../authorization/leadAuthorization.js';
+import { LeadSourceTrackingService } from './leadSourceTrackingService.js';
 
 export interface CreateLeadParams {
   name: string;
@@ -77,8 +78,12 @@ export class LeadsService {
 
     const { data, error, count } = await query;
     if (error) throw error;
-    
-    return { data, count };
+
+    const leadsWithTracking = await LeadSourceTrackingService.attachTrackingToLeads(
+      (data || []) as Record<string, unknown>[]
+    );
+
+    return { data: leadsWithTracking, count };
   }
 
   static async getLeadById(id: string, userRole: string, userId: string, organizationId?: string | null, permissions?: string[]) {
@@ -93,7 +98,8 @@ export class LeadsService {
     }
     assertCanViewLead(lead as { organization_id?: string | null; assigned_to?: string | null }, ctx, managerAssigneeIds);
 
-    return this.applySiteVisitDefaults(lead as Record<string, unknown>);
+    const leadWithDefaults = await this.applySiteVisitDefaults(lead as Record<string, unknown>);
+    return LeadSourceTrackingService.attachTrackingToLead(leadWithDefaults as Record<string, unknown>);
   }
 
   private static async applySiteVisitDefaults(lead: Record<string, unknown>) {
@@ -280,11 +286,46 @@ export class LeadsService {
       ...cleanParams
     } = params as Record<string, unknown>;
 
+    const leadSource = LeadSourceTrackingService.normalizeSourceName(
+      cleanParams.lead_source || _source,
+      'Manual Entry'
+    );
+    const existingLead = await LeadSourceTrackingService.findExistingLeadByPhone({
+      organizationId: typeof cleanParams.organization_id === 'string' ? cleanParams.organization_id : null,
+      phone: typeof cleanParams.phone === 'string' ? cleanParams.phone : null,
+      mobile: typeof cleanParams.mobile === 'string' ? cleanParams.mobile : null,
+    });
+
+    if (existingLead) {
+      const nextCount = await LeadSourceTrackingService.incrementLeadEnquiryCount(
+        existingLead.id,
+        existingLead.enquiry_count
+      );
+      await LeadSourceTrackingService.incrementSourceTracking(existingLead.id, leadSource);
+
+      const { data: updatedExisting, error: fetchError } = await supabase
+        .from('leads')
+        .select('*')
+        .eq('id', existingLead.id)
+        .single();
+
+      if (fetchError || !updatedExisting) {
+        throw new Error(fetchError?.message || 'Failed to load existing lead');
+      }
+
+      const hydratedLead = await LeadSourceTrackingService.attachTrackingToLead({
+        ...(updatedExisting as Record<string, unknown>),
+        enquiry_count: nextCount,
+      });
+      return hydratedLead;
+    }
+
     const insertPayload = {
       ...cleanParams,
       full_name: (cleanParams.full_name as string) || name,
-      lead_source: (cleanParams.lead_source as string) || (_source as string) || null,
+      lead_source: leadSource,
       assigned_to,
+      enquiry_count: 1,
       created_at: new Date().toISOString(),
     };
 
@@ -294,7 +335,8 @@ export class LeadsService {
       console.error('Supabase createLead error:', error);
       throw new Error(error.message || 'Failed to create lead');
     }
-    
+    await LeadSourceTrackingService.createInitialTracking(data.id, leadSource, data.created_at);
+
     // Add timeline event
     const { error: timelineError } = await supabase.from('timeline_events').insert({
       lead_id: data.id,
@@ -304,7 +346,7 @@ export class LeadsService {
       event_subtype: 'status_updated',
       title: 'Lead Created',
       description: 'Lead created manually',
-      metadata: { source: params.source || (params as Record<string, unknown>).lead_source || 'Manual' },
+      metadata: { source: leadSource },
       event_date: new Date().toISOString()
     });
 
@@ -312,7 +354,7 @@ export class LeadsService {
       console.error('❌ Failed to create timeline event for manual lead:', timelineError);
     }
 
-    return data;
+    return LeadSourceTrackingService.attachTrackingToLead(data as Record<string, unknown>);
   }
 
   static async updateLead(params: UpdateLeadParams) {

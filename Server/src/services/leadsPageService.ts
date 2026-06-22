@@ -2,6 +2,7 @@ import { supabase } from '../config/database.js'
 import type { LeadAccessContext } from './leadAccess.js'
 import { effectiveOrganizationId } from './leadAccess.js'
 import { LeadAccessService } from './LeadAccessService.js'
+import { LeadSourceTrackingService } from './leadSourceTrackingService.js'
 
 const LEAD_SELECT = `
   *,
@@ -73,7 +74,11 @@ export class LeadsPageService {
       }
     }
 
-    return { leads: allLeads, organizations }
+    const leadsWithTracking = await LeadSourceTrackingService.attachTrackingToLeads(
+      allLeads as Record<string, unknown>[]
+    )
+
+    return { leads: leadsWithTracking, organizations }
   }
 
   static async getAssignableUsersForLeadsList(
