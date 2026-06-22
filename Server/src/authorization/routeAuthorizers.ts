@@ -190,6 +190,7 @@ export const authz = {
   sessions: {
     view: authorize('sessions', 'view'),
     revoke: authorize('sessions', 'revoke'),
+    reports: authorize('sessions', 'reports'),
   },
   integrations: {
     googleAdsView: authorize('integrations', 'google_ads.view'),

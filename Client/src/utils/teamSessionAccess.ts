@@ -33,3 +33,30 @@ export function canRevokeTeamSessions(
 export function isOrgWideSessionViewer(profile: CrmUserProfile | null | undefined): boolean {
   return profile?.role === 'organization' || profile?.role === 'administrator';
 }
+
+export function canViewPerformanceReports(
+  profile: CrmUserProfile | null | undefined,
+  hasPermission: (permission: OrganizationPermission) => boolean
+): boolean {
+  if (!profile) {
+    return false;
+  }
+  if (profile.role === 'organization' || profile.role === 'administrator') {
+    return true;
+  }
+  if (hasPermission('access_performance_reports')) {
+    return true;
+  }
+  return (profile.permissions ?? []).includes('access_performance_reports');
+}
+
+export function canSelectPerformanceReportUsers(
+  profile: CrmUserProfile | null | undefined,
+  hasPermission: (permission: OrganizationPermission) => boolean,
+  userCount: number
+): boolean {
+  if (isOrgWideSessionViewer(profile)) {
+    return true;
+  }
+  return canViewPerformanceReports(profile, hasPermission) && userCount > 1;
+}

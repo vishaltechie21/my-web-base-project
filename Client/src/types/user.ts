@@ -149,6 +149,7 @@ export type OrganizationPermission =
   | 'change_team_password'
   | 'access_team_sessions'
   | 'revoke_team_sessions'
+  | 'access_performance_reports'
   | 'access_inventory_dashboard'
   | 'accept_leave_request';
 export type CRMFeature =

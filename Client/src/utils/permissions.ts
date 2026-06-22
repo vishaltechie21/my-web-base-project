@@ -126,6 +126,7 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   change_team_password: 'Change password of team members',
   access_team_sessions: 'View active sessions for yourself and your visible team',
   revoke_team_sessions: 'Revoke active sessions for users in your visible team',
+  access_performance_reports: 'View performance reports for yourself and your visible team',
   access_inventory_dashboard: 'View Inventory Dashboard for your assigned projects',
 }
 
@@ -196,6 +197,7 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'edit_lead_status',
   'access_team_sessions',
   'revoke_team_sessions',
+  'access_performance_reports',
   'access_inventory_dashboard',
 ]
 

@@ -2341,6 +2341,10 @@ export default function App() {
                             } />
                             <Route path="/performance-reports" element={
                               <AuthorizedRoute
+                                permissions="access_performance_reports"
+                                permissionExemptRoles={['organization', 'administrator']}
+                                module="sessions"
+                                action="reports"
                               >
                                 <ReportsPage />
                               </AuthorizedRoute>

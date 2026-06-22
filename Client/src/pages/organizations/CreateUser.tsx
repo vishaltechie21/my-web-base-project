@@ -1967,6 +1967,38 @@ export default function CreateUser() {
                                   </div>
                                 </div>
                               </label>
+
+                              <label
+                                className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
+                                  selectedPermissions.includes('access_performance_reports')
+                                    ? 'border-primary/30 shadow-sm font-semibold text-neutral-800'
+                                    : 'border-gray-200 hover:border-gray-300'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={selectedPermissions.includes('access_performance_reports')}
+                                  onChange={(e) => {
+                                    const checked = e.target.checked
+                                    if (checked) {
+                                      setSelectedPermissions((prev) =>
+                                        Array.from(new Set([...prev, 'access_performance_reports']))
+                                      )
+                                    } else {
+                                      setSelectedPermissions((prev) =>
+                                        prev.filter((p) => p !== 'access_performance_reports')
+                                      )
+                                    }
+                                  }}
+                                  className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer"
+                                />
+                                <div>
+                                  <div className="font-semibold text-neutral-700">Performance Reports</div>
+                                  <div className="text-[11px] text-neutral-500 mt-0.5 font-normal">
+                                    View performance and activity reports for yourself and users in your visible team.
+                                  </div>
+                                </div>
+                              </label>
                             </div>
                           </div>
                         )}

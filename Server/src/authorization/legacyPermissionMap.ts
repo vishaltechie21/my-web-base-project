@@ -103,6 +103,7 @@ export const LEGACY_TO_PERMISSION_KEY: Record<string, string> = {
   access_inventory_dashboard: 'units.dashboard',
   access_team_sessions: 'sessions.view',
   revoke_team_sessions: 'sessions.revoke',
+  access_performance_reports: 'sessions.reports',
 };
 
 export const ALL_LEGACY_PERMISSION_KEYS = Object.keys(LEGACY_TO_PERMISSION_KEY);
