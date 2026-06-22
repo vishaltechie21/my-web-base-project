@@ -215,19 +215,14 @@ export function SocketProvider({ children }: SocketProviderProps) {
           duration: 5000,
         });
         
-        console.log(`🔴 Logging out: ${reason}`);
         window.dispatchEvent(new CustomEvent('authError', {
           detail: { status: 403, message: reason }
         }));
       };
 
       socketInstance.on('session-revoked', (data: { sessionId: string }) => {
-        console.log('🔴 [Socket] Session revocation event received');
-        console.log(`   Revoked session ID: ${data.sessionId}`);
-        
         const savedSession = localStorage.getItem('user_session');
         if (!savedSession) {
-          console.log('⚠️  [Socket] No saved session in localStorage - user might already be logged out');
           return;
         }
 
@@ -235,27 +230,18 @@ export function SocketProvider({ children }: SocketProviderProps) {
           const parsed = JSON.parse(savedSession);
           const currentSessionId = parsed.session_id || parsed.sessionId;
           
-          console.log(`   Current session ID: ${currentSessionId || 'NOT SET'}`);
-          
           // Check if this revocation applies to the current session
           if (data.sessionId === 'all') {
-            console.log('🚨 [Auto-Logout] ALL sessions revoked by administrator');
             performLogout('All sessions revoked by administrator');
             return;
           }
           
           if (data.sessionId === currentSessionId) {
-            console.log('🚨 [Auto-Logout] Current session revoked - logging out immediately');
             performLogout('Your session has expired due to inactivity');
             return;
           }
           
-          // If the revoked session doesn't match, it might be an old session
-          // But we should still verify our current session is valid
-          console.log(`ℹ️  [Socket] Revoked session ${data.sessionId.substring(0, 8)}... doesn't match current ${currentSessionId?.substring(0, 8) || 'UNKNOWN'}...`);
-          console.log(`   Verifying current session is still valid...`);
-          
-          // Validate current session with backend
+          // If the revoked session doesn't match, verify our current session is still valid
           if (parsed.token) {
             fetch(`${import.meta.env.VITE_API_BASE_URL || window.location.origin}/api/auth/session`, {
               headers: { 'Authorization': `Bearer ${parsed.token}` }

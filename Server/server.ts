@@ -143,7 +143,6 @@ io.on('connection', (socket: Socket) => {
 
   if (userId && typeof userId === 'string') {
     socket.join(`user:${userId}`);
-    console.log(`🔌 [Socket] User ${userId} joined room user:${userId}`);
   }
 
   socket.on('disconnect', () => {

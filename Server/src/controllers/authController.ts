@@ -263,50 +263,35 @@ export class AuthController {
       }
 
       const now = new Date();
-      console.log(`\n✅ [Activity Update] User activity detected at ${now.toLocaleTimeString()}`);
-      console.log(`   User ID: ${userId.substring(0, 8)}...`);
-      console.log(`   Token (first 20 chars): ${token.substring(0, 20)}...`);
-      console.log(`   Updating last_activity_at timestamp`);
 
       // CRITICAL: Update ONLY the session that matches BOTH token AND user_id
       // This prevents accidental updates to other sessions
-      const { data: updatedSessions, error, count } = await supabase
+      const { data: updatedSessions, error } = await supabase
         .from('user_sessions')
         .update({ last_activity_at: now.toISOString() })
         .eq('session_token', token)
-        .eq('user_id', userId)  // ADDED: Extra safety check
+        .eq('user_id', userId)  // Extra safety check
         .eq('is_active', true)
         .select('id, user_id');
 
       if (error) {
-        console.error(`❌ [Activity Update] Database error:`, error);
+        console.error('[Activity Update] Database error:', error);
         res.status(500).json({ success: false });
         return;
       }
 
       if (!updatedSessions || updatedSessions.length === 0) {
-        console.warn(`⚠️  [Activity Update] No sessions updated - token might not match any active session`);
-        console.warn(`   This could mean the session was already revoked or doesn't exist`);
         res.status(404).json({ success: false, error: 'Session not found' });
         return;
       }
 
       if (updatedSessions.length > 1) {
-        console.error(`🚨🚨🚨 [Activity Update] CRITICAL BUG: ${updatedSessions.length} sessions updated!`);
-        console.error(`   This should NEVER happen - each token should be unique!`);
-        console.error(`   Updated session IDs:`, updatedSessions.map(s => s.id.substring(0, 8)).join(', '));
-        console.error(`   All updated for user:`, updatedSessions[0]?.user_id?.substring(0, 8) || 'unknown');
-        console.error(`   ACTION REQUIRED: Check database for duplicate tokens!`);
-        // Still return success but log the error
-      } else {
-        console.log(`✅ [Activity Update] Session ${updatedSessions[0]?.id?.substring(0, 8) || 'unknown'}... updated successfully`);
+        console.error(`[Activity Update] CRITICAL: ${updatedSessions.length} sessions updated! Check for duplicate tokens.`);
       }
-
-      console.log(`✅ [Activity Update] Timestamp updated successfully - Session kept alive`);
 
       res.json({ success: true })
     } catch (error) {
-      console.error('❌ [Activity Update] Error updating activity:', error)
+      console.error('[Activity Update] Error:', error)
       res.status(500).json({ success: false })
     }
   }
