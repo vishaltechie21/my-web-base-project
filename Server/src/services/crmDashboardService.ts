@@ -2,6 +2,7 @@ import { supabase } from '../config/database.js';
 import { formatDistanceToNow, parseISO } from 'date-fns';
 import { HierarchyService } from '../authorization/HierarchyService.js';
 import { fetchScopedTaskEvents } from './taskQueryService.js';
+import { ProjectsService } from './projectsService.js';
 
 /** User context loaded from DB by the controller (do not trust headers alone). */
 export interface DashboardActor {
@@ -172,6 +173,42 @@ export class CrmDashboardService {
     }).length;
 
     return { total: openTasks.length, lastMonth };
+  }
+
+  /** Distinct assigned projects for scoped users (not per-agent assignment rows). */
+  private async countScopedProjects(
+    lastMonthStartISO: string,
+    lastMonthEndISO: string
+  ): Promise<{ total: number; lastMonth: number }> {
+    if (!this.user?.id || !this.user?.role) {
+      return { total: 0, lastMonth: 0 };
+    }
+
+    const assignedProjectIds = await ProjectsService.getAssignedProjectIdsForScopedUser(
+      this.user.organization_id,
+      this.user.id,
+      this.user.role
+    );
+
+    if (assignedProjectIds === null || assignedProjectIds.length === 0) {
+      return { total: 0, lastMonth: 0 };
+    }
+
+    const baseQuery = () =>
+      supabase
+        .from('projects')
+        .select('id', { count: 'exact', head: true })
+        .in('id', assignedProjectIds)
+        .or('is_hidden.is.null,is_hidden.eq.false');
+
+    const [{ count: total }, { count: lastMonth }] = await Promise.all([
+      baseQuery(),
+      baseQuery()
+        .gte('created_at', lastMonthStartISO)
+        .lte('created_at', lastMonthEndISO),
+    ]);
+
+    return { total: total || 0, lastMonth: lastMonth || 0 };
   }
 
   private async getDescendantIds(): Promise<string[]> {
@@ -680,27 +717,17 @@ export class CrmDashboardService {
       lastMonthEnd
     )
 
-    // Get project counts for manager's agents (only projects assigned to their team)
-    const { count: totalProjects } = await supabase
-      .from('project_agents')
-      .select('project_id', { count: 'exact', head: true })
-      .in('agent_id', assigneeIds)
-      .eq('is_active', true)
-
-    const { count: lastMonthProjects } = await supabase
-      .from('project_agents')
-      .select('project_id', { count: 'exact', head: true })
-      .in('agent_id', assigneeIds)
-      .eq('is_active', true)
-      .gte('created_at', lastMonthStartISO)
-      .lte('created_at', lastMonthEndISO)
+    const { total: totalProjects, lastMonth: lastMonthProjects } = await this.countScopedProjects(
+      lastMonthStartISO,
+      lastMonthEndISO
+    )
 
     return {
       leads: this.calculateTrend(allTimeLeads, lastMonthTotalLeads),
       deals: this.calculateTrend(deals, lastMonthDeals),
       revenue: this.calculateTrend(estimatedRevenue, lastMonthRevenue),
       activities: this.calculateTrend(activities, lastMonthActivities),
-      projects: this.calculateTrend(totalProjects || 0, lastMonthProjects || 0)
+      projects: this.calculateTrend(totalProjects, lastMonthProjects)
     }
   }
 
@@ -804,27 +831,17 @@ export class CrmDashboardService {
       lastMonthEnd
     )
 
-    // Get assigned project counts for agent
-    const { count: totalProjects } = await supabase
-      .from('project_agents')
-      .select('id', { count: 'exact', head: true })
-      .eq('agent_id', this.user?.id)
-      .eq('is_active', true)
-
-    const { count: lastMonthProjects } = await supabase
-      .from('project_agents')
-      .select('id', { count: 'exact', head: true })
-      .eq('agent_id', this.user?.id)
-      .eq('is_active', true)
-      .gte('created_at', lastMonthStartISO)
-      .lte('created_at', lastMonthEndISO)
+    const { total: totalProjects, lastMonth: lastMonthProjects } = await this.countScopedProjects(
+      lastMonthStartISO,
+      lastMonthEndISO
+    )
 
     return {
       leads: this.calculateTrend(allTimeLeads, lastMonthTotalLeads),
       deals: this.calculateTrend(deals, lastMonthDeals),
       revenue: this.calculateTrend(estimatedRevenue, lastMonthRevenue),
       activities: this.calculateTrend(activities, lastMonthActivities),
-      projects: this.calculateTrend(totalProjects || 0, lastMonthProjects || 0)
+      projects: this.calculateTrend(totalProjects, lastMonthProjects)
     }
   }
 

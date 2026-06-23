@@ -18,7 +18,6 @@ import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
 import {
     countActiveZohoFilters,
-    getSafeSessionItem,
     getSafeZohoFilters,
     removeSingleZohoFilterValue
 } from '../../utils/zohoFilters';
@@ -51,7 +50,7 @@ interface CallLog {
 export default function CallHistoryPage() {
     const { data: user, loading: profileLoading } = useProfile();
     const { isAuthenticated, loading: authLoading } = useAuth();
-    const { hasPermission, permissions: userPermissions } = usePermissions();
+    const { permissions: userPermissions } = usePermissions();
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
 
@@ -87,7 +86,7 @@ export default function CallHistoryPage() {
     // Zoho-style filter state
     const [showZohoFilters, setShowZohoFilters] = useState(false);
     const [isFilterCollapsed] = useState(false);
-    const [isFilterHovered, setIsFilterHovered] = useState(false);
+    const [isFilterHovered] = useState(false);
 
     const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(() => {
         return getSafeZohoFilters(`${entityTypeForFilters}-zoho-filters`);
@@ -99,7 +98,7 @@ export default function CallHistoryPage() {
 
     // Export Modal state
     const [showExportModal, setShowExportModal] = useState(false);
-    const [exportFormat, setExportFormat] = useState<'csv' | 'excel' | 'json'>('csv');
+    const exportFormat = 'csv' as const;
 
     // Persist zoho filters to sessionStorage
     useEffect(() => {
@@ -291,7 +290,7 @@ export default function CallHistoryPage() {
             const rawLogs = data || [];
             
             // Clean records
-            const cleanLogs = rawLogs.map((call: any) => ({
+            const cleanLogs = rawLogs.map((call: CallLog) => ({
                 ...call,
                 caller_number: call.caller_number || '',
                 called_number: call.called_number || '',
@@ -373,12 +372,6 @@ export default function CallHistoryPage() {
 
     const handleClearAllFilters = () => {
         handleClearZohoFilters();
-    };
-
-    // Export helpers
-    const handleExportResults = (format: 'csv' | 'excel' | 'json') => {
-        setExportFormat(format);
-        setShowExportModal(true);
     };
 
     const performExport = async (selectedFields: string[]) => {

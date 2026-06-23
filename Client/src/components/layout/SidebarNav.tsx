@@ -254,8 +254,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     showClosedTasks,
     showTaskPerformance,
     canAccessTasks,
-    showCallerDesk,
-    showIvrWale,
     showCallHistory,
     canAccessCalling,
     showDeals,

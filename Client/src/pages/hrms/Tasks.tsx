@@ -4,7 +4,6 @@ import { usePermissions } from '../../components/layout/permissions-context'
 import { hasPermissionSync } from '../../utils/permissions'
 import { HrmsTaskService } from '../../services/hrmsTaskService'
 import { EmployeeService } from '../../services/employeeService'
-import { HrManagementService } from '../../services/hrManagementService'
 import { DocumentService } from '../../services/documentService'
 import { isStructuralSupervisor, hasTeamVisibility } from '../../utils/teamVisibility'
 import { CustomSelect } from '../../components/ui/CustomSelect'
@@ -124,7 +123,6 @@ export default function Tasks() {
       try {
         const taskService = new HrmsTaskService(profile)
         const employeeService = new EmployeeService(profile)
-        const organizationId = profile.role === 'administrator' ? null : profile.organization_id || profile.id
 
         // Load employees for task assignment (matching the logic in Employees.tsx)
         if (['administrator', 'organization', 'hr'].includes(profile.role) || isSupervisor) {
@@ -186,7 +184,7 @@ export default function Tasks() {
     }
 
     loadData()
-  }, [profile, setAndFilterTasks])
+  }, [profile, setAndFilterTasks, isSupervisor])
 
   // Apply filters and search to tasks
   const filteredTasks = useMemo(() => {
