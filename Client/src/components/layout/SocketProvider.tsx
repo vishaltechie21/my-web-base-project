@@ -176,7 +176,8 @@ export function SocketProvider({ children }: SocketProviderProps) {
               tag: `notification-${data.id}`,
               requireInteraction: false
             });
-          } catch (err) {
+          } catch (_err) {
+            void _err
           }
         }
 
@@ -223,10 +224,12 @@ export function SocketProvider({ children }: SocketProviderProps) {
               if (res.status === 403 || res.status === 401) {
                 performLogout('Your session has expired');
               }
-            }).catch(err => {
+            }).catch((_err) => {
+              void _err
             });
           }
-        } catch (e) {
+        } catch (_e) {
+          void _e
         }
       });
 

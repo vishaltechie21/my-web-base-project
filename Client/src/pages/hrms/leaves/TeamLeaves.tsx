@@ -11,6 +11,7 @@ import { hasPermissionSync } from '../../../utils/permissions'
 import { usePermissions } from '../../../components/layout/permissions-context'
 import { StatCard } from '../dashboard/components/StatCard'
 import { hasTeamVisibility } from '../../../utils/teamVisibility'
+import { filterHrmsRosterEmployees } from '../../../utils/hrmsTeamOnly'
 
 type StatusFilter = LeaveRequestStatus | 'all'
 
@@ -68,8 +69,10 @@ export default function TeamLeaves() {
       const leaveRequestService = new LeaveRequestService(profile)
       const organizationId = profile.organization_id || profile.id
 
-      const rawMembers = await employeeService.getEmployeesByOrganization(organizationId)
-      const members = rawMembers.filter(m => m.id !== profile.id)
+      const rawMembers = await employeeService.getEmployeesByOrganization(organizationId, {
+        for_hrms_roster: true,
+      })
+      const members = filterHrmsRosterEmployees(rawMembers).filter((m) => m.id !== profile.id)
       setTeamMembers(members)
 
       if (members.length === 0) {

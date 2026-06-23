@@ -22,6 +22,11 @@ import { LeaveRequestService } from '../../services/leaveRequestService'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { getItemsPerPageFromSearchParams } from '../../utils/pagination'
 import { hasTeamVisibility } from '../../utils/teamVisibility'
+import {
+  filterHrmsRosterEmployees,
+  hasPersonalHrmsSelfService,
+  isHrmsTeamOnly,
+} from '../../utils/hrmsTeamOnly'
 
 // Sub-components
 import MyAttendanceView from './attendance/MyAttendanceView'
@@ -230,6 +235,13 @@ export default function Attendance() {
   const isEmployee =
     profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'other'
   const isManagerOrSupervisor = profile?.role === 'manager' || hasTeamVisibility(profile)
+  const isTeamOnlyHrms = isHrmsTeamOnly(profile)
+
+  useEffect(() => {
+    if (isTeamOnlyHrms) {
+      setActiveTab('team')
+    }
+  }, [isTeamOnlyHrms])
 
   const isEmployeeView = useMemo(() => {
     if (
@@ -239,11 +251,14 @@ export default function Attendance() {
     ) {
       return false
     }
+    if (isTeamOnlyHrms) {
+      return false
+    }
     if (isManagerOrSupervisor) {
       return activeTab === 'my'
     }
-    return true // agents, others
-  }, [profile?.role, isManagerOrSupervisor, activeTab])
+    return hasPersonalHrmsSelfService(profile)
+  }, [profile, isManagerOrSupervisor, activeTab, isTeamOnlyHrms])
 
   // Clear attendance filters from localStorage on mount
   useEffect(() => {
@@ -284,7 +299,7 @@ export default function Attendance() {
 
   // Auto-mark absent if shift ended and user hasn't checked in (and not on leave)
   const shouldAutoMarkAbsent = useMemo(() => {
-    if (!isEmployee) return false
+    if (!isEmployee || isTeamOnlyHrms) return false
     if (!employeeShift) return false
     if (todayAttendance) return false
     if (!leaveDataLoaded) return false
@@ -295,7 +310,7 @@ export default function Attendance() {
     const shiftEndToday = new Date(now)
     shiftEndToday.setHours(endHour, endMinute, 0, 0)
     return now >= shiftEndToday
-  }, [isEmployee, employeeShift, todayAttendance, todayOnLeaveIds, profile?.id, leaveDataLoaded])
+  }, [isEmployee, isTeamOnlyHrms, employeeShift, todayAttendance, todayOnLeaveIds, profile?.id, leaveDataLoaded])
 
   // Main data loading effect
   useEffect(() => {
@@ -452,23 +467,16 @@ export default function Attendance() {
           // Manager / Supervisor view
           const rawEmps = await employeeService.getEmployeesByOrganization(
             effectiveOrgId as string,
-            { roles: ['manager', 'agent', 'hr', 'other'] },
+            { roles: ['manager', 'agent', 'hr', 'other'], for_hrms_roster: true },
           )
-          const emps = rawEmps.filter((e) => !e.status || e.status === 'active')
+          const emps = filterHrmsRosterEmployees(
+            rawEmps.filter((e) => !e.status || e.status === 'active'),
+          )
           setEmployees(emps)
           setTotalEmployees(emps.length)
 
           const empIds = emps.map((e) => e.id)
           allEmpIds = empIds
-
-          let todayRecords: AttendanceRecord[] = []
-          try {
-            todayRecords = await attendanceService.getAttendanceRecords(profile.id, today, today)
-            setTodayAttendance(todayRecords.length > 0 ? todayRecords[0] : null)
-          } catch (error) {
-            console.error('Error loading today attendance:', error)
-            setTodayAttendance(null)
-          }
 
           const [yearStr, monthStr] = selectedMonth.split('-')
           const year = parseInt(yearStr, 10)
@@ -478,27 +486,41 @@ export default function Attendance() {
           const monthEnd = new Date(year, month, 0)
           monthEnd.setHours(23, 59, 59, 999)
 
-          try {
-            const summary = await attendanceService.getAttendanceSummaryByDateRange(
-              profile.id,
-              monthStart,
-              monthEnd,
-            )
-            setAttendanceSummary(summary)
-          } catch (error) {
-            console.error('Error loading attendance summary:', error)
-          }
-
-          try {
-            if (profile.shift_id) {
-              const shiftService = new ShiftService(profile)
-              const shiftData = await shiftService.getShiftById(profile.shift_id)
-              setEmployeeShift(shiftData)
-            } else {
-              setEmployeeShift(null)
+          if (!isTeamOnlyHrms) {
+            try {
+              const todayRecords = await attendanceService.getAttendanceRecords(profile.id, today, today)
+              setTodayAttendance(todayRecords.length > 0 ? todayRecords[0] : null)
+            } catch (error) {
+              console.error('Error loading today attendance:', error)
+              setTodayAttendance(null)
             }
-          } catch (error) {
-            console.error('Error loading employee shift:', error)
+
+            try {
+              const summary = await attendanceService.getAttendanceSummaryByDateRange(
+                profile.id,
+                monthStart,
+                monthEnd,
+              )
+              setAttendanceSummary(summary)
+            } catch (error) {
+              console.error('Error loading attendance summary:', error)
+            }
+
+            try {
+              if (profile.shift_id) {
+                const shiftService = new ShiftService(profile)
+                const shiftData = await shiftService.getShiftById(profile.shift_id)
+                setEmployeeShift(shiftData)
+              } else {
+                setEmployeeShift(null)
+              }
+            } catch (error) {
+              console.error('Error loading employee shift:', error)
+            }
+          } else {
+            setTodayAttendance(null)
+            setAttendanceSummary(null)
+            setEmployeeShift(null)
           }
 
           if (empIds.length > 0) {
@@ -528,8 +550,10 @@ export default function Attendance() {
               setTodayAbsent(absentCount)
               setEmployeeTodayAttendance(todayAttendanceMap)
 
-              const ownRecord = todayAttendanceMap.get(profile.id)
-              if (ownRecord) setTodayAttendance(ownRecord)
+              if (!isTeamOnlyHrms) {
+                const ownRecord = todayAttendanceMap.get(profile.id)
+                if (ownRecord) setTodayAttendance(ownRecord)
+              }
             } catch (error) {
               console.error('Error loading bulk today attendance:', error)
             }
@@ -556,8 +580,11 @@ export default function Attendance() {
           const organizationIdForOrg = profile.organization_id || profile.id
           const rawEmps = await employeeService.getEmployeesByOrganization(organizationIdForOrg, {
             roles: ['manager', 'agent', 'hr', 'other'],
+            for_hrms_roster: true,
           })
-          const emps = rawEmps.filter((e) => !e.status || e.status === 'active')
+          const emps = filterHrmsRosterEmployees(
+            rawEmps.filter((e) => !e.status || e.status === 'active'),
+          )
           setEmployees(emps)
           setTotalEmployees(emps.length)
 
@@ -616,9 +643,11 @@ export default function Attendance() {
         } else if (profile.role === 'hr') {
           const rawEmps = await employeeService.getEmployeesByOrganization(
             effectiveOrgId as string,
-            { roles: ['manager', 'agent', 'hr', 'other'] },
+            { roles: ['manager', 'agent', 'hr', 'other'], for_hrms_roster: true },
           )
-          const emps = rawEmps.filter((e) => !e.status || e.status === 'active')
+          const emps = filterHrmsRosterEmployees(
+            rawEmps.filter((e) => !e.status || e.status === 'active'),
+          )
           setEmployees(emps)
           setTotalEmployees(emps.length)
 
@@ -678,8 +707,11 @@ export default function Attendance() {
           if (effectiveOrgId) {
             const rawEmps = await employeeService.getEmployeesByOrganization(effectiveOrgId, {
               roles: ['manager', 'agent', 'hr', 'other'],
+              for_hrms_roster: true,
             })
-            const emps = rawEmps.filter((e) => !e.status || e.status === 'active')
+            const emps = filterHrmsRosterEmployees(
+              rawEmps.filter((e) => !e.status || e.status === 'active'),
+            )
             setEmployees(emps)
             setTotalEmployees(emps.length)
 
@@ -797,7 +829,7 @@ export default function Attendance() {
     }
 
     loadData()
-  }, [profile, profile?.id, organizationId, profileLoading, organizationLoading, selectedMonth])
+  }, [profile, profile?.id, organizationId, profileLoading, organizationLoading, selectedMonth, isTeamOnlyHrms])
 
   // Auto-mark absent for current employee if shift ended
   useEffect(() => {
@@ -990,7 +1022,7 @@ export default function Attendance() {
 
   // Filter employees based on search, status, shifts, zoho filters
   const filteredEmployees = useMemo(() => {
-    let filtered = [...employees]
+    let filtered = filterHrmsRosterEmployees([...employees])
 
     if (debouncedSearchTerm) {
       const searchLower = debouncedSearchTerm.toLowerCase()
@@ -1428,7 +1460,7 @@ export default function Attendance() {
             </div>
 
             {/* Tab Switcher for Manager/Supervisor */}
-            {isManagerOrSupervisor && (
+            {isManagerOrSupervisor && !isTeamOnlyHrms && (
               <div className="flex gap-2 p-1 bg-neutral-100 rounded-xl mb-6 w-fit border border-neutral-200">
                 <button
                   onClick={() => setActiveTab('my')}

@@ -108,11 +108,16 @@ export class EmployeeService {
       roles?: string[]
       reporting_manager_id?: string
       hr_manager_id?: string
+      /** Exclude users with hrms_team_only from attendance/leave rosters. */
+      for_hrms_roster?: boolean
     }
   ): Promise<CrmUserProfile[]> {
     try {
       const params = new URLSearchParams()
       params.append('organizationId', organizationId)
+      if (filters?.for_hrms_roster) {
+        params.append('for_hrms_roster', 'true')
+      }
       if (filters?.department) params.append('department', filters.department)
       if (filters?.designation) params.append('designation', filters.designation)
       if (filters?.employment_type) params.append('employment_type', filters.employment_type)

@@ -58,6 +58,7 @@ export interface CreateUserRequest {
   designation?: string | null;
   permissions?: string[];
   features?: string[];
+  hrms_team_only?: boolean;
 }
 
 export interface UserCreationResponse {

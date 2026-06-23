@@ -13,6 +13,7 @@ import { LegacyPermissionEvaluator } from '../authorization/LegacyPermissionEval
 import { shouldEnforceNewAuthorization } from '../authorization/authMode.js';
 import { ProjectAgentController } from './projectAgentController.js';
 import { userCanReceiveLeadTransfers } from '../authorization/leadAuthorization.js';
+import { canAssignHrmsTeamOnly } from '../authorization/hrmsTeamOnly.js';
 
 interface CreateOrganizationRequest {
   name: string;
@@ -1144,6 +1145,22 @@ export class UserController {
       const plainPassword = trimmedPassword;
       const passwordHash = hashPassword(plainPassword);
 
+      const hrmsTeamOnlyRequested = extra.hrms_team_only === true;
+      if (
+        hrmsTeamOnlyRequested &&
+        !canAssignHrmsTeamOnly({
+          role: role || 'agent',
+          permissions: Array.isArray(permissions) ? permissions : [],
+        })
+      ) {
+        res.status(400).json({
+          success: false,
+          error:
+            'Team-only HRMS mode is only available for managers or users with team attendance/leave permissions',
+        });
+        return;
+      }
+
       const r_manager_id = reporting_manager_id || null;
       const hierarchyParentId = r_manager_id ?? orgId;
       let systemRoleValue = 'user';
@@ -1254,7 +1271,17 @@ export class UserController {
         return;
       }
 
-      const { role, organization_id, organizationId, reporting_manager_id, hr_manager_id, status, search, permission } = req.query;
+      const {
+        role,
+        organization_id,
+        organizationId,
+        reporting_manager_id,
+        hr_manager_id,
+        status,
+        search,
+        permission,
+        for_hrms_roster,
+      } = req.query;
 
       let query = supabase.from('users').select('*');
 
@@ -1322,6 +1349,10 @@ export class UserController {
       if (hr_manager_id) query = query.eq('hr_manager_id', hr_manager_id);
       if (permission && typeof permission === 'string') {
         query = query.contains('permissions', [permission]);
+      }
+
+      if (for_hrms_roster === 'true') {
+        query = query.neq('hrms_team_only', true);
       }
 
       const { data, error } = await query.order('name');
@@ -1399,6 +1430,7 @@ export class UserController {
         hr_manager_id,
         role,
         projectIds,
+        hrms_team_only,
         // Exclude virtual/computed properties from going to supabase update payload
         is_supervisor,
         descendant_ids,
@@ -1448,6 +1480,28 @@ export class UserController {
       }
       if (designation !== undefined) {
         updateData.designation = designation;
+      }
+
+      if (hrms_team_only !== undefined) {
+        const requestedTeamOnly = hrms_team_only === true;
+        const effectivePermissions = Array.isArray(permissions)
+          ? permissions
+          : (existingUser.permissions as string[] | null);
+        if (
+          requestedTeamOnly &&
+          !canAssignHrmsTeamOnly({
+            role: resolvedRole,
+            permissions: effectivePermissions,
+          })
+        ) {
+          res.status(400).json({
+            success: false,
+            error:
+              'Team-only HRMS mode is only available for managers or users with team attendance/leave permissions',
+          });
+          return;
+        }
+        updateData.hrms_team_only = requestedTeamOnly;
       }
 
       const uuidFields = [

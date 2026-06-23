@@ -10,6 +10,7 @@ import {
   canInitializeLeaveBalanceForUser,
   resolveLeaveRequestFilters,
 } from '../authorization/hrmsScopeAuthorization.js';
+import { assertPersonalHrmsSelfAccess } from '../authorization/hrmsTeamOnly.js';
 
 function getRequestContext(req: Request): { userId: string | null; userRole: string | null } {
   const typed = req as CustomRequest;
@@ -73,6 +74,11 @@ export class LeaveController {
         return;
       }
       const targetUserId = req.body.user_id || userId;
+      const personalAccess = await assertPersonalHrmsSelfAccess(targetUserId, userId);
+      if (!personalAccess.allowed) {
+        res.status(403).json({ success: false, error: personalAccess.message });
+        return;
+      }
       const data = await LeaveService.requestLeave(targetUserId, req.body);
       res.status(201).json({ success: true, data });
     } catch (error) {
