@@ -20,6 +20,7 @@ function NavItem({
   onClick,
   collapsed,
   end,
+  excludeActivePaths,
   disabled = false,
   guardActive = false,
   onDisabledAttempt,
@@ -31,13 +32,18 @@ function NavItem({
   onClick?: () => void
   collapsed?: boolean
   end?: boolean
+  excludeActivePaths?: string[]
   disabled?: boolean
   guardActive?: boolean
   onDisabledAttempt?: DisabledAttemptHandler
   iconColorClass?: string
 }) {
   const location = useLocation()
-  const isActive = end ? location.pathname === to : location.pathname.startsWith(to)
+  const pathname = location.pathname
+  const pathToMatch = to.split('?')[0] ?? to
+  const prefixMatch = end ? pathname === pathToMatch : pathname.startsWith(pathToMatch)
+  const isExcluded = excludeActivePaths?.some((path) => pathname.startsWith(path)) ?? false
+  const isActive = prefixMatch && !isExcluded
 
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (disabled || guardActive) {
@@ -55,7 +61,7 @@ function NavItem({
       end={end}
       onClick={handleClick}
       tabIndex={disabled ? -1 : undefined}
-      className={({ isActive }) =>
+      className={() =>
         `flex items-center ${collapsed ? 'h-14 w-14 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} ${collapsed ? 'rounded-full' : 'rounded-xl'} ${collapsed ? 'py-0' : 'py-3'} text-sm transition-all duration-200 cursor-pointer border focus:outline-none ${isActive
           ? 'bg-primary/10 text-primary font-semibold border-[#20AE9B]'
           : 'bg-transparent text-neutral-700 hover:bg-neutral-50 hover:text-primary border-transparent'
@@ -63,6 +69,7 @@ function NavItem({
       }
       title={label}
       aria-disabled={disabled}
+      aria-current={isActive ? 'page' : undefined}
     >
       <span className={`transition-colors duration-200 ${collapsed ? 'text-lg w-10 h-10 p-6 flex items-center shadow-sm justify-center border border-neutral-100 rounded-full bg-white' : 'p-0 text-lg'} ${isActive ? 'text-primary' : iconColorClass}`} aria-hidden>{icon}</span>
       {!collapsed && <span className="font-medium">{label}</span>}
@@ -601,7 +608,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && tasksOpen && (
             <div className="mt-1 space-y-1 pl-10">
-              {showOpenTasks && <NavItem to={getRoleBasedRoute('/activities', profile?.role)} icon={<i className="fas fa-list-check text-xs" aria-hidden></i>} label="View Open Tasks" onClick={handleOpenActivities} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />}
+              {showOpenTasks && <NavItem to={getRoleBasedRoute('/activities', profile?.role)} excludeActivePaths={[getRoleBasedRoute('/activities/closed', profile?.role)]} icon={<i className="fas fa-list-check text-xs" aria-hidden></i>} label="View Open Tasks" onClick={handleOpenActivities} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />}
               {showClosedTasks && <NavItem to={getRoleBasedRoute('/activities/closed', profile?.role)} icon={<i className="fas fa-check-circle text-xs" aria-hidden></i>} label="View Closed Tasks" onClick={handleOpenClosedActivities} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />}
               {showTaskPerformance && <NavItem to="/performance" icon={<i className="fas fa-chart-bar text-xs" aria-hidden></i>} label="View Task Performance" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />}
             </div>
@@ -609,7 +616,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
           {collapsed && tasksOpen && (
             <CollapsedDropdown>
-              {showOpenTasks && <NavItem to={getRoleBasedRoute('/activities', profile?.role)} icon={<i className="fas fa-list-check text-xs" aria-hidden></i>} label="Open Tasks" onClick={() => { setTasksOpen(false); handleOpenActivities(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />}
+              {showOpenTasks && <NavItem to={getRoleBasedRoute('/activities', profile?.role)} excludeActivePaths={[getRoleBasedRoute('/activities/closed', profile?.role)]} icon={<i className="fas fa-list-check text-xs" aria-hidden></i>} label="Open Tasks" onClick={() => { setTasksOpen(false); handleOpenActivities(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />}
               {showClosedTasks && <NavItem to={getRoleBasedRoute('/activities/closed', profile?.role)} icon={<i className="fas fa-check-circle text-xs" aria-hidden></i>} label="Closed Tasks" onClick={() => { setTasksOpen(false); handleOpenClosedActivities(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />}
               {showTaskPerformance && <NavItem to="/performance" icon={<i className="fas fa-chart-bar text-xs" aria-hidden></i>} label="Task Performance" onClick={() => { setTasksOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />}
             </CollapsedDropdown>
