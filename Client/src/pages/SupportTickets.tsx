@@ -113,11 +113,6 @@ export default function SupportTickets() {
       }
     ];
 
-  useEffect(() => {
-    loadTickets();
-    loadCounts();
-  }, [loadTickets, loadCounts]);
-
   const loadTickets = useCallback(async () => {
     setIsLoading(true);
     try {
@@ -139,6 +134,11 @@ export default function SupportTickets() {
       console.error('Failed to load counts:', error);
     }
   }, []);
+
+  useEffect(() => {
+    loadTickets();
+    loadCounts();
+  }, [loadTickets, loadCounts]);
 
   const handleTicketCreated = () => {
     loadTickets();
