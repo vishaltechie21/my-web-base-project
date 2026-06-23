@@ -818,7 +818,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         hasInventoryManagementFeature && (
           <div className="relative" onMouseEnter={() => handleMouseEnter('inventory')} onMouseLeave={handleMouseLeave}>
             <SectionHeader
-              title={['administrator', 'agent'].includes(profile?.role || '') ? 'Units' : 'Inventory Management'}
+              title="Inventory Management"
               icon={<i className="fas fa-warehouse"></i>}
               isOpen={inventoryOpen}
               onClick={() => handleDropdownToggle('inventory')}
