@@ -741,7 +741,7 @@ export default function PlotDetailsModal({
       return
     }
 
-    const canSave = plot ? ((plot.status !== 'sold' || isAdministrator) && canEditUnit) : canEditUnit
+    const canSave = canEditUnit
 
     if (!hasFormChanges || !canSave) {
       onClose()
@@ -1178,14 +1178,14 @@ export default function PlotDetailsModal({
   const isSoldOrRegistryUnit = plot?.status === 'sold' || plot?.status === 'registry'
 
   // General details (number, location, description, status, dimensions, price)
-  // are read-only if the unit is already sold.
-  const isGeneralReadOnly = isSoldOrRegistryUnit && !isAdministrator
+  // are read-only if the user does not have permission to edit units of the current status.
+  const isGeneralReadOnly = !canEditUnit
 
-  // Sale info (sold_to, sold_by) is read-only if the unit is sold AND user is not an admin.
-  const isSaleReadOnly = isSoldOrRegistryUnit && !isAdministrator
+  // Sale info (sold_to, sold_by) is read-only if the user does not have permission to edit units of the current status.
+  const isSaleReadOnly = !canEditUnit
 
-  // The modal is effectively read-only for non-administrators on sold units
-  const isEffectivelyReadOnly = isSoldOrRegistryUnit && !isAdministrator
+  // The modal is effectively read-only for non-administrators on sold units when they lack the status-specific permission.
+  const isEffectivelyReadOnly = isSoldOrRegistryUnit && !canEditUnit
 
   const disableSubmitButton =
     submitting ||
@@ -1394,8 +1394,9 @@ export default function PlotDetailsModal({
                   if (status.value === 'resell') {
                     // Always show if it's the current status to avoid confusion
                     if (formData.status === 'resell') return true
-                    // Only show for administrators
-                    if (profile?.role !== 'administrator') return false
+                    // Show if administrator, organization, or has edit_unit_resell permission
+                    const hasResellPerm = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermission('edit_unit_resell')
+                    if (!hasResellPerm) return false
                     // AND only if the unit was previously Sold or Registered
                     const wasSoldOrRegistered = plot?.status === 'sold' || plot?.status === 'registry'
                     return wasSoldOrRegistered
@@ -2151,7 +2152,7 @@ export default function PlotDetailsModal({
               >
                 Cancel
               </button>
-              {(plot?.status !== 'sold' || isAdministrator) && canEditUnit && (
+              {canEditUnit && (
                 <button
                   type="submit"
                   disabled={disableSubmitButton}
