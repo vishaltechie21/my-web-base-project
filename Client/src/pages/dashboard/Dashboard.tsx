@@ -1834,7 +1834,7 @@ function getMetricsCards({
       icon: "fas fa-folder",
       onClick: () => {
         setActiveCard?.('projects')
-        navigateTo('/manager/manage-inventory')
+        navigateTo('/projects')
       },
       isActive: activeCard === 'projects',
       variant: 'error'
