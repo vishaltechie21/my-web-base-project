@@ -501,7 +501,7 @@ export default function Dashboard() {
                 Welcome back, {user?.name}!
               </h1>
               <p className="text-neutral-500 text-xs mt-0.5">
-                Role: <span className="font-semibold text-neutral-600">{formatRoleLabel(user?.role || null)}</span>
+                Designation: <span className="font-semibold text-neutral-600">{dashboardUser?.designation?.trim() || formatRoleLabel(dashboardUser?.role || null)}</span>
               </p>
             </div>
           </div>
