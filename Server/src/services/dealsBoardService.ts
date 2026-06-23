@@ -1,6 +1,6 @@
 import { supabase } from '../config/database.js'
-import { getManagerAgentIds } from './leadAccess.js'
-import { HierarchyService } from '../authorization/HierarchyService.js'
+import type { LeadAccessContext } from './leadAccess.js'
+import { LeadAccessService } from './LeadAccessService.js'
 
 export type DealsViewType = 'all' | 'won' | 'lost' | 'reopen'
 
@@ -8,6 +8,52 @@ type ProfileLike = {
   id: string
   role: string
   organization_id?: string | null
+  permissions?: string[] | null
+}
+
+function toLeadAccessContext(profile: ProfileLike): LeadAccessContext {
+  return {
+    userId: profile.id,
+    userRole: profile.role,
+    organizationId: profile.organization_id ?? null,
+    permissions: profile.permissions ?? null,
+  }
+}
+
+async function resolveDealsScope(profile: ProfileLike): Promise<{ managerAssigneeIds: string[] }> {
+  if (profile.role === 'administrator' || profile.role === 'organization') {
+    return { managerAssigneeIds: [] }
+  }
+
+  const managerAssigneeIds = await LeadAccessService.getManagerVisibleAssigneeIds(
+    profile.id,
+    profile.organization_id ?? null
+  )
+  return { managerAssigneeIds }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function applyDealsVisibilitySync(
+  query: any,
+  profile: ProfileLike,
+  scope: { managerAssigneeIds: string[] }
+): any {
+  const ctx = toLeadAccessContext(profile)
+
+  if (profile.role === 'administrator') {
+    if (profile.organization_id) {
+      return query.eq('organization_id', profile.organization_id)
+    }
+    return query
+  }
+
+  if (profile.role === 'organization') {
+    return query.eq('organization_id', profile.id)
+  }
+
+  return LeadAccessService.applyLeadListVisibility(query, ctx, {
+    managerAssigneeIds: scope.managerAssigneeIds,
+  })
 }
 
 function leadSelectWithJoins() {
@@ -56,17 +102,11 @@ export class DealsBoardService {
     if (timelineError) throw timelineError
 
     const orgId = profile.organization_id || (profile.role === 'organization' ? profile.id : null);
-    let descendantIds: string[] = [];
+    let allowedIds: string[] = [profile.id];
     if (orgId && profile.role !== 'organization' && profile.role !== 'administrator') {
-      descendantIds = await HierarchyService.getDescendantUserIds(orgId, profile.id);
-    } else if (profile.role !== 'organization' && profile.role !== 'administrator') {
-      const { data: legacyDescendants } = await supabase
-        .from('users')
-        .select('id')
-        .eq('parent_id', profile.id);
-      descendantIds = (legacyDescendants || []).map((u) => u.id);
+      const visible = await LeadAccessService.getManagerVisibleAssigneeIds(profile.id, orgId);
+      allowedIds = visible;
     }
-    const allowedIds = [profile.id, ...descendantIds];
 
     const mappedRows = (timelineData ?? [])
       .map((event: Record<string, unknown>) => {
@@ -153,30 +193,14 @@ export class DealsBoardService {
       query = query.in('deal_stage', ['Closed Won', 'Closed Lost'])
     }
 
+    const dealsScope = await resolveDealsScope(profile)
+
     if (profile.role === 'administrator') {
       if (profile.organization_id) {
         query = query.eq('organization_id', profile.organization_id)
       }
-    } else if (profile.role === 'organization') {
-      query = query.eq('organization_id', profile.id)
     } else {
-      const orgId = profile.organization_id || null;
-      let descendantIds: string[] = [];
-      if (orgId) {
-        descendantIds = await HierarchyService.getDescendantUserIds(orgId, profile.id);
-      } else {
-        const { data: legacyDescendants } = await supabase
-          .from('users')
-          .select('id')
-          .eq('parent_id', profile.id);
-        descendantIds = (legacyDescendants || []).map((u) => u.id);
-      }
-
-      if (descendantIds.length > 0) {
-        query = query.in('assigned_to', [profile.id, ...descendantIds])
-      } else {
-        query = query.eq('assigned_to', profile.id)
-      }
+      query = applyDealsVisibilitySync(query, profile, dealsScope)
     }
 
     const { data, error } = await query
@@ -197,44 +221,38 @@ export class DealsBoardService {
     negotiationCount: number
     otherDealsCount: number
   }> {
-    const orgId = profile.organization_id || (profile.role === 'organization' ? profile.id : null);
-    let descendantIds: string[] = [];
-    if (orgId && profile.role !== 'organization' && profile.role !== 'administrator') {
-      descendantIds = await HierarchyService.getDescendantUserIds(orgId, profile.id);
-    } else if (profile.role !== 'organization' && profile.role !== 'administrator') {
-      const { data: legacyDescendants } = await supabase
-        .from('users')
-        .select('id')
-        .eq('parent_id', profile.id);
-      descendantIds = (legacyDescendants || []).map((u) => u.id);
-    }
+    const dealsScope = await resolveDealsScope(profile)
 
-    const buildBaseQuery = () => {
+    const getBase = () => {
       let q = supabase.from('leads').select('id', { count: 'exact', head: true }).eq('is_deal', true)
 
       if (profile.role === 'administrator') {
         if (profile.organization_id) {
           q = q.eq('organization_id', profile.organization_id)
         }
-      } else if (profile.role === 'organization') {
-        q = q.eq('organization_id', profile.id)
       } else {
-        const allowedAssignees = [profile.id, ...descendantIds];
-        if (allowedAssignees.length > 1) {
-          q = q.in('assigned_to', allowedAssignees);
-        } else {
-          q = q.eq('assigned_to', profile.id);
-        }
+        q = applyDealsVisibilitySync(q, profile, dealsScope)
       }
+
       return q
     }
 
-    const { count: totalCount } = await buildBaseQuery()
-    const { count: qualified } = await buildBaseQuery().or('deal_stage.eq.Qualified,deal_stage.is.null')
-    const { count: siteVisit } = await buildBaseQuery().eq('deal_stage', 'Site Visit')
-    const { count: quotation } = await buildBaseQuery().eq('deal_stage', 'Quotation')
-    const { count: negotiation } = await buildBaseQuery().eq('deal_stage', 'Negotiation')
-    const { count: otherDeals } = await buildBaseQuery().in('deal_stage', ['Closed Won', 'Closed Lost'])
+    const [totalResult, qualifiedResult, siteVisitResult, quotationResult, negotiationResult, otherDealsResult] =
+      await Promise.all([
+        getBase(),
+        getBase().or('deal_stage.eq.Qualified,deal_stage.is.null'),
+        getBase().eq('deal_stage', 'Site Visit'),
+        getBase().eq('deal_stage', 'Quotation'),
+        getBase().eq('deal_stage', 'Negotiation'),
+        getBase().in('deal_stage', ['Closed Won', 'Closed Lost']),
+      ])
+
+    const totalCount = totalResult.count || 0
+    const qualified = qualifiedResult.count || 0
+    const siteVisit = siteVisitResult.count || 0
+    const quotation = quotationResult.count || 0
+    const negotiation = negotiationResult.count || 0
+    const otherDeals = otherDealsResult.count || 0
 
     return {
       totalDealsCount: totalCount || 0,
