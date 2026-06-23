@@ -96,6 +96,8 @@ import Activities from "./pages/activities/Activities";
 import PrivacyPolicy from "./pages/auth/PrivacyPolicy";
 import TermsOfService from "./pages/auth/TermsOfService";
 import Support from "./pages/auth/Support";
+import SupportTickets from "./pages/SupportTickets";
+import SupportTicketDetail from "./pages/SupportTicketDetail";
 import Projects from "./pages/projects/Projects";
 import CreateProject from "./pages/projects/CreateProject";
 import EditProject from "./pages/projects/EditProject";
@@ -1081,6 +1083,22 @@ export default function App() {
                                 <CRMTaskGuard type="open">
                                   <Activities />
                                 </CRMTaskGuard>
+                              }
+                            />
+                            <Route
+                              path="/support-tickets"
+                              element={
+                                <ProtectedRoute>
+                                  <SupportTickets />
+                                </ProtectedRoute>
+                              }
+                            />
+                            <Route
+                              path="/support-tickets/view/:ticketId"
+                              element={
+                                <ProtectedRoute>
+                                  <SupportTicketDetail />
+                                </ProtectedRoute>
                               }
                             />
                             <Route
