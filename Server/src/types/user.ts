@@ -27,5 +27,6 @@ export interface CrmUserProfile {
   has_team_visibility?: boolean;
   descendant_ids?: string[];
   visible_team_ids?: string[];
+  hrms_team_only?: boolean | null;
   system_role?: 'administrator' | 'organization' | 'user' | null;
 }

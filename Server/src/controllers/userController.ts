@@ -13,6 +13,7 @@ import { LegacyPermissionEvaluator } from '../authorization/LegacyPermissionEval
 import { shouldEnforceNewAuthorization } from '../authorization/authMode.js';
 import { ProjectAgentController } from './projectAgentController.js';
 import { userCanReceiveLeadTransfers } from '../authorization/leadAuthorization.js';
+import { canAssignHrmsTeamOnly } from '../authorization/hrmsTeamOnly.js';
 
 interface CreateOrganizationRequest {
   name: string;
@@ -1144,6 +1145,22 @@ export class UserController {
       const plainPassword = trimmedPassword;
       const passwordHash = hashPassword(plainPassword);
 
+      const hrmsTeamOnlyRequested = extra.hrms_team_only === true;
+      if (
+        hrmsTeamOnlyRequested &&
+        !canAssignHrmsTeamOnly({
+          role: role || 'agent',
+          permissions: Array.isArray(permissions) ? permissions : [],
+        })
+      ) {
+        res.status(400).json({
+          success: false,
+          error:
+            'Team-only HRMS mode is only available for managers or users with team attendance/leave permissions',
+        });
+        return;
+      }
+
       const r_manager_id = reporting_manager_id || null;
       const hierarchyParentId = r_manager_id ?? orgId;
       let systemRoleValue = 'user';
@@ -1254,7 +1271,17 @@ export class UserController {
         return;
       }
 
-      const { role, organization_id, organizationId, reporting_manager_id, hr_manager_id, status, search, permission } = req.query;
+      const {
+        role,
+        organization_id,
+        organizationId,
+        reporting_manager_id,
+        hr_manager_id,
+        status,
+        search,
+        permission,
+        for_hrms_roster,
+      } = req.query;
 
       let query = supabase.from('users').select('*');
 
@@ -1322,6 +1349,10 @@ export class UserController {
       if (hr_manager_id) query = query.eq('hr_manager_id', hr_manager_id);
       if (permission && typeof permission === 'string') {
         query = query.contains('permissions', [permission]);
+      }
+
+      if (for_hrms_roster === 'true') {
+        query = query.neq('hrms_team_only', true);
       }
 
       const { data, error } = await query.order('name');
@@ -1399,6 +1430,7 @@ export class UserController {
         hr_manager_id,
         role,
         projectIds,
+        hrms_team_only,
         // Exclude virtual/computed properties from going to supabase update payload
         is_supervisor,
         descendant_ids,
@@ -1448,6 +1480,28 @@ export class UserController {
       }
       if (designation !== undefined) {
         updateData.designation = designation;
+      }
+
+      if (hrms_team_only !== undefined) {
+        const requestedTeamOnly = hrms_team_only === true;
+        const effectivePermissions = Array.isArray(permissions)
+          ? permissions
+          : (existingUser.permissions as string[] | null);
+        if (
+          requestedTeamOnly &&
+          !canAssignHrmsTeamOnly({
+            role: resolvedRole,
+            permissions: effectivePermissions,
+          })
+        ) {
+          res.status(400).json({
+            success: false,
+            error:
+              'Team-only HRMS mode is only available for managers or users with team attendance/leave permissions',
+          });
+          return;
+        }
+        updateData.hrms_team_only = requestedTeamOnly;
       }
 
       const uuidFields = [
@@ -2541,6 +2595,108 @@ export class UserController {
       const message = error instanceof Error ? error.message : 'Internal server error';
       const status = message === 'Grant not found' ? 404 : 500;
       res.status(status).json({ success: false, error: message });
+    }
+  }
+
+  /**
+   * Delete user and perform cleanups (call logs, documents, etc.)
+   * DELETE /api/users/:id
+   */
+  static async deleteUser(req: Request, res: Response): Promise<void> {
+    try {
+      const { id: userIdToDelete } = req.params;
+
+      if (!userIdToDelete) {
+        res.status(400).json({ success: false, error: 'User ID to delete is required' });
+        return;
+      }
+
+      // 1. Fetch user to delete
+      const { data: userToDelete, error: userError } = await supabase
+        .from('users')
+        .select('id, organization_id, role')
+        .eq('id', userIdToDelete)
+        .single();
+
+      if (userError || !userToDelete) {
+        res.status(404).json({ success: false, error: 'User to delete not found' });
+        return;
+      }
+
+      const orgId = userToDelete.organization_id;
+      if (!orgId) {
+        res.status(400).json({ success: false, error: 'User to delete must belong to an organization' });
+        return;
+      }
+
+      // Check hierarchy/role access permissions (same as deleteAndTransferUser)
+      const customReq = req as CustomRequest;
+      const reqRole = customReq.userRole;
+      const reqUserId = customReq.userId;
+
+      if (reqRole !== 'administrator') {
+        if (reqRole === 'organization') {
+          if (customReq.organizationId !== orgId) {
+            res.status(403).json({ success: false, error: 'Forbidden: Cannot delete user from another organization' });
+            return;
+          }
+        } else if (reqRole === 'manager') {
+          // Verify that userIdToDelete is a descendant of the manager reqUserId
+          const { data: closureData, error: closureError } = await supabase
+            .from('reporting_closure')
+            .select('descendant_id')
+            .eq('ancestor_id', reqUserId)
+            .eq('descendant_id', userIdToDelete)
+            .eq('organization_id', orgId)
+            .single();
+
+          if (closureError || !closureData) {
+            res.status(403).json({ success: false, error: 'Forbidden: You can only delete users reporting to you' });
+            return;
+          }
+        } else {
+          res.status(403).json({ success: false, error: 'Forbidden: Insufficient permissions to delete users' });
+          return;
+        }
+      }
+
+      // 2. Clear remaining user references that block deletion in call_logs
+      const { error: callLogsError } = await supabase
+        .from('call_logs')
+        .update({ agent_id: null })
+        .eq('agent_id', userIdToDelete);
+
+      if (callLogsError) {
+        throw new Error(`Failed to unassign call logs: ${callLogsError.message}`);
+      }
+
+      // 3. Delete documents uploaded by this user
+      const { error: docsError } = await supabase
+        .from('hrms_documents')
+        .delete()
+        .eq('uploaded_by', userIdToDelete);
+
+      if (docsError) {
+        throw new Error(`Failed to delete user documents: ${docsError.message}`);
+      }
+
+      // 4. Permanently delete the user
+      const { error: deleteError } = await supabase
+        .from('users')
+        .delete()
+        .eq('id', userIdToDelete);
+
+      if (deleteError) {
+        throw new Error(`Failed to delete user: ${deleteError.message}`);
+      }
+
+      // 5. Rebuild closure tree
+      await ReportingClosureService.rebuildForOrganization(orgId);
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('[UserController] Error in deleteUser:', error);
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }
   }
 }

@@ -58,6 +58,7 @@ export interface CreateUserRequest {
   designation?: string | null;
   permissions?: string[];
   features?: string[];
+  hrms_team_only?: boolean;
 }
 
 export interface UserCreationResponse {
@@ -509,6 +510,29 @@ export class UserService {
         method: 'POST',
         headers: this.getAuthHeaders(),
         body: JSON.stringify({ transferToId }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to delete user: ${response.statusText}`);
+      }
+
+      return result;
+    } catch (error) {
+      console.error('Error deleting user:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Permanently delete a user/agent/manager and clean up call logs/documents on backend.
+   */
+  static async deleteUser(id: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/${id}`, {
+        method: 'DELETE',
+        headers: this.getAuthHeaders(),
       });
 
       const result = await response.json();
