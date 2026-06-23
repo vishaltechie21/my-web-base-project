@@ -6,6 +6,8 @@ import { HrmsTaskService } from '../../services/hrmsTaskService'
 import { EmployeeService } from '../../services/employeeService'
 import { HrManagementService } from '../../services/hrManagementService'
 import { DocumentService } from '../../services/documentService'
+import { isStructuralSupervisor, hasTeamVisibility } from '../../utils/teamVisibility'
+import { CustomSelect } from '../../components/ui/CustomSelect'
 
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
@@ -47,16 +49,21 @@ function useDebounce<T>(value: T, delay: number): T {
 export default function Tasks() {
   const { data: profile } = useProfile()
   const { permissions: contextPermissions } = usePermissions()
+
+  const isSupervisor = useMemo(() => {
+    return profile ? (profile.role === 'manager' || isStructuralSupervisor(profile) || hasTeamVisibility(profile)) : false
+  }, [profile])
+
   const [loading, setLoading] = useState(true)
   const [tasks, setTasks] = useState<HrmsTask[]>([])
 
   const setAndFilterTasks = useCallback((loadedTasks: HrmsTask[]) => {
     let userTasks = loadedTasks || []
-    if (profile?.role === 'agent' || profile?.role === 'other') {
+    if ((profile?.role === 'agent' || profile?.role === 'other') && !isSupervisor) {
       userTasks = userTasks.filter(t => t.assigned_to === profile?.id)
     }
     setTasks(userTasks)
-  }, [profile])
+  }, [profile, isSupervisor])
 
   const [employees, setEmployees] = useState<TaskAssignableUser[]>([])
   const [showCreateModal, setShowCreateModal] = useState(false)
@@ -119,84 +126,38 @@ export default function Tasks() {
         const employeeService = new EmployeeService(profile)
         const organizationId = profile.role === 'administrator' ? null : profile.organization_id || profile.id
 
-        // Load employees for task assignment
-        if (['administrator', 'organization', 'hr', 'manager'].includes(profile.role)) {
-          if (profile.role === 'hr') {
-            const hrEmployees = await HrManagementService.getHrEmployees()
-            const mappedHrEmployees: TaskAssignableUser[] = hrEmployees
-              .filter(emp => ['agent', 'manager', 'other'].includes(emp.role))
-              .map((emp) => ({
-                id: emp.id,
-                name: emp.name,
-                email: emp.email,
-                role: emp.role,
-                hr_manager_id: emp.hr_manager_id,
-                organization_id: emp.organization_id
-              }))
-            setEmployees(mappedHrEmployees)
-          } else if (profile.role === 'manager') {
-            const teamMembers = await employeeService.getEmployeesByOrganization(
-              profile.organization_id || profile.id,
-              { roles: ['agent'], reporting_manager_id: profile.id }
-            )
+        // Load employees for task assignment (matching the logic in Employees.tsx)
+        if (['administrator', 'organization', 'hr'].includes(profile.role) || isSupervisor) {
+          const targetOrgId = profile.role === 'administrator' ? '' : (profile.organization_id || profile.id)
+          const loadedEmployees = await employeeService.getEmployeesByOrganization(targetOrgId, {
+            roles: ['manager', 'agent', 'hr', 'other', 'sub_admin', 'user']
+          })
 
-            // Include manager themselves in the list so they can assign tasks to themselves
-            const mappedTeamMembers: TaskAssignableUser[] = [
-              // Manager themselves (first in list)
-              {
-                id: profile.id,
-                name: profile.name || 'Myself',
-                email: profile.email,
-                role: profile.role,
-                department: profile.department,
-                hr_manager_id: null,
-                organization_id: profile.organization_id
-              },
-              // Team members
-              ...(teamMembers || []).map((emp) => ({
-                id: emp.id,
-                name: emp.name,
-                email: emp.email,
-                role: emp.role,
-                department: emp.department,
-                hr_manager_id: null,
-                organization_id: emp.organization_id
-              }))
-            ]
-            setEmployees(mappedTeamMembers)
-          } else if (profile.role === 'administrator') {
-            // Administrators can see all employees from all organizations
-            const allEmployees = await employeeService.getEmployeesByOrganization(
-              '',
-              { roles: ['agent', 'manager', 'other'] }
-            )
+          const mappedEmployees: TaskAssignableUser[] = (loadedEmployees || []).map((emp) => ({
+            id: emp.id,
+            name: emp.name,
+            email: emp.email,
+            role: emp.role,
+            department: emp.department,
+            hr_manager_id: emp.hr_manager_id,
+            organization_id: emp.organization_id
+          }))
 
-            const mappedEmployees: TaskAssignableUser[] = (allEmployees || [])
-              .map((emp) => ({
-                id: emp.id,
-                name: emp.name,
-                email: emp.email,
-                role: emp.role,
-                department: emp.department,
-                hr_manager_id: emp.hr_manager_id,
-                organization_id: emp.organization_id
-              }))
-            setEmployees(mappedEmployees)
-          } else if (organizationId) {
-            const loadedEmployees = await employeeService.getEmployeesByOrganization(organizationId)
-            const mappedEmployees: TaskAssignableUser[] = loadedEmployees
-              .filter(emp => ['agent', 'manager', 'other'].includes(emp.role))
-              .map((emp) => ({
-                id: emp.id,
-                name: emp.name,
-                email: emp.email,
-                role: emp.role,
-                department: emp.department,
-                hr_manager_id: emp.hr_manager_id,
-                organization_id: emp.organization_id
-              }))
-            setEmployees(mappedEmployees)
+          // Ensure the user themselves is in the list
+          const hasSelf = mappedEmployees.some(emp => emp.id === profile.id)
+          if (!hasSelf) {
+            mappedEmployees.unshift({
+              id: profile.id,
+              name: profile.name || 'Myself',
+              email: profile.email,
+              role: profile.role,
+              department: profile.department,
+              hr_manager_id: null,
+              organization_id: profile.organization_id
+            })
           }
+
+          setEmployees(mappedEmployees)
         }
 
         // Load tasks
@@ -345,7 +306,7 @@ export default function Tasks() {
     return days
   }, [tasks])
 
-  const isEmployeeSelfViewing = profile?.role === 'agent' || profile?.role === 'other'
+  const isEmployeeSelfViewing = (profile?.role === 'agent' || profile?.role === 'other') && !isSupervisor
 
   // Derived data for self viewing pie chart
   const selfPieData = useMemo(() => {
@@ -713,7 +674,7 @@ export default function Tasks() {
     }
   }
 
-  const canCreateTask = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermissionSync(profile, 'create_hr_tasks', contextPermissions)
+  const canCreateTask = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermissionSync(profile, 'create_hr_tasks', contextPermissions) || isSupervisor
   const canDeleteTask = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'hr'
 
   const getStatusColor = (status: HrmsTaskStatus) => {
@@ -806,6 +767,16 @@ export default function Tasks() {
       })
     }
   }
+
+  const employeeOptions = useMemo(() => {
+    return [
+      { value: '', label: 'Select employee' },
+      ...employees.map((emp) => ({
+        value: emp.id,
+        label: `${emp.name} (${emp.role})`,
+      }))
+    ]
+  }, [employees])
 
   if (loading) {
     return <Loader />
@@ -1453,19 +1424,14 @@ export default function Tasks() {
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Assign To <span className="text-error">*</span>
                 </label>
-                <select
+                <CustomSelect
                   value={createForm.assigned_to}
-                  onChange={(e) => setCreateForm({ ...createForm, assigned_to: e.target.value })}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                  required
-                >
-                  <option value="">Select employee</option>
-                  {employees.map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {emp.name} ({emp.role})
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setCreateForm({ ...createForm, assigned_to: String(val) })}
+                  options={employeeOptions}
+                  placeholder="Select employee"
+                  searchable
+                  fullWidth
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
