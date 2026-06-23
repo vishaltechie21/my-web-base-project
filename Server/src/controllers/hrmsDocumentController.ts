@@ -1,5 +1,7 @@
 import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
+import type { CustomRequest } from '../middleware/auth.js';
+import { getRequestAuthContext } from '../authorization/requestAuthContext.js';
 
 export class HrmsDocumentController {
   /**
@@ -7,7 +9,22 @@ export class HrmsDocumentController {
    */
   static async createDocument(req: Request, res: Response): Promise<void> {
     try {
-      const { user_id, document_type, title, file_path, file_name, file_size, mime_type, uploaded_by, is_confidential, expiry_date, metadata } = req.body;
+      const ctx = await getRequestAuthContext(req as CustomRequest);
+      if (!ctx) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+
+      let { user_id } = req.body;
+      const { document_type, title, file_path, file_name, file_size, mime_type, uploaded_by, is_confidential, expiry_date, metadata } = req.body;
+
+      const hasManagePermission = ctx.permissions.some(
+        (p) => p.module === 'hrms' && p.action === 'documents.manage'
+      ) || ctx.legacyRole === 'administrator' || ctx.legacyRole === 'organization';
+
+      if (!hasManagePermission) {
+        user_id = ctx.userId;
+      }
 
       const { data, error } = await supabase
         .from('hrms_documents')
@@ -40,7 +57,28 @@ export class HrmsDocumentController {
    */
   static async getDocuments(req: Request, res: Response): Promise<void> {
     try {
+      const ctx = await getRequestAuthContext(req as CustomRequest);
+      if (!ctx) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+
       const { userId, documentType, organizationId, managerId } = req.query;
+
+      const hasManagePermission = ctx.permissions.some(
+        (p) => p.module === 'hrms' && p.action === 'documents.manage'
+      ) || ctx.legacyRole === 'administrator' || ctx.legacyRole === 'organization';
+
+      let queryUserId = userId;
+      let queryManagerId = managerId;
+      let queryOrgId = organizationId;
+
+      if (!hasManagePermission) {
+        // Standard user can only query their own documents
+        queryUserId = ctx.userId;
+        queryManagerId = undefined;
+        queryOrgId = undefined;
+      }
 
       let query = supabase
         .from('hrms_documents')
@@ -50,15 +88,15 @@ export class HrmsDocumentController {
           user:users!hrms_documents_user_id_fkey!inner (id, name, email, organization_id, reporting_manager_id)
         `);
       
-      if (organizationId) {
+      if (queryOrgId) {
         // Filter by organization via the joined users table
-        query = query.eq('user.organization_id', organizationId);
-      } else if (managerId) {
+        query = query.eq('user.organization_id', queryOrgId);
+      } else if (queryManagerId) {
         // Filter by manager via the joined users table
-        query = query.eq('user.reporting_manager_id', managerId);
-      } else if (userId) {
-        if (Array.isArray(userId)) {
-          const validIds = userId.filter(id => 
+        query = query.eq('user.reporting_manager_id', queryManagerId);
+      } else if (queryUserId) {
+        if (Array.isArray(queryUserId)) {
+          const validIds = queryUserId.filter(id => 
             id && 
             typeof id === 'string' && 
             id !== '[object Object]' && 
@@ -72,7 +110,7 @@ export class HrmsDocumentController {
           }
           query = query.in('user_id', validIds);
         } else {
-          const userIdStr = String(userId);
+          const userIdStr = String(queryUserId);
           if (userIdStr === '[object Object]' || userIdStr.includes('[object') || userIdStr.length <= 30) {
             res.json({ success: true, data: [] });
             return;

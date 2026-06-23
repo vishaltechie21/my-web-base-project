@@ -7,8 +7,8 @@ const router = Router();
 
 router.use(extractUserFromHeaders);
 
-router.post('/api/hrms-documents', authz.hrms.documentsManage, HrmsDocumentController.createDocument);
-router.get('/api/hrms-documents', authz.hrms.documentsManage, HrmsDocumentController.getDocuments);
+router.post('/api/hrms-documents', authz.hrms.documentsCreate, HrmsDocumentController.createDocument);
+router.get('/api/hrms-documents', authz.hrms.documentsView, HrmsDocumentController.getDocuments);
 router.delete('/api/hrms-documents/:id', authz.hrms.documentsManage, HrmsDocumentController.deleteDocument);
 router.get('/api/hrms-documents/expiring', authz.hrms.documentsManage, HrmsDocumentController.getExpiringDocuments);
 
