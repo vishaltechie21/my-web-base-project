@@ -184,7 +184,7 @@ export default function TaskWidget({ user }: TaskWidgetProps) {
 
   return (
     <div
-      className="fixed z-[9999] flex flex-col items-end"
+      className="fixed z-9999 flex flex-col items-end"
       ref={widgetRef}
       style={{ bottom: `${position.bottom}px`, right: `${position.right}px` }}
     >
@@ -283,7 +283,7 @@ export default function TaskWidget({ user }: TaskWidgetProps) {
                   className="p-3 bg-background-secondary rounded-xl border border-neutral-100 shadow-sm hover:shadow-lg hover:border-primary/20 hover:-translate-y-0.5 transition-all duration-200 group cursor-pointer"
                 >
                   <div className="flex items-start gap-3">
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm ${
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${
                       task.task_metadata.task_type === 'call' ? 'bg-info/10 text-info' :
                       task.task_metadata.task_type === 'meeting' ? 'bg-success/10 text-success' :
                       'bg-warning/10 text-warning-dark'

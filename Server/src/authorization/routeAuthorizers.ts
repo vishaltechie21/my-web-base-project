@@ -47,6 +47,7 @@ export const authz = {
     leavesApprove: authorizeAny([
       { module: 'hrms', action: 'leaves.approve' },
       { module: 'hrms', action: 'leaves.receive_leave' },
+      { module: 'hrms', action: 'leaves.accept' },
     ]),
     performanceManage: authorize('hrms', 'performance.manage'),
     documentsManage: authorize('hrms', 'documents.manage'),
@@ -68,6 +69,7 @@ export const authz = {
   },
   units: {
     view: authorize('units', 'view'),
+    dashboard: authorize('units', 'dashboard'),
     edit: authorize('units', 'edit'),
     export: authorize('units', 'export'),
     timelineManage: authorize('units', 'timeline.manage'),
@@ -186,10 +188,9 @@ export const authz = {
     ]),
   },
   sessions: {
-    manage: authorizeAny([
-      { module: 'users', action: 'view' },
-      { module: 'users', action: 'delete' },
-    ]),
+    view: authorize('sessions', 'view'),
+    revoke: authorize('sessions', 'revoke'),
+    reports: authorize('sessions', 'reports'),
   },
   integrations: {
     googleAdsView: authorize('integrations', 'google_ads.view'),
@@ -202,6 +203,7 @@ export const authz = {
   notices: {
     view: authorizeAny([
       { module: 'hrms', action: 'employees.view' },
+      { module: 'hrms', action: 'attendance.manage' },
       { module: 'hrms', action: 'module' },
     ]),
     manage: authorize('hrms', 'performance.manage'),
@@ -210,6 +212,7 @@ export const authz = {
     access: authorizeAny([
       { module: 'users', action: 'view' },
       { module: 'hrms', action: 'employees.view' },
+      { module: 'hrms', action: 'module' },
     ]),
   },
   notifications: {

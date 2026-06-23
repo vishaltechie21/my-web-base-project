@@ -21,6 +21,7 @@ import type { CrmUserProfile } from '../../types/user'
 import { LeaveRequestService } from '../../services/leaveRequestService'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { getItemsPerPageFromSearchParams } from '../../utils/pagination'
+import { hasTeamVisibility } from '../../utils/teamVisibility'
 
 // Sub-components
 import MyAttendanceView from './attendance/MyAttendanceView'
@@ -228,7 +229,7 @@ export default function Attendance() {
   const canManageAttendance = profile?.role === 'hr' || hasPermission('manage_attendance')
   const isEmployee =
     profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'other'
-  const isManagerOrSupervisor = profile?.role === 'manager' || profile?.is_supervisor === true
+  const isManagerOrSupervisor = profile?.role === 'manager' || hasTeamVisibility(profile)
 
   const isEmployeeView = useMemo(() => {
     if (
@@ -355,7 +356,7 @@ export default function Attendance() {
         const today = new Date()
         today.setHours(0, 0, 0, 0)
 
-        if ((profile.role === 'agent' || profile.role === 'other') && !profile.is_supervisor) {
+        if ((profile.role === 'agent' || profile.role === 'other') && !hasTeamVisibility(profile)) {
           // Agent-only view
           setEmployees([profile])
           setTotalEmployees(1)
@@ -447,7 +448,7 @@ export default function Attendance() {
             setTodayPresent(0)
             setTodayAbsent(1)
           }
-        } else if (profile.role === 'manager' || profile.is_supervisor === true) {
+        } else if (profile.role === 'manager' || hasTeamVisibility(profile)) {
           // Manager / Supervisor view
           const rawEmps = await employeeService.getEmployeesByOrganization(
             effectiveOrgId as string,
@@ -752,16 +753,25 @@ export default function Attendance() {
             const result = await leaveRequestService.getLeaveRequests({
               organizationId: effectiveOrgId as string,
               status: 'approved',
-              startDate: todayStr,
-              endDate: todayStr,
             })
 
             if (result.success && result.data) {
-              const leaveIds = new Set<string>(
-                result.data
-                  .filter((leave) => allEmpIds.includes(leave.user_id))
-                  .map((leave) => leave.user_id),
-              )
+              const activeLeaves = result.data.filter((leave) => {
+                if (!allEmpIds.includes(leave.user_id)) return false
+
+                if (leave.is_short_leave) {
+                  return leave.sl_date === todayStr
+                } else {
+                  return (
+                    leave.start_date &&
+                    leave.end_date &&
+                    todayStr >= leave.start_date &&
+                    todayStr <= leave.end_date
+                  )
+                }
+              })
+
+              const leaveIds = new Set<string>(activeLeaves.map((leave) => leave.user_id))
               setTodayOnLeave(leaveIds.size)
               setTodayOnLeaveIds(leaveIds)
               setLeaveDataLoaded(true)

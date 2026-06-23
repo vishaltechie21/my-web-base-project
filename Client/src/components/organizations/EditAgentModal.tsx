@@ -11,6 +11,8 @@ import {
 } from '../../utils/inputSanitizers'
 import OrganizationPasswordReset from './OrganizationPasswordReset'
 import { UserService } from '../../services/userService'
+import { useProfile } from '../../hooks/useProfile'
+import { useNavigate } from 'react-router-dom'
 
 interface EditAgentModalProps {
   agent: CrmUserProfile
@@ -33,6 +35,10 @@ export default function EditAgentModal({
   onClose,
   onUpdate
 }: EditAgentModalProps) {
+  const { data: profile } = useProfile()
+  const navigate = useNavigate()
+  const canManageVisibilityGrants =
+    profile?.role === 'organization' || profile?.role === 'administrator'
   const isAiAgent = agent.agent_type === 'ai' || agent.profile_type === 'ai_agent'
   const existingPrefs = (agent.preferences as Record<string, unknown> | null) || null
   const existingAiProviderRaw = String(existingPrefs?.ai_calling_provider || '').trim().toLowerCase()
@@ -522,6 +528,30 @@ export default function EditAgentModal({
           </div>
 
           <OrganizationPasswordReset organization={agent} />
+
+          {canManageVisibilityGrants &&
+            agent.role !== 'organization' &&
+            agent.role !== 'administrator' && (
+            <div className="rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-neutral-700">
+              <p className="font-medium text-neutral-900 mb-1">
+                <i className="fas fa-eye mr-2 text-primary" aria-hidden />
+                Delegated team visibility
+              </p>
+              <p className="text-xs text-neutral-600 mb-2">
+                Grant this user view access to another team&apos;s data without making them a supervisor.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose()
+                  navigate(`/organization/team/create?userId=${agent.id}`)
+                }}
+                className="text-xs font-semibold text-primary hover:text-primary-dark underline"
+              >
+                Manage in full Edit User screen →
+              </button>
+            </div>
+          )}
 
           {/* Footer */}
           <div className="flex items-center justify-end space-x-3 pt-4">

@@ -6,8 +6,8 @@ import { usePermissions } from './permissions-context'
 import { useAuthorizationAccess } from './authorization-context'
 import { FEATURE_PERMISSION_BYPASS } from '../../utils/routeAccessConfig'
 import { evaluateModuleAction } from '../../utils/moduleActionMap'
-import { passesFeatureRouteGate } from '../../utils/featureAccess'
-import { resolveDashboardRoute } from '../../utils/resolveHomeRoute'
+import { passesFeatureRouteGate, isPersonalHrmsSelfServiceFeature } from '../../utils/featureAccess'
+import { hasPersonalHrmsEntitlement, resolveDashboardRoute } from '../../utils/resolveHomeRoute'
 import type { CRMFeature, OrganizationPermission } from '../../types/user'
 import Loader from '../Loader'
 
@@ -77,9 +77,6 @@ export function AuthorizedRoute({
   const bypassKeys =
     explicitBypass.length > 0 ? explicitBypass : featureBypass
   const requiredPermissions = resolvePermissionList(permissions)
-  const dashboardRoute =
-    redirectTo ??
-    resolveDashboardRoute(profile ?? null, hasPermission, hasFeature, can)
 
   if (profileLoading || featuresLoading || permissionsLoading) {
     return <Loader label="Loading access..." fullScreen />
@@ -88,6 +85,13 @@ export function AuthorizedRoute({
   if (!profile) {
     return fallback ?? <Navigate to="/login" replace />
   }
+
+  const hasPersonalHrms = hasPersonalHrmsEntitlement(profile, hasFeature)
+  const isPersonalSelfService =
+    hasPersonalHrms && (!feature || isPersonalHrmsSelfServiceFeature(feature))
+  const dashboardRoute =
+    redirectTo ??
+    (hasPersonalHrms ? '/hrms' : resolveDashboardRoute(profile, hasPermission, hasFeature, can))
 
   const hasBypass = hasAnyPermission(bypassKeys, hasPermission)
   const hasRequired =
@@ -111,7 +115,7 @@ export function AuthorizedRoute({
 
   if (requiredPermissions.length > 0) {
     const isExempt = permissionExemptRoles?.includes(profile.role) ?? false
-    if (!isExempt && !hasRequired && !hasBypass) {
+    if (!isExempt && !hasRequired && !hasBypass && !isPersonalSelfService) {
       return fallback ?? <Navigate to={dashboardRoute} replace />
     }
   }

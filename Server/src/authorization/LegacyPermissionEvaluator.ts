@@ -11,6 +11,18 @@ function checkFeatureMatching(features: string[], feature: string): boolean {
   if (feature === 'hrms' && (features.includes('hrms') || features.some(f => f.startsWith('hrms_')))) {
     return true;
   }
+  if (features.includes('personal_hrms')) {
+    if (
+      feature === 'hrms' ||
+      feature === 'hrms_employees' ||
+      feature === 'hrms_attendance' ||
+      feature === 'hrms_leaves' ||
+      feature === 'hrms_performance' ||
+      feature === 'hrms_tasks'
+    ) {
+      return true;
+    }
+  }
   return false;
 }
 
@@ -126,6 +138,7 @@ function legacyPermissionToFeature(legacyPermission: string): string | null {
     working_shift: 'hrms_employees',
     working_days: 'hrms_employees',
     receive_leave: 'hrms_leaves',
+    accept_leave_request: 'hrms_leaves',
     delete_document_btn: 'hrms_documents',
     create_department_btn: 'hrms_departments',
     manage_unit_timeline: 'units',

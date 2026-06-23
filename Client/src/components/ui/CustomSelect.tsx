@@ -66,9 +66,9 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
 
     useEffect(() => {
         if (!isOpen) {
-            setSearchTerm(selectedOption?.label || '');
+            setSearchTerm(searchInTrigger ? (selectedOption?.label || '') : '');
         }
-    }, [isOpen, selectedOption?.label]);
+    }, [isOpen, selectedOption?.label, searchInTrigger]);
 
     const getVariantStyles = () => {
         switch (variant) {
@@ -137,7 +137,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                                     onMouseDown={(e) => e.preventDefault()}
                                     onClick={() => {
                                         onChange(option.value);
-                                        setSearchTerm(option.label);
+                                        if (searchInTrigger) setSearchTerm(option.label);
                                         setIsOpen(false);
                                     }}
                                     className={`
@@ -251,6 +251,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
           ${fullWidth ? 'w-full' : ''}
           ${getVariantStyles()}
           ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
+          ${triggerClassName}
         `}
             >
                 <div className="flex items-center gap-2">
@@ -307,6 +308,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                                         type="button"
                                         onClick={() => {
                                             onChange(option.value);
+                                            if (searchInTrigger) setSearchTerm(option.label);
                                             setIsOpen(false);
                                         }}
                                         className={`

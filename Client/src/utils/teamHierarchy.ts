@@ -4,13 +4,26 @@ export function getReportingToId(member: CrmUserProfile): string | null {
   return member.parent_id ?? member.reporting_manager_id ?? null
 }
 
-export function isDirectReportOf(member: CrmUserProfile, managerId: string): boolean {
-  return getReportingToId(member) === managerId
+export function isDirectReportOf(
+  member: CrmUserProfile,
+  managerId: string,
+  members?: CrmUserProfile[]
+): boolean {
+  if (getReportingToId(member) === managerId) {
+    return true
+  }
+  if (members && member.hr_manager_id === managerId) {
+    const manager = members.find((m) => m.id === managerId)
+    if (manager?.role === 'hr') {
+      return true
+    }
+  }
+  return false
 }
 
 export function getDirectReports(managerId: string, members: CrmUserProfile[]): CrmUserProfile[] {
   return members
-    .filter((member) => isDirectReportOf(member, managerId))
+    .filter((member) => isDirectReportOf(member, managerId, members))
     .sort((a, b) => (a.name || '').localeCompare(b.name || ''))
 }
 
@@ -27,7 +40,22 @@ export function getHierarchyRoots(viewerId: string, members: CrmUserProfile[]): 
       if (parentId === viewerId) {
         return true
       }
+      if (member.hr_manager_id === viewerId) {
+        return true
+      }
+      if (parentId && memberIds.has(parentId)) {
+        return false
+      }
+      if (member.hr_manager_id) {
+        const hrManager = members.find((m) => m.id === member.hr_manager_id)
+        if (hrManager?.role === 'hr' && memberIds.has(member.hr_manager_id)) {
+          return false
+        }
+      }
       if (parentId && !memberIds.has(parentId)) {
+        return true
+      }
+      if (!parentId) {
         return true
       }
       return false
@@ -36,7 +64,7 @@ export function getHierarchyRoots(viewerId: string, members: CrmUserProfile[]): 
 }
 
 export function hasDirectReports(memberId: string, members: CrmUserProfile[]): boolean {
-  return members.some((member) => isDirectReportOf(member, memberId))
+  return members.some((member) => isDirectReportOf(member, memberId, members))
 }
 
 function isManagerRole(role: CrmUserProfile['role']): boolean {

@@ -321,13 +321,14 @@ export default function ProjectDetail() {
           }
         }
         return filtered.filter(plot => {
-          if (plot.status === 'hold' && hasPermission('view_own_held_units')) {
+          const isSuperUser = profile?.role === 'administrator' || profile?.role === 'organization'
+          if (plot.status === 'hold' && !isSuperUser && hasPermission('view_own_held_units')) {
             return isPlotHoldOwnedByUser(plot, profile)
           }
-          if (plot.status === 'strong_hold' && hasPermission('view_own_strong_held_units')) {
+          if (plot.status === 'strong_hold' && !isSuperUser && hasPermission('view_own_strong_held_units')) {
             return isPlotHoldOwnedByUser(plot, profile)
           }
-          if (plot.status === 'sold' && hasPermission('view_own_booked_units')) {
+          if (plot.status === 'sold' && !isSuperUser && hasPermission('view_own_booked_units')) {
             return isPlotSoldOwnedByUser(plot, profile)
           }
           return true
@@ -337,13 +338,14 @@ export default function ProjectDetail() {
     }
     const basePlots = project.plots.filter(plot => isStatusAllowed(plot.status))
     return basePlots.filter(plot => {
-      if (plot.status === 'hold' && hasPermission('view_own_held_units')) {
+      const isSuperUser = profile?.role === 'administrator' || profile?.role === 'organization'
+      if (plot.status === 'hold' && !isSuperUser && hasPermission('view_own_held_units')) {
         return isPlotHoldOwnedByUser(plot, profile)
       }
-      if (plot.status === 'strong_hold' && hasPermission('view_own_strong_held_units')) {
+      if (plot.status === 'strong_hold' && !isSuperUser && hasPermission('view_own_strong_held_units')) {
         return isPlotHoldOwnedByUser(plot, profile)
       }
-      if (plot.status === 'sold' && hasPermission('view_own_booked_units')) {
+      if (plot.status === 'sold' && !isSuperUser && hasPermission('view_own_booked_units')) {
         return isPlotSoldOwnedByUser(plot, profile)
       }
       return true

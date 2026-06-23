@@ -1,5 +1,6 @@
 import type { CrmUserProfile, OrganizationPermission, CRMFeature } from '../types/user';
 import { canAccessFeatureModule, canViewFeatureModule } from './featureAccess';
+import { hasTeamVisibility } from './teamVisibility';
 
 function isOrgOrAdmin(profile: CrmUserProfile): boolean {
   return profile.role === 'organization' || profile.role === 'administrator';
@@ -81,7 +82,7 @@ export function canUserAssignLead(
   if (!canInitiate) {
     return false;
   }
-  return profile.is_supervisor === true;
+  return hasTeamVisibility(profile);
 }
 
 export function canUserFilterLeadsByAgent(
@@ -96,7 +97,7 @@ export function canUserFilterLeadsByAgent(
   if (!canUserAssignLead(profile, hasPermission, hasFeature)) {
     return false;
   }
-  return profile.is_supervisor === true;
+  return hasTeamVisibility(profile);
 }
 
 export function canUserEditLead(
@@ -156,13 +157,29 @@ export function canUserViewClosedTasks(
 export function canUserViewTaskPerformance(
   profile: CrmUserProfile | null,
   hasPermission: (permission: OrganizationPermission) => boolean,
-  hasFeature: (feature: CRMFeature) => boolean
+  hasFeature: (feature: CRMFeature) => boolean,
+  options?: { hasTeamMembers?: boolean }
 ): boolean {
   if (!profile) return false;
-  return memberCanViewModule(profile, 'tasks', hasPermission, hasFeature, [
-    'access_task_performance',
-    'module_access_tasks',
-  ]);
+  if (!hasFeature('tasks')) return false;
+
+  if (isOrgOrAdmin(profile)) {
+    return true;
+  }
+
+  const hasTeam =
+    options?.hasTeamMembers === true ||
+    (options?.hasTeamMembers !== false && hasTeamVisibility(profile));
+
+  if (!hasTeam) {
+    return false;
+  }
+
+  return (
+    hasPermission('access_task_performance') ||
+    profile.role === 'manager' ||
+    hasTeamVisibility(profile)
+  );
 }
 
 export function canUserCreateTask(

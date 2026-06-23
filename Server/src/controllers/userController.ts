@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import { UserProvisioningService } from '../authorization/UserProvisioningService.js';
 import { ReportingClosureService } from '../authorization/ReportingClosureService.js';
 import { HierarchyService } from '../authorization/HierarchyService.js';
+import { HierarchyVisibilityService } from '../authorization/HierarchyVisibilityService.js';
 import { loadAuthContext, getOrganizationAuthMode } from '../authorization/authContextLoader.js';
 import { AuthorizationService } from '../authorization/AuthorizationService.js';
 import { LegacyPermissionEvaluator } from '../authorization/LegacyPermissionEvaluator.js';
@@ -1272,23 +1273,23 @@ export class UserController {
         }
       } else {
         const orgId = typed.organizationId || (callerRole === 'organization' ? callerId : null);
-        let descendants: string[] = [];
+        let visibleTeamIds: string[] = [];
         if (orgId) {
-          descendants = await HierarchyService.getDescendantUserIds(orgId, callerId);
+          visibleTeamIds = await HierarchyService.getVisibleTeamUserIds(orgId, callerId);
         } else {
           const { data: legacyDescendants } = await supabase
             .from('users')
             .select('id')
             .eq('parent_id', callerId);
-          descendants = (legacyDescendants || []).map((u) => u.id);
+          visibleTeamIds = (legacyDescendants || []).map((u) => u.id);
         }
 
         if (role === 'administrator') {
           // System administrators are global, allow query
         } else if (role === 'manager' && orgId) {
           query = query.eq('organization_id', orgId);
-        } else if (descendants.length > 0) {
-          const allowedIds = [callerId, ...descendants];
+        } else if (visibleTeamIds.length > 0) {
+          const allowedIds = [callerId, ...visibleTeamIds];
           query = query.in('id', allowedIds);
         } else {
           query = query.eq('id', callerId);
@@ -1398,6 +1399,17 @@ export class UserController {
         hr_manager_id,
         role,
         projectIds,
+        // Exclude virtual/computed properties from going to supabase update payload
+        is_supervisor,
+        descendant_ids,
+        visible_team_ids,
+        has_team_visibility,
+        organization_token_inherited,
+        full_name,
+        system_role,
+        created_at,
+        updated_at,
+        id,
         ...updateFields
       } = req.body;
 
@@ -1994,22 +2006,28 @@ export class UserController {
       }
 
       const orgId = data.organization_id || (data.role === 'organization' ? data.id : null);
-      let descendants: string[] = [];
+      let structuralDescendants: string[] = [];
+      let visibleTeamIds: string[] = [];
       if (orgId) {
-        descendants = await HierarchyService.getDescendantUserIds(orgId, userId);
+        structuralDescendants = await HierarchyService.getDescendantUserIds(orgId, userId);
+        visibleTeamIds = await HierarchyService.getVisibleTeamUserIds(orgId, userId);
       } else {
         const { data: legacyDescendants } = await supabase
           .from('users')
           .select('id')
           .eq('parent_id', userId);
-        descendants = (legacyDescendants || []).map((u) => u.id);
+        structuralDescendants = (legacyDescendants || []).map((u) => u.id);
+        visibleTeamIds = structuralDescendants;
       }
 
-      const is_supervisor = descendants.length > 0;
+      const is_supervisor = structuralDescendants.length > 0;
+      const has_team_visibility = visibleTeamIds.length > 0;
       const responseData = {
         ...data,
         is_supervisor,
-        descendant_ids: descendants
+        has_team_visibility,
+        descendant_ids: structuralDescendants,
+        visible_team_ids: visibleTeamIds,
       };
 
       res.json({ success: true, data: responseData });
@@ -2050,7 +2068,7 @@ export class UserController {
       }
 
       const descendantIds = orgId
-        ? await HierarchyService.getDescendantUserIds(orgId, callerId)
+        ? await HierarchyService.getVisibleTeamUserIds(orgId, callerId)
         : await HierarchyService.getDescendantUserIdsRecursive(callerId);
 
       if (descendantIds.length === 0) {
@@ -2361,6 +2379,168 @@ export class UserController {
       } catch (err) {
         console.error('[UserController] Error in syncUserProjectAssignments supervisor check:', err);
       }
+    }
+  }
+
+  /**
+   * List hierarchy visibility grants for the organization.
+   * GET /api/users/hierarchy-visibility
+   */
+  static async listHierarchyVisibilityGrants(req: Request, res: Response): Promise<void> {
+    try {
+      const typed = req as CustomRequest;
+      const callerId = typed.userId;
+      const callerRole = typed.userRole;
+
+      if (!callerId) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+
+      const orgId =
+        typed.organizationId ??
+        (callerRole === 'organization' ? callerId : null);
+
+      if (!orgId) {
+        res.status(400).json({ success: false, error: 'Organization context required' });
+        return;
+      }
+
+      if (callerRole !== 'administrator' && callerRole !== 'organization') {
+        res.status(403).json({ success: false, error: 'Forbidden' });
+        return;
+      }
+
+      const grants = await HierarchyVisibilityService.listGrantsForOrganization(orgId);
+      res.json({ success: true, data: grants });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Create a hierarchy visibility grant (viewer can see anchor's team).
+   * POST /api/users/hierarchy-visibility
+   */
+  static async createHierarchyVisibilityGrant(req: Request, res: Response): Promise<void> {
+    try {
+      const typed = req as CustomRequest;
+      const callerId = typed.userId;
+      const callerRole = typed.userRole;
+
+      if (!callerId) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+
+      const { viewerId, anchorId, includeSubtree, notes } = req.body as {
+        viewerId?: string;
+        anchorId?: string;
+        includeSubtree?: boolean;
+        notes?: string;
+      };
+
+      if (!viewerId || !anchorId) {
+        res.status(400).json({ success: false, error: 'viewerId and anchorId are required' });
+        return;
+      }
+
+      if (viewerId === anchorId) {
+        res.status(400).json({ success: false, error: 'Viewer and anchor must be different users' });
+        return;
+      }
+
+      const orgId =
+        typed.organizationId ??
+        (callerRole === 'organization' ? callerId : null);
+
+      if (!orgId) {
+        res.status(400).json({ success: false, error: 'Organization context required' });
+        return;
+      }
+
+      if (callerRole !== 'administrator' && callerRole !== 'organization') {
+        res.status(403).json({ success: false, error: 'Forbidden' });
+        return;
+      }
+
+      const { data: participants, error: participantsError } = await supabase
+        .from('users')
+        .select('id, organization_id')
+        .in('id', [viewerId, anchorId]);
+
+      if (participantsError || !participants || participants.length !== 2) {
+        res.status(400).json({ success: false, error: 'Viewer and anchor must exist in the organization' });
+        return;
+      }
+
+      for (const user of participants) {
+        if (user.organization_id !== orgId) {
+          res.status(400).json({ success: false, error: 'Viewer and anchor must belong to the same organization' });
+          return;
+        }
+      }
+
+      const grant = await HierarchyVisibilityService.createGrant({
+        organizationId: orgId,
+        viewerId,
+        anchorId,
+        includeSubtree: includeSubtree ?? true,
+        grantedBy: callerId,
+        notes: notes ?? null,
+      });
+
+      HierarchyService.clearCacheForUser(orgId, viewerId);
+
+      res.status(201).json({ success: true, data: grant });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Delete a hierarchy visibility grant.
+   * DELETE /api/users/hierarchy-visibility/:grantId
+   */
+  static async deleteHierarchyVisibilityGrant(req: Request, res: Response): Promise<void> {
+    try {
+      const typed = req as CustomRequest;
+      const callerId = typed.userId;
+      const callerRole = typed.userRole;
+      const { grantId } = req.params;
+
+      if (!callerId) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+
+      if (!grantId) {
+        res.status(400).json({ success: false, error: 'Grant id is required' });
+        return;
+      }
+
+      const orgId =
+        typed.organizationId ??
+        (callerRole === 'organization' ? callerId : null);
+
+      if (!orgId) {
+        res.status(400).json({ success: false, error: 'Organization context required' });
+        return;
+      }
+
+      if (callerRole !== 'administrator' && callerRole !== 'organization') {
+        res.status(403).json({ success: false, error: 'Forbidden' });
+        return;
+      }
+
+      const { viewerId } = await HierarchyVisibilityService.deleteGrant(orgId, grantId);
+      HierarchyService.clearCacheForUser(orgId, viewerId);
+
+      res.json({ success: true });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Internal server error';
+      const status = message === 'Grant not found' ? 404 : 500;
+      res.status(status).json({ success: false, error: message });
     }
   }
 }

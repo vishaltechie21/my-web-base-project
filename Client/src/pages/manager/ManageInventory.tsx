@@ -139,13 +139,14 @@ export default function ManageInventory() {
     }
 
     const filteredPlots = plots.filter(p => {
-        if (p.status === 'hold' && hasPermission('view_own_held_units')) {
+        const isSuperUser = profile?.role === 'administrator' || profile?.role === 'organization'
+        if (p.status === 'hold' && !isSuperUser && hasPermission('view_own_held_units')) {
             if (!isPlotHoldOwnedByUser(p, profile)) return false
         }
-        if (p.status === 'strong_hold' && hasPermission('view_own_strong_held_units')) {
+        if (p.status === 'strong_hold' && !isSuperUser && hasPermission('view_own_strong_held_units')) {
             if (!isPlotHoldOwnedByUser(p, profile)) return false
         }
-        if (p.status === 'sold' && hasPermission('view_own_booked_units')) {
+        if (p.status === 'sold' && !isSuperUser && hasPermission('view_own_booked_units')) {
             if (!isPlotSoldOwnedByUser(p, profile)) return false
         }
         return p.status === statusFilter

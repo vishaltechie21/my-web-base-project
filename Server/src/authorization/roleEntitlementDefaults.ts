@@ -48,6 +48,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
     'working_shift',
     'working_days',
     'receive_leave',
+    'accept_leave_request',
     'create_hr_tasks',
     'change_team_password',
   ],
@@ -72,6 +73,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
     'module_access_team',
     'view_tooltip_available',
     'view_tooltip_hold',
+    'view_unit_timeline',
     'available_for_calls',
     'edit_deal_stages',
     'edit_lead_status',
@@ -119,6 +121,7 @@ export const PERMISSION_TO_FEATURE: Record<string, string> = {
   view_previous_month_attendance: 'hrms_attendance',
   approve_leaves: 'hrms_leaves',
   receive_leave: 'hrms_leaves',
+  accept_leave_request: 'hrms_leaves',
   manage_performance: 'hrms_performance',
   manage_documents: 'hrms_documents',
   delete_document_btn: 'hrms_documents',
@@ -179,6 +182,7 @@ export const PERMISSION_TO_FEATURE: Record<string, string> = {
   edit_timeline_resell: 'units',
   can_export_units: 'units',
   view_only_added_units: 'units',
+  view_unit_timeline: 'units',
   module_access_leads: 'leads',
   module_access_deals: 'deals',
   module_access_calls: 'calling',
@@ -198,6 +202,17 @@ export const PERMISSION_TO_FEATURE: Record<string, string> = {
   view_own_booked_units: 'units',
   change_unit_status_via_deal_stages: 'units',
 };
+
+/** Self-service HRMS permissions for personal_hrms employees (own profile, attendance, leaves, tasks). */
+export const PERSONAL_HRMS_SELF_SERVICE_PERMISSIONS = [
+  'module_access_hrms',
+  'manage_attendance',
+  'view_previous_month_attendance',
+  'receive_leave',
+  'edit_profile',
+  'view_employees',
+  'create_hr_tasks',
+] as const;
 
 const MANAGER_FALLBACK_MODULE_PERMISSIONS = [
   'module_access_leads',
@@ -256,8 +271,14 @@ function hasFeatureMatch(features: Set<string>, targetFeature: string): boolean 
     return true;
   }
   // personal_hrms users get self-service HRMS sub-modules only (not master hrms)
-  if (PERSONAL_HRMS_FEATURES.has(targetFeature) && features.has('personal_hrms')) {
-    return true;
+  if (features.has('personal_hrms')) {
+    if (
+      targetFeature === 'hrms' ||
+      targetFeature === 'hrms_employees' ||
+      PERSONAL_HRMS_FEATURES.has(targetFeature)
+    ) {
+      return true;
+    }
   }
   if (targetFeature.startsWith('hrms_') && features.has('hrms')) {
     return true;
@@ -288,10 +309,14 @@ function finalizeMemberEntitlements(
   features: string[],
   permissions: string[]
 ): { features: string[]; permissions: string[] } {
-  return {
-    features,
-    permissions: stripPermissionsForFeatures(permissions, features),
-  };
+  let resolved = stripPermissionsForFeatures(permissions, features);
+  const featureSet = new Set(features);
+  if (hasFeatureMatch(featureSet, 'personal_hrms')) {
+    resolved = Array.from(
+      new Set([...resolved, ...PERSONAL_HRMS_SELF_SERVICE_PERMISSIONS])
+    );
+  }
+  return { features, permissions: resolved };
 }
 
 export function getRoleDefaultFeatures(role: string): string[] {
@@ -327,8 +352,14 @@ export function derivePermissionsForFeatures(features: string[], role: string): 
     }
   }
 
-  if (featureSet.has('assignment_rules')) {
+  if (hasFeatureMatch(featureSet, 'assignment_rules')) {
     permissions.push('manage_assignment_rules');
+  }
+
+  if (hasFeatureMatch(featureSet, 'personal_hrms')) {
+    permissions = Array.from(
+      new Set([...permissions, ...PERSONAL_HRMS_SELF_SERVICE_PERMISSIONS])
+    );
   }
 
   return Array.from(new Set(permissions));
@@ -452,7 +483,11 @@ export function resolveMemberEntitlements(input: MemberEntitlementInput): {
     return finalizeMemberEntitlements(features, userPermissions);
   }
 
-  // Create/Edit User sends both arrays — honor explicit permission choices (do not re-merge role defaults).
+  // Create/Edit User sends both arrays — empty permissions derive from enabled features (e.g. personal_hrms).
   const features = capByOrg(userFeatures ?? [], orgFeatures);
-  return finalizeMemberEntitlements(features, userPermissions ?? []);
+  const permissions =
+    userPermissions && userPermissions.length > 0
+      ? userPermissions
+      : derivePermissionsForFeatures(features, role);
+  return finalizeMemberEntitlements(features, permissions);
 }

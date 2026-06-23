@@ -205,7 +205,7 @@ export class HrmsDashboardService {
     const orgId = managerRow.organization_id || managerId;
 
     // Return all transitive descendants from the hierarchy
-    return await HierarchyService.getDescendantUserIds(orgId, managerId);
+    return await HierarchyService.getVisibleTeamUserIds(orgId, managerId);
   }
 
   private static async countPresentToday(userIds: string[]): Promise<number> {

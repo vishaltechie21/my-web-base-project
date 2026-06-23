@@ -15,6 +15,8 @@ import CreateTaskModal from '../../components/CreateTaskModal'
 import Swal from 'sweetalert2'
 import StatCard from '../../components/StatCards'
 import { usePermissions } from '../../components/layout/permissions-context'
+import { useFeatures } from '../../hooks/useFeatures'
+import { canUserViewTaskPerformance } from '../../utils/crmAccess'
 
 // Define colors matching the theme
 const COLORS = {
@@ -36,11 +38,9 @@ const COLORS = {
 export default function PerformanceDashboard() {
   const { data: profile } = useProfile()
   const { hasPermission } = usePermissions()
+  const { hasFeature } = useFeatures()
 
-  const canViewPerformance = profile?.role === 'administrator' || 
-                            profile?.role === 'organization' || 
-                            profile?.role === 'manager' || 
-                            hasPermission('access_task_performance')
+  const canViewPerformance = canUserViewTaskPerformance(profile ?? null, hasPermission, hasFeature)
   
   const [loading, setLoading] = useState(true)
   const [tasks, setTasks] = useState<TaskWithDetails[]>([])

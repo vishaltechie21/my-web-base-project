@@ -1,6 +1,13 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useSocketContext } from '../../hooks/useSocketContext'
 import { useProfile } from '../../hooks/useProfile'
+import { usePermissions } from '../../components/layout/permissions-context'
+import {
+  canSelectPerformanceReportUsers,
+  canViewPerformanceReports,
+  isOrgWideSessionViewer,
+} from '../../utils/teamSessionAccess'
+import { hasTeamVisibility } from '../../utils/teamVisibility'
 import { UserService } from '../../services/userService'
 import type { CrmUserProfile } from '../../types/user'
 import { toast } from 'sonner'
@@ -72,6 +79,10 @@ const COLORS = [
 
 export default function ReportsPage() {
   const { data: profile } = useProfile()
+  const { hasPermission } = usePermissions()
+  const isOrgWide = isOrgWideSessionViewer(profile)
+  const canViewReports = canViewPerformanceReports(profile, hasPermission)
+  const hasTeamScope = hasTeamVisibility(profile)
   const [startDate, setStartDate] = useState(new Date().toISOString().split('T')[0])
   const [endDate, setEndDate] = useState(new Date().toISOString().split('T')[0])
   const [targetUserId, setTargetUserId] = useState<string>('')
@@ -232,29 +243,54 @@ export default function ReportsPage() {
     return { totalSummaryLogs: total, totalSummaryPages: pages, paginatedSummaries: paginated };
   }, [reportData, summaryCurrentPage, summaryItemsPerPage]);
 
-  // Fetch users if organization or manager
+  // Fetch selectable users for org-wide viewers or permissioned team viewers
   useEffect(() => {
     const fetchUsers = async () => {
-      if (['organization', 'manager', 'administrator'].includes(profile?.role || '')) {
+      if (isOrgWide) {
         setIsUsersLoading(true)
         try {
           const fetchedUsers = await UserService.listUsers()
           setUsers(fetchedUsers)
-          // Default to self but allow selecting others
           if (profile?.id) setTargetUserId(profile.id)
         } catch (error) {
           console.error('Failed to fetch users:', error)
         } finally {
           setIsUsersLoading(false)
         }
-      } else if (profile?.id) {
-        // Regular agents can only see their own report
+        return
+      }
+
+      if (canViewReports && hasTeamScope) {
+        setIsUsersLoading(true)
+        try {
+          const team = await UserService.listMyTeam()
+          const selfEntry = profile
+            ? [{ id: profile.id, name: profile.name, email: profile.email, role: profile.role } as CrmUserProfile]
+            : []
+          const combined = [
+            ...selfEntry,
+            ...team.filter((member) => member.id !== profile?.id),
+          ]
+          setUsers(combined)
+          if (profile?.id) setTargetUserId(profile.id)
+        } catch (error) {
+          console.error('Failed to fetch team members:', error)
+          if (profile?.id) setTargetUserId(profile.id)
+        } finally {
+          setIsUsersLoading(false)
+        }
+        return
+      }
+
+      if (profile?.id) {
         setTargetUserId(profile.id)
       }
     }
 
     if (profile) fetchUsers()
-  }, [profile])
+  }, [profile, isOrgWide, canViewReports, hasTeamScope])
+
+  const showTeamMemberSelect = canSelectPerformanceReportUsers(profile, hasPermission, users.length)
 
   const fetchReport = useCallback(async () => {
     if (!socket || !isConnected) {
@@ -262,7 +298,7 @@ export default function ReportsPage() {
       return
     }
 
-    if (!targetUserId && ['organization', 'manager'].includes(profile?.role || '')) {
+    if (showTeamMemberSelect && !targetUserId) {
       toast.error('Please select a user to generate report')
       return
     }
@@ -289,7 +325,7 @@ export default function ReportsPage() {
       toast.error('An error occurred while generating report')
       setIsLoading(false)
     }
-  }, [startDate, endDate, targetUserId, socket, isConnected, profile])
+  }, [startDate, endDate, targetUserId, socket, isConnected, profile, showTeamMemberSelect])
 
   const setQuickDate = (preset: 'today' | 'yesterday' | '7days' | 'custom') => {
     setActivePreset(preset);
@@ -956,7 +992,7 @@ export default function ReportsPage() {
 
           {/* MAIN CONTROLS */}
           <div className="w-full flex flex-wrap lg:flex-nowrap items-end justify-center gap-5">
-            {['organization', 'manager', 'administrator'].includes(profile?.role || '') && (
+            {showTeamMemberSelect && (
               <div className="w-[240px] space-y-2">
                 <label className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest ml-1">Team Member</label>
                 <div className="relative group">

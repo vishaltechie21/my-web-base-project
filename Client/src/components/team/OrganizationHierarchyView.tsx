@@ -218,7 +218,7 @@ function OrganizationHierarchyNode({
   actions,
 }: OrganizationHierarchyNodeProps) {
   const children = showNested ? getDirectReports(member.id, allMembers) : []
-  const isExpanded = expandedNodes[member.id] !== false
+  const isExpanded = !!expandedNodes[member.id]
   const isSelected = selectedMemberId === member.id
   const isRoot = depth === 0
   const childIndent = 48 + (depth > 0 ? depth * 34 : 0)

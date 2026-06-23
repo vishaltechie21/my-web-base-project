@@ -146,7 +146,13 @@ export type OrganizationPermission =
   | 'delete_document_btn'
   | 'create_department_btn'
   | 'create_hr_tasks'
-  | 'change_team_password';
+  | 'change_team_password'
+  | 'access_team_sessions'
+  | 'revoke_team_sessions'
+  | 'access_performance_reports'
+  | 'access_inventory_dashboard'
+  | 'accept_leave_request'
+  | 'view_unit_timeline';
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  
@@ -213,7 +219,9 @@ export interface CrmUserProfile {
   password?: string | null
   temp_password?: string | null
   is_supervisor?: boolean | null
+  has_team_visibility?: boolean | null
   descendant_ids?: string[] | null
+  visible_team_ids?: string[] | null
   system_role?: 'administrator' | 'organization' | 'user' | null
 }
 

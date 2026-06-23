@@ -9,8 +9,8 @@ router.use(authenticateJWT);
 
 router.get('/', authz.dealStageInventory.read, ProjectsController.getLeadsProjects);
 router.get('/overdue-units', authz.units.view, ProjectsController.getOverdueUnits);
-router.get('/inventory-dashboard', authz.units.view, ProjectsController.getInventoryDashboardData);
-router.get('/status-units', authz.units.view, ProjectsController.getStatusUnits);
+router.get('/inventory-dashboard', authz.units.dashboard, ProjectsController.getInventoryDashboardData);
+router.get('/status-units', authz.units.dashboard, ProjectsController.getStatusUnits);
 router.get('/next-grid-position', authz.units.view, ProjectsController.findNextAvailableGridPosition);
 router.get('/:id/quotation-hold-map', authz.dealStageInventory.read, ProjectsController.getQuotationHoldMap);
 router.get('/:id', authz.dealStageInventory.read, ProjectsController.getProject);

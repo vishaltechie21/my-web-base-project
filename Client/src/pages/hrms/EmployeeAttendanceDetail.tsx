@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
+import { usePermissions } from '../../components/layout/permissions-context'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import Loader from '../../components/Loader'
 import { AttendanceService } from '../../services/attendanceService'
@@ -79,6 +80,7 @@ export default function EmployeeAttendanceDetail() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { data: profile, loading: profileLoading } = useProfile()
+  const { hasPermission } = usePermissions()
   const { organizationId, loading: organizationLoading } = useHRMSOrganization()
 
   const [loading, setLoading] = useState(true)
@@ -119,7 +121,9 @@ export default function EmployeeAttendanceDetail() {
   const canView =
     profile?.role === 'administrator' ||
     profile?.role === 'organization' ||
-    profile?.role === 'hr'
+    profile?.role === 'hr' ||
+    hasPermission('manage_attendance') ||
+    profile?.id === employeeId
 
   useEffect(() => {
     if (!profile || !employeeId || !organizationId) return
@@ -636,7 +640,8 @@ export default function EmployeeAttendanceDetail() {
   const canAssignShift =
     profile?.role === 'administrator' ||
     profile?.role === 'organization' ||
-    profile?.role === 'hr'
+    profile?.role === 'hr' ||
+    hasPermission('manage_attendance')
 
   const handleAssignShift = async (shiftId: string) => {
     if (!profile || !employeeId || !shiftId) return

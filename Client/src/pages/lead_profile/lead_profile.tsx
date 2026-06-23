@@ -116,7 +116,7 @@ const Tooltip = ({ content, className = "", maxLength = 20, children }: { childr
             </div>
             {isVisible && shouldShowTooltip && typeof window !== 'undefined' && createPortal(
                 <div
-                    className="fixed px-3 py-2 bg-neutral-800 text-white text-sm rounded-lg shadow-lg z-[9999] max-w-md break-words whitespace-normal pointer-events-none"
+                    className="fixed px-3 py-2 bg-neutral-800 text-white text-sm rounded-lg shadow-lg z-9999 max-w-md wrap-break-word whitespace-normal pointer-events-none"
                     style={{
                         top: `${tooltipPosition.top}px`,
                         left: `${tooltipPosition.left}px`,
@@ -2483,7 +2483,7 @@ export default function LeadProfile() {
                     {!isEditing && (
                         <button
                             onClick={() => handleStartIndividualEdit(fieldName)}
-                            className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 px-2 py-1.5 text-neutral-600 hover:text-primary rounded hover:bg-neutral-100 flex-shrink-0 cursor-pointer"
+                            className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 px-2 py-1.5 text-neutral-600 hover:text-primary rounded hover:bg-neutral-100 shrink-0 cursor-pointer"
                             title="Edit"
                         >
                             <i className="fas fa-edit text-sm"></i>

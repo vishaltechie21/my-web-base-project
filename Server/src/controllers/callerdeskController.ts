@@ -9,6 +9,8 @@ import {
   CallInitiationRequest,
   CallRoutingResponse
 } from '../types/callerdesk.js';
+import { CustomRequest } from '../middleware/auth.js';
+import { HierarchyService } from '../authorization/HierarchyService.js';
 
 export class CallerDeskController {
 
@@ -363,7 +365,7 @@ export class CallerDeskController {
   /**
    * Get call logs for an organization
    */
-  static async getCallLogs(req: Request, res: Response): Promise<void> {
+  static async getCallLogs(req: CustomRequest, res: Response): Promise<void> {
     try {
       const { organizationToken } = req.params;
       const limit = parseInt(req.query.limit as string) || 50;
@@ -382,11 +384,36 @@ export class CallerDeskController {
       }
 
       // Get call logs for CallerDesk platform
-      const { data: callLogs, error: logsError } = await supabase
+      let query = supabase
         .from('call_logs')
         .select('*')
         .eq('organization_id', organization.id)
-        .eq('calling_platform', 'callerdesk')
+        .eq('calling_platform', 'callerdesk');
+
+      const userId = req.userId;
+      const userRole = req.userRole;
+
+      if (userId && userRole && userRole !== 'administrator' && userRole !== 'organization') {
+        const orgId = organization.id || null;
+        let descendants: string[] = [];
+        if (orgId) {
+          descendants = await HierarchyService.getDescendantUserIds(orgId, userId);
+        } else {
+          const { data: legacyDescendants } = await supabase
+            .from('users')
+            .select('id')
+            .eq('parent_id', userId);
+          descendants = (legacyDescendants || []).map((u) => u.id);
+        }
+
+        if (descendants.length > 0) {
+          query = query.in('agent_id', [userId, ...descendants]);
+        } else {
+          query = query.eq('agent_id', userId);
+        }
+      }
+
+      const { data: callLogs, error: logsError } = await query
         .order('created_at', { ascending: false })
         .limit(limit);
 

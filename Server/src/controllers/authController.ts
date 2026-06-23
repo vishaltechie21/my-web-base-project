@@ -75,20 +75,20 @@ export class AuthController {
       // 6. Create user session record with the JWT token (optional - only if table exists)
       const userAgent = req.headers['user-agent'] || ''
       const { browser, device, os } = getDeviceInfo(userAgent)
-      
+
       // Robust IP detection using sessionUtils
       // Prioritize client-provided IP if server-detected IP is private (local testing)
       let ipAddress = getClientIp(req)
       const providedIp = req.body.clientIp ? cleanIpPrefix(req.body.clientIp) : null;
-      
+
       if (providedIp && isPrivateIp(ipAddress)) {
         ipAddress = providedIp;
       }
-      
+
       // Get location details, prioritizing client-provided city and country
       const geoLoc = getLocationFromIp(ipAddress)
       const city = req.body.clientCity || geoLoc.city
-      const country = req.body.clientCountry 
+      const country = req.body.clientCountry
         ? (req.body.clientCountry.length === 2 ? getCountryName(req.body.clientCountry) : req.body.clientCountry)
         : geoLoc.country
 
@@ -107,17 +107,16 @@ export class AuthController {
             location_country: country,
             user_agent: userAgent,
             is_active: true,
-            login_at: new Date().toISOString()
+            login_at: new Date().toISOString(),
+            last_activity_at: new Date().toISOString()
           })
           .select('id')
           .single()
-        
+
         if (sessionData) {
           sessionId = sessionData.id;
         }
       } catch (sessionError) {
-        // Session tracking is optional - log but don't fail login
-        console.log('⚠️ Could not create session record (table may not exist):', sessionError instanceof Error ? sessionError.message : 'Unknown error');
       }
 
       // 7. Return user info and token (additive fields via LegacyCompatLayer; ERP-Mobile / web clients unchanged)
@@ -139,13 +138,14 @@ export class AuthController {
         user: enrichedUser,
       })
     } catch (error) {
-      console.error('Login error:', error)
       res.status(500).json({ success: false, error: 'Internal server error' })
     }
   }
 
   /**
    * Get current session info
+   * NOTE: This endpoint validates the session but does NOT update last_activity_at
+   * Only /api/auth/activity should update last_activity_at based on genuine user interactions
    */
   static async getSession(req: Request & { userId?: string }, res: Response): Promise<void> {
     try {
@@ -188,7 +188,6 @@ export class AuthController {
         user: enrichedUser,
       })
     } catch (error) {
-      console.error('Session fetch error:', error)
       res.status(500).json({ success: false, error: 'Internal server error' })
     }
   }
@@ -233,8 +232,59 @@ export class AuthController {
 
       res.json({ success: true, message: 'Logged out successfully' })
     } catch (error) {
-      console.error('Logout error:', error)
       res.status(500).json({ success: false, error: 'Internal server error' })
+    }
+  }
+
+  /**
+   * Update last activity timestamp for current session
+   * CRITICAL: This endpoint should ONLY be called by the client when there is genuine user interaction
+   * (mouse, keyboard, touch). Background requests must NOT call this endpoint.
+   */
+  static async updateActivity(req: Request & { userId?: string; user?: { sessionId?: string } }, res: Response): Promise<void> {
+    try {
+      const userId = req.userId
+      if (!userId) {
+        res.status(401).json({ success: false })
+        return
+      }
+
+      const authHeader = req.headers.authorization
+      const token = authHeader?.replace('Bearer ', '').trim()
+
+      if (!token) {
+        res.status(401).json({ success: false })
+        return
+      }
+
+      const now = new Date();
+
+      // CRITICAL: Update ONLY the session that matches BOTH token AND user_id
+      // This prevents accidental updates to other sessions
+      const { data: updatedSessions, error } = await supabase
+        .from('user_sessions')
+        .update({ last_activity_at: now.toISOString() })
+        .eq('session_token', token)
+        .eq('user_id', userId)  // Extra safety check
+        .eq('is_active', true)
+        .select('id, user_id');
+
+      if (error) {
+        res.status(500).json({ success: false });
+        return;
+      }
+
+      if (!updatedSessions || updatedSessions.length === 0) {
+        res.status(404).json({ success: false, error: 'Session not found' });
+        return;
+      }
+
+      if (updatedSessions.length > 1) {
+      }
+
+      res.json({ success: true })
+    } catch (error) {
+      res.status(500).json({ success: false })
     }
   }
 }
