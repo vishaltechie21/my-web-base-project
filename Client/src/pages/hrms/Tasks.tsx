@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useProfile } from '../../hooks/useProfile'
-import { usePermissions } from '../../components/layout/permissions-context'
-import { hasPermissionSync } from '../../utils/permissions'
+import { hasFeatureSync } from '../../utils/features'
 import { HrmsTaskService } from '../../services/hrmsTaskService'
 import { EmployeeService } from '../../services/employeeService'
 import { DocumentService } from '../../services/documentService'
@@ -47,7 +46,6 @@ function useDebounce<T>(value: T, delay: number): T {
 
 export default function Tasks() {
   const { data: profile } = useProfile()
-  const { permissions: contextPermissions } = usePermissions()
 
   const isSupervisor = useMemo(() => {
     return profile ? (profile.role === 'manager' || isStructuralSupervisor(profile) || hasTeamVisibility(profile)) : false
@@ -672,7 +670,20 @@ export default function Tasks() {
     }
   }
 
-  const canCreateTask = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermissionSync(profile, 'create_hr_tasks', contextPermissions) || isSupervisor
+  const hasPersonalHrms = useMemo(() => {
+    return profile ? hasFeatureSync(profile, 'personal_hrms') : false
+  }, [profile])
+
+  const hasFullHrms = useMemo(() => {
+    return profile ? (hasFeatureSync(profile, 'hrms') || ['administrator', 'organization', 'hr'].includes(profile.role)) : false
+  }, [profile])
+
+  const canCreateTask = useMemo(() => {
+    if (hasPersonalHrms && !hasFullHrms) {
+      return false
+    }
+    return isSupervisor
+  }, [isSupervisor, hasPersonalHrms, hasFullHrms])
   const canDeleteTask = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'hr'
 
   const getStatusColor = (status: HrmsTaskStatus) => {
@@ -833,7 +844,7 @@ export default function Tasks() {
                   />
                 </div>
 
-                {/* Create Task Button - Only for admin/organization/hr */}
+                {/* Create Task Button - Only for supervisors */}
                 {canCreateTask && (
                   <button
                     onClick={() => setShowCreateModal(true)}

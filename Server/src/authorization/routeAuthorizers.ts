@@ -51,6 +51,18 @@ export const authz = {
     ]),
     performanceManage: authorize('hrms', 'performance.manage'),
     documentsManage: authorize('hrms', 'documents.manage'),
+    documentsView: authorizeAny([
+      { module: 'hrms', action: 'documents.manage' },
+      { module: 'hrms', action: 'employees.view' },
+      { module: 'hrms', action: 'attendance.manage' },
+      { module: 'hrms', action: 'module' },
+    ]),
+    documentsCreate: authorizeAny([
+      { module: 'hrms', action: 'documents.manage' },
+      { module: 'hrms', action: 'employees.view' },
+      { module: 'hrms', action: 'attendance.manage' },
+      { module: 'hrms', action: 'module' },
+    ]),
     onboardingManage: authorize('hrms', 'onboarding.manage'),
     offboardingManage: authorize('hrms', 'offboarding.manage'),
     payrollConfigure: authorize('hrms', 'payroll.configure'),
