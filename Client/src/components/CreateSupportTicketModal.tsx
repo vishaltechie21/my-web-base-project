@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { SupportTicketService } from '../services/supportTicketService';
 import type { CreateTicketData, TicketPriority, EligibleRecipient } from '../types/supportTicket';
 import Swal from 'sweetalert2';
@@ -17,6 +17,8 @@ export default function CreateSupportTicketModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [eligibleRecipients, setEligibleRecipients] = useState<EligibleRecipient[]>([]);
   const [isLoadingRecipients, setIsLoadingRecipients] = useState(false);
+  const [recipientSearch, setRecipientSearch] = useState('');
+  const [isRecipientListOpen, setIsRecipientListOpen] = useState(false);
 
   const [formData, setFormData] = useState<CreateTicketData>({
     subject: '',
@@ -30,6 +32,30 @@ export default function CreateSupportTicketModal({
     subject: '',
     assigned_to: ''
   });
+
+  const formatRecipientLabel = (recipient: EligibleRecipient) =>
+    `${recipient.name} - ${recipient.role}${recipient.designation ? ` (${recipient.designation})` : ''}`;
+
+  const selectedRecipient = useMemo(
+    () => eligibleRecipients.find((recipient) => recipient.id === formData.assigned_to) ?? null,
+    [eligibleRecipients, formData.assigned_to]
+  );
+
+  const filteredRecipients = useMemo(() => {
+    const query = recipientSearch.trim().toLowerCase();
+    if (!query) return eligibleRecipients;
+
+    return eligibleRecipients.filter((recipient) =>
+      [
+        recipient.name,
+        recipient.role,
+        recipient.designation ?? ''
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(query)
+    );
+  }, [eligibleRecipients, recipientSearch]);
 
   // Load eligible recipients when modal opens
   useEffect(() => {
@@ -65,6 +91,8 @@ export default function CreateSupportTicketModal({
         assigned_to: '',
         tags: []
       });
+      setRecipientSearch('');
+      setIsRecipientListOpen(false);
       setErrors({ subject: '', assigned_to: '' });
     }
   }, [isOpen]);
@@ -94,6 +122,23 @@ export default function CreateSupportTicketModal({
     if (errors[field as keyof typeof errors]) {
       setErrors(prev => ({ ...prev, [field]: '' }));
     }
+  };
+
+  const handleRecipientSearchChange = (value: string) => {
+    setRecipientSearch(value);
+    setIsRecipientListOpen(true);
+    if (formData.assigned_to) {
+      setFormData(prev => ({ ...prev, assigned_to: '' }));
+    }
+    if (errors.assigned_to) {
+      setErrors(prev => ({ ...prev, assigned_to: '' }));
+    }
+  };
+
+  const handleRecipientSelect = (recipient: EligibleRecipient) => {
+    handleInputChange('assigned_to', recipient.id);
+    setRecipientSearch(formatRecipientLabel(recipient));
+    setIsRecipientListOpen(false);
   };
 
   const validateForm = (): boolean => {
@@ -163,20 +208,20 @@ export default function CreateSupportTicketModal({
         {/* Modal panel - must be relative to appear above overlay */}
         <div className="relative w-full max-w-2xl overflow-hidden rounded-xl border border-gray-200 bg-white text-left shadow-2xl transition-all">
           {/* Header */}
-          <div className="bg-gradient-to-r from-primary to-primary-dark px-6 py-5">
+          <div className="border-b border-gray-200 bg-white px-6 py-5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/20">
-                  <i className="fas fa-ticket-alt text-white text-lg"></i>
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
+                  <i className="fas fa-ticket-alt text-primary text-lg"></i>
                 </div>
                 <div>
-                  <h3 id="modal-title" className="text-xl font-semibold text-white">Create Support Ticket</h3>
-                  <p className="text-sm text-white/80">Raise a new support request in the standard CRM workflow.</p>
+                  <h3 id="modal-title" className="text-xl font-semibold text-neutral-900">Create Support Ticket</h3>
+                  <p className="text-sm text-neutral-600">Raise a new support request in the standard CRM workflow.</p>
                 </div>
               </div>
               <button
                 onClick={onClose}
-                className="text-white transition-colors hover:text-white/80"
+                className="text-neutral-500 transition-colors hover:text-neutral-800"
                 disabled={isSubmitting}
                 type="button"
               >
@@ -193,25 +238,69 @@ export default function CreateSupportTicketModal({
                 <label htmlFor="assigned_to" className="mb-2 block text-sm font-medium text-neutral-700">
                   Assign To <span className="text-error">*</span>
                 </label>
-                <select
-                  id="assigned_to"
-                  value={formData.assigned_to}
-                  onChange={(e) => handleInputChange('assigned_to', e.target.value)}
-                  className={`w-full rounded-lg border bg-white px-4 py-2.5 text-sm text-neutral-800 shadow-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 ${
-                    errors.assigned_to ? 'border-error' : 'border-gray-300'
-                  }`}
-                  disabled={isLoadingRecipients || isSubmitting}
-                >
-                  <option value="">
-                    {isLoadingRecipients ? 'Loading recipients...' : 'Select recipient'}
-                  </option>
-                  {eligibleRecipients.map((recipient) => (
-                    <option key={recipient.id} value={recipient.id}>
-                      {recipient.name} - {recipient.role}
-                      {recipient.designation && ` (${recipient.designation})`}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <input
+                    id="assigned_to"
+                    type="text"
+                    value={recipientSearch || (selectedRecipient ? formatRecipientLabel(selectedRecipient) : '')}
+                    onChange={(e) => handleRecipientSearchChange(e.target.value)}
+                    onFocus={() => setIsRecipientListOpen(true)}
+                    placeholder={isLoadingRecipients ? 'Loading recipients...' : 'Type a name to search'}
+                    className={`w-full rounded-lg border bg-white px-4 py-2.5 pr-10 text-sm text-neutral-800 shadow-sm outline-none transition placeholder:text-neutral-400 focus:border-primary focus:ring-2 focus:ring-primary/20 ${
+                      errors.assigned_to ? 'border-error' : 'border-gray-300'
+                    }`}
+                    disabled={isLoadingRecipients || isSubmitting}
+                    autoComplete="off"
+                    role="combobox"
+                    aria-expanded={isRecipientListOpen}
+                    aria-controls="assigned_to_options"
+                  />
+                  <button
+                    type="button"
+                    className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-neutral-500 hover:text-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    onClick={() => setIsRecipientListOpen(prev => !prev)}
+                    disabled={isLoadingRecipients || isSubmitting}
+                    aria-label="Toggle recipient suggestions"
+                  >
+                    <i className={`fas fa-chevron-${isRecipientListOpen ? 'up' : 'down'} text-xs`}></i>
+                  </button>
+
+                  {isRecipientListOpen && !isLoadingRecipients && (
+                    <div
+                      id="assigned_to_options"
+                      className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 text-sm shadow-xl"
+                      role="listbox"
+                    >
+                      {filteredRecipients.length > 0 ? (
+                        filteredRecipients.map((recipient) => {
+                          const label = formatRecipientLabel(recipient);
+                          const isSelected = recipient.id === formData.assigned_to;
+
+                          return (
+                            <button
+                              key={recipient.id}
+                              type="button"
+                              onClick={() => handleRecipientSelect(recipient)}
+                              className={`flex w-full items-start px-4 py-2.5 text-left transition-colors ${
+                                isSelected
+                                  ? 'bg-primary text-white'
+                                  : 'bg-white text-neutral-800 hover:bg-primary/10 hover:text-neutral-900'
+                              }`}
+                              role="option"
+                              aria-selected={isSelected}
+                            >
+                              <span className="truncate">{label}</span>
+                            </button>
+                          );
+                        })
+                      ) : (
+                        <div className="px-4 py-3 text-sm text-neutral-500">
+                          No matching recipients
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
                 {errors.assigned_to && (
                   <p className="mt-1 text-sm text-error">{errors.assigned_to}</p>
                 )}
