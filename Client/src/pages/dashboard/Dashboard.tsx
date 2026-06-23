@@ -1593,7 +1593,6 @@ const getDefaultCardOrder = (role: string | null | undefined): string[] => {
       return [
         'mgr-leads',
         'mgr-deals',
-        'mgr-agents',
         'mgr-tasks',
         'mgr-projects',
       ];
@@ -1905,6 +1904,9 @@ function getMetricsCards({
     const checkFeature = hasFeature || (() => true);
     const checkPermission = managerHasPermission || (() => true);
 
+    if (cardId === 'mgr-agents') {
+      return false;
+    }
     if (cardId.includes('organizations')) {
       return checkFeature('organizations_management');
     }
