@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { CrmUserProfile } from '../types/user'
-
-type ProjectMember = Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status' | 'parent_id'>
 import { ProjectAgentService } from '../services/projectAgentService'
 import { RuleManagementService } from '../services/ruleManagementService'
+
+type ProjectMember = Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status' | 'parent_id'>
 
 /**
  * Hook for managing project agent assignments
@@ -11,7 +11,8 @@ import { RuleManagementService } from '../services/ruleManagementService'
  */
 export const useProjectAgents = (
   projectId: string | undefined,
-  profile: CrmUserProfile | null | undefined
+  profile: CrmUserProfile | null | undefined,
+  organizationId?: string | null
 ) => {
   const [availableAgents, setAvailableAgents] = useState<ProjectMember[]>([])
   const [assignedAgentIds, setAssignedAgentIds] = useState<string[]>([])
@@ -21,12 +22,13 @@ export const useProjectAgents = (
   const [lockedAgentIds, setLockedAgentIds] = useState<Set<string>>(new Set())
 
   const loadAgents = useCallback(async () => {
-    if (!profile?.organization_id || !projectId) return
+    const orgId = profile?.organization_id || organizationId
+    if (!orgId || !projectId) return
 
     try {
       setLoadingAgents(true)
       // Load all available members
-      const members = await RuleManagementService.getAvailableMembers(profile.organization_id)
+      const members = await RuleManagementService.getAvailableMembers(orgId)
       setAvailableAgents(members)
 
       // Load assigned agents for this project
@@ -54,7 +56,7 @@ export const useProjectAgents = (
     } finally {
       setLoadingAgents(false)
     }
-  }, [profile?.organization_id, projectId])
+  }, [profile?.organization_id, organizationId, projectId])
 
   useEffect(() => {
     if (projectId && profile) {

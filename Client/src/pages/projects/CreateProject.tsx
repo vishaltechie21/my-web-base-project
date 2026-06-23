@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
@@ -78,13 +78,21 @@ export default function CreateProject() {
     return { rows, cols }
   }
 
+  const targetOrganizationId = useMemo(() => {
+    if (profile?.role === 'administrator') {
+      return searchParams.get('organization') || null
+    }
+    return profile?.organization_id || null
+  }, [profile, searchParams])
+
   const loadAgents = useCallback(async () => {
-    if (!profile?.organization_id) return
+    const orgId = targetOrganizationId
+    if (!orgId) return
 
     try {
       setLoadingAgents(true)
       // Load available agents
-      const agents = await RuleManagementService.getAvailableAgents(profile.organization_id)
+      const agents = await RuleManagementService.getAvailableAgents(orgId)
       // Filter to ensure only agents
       const agentOnlyList = agents.filter(a => a.role === 'agent').map(a => ({ 
         ...a, 
@@ -97,7 +105,7 @@ export default function CreateProject() {
     } finally {
       setLoadingAgents(false)
     }
-  }, [profile?.organization_id])
+  }, [targetOrganizationId])
 
   useEffect(() => {
     if (!profileLoading && profile) {
@@ -147,10 +155,15 @@ export default function CreateProject() {
   }
 
   useEffect(() => {
-    if (profile && profile.role !== 'organization') {
-      navigate(getBackNavigationUrl())
+    if (!profileLoading && profile) {
+      const isAllowed = profile.role === 'organization' || 
+                        profile.role === 'administrator' || 
+                        profile.permissions?.includes('can_add_projects');
+      if (!isAllowed) {
+        navigate(getBackNavigationUrl())
+      }
     }
-  }, [profile, navigate, getBackNavigationUrl])
+  }, [profile, profileLoading, navigate, getBackNavigationUrl])
 
   // Sanitization functions
   const MAX_PROJECT_NAME_LENGTH = 50

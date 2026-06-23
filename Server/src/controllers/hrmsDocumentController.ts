@@ -18,9 +18,7 @@ export class HrmsDocumentController {
       let { user_id } = req.body;
       const { document_type, title, file_path, file_name, file_size, mime_type, uploaded_by, is_confidential, expiry_date, metadata } = req.body;
 
-      const hasManagePermission = ctx.permissions.some(
-        (p) => p.module === 'hrms' && p.action === 'documents.manage'
-      ) || ctx.legacyRole === 'administrator' || ctx.legacyRole === 'organization';
+      const hasManagePermission = ctx.permissions.includes('manage_documents') || ctx.legacyRole === 'administrator' || ctx.legacyRole === 'organization';
 
       if (!hasManagePermission) {
         user_id = ctx.userId;
@@ -65,9 +63,7 @@ export class HrmsDocumentController {
 
       const { userId, documentType, organizationId, managerId } = req.query;
 
-      const hasManagePermission = ctx.permissions.some(
-        (p) => p.module === 'hrms' && p.action === 'documents.manage'
-      ) || ctx.legacyRole === 'administrator' || ctx.legacyRole === 'organization';
+      const hasManagePermission = ctx.permissions.includes('manage_documents') || ctx.legacyRole === 'administrator' || ctx.legacyRole === 'organization';
 
       let queryUserId = userId;
       let queryManagerId = managerId;
