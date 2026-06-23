@@ -573,15 +573,10 @@ export default function OrganizationDetails() {
         }
       })
 
-      // Delete the manager
-      const { error: managerError } = await supabase
-        .from('users')
-        .delete()
-        .eq('id', manager.id)
-
-      if (managerError) {
-        console.error('Error deleting manager:', managerError)
-        throw new Error(`Failed to delete manager: ${managerError.message}`)
+      // Delete the manager via backend API
+      const result = await UserService.deleteUser(manager.id)
+      if (result.error) {
+        throw new Error(result.error)
       }
 
       // Success message
@@ -780,15 +775,10 @@ export default function OrganizationDetails() {
         }
       })
 
-      // Delete the agent
-      const { error } = await supabase
-        .from('users')
-        .delete()
-        .eq('id', agent.id)
-
-      if (error) {
-        console.error('Error deleting agent:', error)
-        throw new Error(`Failed to delete agent: ${error.message}`)
+      // Delete the agent via backend API
+      const result = await UserService.deleteUser(agent.id)
+      if (result.error) {
+        throw new Error(result.error)
       }
 
       await Swal.fire({
@@ -888,10 +878,6 @@ export default function OrganizationDetails() {
       const leadsToReassign = agentLeadsToReassign.filter(lead =>
         !(lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost'))
       )
-
-      if (leadsToReassign.length === 0) {
-        throw new Error('No assignable leads/deals found. Closed deals (Closed Won or Closed Lost) cannot be reassigned.')
-      }
 
       const closedDealsCount = agentLeadsToReassign.length - leadsToReassign.length
       if (closedDealsCount > 0) {
