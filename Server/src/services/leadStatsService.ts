@@ -157,17 +157,22 @@ export class LeadStatsService {
         .or(
           'lead_source.ilike.%excel import%,lead_source.ilike.%import%,lead_source.ilike.%excel%,lead_source.ilike.%csv%,lead_source.ilike.%upload%'
         ),
-      buildCountQuery({ excludeAdPlatform: 'website' })
-        .or('ad_platform.neq.website,ad_platform.is.null')
-        .not('lead_source', 'ilike', '%website%')
-        .or('lead_source.ilike.%ivrwale%,lead_source.ilike.%ivrwala%,lead_source.ilike.%ivr wale%,lead_source.ilike.%ivr wala%')
-        .not('description', 'ilike', '%callerdesk%')
-        .not('lead_source', 'ilike', '%callerdesk%')
-        .not('id', 'ilike', 'cd_%'),
+      (() => {
+        let q = LeadsPageService.createScopedCountQuery(ctx, scope, countOpts);
+        return q
+          .or('lead_source.ilike.%ivrwale%,lead_source.ilike.%ivrwala%,lead_source.ilike.%ivr wale%,lead_source.ilike.%ivr wala%')
+          .not('description', 'ilike', '%callerdesk%')
+          .not('lead_source', 'ilike', '%callerdesk%')
+          .not('id', 'ilike', 'cd_%');
+      })(),
       buildCountQuery({ excludeAdPlatform: 'website' })
         .or('ad_platform.neq.website,ad_platform.is.null')
         .not('lead_source', 'ilike', '%website%')
         .or('lead_source.ilike.%housing.com%,lead_source.ilike.%housing%'),
+      (() => {
+        let q = LeadsPageService.createScopedCountQuery(ctx, scope, countOpts);
+        return q.or('lead_source.ilike.%callerdesk%,description.ilike.%callerdesk%,id.ilike.cd_%');
+      })(),
     ];
 
     const [totalResult, ...categoryResults] = await Promise.all([
@@ -183,8 +188,9 @@ export class LeadStatsService {
       Meta: categoryResults[2]?.count || 0,
       'Manual Entry': categoryResults[3]?.count || 0,
       'Excel Import': categoryResults[4]?.count || 0,
-      'Tata Tele': categoryResults[5]?.count || 0,
+      IVRWale: categoryResults[5]?.count || 0,
       Housing: categoryResults[6]?.count || 0,
+      CallerDesk: categoryResults[7]?.count || 0,
     };
 
     const categorizedSum = Object.values(sourceCounts).reduce((s, c) => s + c, 0);
