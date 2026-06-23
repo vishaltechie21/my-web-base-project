@@ -222,6 +222,8 @@ export interface CrmUserProfile {
   has_team_visibility?: boolean | null
   descendant_ids?: string[] | null
   visible_team_ids?: string[] | null
+  /** Team HRMS only — no personal attendance/leaves; excluded from HRMS rosters. */
+  hrms_team_only?: boolean | null
   system_role?: 'administrator' | 'organization' | 'user' | null
 }
 

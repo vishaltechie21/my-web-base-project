@@ -6,6 +6,7 @@ import { hasFeatureSync } from "../../utils/features";
 import { usePermissions } from "./permissions-context";
 import { useNavigationGuard } from "../../hooks/useNavigationGuard";
 import { hasTeamVisibility } from "../../utils/teamVisibility";
+import { isHrmsTeamOnly } from "../../utils/hrmsTeamOnly";
 
 type DisabledAttemptHandler = (to?: string) => void;
 
@@ -269,6 +270,7 @@ export default function HRMSSidebarNav({
   const canManageTeamLeaves =
     (isManager || hasTeamVisibility(profile)) &&
     hasPermissionSync(profile, "approve_leaves", contextPermissions);
+  const isTeamOnlyHrms = isHrmsTeamOnly(profile);
   const showEmployees = (isAdministrator || isOrganization || isHr || isManager || hasTeamVisibility(profile)) && canViewEmployees && hasFeatureSync(profile, "hrms_employees");
   const showAttendance = (canManageAttendance || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_attendance") || hasPersonalHrms);
   const showLeaves = (canApproveLeaves || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_leaves") || hasPersonalHrms);
@@ -506,6 +508,19 @@ export default function HRMSSidebarNav({
       {showLeaves && (
         <div>
           {canManageTeamLeaves ? (
+            isTeamOnlyHrms ? (
+              <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
+                <NavItem
+                  to="/hrms/leaves/team"
+                  icon={<i className="fas fa-calendar-times" aria-hidden></i>}
+                  label="Team Leaves"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                  iconColorClass="text-rose-500"
+                  {...guardProps}
+                />
+              </div>
+            ) : (
             // Manager/Supervisor with approve_leaves — show dropdown with "My Leaves" + "Team Leaves"
             <div className="relative" onMouseEnter={() => handleMouseEnter('hrAdmin')} onMouseLeave={handleMouseLeave}>
               <SectionHeader
@@ -562,6 +577,7 @@ export default function HRMSSidebarNav({
                 </CollapsedDropdown>
               )}
             </div>
+            )
           ) : (
             // Simple direct link for agents/others
             <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>

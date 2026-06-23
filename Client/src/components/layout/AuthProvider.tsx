@@ -69,12 +69,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               localStorage.removeItem('user_session')
               if (isMounted) setSession(null)
             }
-          } catch (e) {
+          } catch (_e) {
+            void _e
             localStorage.removeItem('user_session')
             if (isMounted) setSession(null)
           }
         }
-      } catch (e) {
+      } catch (_e) {
+        void _e
         localStorage.removeItem('user_session')
         if (isMounted) setSession(null)
       } finally {
@@ -94,7 +96,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (session?.user_id && !loading) {
         try {
           await requestNotificationPermission(session.user_id as string)
-        } catch (error) {
+        } catch (_error) {
+          void _error
         }
       }
     }
@@ -119,6 +122,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           window.dispatchEvent(new CustomEvent('sessionUpdated'))
         }
       } catch (_e) {
+        void _e
       }
     }, 30000)
 
@@ -148,7 +152,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             'Content-Type': 'application/json'
           }
         })
-      } catch (err) {
+      } catch (_err) {
+        void _err
       }
     }
 
@@ -200,6 +205,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               window.dispatchEvent(new CustomEvent('sessionUpdated'))
             }
           } catch (_e) {
+            void _e
           }
         }
         return response
@@ -266,7 +272,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 }
               }
             }
-          } catch (e) {
+          } catch (_e) {
+            void _e
             try {
               const geoResponse = await fetch('https://ipapi.co/json/');
               if (geoResponse.ok) {
@@ -275,7 +282,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 clientCity = geoData.city;
                 clientCountry = geoData.country_name || geoData.country;
               }
-            } catch (innerE) {
+            } catch (_innerE) {
+              void _innerE
             }
           }
 
@@ -312,7 +320,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }, 0)
 
           return { role: data.user.role }
-        } catch (err) {
+        } catch (_err) {
+          void _err
           return { error: 'Login failed. Please try again.' }
         }
       },
@@ -320,7 +329,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (session?.user_id) {
           try {
             await removeFcmToken(session.user_id);
-          } catch (e) {
+          } catch (_e) {
+            void _e
           }
         }
         if (session?.session_id && session?.token) {
@@ -333,7 +343,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               },
               body: JSON.stringify({ sessionId: session.session_id })
             })
-          } catch (e) {
+          } catch (_e) {
+            void _e
           }
         }
         setSession(null)

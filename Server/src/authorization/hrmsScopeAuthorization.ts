@@ -4,6 +4,7 @@ import { shouldEnforceNewAuthorization } from './authMode.js';
 import { isModuleActionAllowed } from './serviceAuthorization.js';
 import { isOrgOrAdminAccount } from './scopeAuthorization.js';
 import type { LeaveRequestStatus } from '../types/hrms.js';
+import { getHrmsTeamOnlyFlag } from './hrmsTeamOnly.js';
 import { HierarchyService } from './HierarchyService.js';
 
 export interface LeaveRequestFilterInput {
@@ -106,6 +107,9 @@ export async function canInitializeLeaveBalanceForUser(
   targetUserId: string
 ): Promise<boolean> {
   if (ctx.userId === targetUserId) {
+    if (await getHrmsTeamOnlyFlag(targetUserId)) {
+      return false;
+    }
     return true;
   }
   return isModuleActionAllowed(ctx, 'hrms', 'leaves.approve');

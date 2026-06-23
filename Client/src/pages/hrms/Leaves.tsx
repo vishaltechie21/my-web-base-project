@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, type DragEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams, useNavigate } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { LeaveService } from '../../services/leaveService'
 import { EmployeeService } from '../../services/employeeService'
@@ -14,12 +14,15 @@ import { validateInputLength } from '../../utils/inputSanitizers'
 import { format, eachDayOfInterval, parseISO } from 'date-fns'
 import { StatCard } from './dashboard/components/StatCard'
 import { hasTeamVisibility } from '../../utils/teamVisibility'
+import { filterHrmsRosterEmployees, isHrmsTeamOnly } from '../../utils/hrmsTeamOnly'
 import { hasPermissionSync } from '../../utils/permissions'
 import { LeaveRequestsTab, LeaveBalanceTab, TodayLeavesTab, LeaveCalendarTab, LeaveTypesTab, MonthLeavesTab } from './leaves/LeaveTabs'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 
 export default function Leaves() {
   const { data: profile } = useProfile()
+  const navigate = useNavigate()
+  const isTeamOnlyHrms = isHrmsTeamOnly(profile)
   const { organizationId } = useHRMSOrganization()
   const [searchParams, setSearchParams] = useSearchParams()
   const isHr = profile?.role === 'hr'
@@ -31,10 +34,17 @@ export default function Leaves() {
     profile?.role === 'organization' ||
     (profile?.role === 'hr' && isHrControlMode)
   const canRequestOwnLeave =
-    profile?.role === 'agent' ||
-    profile?.role === 'manager' ||
-    profile?.role === 'other' ||
-    (profile?.role === 'hr' && !isHrControlMode)
+    !isTeamOnlyHrms &&
+    (profile?.role === 'agent' ||
+      profile?.role === 'manager' ||
+      profile?.role === 'other' ||
+      (profile?.role === 'hr' && !isHrControlMode))
+
+  useEffect(() => {
+    if (isTeamOnlyHrms && profile) {
+      navigate('/hrms/leaves/team', { replace: true })
+    }
+  }, [isTeamOnlyHrms, profile, navigate])
   const [loading, setLoading] = useState(true)
   const tabFromUrl = searchParams.get('tab') as 'requests' | 'calendar' | 'balance' | 'types' | null;
   const [activeTab, setActiveTab] = useState<'requests' | 'calendar' | 'balance' | 'types'>(tabFromUrl || 'requests');
@@ -301,17 +311,21 @@ export default function Leaves() {
         if (profile.role === 'organization' || profile.role === 'administrator') {
           // Organization sees all employees
           const orgEmployees = await employeeService.getEmployeesByOrganization(targetOrgId, {
-            roles: ['manager', 'agent', 'hr', 'other']
+            roles: ['manager', 'agent', 'hr', 'other'],
+            for_hrms_roster: true,
           })
-          setEmployees(orgEmployees)
+          setEmployees(filterHrmsRosterEmployees(orgEmployees))
         } else if (isManagerOrSupervisor) {
-          const teamData = await employeeService.getEmployeesByOrganization(targetOrgId)
-          setEmployees(teamData)
+          const teamData = await employeeService.getEmployeesByOrganization(targetOrgId, {
+            for_hrms_roster: true,
+          })
+          setEmployees(filterHrmsRosterEmployees(teamData))
         } else if (profile.role === 'hr') {
           const hrTeam = await employeeService.getEmployeesByOrganization(targetOrgId, {
-            hr_manager_id: profile.id
+            hr_manager_id: profile.id,
+            for_hrms_roster: true,
           })
-          setEmployees([profile, ...hrTeam])
+          setEmployees(filterHrmsRosterEmployees([profile, ...hrTeam]))
         }
       } catch (error) {
         console.error('Error loading employees for leave management:', error)

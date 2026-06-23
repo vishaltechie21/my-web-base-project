@@ -15,6 +15,7 @@ import {
   getRequiredFeatureForPermission,
 } from '../../utils/permissions'
 import { derivePermissionsForFeatures, resolveEntitlementsForEditLoad } from '../../utils/roleEntitlementDefaults'
+import { canConfigureHrmsTeamOnly } from '../../utils/hrmsTeamOnly'
 import type { CRMFeature, OrganizationPermission, CrmUserProfile } from '../../types/user'
 import { SessionContextApi } from '../../services/sessionContextService'
 import { validateFeatures } from '../../utils/features'
@@ -699,6 +700,7 @@ export default function CreateUser() {
   // Hierarchy assignment
   const [selectedSupervisorId, setSelectedSupervisorId] = useState('')
   const [selectedHrManagerId, setSelectedHrManagerId] = useState('')
+  const [hrmsTeamOnly, setHrmsTeamOnly] = useState(false)
 
   // Overrides & Options
   const [selectedFeatures, setSelectedFeatures] = useState<CRMFeature[]>([])
@@ -834,6 +836,17 @@ export default function CreateUser() {
   const showVisibilityGrantsPanel =
     isEditMode && !!userId && canManageVisibilityGrants
 
+  const showHrmsTeamOnlyToggle = useMemo(
+    () => canConfigureHrmsTeamOnly({ role, permissions: selectedPermissions }),
+    [role, selectedPermissions]
+  )
+
+  useEffect(() => {
+    if (!showHrmsTeamOnlyToggle && hrmsTeamOnly) {
+      setHrmsTeamOnly(false)
+    }
+  }, [showHrmsTeamOnlyToggle, hrmsTeamOnly])
+
   // Fetch initial option lists (organization members, unique designations, projects)
   useEffect(() => {
     if (!profile) return
@@ -954,6 +967,7 @@ export default function CreateUser() {
           setSelectedSupervisorId(user.reporting_manager_id || '')
           setIsStatusSubOpen((loadedPermissions ?? []).includes('edit_lead_status'))
           setSelectedHrManagerId(user.hr_manager_id || '')
+          setHrmsTeamOnly(user.hrms_team_only === true)
           if (user.lead_statuses && user.lead_statuses.length > 0) {
             setUserLeadStatuses(user.lead_statuses.filter(s => OrganizationLeadStatusService.LEGACY_STATUSES.includes(s)))
             hasLoadedLeadStatuses.current = true
@@ -1169,6 +1183,7 @@ export default function CreateUser() {
         permissions: resolvedPermissions,
         projectIds: selectedProjects,
         lead_statuses: userLeadStatuses,
+        ...(showHrmsTeamOnlyToggle ? { hrms_team_only: hrmsTeamOnly } : { hrms_team_only: false }),
       }
 
       let success = false
@@ -1574,6 +1589,28 @@ export default function CreateUser() {
                 Optional. Used only for HRMS workflows (leaves, onboarding, etc.). Does not change team hierarchy.
               </p>
             </div>
+
+            {showHrmsTeamOnlyToggle && (
+              <div className="md:col-span-2">
+                <label className="flex items-start gap-3 rounded-lg border border-neutral-200 bg-neutral-50 p-4 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={hrmsTeamOnly}
+                    onChange={(e) => setHrmsTeamOnly(e.target.checked)}
+                    className="mt-1 h-4 w-4 rounded border-neutral-300 text-primary focus:ring-primary"
+                  />
+                  <span>
+                    <span className="block text-sm font-semibold text-neutral-800">
+                      Team-only HRMS mode
+                    </span>
+                    <span className="block text-xs text-neutral-600 mt-1">
+                      Hide My Attendance and My Leaves for this user. They can still manage team attendance,
+                      team leaves, and assignments, but will not appear in attendance or leave employee lists.
+                    </span>
+                  </span>
+                </label>
+              </div>
+            )}
           </div>
         </div>
 
