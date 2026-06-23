@@ -1,139 +1,19 @@
 import { Request, Response } from "express";
 import { supabase } from "../config/database.js";
-[{
-	"resource": "/d:/Office/Maxpine_CRM/Server/src/services/leadsService.ts",
-	"owner": "typescript",
-	"code": "2345",
-	"severity": 8,
-	"message": "Argument of type 'Record<string, unknown>[]' is not assignable to parameter of type 'LeadRecord[]'.\n  Type 'Record<string, unknown>' is not assignable to type 'LeadRecord'.\n    Property 'id' is missing in type 'Record<string, unknown>' but required in type '{ id: string; phone?: string | null; mobile?: string | null; organization_id?: string | null; lead_source?: string | null; enquiry_count?: number | null; created_at?: string; }'.",
-	"source": "ts",
-	"startLineNumber": 83,
-	"startColumn": 7,
-	"endLineNumber": 83,
-	"endColumn": 48,
-	"relatedInformation": [
-		{
-			"startLineNumber": 5,
-			"startColumn": 3,
-			"endLineNumber": 5,
-			"endColumn": 5,
-			"message": "'id' is declared here.",
-			"resource": "/d:/Office/Maxpine_CRM/Server/src/services/leadSourceTrackingService.ts"
-		}
-	],
-	"origin": "extHost1",
-	"extensionID": "vscode.typescript-language-features"
-},{
-	"resource": "/d:/Office/Maxpine_CRM/Server/src/services/leadsService.ts",
-	"owner": "typescript",
-	"code": "2345",
-	"severity": 8,
-	"message": "Argument of type 'Record<string, unknown>' is not assignable to parameter of type 'LeadRecord'.\n  Property 'id' is missing in type 'Record<string, unknown>' but required in type '{ id: string; phone?: string | null; mobile?: string | null; organization_id?: string | null; lead_source?: string | null; enquiry_count?: number | null; created_at?: string; }'.",
-	"source": "ts",
-	"startLineNumber": 102,
-	"startColumn": 59,
-	"endLineNumber": 102,
-	"endColumn": 102,
-	"relatedInformation": [
-		{
-			"startLineNumber": 5,
-			"startColumn": 3,
-			"endLineNumber": 5,
-			"endColumn": 5,
-			"message": "'id' is declared here.",
-			"resource": "/d:/Office/Maxpine_CRM/Server/src/services/leadSourceTrackingService.ts"
-		}
-	],
-	"origin": "extHost1",
-	"extensionID": "vscode.typescript-language-features"
-},{
-	"resource": "/d:/Office/Maxpine_CRM/Server/src/services/leadsService.ts",
-	"owner": "typescript",
-	"code": "2345",
-	"severity": 8,
-	"message": "Argument of type '{ enquiry_count: number; }' is not assignable to parameter of type 'LeadRecord'.\n  Property 'id' is missing in type '{ enquiry_count: number; }' but required in type '{ id: string; phone?: string | null; mobile?: string | null; organization_id?: string | null; lead_source?: string | null; enquiry_count?: number | null; created_at?: string; }'.",
-	"source": "ts",
-	"startLineNumber": 316,
-	"startColumn": 81,
-	"endLineNumber": 319,
-	"endColumn": 8,
-	"relatedInformation": [
-		{
-			"startLineNumber": 5,
-			"startColumn": 3,
-			"endLineNumber": 5,
-			"endColumn": 5,
-			"message": "'id' is declared here.",
-			"resource": "/d:/Office/Maxpine_CRM/Server/src/services/leadSourceTrackingService.ts"
-		}
-	],
-	"origin": "extHost1",
-	"extensionID": "vscode.typescript-language-features"
-},{
-	"resource": "/d:/Office/Maxpine_CRM/Server/src/services/leadsService.ts",
-	"owner": "typescript",
-	"code": "2345",
-	"severity": 8,
-	"message": "Argument of type 'Record<string, unknown>' is not assignable to parameter of type 'LeadRecord'.\n  Property 'id' is missing in type 'Record<string, unknown>' but required in type '{ id: string; phone?: string | null; mobile?: string | null; organization_id?: string | null; lead_source?: string | null; enquiry_count?: number | null; created_at?: string; }'.",
-	"source": "ts",
-	"startLineNumber": 357,
-	"startColumn": 59,
-	"endLineNumber": 357,
-	"endColumn": 90,
-	"relatedInformation": [
-		{
-			"startLineNumber": 5,
-			"startColumn": 3,
-			"endLineNumber": 5,
-			"endColumn": 5,
-			"message": "'id' is declared here.",
-			"resource": "/d:/Office/Maxpine_CRM/Server/src/services/leadSourceTrackingService.ts"
-		}
-	],
-	"origin": "extHost1",
-	"extensionID": "vscode.typescript-language-features"
-},{
-	"resource": "/d:/Office/Maxpine_CRM/Server/src/services/leadsService.ts",
-	"owner": "typescript",
-	"code": "18047",
-	"severity": 8,
-	"message": "'lead' is possibly 'null'.",
-	"source": "ts",
-	"startLineNumber": 575,
-	"startColumn": 9,
-	"endLineNumber": 575,
-	"endColumn": 13,
-	"origin": "extHost1",
-	"extensionID": "vscode.typescript-language-features"
-},{
-	"resource": "/d:/Office/Maxpine_CRM/Server/src/services/leadsService.ts",
-	"owner": "typescript",
-	"code": "18047",
-	"severity": 8,
-	"message": "'lead' is possibly 'null'.",
-	"source": "ts",
-	"startLineNumber": 594,
-	"startColumn": 24,
-	"endLineNumber": 594,
-	"endColumn": 28,
-	"origin": "extHost1",
-	"extensionID": "vscode.typescript-language-features"
-},{
-	"resource": "/d:/Office/Maxpine_CRM/Server/src/services/leadsService.ts",
-	"owner": "typescript",
-	"code": "18047",
-	"severity": 8,
-	"message": "'lead' is possibly 'null'.",
-	"source": "ts",
-	"startLineNumber": 595,
-	"startColumn": 17,
-	"endLineNumber": 595,
-	"endColumn": 21,
-	"origin": "extHost1",
-	"extensionID": "vscode.typescript-language-features"
-}]import { notifyAgentOfAssignment } from "../services/notificationService.js";
+import { AssignmentService } from "../services/assignmentService.js";
+import { JobApplicationService } from "../services/jobApplicationService.js";
+import {
+  notifyAgentOfAssignment,
+  notifyNewLeadToOrganization,
+} from "../services/notificationService.js";
 import { LeadValidator } from "../utils/leadUtils.js";
+import { normalizeUrl, urlsMatch } from "../utils/urlUtils.js";
 import { LeadSourceTrackingService } from "../services/leadSourceTrackingService.js";
+
+type WebsiteLeadRecord = Record<string, unknown> & {
+  id: string;
+  enquiry_count?: number | null;
+};
 
 export class WebsiteLeadController {
   static async createWebsiteLeadByToken(
@@ -628,7 +508,7 @@ export class WebsiteLeadController {
       }
 
       const hydratedLead = await LeadSourceTrackingService.attachTrackingToLead(
-        data as Record<string, unknown>,
+        data as WebsiteLeadRecord,
       );
       res.status(201).json(hydratedLead);
     } catch (err: unknown) {
@@ -881,7 +761,7 @@ export class WebsiteLeadController {
       }
 
       const hydratedLead = await LeadSourceTrackingService.attachTrackingToLead(
-        data as Record<string, unknown>,
+        data as WebsiteLeadRecord,
       );
       res.status(201).json(hydratedLead);
     } catch (err: unknown) {

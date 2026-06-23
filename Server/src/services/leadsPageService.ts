@@ -2,7 +2,11 @@ import { supabase } from '../config/database.js'
 import type { LeadAccessContext } from './leadAccess.js'
 import { effectiveOrganizationId } from './leadAccess.js'
 import { LeadAccessService } from './LeadAccessService.js'
-import { LeadSourceTrackingService } from './leadSourceTrackingService.js'
+import {
+  assertLeadRecords,
+  LeadSourceTrackingService,
+  type LeadRecord,
+} from './leadSourceTrackingService.js'
 
 const LEAD_SELECT = `
   *,
@@ -40,7 +44,7 @@ export class LeadsPageService {
     }
 
     const chunkSize = 1000
-    const allLeads: unknown[] = []
+    const allLeads: LeadRecord[] = []
     let offset = 0
     let hasMore = true
 
@@ -54,6 +58,7 @@ export class LeadsPageService {
       const { data, error } = await q.range(offset, offset + chunkSize - 1)
       if (error) throw error
       if (data && data.length > 0) {
+        assertLeadRecords(data)
         allLeads.push(...data)
         offset += chunkSize
         hasMore = data.length === chunkSize
@@ -75,7 +80,7 @@ export class LeadsPageService {
     }
 
     const leadsWithTracking = await LeadSourceTrackingService.attachTrackingToLeads(
-      allLeads as Record<string, unknown>[]
+      allLeads
     )
 
     return { leads: leadsWithTracking, organizations }

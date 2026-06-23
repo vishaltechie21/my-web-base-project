@@ -1,7 +1,7 @@
 import { supabase } from "../config/database.js";
 import { LeadValidator } from "../utils/leadUtils.js";
 
-type LeadRecord = Record<string, unknown> & {
+export type LeadRecord = Record<string, unknown> & {
   id: string;
   phone?: string | null;
   mobile?: string | null;
@@ -9,6 +9,11 @@ type LeadRecord = Record<string, unknown> & {
   lead_source?: string | null;
   enquiry_count?: number | null;
   created_at?: string;
+};
+
+export type LeadWithTracking<T extends LeadRecord> = T & {
+  lead_source_tracking: LeadSourceTrackingRow[];
+  total_enquiries: number;
 };
 
 export type LeadSourceTrackingRow = {
@@ -23,6 +28,28 @@ type DuplicateLookupParams = {
   phone?: string | null;
   mobile?: string | null;
 };
+
+export function isLeadRecord(value: unknown): value is LeadRecord {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    typeof value.id === "string" &&
+    value.id.length > 0
+  );
+}
+
+export function assertLeadRecord(value: unknown): asserts value is LeadRecord {
+  if (!isLeadRecord(value)) {
+    throw new Error("Lead record is missing a valid id");
+  }
+}
+
+export function assertLeadRecords(values: unknown[]): asserts values is LeadRecord[] {
+  for (const value of values) {
+    assertLeadRecord(value);
+  }
+}
 
 export class LeadSourceTrackingService {
   static normalizeSourceName(
@@ -152,14 +179,14 @@ export class LeadSourceTrackingService {
   }
 
   static async attachTrackingToLead<T extends LeadRecord>(
+    lead: T,
+  ): Promise<LeadWithTracking<T>>;
+  static async attachTrackingToLead(
+    lead: null,
+  ): Promise<null>;
+  static async attachTrackingToLead<T extends LeadRecord>(
     lead: T | null,
-  ): Promise<
-    | (T & {
-        lead_source_tracking: LeadSourceTrackingRow[];
-        total_enquiries: number;
-      })
-    | null
-  > {
+  ): Promise<LeadWithTracking<T> | null> {
     if (!lead) return null;
     const trackingMap = await this.fetchTrackingMap([lead.id]);
     const tracking = trackingMap.get(lead.id) || [];
@@ -173,14 +200,7 @@ export class LeadSourceTrackingService {
 
   static async attachTrackingToLeads<T extends LeadRecord>(
     leads: T[],
-  ): Promise<
-    Array<
-      T & {
-        lead_source_tracking: LeadSourceTrackingRow[];
-        total_enquiries: number;
-      }
-    >
-  > {
+  ): Promise<Array<LeadWithTracking<T>>> {
     if (!leads.length) return [];
     const trackingMap = await this.fetchTrackingMap(
       leads.map((lead) => lead.id),

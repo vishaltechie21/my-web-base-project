@@ -2,7 +2,12 @@ import { supabase } from '../config/database.js';
 import { assertCanViewLead, type LeadAccessContext } from './leadAccess.js';
 import { LeadAccessService } from './LeadAccessService.js';
 import { shouldAutoAssignLeadToCreator } from '../authorization/leadAuthorization.js';
-import { LeadSourceTrackingService } from './leadSourceTrackingService.js';
+import {
+  assertLeadRecord,
+  assertLeadRecords,
+  LeadSourceTrackingService,
+  type LeadRecord,
+} from './leadSourceTrackingService.js';
 
 export interface CreateLeadParams {
   name: string;
@@ -78,9 +83,11 @@ export class LeadsService {
 
     const { data, error, count } = await query;
     if (error) throw error;
+    const leads = data || [];
+    assertLeadRecords(leads);
 
     const leadsWithTracking = await LeadSourceTrackingService.attachTrackingToLeads(
-      (data || []) as Record<string, unknown>[]
+      leads
     );
 
     return { data: leadsWithTracking, count };
@@ -90,6 +97,7 @@ export class LeadsService {
     const { data: lead, error } = await supabase.from('leads').select('*').eq('id', id).maybeSingle();
     if (error) throw error;
     if (!lead) throw new Error('Lead not found');
+    assertLeadRecord(lead);
 
     const ctx: LeadAccessContext = { userId, userRole, organizationId, permissions };
     let managerAssigneeIds: string[] | undefined;
@@ -98,11 +106,11 @@ export class LeadsService {
     }
     assertCanViewLead(lead as { organization_id?: string | null; assigned_to?: string | null }, ctx, managerAssigneeIds);
 
-    const leadWithDefaults = await this.applySiteVisitDefaults(lead as Record<string, unknown>);
-    return LeadSourceTrackingService.attachTrackingToLead(leadWithDefaults as Record<string, unknown>);
+    const leadWithDefaults = await this.applySiteVisitDefaults(lead);
+    return LeadSourceTrackingService.attachTrackingToLead(leadWithDefaults);
   }
 
-  private static async applySiteVisitDefaults(lead: Record<string, unknown>) {
+  private static async applySiteVisitDefaults(lead: LeadRecord): Promise<LeadRecord> {
     const subsourceValue = String(lead.subsource || '')
       .toLowerCase()
       .trim();
@@ -119,11 +127,12 @@ export class LeadsService {
     const { data, error } = await supabase
       .from('leads')
       .update(updatePayload)
-      .eq('id', lead.id as string)
+      .eq('id', lead.id)
       .select('*')
       .single();
     if (error || !data) return lead;
-    return data as Record<string, unknown>;
+    assertLeadRecord(data);
+    return data;
   }
 
   static async getAssignedUserProfile(userId: string) {
@@ -236,10 +245,10 @@ export class LeadsService {
   ) {
     if (!leadIds.length) return { success: true, updated: 0 };
 
-    const leads: Record<string, unknown>[] = [];
+    const leads: LeadRecord[] = [];
     for (const id of leadIds) {
       const lead = await this.getLeadById(id, userRole, userId, organizationId);
-      leads.push(lead as Record<string, unknown>);
+      leads.push(lead);
     }
 
     for (const lead of leads) {
@@ -312,9 +321,10 @@ export class LeadsService {
       if (fetchError || !updatedExisting) {
         throw new Error(fetchError?.message || 'Failed to load existing lead');
       }
+      assertLeadRecord(updatedExisting);
 
       const hydratedLead = await LeadSourceTrackingService.attachTrackingToLead({
-        ...(updatedExisting as Record<string, unknown>),
+        ...updatedExisting,
         enquiry_count: nextCount,
       });
       return hydratedLead;
@@ -335,7 +345,12 @@ export class LeadsService {
       console.error('Supabase createLead error:', error);
       throw new Error(error.message || 'Failed to create lead');
     }
-    await LeadSourceTrackingService.createInitialTracking(data.id, leadSource, data.created_at);
+    assertLeadRecord(data);
+    await LeadSourceTrackingService.createInitialTracking(
+      data.id,
+      leadSource,
+      typeof data.created_at === 'string' ? data.created_at : null
+    );
 
     // Add timeline event
     const { error: timelineError } = await supabase.from('timeline_events').insert({
@@ -354,7 +369,7 @@ export class LeadsService {
       console.error('❌ Failed to create timeline event for manual lead:', timelineError);
     }
 
-    return LeadSourceTrackingService.attachTrackingToLead(data as Record<string, unknown>);
+    return LeadSourceTrackingService.attachTrackingToLead(data);
   }
 
   static async updateLead(params: UpdateLeadParams) {
