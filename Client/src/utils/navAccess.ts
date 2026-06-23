@@ -7,6 +7,7 @@ import {
   canUserViewOverdueUnits,
 } from './unitsAccess';
 import {
+  canUserViewCallHistory,
   canUserViewCallerDesk,
   canUserViewClosedTasks,
   canUserViewDeals,
@@ -45,10 +46,11 @@ export function getSidebarAccess(
   );
   const canAccessTasks = showOpenTasks || showClosedTasks || showTaskPerformance;
 
+  const showCallHistory = canUserViewCallHistory(profile, hasPermission, hasFeature);
   const showCallerDesk = canUserViewCallerDesk(profile, hasPermission, hasFeature);
   const showIvrWale = canUserViewIvrWale(profile, hasPermission, hasFeature);
   const canAccessCalling =
-    (showCallerDesk || showIvrWale) && role !== 'administrator' && hasFeature('calling');
+    (showCallerDesk || showIvrWale || showCallHistory) && role !== 'administrator' && hasFeature('calling');
 
   const showDeals = canUserViewDeals(profile, hasPermission, hasFeature);
   const showWonDeals = canUserViewWonDeals(profile, hasPermission, hasFeature);
@@ -114,6 +116,7 @@ export function getSidebarAccess(
     canAccessTasks,
     showCallerDesk,
     showIvrWale,
+    showCallHistory,
     canAccessCalling,
     showDeals,
     showWonDeals,

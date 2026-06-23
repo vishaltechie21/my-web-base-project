@@ -249,6 +249,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     canAccessTasks,
     showCallerDesk,
     showIvrWale,
+    showCallHistory,
     canAccessCalling,
     showDeals,
     showWonDeals,
@@ -557,11 +558,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && callsOpen && (
             <div className="mt-1 space-y-1 pl-10">
-              {showIvrWale && (
-                <NavItem to={getRoleBasedRoute('/calls/ivr-wale', profile?.role)} icon={<i className="fas fa-phone text-xs" aria-hidden></i>} label="View IVR Calls" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
-              )}
-              {showCallerDesk && (
-                <NavItem to={getRoleBasedRoute('/calls/caller-desk', profile?.role)} icon={<i className="fas fa-headset text-xs" aria-hidden></i>} label="View Caller Desk" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+              {showCallHistory && (
+                <NavItem to={getRoleBasedRoute('/calls/history', profile?.role)} icon={<i className="fas fa-history text-xs" aria-hidden></i>} label="Call History" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
               )}
               {(profile?.role === 'organization' || (profile?.role === 'administrator' && hasFeature('calling'))) && (
                 <NavItem to="/organization/calls/live" icon={<i className="fas fa-phone-volume text-xs" aria-hidden></i>} label=" View Live Calls" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
@@ -571,11 +569,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
           {collapsed && callsOpen && (
             <CollapsedDropdown>
-              {showIvrWale && (
-                <NavItem to={getRoleBasedRoute('/calls/ivr-wale', profile?.role)} icon={<i className="fas fa-phone text-xs" aria-hidden></i>} label="IVRWale" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
-              )}
-              {showCallerDesk && (
-                <NavItem to={getRoleBasedRoute('/calls/caller-desk', profile?.role)} icon={<i className="fas fa-headset text-xs" aria-hidden></i>} label="Caller Desk" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+              {showCallHistory && (
+                <NavItem to={getRoleBasedRoute('/calls/history', profile?.role)} icon={<i className="fas fa-history text-xs" aria-hidden></i>} label="Call History" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
               )}
               {(profile?.role === 'organization' || (profile?.role === 'administrator' && hasFeature('calling'))) && (
                 <NavItem to="/organization/calls/live" icon={<i className="fas fa-phone-volume text-xs" aria-hidden></i>} label="Live Calls" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
