@@ -787,76 +787,40 @@ export default function CallHistoryPage() {
                         </div>
                     )}
 
-                    {/* Status counts sub-tab controls and stats card */}
-                    <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-neutral-200">
-                        <nav className="-mb-px flex space-x-6" aria-label="Status filters">
-                            <button
-                                onClick={() => {
-                                    setActiveStatusTab('all');
-                                    setCurrentPage(1);
-                                }}
-                                className={`${activeStatusTab === 'all'
-                                    ? 'border-primary text-primary font-bold'
-                                    : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
-                                    } whitespace-nowrap py-3 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
-                            >
-                                All
-                                <span className={`ml-2 py-0.5 px-2 rounded-full text-xs font-medium ${activeStatusTab === 'all' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
-                                    {statusStats.all}
-                                </span>
-                            </button>
-                            <button
-                                onClick={() => {
-                                    setActiveStatusTab('completed');
-                                    setCurrentPage(1);
-                                }}
-                                className={`${activeStatusTab === 'completed'
-                                    ? 'border-primary text-primary font-bold'
-                                    : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
-                                    } whitespace-nowrap py-3 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
-                            >
-                                Completed
-                                <span className={`ml-2 py-0.5 px-2 rounded-full text-xs font-medium ${activeStatusTab === 'completed' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
-                                    {statusStats.completed}
-                                </span>
-                            </button>
-                            <button
-                                onClick={() => {
-                                    setActiveStatusTab('missed');
-                                    setCurrentPage(1);
-                                }}
-                                className={`${activeStatusTab === 'missed'
-                                    ? 'border-primary text-primary font-bold'
-                                    : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
-                                    } whitespace-nowrap py-3 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
-                            >
-                                Missed
-                                <span className={`ml-2 py-0.5 px-2 rounded-full text-xs font-medium ${activeStatusTab === 'missed' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
-                                    {statusStats.missed}
-                                </span>
-                            </button>
-                        </nav>
-
-                        <div className="flex items-center pb-2">
-                            {(user?.role === 'administrator' || user?.role === 'organization' || hasPermission('export_calls')) && (
-                                <button
-                                    onClick={() => handleExportResults('csv')}
-                                    className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
-                                >
-                                    <i className="fas fa-download mr-1"></i>
-                                    Export Results
-                                </button>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Total calls statistic card consistent with Dashboard.tsx */}
-                    <div className="mb-8">
+                    {/* Status counts interactive cards grid */}
+                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 mb-8">
                         <StatCard
-                            title={`${activeStatusTab === 'all' ? 'Total' : activeStatusTab === 'completed' ? 'Completed' : 'Missed'} Calls (All Time)`}
-                            value={activeStatusTab === 'all' ? statusStats.all : activeStatusTab === 'completed' ? statusStats.completed : statusStats.missed}
+                            title="Total Calls"
+                            value={statusStats.all}
+                            icon="fas fa-phone"
+                            variant="primary"
+                            onClick={() => {
+                                setActiveStatusTab('all');
+                                setCurrentPage(1);
+                            }}
+                            isActive={activeStatusTab === 'all'}
+                        />
+                        <StatCard
+                            title="Completed Calls"
+                            value={statusStats.completed}
                             icon="fas fa-phone-alt"
-                            color="primary"
+                            variant="success"
+                            onClick={() => {
+                                setActiveStatusTab('completed');
+                                setCurrentPage(1);
+                            }}
+                            isActive={activeStatusTab === 'completed'}
+                        />
+                        <StatCard
+                            title="Missed Calls"
+                            value={statusStats.missed}
+                            icon="fas fa-phone-slash"
+                            variant="error"
+                            onClick={() => {
+                                setActiveStatusTab('missed');
+                                setCurrentPage(1);
+                            }}
+                            isActive={activeStatusTab === 'missed'}
                         />
                     </div>
 
