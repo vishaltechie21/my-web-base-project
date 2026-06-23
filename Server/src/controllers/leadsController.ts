@@ -185,8 +185,9 @@ export class LeadsController {
 
   static async getLeadStats(req: CustomRequest, res: Response) {
     try {
-      const { organizationId, agentId } = req.query;
-      const stats = await LeadStatsService.getLeadSourceStats(organizationId as string, agentId as string);
+      const ctx = await LeadsController.buildLeadAccessContext(req);
+      const agentViewId = (req.query.agentId as string) || undefined;
+      const stats = await LeadStatsService.getLeadSourceStats(ctx, agentViewId);
       return res.status(200).json({ success: true, ...stats });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unknown error';
@@ -196,8 +197,9 @@ export class LeadsController {
 
   static async getDealStats(req: CustomRequest, res: Response) {
     try {
-      const { organizationId, agentId } = req.query;
-      const stats = await LeadStatsService.getDealSourceStats(organizationId as string, agentId as string);
+      const ctx = await LeadsController.buildLeadAccessContext(req);
+      const agentViewId = (req.query.agentId as string) || undefined;
+      const stats = await LeadStatsService.getDealSourceStats(ctx, agentViewId);
       return res.status(200).json({ success: true, ...stats });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unknown error';

@@ -570,9 +570,10 @@ export class CrmDashboardService {
     }
   }
 
-  private async getManagerMetrics(agentIds: string[]): Promise<DashboardMetrics> {
-    if (agentIds.length === 0) {
-      // If manager has no agents, return empty metrics
+  private async getManagerMetrics(descendantIds: string[]): Promise<DashboardMetrics> {
+    const assigneeIds = Array.from(new Set([this.user?.id, ...descendantIds].filter(Boolean) as string[]))
+    if (assigneeIds.length === 0) {
+      // If manager has no visible team, return empty metrics
       return this.getDefaultMetrics()
     }
 
@@ -581,7 +582,7 @@ export class CrmDashboardService {
     const { count: totalLeads, error: countError } = await supabase
       .from('leads')
       .select('id', { count: 'exact', head: true })
-      .in('assigned_to', agentIds)
+      .in('assigned_to', assigneeIds)
       .or('is_deal.is.null,is_deal.eq.false')
 
     // Debug logging to verify count query result
@@ -592,7 +593,7 @@ export class CrmDashboardService {
 
     // Also get leads data for other calculations (deals, revenue, etc.)
     let leadsQuery = supabase.from('leads').select('*')
-    leadsQuery = leadsQuery.in('assigned_to', agentIds)
+    leadsQuery = leadsQuery.in('assigned_to', assigneeIds)
 
     const { data: leadsData, error: leadsError } = await leadsQuery
 
@@ -626,7 +627,7 @@ export class CrmDashboardService {
     const { count: totalDeals, error: dealCountError } = await supabase
       .from('leads')
       .select('id', { count: 'exact', head: true })
-      .in('assigned_to', agentIds)
+      .in('assigned_to', assigneeIds)
       .eq('is_deal', true)
 
     // Get last month deals count using count query with date filters
@@ -636,7 +637,7 @@ export class CrmDashboardService {
     const { count: lastMonthDealsCount, error: lastMonthDealCountError } = await supabase
       .from('leads')
       .select('id', { count: 'exact', head: true })
-      .in('assigned_to', agentIds)
+      .in('assigned_to', assigneeIds)
       .eq('is_deal', true)
       .gte('created_at', lastMonthStartISO)
       .lte('created_at', lastMonthEndISO)
@@ -672,7 +673,7 @@ export class CrmDashboardService {
     const { data: taskEvents } = await supabase
       .from('timeline_events')
       .select('id, created_at, lead_id, metadata, event_subtype')
-      .or(`agent_id.in.(${agentIds.join(',')}),metadata->>assigned_to.in.(${agentIds.join(',')})`)
+      .or(`agent_id.in.(${assigneeIds.join(',')}),metadata->>assigned_to.in.(${assigneeIds.join(',')})`)
       .eq('event_type', 'task')
       .in('event_subtype', ['task_created', 'task_updated'])
 
@@ -702,13 +703,13 @@ export class CrmDashboardService {
     const { count: totalProjects } = await supabase
       .from('project_agents')
       .select('project_id', { count: 'exact', head: true })
-      .in('agent_id', agentIds)
+      .in('agent_id', assigneeIds)
       .eq('is_active', true)
 
     const { count: lastMonthProjects } = await supabase
       .from('project_agents')
       .select('project_id', { count: 'exact', head: true })
-      .in('agent_id', agentIds)
+      .in('agent_id', assigneeIds)
       .eq('is_active', true)
       .gte('created_at', lastMonthStartISO)
       .lte('created_at', lastMonthEndISO)
@@ -1049,27 +1050,16 @@ export class CrmDashboardService {
         // Organization sees leads in their organization
         query = query.eq('organization_id', this.user.id)
         break
-      case 'manager': {
-        // Manager sees leads assigned to their agents
-        const { data: managerAgents } = await supabase
-          .from('users')
-          .select('id')
-          .eq('parent_id', this.user.id)
-          .eq('role', 'agent')
-
-        const agentIds = managerAgents?.map(agent => agent.id) || []
-        if (agentIds.length > 0) {
-          query = query.in('assigned_to', agentIds)
+      default: {
+        const descendantIds = await this.getDescendantIds()
+        if (descendantIds.length > 0) {
+          const assigneeIds = Array.from(new Set([this.user!.id, ...descendantIds]))
+          query = query.in('assigned_to', assigneeIds)
         } else {
-          // If manager has no agents, return empty result
-          query = query.eq('id', 'no-agents-for-manager')
+          query = query.eq('assigned_to', this.user?.id)
         }
         break
       }
-      case 'agent':
-        // Agent sees only leads assigned to them
-        query = query.eq('assigned_to', this.user.id)
-        break
     }
 
     // Use range to fetch all leads without 1000 limit restriction
