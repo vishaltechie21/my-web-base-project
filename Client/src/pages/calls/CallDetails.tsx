@@ -6,6 +6,7 @@ import { formatDateTime } from '../../utils/timeFormat';
 import { buildPhoneVariants } from '../../utils/phoneUtils';
 import Swal from 'sweetalert2';
 import { API_BASE_URL } from '../../api';
+import { getTeamScopeUserIds, hasTeamVisibility } from '../../utils/teamVisibility';
 
 interface CallDetails {
   id: string;
@@ -136,49 +137,25 @@ export default function CallDetails() {
       // Verify role-based access permissions
       let hasAccess = false;
 
-      if (user.role === 'organization') {
-        // Organization can see all calls in their org
+      if (user.role === 'organization' || user.role === 'administrator') {
+        // Organization and Administrator can see all calls in their org
         hasAccess = true;
       } else if (user.role === 'other' && user.profile_type === 'trainer') {
         // Trainer can see all calls (since they are essentially an admin for calls)
         hasAccess = true;
-      } else if (user.role === 'agent') {
-        // Agent can see their own calls
-        if (callData.agent_id === user.id) {
+      } else if (hasTeamVisibility(user)) {
+        // Users with team visibility can see calls of agents in their team scope
+        const teamUserIds = getTeamScopeUserIds(user);
+        if (callData.agent_id && teamUserIds.includes(callData.agent_id)) {
           hasAccess = true;
-        } else if (user.phone) {
-          // Check if call matches agent's phone variants
-          const variants = buildPhoneVariants(user.phone);
-          const callerMatch = variants.some(v =>
-            callData.caller_number?.includes(v) ||
-            callData.called_number?.includes(v)
-          );
-          if (callerMatch) {
-            hasAccess = true;
-          }
-        }
-      } else if (user.role === 'manager') {
-        // Manager can see calls from agents under them
-        if (callData.agent_id) {
-          const { data: agentData } = await supabase
-            .from('users')
-            .select('id, parent_id')
-            .eq('id', callData.agent_id)
-            .eq('role', 'agent')
-            .single();
-
-          if (agentData && agentData.parent_id === user.id) {
-            hasAccess = true;
-          }
         }
 
         // Also check by phone variants if agent_id doesn't match
-        if (!hasAccess) {
+        if (!hasAccess && teamUserIds.length > 0) {
           const { data: teamAgents } = await supabase
             .from('users')
             .select('id, phone')
-            .eq('parent_id', user.id)
-            .eq('role', 'agent');
+            .in('id', teamUserIds);
 
           if (teamAgents && teamAgents.length > 0) {
             for (const agent of teamAgents) {
@@ -194,6 +171,21 @@ export default function CallDetails() {
                 }
               }
             }
+          }
+        }
+      } else {
+        // Users without team visibility (e.g. regular agents) can only see their own calls
+        if (callData.agent_id === user.id) {
+          hasAccess = true;
+        } else if (user.phone) {
+          // Check if call matches agent's phone variants
+          const variants = buildPhoneVariants(user.phone);
+          const callerMatch = variants.some(v =>
+            callData.caller_number?.includes(v) ||
+            callData.called_number?.includes(v)
+          );
+          if (callerMatch) {
+            hasAccess = true;
           }
         }
       }

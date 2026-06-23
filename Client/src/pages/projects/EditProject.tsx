@@ -96,7 +96,7 @@ export default function EditProject() {
     loadingAgents,
     lockedAgentIds,
     lockAgents
-  } = useProjectAgents(id, profile)
+  } = useProjectAgents(id, profile, project?.organization_id)
   const [agentSearch, setAgentSearch] = useState('')
 
   // Helper function to get back navigation URL with organization parameter preserved
@@ -156,10 +156,15 @@ export default function EditProject() {
   }, [id, profile, navigate, backNavigationUrl])
 
   useEffect(() => {
-    if (profile && profile.role !== 'organization') {
-      navigate(backNavigationUrl)
+    if (!profileLoading && profile) {
+      const isAllowed = profile.role === 'organization' || 
+                        profile.role === 'administrator' || 
+                        profile.permissions?.includes('can_edit_projects');
+      if (!isAllowed) {
+        navigate(backNavigationUrl)
+      }
     }
-  }, [profile, navigate, backNavigationUrl])
+  }, [profile, profileLoading, navigate, backNavigationUrl])
 
   useEffect(() => {
     if (id && profile && !profileLoading) {
