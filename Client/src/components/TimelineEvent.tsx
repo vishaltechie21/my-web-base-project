@@ -440,6 +440,11 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
 
   // Check if event has description changes in metadata
   const hasDescriptionChanges = event.metadata && typeof event.metadata === 'object' && 'old_description' in event.metadata && 'new_description' in event.metadata
+  const hasFieldChanges =
+    !!event.metadata &&
+    typeof event.metadata === 'object' &&
+    Array.isArray((event.metadata as Record<string, unknown>).field_changes) &&
+    ((event.metadata as Record<string, unknown>).field_changes as unknown[]).length > 0
 
   // Ref for scrolling to highlighted event
   const eventRef = useRef<HTMLDivElement>(null)
@@ -538,8 +543,8 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
                 <div className="flex-1 min-w-0">
                    <p className="text-[10px] uppercase font-bold tracking-wider text-gray-500 mb-1.5">Update Details</p>
                    
-                   {/* Job Application status change */}
-                   {(event.metadata as Record<string, string>)?.old_status && (event.metadata as Record<string, string>)?.new_status && (
+                   {/* Job Application status change (when not already covered in remarks) */}
+                   {!hasFieldChanges && (event.metadata as Record<string, string>)?.old_status && (event.metadata as Record<string, string>)?.new_status && (
                      <div className="flex items-center flex-wrap gap-2 text-sm font-medium">
                         <span className="px-2.5 py-1 bg-white border border-gray-200 text-gray-700 rounded-md text-xs capitalize shadow-sm">{(event.metadata as Record<string, string>).old_status.replace('_', ' ')}</span>
                         <i className="fas fa-arrow-right text-gray-300 text-xs"></i>
