@@ -618,6 +618,21 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       )}
 
 
+      {/* Support Tickets - Standalone menu item */}
+      <div>
+        <div className={`flex flex-col space-y-1.5 ${collapsed ? 'items-center' : ''}`}>
+          <NavItem
+            to="/support-tickets"
+            icon={<i className="fas fa-ticket-alt" aria-hidden></i>}
+            label="Support Tickets"
+            onClick={onNavigate}
+            collapsed={collapsed}
+            iconColorClass="text-sky-500"
+            {...guardProps}
+          />
+        </div>
+      </div>
+
       {hasLiveMessagesFeature && profile?.role !== 'administrator' && (
         <div>
           <div className={`flex flex-col space-y-1.5 ${collapsed ? 'items-center' : ''}`}>
