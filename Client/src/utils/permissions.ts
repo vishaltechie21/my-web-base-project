@@ -130,6 +130,7 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   revoke_team_sessions: 'Revoke active sessions for users in your visible team',
   access_performance_reports: 'View performance reports for yourself and your visible team',
   access_inventory_dashboard: 'View Inventory Dashboard for your assigned projects',
+  access_all_org_agents_booked_by: 'Show all organization agents in Booked By',
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
@@ -203,6 +204,7 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'revoke_team_sessions',
   'access_performance_reports',
   'access_inventory_dashboard',
+  'access_all_org_agents_booked_by',
 ]
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
@@ -301,6 +303,7 @@ export const PERMISSION_TO_FEATURE_MAP: Partial<Record<OrganizationPermission, C
   view_own_strong_held_units: 'units',
   view_own_booked_units: 'units',
   change_unit_status_via_deal_stages: 'units',
+  access_all_org_agents_booked_by: 'units',
   module_access_leads: 'leads',
   module_access_deals: 'deals',
   module_access_calls: 'calling',

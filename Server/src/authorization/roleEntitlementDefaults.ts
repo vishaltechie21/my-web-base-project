@@ -204,6 +204,7 @@ export const PERMISSION_TO_FEATURE: Record<string, string> = {
   view_own_strong_held_units: 'units',
   view_own_booked_units: 'units',
   change_unit_status_via_deal_stages: 'units',
+  access_all_org_agents_booked_by: 'units',
 };
 
 /** Self-service HRMS permissions for personal_hrms employees (own profile, attendance, leaves, tasks). */

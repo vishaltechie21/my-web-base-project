@@ -383,6 +383,15 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
         : perms.filter((p) => p !== 'change_unit_status_via_deal_stages')
     },
     {
+      id: 'access_all_org_agents_booked_by',
+      label: 'Show all organization agents in Booked By',
+      icon: 'fas fa-users',
+      checked: (perms) => perms.includes('access_all_org_agents_booked_by'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'access_all_org_agents_booked_by' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'access_all_org_agents_booked_by')
+    },
+    {
       id: 'units_grid_view',
       label: 'Full page (grid layout) access',
       icon: 'fas fa-th-large',

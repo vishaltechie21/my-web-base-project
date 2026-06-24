@@ -283,7 +283,12 @@ export class LeadsController {
     try {
       const ctx = await LeadsController.buildLeadAccessContext(req);
       const forOrganizationId = (req.query.forOrganizationId as string) || undefined;
-      const users = await LeadsPageService.getAssignableUsersForLeadsList(ctx, forOrganizationId || null);
+      const allOrgUsers = req.query.allOrgUsers === 'true';
+      const users = await LeadsPageService.getAssignableUsersForLeadsList(
+        ctx,
+        forOrganizationId || null,
+        allOrgUsers
+      );
       return res.status(200).json({ success: true, users });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unknown error';

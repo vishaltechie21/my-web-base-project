@@ -992,6 +992,13 @@ export default function PermissionsPage() {
                   disabled={!canManageRole(selectedRole)}
                 />
                 <PermissionToggle
+                  permission="access_all_org_agents_booked_by"
+                  description="Show all organization agents in Booked By"
+                  enabled={rolePermissions.includes("access_all_org_agents_booked_by")}
+                  onToggle={() => togglePermission("access_all_org_agents_booked_by")}
+                  disabled={!canManageRole(selectedRole)}
+                />
+                <PermissionToggle
                   permission="view_own_held_units"
                   description="Only view units held by oneself"
                   enabled={rolePermissions.includes("view_own_held_units")}

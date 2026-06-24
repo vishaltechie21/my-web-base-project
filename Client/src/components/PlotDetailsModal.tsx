@@ -305,7 +305,8 @@ export default function PlotDetailsModal({
             : profile.organization_id ?? profile.parent_id
 
         if (organizationScopeId) {
-          const orgUsers = await fetchAssignableUsersForLeads(organizationScopeId)
+          const hasAllOrgAgentsPerm = profile?.role === 'organization' || hasPermission('access_all_org_agents_booked_by')
+          const orgUsers = await fetchAssignableUsersForLeads(organizationScopeId, hasAllOrgAgentsPerm)
           orgUsers?.forEach(user => {
             if (user?.name) {
               uniqueNames.add(user.name)
@@ -1399,7 +1400,7 @@ export default function PlotDetailsModal({
                     if (!hasResellPerm) return false
                     // AND only if the unit was previously Sold or Registered
                     const wasSoldOrRegistered = plot?.status === 'sold' || plot?.status === 'registry'
-                    return wasSoldOrRegistered
+                    return wasSoldOrRegistered || profile?.role === 'organization' || profile?.role === 'administrator'
                   }
                   return true
                 }).map((status) => (
