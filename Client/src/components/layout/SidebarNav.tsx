@@ -22,7 +22,8 @@ function NavItem({
   disabled = false,
   guardActive = false,
   onDisabledAttempt,
-  iconColorClass = 'text-neutral-500'
+  iconColorClass = 'text-neutral-500',
+  activeVariant = 'primary'
 }: {
   to: string
   icon: React.ReactNode
@@ -34,9 +35,15 @@ function NavItem({
   guardActive?: boolean
   onDisabledAttempt?: DisabledAttemptHandler
   iconColorClass?: string
+  activeVariant?: 'primary' | 'neutral'
 }) {
   const location = useLocation()
   const isActive = end ? location.pathname === to : location.pathname.startsWith(to)
+  const activeItemClass =
+    activeVariant === 'neutral'
+      ? 'bg-neutral-50 text-neutral-900 font-medium border-transparent'
+      : 'bg-primary/10 text-primary font-semibold border-[#20AE9B]'
+  const activeIconClass = activeVariant === 'neutral' ? iconColorClass : 'text-primary'
 
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (disabled || guardActive) {
@@ -56,14 +63,14 @@ function NavItem({
       tabIndex={disabled ? -1 : undefined}
       className={({ isActive }) =>
         `flex items-center ${collapsed ? 'h-14 w-14 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} ${collapsed ? 'rounded-full' : 'rounded-xl'} ${collapsed ? 'py-0' : 'py-3'} text-sm transition-all duration-200 cursor-pointer border focus:outline-none ${isActive
-          ? 'bg-primary/10 text-primary font-semibold border-[#20AE9B]'
+          ? activeItemClass
           : 'bg-transparent text-neutral-700 hover:bg-neutral-50 hover:text-primary border-transparent'
         }`
       }
       title={label}
       aria-disabled={disabled}
     >
-      <span className={`transition-colors duration-200 ${collapsed ? 'text-lg w-10 h-10 p-6 flex items-center shadow-sm justify-center border border-neutral-100 rounded-full bg-white' : 'p-0 text-lg'} ${isActive ? 'text-primary' : iconColorClass}`} aria-hidden>{icon}</span>
+      <span className={`transition-colors duration-200 ${collapsed ? 'text-lg w-10 h-10 p-6 flex items-center shadow-sm justify-center border border-neutral-100 rounded-full bg-white' : 'p-0 text-lg'} ${isActive ? activeIconClass : iconColorClass}`} aria-hidden>{icon}</span>
       {!collapsed && <span className="font-medium">{label}</span>}
     </NavLink>
   )
@@ -617,21 +624,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       )}
 
 
-      {/* Support Tickets - Standalone menu item */}
-      <div>
-        <div className={`flex flex-col space-y-1.5 ${collapsed ? 'items-center' : ''}`}>
-          <NavItem
-            to="/support-tickets"
-            icon={<i className="fas fa-ticket-alt" aria-hidden></i>}
-            label="Support Tickets"
-            onClick={onNavigate}
-            collapsed={collapsed}
-            iconColorClass="text-sky-500"
-            {...guardProps}
-          />
-        </div>
-      </div>
-
       {hasLiveMessagesFeature && profile?.role !== 'administrator' && (
         <div>
           <div className={`flex flex-col space-y-1.5 ${collapsed ? 'items-center' : ''}`}>
@@ -1142,6 +1134,21 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           )}
         </div>
       )}
+
+      <div>
+        <div className={`flex flex-col space-y-1.5 ${collapsed ? 'items-center' : ''}`}>
+          <NavItem
+            to="/support-tickets"
+            icon={<i className="fas fa-ticket-alt" aria-hidden></i>}
+            label="Support Tickets"
+            onClick={onNavigate}
+            collapsed={collapsed}
+            iconColorClass="text-neutral-500"
+            activeVariant="neutral"
+            {...guardProps}
+          />
+        </div>
+      </div>
     </div>
   );
 }
