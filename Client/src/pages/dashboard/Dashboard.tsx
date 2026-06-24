@@ -480,13 +480,13 @@ export default function Dashboard() {
   return (
     <div className="mx-auto w-full max-w-7xl">
 
-      <div className="relative overflow-hidden rounded-2xl border border-primary bg-gradient-primary-header p-8 shadow-xl mb-8">
+      <div className="relative overflow-hidden rounded-2xl border border-primary-200 bg-gradient-welcome-banner p-8 shadow-md mb-8">
         {/* Decorative background shape */}
-        <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-primary-light/10 blur-3xl pointer-events-none"></div>
-        <div className="absolute -left-16 -bottom-16 w-64 h-64 rounded-full bg-primary-dark/20 blur-3xl pointer-events-none"></div>
+        <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-primary-light/20 blur-3xl pointer-events-none"></div>
+        <div className="absolute -left-16 -bottom-16 w-64 h-64 rounded-full bg-primary/20 blur-3xl pointer-events-none"></div>
         
         {/* Real estate cityscape silhouette overlay */}
-        <div className="absolute right-6 bottom-0 translate-y-6 text-white/5 text-8xl pointer-events-none select-none">
+        <div className="absolute right-6 bottom-0 translate-y-6 text-primary-800/5 text-8xl pointer-events-none select-none">
           <i className="fas fa-city"></i>
         </div>
 
@@ -497,22 +497,22 @@ export default function Dashboard() {
                 <img src={dashboardUser.profile_image} alt={dashboardUser.name || 'User'} className="h-full w-full object-cover" />
               </div>
             ) : (
-              <div className="w-14 h-14 bg-gradient-to-tr from-primary to-primary-light rounded-2xl flex items-center justify-center shadow-lg shadow-primary/20 text-white flex-shrink-0 animate-pulse">
+              <div className="w-14 h-14 bg-gradient-to-tr from-primary to-primary-light rounded-2xl flex items-center justify-center shadow-lg shadow-primary/20 text-white flex-shrink-0">
                 <i className={`fas ${greeting.icon} text-2xl`}></i>
               </div>
             )}
             <div>
               <div className="flex items-center gap-2 mb-1.5">
-                <span className="text-xs font-bold text-neutral-200 tracking-wider uppercase">{greeting.text}</span>
-                <span className="inline-flex items-center rounded-full bg-primary/20 px-2.5 py-0.5 text-[10px] font-bold text-primary-light ring-1 ring-inset ring-primary-light/30">
-                  <span className="h-1.5 w-1.5 rounded-full bg-primary-light mr-1"></span> Live Portal
+                <span className="text-xs font-bold text-neutral-600 tracking-wider uppercase">{greeting.text}</span>
+                <span className="inline-flex items-center rounded-full bg-primary-50 px-2.5 py-0.5 text-[10px] font-bold text-primary ring-1 ring-inset ring-primary-200">
+                  <span className="h-1.5 w-1.5 rounded-full bg-primary mr-1"></span> Live
                 </span>
               </div>
-              <h1 className="text-2xl font-extrabold text-white tracking-tight">
+              <h1 className="text-2xl font-extrabold text-neutral-800 tracking-tight">
                 Welcome back, {user?.name}!
               </h1>
-              <p className="text-neutral-300 text-xs mt-0.5">
-                Designation: <span className="font-semibold text-white">{dashboardUser?.designation?.trim() || formatRoleLabel(dashboardUser?.role || null)}</span>
+              <p className="text-neutral-500 text-xs mt-0.5">
+                Designation: <span className="font-semibold text-neutral-700">{dashboardUser?.designation?.trim() || formatRoleLabel(dashboardUser?.role || null)}</span>
               </p>
             </div>
           </div>

@@ -288,6 +288,10 @@
     background: linear-gradient(to right, var(--color-primary), var(--color-primary-dark), var(--color-primary-dark));
   }
 
+  .bg-gradient-welcome-banner {
+    background: linear-gradient(135deg, var(--color-primary-50) 0%, var(--color-primary-100) 100%);
+  }
+
   .bg-gradient-success {
     background: linear-gradient(to right, var(--color-success), var(--color-success));
   }

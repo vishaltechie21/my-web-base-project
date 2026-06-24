@@ -277,6 +277,7 @@ export default function PermissionsPage() {
       if (data.success) {
         await refreshPermissions();
         await refreshAuthorization();
+        window.dispatchEvent(new Event('sessionUpdated'));
 
         Swal.fire({
           title: "Success!",
@@ -993,7 +994,7 @@ export default function PermissionsPage() {
                 />
                 <PermissionToggle
                   permission="access_all_org_agents_booked_by"
-                  description="Show all organization agents in Booked By"
+                  description="Show all assign users in Units and Projects"
                   enabled={rolePermissions.includes("access_all_org_agents_booked_by")}
                   onToggle={() => togglePermission("access_all_org_agents_booked_by")}
                   disabled={!canManageRole(selectedRole)}

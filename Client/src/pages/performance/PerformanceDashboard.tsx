@@ -17,6 +17,7 @@ import StatCard from '../../components/StatCards'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { useFeatures } from '../../hooks/useFeatures'
 import { canUserViewTaskPerformance } from '../../utils/crmAccess'
+import { fetchVisibleTeamUsers, hasTeamVisibility } from '../../utils/teamVisibility'
 
 // Define colors matching the theme
 const COLORS = {
@@ -128,20 +129,21 @@ export default function PerformanceDashboard() {
       )
       setTasks(allTasks)
 
-      // 2. Fetch team members if Org, Manager, or Other (Trainer)
-      if (profile.role === 'organization' || profile.role === 'manager' || profile.role === 'other') {
-        let query = supabase.from('users').select('*')
+      // 2. Fetch team members if Org, or anyone with delegated/structural team visibility
+      if (profile.role === 'organization' || profile.role === 'other' || hasTeamVisibility(profile)) {
+        let members: Record<string, unknown>[] = []
 
         if (profile.role === 'organization' || profile.role === 'other') {
-          // Organizations and Other roles (like Trainers) see everyone in the organization
-          query = query.eq('organization_id', profile.organization_id || profile.id)
+          const { data } = await supabase
+            .from('users')
+            .select('*')
+            .eq('organization_id', profile.organization_id || profile.id)
+          members = data || []
         } else {
-          // Managers only see their direct reports
-          query = query.eq('parent_id', profile.id)
+          members = await fetchVisibleTeamUsers(profile, '*')
         }
 
-        const { data: members } = await query
-        const normalizedMembers = (members || [])
+        const normalizedMembers = members
           .map((member) => mapToCrmUserProfile(member))
           .filter((member): member is CrmUserProfile => member !== null)
         setTeamMembers(normalizedMembers)
