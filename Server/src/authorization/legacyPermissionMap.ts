@@ -46,6 +46,7 @@ export const LEGACY_TO_PERMISSION_KEY: Record<string, string> = {
   access_task_performance: 'tasks.performance.view',
   access_call_history: 'calling.history.view',
   access_caller_desk: 'calling.desk.view',
+  access_live_calls: 'calling.live.view',
   export_leads: 'leads.export',
   export_calls: 'calling.export',
   export_tasks: 'tasks.export',

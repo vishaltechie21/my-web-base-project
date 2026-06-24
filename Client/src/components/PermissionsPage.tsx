@@ -821,6 +821,13 @@ export default function PermissionsPage() {
                     onToggle={() => togglePermission("access_caller_desk")}
                     disabled={!canManageRole(selectedRole)}
                   />
+                  <PermissionToggle
+                    permission="access_live_calls"
+                    description="Access to View Live Calls page"
+                    enabled={rolePermissions.includes("access_live_calls")}
+                    onToggle={() => togglePermission("access_live_calls")}
+                    disabled={!canManageRole(selectedRole)}
+                  />
                   <div className="pt-2 border-t border-neutral-200 mt-2">
                     <PermissionToggle
                       permission="export_calls"

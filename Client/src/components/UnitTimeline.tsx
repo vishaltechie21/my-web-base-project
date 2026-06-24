@@ -658,7 +658,7 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
           {canManageTimeline && (
             <button
               onClick={() => handleEditEvent(event)}
-              className="text-xs text-primary hover:text-primary-dark font-medium flex items-center gap-1"
+              className="text-xs text-primary hover:text-primary-dark font-medium flex items-center gap-1 cursor-pointer"
             >
               <i className="fas fa-edit"></i>
               Edit Details
@@ -784,21 +784,21 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
                           <button
                             type="button"
                             onClick={() => handleEditEvent(event)}
-                            className="hover:text-primary transition-colors flex items-center gap-1.5"
+                            className="hover:text-primary transition-colors flex items-center gap-1.5 cursor-pointer"
                             title="Edit Event"
                           >
                             <i className="fas fa-edit text-xs"></i>
-                            <span>Edit</span>
+                            <span className='cursor-pointer'>Edit</span>
                           </button>
                           <span className="text-neutral-200">|</span>
                           <button
                             type="button"
                             onClick={() => handleDeleteEvent(event)}
-                            className="hover:text-error transition-colors flex items-center gap-1.5"
+                            className="hover:text-error transition-colors flex items-center gap-1.5 cursor-pointer"
                             title="Delete Event"
                           >
                             <i className="fas fa-trash-alt text-xs"></i>
-                            <span>Delete</span>
+                            <span className='cursor-pointer'>Delete</span>
                           </button>
                         </div>
                       )}

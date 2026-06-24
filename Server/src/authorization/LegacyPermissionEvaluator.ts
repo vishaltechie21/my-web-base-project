@@ -115,6 +115,7 @@ function legacyPermissionToFeature(legacyPermission: string): string | null {
     export_tasks: 'tasks',
     access_call_history: 'calling',
     access_caller_desk: 'calling',
+    access_live_calls: 'calling',
     export_calls: 'calling',
     manage_assignment_rules: 'assignment_rules',
     manage_attendance: 'hrms_attendance',

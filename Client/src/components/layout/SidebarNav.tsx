@@ -255,6 +255,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     showTaskPerformance,
     canAccessTasks,
     showCallHistory,
+    showLiveCalls,
     canAccessCalling,
     showDeals,
     showWonDeals,
@@ -566,7 +567,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               {showCallHistory && (
                 <NavItem to={getRoleBasedRoute('/calls/history', profile?.role)} icon={<i className="fas fa-history text-xs" aria-hidden></i>} label="Call History" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
               )}
-              {(profile?.role === 'organization' || (profile?.role === 'administrator' && hasFeature('calling'))) && (
+              {showLiveCalls && (
                 <NavItem to="/organization/calls/live" icon={<i className="fas fa-phone-volume text-xs" aria-hidden></i>} label=" View Live Calls" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
               )}
             </div>
@@ -577,7 +578,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               {showCallHistory && (
                 <NavItem to={getRoleBasedRoute('/calls/history', profile?.role)} icon={<i className="fas fa-history text-xs" aria-hidden></i>} label="Call History" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
               )}
-              {(profile?.role === 'organization' || (profile?.role === 'administrator' && hasFeature('calling'))) && (
+              {showLiveCalls && (
                 <NavItem to="/organization/calls/live" icon={<i className="fas fa-phone-volume text-xs" aria-hidden></i>} label="Live Calls" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
               )}
             </CollapsedDropdown>

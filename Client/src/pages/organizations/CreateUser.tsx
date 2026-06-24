@@ -79,6 +79,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<'hr' | 'manager' | 'agent' | 'other', Org
     'access_task_performance',
     'access_call_history',
     'access_caller_desk',
+    'access_live_calls',
     'access_won_deals',
     'access_lost_deals',
     'create_task',
@@ -103,6 +104,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<'hr' | 'manager' | 'agent' | 'other', Org
     'access_closed_tasks',
     'access_call_history',
     'access_caller_desk',
+    'access_live_calls',
     'access_won_deals',
     'access_lost_deals',
     'create_task',
@@ -263,6 +265,15 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
       toggle: (perms, checked) => checked
         ? Array.from(new Set([...perms, 'access_caller_desk' as OrganizationPermission]))
         : perms.filter((p) => p !== 'access_caller_desk')
+    },
+    {
+      id: 'live_calls_page',
+      label: 'Live Calls page',
+      icon: 'fas fa-phone-volume',
+      checked: (perms) => perms.includes('access_live_calls'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'access_live_calls' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'access_live_calls')
     }
   ],
   tasks: [
@@ -2318,7 +2329,7 @@ export default function CreateUser() {
                       'access_leads', 'access_leads_readonly', 'export_leads',
                       'access_deals', 'access_won_deals', 'access_lost_deals', 'access_reopen_requests',
                       'access_open_tasks', 'access_closed_tasks', 'access_task_performance',
-                      'access_call_history', 'access_caller_desk',
+                      'access_call_history', 'access_caller_desk', 'access_live_calls',
                       'manage_assignment_rules',
                       'module_access_inventory', 'can_see_overdue_price',
                       'module_access_team',

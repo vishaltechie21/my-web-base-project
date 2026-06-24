@@ -79,6 +79,7 @@ export type OrganizationPermission =
   | 'access_task_performance'
   | 'access_call_history'
   | 'access_caller_desk'
+  | 'access_live_calls'
   | 'export_leads'
   | 'export_calls'
   | 'export_tasks'
