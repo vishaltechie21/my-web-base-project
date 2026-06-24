@@ -782,7 +782,7 @@ export default function PlotDetailsModal({
       }
       // If cancelled, do nothing - stay in modal
     })
-  }, [submitting, hasFormChanges, onClose, plot, isAdministrator, canEditUnit])
+  }, [submitting, hasFormChanges, onClose, canEditUnit])
 
   // Handle escape key
   useEffect(() => {
