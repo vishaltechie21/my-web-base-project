@@ -418,6 +418,7 @@ export interface HRMSDocument {
   updated_at: string
   // Joined data
   uploaded_by_user?: { id: string; name: string }
+  user?: { id: string; name: string; email?: string } | null
 }
 
 export type DocumentType =

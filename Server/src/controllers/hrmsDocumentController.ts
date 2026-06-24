@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
 import type { CustomRequest } from '../middleware/auth.js';
 import { getRequestAuthContext } from '../authorization/requestAuthContext.js';
+import { resolveDocumentQueryFilters } from '../authorization/hrmsScopeAuthorization.js';
 
 export class HrmsDocumentController {
   /**
@@ -63,18 +64,12 @@ export class HrmsDocumentController {
 
       const { userId, documentType, organizationId, managerId } = req.query;
 
-      const hasManagePermission = ctx.permissions.includes('manage_documents') || ctx.legacyRole === 'administrator' || ctx.legacyRole === 'organization';
-
-      let queryUserId = userId;
-      let queryManagerId = managerId;
-      let queryOrgId = organizationId;
-
-      if (!hasManagePermission) {
-        // Standard user can only query their own documents
-        queryUserId = ctx.userId;
-        queryManagerId = undefined;
-        queryOrgId = undefined;
-      }
+      const scope = await resolveDocumentQueryFilters(ctx, {
+        ...(userId !== undefined ? { userId: userId as string | string[] } : {}),
+        ...(documentType !== undefined ? { documentType: documentType as string } : {}),
+        ...(organizationId !== undefined ? { organizationId: organizationId as string } : {}),
+        ...(managerId !== undefined ? { managerId: managerId as string } : {}),
+      });
 
       let query = supabase
         .from('hrms_documents')
@@ -84,39 +79,27 @@ export class HrmsDocumentController {
           user:users!hrms_documents_user_id_fkey!inner (id, name, email, organization_id, reporting_manager_id)
         `);
       
-      if (queryOrgId) {
-        // Filter by organization via the joined users table
-        query = query.eq('user.organization_id', queryOrgId);
-      } else if (queryManagerId) {
-        // Filter by manager via the joined users table
-        query = query.eq('user.reporting_manager_id', queryManagerId);
-      } else if (queryUserId) {
-        if (Array.isArray(queryUserId)) {
-          const validIds = queryUserId.filter(id => 
-            id && 
-            typeof id === 'string' && 
-            id !== '[object Object]' && 
-            !id.includes('[object') &&
-            id.length > 30
-          );
-          
-          if (validIds.length === 0) {
-            res.json({ success: true, data: [] });
-            return;
-          }
-          query = query.in('user_id', validIds);
+      if (scope.organizationId) {
+        query = query.eq('user.organization_id', scope.organizationId);
+        if (scope.userIds && scope.userIds.length === 1) {
+          query = query.eq('user_id', scope.userIds[0]);
+        } else if (scope.userIds && scope.userIds.length > 1) {
+          query = query.in('user_id', scope.userIds);
+        }
+      } else if (scope.userIds) {
+        if (scope.userIds.length === 0) {
+          res.json({ success: true, data: [] });
+          return;
+        }
+        if (scope.userIds.length === 1) {
+          query = query.eq('user_id', scope.userIds[0]);
         } else {
-          const userIdStr = String(queryUserId);
-          if (userIdStr === '[object Object]' || userIdStr.includes('[object') || userIdStr.length <= 30) {
-            res.json({ success: true, data: [] });
-            return;
-          }
-          query = query.eq('user_id', userIdStr);
+          query = query.in('user_id', scope.userIds);
         }
       }
 
-      if (documentType) {
-        query = query.eq('document_type', documentType);
+      if (scope.documentType) {
+        query = query.eq('document_type', scope.documentType);
       }
 
       const { data, error } = await query.order('created_at', { ascending: false });
