@@ -77,7 +77,8 @@ export class LeadsPageService {
 
   static async getAssignableUsersForLeadsList(
     ctx: LeadAccessContext,
-    forOrganizationId?: string | null
+    forOrganizationId?: string | null,
+    allOrgUsers = false
   ): Promise<
     { id: string; name: string; email: string; role: string; organization_id: string | null; phone?: string | null }[]
   > {
@@ -91,22 +92,30 @@ export class LeadsPageService {
       .order('name')
 
     const orgId =
-      userRole === 'organization' ? userId : (ctx.organizationId ?? null)
+      userRole === 'organization'
+        ? userId
+        : (userRole === 'administrator' && forOrganizationId
+            ? forOrganizationId
+            : (ctx.organizationId ?? null))
 
-    if (userRole === 'organization') {
-      q = q.eq('organization_id', userId)
-    } else if (userRole === 'administrator') {
-      if (forOrganizationId) {
-        q = q.eq('organization_id', forOrganizationId)
-      }
-    } else if (orgId) {
-      const descendantIds = await LeadAccessService.getManagerVisibleAssigneeIds(userId, orgId)
-      if (descendantIds.length === 0) {
+    if (allOrgUsers && orgId) {
+      q = q.eq('organization_id', orgId).eq('role', 'agent')
+    } else {
+      if (userRole === 'organization') {
+        q = q.eq('organization_id', userId)
+      } else if (userRole === 'administrator') {
+        if (forOrganizationId) {
+          q = q.eq('organization_id', forOrganizationId)
+        }
+      } else if (orgId) {
+        const descendantIds = await LeadAccessService.getManagerVisibleAssigneeIds(userId, orgId)
+        if (descendantIds.length === 0) {
+          return []
+        }
+        q = q.in('id', descendantIds)
+      } else {
         return []
       }
-      q = q.in('id', descendantIds)
-    } else {
-      return []
     }
 
     const { data, error } = await q

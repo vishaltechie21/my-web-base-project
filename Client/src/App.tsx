@@ -1038,11 +1038,9 @@ export default function App() {
                             <Route
                               path="/organization/calls/live"
                               element={
-                                <AuthorizedRoute
-                                  feature="calling"
-                                >
+                                <CRMCallGuard type="live">
                                   <CallerLivePage />
-                                </AuthorizedRoute>
+                                </CRMCallGuard>
                               }
                             />
                             <Route

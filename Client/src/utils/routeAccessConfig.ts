@@ -7,7 +7,7 @@ export const FEATURE_PERMISSION_BYPASS: Partial<
   leads: ['access_leads', 'access_leads_readonly'],
   deals: ['access_deals', 'access_won_deals', 'access_lost_deals', 'access_reopen_requests'],
   tasks: ['access_open_tasks', 'access_closed_tasks', 'access_task_performance'],
-  calling: ['access_call_history', 'access_caller_desk'],
+  calling: ['access_call_history', 'access_caller_desk', 'access_live_calls'],
   units: [
     'module_access_inventory',
     'access_units_table_view',

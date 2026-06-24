@@ -115,6 +115,7 @@ function legacyPermissionToFeature(legacyPermission: string): string | null {
     export_tasks: 'tasks',
     access_call_history: 'calling',
     access_caller_desk: 'calling',
+    access_live_calls: 'calling',
     export_calls: 'calling',
     manage_assignment_rules: 'assignment_rules',
     manage_attendance: 'hrms_attendance',
@@ -170,6 +171,7 @@ function legacyPermissionToFeature(legacyPermission: string): string | null {
     view_own_strong_held_units: 'units',
     view_own_booked_units: 'units',
     change_unit_status_via_deal_stages: 'units',
+    access_all_org_agents_booked_by: 'units',
   };
 
   return map[legacyPermission] ?? null;

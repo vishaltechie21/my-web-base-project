@@ -20,6 +20,7 @@ import EmployeePayrollView from './EmployeePayrollView'
 import Loader from '../../components/Loader'
 import EditEmployeeModal from './EditEmployeeModal'
 import TransferAgentsModal from '../../components/TransferAgentsModal'
+import { createEmployeeTimelineEvent } from '../../utils/employeeTimelineUtils'
 
 export default function EmployeeProfile() {
   const { id } = useParams<{ id: string }>()
@@ -181,6 +182,19 @@ export default function EmployeeProfile() {
 
       // Update employee profile (includes basic info in users table)
       await employeeService.updateEmployeeProfile(employee.id, formData)
+
+      // Create a timeline event for profile update
+      await createEmployeeTimelineEvent(profile, {
+        employee_id: employee.id,
+        event_type: 'profile_updated',
+        title: 'Profile Updated',
+        description: profile.id === employee.id ? 'Employee updated their own profile' : `Profile was updated by ${profile.name}`,
+        event_date: new Date().toISOString(),
+        metadata: {
+          updated_by: profile.name,
+          updated_by_id: profile.id
+        }
+      })
 
       const documentService = new DocumentService(profile)
 
