@@ -20,6 +20,7 @@ export default function EmployeeDocuments() {
   const [documents, setDocuments] = useState<HRMSDocument[]>([])
   const [employees, setEmployees] = useState<CrmUserProfile[]>([])
   const [showUploadForm, setShowUploadForm] = useState(false)
+  const [isUploading, setIsUploading] = useState(false)
   const [uploadForm, setUploadForm] = useState({
     employee_id: '',
     document_type: '' as DocumentType,
@@ -258,6 +259,7 @@ export default function EmployeeDocuments() {
   const handleUpload = async () => {
     if (!profile || !uploadForm.file) return
     try {
+      setIsUploading(true)
       const documentService = new DocumentService(profile)
       const targetUserId = uploadForm.employee_id || profile.id // Default to self if no employee_id selected
 
@@ -306,6 +308,8 @@ export default function EmployeeDocuments() {
         icon: 'error',
         confirmButtonText: 'OK'
       })
+    } finally {
+      setIsUploading(false)
     }
   }
 
@@ -876,15 +880,23 @@ export default function EmployeeDocuments() {
                 <button
                   onClick={handleUpload}
                   disabled={
+                    isUploading ||
                     !uploadForm.file || 
                     !uploadForm.document_type || 
                     !uploadForm.title || 
                     !!titleError ||
                     ((profile?.role === 'organization' || profile?.role === 'administrator') && !uploadForm.employee_id)
                   }
-                  className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
                 >
-                  Upload
+                  {isUploading ? (
+                    <>
+                      <i className="fas fa-spinner fa-spin mr-2"></i>
+                      Uploading...
+                    </>
+                  ) : (
+                    'Upload'
+                  )}
                 </button>
               </div>
             </div>
