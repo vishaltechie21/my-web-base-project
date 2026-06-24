@@ -19,7 +19,7 @@ export default function DealSourceStats({
   organizationId,
   agentId,
   className = '',
-  userRole,
+  userRole: _userRole,
   onCardClick,
   activeFilter
 }: DealSourceStatsProps) {
@@ -150,10 +150,6 @@ export default function DealSourceStats({
     if (onCardClick) {
       onCardClick(source)
     }
-  }
-
-  if (userRole !== 'administrator' && userRole !== 'organization') {
-    return null
   }
 
   if (loading) {

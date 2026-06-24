@@ -8,6 +8,8 @@ import { HrmsDashboardService } from '../../../services/hrmsDashboardService'
 import NoticeBoard from '../../../components/hrms/NoticeBoard'
 import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
 import Loader from '../../../components/Loader'
+import { hasTeamVisibility } from '../../../utils/teamVisibility'
+import { isHrmsTeamOnly } from '../../../utils/hrmsTeamOnly'
 import { StatCard } from './components/StatCard'
 
 interface OtherDashboardProps {
@@ -104,7 +106,8 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
   const displayName = profile?.name && profile.name.trim().length > 0 ? profile.name : profile?.email ?? 'Team Member'
   const profileType = (profile?.profile_type as ProfileType) || 'other'
   const organizationId = profile?.organization_id || profile?.id
-  const isManager = profile.role === 'manager' || profile.is_supervisor === true
+  const isManager = profile.role === 'manager' || hasTeamVisibility(profile)
+  const isTeamOnlyHrms = isHrmsTeamOnly(profile)
 
   useEffect(() => {
     let isMounted = true
@@ -115,7 +118,13 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
         const currentMonth = today.getMonth() + 1
         const currentYear = today.getFullYear()
 
-        const workspacePromise = HrmsDashboardService.getWorkspaceSummary(currentMonth, currentYear)
+        const workspacePromise = isTeamOnlyHrms
+          ? Promise.resolve({
+              attendanceSummary: { total_work_hours: 0 } as AttendanceSummary,
+              leaveBalances: [] as LeaveBalance[],
+              documents: [] as HRMSDocument[],
+            })
+          : HrmsDashboardService.getWorkspaceSummary(currentMonth, currentYear)
           .catch((e) => {
             console.error('Failed to load workspace summary', e)
             return {
@@ -173,29 +182,36 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
     loadData()
 
     return () => { isMounted = false }
-  }, [profile, isManager])
+  }, [profile, isManager, isTeamOnlyHrms])
 
   // Helper to get configuration based on profile type & role
   const getConfig = () => {
     // 1. Role-based overrides
-    if (profile.role === 'manager' || profile.is_supervisor === true) {
+    if (profile.role === 'manager' || hasTeamVisibility(profile)) {
       return {
         title: 'Manager Dashboard',
         subtitle: 'Lead your team and manage details',
         theme: 'blue',
         primaryIcon: 'fas fa-user-tie',
         statLabels: {
-          hours: 'My Hours',
-          leaves: 'My Balance',
+          hours: isTeamOnlyHrms ? 'Team Hours' : 'My Hours',
+          leaves: isTeamOnlyHrms ? 'Team Leaves' : 'My Balance',
           tasks: 'Tasks',
           score: 'Team Pulse'
         },
-        quickActions: [
-          { label: 'Check In', icon: 'fas fa-clock', path: '/hrms/attendance', color: 'bg-primary' },
-          { label: 'Team Leaves', icon: 'fas fa-users-cog', path: '/hrms/leaves', color: 'bg-indigo-600' },
-          { label: 'Performance', icon: 'fas fa-chart-line', path: '/hrms/performance', color: 'bg-blue-600' },
-          { label: 'Approvals', icon: 'fas fa-check-double', path: '/hrms/tasks', color: 'bg-teal-600' }
-        ]
+        quickActions: isTeamOnlyHrms
+          ? [
+              { label: 'Team Attendance', icon: 'fas fa-users', path: '/hrms/attendance', color: 'bg-primary' },
+              { label: 'Team Leaves', icon: 'fas fa-users-cog', path: '/hrms/leaves/team', color: 'bg-indigo-600' },
+              { label: 'Performance', icon: 'fas fa-chart-line', path: '/hrms/performance', color: 'bg-blue-600' },
+              { label: 'Approvals', icon: 'fas fa-check-double', path: '/hrms/tasks', color: 'bg-teal-600' },
+            ]
+          : [
+              { label: 'Check In', icon: 'fas fa-clock', path: '/hrms/attendance', color: 'bg-primary' },
+              { label: 'Team Leaves', icon: 'fas fa-users-cog', path: '/hrms/leaves', color: 'bg-indigo-600' },
+              { label: 'Performance', icon: 'fas fa-chart-line', path: '/hrms/performance', color: 'bg-blue-600' },
+              { label: 'Approvals', icon: 'fas fa-check-double', path: '/hrms/tasks', color: 'bg-teal-600' },
+            ],
       }
     }
 

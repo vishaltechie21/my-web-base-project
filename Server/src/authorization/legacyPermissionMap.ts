@@ -34,6 +34,7 @@ export const LEGACY_TO_PERMISSION_KEY: Record<string, string> = {
   working_days: 'hrms.employees.working_days',
   change_team_password: 'hrms.employees.change_password',
   receive_leave: 'hrms.leaves.receive_leave',
+  accept_leave_request: 'hrms.leaves.accept',
   delete_document_btn: 'hrms.documents.delete_btn',
   create_department_btn: 'hrms.departments.create_btn',
   access_leads: 'leads.view',
@@ -79,6 +80,7 @@ export const LEGACY_TO_PERMISSION_KEY: Record<string, string> = {
   edit_unit_resell: 'units.edit',
   edit_timeline_resell: 'units.timeline.manage',
   view_only_added_units: 'units.view',
+  view_unit_timeline: 'units.timeline.view',
   can_export_units: 'units.export',
   module_access_leads: 'leads.module',
   module_access_deals: 'deals.module',
@@ -99,6 +101,10 @@ export const LEGACY_TO_PERMISSION_KEY: Record<string, string> = {
   view_own_strong_held_units: 'units.view_own_strong_held',
   view_own_booked_units: 'units.view_own_booked',
   change_unit_status_via_deal_stages: 'units.change_status_via_deals',
+  access_inventory_dashboard: 'units.dashboard',
+  access_team_sessions: 'sessions.view',
+  revoke_team_sessions: 'sessions.revoke',
+  access_performance_reports: 'sessions.reports',
 };
 
 export const ALL_LEGACY_PERMISSION_KEYS = Object.keys(LEGACY_TO_PERMISSION_KEY);

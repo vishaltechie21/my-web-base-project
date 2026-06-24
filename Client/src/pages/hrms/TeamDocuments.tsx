@@ -54,14 +54,24 @@ export default function TeamDocuments() {
 
     // Load documents for team
     useEffect(() => {
-        if (!profile || teamMembers.length === 0) return
+        if (!profile) return
 
         const loadDocs = async () => {
+            const isOrgOrAdmin = profile.role === 'organization' || profile.role === 'administrator';
+            if (!isOrgOrAdmin && teamMembers.length === 0) return;
+
             setLoading(true)
             try {
                 const documentService = new DocumentService(profile)
                 if (selectedEmployee) {
                     const docs = await documentService.getDocuments(selectedEmployee)
+                    setDocuments(docs)
+                } else if (profile.role === 'organization' || profile.role === 'administrator') {
+                    const orgId = profile.organization_id || profile.id
+                    const docs = await documentService.getDocuments(undefined, undefined, orgId)
+                    setDocuments(docs)
+                } else if (profile.role === 'manager') {
+                    const docs = await documentService.getDocuments(undefined, undefined, undefined, profile.id)
                     setDocuments(docs)
                 } else {
                     // Fetch documents for the entire team
@@ -181,9 +191,17 @@ export default function TeamDocuments() {
             })
 
             // Reload documents
-            const docs = selectedEmployee 
-                ? await documentService.getDocuments(selectedEmployee)
-                : await documentService.getDocuments(teamMembers.map(m => m.id))
+            let docs: HRMSDocument[] = []
+            if (selectedEmployee) {
+                docs = await documentService.getDocuments(selectedEmployee)
+            } else if (profile.role === 'organization' || profile.role === 'administrator') {
+                const orgId = profile.organization_id || profile.id
+                docs = await documentService.getDocuments(undefined, undefined, orgId)
+            } else if (profile.role === 'manager') {
+                docs = await documentService.getDocuments(undefined, undefined, undefined, profile.id)
+            } else {
+                docs = await documentService.getDocuments(teamMembers.map(m => m.id))
+            }
             setDocuments(docs)
         } catch (error) {
             console.error('Error uploading document:', error)
@@ -282,9 +300,17 @@ export default function TeamDocuments() {
             })
 
             // Reload documents
-            const docs = selectedEmployee 
-                ? await documentService.getDocuments(selectedEmployee)
-                : await documentService.getDocuments(teamMembers.map(m => m.id))
+            let docs: HRMSDocument[] = []
+            if (selectedEmployee) {
+                docs = await documentService.getDocuments(selectedEmployee)
+            } else if (profile.role === 'organization' || profile.role === 'administrator') {
+                const orgId = profile.organization_id || profile.id
+                docs = await documentService.getDocuments(undefined, undefined, orgId)
+            } else if (profile.role === 'manager') {
+                docs = await documentService.getDocuments(undefined, undefined, undefined, profile.id)
+            } else {
+                docs = await documentService.getDocuments(teamMembers.map(m => m.id))
+            }
             setDocuments(docs)
         } catch (error) {
             console.error('Error deleting document:', error)

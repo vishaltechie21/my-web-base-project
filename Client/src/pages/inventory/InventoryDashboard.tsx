@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { inventoryDashboardService, type InventoryDashboardData } from '../../services/inventoryDashboardService'
 import type { OrganizationPermission } from '../../types/user'
 import { usePermissions } from '../../components/layout/permissions-context'
+import { canViewInventoryDashboardMetric } from '../../utils/unitsAccess'
 import {
     XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
     PieChart, Pie, Cell, AreaChart, Area
@@ -137,6 +138,12 @@ export default function InventoryDashboard() {
     if (!data) return null
 
     const { metrics, actionTrends, statusDistribution, recentActions } = data
+    const canShowMetric = (
+        viewPerm: OrganizationPermission,
+        editUnitPerm: OrganizationPermission,
+        editTimelinePerm: OrganizationPermission
+    ) => canViewInventoryDashboardMetric(hasPermission, viewPerm, editUnitPerm, editTimelinePerm)
+
     const filteredStatusDistribution = (statusDistribution || []).filter(status => {
         let key = status.name.toLowerCase().replace(/\s+/g, '_');
         if (key === 'booked') key = 'sold';
@@ -146,7 +153,7 @@ export default function InventoryDashboard() {
         const editUnitPerm = `edit_unit_${key}` as OrganizationPermission;
         const editTimelinePerm = `edit_timeline_${key}` as OrganizationPermission;
         
-        return hasPermission(viewPerm) || hasPermission(editUnitPerm) || hasPermission(editTimelinePerm);
+        return canShowMetric(viewPerm, editUnitPerm, editTimelinePerm);
     });
     const hasTrendActivity = actionTrends.some(point =>
         point.booked > 0 || point.held > 0 || point.released > 0
@@ -177,14 +184,22 @@ export default function InventoryDashboard() {
                 </div>
             </div>
 
+            {data.assignedProjectCount === 0 &&
+                profile?.role !== 'organization' &&
+                profile?.role !== 'administrator' && (
+                <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                    <i className="fas fa-info-circle mr-2" aria-hidden></i>
+                    No projects are assigned to your account yet. Ask your organization admin to assign projects under Edit User → Units → Assign Projects, then refresh this page.
+                </div>
+            )}
 
             {(() => {
                 const visibleCardsCount = [
-                    hasPermission('view_tooltip_available') || hasPermission('edit_unit_available') || hasPermission('edit_timeline_available'),
-                    hasPermission('view_tooltip_hold') || hasPermission('edit_unit_hold') || hasPermission('edit_timeline_hold'),
-                    hasPermission('view_tooltip_strong_hold') || hasPermission('edit_unit_strong_hold') || hasPermission('edit_timeline_strong_hold'),
-                    hasPermission('view_tooltip_sold') || hasPermission('edit_unit_sold') || hasPermission('edit_timeline_sold'),
-                    hasPermission('view_tooltip_registry') || hasPermission('edit_unit_registry') || hasPermission('edit_timeline_registry')
+                    canShowMetric('view_tooltip_available', 'edit_unit_available', 'edit_timeline_available'),
+                    canShowMetric('view_tooltip_hold', 'edit_unit_hold', 'edit_timeline_hold'),
+                    canShowMetric('view_tooltip_strong_hold', 'edit_unit_strong_hold', 'edit_timeline_strong_hold'),
+                    canShowMetric('view_tooltip_sold', 'edit_unit_sold', 'edit_timeline_sold'),
+                    canShowMetric('view_tooltip_registry', 'edit_unit_registry', 'edit_timeline_registry')
                 ].filter(Boolean).length
 
                 const gridColsClass = 
@@ -200,11 +215,11 @@ export default function InventoryDashboard() {
                             const metric = metrics[key as keyof typeof metrics];
                             if (!metric) return null;
 
-                            if (key === 'availableUnits' && !hasPermission('view_tooltip_available') && !hasPermission('edit_unit_available') && !hasPermission('edit_timeline_available')) return null;
-                            if (key === 'holdUnits' && !hasPermission('view_tooltip_hold') && !hasPermission('edit_unit_hold') && !hasPermission('edit_timeline_hold')) return null;
-                            if (key === 'strongHoldUnits' && !hasPermission('view_tooltip_strong_hold') && !hasPermission('edit_unit_strong_hold') && !hasPermission('edit_timeline_strong_hold')) return null;
-                            if (key === 'bookedUnits' && !hasPermission('view_tooltip_sold') && !hasPermission('edit_unit_sold') && !hasPermission('edit_timeline_sold')) return null;
-                            if (key === 'soldUnits' && !hasPermission('view_tooltip_registry') && !hasPermission('edit_unit_registry') && !hasPermission('edit_timeline_registry')) return null;
+                            if (key === 'availableUnits' && !canShowMetric('view_tooltip_available', 'edit_unit_available', 'edit_timeline_available')) return null;
+                            if (key === 'holdUnits' && !canShowMetric('view_tooltip_hold', 'edit_unit_hold', 'edit_timeline_hold')) return null;
+                            if (key === 'strongHoldUnits' && !canShowMetric('view_tooltip_strong_hold', 'edit_unit_strong_hold', 'edit_timeline_strong_hold')) return null;
+                            if (key === 'bookedUnits' && !canShowMetric('view_tooltip_sold', 'edit_unit_sold', 'edit_timeline_sold')) return null;
+                            if (key === 'soldUnits' && !canShowMetric('view_tooltip_registry', 'edit_unit_registry', 'edit_timeline_registry')) return null;
 
                             const timeLabel = timeRange === 0 ? 'Today' :
                                 timeRange === 7 ? '7 Days' :

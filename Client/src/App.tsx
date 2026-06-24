@@ -90,6 +90,7 @@ import CompletedCalls from "./pages/calls/CompletedCalls";
 import TataTelePage from "./pages/calls/TataTele";
 import CallerDeskPage from "./pages/calls/CallerDesk";
 import IvrWalePage from "./pages/calls/IvrWale";
+import CallHistoryPage from "./pages/calls/CallHistory";
 import CallerLivePage from "./pages/calls/CallerLive";
 import Activities from "./pages/activities/Activities";
 import PrivacyPolicy from "./pages/auth/PrivacyPolicy";
@@ -954,6 +955,14 @@ export default function App() {
                               }
                             />
                             <Route
+                              path="/calls/history"
+                              element={
+                                <CRMCallGuard type="history">
+                                  <CallHistoryPage />
+                                </CRMCallGuard>
+                              }
+                            />
+                            <Route
                               path="/calls/:callId"
                               element={
                                 <CRMCallGuard type="history">
@@ -999,6 +1008,14 @@ export default function App() {
                               element={
                                 <CRMCallGuard type="history">
                                   <TataTelePage />
+                                </CRMCallGuard>
+                              }
+                            />
+                            <Route
+                              path="/organization/calls/history"
+                              element={
+                                <CRMCallGuard type="history">
+                                  <CallHistoryPage />
                                 </CRMCallGuard>
                               }
                             />
@@ -1089,6 +1106,10 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="units"
+                                  permissions="access_inventory_dashboard"
+                                  permissionExemptRoles={['organization', 'administrator']}
+                                  module="units"
+                                  action="dashboard"
                                 >
                                   <InventoryDashboard />
                                 </AuthorizedRoute>
@@ -2345,12 +2366,20 @@ export default function App() {
 
                             <Route path="/active-sessions" element={
                               <AuthorizedRoute
+                                permissions="access_team_sessions"
+                                permissionExemptRoles={['organization', 'administrator']}
+                                module="sessions"
+                                action="view"
                               >
                                 <ActiveSessions />
                               </AuthorizedRoute>
                             } />
                             <Route path="/performance-reports" element={
                               <AuthorizedRoute
+                                permissions="access_performance_reports"
+                                permissionExemptRoles={['organization', 'administrator']}
+                                module="sessions"
+                                action="reports"
                               >
                                 <ReportsPage />
                               </AuthorizedRoute>

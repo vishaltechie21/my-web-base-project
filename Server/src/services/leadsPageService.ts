@@ -1,6 +1,5 @@
 import { supabase } from '../config/database.js'
 import type { LeadAccessContext } from './leadAccess.js'
-import { effectiveOrganizationId } from './leadAccess.js'
 import { LeadAccessService } from './LeadAccessService.js'
 
 const LEAD_SELECT = `
@@ -220,7 +219,20 @@ export class LeadsPageService {
     return data as { id: string; name: string; email: string; role: string }
   }
 
-  static async fetchTotalLeadCount(ctx: LeadAccessContext, agentViewId?: string | null): Promise<number> {
+  /** Pre-resolve async visibility inputs before building a Supabase count query. */
+  static async resolveScopedCountScope(
+    ctx: LeadAccessContext,
+    agentViewId?: string | null
+  ): Promise<{ managerAssigneeIds: string[] }> {
+    const viewId = agentViewId ?? null
+
+    if (viewId && ctx.userRole !== 'administrator') {
+      const ok = await LeadAccessService.verifyAgentVisibleToOrgOrManager(viewId, ctx)
+      if (!ok) {
+        throw new Error('Agent not found')
+      }
+    }
+
     let managerAssigneeIds: string[] = []
     if (ctx.userRole !== 'administrator' && ctx.userRole !== 'organization') {
       managerAssigneeIds = await LeadAccessService.getManagerVisibleAssigneeIds(
@@ -228,19 +240,42 @@ export class LeadsPageService {
         ctx.organizationId
       )
     }
-    let q = supabase
-      .from('leads')
-      .select('id', { count: 'exact', head: true })
-      .or('is_deal.is.null,is_deal.eq.false')
 
-    if (agentViewId && ctx.userRole !== 'administrator') {
-      q = q.eq('assigned_to', agentViewId)
-    } else if (ctx.userRole === 'administrator') {
-      // all
+    return { managerAssigneeIds }
+  }
+
+  /**
+   * Build a scoped count query synchronously (do not return from async functions — builders are thenable).
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  static createScopedCountQuery(
+    ctx: LeadAccessContext,
+    scope: { managerAssigneeIds: string[] },
+    options?: { agentViewId?: string | null; dealsOnly?: boolean }
+  ): any {
+    const agentViewId = options?.agentViewId ?? null
+    const dealsOnly = options?.dealsOnly ?? false
+
+    let q = supabase.from('leads').select('id', { count: 'exact', head: true })
+
+    if (ctx.userRole === 'administrator') {
+      if (agentViewId) {
+        q = q.eq('assigned_to', agentViewId)
+      }
     } else {
-      q = applyVisibilityToQuery(q, ctx, managerAssigneeIds, null)
+      q = applyVisibilityToQuery(q, ctx, scope.managerAssigneeIds, agentViewId)
     }
 
+    if (dealsOnly) {
+      return q.eq('is_deal', true)
+    }
+    return q.or('is_deal.is.null,is_deal.eq.false')
+  }
+
+  static async fetchTotalLeadCount(ctx: LeadAccessContext, agentViewId?: string | null): Promise<number> {
+    const viewId = agentViewId ?? null
+    const scope = await this.resolveScopedCountScope(ctx, viewId)
+    const q = this.createScopedCountQuery(ctx, scope, { agentViewId: viewId, dealsOnly: false })
     const { count, error } = await q
     if (error) throw error
     return count || 0
@@ -250,46 +285,37 @@ export class LeadsPageService {
     ctx: LeadAccessContext,
     agentViewId?: string | null
   ): Promise<{ notContacted: number; contacted: number; other: number }> {
-    let managerAssigneeIds: string[] = []
-    if (ctx.userRole !== 'administrator' && ctx.userRole !== 'organization') {
-      managerAssigneeIds = await LeadAccessService.getManagerVisibleAssigneeIds(
-        ctx.userId,
-        ctx.organizationId
-      )
-    }
+    const viewId = agentViewId ?? null
+    const scope = await this.resolveScopedCountScope(ctx, viewId)
+    const countOpts = { agentViewId: viewId, dealsOnly: false as const }
 
-    const buildBase = () => {
-      let q = supabase
-        .from('leads')
-        .select('id', { count: 'exact', head: true })
-        .or('is_deal.is.null,is_deal.eq.false')
-      if (agentViewId && ctx.userRole !== 'administrator') {
-        q = q.eq('assigned_to', agentViewId)
-      } else if (ctx.userRole === 'administrator') {
-        // all
-      } else {
-        q = applyVisibilityToQuery(q, ctx, managerAssigneeIds, null)
-      }
-      return q
-    }
-
-    const buildStatus = (statusFilter: 'Not Contacted' | 'Contacted' | 'Other') => {
-      let q = buildBase()
+    const buildStatusQuery = (statusFilter: 'Not Contacted' | 'Contacted' | 'Other') => {
+      let q = this.createScopedCountQuery(ctx, scope, countOpts)
       if (statusFilter === 'Not Contacted') {
         q = q.eq('status', 'Not Contacted')
       } else if (statusFilter === 'Contacted') {
         q = q.eq('status', 'Contacted')
       } else {
-        q = q.or('status.is.null,status.neq.Not Contacted').or('status.is.null,status.neq.Contacted')
+        q = q.or('status.is.null,and(status.neq."Not Contacted",status.neq."Contacted")')
       }
       return q
     }
 
     const [notContactedResult, contactedResult, otherResult] = await Promise.all([
-      buildStatus('Not Contacted'),
-      buildStatus('Contacted'),
-      buildStatus('Other')
+      buildStatusQuery('Not Contacted'),
+      buildStatusQuery('Contacted'),
+      buildStatusQuery('Other'),
     ])
+
+    if (notContactedResult.error) {
+      console.error('Error fetching not-contacted lead count:', notContactedResult.error)
+    }
+    if (contactedResult.error) {
+      console.error('Error fetching contacted lead count:', contactedResult.error)
+    }
+    if (otherResult.error) {
+      console.error('Error fetching other lead count:', otherResult.error)
+    }
 
     return {
       notContacted: notContactedResult.error ? 0 : notContactedResult.count || 0,
@@ -316,8 +342,7 @@ export class LeadsPageService {
       if (statusFilter === 'Other') {
         q = q
           .or('is_deal.is.null,is_deal.eq.false')
-          .or('status.is.null,status.neq.Not Contacted')
-          .or('status.is.null,status.neq.Contacted')
+          .or('status.is.null,and(status.neq."Not Contacted",status.neq."Contacted")')
       } else {
         q = q.eq('status', statusFilter).or('is_deal.is.null,is_deal.eq.false')
       }
@@ -392,25 +417,9 @@ export class LeadsPageService {
       agentViewId?: string | null
     }
   ): Promise<number> {
-    let managerAssigneeIds: string[] = []
-    if (ctx.userRole !== 'administrator' && ctx.userRole !== 'organization') {
-      managerAssigneeIds = await LeadAccessService.getManagerVisibleAssigneeIds(
-        ctx.userId,
-        ctx.organizationId
-      )
-    }
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let q: any = supabase.from('leads').select('id', { count: 'exact', head: true })
-
-    if (params.agentViewId && ctx.userRole !== 'administrator') {
-      q = q.eq('assigned_to', params.agentViewId)
-    } else if (ctx.userRole === 'administrator') {
-      // all
-    } else {
-      q = applyVisibilityToQuery(q, ctx, managerAssigneeIds, null)
-    }
-
+    const viewId = params.agentViewId ?? null
+    const scope = await this.resolveScopedCountScope(ctx, viewId)
+    let q = this.createScopedCountQuery(ctx, scope, { agentViewId: viewId, dealsOnly: false })
     q = this.applyDashboardFilters(q, params)
 
     const { count, error } = await q

@@ -5,8 +5,17 @@ import { toast } from 'sonner'
 import StatCard from '../../components/StatCards'
 import ConfirmationDialog from '../../components/ConfirmationDialog'
 import { formatDate } from '../../utils/dateFormat'
+import { useProfile } from '../../hooks/useProfile'
+import { usePermissions } from '../../components/layout/permissions-context'
+import { canRevokeTeamSessions, isOrgWideSessionViewer } from '../../utils/teamSessionAccess'
+import { hasTeamVisibility } from '../../utils/teamVisibility'
 
 export default function ActiveSessionsPage() {
+  const { data: profile } = useProfile()
+  const { hasPermission } = usePermissions()
+  const canRevoke = canRevokeTeamSessions(profile, hasPermission)
+  const isOrgWide = isOrgWideSessionViewer(profile)
+  const hasTeamScope = hasTeamVisibility(profile)
   const [sessions, setSessions] = useState<UserSession[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
@@ -208,7 +217,11 @@ export default function ActiveSessionsPage() {
             <div>
               <h1 className="text-4xl font-bold text-neutral-800 mb-2">Active Sessions</h1>
               <p className="text-neutral-600 text-lg">
-                View and manage all active user sessions across the organization.
+                {isOrgWide
+                  ? 'View and manage all active user sessions across the organization.'
+                  : hasTeamScope
+                    ? 'View active sessions for yourself and users in your visible team.'
+                    : 'View your active and recent login sessions.'}
               </p>
             </div>
           </div>
@@ -387,15 +400,17 @@ export default function ActiveSessionsPage() {
                 <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">
                   Activity
                 </th>
+                {canRevoke && (
                 <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">
                   Action
                 </th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100 bg-white">
               {isLoading ? (
                 <tr>
-                  <td colSpan={9} className="px-8 py-16 text-center">
+                  <td colSpan={canRevoke ? 9 : 8} className="px-8 py-16 text-center">
                     <div className="flex flex-col justify-center items-center gap-3">
                       <i className="fas fa-spinner fa-spin text-[var(--color-primary)] text-3xl" aria-hidden></i>
                       <span className="text-sm text-[var(--color-text-secondary)] font-medium">Loading sessions...</span>
@@ -563,6 +578,7 @@ export default function ActiveSessionsPage() {
                     </td>
 
                     {/* ACTION */}
+                    {canRevoke && (
                     <td className="px-8 py-5 text-center">
                       <div className="flex flex-col items-center">
                         {session.is_active ? (
@@ -581,6 +597,7 @@ export default function ActiveSessionsPage() {
                         )}
                       </div>
                     </td>
+                    )}
                   </tr>
                 ))
               )}

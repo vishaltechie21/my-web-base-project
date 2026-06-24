@@ -18,7 +18,7 @@ export default function LeadSourceStats({
   organizationId,
   agentId,
   className = '',
-  userRole,
+  userRole: _userRole,
   onCardClick,
   activeFilter
 }: LeadSourceStatsProps) {
@@ -201,10 +201,6 @@ export default function LeadSourceStats({
     if (onCardClick) {
       onCardClick(source)
     }
-  }
-
-  if (userRole !== 'administrator' && userRole !== 'organization') {
-    return null
   }
 
   if (loading) {

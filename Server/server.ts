@@ -12,6 +12,7 @@ const debugLog = (...args: unknown[]): void => {
   }
 };
 import { KeepAliveService } from './src/services/keepAliveService.js';
+import { SessionExpiryService } from './src/services/sessionExpiryService.js';
 import googleAdsRoutes from './src/routes/googleAds.js';
 import googleAdsManagementRoutes from './src/routes/googleAdsManagement.js';
 import googleAdsOptimizationRoutes from './src/routes/googleAdsOptimization.js';
@@ -37,6 +38,12 @@ import { sipService } from './src/services/sipService.js';
 import { aiCallingService } from './src/services/aiCallingService.js';
 import { ActivityLogController } from './src/controllers/activityLogController.js';
 import { AnalyticsService } from './src/services/AnalyticsService.js';
+import { loadAuthContext } from './src/authorization/authContextLoader.js';
+import {
+  canViewPerformanceReports,
+  assertPerformanceReportUserInScope,
+} from './src/authorization/sessionScopeAuthorization.js';
+import { ControllerAuthError } from './src/authorization/controllerAuthorization.js';
 import { CallerDeskService } from './src/services/callerdeskService.js';
 import { supabase } from './src/config/database.js';
 import { FacebookLeadsService } from './src/services/facebookLeadsService.js';
@@ -143,7 +150,6 @@ io.on('connection', (socket: Socket) => {
 
   if (userId && typeof userId === 'string') {
     socket.join(`user:${userId}`);
-    console.log(`🔌 [Socket] User ${userId} joined room user:${userId}`);
   }
 
   // ✅ OPTIMIZED: Support Ticket Real-time Handlers
@@ -893,6 +899,9 @@ server.listen(SERVER_CONFIG.PORT, () => {
   // Start quotation expiry scheduled check
   QuotationExpiryService.startScheduledCheck();
 
+  // Start session expiry service (auto-logout after 1 hour of inactivity)
+  SessionExpiryService.start();
+
   // Start Google Ads hourly sync job
   import('./src/jobs/googleAdsSyncJob.js').then(({ initializeGoogleAdsSyncJob }) => {
     initializeGoogleAdsSyncJob();
@@ -1166,11 +1175,31 @@ io.on('connection', async (socket: Socket) => {
       const userId = socket.handshake.query.userId || socket.handshake.auth.userId;
       if (!userId) { callback?.({ success: false, error: 'Not authenticated' }); return; }
 
+      const ctx = await loadAuthContext(String(userId));
+      if (!ctx) { callback?.({ success: false, error: 'Not authenticated' }); return; }
+
+      if (!(await canViewPerformanceReports(ctx))) {
+        callback?.({ success: false, error: 'Forbidden: Insufficient permissions' });
+        return;
+      }
+
       const { targetUserId, startDate, endDate } = params || {};
       if (!startDate || !endDate) { callback?.({ success: false, error: 'Start and End dates required' }); return; }
 
+      const resolvedTargetUserId = targetUserId || String(userId);
+      try {
+        await assertPerformanceReportUserInScope(ctx, resolvedTargetUserId);
+      } catch (scopeError) {
+        const message =
+          scopeError instanceof ControllerAuthError
+            ? scopeError.message
+            : 'Forbidden: Insufficient permissions';
+        callback?.({ success: false, error: message });
+        return;
+      }
+
       const report = await AnalyticsService.generatePerformanceReport({
-        userId: targetUserId,
+        userId: resolvedTargetUserId,
         startDate,
         endDate
       });
@@ -1199,6 +1228,7 @@ io.on('connection_error', (err: Error) => {
 process.on('SIGTERM', () => {
   sipService.unregister();
   KeepAliveService.stop();
+  SessionExpiryService.stop();
   server.close(() => {
     console.log('Server closed');
     process.exit(0);
@@ -1208,6 +1238,7 @@ process.on('SIGTERM', () => {
 process.on('SIGINT', () => {
   sipService.unregister();
   KeepAliveService.stop();
+  SessionExpiryService.stop();
   server.close(() => {
     console.log('Server closed');
     process.exit(0);

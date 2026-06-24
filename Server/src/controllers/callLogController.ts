@@ -21,11 +21,64 @@ function toResponseHeaderValue(value: unknown): string | number | undefined {
 }
 
 export class CallLogController {
+  private static async getScopingPhoneVariantsAndUserIds(userId: string, organizationId: string | null): Promise<{ userIds: string[], phoneVariants: string[] }> {
+    const { data: userProfile } = await supabase
+      .from('users')
+      .select('role, is_supervisor, has_team_visibility')
+      .eq('id', userId)
+      .maybeSingle();
+
+    const orgId = organizationId || null;
+    let descendants: string[] = [];
+    if (orgId) {
+      descendants = await HierarchyService.getDescendantUserIds(orgId, userId);
+    } else {
+      const { data: legacyDescendants } = await supabase
+        .from('users')
+        .select('id')
+        .eq('parent_id', userId);
+      descendants = (legacyDescendants || []).map((u) => u.id);
+    }
+
+    const isSupervisor = userProfile?.is_supervisor === true || 
+                          userProfile?.has_team_visibility === true || 
+                          userProfile?.role === 'manager' || 
+                          userProfile?.role === 'hr' ||
+                          descendants.length > 0;
+
+    const targetUserIds = isSupervisor ? [userId, ...descendants] : [userId];
+
+    const { data: targetUsersInfo } = await supabase
+      .from('users')
+      .select('phone')
+      .in('id', targetUserIds);
+
+    const phoneVariants: string[] = [];
+    if (targetUsersInfo && targetUsersInfo.length > 0) {
+      for (const u of targetUsersInfo) {
+        if (u.phone) {
+          const digits = String(u.phone).replace(/\D/g, '');
+          if (digits) {
+            const base = digits.length > 10 ? digits.slice(-10) : digits;
+            phoneVariants.push(base);
+            phoneVariants.push(`0${base}`);
+            phoneVariants.push(`91${base}`);
+          }
+        }
+      }
+    }
+
+    return {
+      userIds: targetUserIds,
+      phoneVariants: Array.from(new Set(phoneVariants))
+    };
+  }
+
   static async listCallLogs(req: CustomRequest, res: Response): Promise<void | Response> {
     try {
       const userId = req.userId;
       const userRole = req.userRole;
-      const organizationId = req.organizationId;
+      const organizationId = req.organizationId ?? (userRole === 'organization' ? userId : null);
 
       if (!userId || !userRole || !organizationId) {
         console.log('[CallLogController] Missing auth:', { userId, userRole, organizationId });
@@ -81,22 +134,19 @@ export class CallLogController {
 
       // Role-independent hierarchy-based scoping
       if (userRole !== 'administrator' && userRole !== 'organization') {
-        const orgId = organizationId || null;
-        let descendants: string[] = [];
-        if (orgId) {
-          descendants = await HierarchyService.getDescendantUserIds(orgId, userId);
+        const { userIds, phoneVariants } = await CallLogController.getScopingPhoneVariantsAndUserIds(userId, organizationId);
+        
+        if (phoneVariants.length > 0) {
+          const orParts = [
+            `agent_id.in.(${userIds.join(',')})`
+          ];
+          for (const variant of phoneVariants) {
+            orParts.push(`caller_number.ilike.%${variant}%`);
+            orParts.push(`called_number.ilike.%${variant}%`);
+          }
+          query = query.or(orParts.join(','));
         } else {
-          const { data: legacyDescendants } = await supabase
-            .from('users')
-            .select('id')
-            .eq('parent_id', userId);
-          descendants = (legacyDescendants || []).map((u) => u.id);
-        }
-
-        if (descendants.length > 0) {
-          query = query.in('agent_id', [userId, ...descendants]);
-        } else {
-          query = query.eq('agent_id', userId);
+          query = query.in('agent_id', userIds);
         }
       }
 
@@ -131,12 +181,15 @@ export class CallLogController {
     }
   }
 
-  static async getCallLogStats(req: Request, res: Response): Promise<void | Response> {
+  static async getCallLogStats(req: CustomRequest, res: Response): Promise<void | Response> {
     const { organizationId, callingPlatform, callStatus } = req.query;
 
     if (!organizationId) {
       return res.status(400).json({ error: 'Organization ID is required' });
     }
+
+    const userId = req.userId;
+    const userRole = req.userRole;
 
     try {
       const statusFilter = callStatus ? String(callStatus).split(',') : ['completed', 'answered', 'missed'];
@@ -149,6 +202,24 @@ export class CallLogController {
 
       if (callingPlatform) {
         query = query.eq('calling_platform', callingPlatform);
+      }
+
+      // Role-independent hierarchy-based scoping for stats
+      if (userId && userRole && userRole !== 'administrator' && userRole !== 'organization') {
+        const { userIds, phoneVariants } = await CallLogController.getScopingPhoneVariantsAndUserIds(userId, organizationId as string | null);
+        
+        if (phoneVariants.length > 0) {
+          const orParts = [
+            `agent_id.in.(${userIds.join(',')})`
+          ];
+          for (const variant of phoneVariants) {
+            orParts.push(`caller_number.ilike.%${variant}%`);
+            orParts.push(`called_number.ilike.%${variant}%`);
+          }
+          query = query.or(orParts.join(','));
+        } else {
+          query = query.in('agent_id', userIds);
+        }
       }
 
       const { count, error } = await query;
@@ -166,7 +237,7 @@ export class CallLogController {
   static async proxyRecording(req: CustomRequest, res: Response): Promise<void | Response> {
     try {
       const { id } = req.params;
-      const organizationId = req.organizationId;
+      const organizationId = req.organizationId ?? (req.userRole === 'organization' ? req.userId : null);
 
       if (!organizationId) {
         return res.status(401).json({ error: 'Unauthorized' });

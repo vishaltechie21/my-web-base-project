@@ -196,7 +196,7 @@ export default function MyAttendanceView({
                   </div>
                 )}
 
-                {todayAttendance.total_work_hours && (
+                {todayAttendance.check_out_time && todayAttendance.total_work_hours != null && (
                   <div className="px-4 py-2 bg-info/10 rounded-lg border border-info/20">
                     <p className="text-sm text-neutral-600">Total Work Hours</p>
                     <p className="text-xl font-bold text-info">

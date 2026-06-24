@@ -73,7 +73,7 @@ export function resolveHomeRoute(
     {
       allowed:
         canAccessFeatureModule('units', hasFeature, hasPermission) &&
-        hasPermission('module_access_inventory'),
+        (hasPermission('module_access_inventory') || hasPermission('access_inventory_dashboard')),
       path: getCanonicalRoute('/inventory/dashboard', profile.role),
     },
     {
@@ -142,7 +142,7 @@ export function resolveCrmEntryRoute(
     {
       allowed:
         canAccessFeatureModule('units', hasFeature, hasPermission) &&
-        hasPermission('module_access_inventory'),
+        (hasPermission('module_access_inventory') || hasPermission('access_inventory_dashboard')),
       path: getCanonicalRoute('/inventory/dashboard', profile.role),
     },
     {

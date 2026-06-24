@@ -44,6 +44,14 @@ router.post(
   authorizeRole(['administrator', 'organization', 'manager']),
   UserController.deleteAndTransferUser
 );
+router.delete(
+  '/:id',
+  authorizeRole(['administrator', 'organization', 'manager']),
+  UserController.deleteUser
+);
+router.get('/hierarchy-visibility', authorizeRole(['administrator', 'organization']), UserController.listHierarchyVisibilityGrants);
+router.post('/hierarchy-visibility', authorizeRole(['administrator', 'organization']), UserController.createHierarchyVisibilityGrant);
+router.delete('/hierarchy-visibility/:grantId', authorizeRole(['administrator', 'organization']), UserController.deleteHierarchyVisibilityGrant);
 router.get('/hierarchy/:id', authz.hrms.employeesView, UserController.getEmployeeHierarchy);
 router.get('/departments', authz.hrms.employeesView, UserController.getDepartments);
 router.get('/designations', authz.hrms.employeesView, UserController.getDesignations);

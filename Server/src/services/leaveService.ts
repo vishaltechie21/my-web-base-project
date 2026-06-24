@@ -1,5 +1,9 @@
 import { supabase } from "../config/database.js";
 import { HierarchyService } from "../authorization/HierarchyService.js";
+import {
+  excludeHrmsTeamOnlyFromIds,
+  isHrmsTeamOnlyUser,
+} from "../authorization/hrmsTeamOnly.js";
 import type { 
   LeaveType, 
   LeaveRequest, 
@@ -63,11 +67,14 @@ export class LeaveService {
   }): Promise<LeaveRequest> {
     const { data: user } = await supabase
       .from("users")
-      .select("id, name, email, role, date_of_joining, organization_id, preferences")
+      .select("id, name, email, role, date_of_joining, organization_id, preferences, hrms_team_only")
       .eq("id", userId)
       .single();
     
     if (!user) throw new Error("User not found");
+    if (isHrmsTeamOnlyUser(user)) {
+      throw new Error("Personal leave requests are disabled for this account");
+    }
 
     const { data: leaveType } = await supabase
       .from("leave_types")
@@ -266,13 +273,13 @@ export class LeaveService {
     if (filters.managerId) {
       const { data: mgrUser } = await supabase
         .from("users")
-        .select("organization_id")
+        .select("organization_id, hrms_team_only")
         .eq("id", filters.managerId)
         .single();
       const orgId = mgrUser?.organization_id || null;
       let descendants: string[] = [];
       if (orgId) {
-        descendants = await HierarchyService.getDescendantUserIds(orgId, filters.managerId);
+        descendants = await HierarchyService.getVisibleTeamUserIds(orgId, filters.managerId);
       } else {
         const { data: legacyDescendants } = await supabase
           .from("users")
@@ -280,7 +287,9 @@ export class LeaveService {
           .eq("parent_id", filters.managerId);
         descendants = (legacyDescendants || []).map((u) => u.id);
       }
-      allowedUserIds = [filters.managerId, ...descendants];
+      allowedUserIds = isHrmsTeamOnlyUser(mgrUser)
+        ? [...descendants]
+        : [filters.managerId, ...descendants];
     } else if (filters.hrManagerId) {
       const { data: hrUser } = await supabase
         .from("users")
@@ -298,6 +307,10 @@ export class LeaveService {
       const { data: members } = await supabase.from("users").select("id").eq("organization_id", filters.organizationId);
       allowedUserIds = (members || []).map(m => m.id);
       allowedUserIds.push(filters.organizationId);
+    }
+
+    if (allowedUserIds) {
+      allowedUserIds = await excludeHrmsTeamOnlyFromIds(allowedUserIds);
     }
 
     if (allowedUserIds) {

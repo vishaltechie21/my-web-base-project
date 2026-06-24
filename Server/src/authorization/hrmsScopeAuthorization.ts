@@ -4,6 +4,8 @@ import { shouldEnforceNewAuthorization } from './authMode.js';
 import { isModuleActionAllowed } from './serviceAuthorization.js';
 import { isOrgOrAdminAccount } from './scopeAuthorization.js';
 import type { LeaveRequestStatus } from '../types/hrms.js';
+import { getHrmsTeamOnlyFlag } from './hrmsTeamOnly.js';
+import { HierarchyService } from './HierarchyService.js';
 
 export interface LeaveRequestFilterInput {
   status?: LeaveRequestStatus | undefined;
@@ -49,11 +51,6 @@ export async function resolveLeaveRequestFilters(
   const canApprove = await isModuleActionAllowed(ctx, 'hrms', 'leaves.approve');
   const mode = await AuthorizationService.getOrgAuthMode(ctx);
 
-  if (ctx.legacyRole === 'agent') {
-    filters.userId = ctx.userId;
-    return filters;
-  }
-
   if (ctx.legacyRole === 'manager') {
     filters.managerId = ctx.userId;
     if (query.userId) {
@@ -67,6 +64,28 @@ export async function resolveLeaveRequestFilters(
     if (query.userId) {
       filters.userId = query.userId;
     }
+    return filters;
+  }
+
+  const orgId = ctx.organizationId ?? '';
+  if (orgId) {
+    const visibleTeamIds = await HierarchyService.getVisibleTeamUserIds(orgId, ctx.userId);
+    if (visibleTeamIds.length > 0) {
+      if (query.userId) {
+        if (query.userId === ctx.userId || visibleTeamIds.includes(query.userId)) {
+          filters.userId = query.userId;
+        } else {
+          filters.userId = ctx.userId;
+        }
+        return filters;
+      }
+      filters.userIds = visibleTeamIds;
+      return filters;
+    }
+  }
+
+  if (ctx.legacyRole === 'agent') {
+    filters.userId = ctx.userId;
     return filters;
   }
 
@@ -88,6 +107,9 @@ export async function canInitializeLeaveBalanceForUser(
   targetUserId: string
 ): Promise<boolean> {
   if (ctx.userId === targetUserId) {
+    if (await getHrmsTeamOnlyFlag(targetUserId)) {
+      return false;
+    }
     return true;
   }
   return isModuleActionAllowed(ctx, 'hrms', 'leaves.approve');

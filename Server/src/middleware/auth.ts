@@ -87,6 +87,10 @@ export async function authenticateJWT(req: CustomRequest, res: Response, next: N
           res.status(403).json({ success: false, error: 'Session has been revoked. Please log in again.' })
           return
         }
+
+        // ❌ REMOVED: Do NOT auto-update last_activity_at on every API call
+        // Activity should only be updated by explicit user interactions via /api/auth/activity
+        // This prevents background requests (polling, heartbeats, etc.) from keeping sessions alive
       }
     } catch (dbError) {
       // Session tracking is optional - if database query fails, allow the request

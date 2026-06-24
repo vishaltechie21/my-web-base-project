@@ -118,11 +118,7 @@ export class UserProvisioningService {
       return explicit ?? [];
     }
 
-    if (role === 'hr') {
-      return explicit ?? [];
-    }
-
-    if (role === 'manager' || role === 'agent') {
+    if (role === 'manager' || role === 'agent' || role === 'hr' || role === 'other') {
       const resolved = resolveMemberEntitlements({
         role,
         orgPermissions,
@@ -143,15 +139,11 @@ export class UserProvisioningService {
   ): string[] {
     const role = legacyRole.toLowerCase();
 
-    if (role === 'hr') {
-      return ['hrms'];
-    }
-
     if (role === 'organization' || role === 'administrator') {
       return explicit ?? [];
     }
 
-    if (role === 'manager' || role === 'agent') {
+    if (role === 'manager' || role === 'agent' || role === 'hr' || role === 'other') {
       const resolved = resolveMemberEntitlements({
         role,
         orgPermissions: [],

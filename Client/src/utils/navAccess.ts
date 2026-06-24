@@ -7,6 +7,7 @@ import {
   canUserViewOverdueUnits,
 } from './unitsAccess';
 import {
+  canUserViewCallHistory,
   canUserViewCallerDesk,
   canUserViewClosedTasks,
   canUserViewDeals,
@@ -37,13 +38,19 @@ export function getSidebarAccess(
   const canAccessLeads = canUserViewLeads(profile, hasPermission, hasFeature);
   const showOpenTasks = canUserViewOpenTasks(profile, hasPermission, hasFeature);
   const showClosedTasks = canUserViewClosedTasks(profile, hasPermission, hasFeature);
-  const showTaskPerformance = canUserViewTaskPerformance(profile, hasPermission, hasFeature);
+  const showTaskPerformance = canUserViewTaskPerformance(
+    profile,
+    hasPermission,
+    hasFeature,
+    { hasTeamMembers }
+  );
   const canAccessTasks = showOpenTasks || showClosedTasks || showTaskPerformance;
 
+  const showCallHistory = canUserViewCallHistory(profile, hasPermission, hasFeature);
   const showCallerDesk = canUserViewCallerDesk(profile, hasPermission, hasFeature);
   const showIvrWale = canUserViewIvrWale(profile, hasPermission, hasFeature);
   const canAccessCalling =
-    (showCallerDesk || showIvrWale) && role !== 'administrator' && hasFeature('calling');
+    (showCallerDesk || showIvrWale || showCallHistory) && role !== 'administrator' && hasFeature('calling');
 
   const showDeals = canUserViewDeals(profile, hasPermission, hasFeature);
   const showWonDeals = canUserViewWonDeals(profile, hasPermission, hasFeature);
@@ -109,6 +116,7 @@ export function getSidebarAccess(
     canAccessTasks,
     showCallerDesk,
     showIvrWale,
+    showCallHistory,
     canAccessCalling,
     showDeals,
     showWonDeals,
@@ -135,7 +143,7 @@ export function getSidebarAccess(
       canAccessFeatureModule('integrations', hasFeature, hasPermission),
     hasInventoryManagementFeature,
     hasLiveMessagesFeature: hasFeature('live_messages'),
-    showInventoryDashboard: canUserViewInventoryDashboard(profile, hasFeature),
+    showInventoryDashboard: canUserViewInventoryDashboard(profile, hasPermission, hasFeature),
     showInventoryProjects: canUserViewInventoryProjects(profile, hasPermission, hasFeature, can),
     showOverdueUnits: canUserViewOverdueUnits(profile, hasPermission, hasFeature, can),
     showOverduePriceUnits: canUserViewOverduePriceUnits(profile, hasPermission),

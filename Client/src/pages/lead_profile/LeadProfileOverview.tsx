@@ -17,7 +17,7 @@ import { PretextContent } from '../../components/PretextContent'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { useAuthorizationAccess } from '../../components/layout/authorization-context'
 import { useFeatures } from '../../hooks/useFeatures'
-import { canUserClickToCallOnLead, isAssignedLeadOwner } from '../../utils/crmAccess'
+import { canUserClickToCallOnLead, isAssignedLeadOwner, canUserViewCallHistory } from '../../utils/crmAccess'
 
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_GENERAL_TEXT_LENGTH } from '../../utils/inputSanitizers'
 
@@ -72,6 +72,7 @@ export default function LeadProfileOverview({
         hasFeature,
         can
     ) && hasPermissionSync(profile || null, 'available_for_calls')
+    const showCallHistory = canUserViewCallHistory(profile || null, hasPermission, hasFeature)
     // const isManager = profile?.role === 'manager'
     const isOrganization = profile?.role === 'organization'
     // const isAdministrator = profile?.role === 'administrator'
@@ -180,7 +181,7 @@ export default function LeadProfileOverview({
                         ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                 {(lead.full_name || lead.salutation || lead.first_name || lead.last_name) && (
-                                    <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
+                                    <div className="bg-linear-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
                                         <div className="flex items-center mb-2">
                                             <i className="fas fa-user text-primary mr-2"></i>
                                             <h3 className="text-sm font-medium text-neutral-600">Full Name</h3>
@@ -201,7 +202,7 @@ export default function LeadProfileOverview({
                                 {lead.email && renderEditableCard('Email', lead.email, 'email', 'fa-envelope', 'success', 'email')}
                                 {lead.secondary_email && renderEditableCard('Secondary Email', lead.secondary_email, 'secondary_email', 'fa-envelope-open', 'warning', 'email')}
                                 {lead.phone && (
-                                    <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20 group hover:shadow-lg transition-all duration-200 relative overflow-hidden">
+                                    <div className="bg-linear-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20 group hover:shadow-lg transition-all duration-200 relative overflow-hidden">
                                         <div className="flex items-center mb-2">
                                             <i className="fas fa-phone text-primary mr-2"></i>
                                             <h3 className="text-sm font-medium text-neutral-600">Phone</h3>
@@ -233,7 +234,7 @@ export default function LeadProfileOverview({
                                     </div>
                                 )}
                                 {lead.mobile && (
-                                    <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20 group hover:shadow-lg transition-all duration-200 relative overflow-hidden">
+                                    <div className="bg-linear-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20 group hover:shadow-lg transition-all duration-200 relative overflow-hidden">
                                         {editingFields.has('mobile') ? (
                                             <>
                                                 <div className="flex items-center mb-2">
@@ -343,7 +344,7 @@ export default function LeadProfileOverview({
                                 />
                             </div>
                         ) : (
-                            <div className="text-lg font-semibold text-neutral-900 break-words overflow-hidden">
+                            <div className="text-lg font-semibold text-neutral-900 wrap-break-word overflow-hidden">
                                 <PretextContent text={lead.message} />
                             </div>
                         )}
@@ -520,7 +521,7 @@ export default function LeadProfileOverview({
                                     </div>
                                 ) : (
                                     <div className="relative overflow-hidden w-full">
-                                        <div className="text-lg font-semibold text-neutral-900 break-words max-w-full">
+                                        <div className="text-lg font-semibold text-neutral-900 wrap-break-word max-w-full">
                                             {lead.description ? (
                                                 <PretextContent text={lead.description} />
                                             ) : (
@@ -694,7 +695,7 @@ export default function LeadProfileOverview({
                                         <option value="Rental Income">Rental Income</option>
                                     </select>
                                     {canEditRequirements && editingFields.has('purpose_of_buying') && (
-                                        <div className="flex items-center gap-1.5 mt-0.5 flex-shrink-0" data-field-edit-controls="purpose_of_buying">
+                                        <div className="flex items-center gap-1.5 mt-0.5 shrink-0" data-field-edit-controls="purpose_of_buying">
                                             <button
                                                 onClick={() => handleIndividualFieldSave('purpose_of_buying')}
                                                 className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
@@ -739,7 +740,7 @@ export default function LeadProfileOverview({
                                         aria-readonly={!canEditRequirements}
                                     />
                                     {canEditRequirements && editingFields.has('interested_in_location') && (
-                                        <div className="flex items-center gap-1.5 mt-0.5 flex-shrink-0" data-field-edit-controls="interested_in_location">
+                                        <div className="flex items-center gap-1.5 mt-0.5 shrink-0" data-field-edit-controls="interested_in_location">
                                             <button
                                                 onClick={() => handleIndividualFieldSave('interested_in_location')}
                                                 className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
@@ -772,7 +773,7 @@ export default function LeadProfileOverview({
                         </h2>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             {lead.deal_stage && (
-                                <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
+                                <div className="bg-linear-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
                                     <div className="flex items-center mb-2">
                                         <i className="fas fa-chart-line text-primary mr-2"></i>
                                         <h3 className="text-sm font-medium text-neutral-600">Stage</h3>
@@ -790,7 +791,7 @@ export default function LeadProfileOverview({
                                 </div>
                             )}
                             {lead.deal_value && (
-                                <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
+                                <div className="bg-linear-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
                                     <div className="flex items-center mb-2">
                                         <i className="fas fa-indian-rupee-sign text-success mr-2"></i>
                                         <h3 className="text-sm font-medium text-neutral-600">Deal Value</h3>
@@ -806,7 +807,7 @@ export default function LeadProfileOverview({
                                 </div>
                             )}
                             {lead.deal_start_date && (
-                                <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
+                                <div className="bg-linear-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
                                     <div className="flex items-center mb-2">
                                         <i className="fas fa-calendar-plus text-info mr-2"></i>
                                         <h3 className="text-sm font-medium text-neutral-600">Start Date</h3>
@@ -817,7 +818,7 @@ export default function LeadProfileOverview({
                                 </div>
                             )}
                             {(lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost') && lead.deal_end_date && (
-                                <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
+                                <div className="bg-linear-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
                                     <div className="flex items-center mb-2">
                                         <i className="fas fa-calendar-check text-warning mr-2"></i>
                                         <h3 className="text-sm font-medium text-neutral-600">End Date</h3>
@@ -951,7 +952,7 @@ export default function LeadProfileOverview({
                         ) : (
                             <div className={`grid grid-cols-1 ${leadDetailsVisibleCount > 1 ? 'md:grid-cols-2' : ''} gap-4`}>
                                 {lead.lead_source && (
-                                    <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
+                                    <div className="bg-linear-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
                                         <div className="flex items-center mb-2">
                                             <i className="fas fa-external-link-alt text-primary mr-2"></i>
                                             <h3 className="text-sm font-medium text-neutral-600">Lead Source</h3>
@@ -968,7 +969,7 @@ export default function LeadProfileOverview({
                                     </div>
                                 )}
                                 {lead.subsource && (
-                                    <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
+                                    <div className="bg-linear-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
                                         <div className="flex items-center mb-2">
                                             <i className="fas fa-tag text-info mr-2"></i>
                                             <h3 className="text-sm font-medium text-neutral-600">Subsource</h3>
@@ -985,7 +986,7 @@ export default function LeadProfileOverview({
                                     </div>
                                 )}
                                 {lead.form_name && (
-                                    <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
+                                    <div className="bg-linear-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
                                         <div className="flex items-center mb-2">
                                             <i className="fas fa-list-alt text-info mr-2"></i>
                                             <h3 className="text-sm font-medium text-neutral-600">Form Name</h3>
@@ -1002,7 +1003,7 @@ export default function LeadProfileOverview({
                                     </div>
                                 )}
                                 {lead.priority && (
-                                    <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
+                                    <div className="bg-linear-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
                                         <div className="flex items-center mb-2">
                                             <i className="fas fa-flag text-warning mr-2"></i>
                                             <h3 className="text-sm font-medium text-neutral-600">Priority</h3>
@@ -1018,7 +1019,7 @@ export default function LeadProfileOverview({
                                     </div>
                                 )}
                                 {lead.created_at && (
-                                    <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
+                                    <div className="bg-linear-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
                                         <div className="flex items-center mb-2">
                                             <i className="fas fa-calendar text-info mr-2"></i>
                                             <h3 className="text-sm font-medium text-neutral-600">Lead Date and Time</h3>
@@ -1038,7 +1039,7 @@ export default function LeadProfileOverview({
                                     </div>
                                 )}
                                 {lead.website && (
-                                    <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
+                                    <div className="bg-linear-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
                                         <div className="flex items-center mb-2">
                                             <i className="fas fa-globe text-success mr-2"></i>
                                             <h3 className="text-sm font-medium text-neutral-600">Website</h3>
@@ -1053,7 +1054,7 @@ export default function LeadProfileOverview({
                                     </div>
                                 )}
                                 {lead.web_page && (
-                                    <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
+                                    <div className="bg-linear-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
                                         <div className="flex items-center mb-2">
                                             <i className="fas fa-link text-warning mr-2"></i>
                                             <h3 className="text-sm font-medium text-neutral-600">Web Page</h3>
@@ -1068,7 +1069,7 @@ export default function LeadProfileOverview({
                                     </div>
                                 )}
                                 {lead.message && (
-                                    <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20 md:col-span-2">
+                                    <div className="bg-linear-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20 md:col-span-2">
                                         <div className="flex items-center mb-2">
                                             <i className="fas fa-comment-dots text-primary mr-2"></i>
                                             <h3 className="text-sm font-medium text-neutral-600">Message</h3>
@@ -1086,7 +1087,7 @@ export default function LeadProfileOverview({
                     </div>
                 )}
 
-                {(lead.phone || lead.mobile) && (
+                {showCallHistory && (lead.phone || lead.mobile) && (
                     <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                         <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                             <i className="fas fa-history mr-3 text-primary"></i>

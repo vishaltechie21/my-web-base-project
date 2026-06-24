@@ -15,11 +15,11 @@ interface MissedCall {
   call_type: string;
 }
 
-const PREVIEW_LIMIT = 5;
+const PREVIEW_LIMIT = 7;
 const ORG_FULL_LIMIT = 500;
 
 interface MissedCallNotificationsProps {
-  /** When true, loads all org missed calls (scrollable) instead of the latest 5 preview. */
+  /** When true, loads all org missed calls (scrollable) instead of the latest 7 preview. */
   showAll?: boolean;
 }
 
@@ -28,7 +28,7 @@ export default function MissedCallNotifications({ showAll = false }: MissedCallN
   const navigate = useNavigate();
   const [missedCalls, setMissedCalls] = useState<MissedCall[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'All' | 'CallerDesk'>('CallerDesk');
+  const [activeTab, setActiveTab] = useState<'CallerDesk' | 'IvrWale'>('CallerDesk');
   const [totalCount, setTotalCount] = useState<number>(0);
 
   useEffect(() => {
@@ -49,6 +49,8 @@ export default function MissedCallNotifications({ showAll = false }: MissedCallN
 
         if (activeTab === 'CallerDesk') {
           params.platform = 'callerdesk';
+        } else if (activeTab === 'IvrWale') {
+          params.platform = 'ivrwale';
         }
 
         const qs = new URLSearchParams(params).toString();
@@ -99,6 +101,13 @@ export default function MissedCallNotifications({ showAll = false }: MissedCallN
           CallerDesk
           {activeTab === 'CallerDesk' && <div className="absolute bottom-[-1px] left-0 right-0 h-[3px] bg-[#cf3833]"></div>}
         </button>
+        <button
+          onClick={() => setActiveTab('IvrWale')}
+          className={`pb-1 text-[15px] font-semibold transition-colors relative ${activeTab === 'IvrWale' ? 'text-[#cf3833]' : 'text-neutral-500 hover:text-neutral-700'}`}
+        >
+          IvrWale
+          {activeTab === 'IvrWale' && <div className="absolute bottom-[-1px] left-0 right-0 h-[3px] bg-[#cf3833]"></div>}
+        </button>
       </div>
 
       {/* Sub Header */}
@@ -107,10 +116,10 @@ export default function MissedCallNotifications({ showAll = false }: MissedCallN
           {showAll
             ? activeTab === 'CallerDesk'
               ? 'All missed calls from CallerDesk'
-              : 'All missed calls'
+              : 'All missed calls from IvrWale'
             : activeTab === 'CallerDesk'
-              ? 'Latest 5 missed calls from CallerDesk'
-              : 'Latest 5 missed calls'}
+              ? 'Latest 7 missed calls from CallerDesk'
+              : 'Latest 7 missed calls from IvrWale'}
         </h3>
       </div>
 

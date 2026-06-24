@@ -20,13 +20,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<UnifiedSession | null>(null)
   const [loading, setLoading] = useState(true)
 
-  // Load initial auth state
   useEffect(() => {
     let isMounted = true
 
     async function init() {
       try {
-        // Check for saved session in localStorage
         const savedSession = localStorage.getItem('user_session')
 
         if (savedSession) {
@@ -39,14 +37,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               return
             }
 
-            // Validate session via backend
             const response = await fetch(`${API_BASE_URL}/api/auth/session`, {
               headers: {
                 'Authorization': `Bearer ${parsed.token}`
               }
             })
 
-            // Handle session revoked (403) or other auth errors
             if (response.status === 403) {
               localStorage.removeItem('user_session')
               if (isMounted) setSession(null)
@@ -73,14 +69,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               localStorage.removeItem('user_session')
               if (isMounted) setSession(null)
             }
-          } catch (e) {
-            console.error('Error parsing saved session:', e)
+          } catch (_e) {
+            void _e
             localStorage.removeItem('user_session')
             if (isMounted) setSession(null)
           }
         }
-      } catch (e) {
-        console.error('Error initializing auth:', e)
+      } catch (_e) {
+        void _e
         localStorage.removeItem('user_session')
         if (isMounted) setSession(null)
       } finally {
@@ -95,14 +91,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  // Initialize notifications when user is validated
   useEffect(() => {
     const initializeNotifications = async () => {
       if (session?.user_id && !loading) {
         try {
           await requestNotificationPermission(session.user_id as string)
-        } catch (error) {
-          console.error('❌ Failed to initialize notifications:', error)
+        } catch (_error) {
+          void _error
         }
       }
     }
@@ -110,11 +105,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     initializeNotifications()
   }, [session?.user_id, loading])
 
-  // Background "Cron Job" for session validation
   useEffect(() => {
     if (!session?.token) return
 
-    // Check every 60 seconds
     const intervalId = setInterval(async () => {
       try {
         const response = await fetch(`${API_BASE_URL}/api/auth/session`, {
@@ -124,26 +117,69 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         })
 
         if (response.status === 403 || response.status === 401) {
-          console.log('🔴 Background check: Session invalid or revoked. Logging out...')
           setSession(null)
           localStorage.removeItem('user_session')
           window.dispatchEvent(new CustomEvent('sessionUpdated'))
         }
       } catch (_e) {
-        // Silent fail on network errors during background check
+        void _e
       }
-    }, 60000)
+    }, 30000)
 
     return () => clearInterval(intervalId)
   }, [session?.token])
 
-  // Listen for session revocation events from the backend
+  useEffect(() => {
+    if (!session?.token) return
+
+    let activityTimer: ReturnType<typeof setTimeout>
+    let lastActivityUpdate = 0
+    const ACTIVITY_THROTTLE = 60000
+
+    const updateActivity = async () => {
+      const now = Date.now()
+      if (now - lastActivityUpdate < ACTIVITY_THROTTLE) {
+        return
+      }
+      
+      lastActivityUpdate = now
+      
+      try {
+        await fetch(`${API_BASE_URL}/api/auth/activity`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${session.token}`,
+            'Content-Type': 'application/json'
+          }
+        })
+      } catch (_err) {
+        void _err
+      }
+    }
+
+    const handleActivity = () => {
+      clearTimeout(activityTimer)
+      activityTimer = setTimeout(updateActivity, 100)
+    }
+
+    const events = ['mousedown', 'keydown', 'touchstart'] as const
+    events.forEach(event => {
+      window.addEventListener(event, handleActivity as EventListener, { passive: true })
+    })
+
+    return () => {
+      clearTimeout(activityTimer)
+      events.forEach(event => {
+        window.removeEventListener(event, handleActivity as EventListener)
+      })
+    }
+  }, [session?.token])
+
   useEffect(() => {
     const handleAuthError = (event: Event) => {
       const customEvent = event as CustomEvent
       const { status, message } = customEvent.detail || {}
       if (status === 403 || message?.includes('revoked')) {
-        console.log('🔴 Session revoked, logging out...')
         setSession(null)
         localStorage.removeItem('user_session')
         window.dispatchEvent(new CustomEvent('sessionUpdated'))
@@ -154,25 +190,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('authError', handleAuthError)
   }, [])
 
-  // Global fetch interceptor to catch 403 errors
   useEffect(() => {
     const originalFetch = window.fetch
     window.fetch = async function (...args) {
       try {
         const response = await originalFetch.apply(this, args)
-        // If it's a 403 with "revoked" message, trigger logout
         if (response.status === 403) {
           const clone = response.clone()
           try {
             const data = await clone.json()
             if (data.error?.includes('revoked')) {
-              console.log('🔴 Session revoked via API, logging out...')
               setSession(null)
               localStorage.removeItem('user_session')
               window.dispatchEvent(new CustomEvent('sessionUpdated'))
             }
           } catch (_e) {
-            // Ignore JSON parse errors
+            void _e
           }
         }
         return response
@@ -208,19 +241,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       currentRole,
       async signInWithPassword({ email, password }: { email: string; password: string }) {
         try {
-          // Attempt to get public IPv4 and geo info for better session tracking
           let clientIp = null;
           let clientCity = null;
           let clientCountry = null;
           
           try {
-            // Force IPv4 specifically (more recognizable and better for geo-mapping)
             const ipResponse = await fetch('https://api4.ipify.org?format=json');
             if (ipResponse.ok) {
               const ipData = await ipResponse.json();
               clientIp = ipData.ip;
               
-              // Use that IPv4 to get accurate geo info
               const geoResponse = await fetch(`https://ipapi.co/${clientIp}/json/`);
               if (geoResponse.ok) {
                 const geoData = await geoResponse.json();
@@ -242,8 +272,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 }
               }
             }
-          } catch (e) {
-            console.log('IPv4 detection failed, falling back to default geo lookup:', e);
+          } catch (_e) {
+            void _e
             try {
               const geoResponse = await fetch('https://ipapi.co/json/');
               if (geoResponse.ok) {
@@ -252,8 +282,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 clientCity = geoData.city;
                 clientCountry = geoData.country_name || geoData.country;
               }
-            } catch (innerE) {
-              console.log('All IP detection services failed:', innerE);
+            } catch (_innerE) {
+              void _innerE
             }
           }
 
@@ -290,8 +320,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }, 0)
 
           return { role: data.user.role }
-        } catch (err) {
-          console.error('Login error:', err)
+        } catch (_err) {
+          void _err
           return { error: 'Login failed. Please try again.' }
         }
       },
@@ -299,8 +329,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (session?.user_id) {
           try {
             await removeFcmToken(session.user_id);
-          } catch (e) {
-            console.error('Failed to remove FCM token on logout:', e);
+          } catch (_e) {
+            void _e
           }
         }
         if (session?.session_id && session?.token) {
@@ -313,8 +343,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               },
               body: JSON.stringify({ sessionId: session.session_id })
             })
-          } catch (e) {
-            console.error('Failed to notify backend of logout:', e)
+          } catch (_e) {
+            void _e
           }
         }
         setSession(null)

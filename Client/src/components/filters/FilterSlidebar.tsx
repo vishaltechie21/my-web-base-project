@@ -1459,7 +1459,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           type: 'multiselect',
           operator: 'include',
           value: [],
-          options: ['Tata Tele', 'CallerDesk'],
+          options: ['Tata Tele', 'CallerDesk', 'IVRWale'],
           active: false
         },
         {

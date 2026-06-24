@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import type { OrganizationPermission } from '../../types/user'
 import { ProjectService } from '../../services/projectService'
-import type { ProjectWithPlots, Plot, Block, Project } from '../../types/project'
+import type { ProjectWithPlots, Plot, Block } from '../../types/project'
 import PlotDetailsModal from '../../components/PlotDetailsModal'
 import UnitTimelineModal from '../../components/UnitTimelineModal'
 import ZohoStyleFilterPanel, { type ZohoFilterData, type ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
@@ -61,22 +61,8 @@ export default function ProjectDetail() {
     hasPermission('view_own_strong_held_units') ||
     hasPermission('view_own_booked_units')
   const [project, setProject] = useState<ProjectWithPlots | null>(null)
-  const [availableProjects, setAvailableProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    async function fetchAvailableProjects() {
-      if (!profile || profileLoading) return
-      try {
-        const list = await ProjectService.getProjects(profile)
-        setAvailableProjects(list)
-      } catch (err) {
-        console.error('Failed to fetch available projects:', err)
-      }
-    }
-    fetchAvailableProjects()
-  }, [profile, profileLoading])
   const [selectedPlot, setSelectedPlot] = useState<{
     plot: Plot | null
     gridRow: number
@@ -321,13 +307,14 @@ export default function ProjectDetail() {
           }
         }
         return filtered.filter(plot => {
-          if (plot.status === 'hold' && hasPermission('view_own_held_units')) {
+          const isSuperUser = profile?.role === 'administrator' || profile?.role === 'organization'
+          if (plot.status === 'hold' && !isSuperUser && hasPermission('view_own_held_units')) {
             return isPlotHoldOwnedByUser(plot, profile)
           }
-          if (plot.status === 'strong_hold' && hasPermission('view_own_strong_held_units')) {
+          if (plot.status === 'strong_hold' && !isSuperUser && hasPermission('view_own_strong_held_units')) {
             return isPlotHoldOwnedByUser(plot, profile)
           }
-          if (plot.status === 'sold' && hasPermission('view_own_booked_units')) {
+          if (plot.status === 'sold' && !isSuperUser && hasPermission('view_own_booked_units')) {
             return isPlotSoldOwnedByUser(plot, profile)
           }
           return true
@@ -337,13 +324,14 @@ export default function ProjectDetail() {
     }
     const basePlots = project.plots.filter(plot => isStatusAllowed(plot.status))
     return basePlots.filter(plot => {
-      if (plot.status === 'hold' && hasPermission('view_own_held_units')) {
+      const isSuperUser = profile?.role === 'administrator' || profile?.role === 'organization'
+      if (plot.status === 'hold' && !isSuperUser && hasPermission('view_own_held_units')) {
         return isPlotHoldOwnedByUser(plot, profile)
       }
-      if (plot.status === 'strong_hold' && hasPermission('view_own_strong_held_units')) {
+      if (plot.status === 'strong_hold' && !isSuperUser && hasPermission('view_own_strong_held_units')) {
         return isPlotHoldOwnedByUser(plot, profile)
       }
-      if (plot.status === 'sold' && hasPermission('view_own_booked_units')) {
+      if (plot.status === 'sold' && !isSuperUser && hasPermission('view_own_booked_units')) {
         return isPlotSoldOwnedByUser(plot, profile)
       }
       return true
@@ -1526,12 +1514,12 @@ export default function ProjectDetail() {
         <div className="flex-1">
 
           <div className="mb-8">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex items-center">
                 <button
                   type="button"
                   onClick={() => navigate(backNavigationUrl, { state: { fromProjectDetail: true } })}
-                  className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+                  className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer whitespace-nowrap"
                   title="Back to Projects"
                 >
                   <i className="fas fa-arrow-left text-xl"></i>
@@ -1544,37 +1532,7 @@ export default function ProjectDetail() {
                   )}
                 </div>
                 <div>
-                  {availableProjects.length > 1 ? (
-                    <div className="relative inline-block text-left mb-2">
-                      <select
-                        value={id}
-                        onChange={(e) => {
-                          const newId = e.target.value
-                          const organizationId = searchParams.get('organization')
-                          if (profile?.role === 'administrator' && organizationId) {
-                            navigate(`/projects/${newId}?organization=${organizationId}`)
-                          } else {
-                            navigate(`/projects/${newId}`)
-                          }
-                        }}
-                        className="text-4xl font-bold text-neutral-800 bg-transparent border-b-2 border-neutral-300 focus:border-primary focus:outline-none pr-8 py-1 cursor-pointer font-sans appearance-none select-none"
-                        style={{
-                          backgroundImage: `url("data:image/svg+xml;utf8,<svg fill='%23666666' height='24' viewBox='0 0 24 24' width='24' xmlns='http://www.w3.org/2000/svg'><path d='M7 10l5 5 5-5z'/><path d='M0 0h24v24H0z' fill='none'/></svg>")`,
-                          backgroundRepeat: 'no-repeat',
-                          backgroundPosition: 'right center',
-                          backgroundSize: '24px',
-                        }}
-                      >
-                        {availableProjects.map((p) => (
-                          <option key={p.id} value={p.id} className="text-base text-neutral-800 bg-background-secondary font-sans font-semibold">
-                            {p.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  ) : (
-                    <h1 className="text-4xl font-bold text-neutral-800 mb-2 break-words line-clamp-1">{project.name}</h1>
-                  )}
+                  <h1 className="text-4xl font-bold text-neutral-800 mb-2 break-words line-clamp-1">{project.name}</h1>
                   <p
                     className="text-neutral-600 text-lg break-words line-clamp-2 max-w-3xl"
                     title={project.address}
@@ -1583,12 +1541,12 @@ export default function ProjectDetail() {
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3 lg:justify-end">
                 {showInventoryViewToggle && (
-                  <div className="inline-flex rounded-lg border border-neutral-200 bg-white shadow-sm overflow-hidden">
+                  <div className="inline-flex rounded-lg border border-neutral-200 bg-white shadow-sm overflow-hidden whitespace-nowrap">
                     <button
                       type="button"
-                      className={`px-4 py-2 text-sm font-semibold transition-colors duration-200 ${inventoryViewMode === 'grid'
+                      className={`px-4 py-2 text-sm font-semibold transition-colors duration-200 whitespace-nowrap ${inventoryViewMode === 'grid'
                         ? 'bg-primary text-white'
                         : 'text-neutral-600 hover:bg-neutral-100'
                         }`}
@@ -1599,7 +1557,7 @@ export default function ProjectDetail() {
                     </button>
                     <button
                       type="button"
-                      className={`px-4 py-2 text-sm font-semibold transition-colors duration-200 ${inventoryViewMode === 'list'
+                      className={`px-4 py-2 text-sm font-semibold transition-colors duration-200 whitespace-nowrap ${inventoryViewMode === 'list'
                         ? 'bg-primary text-white'
                         : 'text-neutral-600 hover:bg-neutral-100'
                         }`}
@@ -1614,7 +1572,7 @@ export default function ProjectDetail() {
                   <button
                     type="button"
                     onClick={handleOpenExportModal}
-                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-success text-white hover:bg-success-dark shadow-sm cursor-pointer"
+                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-success text-white hover:bg-success-dark shadow-sm cursor-pointer whitespace-nowrap"
                     title={activeInventoryFiltersCount > 0 ? "Export filtered data to Excel" : "Export all data to Excel"}
                   >
                     <i className="fas fa-file-excel mr-2"></i>
@@ -1629,7 +1587,7 @@ export default function ProjectDetail() {
                     if (!project) return
                     setShowInventoryFilters(prev => !prev)
                   }}
-                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary/5 shadow-sm cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary/5 shadow-sm cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap"
                 >
                   <i className="fas fa-filter mr-2 text-primary"></i>
                   {activeInventoryFiltersCount > 0 ? 'Filters Applied' : showInventoryFilters ? 'Hide Filters' : 'Show Filters'}
@@ -1640,11 +1598,11 @@ export default function ProjectDetail() {
                   )}
                 </button>
                 {hasPermission('can_add_projects') && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={handleDownloadSampleTemplate}
-                      className="px-3 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 cursor-pointer flex items-center gap-2 border border-neutral-300"
+                      className="px-3 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 cursor-pointer flex items-center gap-2 border border-neutral-300 whitespace-nowrap"
                       title="Download Sample Template"
                     >
                       <i className="fas fa-download"></i>
@@ -1653,7 +1611,7 @@ export default function ProjectDetail() {
                     <button
                       type="button"
                       onClick={handleImportUnits}
-                      className="px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg"
+                      className="px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg whitespace-nowrap"
                       title="Import Units from Excel"
                     >
                       <i className="fas fa-file-import"></i>
@@ -1665,7 +1623,7 @@ export default function ProjectDetail() {
                   <button
                     type="button"
                     onClick={() => navigate(`/projects/${id}/edit`)}
-                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg"
+                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg whitespace-nowrap"
                     title="Edit Project"
                   >
                     <i className="fas fa-edit"></i>
