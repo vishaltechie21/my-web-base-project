@@ -32,7 +32,7 @@ router.get('/permissions/:role', authz.users.view, UserController.getRolePermiss
 router.put('/permissions/:role', authorizeRole(['organization', 'administrator']), authz.users.update, UserController.updateRolePermissions);
 
 router.get('/profile/:id', authz.hrms.employeesView, UserController.getEmployeeProfile);
-router.put('/profile/:id', authz.users.update, UserController.updateEmployeeProfile);
+router.put('/profile/:id', authz.users.updateProfile, UserController.updateEmployeeProfile);
 router.post(
   '/transfer',
   authorizeRole(['administrator', 'organization', 'manager']),

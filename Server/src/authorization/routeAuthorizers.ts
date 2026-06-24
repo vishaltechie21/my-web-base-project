@@ -1,4 +1,4 @@
-import { authorize, authorizeAny } from './middleware/authorize.js';
+import { authorize, authorizeAny, authorizeProfileUpdate, authorizeTimelineCreate } from './middleware/authorize.js';
 
 /** Pre-built authorize middleware for Phase 2 route wiring. */
 export const authz = {
@@ -34,6 +34,7 @@ export const authz = {
     addAgents: authorize('users', 'add_agents'),
     create: authorize('users', 'create'),
     update: authorize('users', 'update'),
+    updateProfile: authorizeProfileUpdate(),
     view: authorize('users', 'view'),
     delete: authorize('users', 'delete'),
     transfer: authorize('users', 'transfer'),
@@ -42,6 +43,7 @@ export const authz = {
     employeesCreate: authorize('hrms', 'employees.create'),
     employeesView: authorize('hrms', 'employees.view'),
     employeesEdit: authorize('hrms', 'employees.edit'),
+    createTimeline: authorizeTimelineCreate(),
     employeesDelete: authorize('hrms', 'employees.delete'),
     attendanceManage: authorize('hrms', 'attendance.manage'),
     leavesApprove: authorizeAny([
