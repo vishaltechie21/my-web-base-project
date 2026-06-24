@@ -236,6 +236,7 @@ export default function Attendance() {
     profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'other'
   const isManagerOrSupervisor = profile?.role === 'manager' || hasTeamVisibility(profile)
   const isTeamOnlyHrms = isHrmsTeamOnly(profile)
+  const showMyTeamTabs = isManagerOrSupervisor && !isTeamOnlyHrms
 
   useEffect(() => {
     if (isTeamOnlyHrms) {
@@ -244,21 +245,21 @@ export default function Attendance() {
   }, [isTeamOnlyHrms])
 
   const isEmployeeView = useMemo(() => {
-    if (
-      profile?.role === 'hr' ||
-      profile?.role === 'organization' ||
-      profile?.role === 'administrator'
-    ) {
+    if (profile?.role === 'organization' || profile?.role === 'administrator') {
       return false
     }
     if (isTeamOnlyHrms) {
       return false
     }
-    if (isManagerOrSupervisor) {
+    // Users with My/Team tabs (managers, grant-based supervisors, HR with team visibility)
+    if (showMyTeamTabs) {
       return activeTab === 'my'
     }
+    if (profile?.role === 'hr') {
+      return false
+    }
     return hasPersonalHrmsSelfService(profile)
-  }, [profile, isManagerOrSupervisor, activeTab, isTeamOnlyHrms])
+  }, [profile, showMyTeamTabs, activeTab, isTeamOnlyHrms])
 
   // Clear attendance filters from localStorage on mount
   useEffect(() => {
@@ -1460,7 +1461,7 @@ export default function Attendance() {
             </div>
 
             {/* Tab Switcher for Manager/Supervisor */}
-            {isManagerOrSupervisor && !isTeamOnlyHrms && (
+            {showMyTeamTabs && (
               <div className="flex gap-2 p-1 bg-neutral-100 rounded-xl mb-6 w-fit border border-neutral-200">
                 <button
                   onClick={() => setActiveTab('my')}
