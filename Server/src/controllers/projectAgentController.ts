@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { supabase } from '../config/database.js';
 import { CustomRequest } from '../middleware/auth.js';
+import { HierarchyService } from '../authorization/HierarchyService.js';
 
 export class ProjectAgentController {
   static async getProjectAgents(req: CustomRequest, res: Response) {
@@ -103,6 +104,9 @@ export class ProjectAgentController {
         .eq('agent_id', agentId);
 
       if (error) throw error;
+
+      await ProjectAgentController.reconcileSupervisorProjectAccessAfterRemoval(projectId, agentId);
+
       return res.status(200).json({ success: true });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unknown error';
@@ -134,6 +138,10 @@ export class ProjectAgentController {
           .update({ is_active: false, updated_at: new Date().toISOString() })
           .eq('project_id', projectId)
           .in('agent_id', agentsToDeactivate);
+
+        for (const agentId of agentsToDeactivate) {
+          await ProjectAgentController.reconcileSupervisorProjectAccessAfterRemoval(projectId, agentId);
+        }
       }
 
       if (agentIds.length > 0) {
@@ -296,6 +304,78 @@ export class ProjectAgentController {
       const message = error instanceof Error ? error.message : 'Unknown error';
       return res.status(500).json({ success: false, error: message });
     }
+  }
+
+  static async reconcileSupervisorProjectAccessAfterRemoval(
+    projectId: string,
+    removedUserId: string
+  ): Promise<void> {
+    try {
+      const { data: removedUser } = await supabase
+        .from('users')
+        .select('reporting_manager_id, parent_id')
+        .eq('id', removedUserId)
+        .single();
+
+      if (!removedUser) return;
+
+      let supervisorId = removedUser.reporting_manager_id || removedUser.parent_id;
+      while (supervisorId) {
+        const hasTeamOnProject = await ProjectAgentController.supervisorHasTeamMemberOnProject(
+          supervisorId,
+          projectId
+        );
+        if (hasTeamOnProject) {
+          break;
+        }
+
+        await supabase
+          .from('project_agents')
+          .update({ is_active: false, updated_at: new Date().toISOString() })
+          .eq('project_id', projectId)
+          .eq('agent_id', supervisorId);
+
+        const { data: supervisor } = await supabase
+          .from('users')
+          .select('reporting_manager_id, parent_id')
+          .eq('id', supervisorId)
+          .single();
+
+        if (!supervisor) break;
+        supervisorId = supervisor.reporting_manager_id || supervisor.parent_id;
+      }
+    } catch (err) {
+      console.error('[ProjectAgentController] reconcileSupervisorProjectAccessAfterRemoval:', err);
+    }
+  }
+
+  private static async supervisorHasTeamMemberOnProject(
+    supervisorId: string,
+    projectId: string
+  ): Promise<boolean> {
+    const { data: supervisor } = await supabase
+      .from('users')
+      .select('organization_id')
+      .eq('id', supervisorId)
+      .single();
+
+    if (!supervisor?.organization_id) return false;
+
+    const descendants = await HierarchyService.getDescendantUserIds(
+      String(supervisor.organization_id),
+      supervisorId
+    );
+    if (descendants.length === 0) return false;
+
+    const { data: assignments } = await supabase
+      .from('project_agents')
+      .select('agent_id')
+      .eq('project_id', projectId)
+      .eq('is_active', true)
+      .in('agent_id', descendants)
+      .limit(1);
+
+    return (assignments?.length ?? 0) > 0;
   }
 
   static async ensureSupervisorHasProjectsForManager(managerId: string, projectIds: string[]): Promise<void> {
