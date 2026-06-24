@@ -180,6 +180,22 @@ export class ProjectsService {
    * Project IDs visible to a scoped user (self + reporting descendants).
    * Returns null for administrator/organization (no assignment filter).
    */
+  /** Projects this user is personally assigned to (project_agents row). */
+  static async getDirectAssignedProjectIds(userId: string): Promise<string[]> {
+    const { data: assignments, error } = await supabase
+      .from('project_agents')
+      .select('project_id')
+      .eq('agent_id', userId)
+      .eq('is_active', true);
+
+    if (error) throw error;
+    return [...new Set((assignments || []).map((row) => String(row.project_id)))];
+  }
+
+  /**
+   * Team-scoped project IDs (self + visible team) — used for inventory oversight,
+   * not for the user's own project picker / projects list.
+   */
   static async getAssignedProjectIdsForScopedUser(
     organizationId: string | null | undefined,
     userId: string,
@@ -253,14 +269,10 @@ export class ProjectsService {
       query = query.or('is_hidden.is.null,is_hidden.eq.false');
     }
 
-    const assignedProjectIds = await this.getAssignedProjectIdsForScopedUser(
-      organizationId,
-      userId,
-      userRole
-    );
-    if (assignedProjectIds !== null) {
-      if (assignedProjectIds.length === 0) return [];
-      query = query.in('id', assignedProjectIds);
+    if (userRole !== 'administrator' && userRole !== 'organization') {
+      const directProjectIds = await this.getDirectAssignedProjectIds(userId);
+      if (directProjectIds.length === 0) return [];
+      query = query.in('id', directProjectIds);
     }
 
     const { data, error } = await query.order('created_at', { ascending: false });
@@ -276,12 +288,8 @@ export class ProjectsService {
       if (!userId) {
         throw new Error('Unauthorized');
       }
-      const assignedProjectIds = await this.getAssignedProjectIdsForScopedUser(
-        organizationId,
-        userId,
-        userRole
-      );
-      if (!assignedProjectIds?.includes(projectId)) {
+      const directProjectIds = await this.getDirectAssignedProjectIds(userId);
+      if (!directProjectIds.includes(projectId)) {
         throw new Error('Project not found or access denied');
       }
     }

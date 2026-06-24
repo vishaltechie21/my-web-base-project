@@ -2413,6 +2413,10 @@ export class UserController {
         .in('project_id', projectsToDeactivate);
 
       if (deactivateError) throw deactivateError;
+
+      for (const projectId of projectsToDeactivate) {
+        await ProjectAgentController.reconcileSupervisorProjectAccessAfterRemoval(projectId, userId);
+      }
     }
 
     if (projectIds.length > 0) {
