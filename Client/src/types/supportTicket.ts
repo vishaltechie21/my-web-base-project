@@ -61,7 +61,7 @@ export interface CreateTicketData {
   subject: string;
   description?: string;
   priority: TicketPriority;
-  assigned_to: string;
+  assigned_to?: string;
   tags?: string[];
   attachments?: unknown[];
 }
