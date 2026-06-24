@@ -38,6 +38,7 @@ import { ProjectService } from '../../services/projectService'
 import { ProjectAgentService } from '../../services/projectAgentService'
 import type { Project } from '../../types/project'
 import { useProfile } from '../../hooks/useProfile'
+import { usePermissions } from '../../components/layout/permissions-context'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 import HierarchyVisibilityGrantsPanel from '../../components/organizations/HierarchyVisibilityGrantsPanel'
 
@@ -384,7 +385,7 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
     },
     {
       id: 'access_all_org_agents_booked_by',
-      label: 'Show all organization agents in Booked By',
+      label: 'Show all assign users in Units & Projects',
       icon: 'fas fa-users',
       checked: (perms) => perms.includes('access_all_org_agents_booked_by'),
       toggle: (perms, checked) => checked
@@ -658,6 +659,7 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
 export default function CreateUser() {
   const navigate = useNavigate()
   const { data: profile } = useProfile()
+  const { hasPermission } = usePermissions()
   const [searchParams] = useSearchParams()
   const userId = searchParams.get('userId')
   const isEditMode = !!userId
@@ -721,6 +723,10 @@ export default function CreateUser() {
   const [selectedSupervisorId, setSelectedSupervisorId] = useState('')
   const [selectedHrManagerId, setSelectedHrManagerId] = useState('')
   const [hrmsTeamOnly, setHrmsTeamOnly] = useState(false)
+  const showAllAssignableUsers =
+    profile?.role === 'administrator' ||
+    profile?.role === 'organization' ||
+    hasPermission('access_all_org_agents_booked_by')
 
   // Overrides & Options
   const [selectedFeatures, setSelectedFeatures] = useState<CRMFeature[]>([])
@@ -877,7 +883,7 @@ export default function CreateUser() {
       try {
         setFetchingData(true)
         const [usersData, designationsData, projectsData] = await Promise.all([
-          UserService.listUsers(),
+          UserService.listUsers(showAllAssignableUsers ? { allOrgUsers: true } : undefined),
           UserService.getDesignations(),
           ProjectService.getProjects(userProfile)
         ])
@@ -891,7 +897,7 @@ export default function CreateUser() {
       }
     }
     loadOptions()
-  }, [profile])
+  }, [profile, showAllAssignableUsers])
 
   // Fetch organization lead statuses
   useEffect(() => {

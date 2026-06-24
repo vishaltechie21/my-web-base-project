@@ -99,7 +99,7 @@ export class LeadsPageService {
             : (ctx.organizationId ?? null))
 
     if (allOrgUsers && orgId) {
-      q = q.eq('organization_id', orgId).eq('role', 'agent')
+      q = q.eq('organization_id', orgId)
     } else {
       if (userRole === 'organization') {
         q = q.eq('organization_id', userId)

@@ -1,4 +1,5 @@
 import type { CrmUserProfile } from '../types/user';
+import { supabase } from '../lib/supabase';
 
 /** Structural supervisor — has direct/indirect reports in the org tree. */
 export function isStructuralSupervisor(profile: CrmUserProfile | null | undefined): boolean {
@@ -37,4 +38,28 @@ export function getTeamScopeUserIds(profile: CrmUserProfile | null | undefined):
     return [profile.id];
   }
   return Array.from(new Set([profile.id, ...teamIds]));
+}
+
+type TeamUserSelect = 'id, name, phone, parent_id' | 'id, phone' | 'id' | '*';
+
+type TeamUserRow = { id: string; name?: string | null; phone?: string | null; parent_id?: string | null };
+
+/** Fetch user rows for everyone in the viewer's visible team (grants + structural). */
+export async function fetchVisibleTeamUsers(
+  profile: CrmUserProfile | null | undefined,
+  select: TeamUserSelect = 'id, name, phone, parent_id'
+): Promise<TeamUserRow[]> {
+  if (!hasTeamVisibility(profile)) {
+    return [];
+  }
+  const teamIds = getVisibleTeamIds(profile);
+  if (teamIds.length === 0) {
+    return [];
+  }
+  const { data, error } = await supabase.from('users').select(select).in('id', teamIds);
+  if (error) {
+    console.error('fetchVisibleTeamUsers:', error);
+    return [];
+  }
+  return (data ?? []) as unknown as TeamUserRow[];
 }

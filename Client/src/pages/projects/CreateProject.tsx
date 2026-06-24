@@ -10,11 +10,13 @@ import type { CreateProjectData, CreateBlockData } from '../../types/project'
 import type { Agent } from '../../types/assignment'
 import { NumberInput } from '../../components/NumberInput'
 import Swal from 'sweetalert2'
+import { usePermissions } from '../../components/layout/permissions-context'
 
 export default function CreateProject() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { data: profile, loading: profileLoading } = useProfile()
+  const { hasPermission } = usePermissions()
   const { attemptNavigation } = useNavigationGuard('Please save or cancel the project before navigating away.')
   const [formData, setFormData] = useState<CreateProjectData>({
     name: '',
@@ -85,27 +87,37 @@ export default function CreateProject() {
     return profile?.organization_id || null
   }, [profile, searchParams])
 
+  const showAllAssignableUsers = useMemo(
+    () => profile?.role === 'administrator' || profile?.role === 'organization' || hasPermission('access_all_org_agents_booked_by'),
+    [profile, hasPermission]
+  )
+
   const loadAgents = useCallback(async () => {
     const orgId = targetOrganizationId
     if (!orgId) return
 
     try {
       setLoadingAgents(true)
-      // Load available agents
-      const agents = await RuleManagementService.getAvailableAgents(orgId)
-      // Filter to ensure only agents
-      const agentOnlyList = agents.filter(a => a.role === 'agent').map(a => ({ 
-        ...a, 
-        role: 'agent' as const,
-        parent_id: a.parent_id ?? undefined
-      }));
-      setAvailableAgents(agentOnlyList)
+      const agents = showAllAssignableUsers
+        ? await RuleManagementService.getAvailableMembers(orgId, true)
+        : await RuleManagementService.getAvailableAgents(orgId)
+      const assignableList = showAllAssignableUsers
+        ? agents.map(a => ({
+            ...a,
+            parent_id: a.parent_id ?? undefined
+          }))
+        : agents.filter(a => a.role === 'agent').map(a => ({
+            ...a,
+            role: 'agent' as const,
+            parent_id: a.parent_id ?? undefined
+          }))
+      setAvailableAgents(assignableList)
     } catch (error) {
       console.error('Error loading agents:', error)
     } finally {
       setLoadingAgents(false)
     }
-  }, [targetOrganizationId])
+  }, [targetOrganizationId, showAllAssignableUsers])
 
   useEffect(() => {
     if (!profileLoading && profile) {

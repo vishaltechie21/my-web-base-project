@@ -1,7 +1,10 @@
 import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
 import { CustomRequest } from '../middleware/auth.js';
-import { HierarchyService } from '../authorization/HierarchyService.js';
+import {
+  CallLogScopeService,
+  CALL_LOG_AGENT_ID_CHUNK_SIZE,
+} from '../services/callLogScopeService.js';
 import axios from 'axios';
 
 function toResponseHeaderValue(value: unknown): string | number | undefined {
@@ -20,60 +23,108 @@ function toResponseHeaderValue(value: unknown): string | number | undefined {
   return undefined;
 }
 
-export class CallLogController {
-  private static async getScopingPhoneVariantsAndUserIds(userId: string, organizationId: string | null): Promise<{ userIds: string[], phoneVariants: string[] }> {
-    const { data: userProfile } = await supabase
-      .from('users')
-      .select('role, is_supervisor, has_team_visibility')
-      .eq('id', userId)
-      .maybeSingle();
+type CallLogListQuery = {
+  status?: unknown;
+  platform?: unknown;
+  callType?: unknown;
+  agentId?: unknown;
+  leadId?: unknown;
+  searchTerm?: unknown;
+  startDate?: unknown;
+  endDate?: unknown;
+  page?: unknown;
+  limit?: unknown;
+  sortField?: unknown;
+  sortOrder?: unknown;
+};
 
-    const orgId = organizationId || null;
-    let descendants: string[] = [];
-    if (orgId) {
-      descendants = await HierarchyService.getDescendantUserIds(orgId, userId);
-    } else {
-      const { data: legacyDescendants } = await supabase
-        .from('users')
-        .select('id')
-        .eq('parent_id', userId);
-      descendants = (legacyDescendants || []).map((u) => u.id);
-    }
+function expandMissedStatusValues(statusValues: string[]): string[] {
+  if (statusValues.length === 1 && statusValues[0] === 'missed') {
+    return ['missed', 'no_answer', 'busy'];
+  }
+  return statusValues;
+}
 
-    const isSupervisor = userProfile?.is_supervisor === true || 
-                          userProfile?.has_team_visibility === true || 
-                          userProfile?.role === 'manager' || 
-                          userProfile?.role === 'hr' ||
-                          descendants.length > 0;
+function parseStatusValues(status: unknown): string[] | null {
+  if (!status) {
+    return null;
+  }
+  if (Array.isArray(status)) {
+    return expandMissedStatusValues(status.map(String));
+  }
+  const values = String(status)
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return expandMissedStatusValues(values);
+}
 
-    const targetUserIds = isSupervisor ? [userId, ...descendants] : [userId];
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function applyStatusFilter(query: any, statusValues: string[] | null): any {
+  if (!statusValues || statusValues.length === 0) {
+    return query;
+  }
+  if (statusValues.length === 1) {
+    return query.eq('call_status', statusValues[0]);
+  }
+  return query.in('call_status', statusValues);
+}
 
-    const { data: targetUsersInfo } = await supabase
-      .from('users')
-      .select('phone')
-      .in('id', targetUserIds);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function buildBaseCallLogListQuery(organizationId: string, statusValues: string[] | null): any {
+  let query = supabase
+    .from('call_logs')
+    .select('*, users!call_logs_agent_id_fkey(name, phone), leads!left(full_name, phone)', {
+      count: 'exact',
+    })
+    .eq('organization_id', organizationId);
 
-    const phoneVariants: string[] = [];
-    if (targetUsersInfo && targetUsersInfo.length > 0) {
-      for (const u of targetUsersInfo) {
-        if (u.phone) {
-          const digits = String(u.phone).replace(/\D/g, '');
-          if (digits) {
-            const base = digits.length > 10 ? digits.slice(-10) : digits;
-            phoneVariants.push(base);
-            phoneVariants.push(`0${base}`);
-            phoneVariants.push(`91${base}`);
-          }
-        }
-      }
-    }
+  return applyStatusFilter(query, statusValues);
+}
 
-    return {
-      userIds: targetUserIds,
-      phoneVariants: Array.from(new Set(phoneVariants))
-    };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function applyCommonListFilters(
+  query: any,
+  options: {
+    platform?: unknown;
+    callType?: unknown;
+    agentId?: unknown;
+    leadId?: unknown;
+    startDate?: unknown;
+    endDate?: unknown;
+    searchTerm?: unknown;
+  }
+): any {
+  const { platform, callType, agentId, leadId, startDate, endDate, searchTerm } = options;
+
+  if (platform && platform !== 'all') {
+    query = query.eq('calling_platform', platform);
+  }
+  if (callType && callType !== 'all') {
+    query = query.eq('call_type', callType);
+  }
+  if (agentId) {
+    query = query.eq('agent_id', agentId);
+  }
+  if (leadId) {
+    query = query.eq('lead_id', leadId);
+  }
+  if (startDate) {
+    query = query.gte('call_start_time', startDate);
+  }
+  if (endDate) {
+    query = query.lte('call_start_time', `${endDate}T23:59:59`);
+  }
+  if (searchTerm) {
+    query = query.or(
+      `caller_number.ilike.%${searchTerm}%,called_number.ilike.%${searchTerm}%,tata_agent_name.ilike.%${searchTerm}%`
+    );
   }
 
+  return query;
+}
+
+export class CallLogController {
   static async listCallLogs(req: CustomRequest, res: Response): Promise<void | Response> {
     try {
       const userId = req.userId;
@@ -85,99 +136,89 @@ export class CallLogController {
         return res.status(401).json({ success: false, error: 'Unauthorized' });
       }
 
-      // console.log('[CallLogController] listCallLogs called:', { userId, userRole, organizationId, query: req.query });
+      const queryParams = req.query as CallLogListQuery;
+      const statusValues = parseStatusValues(queryParams.status);
+      const page = Number(queryParams.page ?? 1);
+      const limit = Number(queryParams.limit ?? 50);
+      const sortField = String(queryParams.sortField ?? 'call_start_time');
+      const sortOrder = queryParams.sortOrder === 'asc' ? 'asc' : 'desc';
+      const filterOptions = {
+        platform: queryParams.platform,
+        callType: queryParams.callType,
+        agentId: queryParams.agentId,
+        leadId: queryParams.leadId,
+        startDate: queryParams.startDate,
+        endDate: queryParams.endDate,
+        searchTerm: queryParams.searchTerm,
+      };
 
-      const {
-        status,
-        platform,
-        callType,
-        agentId,
-        leadId,
-        searchTerm,
-        startDate,
-        endDate,
-        page = 1,
-        limit = 50,
-        sortField = 'call_start_time',
-        sortOrder = 'desc'
-      } = req.query;
+      const scopedUserIds = CallLogScopeService.shouldApplyScope(userRole)
+        ? await CallLogScopeService.resolveScopedUserIds(organizationId, userId)
+        : null;
 
-      let query = supabase
-        .from('call_logs')
-        .select('*, users!call_logs_agent_id_fkey(name, phone), leads!left(full_name, phone)', { count: 'exact' })
-        .eq('organization_id', organizationId);
+      // Large visible teams: fetch per agent chunk, merge, then paginate in memory.
+      if (scopedUserIds && scopedUserIds.length > CALL_LOG_AGENT_ID_CHUNK_SIZE) {
+        const chunks = CallLogScopeService.chunkUserIds(scopedUserIds);
+        const fetchLimit = Math.max(page * limit, limit);
 
-      // Status filter
-      if (status) {
-        let statusValues: string[];
-        if (Array.isArray(status)) {
-          statusValues = status.map(String);
-        } else {
-          statusValues = String(status).split(',').map(s => s.trim()).filter(Boolean);
-        }
-        if (statusValues.length === 1) {
-          query = query.eq('call_status', statusValues[0]);
-        } else if (statusValues.length > 1) {
-          query = query.in('call_status', statusValues);
-        }
+        const chunkResults = await Promise.all(
+          chunks.map(async (chunk) => {
+            let chunkQuery = buildBaseCallLogListQuery(organizationId, statusValues);
+            chunkQuery = applyCommonListFilters(chunkQuery, filterOptions);
+            chunkQuery = CallLogScopeService.applyAgentScopeToQuery(chunkQuery, chunk);
+
+            const { data, count, error } = await chunkQuery
+              .order(sortField, { ascending: sortOrder === 'asc' })
+              .range(0, fetchLimit - 1);
+
+            if (error) {
+              throw error;
+            }
+            return { data: data ?? [], count: count ?? 0 };
+          })
+        );
+
+        const merged = chunkResults
+          .flatMap((result) => result.data)
+          .sort((a, b) => {
+            const aTime = new Date(String(a.call_start_time ?? a.created_at ?? 0)).getTime();
+            const bTime = new Date(String(b.call_start_time ?? b.created_at ?? 0)).getTime();
+            return sortOrder === 'asc' ? aTime - bTime : bTime - aTime;
+          });
+
+        const totalCount = chunkResults.reduce((sum, result) => sum + result.count, 0);
+        const from = (page - 1) * limit;
+        const pageData = merged.slice(from, from + limit);
+
+        return res.json({ success: true, data: pageData, count: totalCount });
       }
 
-      // Platform filter
-      if (platform && platform !== 'all') {
-        query = query.eq('calling_platform', platform);
+      let query = buildBaseCallLogListQuery(organizationId, statusValues);
+      query = applyCommonListFilters(query, filterOptions);
+
+      if (scopedUserIds) {
+        query = CallLogScopeService.applyAgentScopeToQuery(query, scopedUserIds);
       }
 
-      // Call Type filter
-      if (callType && callType !== 'all') {
-        query = query.eq('call_type', callType);
-      }
+      const from = (page - 1) * limit;
+      const to = from + limit - 1;
 
-      // Role-independent hierarchy-based scoping
-      if (userRole !== 'administrator' && userRole !== 'organization') {
-        const { userIds, phoneVariants } = await CallLogController.getScopingPhoneVariantsAndUserIds(userId, organizationId);
-        
-        if (phoneVariants.length > 0) {
-          const orParts = [
-            `agent_id.in.(${userIds.join(',')})`
-          ];
-          for (const variant of phoneVariants) {
-            orParts.push(`caller_number.ilike.%${variant}%`);
-            orParts.push(`called_number.ilike.%${variant}%`);
-          }
-          query = query.or(orParts.join(','));
-        } else {
-          query = query.in('agent_id', userIds);
-        }
-      }
-
-      // Specific filters
-      if (agentId) query = query.eq('agent_id', agentId);
-      if (leadId) query = query.eq('lead_id', leadId);
-      
-      // Date range
-      if (startDate) query = query.gte('call_start_time', startDate);
-      if (endDate) query = query.lte('call_start_time', `${endDate}T23:59:59`);
-
-      // Search
-      if (searchTerm) {
-        query = query.or(`caller_number.ilike.%${searchTerm}%,called_number.ilike.%${searchTerm}%,tata_agent_name.ilike.%${searchTerm}%`);
-      }
-
-      // Pagination
-      const from = (Number(page) - 1) * Number(limit);
-      const to = from + Number(limit) - 1;
-      
       const { data, count, error } = await query
-        .order(String(sortField), { ascending: sortOrder === 'asc' })
+        .order(sortField, { ascending: sortOrder === 'asc' })
         .range(from, to);
 
-      if (error) throw error;
-
-      // console.log('[CallLogController] Query result:', { count, dataLength: data?.length, platform: req.query.platform });
+      if (error) {
+        console.error('[CallLogController] listCallLogs error:', error);
+        throw error;
+      }
 
       res.json({ success: true, data, count });
     } catch (error) {
-      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+      console.error('[CallLogController] listCallLogs failed:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Internal server error',
+      });
     }
   }
 
@@ -192,34 +233,57 @@ export class CallLogController {
     const userRole = req.userRole;
 
     try {
-      const statusFilter = callStatus ? String(callStatus).split(',') : ['completed', 'answered', 'missed'];
+      const statusFilter = callStatus
+        ? String(callStatus)
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : ['completed', 'answered', 'missed'];
+      const expandedStatusFilter = expandMissedStatusValues(statusFilter);
+
+      const scopedUserIds =
+        userId && CallLogScopeService.shouldApplyScope(userRole)
+          ? await CallLogScopeService.resolveScopedUserIds(String(organizationId), userId)
+          : null;
+
+      if (scopedUserIds && scopedUserIds.length > CALL_LOG_AGENT_ID_CHUNK_SIZE) {
+        const chunks = CallLogScopeService.chunkUserIds(scopedUserIds);
+        const counts = await Promise.all(
+          chunks.map(async (chunk) => {
+            let query = supabase
+              .from('call_logs')
+              .select('id', { count: 'exact', head: true })
+              .eq('organization_id', organizationId)
+              .in('call_status', expandedStatusFilter);
+
+            if (callingPlatform) {
+              query = query.eq('calling_platform', callingPlatform);
+            }
+
+            query = CallLogScopeService.applyAgentScopeToQuery(query, chunk);
+            const { count, error } = await query;
+            if (error) {
+              throw error;
+            }
+            return count ?? 0;
+          })
+        );
+
+        return res.status(200).json({ count: counts.reduce((sum, value) => sum + value, 0) });
+      }
 
       let query = supabase
         .from('call_logs')
         .select('id', { count: 'exact', head: true })
         .eq('organization_id', organizationId)
-        .in('call_status', statusFilter);
+        .in('call_status', expandedStatusFilter);
 
       if (callingPlatform) {
         query = query.eq('calling_platform', callingPlatform);
       }
 
-      // Role-independent hierarchy-based scoping for stats
-      if (userId && userRole && userRole !== 'administrator' && userRole !== 'organization') {
-        const { userIds, phoneVariants } = await CallLogController.getScopingPhoneVariantsAndUserIds(userId, organizationId as string | null);
-        
-        if (phoneVariants.length > 0) {
-          const orParts = [
-            `agent_id.in.(${userIds.join(',')})`
-          ];
-          for (const variant of phoneVariants) {
-            orParts.push(`caller_number.ilike.%${variant}%`);
-            orParts.push(`called_number.ilike.%${variant}%`);
-          }
-          query = query.or(orParts.join(','));
-        } else {
-          query = query.in('agent_id', userIds);
-        }
+      if (scopedUserIds) {
+        query = CallLogScopeService.applyAgentScopeToQuery(query, scopedUserIds);
       }
 
       const { count, error } = await query;
@@ -228,9 +292,12 @@ export class CallLogController {
         throw error;
       }
 
-      return res.status(200).json({ count });
+      return res.status(200).json({ count: count ?? 0 });
     } catch (error: unknown) {
-      return res.status(500).json({ error: error instanceof Error ? error.message : 'Internal server error' });
+      console.error('[CallLogController] getCallLogStats failed:', error);
+      return res.status(500).json({
+        error: error instanceof Error ? error.message : 'Internal server error',
+      });
     }
   }
 
@@ -243,7 +310,6 @@ export class CallLogController {
         return res.status(401).json({ error: 'Unauthorized' });
       }
 
-      // Fetch call log to get recording URL and verify ownership
       const { data: callLog, error } = await supabase
         .from('call_logs')
         .select('recording_url')
@@ -255,9 +321,11 @@ export class CallLogController {
         return res.status(404).json({ error: 'Recording not found or not available' });
       }
 
-      // Stream the recording from the target server
       const headers: Record<string, string> = {};
-      if (callLog.recording_url.includes('49.50.106.182') || callLog.recording_url.toLowerCase().includes('ivrwale')) {
+      if (
+        callLog.recording_url.includes('49.50.106.182') ||
+        callLog.recording_url.toLowerCase().includes('ivrwale')
+      ) {
         const { data: platformConfig } = await supabase
           .from('calling_platforms')
           .select('api_token')
@@ -275,10 +343,9 @@ export class CallLogController {
         url: callLog.recording_url,
         headers,
         responseType: 'stream',
-        timeout: 10000
+        timeout: 10000,
       });
 
-      // Forward response headers
       const contentType = toResponseHeaderValue(response.headers['content-type']) ?? 'audio/wav';
       res.setHeader('Content-Type', contentType);
       const contentLength = toResponseHeaderValue(response.headers['content-length']);
@@ -287,7 +354,6 @@ export class CallLogController {
       }
       res.setHeader('Cache-Control', 'public, max-age=86400');
 
-      // Pipe the stream to response
       response.data.pipe(res);
     } catch (error: unknown) {
       console.error('Error proxying call recording:', error);
@@ -295,4 +361,3 @@ export class CallLogController {
     }
   }
 }
-

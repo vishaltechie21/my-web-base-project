@@ -48,7 +48,7 @@ export class SupportTicketAccessService {
     // 3. Add all descendants (children, grandchildren, etc.)
 
     if (effectiveOrgId) {
-      const descendants = await HierarchyService.getDescendantUserIds(effectiveOrgId, userId);
+      const descendants = await HierarchyService.resolveDataScopeUserIds(effectiveOrgId, userId);
       descendants.forEach(id => eligibleUsers.add(id));
     }
 

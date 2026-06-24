@@ -214,7 +214,7 @@ export class HrmsDashboardExtrasService {
     const orgId = managerRow?.organization_id || managerId;
 
     // Get all descendant IDs recursively
-    const descendants = await HierarchyService.getDescendantUserIds(orgId, managerId);
+    const descendants = await HierarchyService.resolveDataScopeUserIds(orgId, managerId);
 
     if (descendants.length === 0) {
       return [];
