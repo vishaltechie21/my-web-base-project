@@ -13,6 +13,7 @@ import {
   canUserViewDeals,
   canUserViewIvrWale,
   canUserViewLeads,
+  canUserViewLiveCalls,
   canUserViewLostDeals,
   canUserViewOpenTasks,
   canUserViewReopenRequests,
@@ -49,8 +50,9 @@ export function getSidebarAccess(
   const showCallHistory = canUserViewCallHistory(profile, hasPermission, hasFeature);
   const showCallerDesk = canUserViewCallerDesk(profile, hasPermission, hasFeature);
   const showIvrWale = canUserViewIvrWale(profile, hasPermission, hasFeature);
+  const showLiveCalls = canUserViewLiveCalls(profile, hasPermission, hasFeature);
   const canAccessCalling =
-    (showCallerDesk || showIvrWale || showCallHistory) && role !== 'administrator' && hasFeature('calling');
+    (showCallerDesk || showIvrWale || showCallHistory || showLiveCalls) && role !== 'administrator' && hasFeature('calling');
 
   const showDeals = canUserViewDeals(profile, hasPermission, hasFeature);
   const showWonDeals = canUserViewWonDeals(profile, hasPermission, hasFeature);
@@ -117,6 +119,7 @@ export function getSidebarAccess(
     showCallerDesk,
     showIvrWale,
     showCallHistory,
+    showLiveCalls,
     canAccessCalling,
     showDeals,
     showWonDeals,

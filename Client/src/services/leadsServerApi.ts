@@ -62,13 +62,20 @@ export async function fetchLeadsFilteredCount(params: {
   return body.count ?? 0
 }
 
-export async function fetchAssignableUsersForLeads(forOrganizationId?: string | null): Promise<
+export async function fetchAssignableUsersForLeads(
+  forOrganizationId?: string | null,
+  allOrgUsers?: boolean
+): Promise<
   { id: string; name: string; email: string; role: string; organization_id: string | null; phone?: string | null }[]
 > {
-  const qs =
-    forOrganizationId != null && forOrganizationId !== ''
-      ? `?forOrganizationId=${encodeURIComponent(forOrganizationId)}`
-      : ''
+  const params = new URLSearchParams()
+  if (forOrganizationId != null && forOrganizationId !== '') {
+    params.append('forOrganizationId', forOrganizationId)
+  }
+  if (allOrgUsers) {
+    params.append('allOrgUsers', 'true')
+  }
+  const qs = params.toString() ? `?${params.toString()}` : ''
   const res = await fetch(`${API_BASE_URL}/api/leads/assignable-users${qs}`, { headers: getAuthHeaders() })
   const body = (await res.json()) as {
     success?: boolean
