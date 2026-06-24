@@ -30,12 +30,14 @@ import {
 import { calculateGridDimensions } from '../../utils/gridCalculations'
 import { getBackNavigationUrl } from '../../utils/navigation'
 import { useProjectAgents } from '../../hooks/useProjectAgents'
+import { usePermissions } from '../../components/layout/permissions-context'
 
 export default function EditProject() {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
   const [searchParams] = useSearchParams()
   const { data: profile, loading: profileLoading } = useProfile()
+  const { hasPermission } = usePermissions()
   const { attemptNavigation } = useNavigationGuard('Please save or cancel the project before navigating away.')
   const [project, setProject] = useState<ProjectWithPlots | null>(null)
   const [formData, setFormData] = useState<UpdateProjectData>({
@@ -86,6 +88,10 @@ export default function EditProject() {
   const [showDistributionModal, setShowDistributionModal] = useState(false)
 
   const hasBlocks = blocks.length > 0
+  const showAllAssignableUsers = useMemo(
+    () => profile?.role === 'administrator' || profile?.role === 'organization' || hasPermission('access_all_org_agents_booked_by'),
+    [profile, hasPermission]
+  )
 
   // Use extracted hook for agent management
   const {
@@ -96,7 +102,7 @@ export default function EditProject() {
     loadingAgents,
     lockedAgentIds,
     lockAgents
-  } = useProjectAgents(id, profile, project?.organization_id)
+  } = useProjectAgents(id, profile, project?.organization_id, showAllAssignableUsers)
   const [agentSearch, setAgentSearch] = useState('')
 
   // Helper function to get back navigation URL with organization parameter preserved
@@ -2361,4 +2367,3 @@ export default function EditProject() {
     </div >
   )
 }
-

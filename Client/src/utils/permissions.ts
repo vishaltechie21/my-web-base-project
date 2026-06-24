@@ -130,7 +130,7 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   revoke_team_sessions: 'Revoke active sessions for users in your visible team',
   access_performance_reports: 'View performance reports for yourself and your visible team',
   access_inventory_dashboard: 'View Inventory Dashboard for your assigned projects',
-  access_all_org_agents_booked_by: 'Show all organization agents in Booked By',
+  access_all_org_agents_booked_by: 'Show all assign users in Units and Projects',
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [

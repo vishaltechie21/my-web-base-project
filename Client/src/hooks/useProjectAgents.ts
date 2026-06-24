@@ -12,7 +12,8 @@ type ProjectMember = Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'st
 export const useProjectAgents = (
   projectId: string | undefined,
   profile: CrmUserProfile | null | undefined,
-  organizationId?: string | null
+  organizationId?: string | null,
+  showAllAssignableUsers = false
 ) => {
   const [availableAgents, setAvailableAgents] = useState<ProjectMember[]>([])
   const [assignedAgentIds, setAssignedAgentIds] = useState<string[]>([])
@@ -27,8 +28,10 @@ export const useProjectAgents = (
 
     try {
       setLoadingAgents(true)
-      // Load all available members
-      const members = await RuleManagementService.getAvailableMembers(orgId)
+      // Load either assignable agents or all active members depending on permission
+      const members = showAllAssignableUsers
+        ? await RuleManagementService.getAvailableMembers(orgId)
+        : await RuleManagementService.getAvailableAgents(orgId)
       setAvailableAgents(members)
 
       // Load assigned agents for this project
@@ -56,7 +59,7 @@ export const useProjectAgents = (
     } finally {
       setLoadingAgents(false)
     }
-  }, [profile?.organization_id, organizationId, projectId])
+  }, [profile?.organization_id, organizationId, projectId, showAllAssignableUsers])
 
   useEffect(() => {
     if (projectId && profile) {
