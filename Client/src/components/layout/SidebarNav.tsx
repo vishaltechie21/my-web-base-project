@@ -20,10 +20,12 @@ function NavItem({
   onClick,
   collapsed,
   end,
+  excludeActivePaths,
   disabled = false,
   guardActive = false,
   onDisabledAttempt,
-  iconColorClass = 'text-neutral-500'
+  iconColorClass = 'text-neutral-500',
+  activeVariant = 'primary'
 }: {
   to: string
   icon: React.ReactNode
@@ -31,13 +33,24 @@ function NavItem({
   onClick?: () => void
   collapsed?: boolean
   end?: boolean
+  excludeActivePaths?: string[]
   disabled?: boolean
   guardActive?: boolean
   onDisabledAttempt?: DisabledAttemptHandler
   iconColorClass?: string
+  activeVariant?: 'primary' | 'neutral'
 }) {
   const location = useLocation()
-  const isActive = end ? location.pathname === to : location.pathname.startsWith(to)
+  const pathname = location.pathname
+  const pathToMatch = to.split('?')[0] ?? to
+  const prefixMatch = end ? pathname === pathToMatch : pathname.startsWith(pathToMatch)
+  const isExcluded = excludeActivePaths?.some((path) => pathname.startsWith(path)) ?? false
+  const isActive = prefixMatch && !isExcluded
+  const activeItemClass =
+    activeVariant === 'neutral'
+      ? 'bg-neutral-50 text-neutral-900 font-medium border-transparent'
+      : 'bg-primary/10 text-primary font-semibold border-[#20AE9B]'
+  const activeIconClass = activeVariant === 'neutral' ? iconColorClass : 'text-primary'
 
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (disabled || guardActive) {
@@ -55,16 +68,17 @@ function NavItem({
       end={end}
       onClick={handleClick}
       tabIndex={disabled ? -1 : undefined}
-      className={({ isActive }) =>
+      className={() =>
         `flex items-center ${collapsed ? 'h-14 w-14 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} ${collapsed ? 'rounded-full' : 'rounded-xl'} ${collapsed ? 'py-0' : 'py-3'} text-sm transition-all duration-200 cursor-pointer border focus:outline-none ${isActive
-          ? 'bg-primary/10 text-primary font-semibold border-[#20AE9B]'
+          ? activeItemClass
           : 'bg-transparent text-neutral-700 hover:bg-neutral-50 hover:text-primary border-transparent'
         }`
       }
       title={label}
       aria-disabled={disabled}
+      aria-current={isActive ? 'page' : undefined}
     >
-      <span className={`transition-colors duration-200 ${collapsed ? 'text-lg w-10 h-10 p-6 flex items-center shadow-sm justify-center border border-neutral-100 rounded-full bg-white' : 'p-0 text-lg'} ${isActive ? 'text-primary' : iconColorClass}`} aria-hidden>{icon}</span>
+      <span className={`transition-colors duration-200 ${collapsed ? 'text-lg w-10 h-10 p-6 flex items-center shadow-sm justify-center border border-neutral-100 rounded-full bg-white' : 'p-0 text-lg'} ${isActive ? activeIconClass : iconColorClass}`} aria-hidden>{icon}</span>
       {!collapsed && <span className="font-medium">{label}</span>}
     </NavLink>
   )
@@ -247,8 +261,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     showClosedTasks,
     showTaskPerformance,
     canAccessTasks,
-    showCallerDesk,
-    showIvrWale,
+    showCallHistory,
+    showLiveCalls,
     canAccessCalling,
     showDeals,
     showWonDeals,
@@ -557,13 +571,10 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && callsOpen && (
             <div className="mt-1 space-y-1 pl-10">
-              {showIvrWale && (
-                <NavItem to={getRoleBasedRoute('/calls/ivr-wale', profile?.role)} icon={<i className="fas fa-phone text-xs" aria-hidden></i>} label="View IVR Calls" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+              {showCallHistory && (
+                <NavItem to={getRoleBasedRoute('/calls/history', profile?.role)} icon={<i className="fas fa-history text-xs" aria-hidden></i>} label="Call History" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
               )}
-              {showCallerDesk && (
-                <NavItem to={getRoleBasedRoute('/calls/caller-desk', profile?.role)} icon={<i className="fas fa-headset text-xs" aria-hidden></i>} label="View Caller Desk" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
-              )}
-              {(profile?.role === 'organization' || (profile?.role === 'administrator' && hasFeature('calling'))) && (
+              {showLiveCalls && (
                 <NavItem to="/organization/calls/live" icon={<i className="fas fa-phone-volume text-xs" aria-hidden></i>} label=" View Live Calls" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
               )}
             </div>
@@ -571,13 +582,10 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
           {collapsed && callsOpen && (
             <CollapsedDropdown>
-              {showIvrWale && (
-                <NavItem to={getRoleBasedRoute('/calls/ivr-wale', profile?.role)} icon={<i className="fas fa-phone text-xs" aria-hidden></i>} label="IVRWale" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+              {showCallHistory && (
+                <NavItem to={getRoleBasedRoute('/calls/history', profile?.role)} icon={<i className="fas fa-history text-xs" aria-hidden></i>} label="Call History" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
               )}
-              {showCallerDesk && (
-                <NavItem to={getRoleBasedRoute('/calls/caller-desk', profile?.role)} icon={<i className="fas fa-headset text-xs" aria-hidden></i>} label="Caller Desk" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
-              )}
-              {(profile?.role === 'organization' || (profile?.role === 'administrator' && hasFeature('calling'))) && (
+              {showLiveCalls && (
                 <NavItem to="/organization/calls/live" icon={<i className="fas fa-phone-volume text-xs" aria-hidden></i>} label="Live Calls" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
               )}
             </CollapsedDropdown>
@@ -601,7 +609,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && tasksOpen && (
             <div className="mt-1 space-y-1 pl-10">
-              {showOpenTasks && <NavItem to={getRoleBasedRoute('/activities', profile?.role)} icon={<i className="fas fa-list-check text-xs" aria-hidden></i>} label="View Open Tasks" onClick={handleOpenActivities} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />}
+              {showOpenTasks && <NavItem to={getRoleBasedRoute('/activities', profile?.role)} excludeActivePaths={[getRoleBasedRoute('/activities/closed', profile?.role)]} icon={<i className="fas fa-list-check text-xs" aria-hidden></i>} label="View Open Tasks" onClick={handleOpenActivities} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />}
               {showClosedTasks && <NavItem to={getRoleBasedRoute('/activities/closed', profile?.role)} icon={<i className="fas fa-check-circle text-xs" aria-hidden></i>} label="View Closed Tasks" onClick={handleOpenClosedActivities} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />}
               {showTaskPerformance && <NavItem to="/performance" icon={<i className="fas fa-chart-bar text-xs" aria-hidden></i>} label="View Task Performance" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />}
             </div>
@@ -609,7 +617,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
           {collapsed && tasksOpen && (
             <CollapsedDropdown>
-              {showOpenTasks && <NavItem to={getRoleBasedRoute('/activities', profile?.role)} icon={<i className="fas fa-list-check text-xs" aria-hidden></i>} label="Open Tasks" onClick={() => { setTasksOpen(false); handleOpenActivities(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />}
+              {showOpenTasks && <NavItem to={getRoleBasedRoute('/activities', profile?.role)} excludeActivePaths={[getRoleBasedRoute('/activities/closed', profile?.role)]} icon={<i className="fas fa-list-check text-xs" aria-hidden></i>} label="Open Tasks" onClick={() => { setTasksOpen(false); handleOpenActivities(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />}
               {showClosedTasks && <NavItem to={getRoleBasedRoute('/activities/closed', profile?.role)} icon={<i className="fas fa-check-circle text-xs" aria-hidden></i>} label="Closed Tasks" onClick={() => { setTasksOpen(false); handleOpenClosedActivities(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />}
               {showTaskPerformance && <NavItem to="/performance" icon={<i className="fas fa-chart-bar text-xs" aria-hidden></i>} label="Task Performance" onClick={() => { setTasksOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />}
             </CollapsedDropdown>
@@ -617,21 +625,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         </div>
       )}
 
-
-      {/* Support Tickets - Standalone menu item */}
-      <div>
-        <div className={`flex flex-col space-y-1.5 ${collapsed ? 'items-center' : ''}`}>
-          <NavItem
-            to="/support-tickets"
-            icon={<i className="fas fa-ticket-alt" aria-hidden></i>}
-            label="Support Tickets"
-            onClick={onNavigate}
-            collapsed={collapsed}
-            iconColorClass="text-sky-500"
-            {...guardProps}
-          />
-        </div>
-      </div>
 
       {hasLiveMessagesFeature && profile?.role !== 'administrator' && (
         <div>
@@ -833,7 +826,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         hasInventoryManagementFeature && (
           <div className="relative" onMouseEnter={() => handleMouseEnter('inventory')} onMouseLeave={handleMouseLeave}>
             <SectionHeader
-              title={['administrator', 'agent'].includes(profile?.role || '') ? 'Units' : 'Inventory Management'}
+              title="Inventory Management"
               icon={<i className="fas fa-warehouse"></i>}
               isOpen={inventoryOpen}
               onClick={() => handleDropdownToggle('inventory')}
@@ -1151,6 +1144,21 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           )}
         </div>
       )}
+
+      <div>
+        <div className={`flex flex-col space-y-1.5 ${collapsed ? 'items-center' : ''}`}>
+          <NavItem
+            to="/support-tickets"
+            icon={<i className="fas fa-ticket-alt" aria-hidden></i>}
+            label="Support Tickets"
+            onClick={onNavigate}
+            collapsed={collapsed}
+            iconColorClass="text-neutral-500"
+            activeVariant="neutral"
+            {...guardProps}
+          />
+        </div>
+      </div>
     </div>
   );
 }

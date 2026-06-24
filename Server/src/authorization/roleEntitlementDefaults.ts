@@ -61,6 +61,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
     'access_task_performance',
     'access_call_history',
     'access_caller_desk',
+    'access_live_calls',
     'access_won_deals',
     'access_lost_deals',
     'create_task',
@@ -86,6 +87,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
     'access_closed_tasks',
     'access_call_history',
     'access_caller_desk',
+    'access_live_calls',
     'access_won_deals',
     'access_lost_deals',
     'create_task',
@@ -155,6 +157,7 @@ export const PERMISSION_TO_FEATURE: Record<string, string> = {
   export_tasks: 'tasks',
   access_call_history: 'calling',
   access_caller_desk: 'calling',
+  access_live_calls: 'calling',
   export_calls: 'calling',
   manage_assignment_rules: 'assignment_rules',
   access_agent_filter: 'calling',
@@ -201,6 +204,7 @@ export const PERMISSION_TO_FEATURE: Record<string, string> = {
   view_own_strong_held_units: 'units',
   view_own_booked_units: 'units',
   change_unit_status_via_deal_stages: 'units',
+  access_all_org_agents_booked_by: 'units',
 };
 
 /** Self-service HRMS permissions for personal_hrms employees (own profile, attendance, leaves, tasks). */

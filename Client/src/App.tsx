@@ -90,6 +90,7 @@ import CompletedCalls from "./pages/calls/CompletedCalls";
 import TataTelePage from "./pages/calls/TataTele";
 import CallerDeskPage from "./pages/calls/CallerDesk";
 import IvrWalePage from "./pages/calls/IvrWale";
+import CallHistoryPage from "./pages/calls/CallHistory";
 import CallerLivePage from "./pages/calls/CallerLive";
 import Activities from "./pages/activities/Activities";
 import PrivacyPolicy from "./pages/auth/PrivacyPolicy";
@@ -954,6 +955,14 @@ export default function App() {
                               }
                             />
                             <Route
+                              path="/calls/history"
+                              element={
+                                <CRMCallGuard type="history">
+                                  <CallHistoryPage />
+                                </CRMCallGuard>
+                              }
+                            />
+                            <Route
                               path="/calls/:callId"
                               element={
                                 <CRMCallGuard type="history">
@@ -1003,6 +1012,14 @@ export default function App() {
                               }
                             />
                             <Route
+                              path="/organization/calls/history"
+                              element={
+                                <CRMCallGuard type="history">
+                                  <CallHistoryPage />
+                                </CRMCallGuard>
+                              }
+                            />
+                            <Route
                               path="/organization/calls/caller-desk"
                               element={
                                 <CRMCallGuard type="caller-desk">
@@ -1021,11 +1038,9 @@ export default function App() {
                             <Route
                               path="/organization/calls/live"
                               element={
-                                <AuthorizedRoute
-                                  feature="calling"
-                                >
+                                <CRMCallGuard type="live">
                                   <CallerLivePage />
-                                </AuthorizedRoute>
+                                </CRMCallGuard>
                               }
                             />
                             <Route

@@ -229,6 +229,19 @@ export function canUserViewIvrWale(
   return canUserViewCallerDesk(profile, hasPermission, hasFeature);
 }
 
+export function canUserViewLiveCalls(
+  profile: CrmUserProfile | null,
+  hasPermission: (permission: OrganizationPermission) => boolean,
+  hasFeature: (feature: CRMFeature) => boolean
+): boolean {
+  if (!profile) return false;
+  return memberCanViewModule(profile, 'calling', hasPermission, hasFeature, [
+    'access_live_calls',
+    'module_access_calls',
+  ]);
+}
+
+
 /** Lead profile click-to-call: assigned owner or users with calling module access */
 export function canUserClickToCallOnLead(
   profile: CrmUserProfile | null,

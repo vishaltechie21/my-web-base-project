@@ -48,7 +48,7 @@ export class SupportTicketAccessService {
     // 3. Add all descendants (children, grandchildren, etc.)
 
     if (effectiveOrgId) {
-      const descendants = await HierarchyService.getDescendantUserIds(effectiveOrgId, userId);
+      const descendants = await HierarchyService.resolveDataScopeUserIds(effectiveOrgId, userId);
       descendants.forEach(id => eligibleUsers.add(id));
     }
 
@@ -69,12 +69,30 @@ export class SupportTicketAccessService {
 
   /**
    * Check if user can view/access a ticket
-   * Users can access tickets they created or are assigned to
+   * Users can access tickets they created or are assigned to.
+   * Organization-level users (role 'organization' or 'administrator') can access any ticket for their organization.
    */
-  static canAccessTicket(
+  static async canAccessTicket(
     userId: string,
-    ticket: { created_by: string; assigned_to: string }
-  ): boolean {
-    return ticket.created_by === userId || ticket.assigned_to === userId;
+    ticket: { created_by: string; assigned_to: string; organization_id?: string }
+  ): Promise<boolean> {
+    if (ticket.created_by === userId || ticket.assigned_to === userId) {
+      return true;
+    }
+
+    // Fetch user's role and organization
+    const { data: user } = await supabase
+      .from('users')
+      .select('role, organization_id')
+      .eq('id', userId)
+      .single();
+
+    if (!user) return false;
+
+    if ((user.role === 'organization' || user.role === 'administrator') && user.organization_id && ticket.organization_id === user.organization_id) {
+      return true;
+    }
+
+    return false;
   }
 }

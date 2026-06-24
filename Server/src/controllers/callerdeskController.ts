@@ -395,16 +395,7 @@ export class CallerDeskController {
 
       if (userId && userRole && userRole !== 'administrator' && userRole !== 'organization') {
         const orgId = organization.id || null;
-        let descendants: string[] = [];
-        if (orgId) {
-          descendants = await HierarchyService.getDescendantUserIds(orgId, userId);
-        } else {
-          const { data: legacyDescendants } = await supabase
-            .from('users')
-            .select('id')
-            .eq('parent_id', userId);
-          descendants = (legacyDescendants || []).map((u) => u.id);
-        }
+        const descendants = await HierarchyService.resolveDataScopeUserIds(orgId, userId);
 
         if (descendants.length > 0) {
           query = query.in('agent_id', [userId, ...descendants]);

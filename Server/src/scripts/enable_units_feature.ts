@@ -32,7 +32,8 @@ const UNITS_PERMISSIONS = [
   'view_own_held_units',
   'view_own_strong_held_units',
   'view_own_booked_units',
-  'change_unit_status_via_deal_stages'
+  'change_unit_status_via_deal_stages',
+  'access_all_org_agents_booked_by'
 ];
 
 async function enableUnits() {

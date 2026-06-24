@@ -1,6 +1,6 @@
 import { supabase } from '../config/database.js'
 import type { LeadAccessContext } from './leadAccess.js'
-import { getManagerAgentIds } from './leadAccess.js'
+import { LeadAccessService } from './LeadAccessService.js'
 
 export interface FilterOptions {
   lead_sources: string[]
@@ -11,33 +11,26 @@ export interface FilterOptions {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function applyLeadsVisibility(q: any, ctx: LeadAccessContext, managerAgentIds: string[]): any {
-  const { userRole, userId } = ctx
-  if (userRole === 'administrator') return q
-  if (userRole === 'organization') return q.eq('organization_id', userId)
-  if (userRole === 'manager') {
-    const allowed = [userId, ...managerAgentIds]
-    return q.in('assigned_to', allowed)
-  }
-  if (userRole === 'agent' || userRole === 'independent_agent' || userRole === 'channel_partner') {
-    return q.eq('assigned_to', userId)
-  }
-  return q.eq('id', '00000000-0000-0000-0000-000000000000')
+function applyLeadsVisibility(q: any, ctx: LeadAccessContext, managerAssigneeIds: string[]): any {
+  return LeadAccessService.applyLeadListVisibility(q, ctx, { managerAssigneeIds })
 }
 
 export class FilterOptionsBackendService {
   static async getAll(ctx: LeadAccessContext): Promise<FilterOptions> {
-    let managerAgentIds: string[] = []
-    if (ctx.userRole === 'manager') {
-      managerAgentIds = await getManagerAgentIds(ctx.userId)
+    let managerAssigneeIds: string[] = []
+    if (ctx.userRole !== 'administrator' && ctx.userRole !== 'organization') {
+      managerAssigneeIds = await LeadAccessService.getManagerVisibleAssigneeIds(
+        ctx.userId,
+        ctx.organizationId
+      )
     }
 
     const [lead_sources, statuses, priorities, organizations, users] = await Promise.all([
-      this.distinctColumn('lead_source', ctx, managerAgentIds),
-      this.distinctColumn('status', ctx, managerAgentIds),
-      this.distinctColumn('priority', ctx, managerAgentIds),
+      this.distinctColumn('lead_source', ctx, managerAssigneeIds),
+      this.distinctColumn('status', ctx, managerAssigneeIds),
+      this.distinctColumn('priority', ctx, managerAssigneeIds),
       this.getOrganizations(ctx),
-      this.getUsers(ctx)
+      this.getUsers(ctx, managerAssigneeIds)
     ])
 
     return { lead_sources, statuses, priorities, organizations, users }
@@ -46,7 +39,7 @@ export class FilterOptionsBackendService {
   private static async distinctColumn(
     column: 'lead_source' | 'status' | 'priority',
     ctx: LeadAccessContext,
-    managerAgentIds: string[]
+    managerAssigneeIds: string[]
   ): Promise<string[]> {
     const chunkSize = 1000
     const values = new Set<string>()
@@ -54,7 +47,7 @@ export class FilterOptionsBackendService {
     let more = true
     while (more) {
       let q = supabase.from('leads').select(column).range(offset, offset + chunkSize - 1)
-      q = applyLeadsVisibility(q, ctx, managerAgentIds)
+      q = applyLeadsVisibility(q, ctx, managerAssigneeIds)
       if (column === 'lead_source') {
         q = q.not('lead_source', 'is', null).not('lead_source', 'eq', '')
       } else if (column === 'status') {
@@ -97,28 +90,50 @@ export class FilterOptionsBackendService {
     return data || []
   }
 
-  private static async getUsers(ctx: LeadAccessContext): Promise<Array<{ id: string; name: string; email: string; role: string }>> {
-    let q = supabase.from('users').select('id, name, email, role').eq('status', 'active')
-
-    switch (ctx.userRole) {
-      case 'administrator':
-        q = q.in('role', ['organization', 'manager', 'agent'])
-        break
-      case 'organization':
-        q = q.in('role', ['manager', 'agent']).eq('organization_id', ctx.userId)
-        break
-      case 'manager':
-        q = q.eq('role', 'agent').eq('parent_id', ctx.userId)
-        break
-      case 'agent':
-      case 'independent_agent':
-      case 'channel_partner':
+  private static async getUsers(
+    ctx: LeadAccessContext,
+    managerAssigneeIds: string[]
+  ): Promise<Array<{ id: string; name: string; email: string; role: string }>> {
+    if (ctx.userRole === 'administrator') {
+      const { data, error } = await supabase
+        .from('users')
+        .select('id, name, email, role')
+        .eq('status', 'active')
+        .in('role', ['organization', 'manager', 'agent'])
+        .order('name')
+      if (error) {
+        console.error('filter users', error)
         return []
-      default:
-        return []
+      }
+      return (data || []) as Array<{ id: string; name: string; email: string; role: string }>
     }
 
-    const { data, error } = await q.order('name')
+    if (ctx.userRole === 'organization') {
+      const { data, error } = await supabase
+        .from('users')
+        .select('id, name, email, role')
+        .eq('status', 'active')
+        .in('role', ['manager', 'agent'])
+        .eq('organization_id', ctx.userId)
+        .order('name')
+      if (error) {
+        console.error('filter users', error)
+        return []
+      }
+      return (data || []) as Array<{ id: string; name: string; email: string; role: string }>
+    }
+
+    const teamIds = managerAssigneeIds.filter((id) => id !== ctx.userId)
+    if (teamIds.length === 0) {
+      return []
+    }
+
+    const { data, error } = await supabase
+      .from('users')
+      .select('id, name, email, role')
+      .eq('status', 'active')
+      .in('id', teamIds)
+      .order('name')
     if (error) {
       console.error('filter users', error)
       return []

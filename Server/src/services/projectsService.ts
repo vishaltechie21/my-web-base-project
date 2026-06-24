@@ -189,14 +189,7 @@ export class ProjectsService {
       return null;
     }
 
-    let descendants: string[] = [];
-    if (organizationId) {
-      descendants = await HierarchyService.getDescendantUserIds(organizationId, userId);
-    } else {
-      const { data, error } = await supabase.from('users').select('id').eq('parent_id', userId);
-      if (error) throw error;
-      descendants = (data || []).map((row) => String(row.id));
-    }
+    const descendants = await HierarchyService.resolveDataScopeUserIds(organizationId, userId);
 
     const allowedUserIds = [userId, ...descendants];
     const { data: assignments, error: assignmentsError } = await supabase

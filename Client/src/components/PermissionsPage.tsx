@@ -277,6 +277,7 @@ export default function PermissionsPage() {
       if (data.success) {
         await refreshPermissions();
         await refreshAuthorization();
+        window.dispatchEvent(new Event('sessionUpdated'));
 
         Swal.fire({
           title: "Success!",
@@ -821,6 +822,13 @@ export default function PermissionsPage() {
                     onToggle={() => togglePermission("access_caller_desk")}
                     disabled={!canManageRole(selectedRole)}
                   />
+                  <PermissionToggle
+                    permission="access_live_calls"
+                    description="Access to View Live Calls page"
+                    enabled={rolePermissions.includes("access_live_calls")}
+                    onToggle={() => togglePermission("access_live_calls")}
+                    disabled={!canManageRole(selectedRole)}
+                  />
                   <div className="pt-2 border-t border-neutral-200 mt-2">
                     <PermissionToggle
                       permission="export_calls"
@@ -982,6 +990,13 @@ export default function PermissionsPage() {
                   description="Allow changing unit status via deal stages"
                   enabled={rolePermissions.includes("change_unit_status_via_deal_stages")}
                   onToggle={() => togglePermission("change_unit_status_via_deal_stages")}
+                  disabled={!canManageRole(selectedRole)}
+                />
+                <PermissionToggle
+                  permission="access_all_org_agents_booked_by"
+                  description="Show all assign users in Units and Projects"
+                  enabled={rolePermissions.includes("access_all_org_agents_booked_by")}
+                  onToggle={() => togglePermission("access_all_org_agents_booked_by")}
                   disabled={!canManageRole(selectedRole)}
                 />
                 <PermissionToggle

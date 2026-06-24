@@ -95,6 +95,16 @@ export function canUserViewOverduePriceUnits(
   return hasPermission('can_see_overdue_price');
 }
 
+export function canSeeAllAssignableUsers(profile: CrmUserProfile | null): boolean {
+  if (!profile) {
+    return false;
+  }
+  if (profile.role === 'administrator' || profile.role === 'organization') {
+    return true;
+  }
+  return (profile.permissions ?? []).includes('access_all_org_agents_booked_by');
+}
+
 export function canUserViewUnitsTable(
   profile: CrmUserProfile | null,
   hasPermission: PermissionCheck,

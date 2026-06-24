@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
@@ -10,11 +10,13 @@ import type { CreateProjectData, CreateBlockData } from '../../types/project'
 import type { Agent } from '../../types/assignment'
 import { NumberInput } from '../../components/NumberInput'
 import Swal from 'sweetalert2'
+import { usePermissions } from '../../components/layout/permissions-context'
 
 export default function CreateProject() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { data: profile, loading: profileLoading } = useProfile()
+  const { hasPermission } = usePermissions()
   const { attemptNavigation } = useNavigationGuard('Please save or cancel the project before navigating away.')
   const [formData, setFormData] = useState<CreateProjectData>({
     name: '',
@@ -78,26 +80,44 @@ export default function CreateProject() {
     return { rows, cols }
   }
 
+  const targetOrganizationId = useMemo(() => {
+    if (profile?.role === 'administrator') {
+      return searchParams.get('organization') || null
+    }
+    return profile?.organization_id || null
+  }, [profile, searchParams])
+
+  const showAllAssignableUsers = useMemo(
+    () => profile?.role === 'administrator' || profile?.role === 'organization' || hasPermission('access_all_org_agents_booked_by'),
+    [profile, hasPermission]
+  )
+
   const loadAgents = useCallback(async () => {
-    if (!profile?.organization_id) return
+    const orgId = targetOrganizationId
+    if (!orgId) return
 
     try {
       setLoadingAgents(true)
-      // Load available agents
-      const agents = await RuleManagementService.getAvailableAgents(profile.organization_id)
-      // Filter to ensure only agents
-      const agentOnlyList = agents.filter(a => a.role === 'agent').map(a => ({ 
-        ...a, 
-        role: 'agent' as const,
-        parent_id: a.parent_id ?? undefined
-      }));
-      setAvailableAgents(agentOnlyList)
+      const agents = showAllAssignableUsers
+        ? await RuleManagementService.getAvailableMembers(orgId, true)
+        : await RuleManagementService.getAvailableAgents(orgId)
+      const assignableList = showAllAssignableUsers
+        ? agents.map(a => ({
+            ...a,
+            parent_id: a.parent_id ?? undefined
+          }))
+        : agents.filter(a => a.role === 'agent').map(a => ({
+            ...a,
+            role: 'agent' as const,
+            parent_id: a.parent_id ?? undefined
+          }))
+      setAvailableAgents(assignableList)
     } catch (error) {
       console.error('Error loading agents:', error)
     } finally {
       setLoadingAgents(false)
     }
-  }, [profile?.organization_id])
+  }, [targetOrganizationId, showAllAssignableUsers])
 
   useEffect(() => {
     if (!profileLoading && profile) {
@@ -147,10 +167,15 @@ export default function CreateProject() {
   }
 
   useEffect(() => {
-    if (profile && profile.role !== 'organization') {
-      navigate(getBackNavigationUrl())
+    if (!profileLoading && profile) {
+      const isAllowed = profile.role === 'organization' || 
+                        profile.role === 'administrator' || 
+                        profile.permissions?.includes('can_add_projects');
+      if (!isAllowed) {
+        navigate(getBackNavigationUrl())
+      }
     }
-  }, [profile, navigate, getBackNavigationUrl])
+  }, [profile, profileLoading, navigate, getBackNavigationUrl])
 
   // Sanitization functions
   const MAX_PROJECT_NAME_LENGTH = 50

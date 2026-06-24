@@ -79,6 +79,7 @@ export type OrganizationPermission =
   | 'access_task_performance'
   | 'access_call_history'
   | 'access_caller_desk'
+  | 'access_live_calls'
   | 'export_leads'
   | 'export_calls'
   | 'export_tasks'
@@ -152,7 +153,8 @@ export type OrganizationPermission =
   | 'access_performance_reports'
   | 'access_inventory_dashboard'
   | 'accept_leave_request'
-  | 'view_unit_timeline';
+  | 'view_unit_timeline'
+  | 'access_all_org_agents_booked_by';
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  

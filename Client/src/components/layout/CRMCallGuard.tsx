@@ -7,6 +7,7 @@ import {
   canUserViewCallHistory,
   canUserViewCallerDesk,
   canUserViewIvrWale,
+  canUserViewLiveCalls,
 } from "../../utils/crmAccess";
 import { useProfile } from "../../hooks/useProfile";
 import { resolveDashboardRoute } from "../../utils/resolveHomeRoute";
@@ -14,7 +15,7 @@ import Loader from "../Loader";
 
 interface CRMCallGuardProps {
   children: ReactNode;
-  type: "history" | "caller-desk" | "ivrwale";
+  type: "history" | "caller-desk" | "ivrwale" | "live";
   redirectTo?: string;
 }
 
@@ -46,6 +47,8 @@ export function CRMCallGuard({
     hasAccess = canUserViewCallerDesk(user, hasPermission, hasFeature);
   } else if (type === "ivrwale") {
     hasAccess = canUserViewIvrWale(user, hasPermission, hasFeature);
+  } else if (type === "live") {
+    hasAccess = canUserViewLiveCalls(user, hasPermission, hasFeature);
   }
 
   if (!hasAccess) {

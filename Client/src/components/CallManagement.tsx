@@ -25,6 +25,7 @@ import {
 import TaskWidget from './TaskWidget';
 import StatCard from './StatCards';
 import { CallLogService } from '../services/callLogService';
+import { fetchVisibleTeamUsers, hasTeamVisibility } from '../utils/teamVisibility';
 
 interface CallManagementProps {
   organizationToken?: string;
@@ -398,7 +399,41 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         .eq('organization_id', organizationId);
 
       // Apply role-based filtering
-      if (user?.role === 'agent') {
+      if (user?.role !== 'organization' && user?.role !== 'administrator') {
+        if (hasTeamVisibility(user) && user) {
+          const teamAgents = await fetchVisibleTeamUsers(user, 'id, phone');
+          const viewer = user;
+
+          if (teamAgents.length > 0) {
+            const agentIds = teamAgents.map((a) => a.id);
+            const orParts: string[] = [];
+
+            agentIds.forEach((agentId) => {
+              orParts.push(`agent_id.eq.${agentId}`);
+            });
+            orParts.push(`agent_id.eq.${viewer.id}`);
+
+            teamAgents.forEach((agent) => {
+              const variants = buildPhoneVariants(agent.phone);
+              variants.forEach((v) => {
+                orParts.push(`caller_number.ilike.%${v}%`);
+                orParts.push(`called_number.ilike.%${v}%`);
+              });
+            });
+
+            const selfVariants = buildPhoneVariants(viewer.phone);
+            selfVariants.forEach((v) => {
+              orParts.push(`caller_number.ilike.%${v}%`);
+              orParts.push(`called_number.ilike.%${v}%`);
+            });
+
+            if (orParts.length > 0) {
+              query = query.or(orParts.join(','));
+            }
+          } else {
+            query = query.eq('id', 'no-matching-calls-team-empty');
+          }
+        } else if (user?.role === 'agent') {
         // Agent: Show only calls where their phone number (in any common format)
         // matches caller_number or called_number, OR agent_id matches.
         const variants = buildPhoneVariants(user.phone);
@@ -415,38 +450,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           // If no phone, only show calls where agent_id matches
           query = query.eq('agent_id', user.id);
         }
-      } else if (user?.role === 'manager') {
-        // Manager: Show calls from agents under this manager
-        const { data: teamAgents } = await supabase
-          .from('users')
-          .select('id, phone')
-          .eq('parent_id', user.id)
-          .eq('role', 'agent');
-
-        if (teamAgents && teamAgents.length > 0) {
-          const agentIds = teamAgents.map(a => a.id as string);
-          const orParts: string[] = [];
-
-          // Match by agent_id for any team agent
-          agentIds.forEach(agentId => {
-            orParts.push(`agent_id.eq.${agentId}`);
-          });
-
-          // Also match by each agent's phone variants in caller/called numbers
-          teamAgents.forEach(agent => {
-            const variants = buildPhoneVariants((agent as { phone?: string | null }).phone);
-            variants.forEach(v => {
-              orParts.push(`caller_number.ilike.%${v}%`);
-              orParts.push(`called_number.ilike.%${v}%`);
-            });
-          });
-
-          if (orParts.length > 0) {
-            query = query.or(orParts.join(','));
-          }
-        } else {
-          // No agents under this manager, return empty result
-          query = query.eq('id', 'no-matching-calls-manager-no-agents');
         }
       }
       // Organization role: See all calls (no additional filter needed)
@@ -693,17 +696,12 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       let managerAgentIds: string[] = [];
       const managerPhoneVariants: string[] = [];
 
-      if (user?.role === 'manager') {
-        const { data: teamAgents } = await supabase
-          .from('users')
-          .select('id, phone')
-          .eq('parent_id', user.id)
-          .eq('role', 'agent');
-
-        if (teamAgents && teamAgents.length > 0) {
-          managerAgentIds = teamAgents.map(a => a.id as string);
-          teamAgents.forEach(agent => {
-            const variants = buildPhoneVariants((agent as { phone?: string | null }).phone);
+      if (hasTeamVisibility(user)) {
+        const teamAgents = await fetchVisibleTeamUsers(user, 'id, phone');
+        if (teamAgents.length > 0) {
+          managerAgentIds = teamAgents.map((a) => a.id);
+          teamAgents.forEach((agent) => {
+            const variants = buildPhoneVariants(agent.phone);
             managerPhoneVariants.push(...variants);
           });
         }
@@ -725,7 +723,32 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           .eq('organization_id', organizationId);
 
         // Apply role-based filtering (same as loadCallDataFromDatabase)
-        if (user?.role === 'agent') {
+        if (hasTeamVisibility(user) && user) {
+          const viewer = user;
+          const orParts: string[] = [];
+
+          managerAgentIds.forEach(agentId => {
+            orParts.push(`agent_id.eq.${agentId}`);
+          });
+          orParts.push(`agent_id.eq.${viewer.id}`);
+
+          managerPhoneVariants.forEach(v => {
+            orParts.push(`caller_number.ilike.%${v}%`);
+            orParts.push(`called_number.ilike.%${v}%`);
+          });
+
+          const selfVariants = buildPhoneVariants(viewer.phone);
+          selfVariants.forEach((v) => {
+            orParts.push(`caller_number.ilike.%${v}%`);
+            orParts.push(`called_number.ilike.%${v}%`);
+          });
+
+          if (orParts.length > 0) {
+            query = query.or(orParts.join(','));
+          } else {
+            query = query.eq('id', 'no-matching-calls-team-empty');
+          }
+        } else if (user?.role === 'agent') {
           const variants = buildPhoneVariants(user.phone);
 
           if (variants.length > 0) {
@@ -739,26 +762,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           } else {
             // If no phone, only show calls where agent_id matches
             query = query.eq('agent_id', user.id);
-          }
-        } else if (user?.role === 'manager') {
-          const orParts: string[] = [];
-
-          // Match by agent_id for any team agent
-          managerAgentIds.forEach(agentId => {
-            orParts.push(`agent_id.eq.${agentId}`);
-          });
-
-          // Also match by each agent's phone variants in caller/called numbers
-          managerPhoneVariants.forEach(v => {
-            orParts.push(`caller_number.ilike.%${v}%`);
-            orParts.push(`called_number.ilike.%${v}%`);
-          });
-
-          if (orParts.length > 0) {
-            query = query.or(orParts.join(','));
-          } else {
-            // No agents under this manager, return empty result
-            query = query.eq('id', 'no-matching-calls-manager-no-agents');
           }
         }
         // Organization role: See all calls (no additional filter needed)

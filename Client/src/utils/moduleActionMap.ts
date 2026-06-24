@@ -36,6 +36,7 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, OrganizationPermission | Or
 
   'calling.history.view': 'access_call_history',
   'calling.desk.view': 'access_caller_desk',
+  'calling.live.view': 'access_live_calls',
   'calling.export': 'export_calls',
   'calling.module': 'module_access_calls',
 

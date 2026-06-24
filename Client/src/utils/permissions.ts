@@ -56,6 +56,7 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   access_task_performance: 'Access to view task performance analytics',
   access_call_history: 'Access to view call logs and history',
   access_caller_desk: 'Access to Caller Desk for making and receiving calls',
+  access_live_calls: 'Access to View Live Calls page',
   export_leads: 'Allow exporting lead data to CSV/Excel',
   export_calls: 'Allow exporting call history data',
   export_tasks: 'Allow exporting task and performance data',
@@ -129,6 +130,7 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   revoke_team_sessions: 'Revoke active sessions for users in your visible team',
   access_performance_reports: 'View performance reports for yourself and your visible team',
   access_inventory_dashboard: 'View Inventory Dashboard for your assigned projects',
+  access_all_org_agents_booked_by: 'Show all assign users in Units and Projects',
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
@@ -141,6 +143,7 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'access_task_performance',
   'access_call_history',
   'access_caller_desk',
+  'access_live_calls',
   'export_leads',
   'export_calls',
   'export_tasks',
@@ -201,6 +204,7 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'revoke_team_sessions',
   'access_performance_reports',
   'access_inventory_dashboard',
+  'access_all_org_agents_booked_by',
 ]
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
@@ -267,6 +271,7 @@ export const PERMISSION_TO_FEATURE_MAP: Partial<Record<OrganizationPermission, C
   export_tasks: 'tasks',
   access_call_history: 'calling',
   access_caller_desk: 'calling',
+  access_live_calls: 'calling',
   export_calls: 'calling',
   manage_assignment_rules: 'assignment_rules',
   access_agent_filter: 'calling',
@@ -298,6 +303,7 @@ export const PERMISSION_TO_FEATURE_MAP: Partial<Record<OrganizationPermission, C
   view_own_strong_held_units: 'units',
   view_own_booked_units: 'units',
   change_unit_status_via_deal_stages: 'units',
+  access_all_org_agents_booked_by: 'units',
   module_access_leads: 'leads',
   module_access_deals: 'deals',
   module_access_calls: 'calling',

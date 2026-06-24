@@ -1,4 +1,4 @@
-import { authorize, authorizeAny } from './middleware/authorize.js';
+import { authorize, authorizeAny, authorizeProfileUpdate, authorizeTimelineCreate } from './middleware/authorize.js';
 
 /** Pre-built authorize middleware for Phase 2 route wiring. */
 export const authz = {
@@ -34,6 +34,7 @@ export const authz = {
     addAgents: authorize('users', 'add_agents'),
     create: authorize('users', 'create'),
     update: authorize('users', 'update'),
+    updateProfile: authorizeProfileUpdate(),
     view: authorize('users', 'view'),
     delete: authorize('users', 'delete'),
     transfer: authorize('users', 'transfer'),
@@ -42,6 +43,7 @@ export const authz = {
     employeesCreate: authorize('hrms', 'employees.create'),
     employeesView: authorize('hrms', 'employees.view'),
     employeesEdit: authorize('hrms', 'employees.edit'),
+    createTimeline: authorizeTimelineCreate(),
     employeesDelete: authorize('hrms', 'employees.delete'),
     attendanceManage: authorize('hrms', 'attendance.manage'),
     leavesApprove: authorizeAny([
@@ -51,6 +53,18 @@ export const authz = {
     ]),
     performanceManage: authorize('hrms', 'performance.manage'),
     documentsManage: authorize('hrms', 'documents.manage'),
+    documentsView: authorizeAny([
+      { module: 'hrms', action: 'documents.manage' },
+      { module: 'hrms', action: 'employees.view' },
+      { module: 'hrms', action: 'attendance.manage' },
+      { module: 'hrms', action: 'module' },
+    ]),
+    documentsCreate: authorizeAny([
+      { module: 'hrms', action: 'documents.manage' },
+      { module: 'hrms', action: 'employees.view' },
+      { module: 'hrms', action: 'attendance.manage' },
+      { module: 'hrms', action: 'module' },
+    ]),
     onboardingManage: authorize('hrms', 'onboarding.manage'),
     offboardingManage: authorize('hrms', 'offboarding.manage'),
     payrollConfigure: authorize('hrms', 'payroll.configure'),

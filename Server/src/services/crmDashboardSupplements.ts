@@ -1,4 +1,5 @@
 import { supabase } from '../config/database.js';
+import { HierarchyService } from '../authorization/HierarchyService.js';
 import type { DashboardActor } from './crmDashboardService.js';
 
 export interface AgentPerformanceMetrics {
@@ -26,27 +27,7 @@ export interface TeamPerformanceMetrics {
   topPerformer: string;
 }
 
-async function getAgentPerformance(managerId: string, agentId: string): Promise<AgentPerformanceMetrics> {
-  const { data: agent, error: agentError } = await supabase
-    .from('users')
-    .select('id')
-    .eq('id', agentId)
-    .eq('parent_id', managerId)
-    .eq('role', 'agent')
-    .single();
-
-  if (agentError || !agent) {
-    return {
-      totalLeads: 0,
-      activeLeads: 0,
-      convertedLeads: 0,
-      conversionRate: '0',
-      qualifiedLeads: 0,
-      recentActivity: 0,
-      averageResponseTime: 0,
-    };
-  }
-
+async function getAgentPerformance(agentId: string): Promise<AgentPerformanceMetrics> {
   const { data: leads, error: leadsError } = await supabase
     .from('leads')
     .select('id, status, created_at')
@@ -85,10 +66,22 @@ async function getAgentPerformance(managerId: string, agentId: string): Promise<
 }
 
 /**
- * Mirrors client ManagerService.getTeamMembers for dashboard only.
+ * Team members visible to the actor (structural descendants + delegated grants).
  */
-export async function getManagerDashboardTeamMembers(managerId: string): Promise<ManagerTeamMemberRow[]> {
-  const { data: agents, error } = await supabase
+export async function getManagerDashboardTeamMembers(
+  actorId: string,
+  organizationId: string | null
+): Promise<ManagerTeamMemberRow[]> {
+  if (!organizationId) {
+    return [];
+  }
+
+  const visibleTeamIds = await HierarchyService.getVisibleTeamUserIds(organizationId, actorId);
+  if (visibleTeamIds.length === 0) {
+    return [];
+  }
+
+  const { data: members, error } = await supabase
     .from('users')
     .select(
       `
@@ -96,8 +89,7 @@ export async function getManagerDashboardTeamMembers(managerId: string): Promise
         leads_count:leads!leads_assigned_to_fkey(count)
       `
     )
-    .eq('parent_id', managerId)
-    .eq('role', 'agent')
+    .in('id', visibleTeamIds)
     .order('name');
 
   if (error) {
@@ -105,31 +97,33 @@ export async function getManagerDashboardTeamMembers(managerId: string): Promise
     return [];
   }
 
-  const agentsWithPerformance = await Promise.all(
-    (agents || []).map(async (agent) => {
-      const performance = await getAgentPerformance(managerId, agent.id);
+  const membersWithPerformance = await Promise.all(
+    (members || []).map(async (member) => {
+      const performance = await getAgentPerformance(member.id);
       return {
-        ...agent,
+        ...member,
         performance,
       } as ManagerTeamMemberRow;
     })
   );
 
-  return agentsWithPerformance;
+  return membersWithPerformance;
 }
 
-export async function getManagerDashboardTeamPerformance(managerId: string): Promise<TeamPerformanceMetrics> {
-  const teamMembers = await getManagerDashboardTeamMembers(managerId);
+export async function getManagerDashboardTeamPerformance(
+  actorId: string,
+  organizationId: string | null
+): Promise<TeamPerformanceMetrics> {
+  const teamMembers = await getManagerDashboardTeamMembers(actorId, organizationId);
 
-  const { data: agents } = await supabase.from('users').select('id').eq('parent_id', managerId).eq('role', 'agent');
-  const agentIds = agents?.map((a) => a.id) || [];
+  const assigneeIds = teamMembers.map((m) => m.id as string);
 
   let assignedLeads: { status?: string | null }[] = [];
-  if (agentIds.length > 0) {
+  if (assigneeIds.length > 0) {
     const { data: leads } = await supabase
       .from('leads')
       .select('status')
-      .in('assigned_to', agentIds);
+      .in('assigned_to', assigneeIds);
     assignedLeads = leads || [];
   }
 
@@ -147,15 +141,16 @@ export async function getManagerDashboardTeamPerformance(managerId: string): Pro
   };
 }
 
-export async function getManagerAgentCount(managerId: string): Promise<number> {
-  const { count, error } = await supabase
-    .from('users')
-    .select('id', { count: 'exact', head: true })
-    .eq('parent_id', managerId)
-    .eq('role', 'agent');
+export async function getManagerAgentCount(
+  actorId: string,
+  organizationId: string | null
+): Promise<number> {
+  if (!organizationId) {
+    return 0;
+  }
 
-  if (error || count === null) return 0;
-  return count;
+  const visibleTeamIds = await HierarchyService.getVisibleTeamUserIds(organizationId, actorId);
+  return visibleTeamIds.length;
 }
 
 export async function getAgentLeadCounts(agentId: string): Promise<{ nonContacted: number; contacted: number }> {
@@ -185,17 +180,24 @@ export async function buildCrmDashboardSupplements(actor: DashboardActor): Promi
   managerAgentCount?: number;
   agentLeadCounts?: { nonContacted: number; contacted: number };
 }> {
-  if (actor.role === 'manager') {
-    const [managerTeamMembers, managerTeamPerformance, managerAgentCount] = await Promise.all([
-      getManagerDashboardTeamMembers(actor.id),
-      getManagerDashboardTeamPerformance(actor.id),
-      getManagerAgentCount(actor.id),
-    ]);
-    return { managerTeamMembers, managerTeamPerformance, managerAgentCount };
+  const orgId = actor.organization_id ?? null;
+
+  if (orgId) {
+    const visibleTeamIds = await HierarchyService.getVisibleTeamUserIds(orgId, actor.id);
+    if (visibleTeamIds.length > 0) {
+      const [managerTeamMembers, managerTeamPerformance, managerAgentCount] = await Promise.all([
+        getManagerDashboardTeamMembers(actor.id, orgId),
+        getManagerDashboardTeamPerformance(actor.id, orgId),
+        getManagerAgentCount(actor.id, orgId),
+      ]);
+      return { managerTeamMembers, managerTeamPerformance, managerAgentCount };
+    }
   }
+
   if (actor.role === 'agent') {
     const agentLeadCounts = await getAgentLeadCounts(actor.id);
     return { agentLeadCounts };
   }
+
   return {};
 }

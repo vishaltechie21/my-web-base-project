@@ -698,17 +698,40 @@ export default function HRMSSidebarNav({
       {showDocuments && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('documents')} onMouseLeave={handleMouseLeave}>
           {isOther || isAgent ? (
-            <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
-              <NavItem
-                to="/hrms/documents"
-                icon={<i className="fas fa-file" aria-hidden></i>}
-                label="Documents"
-                onClick={onNavigate}
-                collapsed={collapsed}
-                iconColorClass="text-blue-500"
-                {...guardProps}
-              />
-            </div>
+            hasTeamVisibility(profile) ? (
+              <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
+                <NavItem
+                  to="/hrms/documents"
+                  icon={<i className="fas fa-file-alt" aria-hidden></i>}
+                  label="My Documents"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                  iconColorClass="text-blue-500"
+                  {...guardProps}
+                />
+                <NavItem
+                  to="/hrms/team-documents"
+                  icon={<i className="fas fa-users-cog" aria-hidden></i>}
+                  label="Team Documents"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                  iconColorClass="text-blue-500"
+                  {...guardProps}
+                />
+              </div>
+            ) : (
+              <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
+                <NavItem
+                  to="/hrms/documents"
+                  icon={<i className="fas fa-file" aria-hidden></i>}
+                  label="Documents"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                  iconColorClass="text-blue-500"
+                  {...guardProps}
+                />
+              </div>
+            )
           ) : (
             <>
               <SectionHeader

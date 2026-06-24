@@ -5,6 +5,7 @@ import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
 import { IVRWaleService, IVRWaleWebhookPayload } from '../services/ivrwaleService.js';
 import { CustomRequest } from '../middleware/auth.js';
+import { CallLogScopeService } from '../services/callLogScopeService.js';
 import axios from 'axios';
 
 export class IVRWaleController {
@@ -43,7 +44,15 @@ export class IVRWaleController {
 
       // Status filter
       if (status) {
-        const statusValues = String(status).split(',').map(s => s.trim()).filter(Boolean);
+        let statusValues: string[];
+        if (Array.isArray(status)) {
+          statusValues = status.map(String);
+        } else {
+          statusValues = String(status).split(',').map((s) => s.trim()).filter(Boolean);
+        }
+        if (statusValues.length === 1 && statusValues[0] === 'missed') {
+          statusValues = ['missed', 'no_answer', 'busy'];
+        }
         if (statusValues.length === 1) {
           query = query.eq('call_status', statusValues[0]);
         } else if (statusValues.length > 1) {
@@ -56,21 +65,13 @@ export class IVRWaleController {
         query = query.eq('call_type', callType);
       }
 
-      // Role-based visibility
-      if (userRole === 'agent') {
-        query = query.eq('agent_id', userId);
-      } else if (userRole === 'manager') {
-        const { data: teamAgents } = await supabase
-          .from('users')
-          .select('id')
-          .eq('parent_id', userId)
-          .eq('role', 'agent');
-        const agentIds = (teamAgents || []).map((a: { id: string }) => a.id);
-        if (agentIds.length > 0) {
-          query = query.or(`agent_id.in.(${agentIds.join(',')}),agent_id.eq.${userId}`);
-        } else {
-          query = query.eq('agent_id', userId);
-        }
+      const scopedUserIds =
+        userRole !== 'administrator' && userRole !== 'organization'
+          ? await CallLogScopeService.resolveScopedUserIds(organizationId, userId)
+          : null;
+
+      if (scopedUserIds) {
+        query = CallLogScopeService.applyAgentScopeToQuery(query, scopedUserIds);
       }
 
       if (agentId) query = query.eq('agent_id', agentId);

@@ -17,7 +17,7 @@ import { PretextContent } from '../../components/PretextContent'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { useAuthorizationAccess } from '../../components/layout/authorization-context'
 import { useFeatures } from '../../hooks/useFeatures'
-import { canUserClickToCallOnLead, isAssignedLeadOwner } from '../../utils/crmAccess'
+import { canUserClickToCallOnLead, isAssignedLeadOwner, canUserViewCallHistory } from '../../utils/crmAccess'
 
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_GENERAL_TEXT_LENGTH } from '../../utils/inputSanitizers'
 
@@ -72,6 +72,7 @@ export default function LeadProfileOverview({
         hasFeature,
         can
     ) && hasPermissionSync(profile || null, 'available_for_calls')
+    const showCallHistory = canUserViewCallHistory(profile || null, hasPermission, hasFeature)
     // const isManager = profile?.role === 'manager'
     const isOrganization = profile?.role === 'organization'
     // const isAdministrator = profile?.role === 'administrator'
@@ -1135,7 +1136,7 @@ export default function LeadProfileOverview({
                     </div>
                 )}
 
-                {(lead.phone || lead.mobile) && (
+                {showCallHistory && (lead.phone || lead.mobile) && (
                     <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                         <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                             <i className="fas fa-history mr-3 text-primary"></i>

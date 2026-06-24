@@ -255,6 +255,27 @@ export class HierarchyService {
   }
 
   /**
+   * Structural descendants + delegated grants for data scoping (leads, calls, tasks, counts).
+   * Falls back to direct parent_id children when organizationId is unavailable.
+   */
+  static async resolveDataScopeUserIds(
+    organizationId: string | null | undefined,
+    viewerUserId: string
+  ): Promise<string[]> {
+    const orgId = organizationId ?? null;
+    if (orgId) {
+      return this.getVisibleTeamUserIds(orgId, viewerUserId);
+    }
+
+    const { data: legacyDescendants } = await supabase
+      .from('users')
+      .select('id')
+      .eq('parent_id', viewerUserId);
+
+    return (legacyDescendants || []).map((u) => String(u.id));
+  }
+
+  /**
    * All team members the user may view: structural descendants + delegated visibility grants.
    * Use for data visibility: leads, attendance, leaves, my-team, dashboards.
    */

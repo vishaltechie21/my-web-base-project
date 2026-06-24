@@ -30,6 +30,7 @@ export class RuleManagementService {
     parentId?: string;
     status?: string;
     permission?: string;
+    allOrgUsers?: boolean;
   }): Promise<Array<Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status' | 'parent_id'>>> {
     const query = new URLSearchParams();
     query.append('organization_id', params.organizationId);
@@ -44,6 +45,9 @@ export class RuleManagementService {
     }
     if (params.permission) {
       query.append('permission', params.permission);
+    }
+    if (params.allOrgUsers) {
+      query.append('allOrgUsers', 'true');
     }
 
     const response = await fetch(`${API_BASE_URL}/api/users?${query.toString()}`, {
@@ -297,10 +301,14 @@ export class RuleManagementService {
    * Fetches all active members in the organization regardless of role.
    * Used for project assignments where any team member can be assigned.
    */
-  static async getAvailableMembers(organizationId: string): Promise<Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status' | 'parent_id'>[]> {
+  static async getAvailableMembers(
+    organizationId: string,
+    allOrgUsers = false
+  ): Promise<Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status' | 'parent_id'>[]> {
     return this.fetchUsers({
       organizationId,
-      status: 'active'
+      status: 'active',
+      allOrgUsers
       // No role filter — include agents, managers, HR, etc.
     });
   }
