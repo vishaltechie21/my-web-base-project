@@ -102,11 +102,17 @@ export function getSidebarAccess(
     hasPermission('module_access_inventory') ||
     hasPermission('access_units_table_view') ||
     hasPermission('access_units_grid_view') ||
+    hasPermission('view_plot_available') ||
     hasPermission('view_tooltip_available') ||
+    hasPermission('view_plot_hold') ||
     hasPermission('view_tooltip_hold') ||
+    hasPermission('view_plot_strong_hold') ||
     hasPermission('view_tooltip_strong_hold') ||
+    hasPermission('view_plot_sold') ||
     hasPermission('view_tooltip_sold') ||
+    hasPermission('view_plot_registry') ||
     hasPermission('view_tooltip_registry') ||
+    hasPermission('view_plot_resell') ||
     hasPermission('view_tooltip_resell') ||
     hasPermission('can_see_overdue_price');
 
