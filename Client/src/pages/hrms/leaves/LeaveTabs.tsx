@@ -815,15 +815,15 @@ export function LeaveCalendarTab({
   const getStatusColor = (status: LeaveRequestStatus) => {
     switch (status) {
       case 'approved':
-        return 'bg-success-light border-success text-success'
+        return 'border-success bg-success-light text-success-dark'
       case 'pending':
-        return 'bg-warning-light border-warning text-warning'
+        return 'border-warning bg-warning-light text-warning-dark'
       case 'rejected':
-        return 'bg-error-light border-error text-error'
+        return 'border-error bg-error-light text-error-dark'
       case 'cancelled':
-        return 'bg-neutral-100 border-neutral-400 text-neutral-600'
+        return 'border-neutral-400 bg-neutral-100 text-neutral-600'
       default:
-        return 'bg-neutral-200 border-neutral-300 text-neutral-700'
+        return 'border-neutral-400 bg-neutral-100 text-neutral-600'
     }
   }
 
@@ -1093,16 +1093,7 @@ export function LeaveCalendarTab({
                       const initials = getInitials(empName)
                       const firstName = getFirstName(empName)
 
-                      let borderClass = 'border-l-4'
-                      if (status === 'approved') {
-                        borderClass += ' border-success bg-success-light text-success-dark'
-                      } else if (status === 'pending') {
-                        borderClass += ' border-warning bg-warning-light text-warning-dark'
-                      } else if (status === 'rejected') {
-                        borderClass += ' border-error bg-error-light text-error-dark'
-                      } else {
-                        borderClass += ' border-neutral-400 bg-neutral-100 text-neutral-600'
-                      }
+                       const borderClass = 'border-l-4 ' + getStatusColor(status as LeaveRequestStatus)
 
                       return (
                         <div
