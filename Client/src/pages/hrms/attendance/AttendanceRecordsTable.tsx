@@ -1,21 +1,30 @@
 import { useNavigate } from 'react-router-dom'
-import type { AttendanceRecord, WorkingShift } from '../../../types/hrms'
+import type { WorkingShift, AttendanceStatus, AttendanceSource } from '../../../types/hrms'
 import type { CrmUserProfile } from '../../../types/user'
 import { StatCard } from '../dashboard/components/StatCard'
 
+export interface AttendanceDisplayRecord {
+  id: string
+  employee: CrmUserProfile
+  date: string
+  check_in_time: string | null
+  check_out_time: string | null
+  total_work_hours: number | null
+  status: AttendanceStatus | 'no_attendance'
+  remarks: string | null
+  attendance_source: AttendanceSource | null
+  isLate?: boolean
+}
+
 interface AttendanceRecordsTableProps {
-  /** All employees in scope */
-  employees: CrmUserProfile[]
-  /** Filtered + paginated employees to display */
-  paginatedEmployees: CrmUserProfile[]
-  /** Filtered employees (for count display) */
-  filteredEmployees: CrmUserProfile[]
-  /** Today attendance map keyed by user_id */
-  employeeTodayAttendance: Map<string, AttendanceRecord>
-  /** IDs of employees on leave today */
-  todayOnLeaveIds: Set<string>
-  /** IDs of employees who are late today */
-  todayLateIds: Set<string>
+  /** Filtered + paginated records to display */
+  paginatedRecords: AttendanceDisplayRecord[]
+  /** Filtered records (for count display) */
+  filteredRecords: AttendanceDisplayRecord[]
+  /** Total number of records (for count display) */
+  totalRecordsCount: number
+  /** Is date range filter active? */
+  isDateRangeActive: boolean
 
   // Stats for summary cards
   totalEmployees: number
@@ -65,16 +74,33 @@ function truncateRemarks(text: string | null, maxChars = 20): { display: string;
   return { display: text.slice(0, maxChars) + '...', isTruncated: true }
 }
 
+/** Format date string for display */
+function formatRecordDate(dateStr: string): string {
+  const dateObj = new Date(dateStr)
+  if (isNaN(dateObj.getTime())) return dateStr
+  return dateObj.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+}
+
+/** Check if date is today */
+function isToday(dateStr: string): boolean {
+  const todayStr = new Date().toISOString().split('T')[0]
+  return dateStr === todayStr
+}
+
 /**
- * Team/Org/HR attendance records table showing today's attendance for all employees
+ * Team/Org/HR attendance records table showing attendance display records
  * with stat summary cards above it.
  */
 export default function AttendanceRecordsTable({
-  employees,
-  paginatedEmployees,
-  filteredEmployees,
-  employeeTodayAttendance,
-  todayLateIds,
+  paginatedRecords,
+  filteredRecords,
+  totalRecordsCount,
+  isDateRangeActive,
   totalEmployees,
   todayPresent,
   todayAbsent,
@@ -116,7 +142,7 @@ export default function AttendanceRecordsTable({
               return (
                 <StatCard
                   key={key}
-                  title="Total Employees"
+                  title={isDateRangeActive ? 'Employees in Scope' : 'Total Employees'}
                   value={totalEmployees}
                   icon="fas fa-users"
                   variant="primary"
@@ -134,7 +160,7 @@ export default function AttendanceRecordsTable({
               return (
                 <StatCard
                   key={key}
-                  title="Today Present"
+                  title={isDateRangeActive ? 'Present Records' : 'Today Present'}
                   value={todayPresent}
                   icon="fas fa-check-circle"
                   variant="success"
@@ -155,7 +181,7 @@ export default function AttendanceRecordsTable({
               return (
                 <StatCard
                   key={key}
-                  title="Today Absent"
+                  title={isDateRangeActive ? 'Absent Records' : 'Today Absent'}
                   value={todayAbsent}
                   icon="fas fa-times-circle"
                   variant="error"
@@ -176,7 +202,7 @@ export default function AttendanceRecordsTable({
               return (
                 <StatCard
                   key={key}
-                  title="On Leave Today"
+                  title={isDateRangeActive ? 'Leave Records' : 'On Leave Today'}
                   value={todayOnLeave}
                   icon="fas fa-calendar-times"
                   variant="warning"
@@ -197,7 +223,7 @@ export default function AttendanceRecordsTable({
               return (
                 <StatCard
                   key={key}
-                  title="Today Late"
+                  title={isDateRangeActive ? 'Late Records' : 'Today Late'}
                   value={todayLate}
                   icon="fas fa-clock"
                   variant="error"
@@ -225,11 +251,11 @@ export default function AttendanceRecordsTable({
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold text-neutral-900">Attendance Records</h2>
 
-          {employees.length > 0 && (
+          {totalRecordsCount > 0 && (
             <div className="flex items-center space-x-3">
               <p className="text-sm text-neutral-600">
-                Showing {filteredEmployees.length} of {employees.length} employee
-                {employees.length !== 1 ? 's' : ''}
+                Showing {filteredRecords.length} of {totalRecordsCount} {isDateRangeActive ? 'record' : 'employee'}
+                {totalRecordsCount !== 1 ? 's' : ''}
               </p>
 
               {/* Items per page selector */}
@@ -348,13 +374,13 @@ export default function AttendanceRecordsTable({
           )}
         </div>
 
-        {filteredEmployees.length === 0 ? (
+        {filteredRecords.length === 0 ? (
           <div className="text-center py-12">
             <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
               <i className="fas fa-users text-neutral-400 text-2xl"></i>
             </div>
-            <p className="text-neutral-600 text-lg mb-2">No employees found</p>
-            {employees.length > 0 && (
+            <p className="text-neutral-600 text-lg mb-2">No {isDateRangeActive ? 'records' : 'employees'} found</p>
+            {totalRecordsCount > 0 && (
               <p className="text-sm text-neutral-500">Try adjusting your filters or search terms</p>
             )}
           </div>
@@ -412,12 +438,10 @@ export default function AttendanceRecordsTable({
                 </tr>
               </thead>
               <tbody>
-                {paginatedEmployees.map((employee, index) => {
-                  const todayRecord = employeeTodayAttendance.get(employee.id)
-                  const today = new Date()
-                  today.setHours(0, 0, 0, 0)
-                  const isLate = todayLateIds.has(employee.id)
-                  const rowBgColor = todayRecord
+                {paginatedRecords.map((record, index) => {
+                  const employee = record.employee
+                  const isLate = record.isLate
+                  const rowBgColor = record.status !== 'absent' && record.status !== 'no_attendance'
                     ? 'bg-success/5'
                     : index % 2 === 0
                       ? 'bg-white'
@@ -425,7 +449,7 @@ export default function AttendanceRecordsTable({
 
                   return (
                     <tr
-                      key={employee.id}
+                      key={record.id}
                       onClick={() => navigate(`/hrms/attendance/employee/${employee.id}`)}
                       className={`border-b border-neutral-200 hover:bg-primary/5 transition-colors cursor-pointer ${rowBgColor}`}
                     >
@@ -466,22 +490,19 @@ export default function AttendanceRecordsTable({
                       <td className="py-4 px-5 whitespace-nowrap">
                         <div>
                           <div className="font-medium text-neutral-900 text-sm">
-                            {today.toLocaleDateString('en-US', {
-                              weekday: 'short',
-                              month: 'short',
-                              day: 'numeric',
-                              year: 'numeric',
-                            })}
+                            {formatRecordDate(record.date)}
                           </div>
-                          <span className="text-xs text-primary font-medium">Today</span>
+                          {isToday(record.date) && (
+                            <span className="text-xs text-primary font-medium">Today</span>
+                          )}
                         </div>
                       </td>
                       <td className="py-4 px-5 whitespace-nowrap">
-                        {todayRecord?.check_in_time ? (
+                        {record.check_in_time ? (
                           <span
                             className={`font-semibold text-sm ${isLate ? 'text-error' : 'text-neutral-900'}`}
                           >
-                            {new Date(todayRecord.check_in_time).toLocaleTimeString('en-US', {
+                            {new Date(record.check_in_time).toLocaleTimeString('en-US', {
                               hour: '2-digit',
                               minute: '2-digit',
                               hour12: true,
@@ -495,9 +516,9 @@ export default function AttendanceRecordsTable({
                         )}
                       </td>
                       <td className="py-4 px-5 whitespace-nowrap">
-                        {todayRecord?.check_out_time ? (
+                        {record.check_out_time ? (
                           <span className="font-semibold text-neutral-900 text-sm">
-                            {new Date(todayRecord.check_out_time).toLocaleTimeString('en-US', {
+                            {new Date(record.check_out_time).toLocaleTimeString('en-US', {
                               hour: '2-digit',
                               minute: '2-digit',
                               hour12: true,
@@ -508,28 +529,28 @@ export default function AttendanceRecordsTable({
                         )}
                       </td>
                       <td className="py-4 px-5 whitespace-nowrap">
-                        {todayRecord?.total_work_hours ? (
+                        {record.total_work_hours ? (
                           <span className="font-bold text-primary text-sm">
-                            {todayRecord.total_work_hours.toFixed(1)}h
+                            {record.total_work_hours.toFixed(1)}h
                           </span>
                         ) : (
                           <span className="text-neutral-400 text-sm">-</span>
                         )}
                       </td>
                       <td className="py-4 px-5 capitalize whitespace-nowrap">
-                        {todayRecord ? (
+                        {record.status !== 'no_attendance' ? (
                           <span
                             className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-block ${
-                              todayRecord.status === 'present'
+                              record.status === 'present'
                                 ? 'bg-success/10 text-success'
-                                : todayRecord.status === 'absent'
+                                : record.status === 'absent'
                                   ? 'bg-error/10 text-error'
-                                  : todayRecord.status === 'on_leave'
+                                  : record.status === 'on_leave'
                                     ? 'bg-warning/10 text-warning'
                                     : 'bg-info/10 text-info'
                             }`}
                           >
-                            {todayRecord.status.replace('_', ' ')}
+                            {record.status.replace('_', ' ')}
                           </span>
                         ) : (
                           <span className="px-3 py-1.5 rounded-md text-xs font-semibold bg-neutral-100 text-neutral-500 inline-block">
@@ -540,33 +561,33 @@ export default function AttendanceRecordsTable({
                       <td className="py-4 px-5 whitespace-nowrap">
                         <span
                           className={`text-xs font-medium px-2 py-1 rounded-lg ${
-                            todayRecord?.remarks?.includes('Early')
-                              ? 'bg-green-600/10 text-success'
-                              : todayRecord?.remarks?.includes('Late')
-                                ? 'bg-red-600/10 text-error'
-                                : todayRecord?.remarks?.includes('On Time')
-                                  ? 'bg-blue-600/10 text-blue-600'
+                            record.remarks?.includes('Early')
+                              ? 'bg-success/10 text-success'
+                              : record.remarks?.includes('Late')
+                                ? 'bg-error/10 text-error'
+                                : record.remarks?.includes('On Time')
+                                  ? 'bg-info/10 text-info'
                                   : 'text-neutral-600'
                           }`}
-                          title={todayRecord?.remarks || ''}
+                          title={record.remarks || ''}
                         >
-                          {truncateRemarks(todayRecord?.remarks || null).display}
+                          {truncateRemarks(record.remarks).display}
                         </span>
                       </td>
                       <td className="py-4 px-5 whitespace-nowrap">
-                        {todayRecord ? (
+                        {record.attendance_source ? (
                           <div className="flex items-center">
                             <i
                               className={`fas ${
-                                todayRecord.attendance_source === 'biometric'
+                                record.attendance_source === 'biometric'
                                   ? 'fa-fingerprint'
-                                  : todayRecord.attendance_source === 'mobile_app'
+                                  : record.attendance_source === 'mobile_app'
                                     ? 'fa-mobile-alt'
                                     : 'fa-edit'
                               } text-neutral-500 mr-2 text-sm`}
                             ></i>
                             <span className="text-xs text-neutral-600 capitalize">
-                              {todayRecord.attendance_source.replace('_', ' ')}
+                              {record.attendance_source.replace('_', ' ')}
                             </span>
                           </div>
                         ) : (

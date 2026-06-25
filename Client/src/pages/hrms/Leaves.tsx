@@ -1223,6 +1223,7 @@ export default function Leaves() {
             }}
             globalEmployees={employees}
             loadingGlobalEmployees={loadingEmployees}
+            hideLocalFilters={true}
           />
         )}
         {activeTab === 'types' && (
