@@ -11,7 +11,6 @@ import { supabase } from '../../lib/supabase'
 
 import FilterSlidebar, {
   type ZohoFilterData,
-  type FieldFilter,
   type ZohoStyleFilterPanelHandle,
 } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
@@ -73,13 +72,13 @@ export default function Attendance() {
 
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([])
   const [employees, setEmployees] = useState<CrmUserProfile[]>([])
-  const [totalEmployees, setTotalEmployees] = useState(0)
-  const [todayPresent, setTodayPresent] = useState(0)
-  const [todayAbsent, setTodayAbsent] = useState(0)
-  const [todayOnLeave, setTodayOnLeave] = useState(0)
+  const [_totalEmployees, setTotalEmployees] = useState(0)
+  const [_todayPresent, setTodayPresent] = useState(0)
+  const [_todayAbsent, setTodayAbsent] = useState(0)
+  const [_todayOnLeave, setTodayOnLeave] = useState(0)
   const [todayOnLeaveIds, setTodayOnLeaveIds] = useState<Set<string>>(new Set())
   const [leaveDataLoaded, setLeaveDataLoaded] = useState(false)
-  const [todayLate, setTodayLate] = useState(0)
+  const [_todayLate, setTodayLate] = useState(0)
   const [todayLateIds, setTodayLateIds] = useState<Set<string>>(new Set())
   const [todayAttendance, setTodayAttendance] = useState<AttendanceRecord | null>(null)
 
@@ -845,7 +844,7 @@ export default function Attendance() {
     }
 
     loadData()
-  }, [profile, profile?.id, organizationId, profileLoading, organizationLoading, selectedMonth, isTeamOnlyHrms, activeDateRange?.from, activeDateRange?.to])
+  }, [profile, profile?.id, organizationId, profileLoading, organizationLoading, selectedMonth, isTeamOnlyHrms, activeDateRange])
 
   // Auto-mark absent for current employee if shift ended
   useEffect(() => {

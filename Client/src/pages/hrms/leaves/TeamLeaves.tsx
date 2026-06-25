@@ -1178,6 +1178,27 @@ export default function TeamLeaves() {
 
                 {/* Top Right Filters */}
                 <div className="flex flex-wrap items-center gap-3">
+                  {/* Search Bar */}
+                  <div className="relative w-full sm:w-[250px] md:w-[300px]">
+                    <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400 text-sm"></i>
+                    <input
+                      type="text"
+                      placeholder="Search leaves by employee, type, or reason..."
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      className="w-full rounded-lg border border-neutral-300 py-2 pl-10 pr-10 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-primary bg-white text-neutral-800"
+                    />
+                    {searchTerm && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchTerm('')}
+                        className="absolute inset-y-0 right-0 flex items-center pr-3 text-neutral-400 hover:text-neutral-600 cursor-pointer border-none bg-transparent"
+                      >
+                        <i className="fas fa-times-circle text-xs"></i>
+                      </button>
+                    )}
+                  </div>
+
                   {/* Filters Button */}
                   <button
                     type="button"

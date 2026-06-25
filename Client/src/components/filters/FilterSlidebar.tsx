@@ -2208,7 +2208,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       return filters
     }
     return []
-  }, [normalizedEntityType, departments, statusOptions, formNames, subsources, websiteSources, userRole, organizations, managers, agents, isTeamsEntity, plotSizes, soldByOptions, soldToOptions, holdByOptions, hasAgentFilterPermission])
+  }, [normalizedEntityType, departments, statusOptions, formNames, subsources, websiteSources, userRole, organizations, managers, agents, isTeamsEntity, plotSizes, soldByOptions, soldToOptions, holdByOptions, hasAgentFilterPermission, leaveTypesData, userHasTeamVisibility])
 
   const [fieldFilters, setFieldFilters] = useState<FieldFilter[]>(getFieldFilters())
 
