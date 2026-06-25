@@ -1097,3 +1097,23 @@ input[type="number"] {
   z-index: 9999;
   animation: fade-in 0.3s ease-out;
 }
+
+
+/* --- Breathing Animation for High-Value Enquiry Count --- */
+@keyframes breathe {
+
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 15px rgba(239, 68, 68, 0.3);
+  }
+
+  50% {
+    transform: scale(1.08);
+    box-shadow: 0 0 30px rgba(239, 68, 68, 0.6), 0 0 50px rgba(239, 68, 68, 0.3);
+  }
+}
+
+.animate-breathe {
+  animation: breathe 2s ease-in-out infinite;
+}

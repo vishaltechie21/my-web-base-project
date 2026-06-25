@@ -25,6 +25,94 @@ const sanitizeAlphaInput = (value: string) => sanitizeAlphabeticInput(value)
 import { hasPermissionSync } from '../../utils/permissions'
 
 /**
+ * AnimatedCounter component for animating number count-up with highlight effects
+ * Shows extra highlighting when value is greater than 5 with breathing animation
+ */
+const AnimatedCounter: React.FC<{ value: number; size?: 'small' | 'large' }> = ({ value, size = 'large' }) => {
+    const [displayValue, setDisplayValue] = React.useState(0);
+    const [isAnimating, setIsAnimating] = React.useState(false);
+    
+    // Check if value is greater than 5 for special highlighting
+    const isHighValue = value > 5;
+    
+    React.useEffect(() => {
+        setIsAnimating(true);
+        let start = 0;
+        const end = value;
+        const duration = 1500; // 1.5 seconds animation
+        const increment = end / (duration / 16); // 60fps
+        
+        const timer = setInterval(() => {
+            start += increment;
+            if (start >= end) {
+                setDisplayValue(end);
+                clearInterval(timer);
+                // Keep highlight for a moment after animation completes
+                setTimeout(() => setIsAnimating(false), 500);
+            } else {
+                setDisplayValue(Math.floor(start));
+            }
+        }, 16);
+        
+        return () => {
+            clearInterval(timer);
+            setIsAnimating(false);
+        };
+    }, [value]);
+    
+    const sizeClasses = size === 'small' 
+        ? 'text-sm px-2 py-0.5' 
+        : 'text-2xl px-3 py-1';
+    
+    // Different colors and effects based on value
+    const getHighlightClasses = () => {
+        if (isHighValue) {
+            // Red/danger highlight for > 5 enquiries with breathing animation
+            if (isAnimating) {
+                return 'bg-gradient-to-r from-red-500/40 via-red-400/30 to-red-500/40 text-red-900 shadow-xl shadow-red-500/60 scale-110 border-2 border-red-400';
+            }
+            // Continuous breathing effect after animation
+            return 'bg-red-500/20 text-red-900 hover:bg-red-500/30 shadow-md shadow-red-500/30 border-2 border-red-300';
+        } else {
+            // Normal warning/yellow highlight for <= 5 enquiries
+            if (isAnimating) {
+                return 'bg-gradient-to-r from-warning/30 via-warning/20 to-warning/30 text-warning-dark shadow-lg shadow-warning/50 scale-105';
+            }
+            return 'bg-warning/10 text-warning-dark hover:bg-warning/20';
+        }
+    };
+    
+    return (
+        <span 
+            className={`
+                inline-block 
+                font-bold 
+                ${sizeClasses}
+                rounded-lg
+                transition-all 
+                duration-300 
+                transform 
+                hover:scale-110
+                ${getHighlightClasses()}
+                ${isHighValue && !isAnimating ? 'animate-breathe' : ''}
+                ${isAnimating ? 'animate-pulse' : ''}
+            `}
+            style={{
+                textShadow: isAnimating 
+                    ? isHighValue 
+                        ? '0 0 25px rgba(239, 68, 68, 0.8), 0 0 40px rgba(239, 68, 68, 0.4)' 
+                        : '0 0 20px rgba(251, 191, 36, 0.5)' 
+                    : isHighValue
+                        ? '0 0 15px rgba(239, 68, 68, 0.4)'
+                        : 'none',
+            }}
+        >
+            {displayValue}
+        </span>
+    );
+};
+
+/**
  * Overview tab content for the lead profile page.
  * Handles personal/contact cards, company/site visit sections, and the sidebar panels.
  */
@@ -878,9 +966,10 @@ export default function LeadProfileOverview({
                                             )}
                                         </div>
                                         <div className="flex items-center gap-3 text-xs text-neutral-500">
-                                            <span className="flex items-center">
-                                                <i className="fas fa-layer-group mr-1"></i>
-                                                Total Enquiries: {totalEnquiries}
+                                            <span className="flex items-center gap-1">
+                                                <i className="fas fa-layer-group animate-bounce" style={{ animationDuration: '2s' }}></i>
+                                                <span className="font-medium">Total Enquiries:</span>
+                                                <AnimatedCounter value={totalEnquiries} size="small" />
                                             </span>
                                             <span className="flex items-center">
                                                 <i className="fas fa-lock mr-1"></i>
@@ -1007,14 +1096,23 @@ export default function LeadProfileOverview({
                                     </div>
                                 )}
                                 {totalEnquiries > 0 && (
-                                    <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
-                                        <div className="flex items-center mb-2">
-                                            <i className="fas fa-layer-group text-warning mr-2"></i>
-                                            <h3 className="text-sm font-medium text-neutral-600">Total Enquiries</h3>
+                                    <div className={`
+                                        rounded-xl p-6 border-2 shadow-lg hover:shadow-xl transition-all duration-300
+                                        ${totalEnquiries > 5 
+                                            ? 'bg-gradient-to-br from-red-100 via-red-50 to-red-100 border-red-400 hover:border-red-500 animate-breathe' 
+                                            : 'bg-gradient-to-br from-warning/10 via-warning/5 to-warning/10 border-warning/30 hover:border-warning/50'
+                                        }
+                                    `}>
+                                        <div className="flex items-center mb-3">
+                                            <i className={`fas fa-layer-group text-xl mr-3 ${totalEnquiries > 5 ? 'text-red-600 animate-bounce' : 'text-warning animate-bounce'}`} style={{ animationDuration: totalEnquiries > 5 ? '1s' : '2s' }}></i>
+                                            <h3 className={`text-base font-semibold ${totalEnquiries > 5 ? 'text-red-800' : 'text-neutral-700'}`}>
+                                                Total Enquiries
+                                                {totalEnquiries > 5 && <span className="ml-2 text-xs px-2 py-1 bg-red-600 text-white rounded-full animate-pulse">High!</span>}
+                                            </h3>
                                         </div>
-                                        <p className="text-lg font-semibold text-neutral-900">
-                                            {totalEnquiries}
-                                        </p>
+                                        <div className="flex items-center justify-center">
+                                            <AnimatedCounter value={totalEnquiries} />
+                                        </div>
                                     </div>
                                 )}
                                 {lead.subsource && (
