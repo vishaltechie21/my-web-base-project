@@ -35,7 +35,7 @@ export default function DealProfile() {
         if (!id) return
         try {
             const data = await fetchLeadByIdApi(id)
-            setLead(data)
+            setLead(data.lead as LeadRow)
             setError(null)
         } catch (err) {
             setError('Failed to load deal details')

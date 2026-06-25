@@ -9,6 +9,11 @@ interface DealDetailsGridProps {
 }
 
 export default function DealDetailsGrid({ lead }: DealDetailsGridProps) {
+    const leadDetails = lead as LeadRow & {
+        site_visit_date?: string | null
+        project_id?: string | null
+    }
+
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             {/* Personal Intelligence Card */}
@@ -62,11 +67,11 @@ export default function DealDetailsGrid({ lead }: DealDetailsGridProps) {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                     <div className="p-6 bg-neutral-50/50 rounded-3xl border border-neutral-100">
                         <div className="text-[10px] font-black text-neutral-400 uppercase tracking-widest mb-2">Visit Scheduled</div>
-                        <div className="text-lg font-black text-neutral-900">{lead.site_visit_date ? formatDate(lead.site_visit_date) : 'Not Scheduled'}</div>
+                        <div className="text-lg font-black text-neutral-900">{leadDetails.site_visit_date ? formatDate(leadDetails.site_visit_date) : 'Not Scheduled'}</div>
                     </div>
                     <div className="p-6 bg-neutral-50/50 rounded-3xl border border-neutral-100">
                         <div className="text-[10px] font-black text-neutral-400 uppercase tracking-widest mb-2">Project Interest</div>
-                        <div className="text-lg font-black text-neutral-900">{lead.project_id ? 'Verified Project' : 'General Inquiry'}</div>
+                        <div className="text-lg font-black text-neutral-900">{leadDetails.project_id ? 'Verified Project' : 'General Inquiry'}</div>
                     </div>
                     <div className="p-6 bg-neutral-50/50 rounded-3xl border border-neutral-100">
                         <div className="text-[10px] font-black text-neutral-400 uppercase tracking-widest mb-2">Location Context</div>
