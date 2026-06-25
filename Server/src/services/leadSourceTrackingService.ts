@@ -113,7 +113,6 @@ export class LeadSourceTrackingService {
       .from("leads")
       .update({
         enquiry_count: nextCount,
-        updated_at: new Date().toISOString(),
       })
       .eq("id", leadId);
 

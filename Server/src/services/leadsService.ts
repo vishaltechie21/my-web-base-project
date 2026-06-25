@@ -72,13 +72,13 @@ export class LeadsService {
     if (queryParams.status) query = query.eq('status', queryParams.status);
     if (queryParams.source) query = query.eq('source', queryParams.source);
     if (queryParams.phone) query = query.ilike('phone', `%${queryParams.phone}%`);
-    
+
     // Pagination
     const page = parseInt(queryParams.page || '1') || 1;
     const limit = parseInt(queryParams.limit || '1000') || 1000;
     const start = (page - 1) * limit;
     const end = start + limit - 1;
-    
+
     query = query.range(start, end).order('created_at', { ascending: false });
 
     const { data, error, count } = await query;
@@ -86,9 +86,19 @@ export class LeadsService {
     const leads = data || [];
     assertLeadRecords(leads);
 
-    const leadsWithTracking = await LeadSourceTrackingService.attachTrackingToLeads(
-      leads
-    );
+    // Safely attach tracking data - if it fails, return leads without tracking
+    let leadsWithTracking
+    try {
+      leadsWithTracking = await LeadSourceTrackingService.attachTrackingToLeads(leads);
+    } catch (trackingError) {
+      console.error('Failed to attach lead source tracking, returning leads without tracking:', trackingError);
+      // Return leads with empty tracking arrays as fallback
+      leadsWithTracking = leads.map(lead => ({
+        ...lead,
+        lead_source_tracking: [],
+        total_enquiries: Math.max(Number(lead.enquiry_count ?? 1), 1),
+      }));
+    }
 
     return { data: leadsWithTracking, count };
   }
@@ -107,7 +117,19 @@ export class LeadsService {
     assertCanViewLead(lead as { organization_id?: string | null; assigned_to?: string | null }, ctx, managerAssigneeIds);
 
     const leadWithDefaults = await this.applySiteVisitDefaults(lead);
-    return LeadSourceTrackingService.attachTrackingToLead(leadWithDefaults);
+
+    // Safely attach tracking data - if it fails, return lead without tracking
+    try {
+      return await LeadSourceTrackingService.attachTrackingToLead(leadWithDefaults);
+    } catch (trackingError) {
+      console.error('Failed to attach lead source tracking, returning lead without tracking:', trackingError);
+      // Return lead with empty tracking arrays as fallback
+      return {
+        ...leadWithDefaults,
+        lead_source_tracking: [],
+        total_enquiries: Math.max(Number(leadWithDefaults.enquiry_count ?? 1), 1),
+      };
+    }
   }
 
   private static async applySiteVisitDefaults(lead: LeadRecord): Promise<LeadRecord> {
@@ -292,6 +314,7 @@ export class LeadsService {
       name: _name,        // not a leads column — mapped to full_name below
       budget: _budget,    // not a leads column
       source: _source,    // not a leads column — mapped to lead_source below
+      updated_at: _updated_at, // not a leads column (doesn't exist yet)
       ...cleanParams
     } = params as Record<string, unknown>;
 
@@ -374,7 +397,7 @@ export class LeadsService {
 
   static async updateLead(params: UpdateLeadParams) {
     const { id, updateData, userRole, userId, organizationId, assignerPermissions } = params;
-    
+
     // Verify access first
     const existing = await this.getLeadById(id, userRole, userId, organizationId);
 
@@ -419,7 +442,7 @@ export class LeadsService {
     // Add timeline events for status or stage changes
     const oldStatus = (existing as any).status;
     const newStatus = cleanUpdateData.status;
-    
+
     if (newStatus && newStatus !== oldStatus) {
       await supabase.from('timeline_events').insert({
         lead_id: id,
@@ -439,7 +462,7 @@ export class LeadsService {
 
     const oldStage = (existing as any).deal_stage;
     const newStage = cleanUpdateData.deal_stage;
-    
+
     if (newStage && newStage !== oldStage) {
       await supabase.from('timeline_events').insert({
         lead_id: id,
@@ -483,40 +506,40 @@ export class LeadsService {
     const preparedLeads = leads.map((l, index) => {
       // Validate that lead has name (first_name, last_name, full_name, or name)
       const hasName = l.first_name || l.last_name || l.full_name || l.name;
-      
+
       // Validate that lead has phone (required)
       const hasPhone = l.phone;
-      
+
       if (!hasName) {
         throw new Error(`Row ${index + 1}: Missing name field (first_name, last_name, or full_name required)`);
       }
-      
+
       if (!hasPhone) {
         throw new Error(`Row ${index + 1}: Missing phone number`);
       }
-      
+
       // Build prepared lead with explicit field handling
       const prepared: Record<string, unknown> = {
         // Required fields
         id: l.id,
-        
+
         // Name fields
         first_name: l.first_name || null,
         last_name: l.last_name || null,
         full_name: l.full_name || null,
-        
+
         // Contact fields
         phone: l.phone || null,
         email: l.email || null,
         mobile: l.mobile || null,
-        
+
         // Address fields
         street: l.street || null,
         city: l.city || null,
         state: l.state || null,
         postal_code: l.postal_code || null,
         country: l.country || null,
-        
+
         // Other fields
         title: l.title || null,
         company: l.company || null,
@@ -527,26 +550,26 @@ export class LeadsService {
         web_page: l.web_page || null,
         email_opt_out: l.email_opt_out || null,
         description: l.description || null,
-        
+
         // Status and lead source
         status: l.status || 'Not Contacted',
         lead_source: l.lead_source || 'Excel Import',
-        
+
         // Deal fields
         is_deal: l.is_deal || false,
-        
+
         // Organization and user fields
         organization_id: organizationId,
-        
+
         // Default empty array for plot_ids (required field)
         plot_ids: []
       };
-      
+
       return prepared;
     });
 
     const { data, error } = await supabase.from('leads').insert(preparedLeads).select();
-    
+
     if (error) {
       console.error('❌ Supabase insert error:', {
         code: error.code,
@@ -556,7 +579,7 @@ export class LeadsService {
       });
       throw new Error(`Database insert failed: ${error.message}`);
     }
-    
+
     console.log('✅ Leads inserted successfully:', data?.length);
     return data;
   }
@@ -570,7 +593,7 @@ export class LeadsService {
     } else if (userRole === 'agent') {
       query = query.eq('assigned_to', userId);
     }
-    
+
     const { data, error } = await query;
     if (error) throw error;
 
@@ -586,21 +609,20 @@ export class LeadsService {
   static async convertToSale(leadId: string, saleData: { total_value: number }, userRole: string, userId: string, organizationId?: string | null) {
     // Verify access
     const lead = await this.getLeadById(leadId, userRole, userId, organizationId);
-    
+
     if (lead.is_deal) {
       throw new Error('Lead is already converted to a deal');
     }
 
     // Example logic using a transaction-like process
     const { data: updatedLead, error: leadError } = await supabase.from('leads')
-      .update({ 
-        is_deal: true, 
+      .update({
+        is_deal: true,
         status: 'closed_won',
         deal_value: saleData.total_value,
-        updated_at: new Date().toISOString()
       })
       .eq('id', leadId).select().single();
-      
+
     if (leadError) throw leadError;
 
     // Create sale record

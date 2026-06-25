@@ -78,9 +78,19 @@ export class LeadsPageService {
       }
     }
 
-    const leadsWithTracking = await LeadSourceTrackingService.attachTrackingToLeads(
-      allLeads
-    )
+    // Safely attach tracking data - if it fails, return leads without tracking
+    let leadsWithTracking
+    try {
+      leadsWithTracking = await LeadSourceTrackingService.attachTrackingToLeads(allLeads)
+    } catch (trackingError) {
+      console.error('Failed to attach lead source tracking, returning leads without tracking:', trackingError)
+      // Return leads with empty tracking arrays as fallback
+      leadsWithTracking = allLeads.map(lead => ({
+        ...lead,
+        lead_source_tracking: [],
+        total_enquiries: Math.max(Number(lead.enquiry_count ?? 1), 1),
+      }))
+    }
 
     return { leads: leadsWithTracking, organizations }
   }
@@ -105,8 +115,8 @@ export class LeadsPageService {
       userRole === 'organization'
         ? userId
         : (userRole === 'administrator' && forOrganizationId
-            ? forOrganizationId
-            : (ctx.organizationId ?? null))
+          ? forOrganizationId
+          : (ctx.organizationId ?? null))
 
     if (allOrgUsers && orgId) {
       q = q.eq('organization_id', orgId)
