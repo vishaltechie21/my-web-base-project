@@ -1,18 +1,48 @@
 import { useState, useEffect, useCallback } from 'react'
-import type { Agent } from '../types/assignment'
+import type { CrmUserProfile } from '../types/user'
 import { ProjectAgentService } from '../services/projectAgentService'
 import { RuleManagementService } from '../services/ruleManagementService'
-import type { CrmUserProfile } from '../types/user'
+
+type ProjectMember = Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status' | 'parent_id'>
+
+function mergeAssignedMembersIntoAvailable(
+  available: ProjectMember[],
+  projectAgents: Array<{
+    agent_id: string
+    is_active: boolean
+    users?: { id: string; name: string; email: string } | null
+  }>
+): ProjectMember[] {
+  const byId = new Map(available.map((member) => [member.id, member]))
+
+  for (const assignment of projectAgents) {
+    if (!assignment.is_active || byId.has(assignment.agent_id) || !assignment.users) {
+      continue
+    }
+    byId.set(assignment.agent_id, {
+      id: assignment.agent_id,
+      name: assignment.users.name,
+      email: assignment.users.email,
+      role: 'agent',
+      status: 'active',
+      parent_id: null,
+    })
+  }
+
+  return Array.from(byId.values()).sort((a, b) => a.name.localeCompare(b.name))
+}
 
 /**
  * Hook for managing project agent assignments
- * Handles loading agents, tracking assignments, and managing protected/locked agents
+ * Handles loading members, tracking assignments, and managing protected/locked members
  */
 export const useProjectAgents = (
   projectId: string | undefined,
-  profile: CrmUserProfile | null | undefined
+  profile: CrmUserProfile | null | undefined,
+  organizationId?: string | null,
+  showAllAssignableUsers = false
 ) => {
-  const [availableAgents, setAvailableAgents] = useState<Agent[]>([])
+  const [availableAgents, setAvailableAgents] = useState<ProjectMember[]>([])
   const [assignedAgentIds, setAssignedAgentIds] = useState<string[]>([])
   const [initialAssignedAgentIds, setInitialAssignedAgentIds] = useState<string[]>([])
   const [loadingAgents, setLoadingAgents] = useState(false)
@@ -20,25 +50,23 @@ export const useProjectAgents = (
   const [lockedAgentIds, setLockedAgentIds] = useState<Set<string>>(new Set())
 
   const loadAgents = useCallback(async () => {
-    if (!profile?.organization_id || !projectId) return
+    const orgId = profile?.organization_id || organizationId
+    if (!orgId || !projectId) return
 
     try {
       setLoadingAgents(true)
-      // Load available agents
-      const agents = await RuleManagementService.getAvailableAgents(profile.organization_id)
-      // Filter to ensure only agents (not other roles)
-      const agentOnlyList = agents.filter(a => a.role === 'agent').map(a => ({
-        ...a,
-        role: 'agent' as const,
-        parent_id: a.parent_id ?? undefined
-      }));
-      setAvailableAgents(agentOnlyList)
+      // Load either assignable agents or all active members depending on permission
+      const members = showAllAssignableUsers
+        ? await RuleManagementService.getAvailableMembers(orgId)
+        : await RuleManagementService.getAvailableAgents(orgId)
 
-      // Load assigned agents for this project
-      const projectAgents = await ProjectAgentService.getProjectAgents(projectId)
-      const assignedIds = projectAgents
-        .filter(pa => pa.is_active)
-        .map(pa => pa.agent_id)
+      // Load assigned agents with user details so every linked member is visible in the UI
+      const projectAgents = await ProjectAgentService.getProjectAgentsWithDetails(projectId)
+      const activeProjectAgents = projectAgents.filter((pa) => pa.is_active)
+      const assignedIds = activeProjectAgents.map((pa) => pa.agent_id)
+      const mergedMembers = mergeAssignedMembersIntoAvailable(members, activeProjectAgents)
+      setAvailableAgents(mergedMembers)
+
       setAssignedAgentIds(assignedIds)
       setInitialAssignedAgentIds(assignedIds) // Store initial state for change detection
 
@@ -47,19 +75,19 @@ export const useProjectAgents = (
 
       // Check which agents are protected (assigned via rules or other projects)
       const protectedSet = new Set<string>()
-      for (const agent of agents) {
-        const protectionStatus = await ProjectAgentService.isAgentProtected(agent.id)
+      for (const member of mergedMembers) {
+        const protectionStatus = await ProjectAgentService.isAgentProtected(member.id)
         if (protectionStatus.isProtected) {
-          protectedSet.add(agent.id)
+          protectedSet.add(member.id)
         }
       }
       setProtectedAgentIds(protectedSet)
     } catch (error) {
-      console.error('Error loading agents:', error)
+      console.error('Error loading members:', error)
     } finally {
       setLoadingAgents(false)
     }
-  }, [profile?.organization_id, projectId])
+  }, [profile?.organization_id, organizationId, projectId, showAllAssignableUsers])
 
   useEffect(() => {
     if (projectId && profile) {
@@ -84,4 +112,3 @@ export const useProjectAgents = (
     reloadAgents: loadAgents
   }
 }
-

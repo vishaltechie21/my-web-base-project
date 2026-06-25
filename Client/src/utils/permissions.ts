@@ -1,5 +1,20 @@
 import type { OrganizationPermission, CrmUserProfile, CRMFeature } from '../types/user'
 import { SessionContextApi } from '../services/sessionContextService'
+import { resolveMemberEntitlements } from './roleEntitlementDefaults'
+import { getCachedOrganizationFeatures, validateFeatures, checkFeatureMatching } from './features'
+
+type InternalMemberRole = 'hr' | 'manager' | 'agent' | 'other'
+
+function asInternalMemberRole(user: CrmUserProfile): InternalMemberRole | null {
+  const role = user.role
+  if (role === 'hr' || role === 'manager' || role === 'agent' || role === 'other') {
+    return role
+  }
+  if (user.system_role === 'user') {
+    return 'other'
+  }
+  return null
+}
 
 // Re-export OrganizationPermission for use in other modules
 export type { OrganizationPermission }
@@ -9,6 +24,7 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   transfer_agents: 'Transfer agents to a different manager',
   delete_managers: 'Delete managers from the organization',
   delete_agents: 'Delete agents from the organization',
+  assign_lead: 'Allow lead to be assigned to this user and allow them to view their assigned leads',
   add_managers: 'Add managers to the organization',
   add_agents: 'Add agents to the organization',
   create_employees: 'Create new employee profiles',
@@ -16,6 +32,7 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   edit_employees: 'Edit employee information',
   delete_employees: 'Delete employees from the organization',
   manage_attendance: 'Manage and mark employee attendance (including manual entries)',
+  manage_manual_attendance: 'Mark and update manual attendance records',
   approve_leaves: 'Approve or reject leave requests',
   manage_performance: 'Manage employee performance and KPIs',
   manage_documents: 'Manage employee documents',
@@ -30,6 +47,7 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   configure_biometric: 'Configure biometric attendance devices',
   manage_hr_tasks: 'Create, delete, and update HRMS tasks and statuses',
   manage_departments: 'Create department management',
+  view_previous_month_attendance: 'Allow employees to see their previous month attendance',
   access_leads: 'Access Leads page and view leads list',
   access_leads_readonly: 'Read-only access to Leads page (view only)',
   access_lead_profile: 'Access to view detailed lead profile and timeline',
@@ -38,6 +56,7 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   access_task_performance: 'Access to view task performance analytics',
   access_call_history: 'Access to view call logs and history',
   access_caller_desk: 'Access to Caller Desk for making and receiving calls',
+  access_live_calls: 'Access to View Live Calls page',
   export_leads: 'Allow exporting lead data to CSV/Excel',
   export_calls: 'Allow exporting call history data',
   export_tasks: 'Allow exporting task and performance data',
@@ -48,25 +67,75 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   access_lost_deals: 'Access to view lost deals history',
   access_reopen_requests: 'Access to view and manage deal reopen requests',
   create_task: 'Allow creating new tasks on leads and deals',
+  recruitment: 'Manage job applications and recruitment',
   access_agent_filter: 'Allow to view agent filter with CallerDesk availability active',
   access_agent_filter_leads: 'Allow to view agent filter in Leads with CallerDesk availability active',
   access_agent_filter_tasks: 'Allow to view agent filter in Tasks with CallerDesk availability active',
   access_agent_filter_calls: 'Allow to view agent filter in Calls with CallerDesk availability active',
   access_agent_filter_deals: 'Allow to view agent filter in Deals with CallerDesk availability active',
-  manage_unit_timeline: 'Allow editing and deleting events in the Unit Timeline',
-  edit_unit_btn: 'Allow updating unit details',
-  only_view_available_units: 'Only allow to view available units',
+  view_tooltip_available: 'Allow viewing Available units details and tooltip',
+  edit_unit_available: 'Allow updating Available unit details',
+  edit_timeline_available: 'Allow editing Available unit timeline events',
+  view_tooltip_hold: 'Allow viewing On Hold units details and tooltip',
+  edit_unit_hold: 'Allow updating On Hold unit details',
+  edit_timeline_hold: 'Allow editing On Hold unit timeline events',
+  view_tooltip_strong_hold: 'Allow viewing Strong Hold units details and tooltip',
+  edit_unit_strong_hold: 'Allow updating Strong Hold unit details',
+  edit_timeline_strong_hold: 'Allow editing Strong Hold unit timeline events',
+  view_tooltip_sold: 'Allow viewing Booked units details and tooltip',
+  edit_unit_sold: 'Allow updating Booked unit details',
+  edit_timeline_sold: 'Allow editing Booked unit timeline events',
+  view_tooltip_registry: 'Allow viewing Registered units details and tooltip',
+  edit_unit_registry: 'Allow updating Registered unit details',
+  edit_timeline_registry: 'Allow editing Registered unit timeline events',
+  view_tooltip_resell: 'Allow viewing Resell units details and tooltip',
+  edit_unit_resell: 'Allow updating Resell unit details',
+  edit_timeline_resell: 'Allow editing Resell unit timeline events',
+  can_export_units: 'Allow exporting unit details to Excel',
+  access_units_table_view: 'Allow table/list view access to projects/units',
+  access_units_grid_view: 'Allow grid/full-page view access to projects/units',
+  view_own_held_units: 'Only view units held by oneself',
+  view_own_strong_held_units: 'Only view units strong-held by oneself',
+  view_own_booked_units: 'Only view units booked (sold) by oneself',
+  change_unit_status_via_deal_stages: 'Allow changing unit status via deal stages',
   module_access_leads: 'Allow access to Leads module',
   module_access_deals: 'Allow access to Deal Management module',
   module_access_calls: 'Allow access to Call Management module',
   module_access_tasks: 'Allow access to Task Management module',
   module_access_inventory: 'Allow access to Inventory module',
   module_access_team: 'Allow access to Team Management module',
-  module_access_hrms: 'Allow access to HRMS module'
+  module_access_hrms: 'Allow access to HRMS module',
+  access_whatsapp: 'Access WhatsApp Integration page',
+  access_google_ads: 'Access Google Ads Integration page',
+  can_see_overdue_price: 'Allow viewing Overdue Price Units page',
+  view_only_added_units: 'Only view added unit boxes (hides empty slots and compacts layout)',
+  view_unit_timeline: 'Allow viewing unit history and timeline events',
+  can_add_projects: 'Allow creating projects',
+  can_edit_projects: 'Allow editing projects',
+  edit_profile: 'Edit employee profile details',
+  status_change: 'Change employee status',
+  reporting_manager: 'Assign or change reporting manager',
+  working_shift: 'Configure and assign working shifts',
+  working_days: 'Configure and assign working day plans',
+  receive_leave: 'Receive and accept leave requests',
+  accept_leave_request: 'Approve or reject leave requests (Approve/Reject buttons access)',
+  delete_document_btn: 'Delete document button access',
+  create_department_btn: 'Create department button access',
+  available_for_calls: 'Available for calls (Show/hide the call button on lead profiles)',
+  edit_deal_stages: 'Edit deal stages (Allow progressing deal stages)',
+  edit_lead_status: 'Edit lead status (Allow updating the lead status dropdown)',
+  create_hr_tasks: 'Create new HRMS tasks',
+  change_team_password: 'Change password of team members',
+  access_team_sessions: 'View active sessions for yourself and your visible team',
+  revoke_team_sessions: 'Revoke active sessions for users in your visible team',
+  access_performance_reports: 'View performance reports for yourself and your visible team',
+  access_inventory_dashboard: 'View Inventory Dashboard for your assigned projects',
+  access_all_org_agents_booked_by: 'Show all assign users in Units and Projects',
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'access_leads',
+  'assign_lead',
   'access_leads_readonly',
   'access_lead_profile',
   'access_open_tasks',
@@ -74,6 +143,7 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'access_task_performance',
   'access_call_history',
   'access_caller_desk',
+  'access_live_calls',
   'export_leads',
   'export_calls',
   'export_tasks',
@@ -89,24 +159,202 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'access_agent_filter_tasks',
   'access_agent_filter_calls',
   'access_agent_filter_deals',
-  'manage_unit_timeline',
-  'edit_unit_btn',
-  'only_view_available_units',
+  'view_tooltip_available',
+  'edit_unit_available',
+  'edit_timeline_available',
+  'view_tooltip_hold',
+  'edit_unit_hold',
+  'edit_timeline_hold',
+  'view_tooltip_strong_hold',
+  'edit_unit_strong_hold',
+  'edit_timeline_strong_hold',
+  'view_tooltip_sold',
+  'edit_unit_sold',
+  'edit_timeline_sold',
+  'view_tooltip_registry',
+  'edit_unit_registry',
+  'edit_timeline_registry',
+  'view_tooltip_resell',
+  'edit_unit_resell',
+  'edit_timeline_resell',
+  'can_export_units',
+  'access_units_grid_view',
+  'view_own_held_units',
+  'view_own_strong_held_units',
+  'view_own_booked_units',
+  'change_unit_status_via_deal_stages',
   'module_access_leads',
   'module_access_deals',
   'module_access_calls',
   'module_access_tasks',
   'module_access_inventory',
   'module_access_team',
-  'module_access_hrms'
+  'module_access_hrms',
+  'access_whatsapp',
+  'access_google_ads',
+  'can_see_overdue_price',
+  'view_only_added_units',
+  'view_unit_timeline',
+  'can_add_projects',
+  'can_edit_projects',
+  'available_for_calls',
+  'edit_deal_stages',
+  'edit_lead_status',
+  'access_team_sessions',
+  'revoke_team_sessions',
+  'access_performance_reports',
+  'access_inventory_dashboard',
+  'access_all_org_agents_booked_by',
 ]
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
   'add_managers',
   'add_agents',
   'delete_managers',
-  'delete_agents'
+  'delete_agents',
+  'transfer_agents',
 ]
+
+export const PERMISSION_TO_FEATURE_MAP: Partial<Record<OrganizationPermission, CRMFeature>> = {
+  transfer_agents: 'team_management',
+  delete_managers: 'team_management',
+  delete_agents: 'team_management',
+  assign_lead: 'leads',
+  add_managers: 'team_management',
+  add_agents: 'team_management',
+  create_employees: 'hrms_employees',
+  view_employees: 'hrms_employees',
+  edit_employees: 'hrms_employees',
+  delete_employees: 'hrms_employees',
+  edit_profile: 'hrms_employees',
+  status_change: 'hrms_employees',
+  reporting_manager: 'hrms_employees',
+  working_shift: 'hrms_employees',
+  working_days: 'hrms_employees',
+  manage_attendance: 'hrms_attendance',
+  manage_manual_attendance: 'hrms_attendance',
+  configure_biometric: 'hrms_attendance',
+  view_previous_month_attendance: 'hrms_attendance',
+  approve_leaves: 'hrms_leaves',
+  receive_leave: 'hrms_leaves',
+  accept_leave_request: 'hrms_leaves',
+  manage_performance: 'hrms_performance',
+  manage_documents: 'hrms_documents',
+  delete_document_btn: 'hrms_documents',
+  manage_hr_tasks: 'hrms_tasks',
+  create_hr_tasks: 'hrms_tasks',
+  change_team_password: 'hrms_employees',
+  recruitment: 'hrms_recruitment',
+  manage_onboarding: 'hrms_onboarding',
+  manage_offboarding: 'hrms_onboarding',
+  manage_departments: 'hrms_departments',
+  create_department_btn: 'hrms_departments',
+  manage_payroll_management: 'hrms_payroll',
+  configure_payroll: 'hrms_payroll',
+  view_payroll: 'hrms_payroll',
+  generate_payroll: 'hrms_payroll',
+  approve_payroll_org: 'hrms_payroll',
+  approve_payroll_admin: 'hrms_payroll',
+  access_leads: 'leads',
+  access_leads_readonly: 'leads',
+  access_lead_profile: 'leads',
+  export_leads: 'leads',
+  access_deals: 'deals',
+  access_won_deals: 'deals',
+  access_lost_deals: 'deals',
+  access_reopen_requests: 'deals',
+  export_deals: 'deals',
+  access_open_tasks: 'tasks',
+  access_closed_tasks: 'tasks',
+  access_task_performance: 'tasks',
+  create_task: 'tasks',
+  export_tasks: 'tasks',
+  access_call_history: 'calling',
+  access_caller_desk: 'calling',
+  access_live_calls: 'calling',
+  export_calls: 'calling',
+  manage_assignment_rules: 'assignment_rules',
+  access_agent_filter: 'calling',
+  access_agent_filter_leads: 'leads',
+  access_agent_filter_tasks: 'tasks',
+  access_agent_filter_calls: 'calling',
+  access_agent_filter_deals: 'deals',
+  view_tooltip_available: 'units',
+  edit_unit_available: 'units',
+  edit_timeline_available: 'units',
+  view_tooltip_hold: 'units',
+  edit_unit_hold: 'units',
+  edit_timeline_hold: 'units',
+  view_tooltip_strong_hold: 'units',
+  edit_unit_strong_hold: 'units',
+  edit_timeline_strong_hold: 'units',
+  view_tooltip_sold: 'units',
+  edit_unit_sold: 'units',
+  edit_timeline_sold: 'units',
+  view_tooltip_registry: 'units',
+  edit_unit_registry: 'units',
+  edit_timeline_registry: 'units',
+  view_tooltip_resell: 'units',
+  edit_unit_resell: 'units',
+  edit_timeline_resell: 'units',
+  can_export_units: 'units',
+  access_units_grid_view: 'units',
+  view_own_held_units: 'units',
+  view_own_strong_held_units: 'units',
+  view_own_booked_units: 'units',
+  change_unit_status_via_deal_stages: 'units',
+  access_all_org_agents_booked_by: 'units',
+  module_access_leads: 'leads',
+  module_access_deals: 'deals',
+  module_access_calls: 'calling',
+  module_access_tasks: 'tasks',
+  module_access_inventory: 'units',
+  module_access_team: 'team_management',
+  module_access_hrms: 'hrms',
+  access_whatsapp: 'integrations',
+  access_google_ads: 'integrations',
+  can_see_overdue_price: 'units',
+  view_only_added_units: 'units',
+  view_unit_timeline: 'units',
+  can_add_projects: 'units',
+  can_edit_projects: 'units',
+  available_for_calls: 'leads',
+  edit_lead_status: 'leads',
+  edit_deal_stages: 'deals',
+  // Session permissions are standalone — grantable without enabling the Team Management module.
+}
+
+export function getRequiredFeatureForPermission(
+  permission: OrganizationPermission
+): CRMFeature | null {
+  return PERMISSION_TO_FEATURE_MAP[permission] ?? null
+}
+
+export function isPermissionAvailableForFeatures(
+  permission: OrganizationPermission,
+  selectedFeatures: CRMFeature[]
+): boolean {
+  const requiredFeature = getRequiredFeatureForPermission(permission)
+  if (!requiredFeature) {
+    return true
+  }
+  return checkFeatureMatching(selectedFeatures, requiredFeature)
+}
+
+export function stripPermissionsForFeatures(
+  permissions: OrganizationPermission[],
+  selectedFeatures: CRMFeature[]
+): OrganizationPermission[] {
+  return permissions.filter((permission) =>
+    isPermissionAvailableForFeatures(permission, selectedFeatures)
+  )
+}
+
+export function getPermissionsForFeature(feature: CRMFeature): OrganizationPermission[] {
+  return (Object.entries(PERMISSION_TO_FEATURE_MAP) as Array<[OrganizationPermission, CRMFeature]>)
+    .filter(([, mappedFeature]) => mappedFeature === feature)
+    .map(([permission]) => permission)
+}
 
 export const HRMS_PERMISSIONS: OrganizationPermission[] = [
   'create_employees',
@@ -114,6 +362,7 @@ export const HRMS_PERMISSIONS: OrganizationPermission[] = [
   'edit_employees',
   'delete_employees',
   'manage_attendance',
+  'manage_manual_attendance',
   'approve_leaves',
   'manage_performance',
   'manage_documents',
@@ -123,7 +372,20 @@ export const HRMS_PERMISSIONS: OrganizationPermission[] = [
   'manage_payroll_management',
   'configure_biometric',
   'manage_hr_tasks',
-  'manage_departments'
+  'manage_departments',
+  'recruitment',
+  'view_previous_month_attendance',
+  'edit_profile',
+  'status_change',
+  'reporting_manager',
+  'working_shift',
+  'working_days',
+  'receive_leave',
+  'accept_leave_request',
+  'delete_document_btn',
+  'create_department_btn',
+  'create_hr_tasks',
+  'change_team_password'
 ]
 
 // Cache for organization permissions to avoid repeated DB calls
@@ -168,207 +430,138 @@ export function clearAllPermissionCaches() {
   organizationPermissionsCache.clear()
 }
 
-// Check if user has specific permission (async version)
-export async function hasPermission(user: CrmUserProfile | null, permission: OrganizationPermission): Promise<boolean> {
-  if (!user) return false
-
-  // Administrator is read-only
-  if (user.role === 'administrator') return false
-
-  // Organization and HR check their own permissions
-  if (user.role === 'organization' || user.role === 'hr') {
-    return user.permissions?.includes(permission) ?? false
+function getCachedOrganizationPermissions(organizationId: string | null): OrganizationPermission[] {
+  if (!organizationId) {
+    return []
   }
-
-  // Managers and Agents inherit permissions from their organization
-  if (user.role === 'manager' || user.role === 'agent') {
-    const orgPermissions = await getOrganizationPermissions(user.organization_id)
-    const hasPerm = orgPermissions.includes(permission)
-
-    if (!hasPerm && user.role === 'manager' && permission.startsWith('module_access_')) {
-      const hasAnyModulePerm = orgPermissions.some(p => p.startsWith('module_access_')) || 
-                               (user.permissions || []).some(p => p.startsWith('module_access_'));
-      if (!hasAnyModulePerm) return true;
-    }
-
-    return hasPerm
+  const cached = organizationPermissionsCache.get(organizationId)
+  if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
+    return cached.permissions
   }
-
-  return false
+  return []
 }
 
-// Check if user has specific permission (synchronous version)
-// Note: For managers/agents, this only works if permissions are pre-loaded
-// export function hasPermissionSync(user: CrmUserProfile | null, permission: OrganizationPermission, orgPermissions?: OrganizationPermission[]): boolean {
-//   if (!user) return false
+/** Resolved permissions for a user (sync). Uses role defaults + org cache when profile rows are incomplete. */
+export function getEffectivePermissionsSync(user: CrmUserProfile): OrganizationPermission[] {
+  if (user.role === 'organization') {
+    return validatePermissions((user.permissions ?? []).map(String))
+  }
 
-//   // Administrator is read-only
-//   if (user.role === 'administrator') return false
+  if (user.role === 'hr') {
+    const orgId = user.organization_id
+    return resolveMemberEntitlements({
+      role: 'hr',
+      orgPermissions: getCachedOrganizationPermissions(orgId),
+      orgFeatures: ['hrms'],
+      userPermissions: (user.permissions ?? null) as OrganizationPermission[] | null,
+      userFeatures: (user.features ?? null) as CRMFeature[] | null,
+    }).permissions
+  }
 
-//   // Organization and HR check their own permissions
-//   if (user.role === 'organization' || user.role === 'hr') {
-//     return user.permissions?.includes(permission) ?? false
-//   }
+  const memberRole = asInternalMemberRole(user)
+  if (!memberRole) {
+    return validatePermissions((user.permissions ?? []).map(String))
+  }
 
-//   // For managers/agents, use provided org permissions or check cache
-//   if (user.role === 'manager' || user.role === 'agent') {
-//     if (orgPermissions) {
-//       return orgPermissions.includes(permission)
-//     }
+  const orgId = user.organization_id
+  const resolved = resolveMemberEntitlements({
+    role: memberRole,
+    orgPermissions: getCachedOrganizationPermissions(orgId),
+    orgFeatures: orgId ? getCachedOrganizationFeatures(orgId) : [],
+    userPermissions: (user.permissions ?? null) as OrganizationPermission[] | null,
+    userFeatures: (user.features ?? null) as CRMFeature[] | null,
+  })
 
-//     // Check cache
-//     if (user.organization_id) {
-//       const cached = organizationPermissionsCache.get(user.organization_id)
-//       if (cached) {
-//         return cached.permissions.includes(permission)
-//       }
-//     }
+  return validatePermissions(resolved.permissions.map(String))
+}
 
-//     return false
-//   }
+export async function hasPermission(
+  user: CrmUserProfile | null,
+  permission: OrganizationPermission
+): Promise<boolean> {
+  if (!user) {
+    return false
+  }
 
-//   return false
-// }
+  if (user.role === 'administrator') {
+    return false
+  }
 
+  const effectivePermissions = await getUserPermissions(user)
+  return effectivePermissions.includes(permission)
+}
+
+/**
+ * Synchronous permission check.
+ * @param effectivePermissions Pre-resolved list from PermissionProvider or getUserPermissions.
+ */
 export function hasPermissionSync(
   user: CrmUserProfile | null,
   permission: OrganizationPermission,
-  orgPermissions?: OrganizationPermission[]
+  effectivePermissions?: OrganizationPermission[]
 ): boolean {
-  if (!user) return false
+  if (!user) {
+    return false
+  }
 
-  // ✅ Administrator and Organization have full access unless restricted by features
-  if (user.role === 'administrator' || user.role === 'organization') {
-    // If user has restricted features, we must check if the permission requires a feature
+  if (user.role === 'organization') {
+    if (permission === 'view_only_added_units') {
+      return false
+    }
     if (user.features && user.features.length > 0) {
-      const permissionToFeatureMap: Partial<Record<OrganizationPermission, string>> = {
-        'access_leads': 'leads',
-        'access_leads_readonly': 'leads',
-        'access_lead_profile': 'leads',
-        'export_leads': 'leads',
-        'access_deals': 'deals',
-        'access_won_deals': 'deals',
-        'access_lost_deals': 'deals',
-        'access_reopen_requests': 'deals',
-        'export_deals': 'deals',
-        'access_open_tasks': 'tasks',
-        'access_closed_tasks': 'tasks',
-        'access_task_performance': 'tasks',
-        'create_task': 'tasks',
-        'export_tasks': 'tasks',
-        'access_call_history': 'calling',
-        'access_caller_desk': 'calling',
-        'export_calls': 'calling',
-        'manage_assignment_rules': 'assignment_rules',
-        'manage_attendance': 'hrms',
-        'approve_leaves': 'hrms',
-        'manage_performance': 'hrms',
-        'manage_documents': 'hrms',
-        'manage_onboarding': 'hrms',
-        'manage_offboarding': 'hrms',
-        'configure_payroll': 'hrms',
-        'manage_payroll_management': 'hrms',
-        'view_payroll': 'hrms',
-        'generate_payroll': 'hrms',
-        'approve_payroll_admin': 'hrms',
-        'approve_payroll_org': 'hrms',
-        'configure_biometric': 'hrms',
-        'manage_hr_tasks': 'hrms',
-        'manage_departments': 'hrms',
-        'manage_unit_timeline': 'units',
-        'edit_unit_btn': 'units',
-        'only_view_available_units': 'units',
-        'module_access_leads': 'leads',
-        'module_access_deals': 'deals',
-        'module_access_calls': 'calling',
-        'module_access_tasks': 'tasks',
-        'module_access_inventory': 'units',
-        'module_access_team': 'leads'
-      };
-
-      const requiredFeature = permissionToFeatureMap[permission];
-      if (requiredFeature) {
-        return user.features.includes(requiredFeature as CRMFeature);
+      const requiredFeature = getRequiredFeatureForPermission(permission)
+      if (requiredFeature && requiredFeature !== 'units') {
+        return checkFeatureMatching(user.features as CRMFeature[], requiredFeature)
       }
     }
-    return true;
+    return true
   }
 
-  let hasPerm = false;
-  let hasAnyModulePerm = false;
-
-  // ✅ Use the provided list if available (this is the most fresh data from context)
-  if (orgPermissions) {
-    hasPerm = orgPermissions.includes(permission)
-    hasAnyModulePerm = orgPermissions.some(p => p.startsWith('module_access_'))
-  }
-  // ✅ Fallback to user's own permissions (for Organization, HR, and custom overrides)
-  else if (user.permissions?.includes(permission)) {
-    hasPerm = true
-  } 
-  // ✅ Fallback to cache for manager/agent if orgPermissions not provided
-  else if (['manager', 'agent'].includes(user.role) && user.organization_id) {
-    const cached = organizationPermissionsCache.get(user.organization_id)
-    if (cached) {
-      hasPerm = cached.permissions.includes(permission)
-      hasAnyModulePerm = cached.permissions.some(p => p.startsWith('module_access_'))
+  if (user.role === 'administrator') {
+    if (user.features && user.features.length > 0) {
+      const requiredFeature = getRequiredFeatureForPermission(permission)
+      if (requiredFeature) {
+        return checkFeatureMatching(user.features as CRMFeature[], requiredFeature)
+      }
     }
+    return true
   }
 
-  if (!hasAnyModulePerm && user.permissions) {
-    hasAnyModulePerm = user.permissions.some(p => p.startsWith('module_access_'))
-  }
+  const permissions = effectivePermissions ?? getEffectivePermissionsSync(user)
 
-  if (!hasPerm && user.role === 'manager' && permission.startsWith('module_access_')) {
-    if (!hasAnyModulePerm) return true;
-  }
-
-  return hasPerm
+  return permissions.includes(permission)
 }
 
-// Get all permissions for a user
 export async function getUserPermissions(user: CrmUserProfile | null): Promise<OrganizationPermission[]> {
-  if (!user) return []
+  if (!user) {
+    return []
+  }
 
-  // Administrator and Organization get full permissions (usually filtered by features in UI)
   if (user.role === 'administrator' || user.role === 'organization') {
     return getAvailablePermissions()
   }
 
-  // HR get permissions from their own record
-  if (user.role === 'hr') {
-    return user.permissions || []
+  const memberRole = asInternalMemberRole(user)
+  if (!memberRole) {
+    return validatePermissions((user.permissions ?? []).map(String))
   }
 
-  // Managers, Agents, and Other roles check their own permissions first (user-specific overrides)
-  // then fallback to organization permissions
-  const userSpecificPermissions = user.permissions || []
-  
-  if (['manager', 'agent'].includes(user.role)) {
-    const orgPermissions = await getOrganizationPermissions(user.organization_id)
-    // Merge user permissions with org permissions
-    const merged = Array.from(new Set([...userSpecificPermissions, ...orgPermissions]))
+  const orgId = user.organization_id
+  const orgPermissions = orgId ? await getOrganizationPermissions(orgId) : []
+  const orgFeaturesRaw = orgId ? await SessionContextApi.getOrganizationFeatures(orgId) : []
+  const orgFeatures = validateFeatures(
+    (Array.isArray(orgFeaturesRaw) ? orgFeaturesRaw : []).map(String)
+  )
 
-    if (user.role === 'manager') {
-      const hasAnyModulePerm = merged.some(p => p.startsWith('module_access_'));
-      if (!hasAnyModulePerm) {
-        const modulePerms: OrganizationPermission[] = [
-          'module_access_leads', 'module_access_deals', 'module_access_calls', 
-          'module_access_tasks', 'module_access_inventory', 'module_access_team'
-        ];
-        return Array.from(new Set([...merged, ...modulePerms]));
-      }
-    }
+  const resolved = resolveMemberEntitlements({
+    role: memberRole,
+    orgPermissions,
+    orgFeatures,
+    userPermissions: (user.permissions ?? null) as OrganizationPermission[] | null,
+    userFeatures: (user.features ?? null) as CRMFeature[] | null,
+  })
 
-    return merged
-  }
-
-  // Other role: ONLY use their own permissions (no organization inheritance)
-  if (user.role === 'other') {
-    return userSpecificPermissions
-  }
-
-  return userSpecificPermissions
+  return validatePermissions(resolved.permissions.map(String))
 }
 
 // Check if user can perform action

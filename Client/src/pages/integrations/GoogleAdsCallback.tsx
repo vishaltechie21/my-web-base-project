@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { API_BASE_URL } from '../../api';
 import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
-import { googleAdsAPI } from '../../lib/google-ads-api';
+import { createGoogleAdsAPI } from '../../lib/google-ads-api';
 
 interface GoogleAdsAccount {
   customerId: string;
@@ -44,7 +44,7 @@ export default function GoogleAdsCallback() {
       }
 
       // Exchange code for tokens
-      const tokens = await googleAdsAPI.exchangeCodeForTokens(code);
+      const tokens = await createGoogleAdsAPI().exchangeCodeForTokens(code);
       
       
       // Check if account already exists

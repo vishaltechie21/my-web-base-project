@@ -18,7 +18,7 @@ export default function LeadSourceStats({
   organizationId,
   agentId,
   className = '',
-  userRole,
+  userRole: _userRole,
   onCardClick,
   activeFilter
 }: LeadSourceStatsProps) {
@@ -105,6 +105,8 @@ export default function LeadSourceStats({
         return 'housing-logo' // Special marker for housing logo
       case 'callerdesk':
         return 'callerdesk-logo' // Special marker for CallerDesk logo
+      case 'ivrwale':
+        return 'ivrwale-logo' // Special marker for IVRWale logo
       case 'manual entry':
         return 'fas fa-keyboard' // Icon for manual entry
       case 'excel import':
@@ -130,6 +132,8 @@ export default function LeadSourceStats({
         return 'bg-transparent'
       case 'callerdesk':
         return 'bg-transparent'
+      case 'ivrwale':
+        return 'bg-transparent'
       case 'manual entry':
         return 'bg-gradient-warning text-white' // Color for manual entry
       case 'excel import':
@@ -153,6 +157,8 @@ export default function LeadSourceStats({
         return 'bg-gradient-to-br from-white via-white to-[#f05a28]/[0.05]'
       case 'callerdesk':
         return 'bg-gradient-to-br from-white via-white to-cyan-500/[0.05]'
+      case 'ivrwale':
+        return 'bg-gradient-to-br from-white via-white to-primary/[0.05]'
       case 'tata tele':
         return 'bg-gradient-to-br from-white via-white to-red-600/[0.05]'
       case 'manual entry':
@@ -178,6 +184,8 @@ export default function LeadSourceStats({
         return 'from-[#f05a28] to-red-500'
       case 'callerdesk':
         return 'from-cyan-500 to-teal-500'
+      case 'ivrwale':
+        return 'from-primary to-indigo-500'
       case 'tata tele':
         return 'from-red-600 to-orange-500'
       case 'manual entry':
@@ -193,10 +201,6 @@ export default function LeadSourceStats({
     if (onCardClick) {
       onCardClick(source)
     }
-  }
-
-  if (userRole !== 'administrator' && userRole !== 'organization') {
-    return null
   }
 
   if (loading) {
@@ -317,6 +321,8 @@ export default function LeadSourceStats({
                           alt="CallerDesk"
                           className="w-full h-full object-contain rounded-lg"
                         />
+                      ) : getSourceIcon(stat.source) === 'ivrwale-logo' ? (
+                        <i className="fas fa-tachometer-alt text-3xl text-primary"></i>
                       ) : getSourceIcon(stat.source) === 'tata-ivr-logo' ? (
                         <img
                           src="/tata-teleservices-vector-logo_logoshape.com_.png"

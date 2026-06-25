@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { UserService } from '../services/userService'
 import type { CrmUserProfile } from '../types/user'
 import { mapToCrmUserProfile } from '../types/user'
+import { supabase } from '../lib/supabase'
 
 export function useProfile() {
   const [data, setData] = useState<CrmUserProfile | null>(null)
@@ -32,8 +33,8 @@ export function useProfile() {
         return
       }
 
-      // Get user profile from backend API
-      const user = await UserService.getUserById(userId);
+      // Own profile — /api/users/me (no users.view permission required)
+      const user = await UserService.getCurrentUserProfile();
 
       if (!user) {
         setData(null)
@@ -46,8 +47,12 @@ export function useProfile() {
       // If user doesn't have organization_token but has organization_id, fetch it from organization
       if (profile && !profile.organization_token && profile.organization_id) {
         try {
-          const orgData = await UserService.getUserById(profile.organization_id);
-          if (orgData?.organization_token) {
+          const { data: orgData, error: orgError } = await supabase
+            .from('users')
+            .select('organization_token')
+            .eq('id', profile.organization_id)
+            .single();
+          if (!orgError && orgData?.organization_token) {
             profile.organization_token_inherited = orgData.organization_token;
           }
         } catch (orgErr) {

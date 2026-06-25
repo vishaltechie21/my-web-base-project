@@ -1,5 +1,7 @@
 import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
+import type { CustomRequest } from '../middleware/auth.js';
+import { HierarchyService } from '../authorization/HierarchyService.js';
 
 export class HrmsTaskController {
   /**
@@ -7,6 +9,16 @@ export class HrmsTaskController {
    */
   static async getTasks(req: Request, res: Response): Promise<void> {
     try {
+      const typed = req as CustomRequest;
+      const userId = typed.userId;
+      const userRole = typed.userRole;
+      const userOrgId = typed.organizationId;
+
+      if (!userId || !userRole) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+
       const { assignedTo, assignedBy, status, priority, organizationId, startDate, endDate } = req.query;
 
       let query = supabase
@@ -20,17 +32,61 @@ export class HrmsTaskController {
         `)
         .order('created_at', { ascending: false });
 
-      if (assignedTo) {
-        if (Array.isArray(assignedTo)) {
-          query = query.in('assigned_to', assignedTo);
-        } else {
-          query = query.eq('assigned_to', assignedTo);
+      // Apply scoping
+      if (userRole === 'administrator') {
+        if (organizationId) {
+          query = query.eq('organization_id', organizationId);
+        }
+        if (assignedTo) {
+          if (Array.isArray(assignedTo)) {
+            query = query.in('assigned_to', assignedTo);
+          } else {
+            query = query.eq('assigned_to', assignedTo);
+          }
+        }
+        if (assignedBy) query = query.eq('assigned_by', assignedBy);
+      } else if (userRole === 'organization') {
+        query = query.eq('organization_id', userOrgId || userId);
+        if (assignedTo) {
+          if (Array.isArray(assignedTo)) {
+            query = query.in('assigned_to', assignedTo);
+          } else {
+            query = query.eq('assigned_to', assignedTo);
+          }
+        }
+        if (assignedBy) query = query.eq('assigned_by', assignedBy);
+      } else {
+        const orgId = userOrgId || null;
+        const descendants = await HierarchyService.resolveDataScopeUserIds(orgId, userId);
+
+        const allowedUserIds = [userId, ...descendants];
+        
+        query = query.or(`assigned_to.in.(${allowedUserIds.join(',')}),assigned_by.in.(${allowedUserIds.join(',')})`);
+        
+        if (assignedTo) {
+          const targetIds = Array.isArray(assignedTo) ? assignedTo.map(String) : [String(assignedTo)];
+          const scopedTargetIds = targetIds.filter(id => allowedUserIds.includes(id));
+          if (scopedTargetIds.length > 0) {
+            query = query.in('assigned_to', scopedTargetIds);
+          } else {
+            query = query.eq('assigned_to', '00000000-0000-0000-0000-000000000000');
+          }
+        }
+        if (assignedBy) {
+          const targetBy = String(assignedBy);
+          if (allowedUserIds.includes(targetBy)) {
+            query = query.eq('assigned_by', targetBy);
+          } else {
+            query = query.eq('assigned_by', '00000000-0000-0000-0000-000000000000');
+          }
         }
       }
-      if (assignedBy) query = query.eq('assigned_by', assignedBy);
+
       if (status) query = query.eq('status', status);
       if (priority) query = query.eq('priority', priority);
-      if (organizationId) query = query.eq('organization_id', organizationId);
+      if (organizationId && (userRole === 'administrator' || userRole === 'organization')) {
+        query = query.eq('organization_id', organizationId);
+      }
       if (startDate) query = query.gte('created_at', startDate);
       if (endDate) query = query.lte('created_at', endDate);
 

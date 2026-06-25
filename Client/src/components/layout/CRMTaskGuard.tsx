@@ -2,7 +2,10 @@ import type { ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useFeatures } from '../../hooks/useFeatures'
 import { usePermissions } from './permissions-context'
+import { useAuthorizationAccess } from './authorization-context'
 import { canUserViewOpenTasks, canUserViewClosedTasks, canUserViewTaskPerformance } from '../../utils/crmAccess'
+import { useProfile } from '../../hooks/useProfile'
+import { resolveDashboardRoute } from '../../utils/resolveHomeRoute'
 import Loader from '../Loader'
 
 interface CRMTaskGuardProps {
@@ -16,30 +19,33 @@ interface CRMTaskGuardProps {
  * It uses the centralized crmAccess utility to determine if the user
  * has permission to view specific task sections.
  */
-export function CRMTaskGuard({ 
-  children, 
-  type, 
-  redirectTo = '/dashboard' 
+export function CRMTaskGuard({
+  children,
+  type,
+  redirectTo,
 }: CRMTaskGuardProps) {
+  const { data: profile } = useProfile()
   const { hasFeature, isLoading: featuresLoading } = useFeatures()
   const { hasPermission, isLoading: permissionsLoading, user } = usePermissions()
+  const { can } = useAuthorizationAccess()
+  const resolvedRedirect =
+    redirectTo ?? resolveDashboardRoute(profile ?? null, hasPermission, hasFeature, can)
 
   if (featuresLoading || permissionsLoading) {
     return <Loader label="Verifying Task access..." fullScreen />
   }
 
-  // Use the centralized utility to check access
-  let hasAccess = false;
+  let hasAccess = false
   if (type === 'open') {
-    hasAccess = canUserViewOpenTasks(user, hasPermission, hasFeature);
+    hasAccess = canUserViewOpenTasks(user, hasPermission, hasFeature)
   } else if (type === 'closed') {
-    hasAccess = canUserViewClosedTasks(user, hasPermission, hasFeature);
+    hasAccess = canUserViewClosedTasks(user, hasPermission, hasFeature)
   } else if (type === 'performance') {
-    hasAccess = canUserViewTaskPerformance(user, hasPermission, hasFeature);
+    hasAccess = canUserViewTaskPerformance(user, hasPermission, hasFeature)
   }
 
   if (!hasAccess) {
-    return <Navigate to={redirectTo} replace />
+    return <Navigate to={resolvedRedirect} replace />
   }
 
   return <>{children}</>

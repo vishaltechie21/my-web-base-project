@@ -1,13 +1,13 @@
 import { Router } from 'express';
 import { FeedbackController } from '../controllers/feedbackController.js';
 import { extractUserFromHeaders } from '../middleware/auth.js';
+import { authz } from '../authorization/routeAuthorizers.js';
 
 const router = Router();
 
-// Apply auth middleware to all routes
 router.use(extractUserFromHeaders);
+router.use(authz.feedback.access);
 
-// Routes
 router.post('/', FeedbackController.createFeedback);
 router.get('/', FeedbackController.getFeedbackList);
 router.get('/:id', FeedbackController.getFeedbackDetails);

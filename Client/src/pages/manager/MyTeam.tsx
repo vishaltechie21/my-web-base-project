@@ -1,338 +1,1181 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useMemo, useRef } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import Swal from 'sweetalert2'
 import { UserService } from '../../services/userService'
 import { useProfile } from '../../hooks/useProfile'
-import type { CrmUserProfile } from '../../types/user'
-import { useNavigate } from 'react-router-dom'
+import { mapToCrmUserProfile, type CrmUserProfile } from '../../types/user'
+import { usePermissions } from '../../components/layout/permissions-context'
+import {
+  canUserReceiveLeadTransfers,
+  hasTeamAddPermission,
+  hasTeamTransferPermission,
+} from '../../utils/teamAccess'
+import { formatRoleLabel } from '../../utils/permissions'
+import TransferAgentsModal from '../../components/TransferAgentsModal'
+import { supabase } from '../../lib/supabase'
 import TaskWidget from '../../components/TaskWidget'
+import AddAgentModal from '../../components/organizations/AddAgentModal'
+import AddManagerModal from '../../components/organizations/AddManagerModal'
+import AddHrOtherModal from '../../components/organizations/AddHrOtherModal'
+import EditAgentModal from '../../components/organizations/EditAgentModal'
+import TeamHierarchyView from '../../components/team/TeamHierarchyView'
+import { getHierarchyRoots, paginateList } from '../../utils/teamHierarchy'
+import {
+  resolveTeamItemsPerPage,
+  TEAM_ITEMS_PER_PAGE_OPTIONS,
+  TEAM_ITEMS_PER_PAGE_STORAGE_KEY,
+  withTeamItemsPerPageInSearchParams,
+} from '../../utils/pagination'
+import StatCard from '../../components/StatCards'
+import '../organizations/MyOrganization.css'
 
-import Swal from 'sweetalert2'
-
-export default function MyTeam() {
-    const { data: profile } = useProfile()
-    const [agents, setAgents] = useState<CrmUserProfile[]>([])
-    const [loading, setLoading] = useState(true)
-    const [error, setError] = useState<string | null>(null)
-    const [agentLeadCounts, setAgentLeadCounts] = useState<Record<string, number>>({})
-    const navigate = useNavigate()
-
-    const handleViewLeads = (agent: CrmUserProfile) => {
-        navigate(`/leads/agent/${agent.id}`)
-    }
-
-    useEffect(() => {
-        let isMounted = true
-
-        async function loadAgents() {
-            try {
-                if (!profile?.id) return
-
-                // Get all agents under this manager using the generic list endpoint
-                // The backend automatically filters by reporter/parent if the user is a manager
-                const agentData = await UserService.listUsers({ 
-                    role: 'agent',
-                    reporting_manager_id: profile.id
-                })
-
-                if (isMounted) {
-                    setAgents(agentData as unknown as CrmUserProfile[] ?? [])
-                    setError(null)
-
-                    // Fetch lead counts for each agent (exclude deals)
-                    // Note: This part might still need a backend endpoint for lead statistics
-                    // For now, I'll keep it as is if there's no suitable service, 
-                    // but we should eventually migrate this to LeadService.
-                    if (agentData && agentData.length > 0) {
-                        // TODO: Migrate lead counting to LeadService or Include in User API
-                        // Since I can't use Supabase here anymore, I'll set empty for now 
-                        // and recommend moving this logic to the backend.
-                        setAgentLeadCounts({})
-                    }
-                }
-            } catch (e) {
-                if (isMounted) {
-                    console.error('Error loading agents:', e)
-                    setError(e instanceof Error ? e.message : 'Failed to load agents')
-                }
-            } finally {
-                if (isMounted) {
-                    setLoading(false)
-                }
-            }
-        }
-
-        loadAgents()
-
-        return () => {
-            isMounted = false
-        }
-    }, [profile?.id])
-
-    const handleEditAgent = (agent: CrmUserProfile) => {
-        Swal.fire({
-            title: 'Edit Agent',
-            html: `
-        <div class="text-left">
-          <div class="mb-4">
-            <label class="block text-sm font-medium text-neutral-700 mb-2">Agent Name</label>
-            <input id="agentName" class="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary" value="${agent.name}" />
-          </div>
-          <div class="mb-4">
-            <label class="block text-sm font-medium text-neutral-700 mb-2">Email</label>
-            <input id="agentEmail" class="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary" value="${agent.email}" />
-          </div>
-          <div class="mb-4">
-            <label class="block text-sm font-medium text-neutral-700 mb-2">Status</label>
-            <select id="agentStatus" class="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
-              <option value="active" ${agent.status === 'active' ? 'selected' : ''}>Active</option>
-              <option value="inactive" ${agent.status === 'inactive' ? 'selected' : ''}>Inactive</option>
-            </select>
-          </div>
-          <div class="mb-4">
-            <label class="block text-sm font-medium text-neutral-700 mb-2">Member ID (CallerDesk)</label>
-            <input id="agentCallerDeskId" class="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary" value="${agent.callerdesk_member_id || ''}" placeholder="Enter CallerDesk Member ID" />
-          </div>
-          <div class="mb-4">
-             <label class="flex items-center space-x-2">
-              <input type="checkbox" id="agentCallerDesk" class="rounded border-neutral-300 text-primary focus:ring-primary" ${agent.preferences?.is_available_for_callerdesk ? 'checked' : ''} />
-              <span class="text-sm font-medium text-neutral-700">Available for CallerDesk</span>
-            </label>
-          </div>
-        </div>
-      `,
-            showCancelButton: true,
-            confirmButtonText: 'Save Changes',
-            cancelButtonText: 'Cancel',
-            confirmButtonColor: '#3b82f6',
-            cancelButtonColor: '#6b7280',
-            preConfirm: async () => {
-                const name = (document.getElementById('agentName') as HTMLInputElement)?.value
-                const email = (document.getElementById('agentEmail') as HTMLInputElement)?.value
-                const status = (document.getElementById('agentStatus') as HTMLSelectElement)?.value
-                const callerdesk_member_id = (document.getElementById('agentCallerDeskId') as HTMLInputElement)?.value
-                const is_available_for_calls = (document.getElementById('agentTata') as HTMLInputElement)?.checked
-                const is_available_for_callerdesk = (document.getElementById('agentCallerDesk') as HTMLInputElement)?.checked
-
-                if (!name || !email) {
-                    Swal.showValidationMessage('Please fill in all required fields')
-                    return false
-                }
-
-                try {
-                    const parsedCallerdeskMemberId = callerdesk_member_id
-                        ? Number.parseInt(callerdesk_member_id, 10)
-                        : null
-                    const finalCallerdeskMemberId = Number.isNaN(parsedCallerdeskMemberId as number) ? null : parsedCallerdeskMemberId
-                    const preferences = {
-                        ...(agent.preferences as Record<string, unknown> || {}),
-                        is_available_for_callerdesk
-                    }
-
-                    const updateData = {
-                        name,
-                        email,
-                        status: status as 'active' | 'inactive' | 'suspended',
-                        is_available_for_calls,
-                        callerdesk_member_id: finalCallerdeskMemberId,
-                        preferences
-                    }
-
-                    await UserService.updateEmployeeProfile(agent.id, updateData)
-
-                    // Update local state
-                    setAgents(prev => prev.map(a => a.id === agent.id ? ({
-                        ...a,
-                        ...updateData
-                    } as unknown as CrmUserProfile) : a))
-
-                    Swal.fire({
-                        title: 'Success!',
-                        text: 'Agent updated successfully',
-                        icon: 'success',
-                        confirmButtonColor: '#3b82f6'
-                    })
-                } catch (error) {
-                    Swal.showValidationMessage('Failed to update agent')
-                    console.error('Error updating agent:', error)
-                }
-            }
-        })
-    }
-
-    const handleAssignLead = (agent: CrmUserProfile) => {
-        Swal.fire({
-            title: 'Assign Lead',
-            text: `Assign a lead to ${agent.name}?`,
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonText: 'Yes, Assign',
-            cancelButtonText: 'Cancel',
-            confirmButtonColor: '#3b82f6',
-            cancelButtonColor: '#6b7280'
-        }).then(async (result) => {
-            if (result.isConfirmed) {
-                // Here you would implement lead assignment logic
-                Swal.fire({
-                    title: 'Lead Assignment',
-                    text: 'Lead assignment feature will be implemented soon',
-                    icon: 'info',
-                    confirmButtonColor: '#3b82f6'
-                })
-            }
-        })
-    }
-
-    if (loading) {
-        return (
-            <div className="mx-auto w-full max-w-7xl">
-                <div className="animate-pulse">
-                    
-                    <div className="mb-8">
-                        <div className="bg-neutral-200 rounded-lg p-6 h-24"></div>
-                    </div>
-
-                    
-                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                        {[...Array(6)].map((_, i) => (
-                            <div key={i} className="bg-white rounded-lg shadow-lg border p-6">
-                                <div className="flex items-center mb-4">
-                                    <div className="w-12 h-12 bg-neutral-200 rounded-full"></div>
-                                    <div className="ml-4">
-                                        <div className="h-4 bg-neutral-200 rounded w-24 mb-2"></div>
-                                        <div className="h-3 bg-neutral-200 rounded w-32"></div>
-                                    </div>
-                                </div>
-                                <div className="h-16 bg-neutral-200 rounded mb-4"></div>
-                                <div className="flex space-x-2">
-                                    <div className="h-8 bg-neutral-200 rounded w-16"></div>
-                                    <div className="h-8 bg-neutral-200 rounded w-20"></div>
-                                    <div className="h-8 bg-neutral-200 rounded w-8"></div>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            </div>
-        )
-    }
-
-    if (error) {
-        return (
-            <div className="mx-auto w-full max-w-7xl">
-                <div className="mt-4 rounded-lg bg-error-light p-4">
-                    <div className="flex">
-                        <div className="flex-shrink-0">
-                            <i className="fas fa-exclamation-triangle text-error"></i>
-                        </div>
-                        <div className="ml-3">
-                            <h3 className="text-sm font-medium text-error">Error loading agents</h3>
-                            <div className="mt-2 text-sm text-error">
-                                {error}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        )
-    }
-
-    return (
-        <div className="mx-auto w-full max-w-7xl">
-            
-            <div className="mb-8">
-                <div className="flex items-center mb-4">
-                    <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                        <i className="fas fa-users text-white text-xl"></i>
-                    </div>
-                    <div>
-                        <h1 className="text-4xl font-bold text-neutral-800 mb-2">My Team</h1>
-                        <p className="text-neutral-600 text-lg">
-                            Welcome back, <span className="font-medium">{profile?.name}</span> - Manager
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            
-            {agents.length === 0 ? (
-                <div className="bg-white p-12 rounded-lg shadow-lg border text-center">
-                    <i className="fas fa-users text-6xl text-neutral-300 mb-4"></i>
-                    <h3 className="text-lg font-medium text-neutral-900 mb-2">No agents found</h3>
-                    <p className="text-neutral-500">You don't have any agents assigned to your team yet.</p>
-                </div>
-            ) : (
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                    {agents.map((agent) => (
-                        <div
-                            key={agent.id}
-                            onClick={() => handleViewLeads(agent)}
-                            className="bg-white rounded-lg shadow-lg border overflow-hidden cursor-pointer hover:shadow-xl transition"
-                        >
-                            
-                            <div className="p-6">
-                                <div className="flex items-center justify-between mb-4">
-                                    <div className="flex items-center">
-                                        <div className="w-12 h-12 bg-success-light rounded-full flex items-center justify-center">
-                                            {agent.profile_image ? <img src={agent.profile_image} alt={agent.name} className="w-12 h-12 rounded-full" /> : <i className="fas fa-user text-success text-lg"></i>}
-
-                                        </div>
-                                        <div className="ml-4">
-                                            <h3 className="text-lg font-semibold text-neutral-900">{agent.name}</h3>
-                                            <p className="text-sm text-neutral-600">{agent.email}</p>
-                                        </div>
-                                    </div>
-                                    <span className={`px-3 py-1 text-xs font-medium rounded-full ${agent.status === 'active'
-                                        ? 'bg-success-light text-success'
-                                        : 'bg-error-light text-error'
-                                        }`}>
-                                        {agent.status}
-                                    </span>
-                                </div>
-
-                                
-                                <div className="bg-neutral-100 rounded-lg p-4 ">
-                                    <div className="text-center">
-                                        <div className="text-2xl font-bold text-neutral-900">{agentLeadCounts[agent.id] || 0}</div>
-                                        <div className="text-sm text-neutral-600">Leads</div>
-                                    </div>
-                                </div>
-
-                                
-                                <div className='flex flex-col '>
-
-                                    <div onClick={(e) => {
-                                        e.stopPropagation()
-                                        handleViewLeads(agent)
-                                    }} className="inline-flex items-center justify-center py-3 text-sm text-primary group-hover:text-primary-dark transition-colors duration-200">
-                                        <i className="fas fa-eye mr-2"></i>
-                                        <span className="font-medium">Click to view leads</span>
-                                        <i className="fas fa-arrow-right ml-2"></i>
-                                    </div>
-
-                                    <div className="flex space-x-2">
-                                        <button
-                                            onClick={() => handleEditAgent(agent)}
-                                            className="flex-1 bg-primary-100 text-primary px-3 py-2 rounded-md text-sm font-medium hover:bg-primary-200 transition-colors duration-200 flex items-center justify-center"
-                                        >
-                                            <i className="fas fa-pen-to-square mr-2"></i>
-                                            Edit
-                                        </button>
-                                        <button
-                                            onClick={() => handleAssignLead(agent)}
-                                            className="flex-1 bg-warning-light text-warning px-3 py-2 rounded-md text-sm font-medium hover:bg-warning-light/80 transition-colors duration-200 flex items-center justify-center"
-                                        >
-                                            <i className="fas fa-list-check mr-2"></i>
-                                            Assign Lead
-                                        </button>
-                                    </div>
-                                </div>
-
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            )}
-            <TaskWidget user={profile ?? null} />
-        </div>
-    )
+type CreateAgentFormData = {
+  name: string
+  email: string
+  password: string
+  phone?: string
+  profileImage?: string | null
+  can_call?: boolean
+  callerdesk_member_id?: string | number | null
+  callerdesk_extension?: string | null
+  agent_type?: 'human' | 'ai'
 }
 
+type CreateManagerFormData = {
+  name: string
+  email: string
+  password: string
+  phone: string
+  profileImage?: string | null
+  agents: Array<{ name: string; email: string; password: string; phone: string; profileImage: string | null }>
+}
+
+type CreateHrOtherFormData = {
+  name: string
+  email: string
+  password: string
+  phone?: string
+  designation?: string
+}
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback
+}
+
+type TeamViewMode = 'hierarchy' | 'top-level'
+
+function getTeamShowingLabel(
+  viewMode: TeamViewMode,
+  start: number,
+  end: number,
+  pageTotal: number,
+  memberTotal: number
+): string {
+  if (pageTotal === 0) {
+    return 'Showing 0 of 0 members'
+  }
+
+  const rangeEnd = Math.min(end, pageTotal)
+  const rangeStart = start + 1
+
+  if (viewMode === 'hierarchy') {
+    return `Showing ${rangeStart}-${rangeEnd} of ${pageTotal} teams (${memberTotal} members in hierarchy)`
+  }
+
+  return `Showing ${rangeStart}-${rangeEnd} of ${pageTotal} members`
+}
+
+export default function MyTeam() {
+  const { data: profile } = useProfile()
+  const { hasPermission } = usePermissions()
+  const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  const [isAddUserDropdownOpen, setIsAddUserDropdownOpen] = useState(false)
+  const addUserDropdownRef = useRef<HTMLDivElement>(null)
+
+  const canAddManager = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermission('add_managers')
+  const canAddAgent = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermission('add_agents')
+  const canAddHr = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermission('create_employees')
+  const canAddOther = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermission('create_employees')
+  const canAddAny = canAddManager || canAddAgent || canAddHr || canAddOther
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (addUserDropdownRef.current && !addUserDropdownRef.current.contains(event.target as Node)) {
+        setIsAddUserDropdownOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [])
+
+  const [allTeamMembers, setAllTeamMembers] = useState<CrmUserProfile[]>([])
+  const [managers, setManagers] = useState<CrmUserProfile[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [agentLeadCounts, setAgentLeadCounts] = useState<Record<string, number>>({})
+  const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({})
+
+  const [showTransferModal, setShowTransferModal] = useState(false)
+  const [selectedAgentForTransfer, setSelectedAgentForTransfer] = useState<CrmUserProfile | null>(null)
+
+  const [showAddAgentModal, setShowAddAgentModal] = useState(false)
+  const [showAddManagerModal, setShowAddManagerModal] = useState(false)
+  const [showAddHrOtherModal, setShowAddHrOtherModal] = useState<'hr' | 'other' | null>(null)
+  const [selectedManagerForAddAgent, setSelectedManagerForAddAgent] = useState<CrmUserProfile | null>(null)
+  const [activeRoleFilter, setActiveRoleFilter] = useState<'all' | 'manager' | 'agent' | 'hr' | 'other'>('all')
+  const [showEditAgentModal, setShowEditAgentModal] = useState(false)
+  const [selectedAgentForEdit, setSelectedAgentForEdit] = useState<CrmUserProfile | null>(null)
+  const [searchTerm, setSearchTerm] = useState('')
+  const [teamCurrentPage, setTeamCurrentPage] = useState(1)
+  const [teamItemsPerPage, setTeamItemsPerPage] = useState(() => resolveTeamItemsPerPage(searchParams))
+  const [teamViewMode, setTeamViewMode] = useState<TeamViewMode>('hierarchy')
+
+  const canAddUser = hasTeamAddPermission(hasPermission)
+  const canTransferAgents = hasTeamTransferPermission(hasPermission)
+
+  useEffect(() => {
+    const resolved = resolveTeamItemsPerPage(searchParams)
+    setTeamItemsPerPage((current) => (current === resolved ? current : resolved))
+  }, [searchParams])
+
+  const handleTeamItemsPerPageChange = (nextValue: number) => {
+    setTeamItemsPerPage(nextValue)
+    setTeamCurrentPage(1)
+    try {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(TEAM_ITEMS_PER_PAGE_STORAGE_KEY, String(nextValue))
+      }
+    } catch {
+      // ignore storage errors
+    }
+    const nextSearchParams = withTeamItemsPerPageInSearchParams(searchParams, nextValue)
+    if (nextSearchParams.toString() !== searchParams.toString()) {
+      setSearchParams(nextSearchParams, { replace: true })
+    }
+  }
+
+  const loadTeam = useCallback(async () => {
+    if (!profile?.id) {
+      return
+    }
+
+    try {
+      setLoading(true)
+      setError(null)
+
+      const teamData = (await UserService.listMyTeam()) as unknown as CrmUserProfile[]
+      const descendants = (teamData ?? []).filter((member) => member.id !== profile.id)
+
+      setAllTeamMembers(descendants)
+
+      const memberIds = descendants.map((m) => m.id)
+      if (memberIds.length > 0) {
+        const countResults = await Promise.all(
+          memberIds.map(async (memberId) => {
+            const { count, error: countError } = await supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('assigned_to', memberId)
+              .or('is_deal.is.null,is_deal.eq.false')
+
+            if (countError) {
+              console.error(`Error fetching lead count for member ${memberId}:`, countError)
+              return { memberId, count: 0 }
+            }
+
+            return { memberId, count: count ?? 0 }
+          })
+        )
+
+        const counts: Record<string, number> = {}
+        countResults.forEach(({ memberId, count }) => {
+          counts[memberId] = count
+        })
+        setAgentLeadCounts(counts)
+      } else {
+        setAgentLeadCounts({})
+      }
+    } catch (e) {
+      console.error('Error loading team:', e)
+      setError(e instanceof Error ? e.message : 'Failed to load team')
+    } finally {
+      setLoading(false)
+    }
+  }, [profile?.id])
+
+  const loadManagers = useCallback(async () => {
+    if (!profile?.organization_id || !canTransferAgents) {
+      return
+    }
+
+    try {
+      const { data, error: managersError } = await supabase
+        .from('users')
+        .select('*')
+        .eq('organization_id', profile.organization_id)
+        .eq('status', 'active')
+
+      if (managersError) {
+        throw managersError
+      }
+
+      const mapped = (data ?? [])
+        .map((row) => mapToCrmUserProfile(row))
+        .filter((row): row is CrmUserProfile => row !== null)
+
+      setManagers(mapped)
+    } catch (e) {
+      console.error('Error loading managers for transfer:', e)
+    }
+  }, [profile?.organization_id, canTransferAgents])
+
+  useEffect(() => {
+    void loadTeam()
+  }, [loadTeam])
+
+  useEffect(() => {
+    void loadManagers()
+  }, [loadManagers])
+
+  const handleViewLeads = (agent: CrmUserProfile) => {
+    navigate(`/leads/agent/${agent.id}`)
+  }
+
+  const handleCreateAgent = async (agentData: CreateAgentFormData) => {
+    const managerToAssign = selectedManagerForAddAgent || profile
+    if (!profile?.organization_id || !managerToAssign?.id) return
+    try {
+      const trimmedMemberId =
+        (typeof agentData.callerdesk_member_id === 'string'
+          ? agentData.callerdesk_member_id.trim()
+          : agentData.callerdesk_member_id?.toString().trim()) || null
+      const trimmedExtension = agentData.callerdesk_extension?.trim() || null
+
+      const result = await UserService.createAgent({
+        name: agentData.name.trim(),
+        email: agentData.email.trim(),
+        password: agentData.password,
+        phone: agentData.phone?.trim(),
+        managerId: managerToAssign.id,
+        organizationId: profile.organization_id,
+        profileImage: agentData.profileImage ?? undefined,
+        can_call: agentData.can_call,
+        callerdesk_member_id: trimmedMemberId,
+        callerdesk_extension: trimmedExtension,
+        agent_type: agentData.agent_type || 'human'
+      })
+      if (result.success) {
+        Swal.fire({
+          title: 'Success!',
+          text: result.tempPassword
+            ? `Agent created successfully! Temporary password: ${result.tempPassword}`
+            : 'Agent has been created successfully.',
+          icon: 'success',
+          confirmButtonColor: 'var(--color-primary)'
+        })
+        setShowAddAgentModal(false)
+        setSelectedManagerForAddAgent(null)
+        void loadTeam()
+      }
+    } catch (e: unknown) {
+      Swal.fire({
+        title: 'Error!',
+        text: getErrorMessage(e, 'Failed to create agent'),
+        icon: 'error',
+        confirmButtonColor: 'var(--color-error)'
+      })
+    }
+  }
+
+  const handleCreateManager = async (managerData: CreateManagerFormData) => {
+    if (!profile?.organization_id) return
+    try {
+      const result = await UserService.createManager({
+        name: managerData.name.trim(),
+        email: managerData.email.trim(),
+        password: managerData.password,
+        phone: managerData.phone.trim(),
+        organizationId: profile.organization_id,
+        profileImage: managerData.profileImage ?? undefined,
+        initialAgents: managerData.agents.map((agent) => ({
+          name: agent.name.trim(),
+          email: agent.email.trim(),
+          password: agent.password,
+          phone: agent.phone.trim(),
+          profileImage: agent.profileImage
+        }))
+      })
+      if (result.success) {
+        Swal.fire({
+          title: 'Success!',
+          text: 'Manager and their agent(s) created successfully.',
+          icon: 'success',
+          confirmButtonColor: 'var(--color-primary)'
+        })
+        setShowAddManagerModal(false)
+        void loadTeam()
+      }
+    } catch (e: unknown) {
+      Swal.fire({
+        title: 'Error!',
+        text: getErrorMessage(e, 'Failed to create manager'),
+        icon: 'error',
+        confirmButtonColor: 'var(--color-error)'
+      })
+    }
+  }
+
+  const handleCreateHrOther = async (userData: CreateHrOtherFormData) => {
+    if (!profile?.organization_id || !showAddHrOtherModal) return
+    try {
+      const result = await UserService.createUser({
+        name: userData.name.trim(),
+        email: userData.email.trim(),
+        password: userData.password,
+        phone: userData.phone?.trim() || undefined,
+        role: showAddHrOtherModal,
+        organization_id: profile.organization_id,
+        designation: userData.designation?.trim() || null
+      })
+      if (result.success) {
+        Swal.fire({
+          title: 'Success!',
+          text: `${showAddHrOtherModal === 'hr' ? 'HR' : 'Other'} user created successfully.`,
+          icon: 'success',
+          confirmButtonColor: 'var(--color-primary)'
+        })
+        setShowAddHrOtherModal(null)
+        void loadTeam()
+      }
+    } catch (e: unknown) {
+      Swal.fire({
+        title: 'Error!',
+        text: getErrorMessage(e, 'Failed to create user'),
+        icon: 'error',
+        confirmButtonColor: 'var(--color-error)'
+      })
+    }
+  }
+
+  const _handleOpenTransfer = (agent: CrmUserProfile, event: React.MouseEvent) => {
+    event.stopPropagation()
+    setSelectedAgentForTransfer(agent)
+    setShowTransferModal(true)
+  }
+
+  const handleOpenAddAgentForManager = (manager: CrmUserProfile, event: React.MouseEvent) => {
+    event.stopPropagation()
+    setSelectedManagerForAddAgent(manager)
+    setShowAddAgentModal(true)
+  }
+
+  const handleOpenDeleteUser = async (member: CrmUserProfile, event: React.MouseEvent) => {
+    event.stopPropagation()
+
+    const eligibleRecipients = allTeamMembers.filter(
+      (u) => u.id !== member.id && canUserReceiveLeadTransfers(u)
+    )
+
+    if (
+      profile &&
+      profile.id !== member.id &&
+      canUserReceiveLeadTransfers(profile) &&
+      !eligibleRecipients.find((u) => u.id === profile.id)
+    ) {
+      eligibleRecipients.push(profile)
+    }
+
+    if (eligibleRecipients.length === 0) {
+      await Swal.fire({
+        title: 'Cannot Delete User',
+        text: 'There are no other active users with Assign Lead permission to transfer data to.',
+        icon: 'warning',
+        confirmButtonColor: 'var(--color-primary)'
+      })
+      return
+    }
+
+    // Build SweetAlert2 dropdown select options
+    const options: Record<string, string> = {}
+    eligibleRecipients.forEach((u) => {
+      const roleStr = formatRoleLabel(u.role)
+      options[u.id] = `${u.name} (${roleStr})`
+    })
+
+    const { value: recipientId } = await Swal.fire({
+      title: 'Delete User & Transfer Data',
+      text: `Please select a user with Assign Lead permission to transfer all of ${member.name}'s leads, active tasks, and reporting hierarchy to:`,
+      input: 'select',
+      inputOptions: options,
+      inputPlaceholder: 'Select recipient user',
+      showCancelButton: true,
+      confirmButtonText: 'Delete & Transfer',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: 'var(--color-error)',
+      cancelButtonColor: 'var(--color-primary)',
+      inputValidator: (value) => {
+        if (!value) {
+          return 'You need to select a recipient user!'
+        }
+      }
+    })
+
+    if (recipientId) {
+      const recipient = eligibleRecipients.find(u => u.id === recipientId)
+      const recipientName = recipient ? recipient.name : 'selected user'
+
+      const confirmResult = await Swal.fire({
+        title: 'Are you sure?',
+        text: `This will permanently delete ${member.name} after transferring all active leads, tasks, and team members to ${recipientName}. This action cannot be undone.`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, delete and transfer',
+        cancelButtonText: 'No, cancel',
+        confirmButtonColor: 'var(--color-error)',
+        cancelButtonColor: 'var(--color-primary)'
+      })
+
+      if (confirmResult.isConfirmed) {
+        try {
+          Swal.fire({
+            title: 'Deleting and Transferring...',
+            text: 'Please wait while we reassign data and remove the user.',
+            allowOutsideClick: false,
+            didOpen: () => {
+              Swal.showLoading()
+            }
+          })
+
+          const result = await UserService.deleteAndTransferUser(member.id, recipientId)
+          if (result.success) {
+            await Swal.fire({
+              title: 'Success!',
+              text: `${member.name} has been permanently deleted and all data has been successfully transferred to ${recipientName}.`,
+              icon: 'success',
+              confirmButtonColor: 'var(--color-primary)'
+            })
+            void loadTeam()
+          }
+        } catch (error) {
+          Swal.fire({
+            title: 'Error!',
+            text: error instanceof Error ? error.message : 'Failed to delete user.',
+            icon: 'error',
+            confirmButtonColor: 'var(--color-error)'
+          })
+        }
+      }
+    }
+  }
+
+  const handleTransferAgents = async (selectedAgentIds: string[], newManagerId: string) => {
+    const sourceManagerId =
+      profile?.role === 'manager' ? profile.id : selectedAgentForTransfer?.parent_id
+
+    if (!sourceManagerId || !profile) {
+      return
+    }
+
+    try {
+      Swal.fire({
+        title: 'Transferring...',
+        text: 'Please wait while we transfer agents.',
+        allowOutsideClick: false,
+        didOpen: () => {
+          Swal.showLoading()
+        },
+      })
+
+      const { data: newManagerData, error: managerError } = await supabase
+        .from('users')
+        .select('id, organization_id')
+        .eq('id', newManagerId)
+        .single()
+
+      if (managerError || !newManagerData) {
+        throw new Error('Failed to fetch new manager details')
+      }
+
+      const { data: agentsData, error: agentsError } = await supabase
+        .from('users')
+        .select('id, parent_id')
+        .in('id', selectedAgentIds)
+        .eq('parent_id', sourceManagerId)
+
+      if (agentsError) {
+        throw new Error(`Failed to verify agents: ${agentsError.message}`)
+      }
+
+      if (!agentsData || agentsData.length !== selectedAgentIds.length) {
+        throw new Error('Some agents were not found or do not belong to this manager')
+      }
+
+      const { error: updateError } = await supabase
+        .from('users')
+        .update({
+          parent_id: newManagerId,
+          reporting_manager_id: newManagerId,
+          updated_at: new Date().toISOString(),
+        })
+        .in('id', selectedAgentIds)
+
+      if (updateError) {
+        throw new Error(`Failed to transfer agents: ${updateError.message}`)
+      }
+
+      setShowTransferModal(false)
+      setSelectedAgentForTransfer(null)
+      await loadTeam()
+
+      await Swal.fire({
+        title: 'Success!',
+        text: `${selectedAgentIds.length} agent(s) transferred successfully.`,
+        icon: 'success',
+        confirmButtonText: 'OK',
+      })
+    } catch (err) {
+      console.error('Error transferring agents:', err)
+      await Swal.fire({
+        title: 'Error!',
+        text: err instanceof Error ? err.message : 'Failed to transfer agents',
+        icon: 'error',
+        confirmButtonText: 'OK',
+      })
+    }
+  }
+
+  const handleEditAgent = (agent: CrmUserProfile, event?: React.MouseEvent) => {
+    event?.stopPropagation()
+    setSelectedAgentForEdit(agent)
+    setShowEditAgentModal(true)
+  }
+
+  const handleUpdateAgent = async (updateData: {
+    name: string
+    email: string
+    status: CrmUserProfile['status']
+    phone?: string
+    is_available_for_calls?: boolean
+    preferences?: Record<string, unknown>
+    callerdesk_member_id?: string | number | null
+    callerdesk_extension?: string | null
+    reporting_manager_id?: string | null
+  }) => {
+    if (!selectedAgentForEdit) return
+    try {
+      Swal.fire({
+        title: 'Updating...',
+        text: 'Please wait while we save changes.',
+        allowOutsideClick: false,
+        didOpen: () => {
+          Swal.showLoading()
+        }
+      })
+      
+      const parsedCallerdeskMemberId = updateData.callerdesk_member_id
+        ? (typeof updateData.callerdesk_member_id === 'string'
+            ? Number.parseInt(updateData.callerdesk_member_id, 10)
+            : updateData.callerdesk_member_id)
+        : null
+      const finalCallerdeskMemberId = Number.isNaN(parsedCallerdeskMemberId as number)
+        ? null
+        : parsedCallerdeskMemberId
+
+      const payload = {
+        ...updateData,
+        callerdesk_member_id: finalCallerdeskMemberId
+      }
+
+      await UserService.updateEmployeeProfile(selectedAgentForEdit.id, payload)
+      
+      await Swal.fire({
+        title: 'Success!',
+        text: 'User profile updated successfully.',
+        icon: 'success',
+        confirmButtonColor: 'var(--color-primary)'
+      })
+      
+      setShowEditAgentModal(false)
+      setSelectedAgentForEdit(null)
+      void loadTeam()
+    } catch (e: unknown) {
+      Swal.fire({
+        title: 'Error!',
+        text: getErrorMessage(e, 'Failed to update user profile'),
+        icon: 'error',
+        confirmButtonColor: 'var(--color-error)'
+      })
+    }
+  }
+
+  const _handleAssignLead = (agent: CrmUserProfile, event: React.MouseEvent) => {
+    event.stopPropagation()
+
+    Swal.fire({
+      title: 'Assign Lead',
+      text: `Assign a lead to ${agent.name}?`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, Assign',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: '#3b82f6',
+      cancelButtonColor: '#6b7280',
+    }).then(async (result) => {
+      if (result.isConfirmed) {
+        Swal.fire({
+          title: 'Lead Assignment',
+          text: 'Lead assignment feature will be implemented soon',
+          icon: 'info',
+          confirmButtonColor: '#3b82f6',
+        })
+      }
+    })
+  }
+
+  const roleLabel = formatRoleLabel(profile?.role ?? null)
+
+  const filteredMembers = useMemo(() => {
+    let result = allTeamMembers
+    
+    // Apply role filter
+    if (activeRoleFilter !== 'all') {
+      if (activeRoleFilter === 'other') {
+        result = result.filter((m) => !['manager', 'agent', 'hr'].includes(m.role))
+      } else {
+        result = result.filter((m) => m.role === activeRoleFilter)
+      }
+    }
+    
+    // Apply search term filter
+    if (searchTerm.trim() !== '') {
+      const term = searchTerm.toLowerCase().trim()
+      result = result.filter(
+        (m) =>
+          m.name.toLowerCase().includes(term) ||
+          m.email.toLowerCase().includes(term) ||
+          (m.phone && m.phone.toLowerCase().includes(term))
+      )
+    }
+    
+    return result
+  }, [allTeamMembers, activeRoleFilter, searchTerm])
+
+  const hierarchyRoots = useMemo(
+    () => (profile?.id ? getHierarchyRoots(profile.id, filteredMembers) : []),
+    [profile?.id, filteredMembers]
+  )
+
+  const teamPagination = useMemo(
+    () => paginateList(hierarchyRoots, teamCurrentPage, teamItemsPerPage),
+    [hierarchyRoots, teamCurrentPage, teamItemsPerPage]
+  )
+
+  useEffect(() => {
+    setTeamCurrentPage(1)
+  }, [filteredMembers, searchTerm, activeRoleFilter, teamItemsPerPage, teamViewMode])
+
+  useEffect(() => {
+    if (teamCurrentPage > teamPagination.totalPages) {
+      setTeamCurrentPage(teamPagination.totalPages)
+    }
+  }, [teamCurrentPage, teamPagination.totalPages])
+
+  const cards = useMemo(() => {
+    const list: Array<{
+      id: 'all' | 'manager' | 'agent' | 'hr' | 'other'
+      title: string
+      value: number
+      icon: string
+      variant: string
+    }> = [
+      {
+        id: 'all',
+        title: 'All',
+        value: allTeamMembers.length,
+        icon: 'fas fa-users',
+        variant: 'primary'
+      }
+    ]
+
+    if (canAddManager) {
+      list.push({
+        id: 'manager' as const,
+        title: 'Managers',
+        value: allTeamMembers.filter((m) => m.role === 'manager').length,
+        icon: 'fas fa-user-tie',
+        variant: 'success'
+      })
+    }
+
+    if (canAddAgent) {
+      list.push({
+        id: 'agent' as const,
+        title: 'Agents',
+        value: allTeamMembers.filter((m) => m.role === 'agent').length,
+        icon: 'fas fa-user',
+        variant: 'info'
+      })
+    }
+
+    if (canAddHr) {
+      list.push({
+        id: 'hr' as const,
+        title: 'HR',
+        value: allTeamMembers.filter((m) => m.role === 'hr').length,
+        icon: 'fas fa-user-shield',
+        variant: 'warning'
+      })
+    }
+
+    if (canAddOther) {
+      list.push({
+        id: 'other' as const,
+        title: 'Others',
+        value: allTeamMembers.filter((m) => !['manager', 'agent', 'hr'].includes(m.role)).length,
+        icon: 'fas fa-users-cog',
+        variant: 'error'
+      })
+    }
+
+    // Fallback: If no permissions are set or available, show all cards to avoid empty state
+    if (list.length === 1) {
+      return [
+        ...list,
+        {
+          id: 'manager' as const,
+          title: 'Managers',
+          value: allTeamMembers.filter((m) => m.role === 'manager').length,
+          icon: 'fas fa-user-tie',
+          variant: 'success'
+        },
+        {
+          id: 'agent' as const,
+          title: 'Agents',
+          value: allTeamMembers.filter((m) => m.role === 'agent').length,
+          icon: 'fas fa-user',
+          variant: 'info'
+        },
+        {
+          id: 'hr' as const,
+          title: 'HR',
+          value: allTeamMembers.filter((m) => m.role === 'hr').length,
+          icon: 'fas fa-user-shield',
+          variant: 'warning'
+        },
+        {
+          id: 'other' as const,
+          title: 'Others',
+          value: allTeamMembers.filter((m) => !['manager', 'agent', 'hr'].includes(m.role)).length,
+          icon: 'fas fa-users-cog',
+          variant: 'error'
+        }
+      ]
+    }
+
+    return list
+  }, [allTeamMembers, canAddManager, canAddAgent, canAddHr, canAddOther])
+
+  const gridColsClass = useMemo(() => {
+    const count = cards.length
+    if (count === 1) return 'grid-cols-1'
+    if (count === 2) return 'grid-cols-2'
+    if (count === 3) return 'grid-cols-1 sm:grid-cols-3'
+    if (count === 4) return 'grid-cols-2 lg:grid-cols-4'
+    return 'grid-cols-2 md:grid-cols-3 lg:grid-cols-5'
+  }, [cards.length])
+
+  const toggleNodeExpand = (nodeId: string) => {
+    setExpandedNodes((prev) => ({
+      ...prev,
+      [nodeId]: prev[nodeId] === false,
+    }))
+  }
+
+  const transferManager = useMemo(
+    () =>
+      profile?.role === 'manager'
+        ? profile
+        : managers.find((manager) => manager.id === selectedAgentForTransfer?.parent_id) ?? null,
+    [profile, managers, selectedAgentForTransfer?.parent_id]
+  )
+
+  if (loading) {
+    return (
+      <div className="mx-auto w-full max-w-7xl">
+        <div className="animate-pulse">
+          <div className="mb-8">
+            <div className="h-24 rounded-lg bg-neutral-200 p-6"></div>
+          </div>
+          <div className="rounded-lg border border-neutral-200 bg-white shadow-sm">
+            {[...Array(5)].map((_, i) => (
+              <div key={i} className="flex items-center gap-3 border-b border-neutral-100 px-6 py-4 last:border-b-0">
+                <div className="h-5 w-5 rounded bg-neutral-200"></div>
+                <div className="h-9 w-9 rounded-full bg-neutral-200"></div>
+                <div className="flex-1">
+                  <div className="mb-2 h-4 w-32 rounded bg-neutral-200"></div>
+                  <div className="h-3 w-48 rounded bg-neutral-200"></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="mx-auto w-full max-w-7xl">
+        <div className="mt-4 rounded-lg bg-error-light p-4">
+          <div className="flex">
+            <div className="shrink-0">
+              <i className="fas fa-exclamation-triangle text-error" aria-hidden></i>
+            </div>
+            <div className="ml-3">
+              <h3 className="text-sm font-medium text-error">Error loading team</h3>
+              <div className="mt-2 text-sm text-error">{error}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-7xl">
+      <div className="mb-8">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center">
+            <div className="mr-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary shadow-lg">
+              <i className="fas fa-users text-xl text-white" aria-hidden></i>
+            </div>
+            <div>
+              <h1 className="mb-2 text-4xl font-bold text-neutral-800">My Team</h1>
+              <p className="text-lg text-neutral-600">
+                Welcome back, <span className="font-medium">{profile?.name}</span> — {roleLabel}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 flex-wrap">
+            {/* Search */}
+            <div className="relative">
+              <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+              <input
+                type="text"
+                placeholder="Search by name, email…"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-56 shadow-sm text-sm text-neutral-800"
+              />
+            </div>
+
+            {canAddUser && (
+              <div className="relative inline-block text-left" ref={addUserDropdownRef}>
+                <button
+                  type="button"
+                  className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 shadow-sm ${
+                    canAddAny
+                      ? 'bg-primary text-white hover:bg-primary-dark cursor-pointer'
+                      : 'bg-neutral-200 text-neutral-400 cursor-not-allowed opacity-60'
+                  }`}
+                  onClick={() => setIsAddUserDropdownOpen(!isAddUserDropdownOpen)}
+                  disabled={!canAddAny}
+                >
+                  <i className="fas fa-plus" aria-hidden="true"></i>
+                  Add User
+                  <i className="fas fa-chevron-down text-xs ml-1" aria-hidden="true"></i>
+                </button>
+
+                {isAddUserDropdownOpen && (
+                  <div className="absolute right-0 mt-2 w-48 rounded-md shadow-lg bg-background-secondary border border-neutral-200 z-50 divide-y divide-neutral-100 focus:outline-none">
+                    <div className="py-1">
+                      {canAddManager && (
+                        <button
+                          onClick={() => {
+                            setIsAddUserDropdownOpen(false)
+                            setShowAddManagerModal(true)
+                          }}
+                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                        >
+                          <i className="fas fa-user-tie w-4 mr-2 text-neutral-500"></i>
+                          Manager
+                        </button>
+                      )}
+                      {canAddAgent && (
+                        <button
+                          onClick={() => {
+                            setIsAddUserDropdownOpen(false)
+                            setShowAddAgentModal(true)
+                          }}
+                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                        >
+                          <i className="fas fa-user w-4 mr-2 text-neutral-500"></i>
+                          Agent
+                        </button>
+                      )}
+                      {canAddHr && (
+                        <button
+                          onClick={() => {
+                            setIsAddUserDropdownOpen(false)
+                            setShowAddHrOtherModal('hr')
+                          }}
+                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                        >
+                          <i className="fas fa-user-shield w-4 mr-2 text-neutral-500"></i>
+                          HR
+                        </button>
+                      )}
+                      {canAddOther && (
+                        <button
+                          onClick={() => {
+                            setIsAddUserDropdownOpen(false)
+                            setShowAddHrOtherModal('other')
+                          }}
+                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                        >
+                          <i className="fas fa-users w-4 mr-2 text-neutral-500"></i>
+                          Other
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ── Stats Cards ─────────────────────────────────── */}
+      <div className={`grid ${gridColsClass} gap-4 mb-8`}>
+        {cards.map((card) => (
+          <StatCard
+            key={card.id}
+            title={card.title}
+            value={card.value}
+            icon={card.icon}
+            isActive={activeRoleFilter === card.id}
+            onClick={() => setActiveRoleFilter(card.id)}
+            variant={card.variant}
+          />
+        ))}
+      </div>
+
+      {hierarchyRoots.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-neutral-200 bg-white px-6 py-16 text-center shadow-sm">
+          <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-neutral-50">
+            <i className="fas fa-users text-3xl text-neutral-300" aria-hidden></i>
+          </div>
+          <h3 className="text-xl font-semibold text-neutral-800">
+            {allTeamMembers.length > 0 ? 'No matching users' : 'No User available'}
+          </h3>
+          <p className="mx-auto mt-2 max-w-md text-sm text-neutral-500">
+            {allTeamMembers.length > 0
+              ? 'No team members match the selected role filter. Try clicking another card above.'
+              : "You don't have any team members reporting to you yet. Add a user to get started."}
+          </p>
+          {canAddUser && allTeamMembers.length === 0 && (
+            <div className="relative inline-block text-left mt-6" ref={addUserDropdownRef}>
+             
+
+              
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="rounded-lg border border-neutral-200 bg-white shadow-sm">
+          <div className="border-b border-neutral-200 px-6 py-4">
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-neutral-900">
+              <i className="fas fa-sitemap text-neutral-600" aria-hidden="true"></i>
+              Team Members
+              <span className="ml-1 rounded-full bg-neutral-100 px-2 py-0.5 text-sm font-medium text-neutral-500">
+                {filteredMembers.length} listed
+              </span>
+            </h2>
+            <p className="mt-0.5 text-sm text-neutral-500">Your reporting hierarchy</p>
+          </div>
+
+          <div className="border-b border-neutral-200 bg-neutral-50 px-6 py-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-sm font-medium text-neutral-600">
+              {getTeamShowingLabel(
+                teamViewMode,
+                teamPagination.startIndex,
+                teamPagination.endIndex,
+                teamPagination.totalItems,
+                filteredMembers.length
+              )}
+            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="team-view-mode"
+                  className="text-sm font-semibold text-neutral-700 flex items-center gap-2 whitespace-nowrap"
+                >
+                  <i className="fas fa-sitemap text-primary" aria-hidden="true"></i>
+                  View:
+                </label>
+                <select
+                  id="team-view-mode"
+                  value={teamViewMode}
+                  onChange={(e) => setTeamViewMode(e.target.value as TeamViewMode)}
+                  className="px-3 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
+                >
+                  <option value="hierarchy">With hierarchy ({filteredMembers.length} members)</option>
+                  <option value="top-level">Top level only ({hierarchyRoots.length} members)</option>
+                </select>
+              </div>
+              <div className="flex items-center gap-2 bg-primary/5 px-3 py-1.5 rounded-lg">
+                <label
+                  htmlFor="team-items-per-page"
+                  className="text-sm font-semibold text-neutral-700 flex items-center gap-2 whitespace-nowrap"
+                >
+                  <i className="fas fa-list-ul text-primary" aria-hidden="true"></i>
+                  Show:
+                </label>
+                <select
+                  id="team-items-per-page"
+                  value={teamItemsPerPage}
+                  onChange={(e) => handleTeamItemsPerPageChange(Number(e.target.value))}
+                  className="px-3 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
+                >
+                  {TEAM_ITEMS_PER_PAGE_OPTIONS.map((size) => (
+                    <option key={size} value={size}>
+                      {size} per page
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div className="max-h-[calc(100vh-360px)] overflow-y-auto">
+            {profile?.id && (
+              <TeamHierarchyView
+                members={filteredMembers}
+                roots={teamPagination.pageItems}
+                viewerId={profile.id}
+                showNested={teamViewMode === 'hierarchy'}
+                canAddAgents={canAddAgent}
+                expandedNodes={expandedNodes}
+                onToggleExpand={toggleNodeExpand}
+                leadCounts={agentLeadCounts}
+                onEdit={handleEditAgent}
+                onAddAgent={handleOpenAddAgentForManager}
+                onDeleteUser={handleOpenDeleteUser}
+                onViewLeads={handleViewLeads}
+              />
+            )}
+          </div>
+
+          {teamPagination.totalItems > 0 && (
+            <div className="border-t border-neutral-200 px-6 py-4 bg-white">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setTeamCurrentPage(1)}
+                    disabled={teamPagination.currentPage === 1}
+                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <i className="fas fa-angle-double-left mr-1" aria-hidden="true"></i>
+                    First
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTeamCurrentPage(Math.max(teamPagination.currentPage - 1, 1))}
+                    disabled={teamPagination.currentPage === 1}
+                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <i className="fas fa-angle-left mr-1" aria-hidden="true"></i>
+                    Previous
+                  </button>
+                </div>
+
+                <span className="text-sm text-neutral-600 text-center">
+                  Page {teamPagination.currentPage} of {teamPagination.totalPages}
+                </span>
+
+                <div className="flex items-center gap-2 sm:justify-end">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setTeamCurrentPage(Math.min(teamPagination.currentPage + 1, teamPagination.totalPages))
+                    }
+                    disabled={teamPagination.currentPage === teamPagination.totalPages}
+                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Next
+                    <i className="fas fa-angle-right ml-1" aria-hidden="true"></i>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTeamCurrentPage(teamPagination.totalPages)}
+                    disabled={teamPagination.currentPage === teamPagination.totalPages}
+                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Last
+                    <i className="fas fa-angle-double-right ml-1" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {showTransferModal && selectedAgentForTransfer && (
+        <TransferAgentsModal
+          show={showTransferModal}
+          onClose={() => {
+            setShowTransferModal(false)
+            setSelectedAgentForTransfer(null)
+          }}
+          manager={transferManager}
+          agents={[selectedAgentForTransfer]}
+          allManagers={managers}
+          onTransferAgents={handleTransferAgents}
+        />
+      )}
+
+      {showAddAgentModal && profile && (
+        <AddAgentModal
+          manager={selectedManagerForAddAgent || profile}
+          onClose={() => {
+            setShowAddAgentModal(false)
+            setSelectedManagerForAddAgent(null)
+          }}
+          onCreateAgent={handleCreateAgent}
+        />
+      )}
+      {showAddManagerModal && (
+        <AddManagerModal
+          onClose={() => setShowAddManagerModal(false)}
+          onCreateManager={handleCreateManager}
+        />
+      )}
+      {showAddHrOtherModal && (
+        <AddHrOtherModal
+          role={showAddHrOtherModal}
+          onClose={() => setShowAddHrOtherModal(null)}
+          onCreateUser={handleCreateHrOther}
+        />
+      )}
+      {showEditAgentModal && selectedAgentForEdit && (
+        <EditAgentModal
+          agent={selectedAgentForEdit}
+          onClose={() => {
+            setShowEditAgentModal(false)
+            setSelectedAgentForEdit(null)
+          }}
+          onUpdate={handleUpdateAgent}
+        />
+      )}
+
+      <TaskWidget user={profile ?? null} />
+    </div>
+  )
+}

@@ -1,9 +1,12 @@
-import { NavLink } from "react-router-dom";
-import { useState, type MouseEvent, useMemo } from "react";
+import { NavLink, useLocation } from "react-router-dom";
+import { useState, useEffect, useRef, type MouseEvent, useMemo } from "react";
 import { useProfile } from "../../hooks/useProfile";
 import { hasPermissionSync } from "../../utils/permissions";
+import { hasFeatureSync } from "../../utils/features";
 import { usePermissions } from "./permissions-context";
 import { useNavigationGuard } from "../../hooks/useNavigationGuard";
+import { hasTeamVisibility } from "../../utils/teamVisibility";
+import { isHrmsTeamOnly } from "../../utils/hrmsTeamOnly";
 
 type DisabledAttemptHandler = (to?: string) => void;
 
@@ -17,7 +20,8 @@ function NavItem({
   disabled = false,
   guardActive = false,
   onDisabledAttempt,
-  isSubItem = false,
+  iconColorClass = "text-neutral-500",
+  isSubItem = false
 }: {
   to: string;
   icon: React.ReactNode;
@@ -28,8 +32,12 @@ function NavItem({
   disabled?: boolean;
   guardActive?: boolean;
   onDisabledAttempt?: DisabledAttemptHandler;
+  iconColorClass?: string;
   isSubItem?: boolean;
 }) {
+  const location = useLocation();
+  const isActive = end ? location.pathname === to : location.pathname.startsWith(to);
+
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (disabled || guardActive) {
       event.preventDefault();
@@ -47,18 +55,21 @@ function NavItem({
       onClick={handleClick}
       tabIndex={disabled ? -1 : undefined}
       className={({ isActive }) =>
-        `group flex items-center ${collapsed ? "h-12 justify-center px-0" : isSubItem ? "px-3 py-2.5 my-0.5 ml-1" : "px-4 py-3 my-1"} rounded-xl text-sm transition-all duration-300 cursor-pointer relative overflow-hidden ${
+        `flex items-center ${collapsed ? "h-14 w-14 justify-center px-0" : "px-4"} ${collapsed ? "gap-0" : "gap-3"} ${collapsed ? "rounded-full" : "rounded-xl"} ${collapsed ? "py-0" : "py-3"} text-sm transition-all duration-200 cursor-pointer border focus:outline-none ${
           isActive
-            ? "sidebar-active-item bg-[#1a2b4b] text-white shadow-lg shadow-primary/10"
-            : "text-neutral-600 hover:bg-neutral-100 hover:text-primary"
+            ? "bg-primary/10 text-primary font-semibold border-[#20AE9B]"
+            : "bg-transparent text-neutral-700 hover:bg-neutral-50 hover:text-primary border-transparent"
         }`
       }
       title={label}
+      aria-disabled={disabled}
     >
       <span
-        className={`flex items-center justify-center transition-colors duration-200 ${
-          collapsed ? "w-10 h-10" : isSubItem ? "w-5 h-5 mr-3" : "w-6 h-6 mr-3"
-        } ${collapsed ? "text-primary group-hover:scale-110" : ""}`}
+        className={`transition-colors duration-200 ${
+          collapsed
+            ? "text-lg w-10 h-10 p-6 flex items-center shadow-sm justify-center border border-neutral-100 rounded-full bg-white"
+            : "p-0 text-lg"
+        } ${isActive ? "text-primary" : iconColorClass}`}
         aria-hidden
       >
         {icon}
@@ -80,6 +91,7 @@ function SectionHeader({
   disabled = false,
   guardActive = false,
   onDisabledAttempt,
+  iconColorClass = "text-neutral-500"
 }: {
   title: string;
   icon: React.ReactNode;
@@ -89,6 +101,7 @@ function SectionHeader({
   disabled?: boolean;
   guardActive?: boolean;
   onDisabledAttempt?: () => void;
+  iconColorClass?: string;
 }) {
   const handleClick = () => {
     if (disabled || guardActive) {
@@ -98,20 +111,37 @@ function SectionHeader({
     onClick();
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleClick();
+    }
+  };
+
   return (
     <button
       type="button"
-      className={`group flex w-full items-center ${collapsed ? "justify-center h-12" : "justify-between px-4 py-3"} rounded-xl text-sm transition-all duration-300 cursor-pointer hover:bg-neutral-100 relative ${isOpen ? "bg-neutral-50/50" : ""}`}
+      className={`flex ${collapsed ? "w-14" : "w-full"} items-center ${collapsed ? "justify-center h-14" : "justify-between"} ${collapsed ? "rounded-full px-0 py-0" : "rounded-xl px-4 py-3"} bg-transparent text-left text-sm text-neutral-700 transition-all duration-200 cursor-pointer hover:bg-neutral-50 hover:text-primary focus:outline-none`}
       onClick={handleClick}
+      onKeyDown={handleKeyDown}
       aria-expanded={isOpen}
       title={title}
     >
-      <div className={`flex items-center ${collapsed ? "justify-center" : ""}`}>
-        <span className={`flex items-center justify-center transition-colors duration-200 ${collapsed ? "w-10 h-10" : "w-6 h-6 mr-3"} ${isOpen ? "text-primary" : "text-neutral-500"}`} aria-hidden>
+      <span
+        className={`flex items-center ${collapsed ? "justify-center" : ""} ${collapsed ? "gap-0" : "gap-3"}`}
+      >
+        <span
+          className={`transition-colors duration-200 ${
+            collapsed
+              ? "text-lg p-6 w-10 h-10 flex items-center justify-center border shadow-sm border-neutral-100 rounded-full bg-white"
+              : "p-0 text-lg"
+          } ${isOpen ? "text-primary" : iconColorClass}`}
+          aria-hidden
+        >
           {icon}
         </span>
         {!collapsed && <span className={`font-semibold tracking-wide ${isOpen ? "text-primary" : "text-neutral-700"}`}>{title}</span>}
-      </div>
+      </span>
       {!collapsed && (
         <span className={`text-[10px] transition-transform duration-300 ${isOpen ? "rotate-180 text-primary" : "text-neutral-400"}`} aria-hidden>
           <i className="fas fa-chevron-down"></i>
@@ -121,6 +151,16 @@ function SectionHeader({
   );
 }
 
+const CollapsedDropdown = ({ children, className = "w-64" }: { children: React.ReactNode; className?: string }) => {
+  return (
+    <div className={`absolute left-full top-0 ml-3 ${className} bg-white border border-neutral-100 rounded-2xl shadow-xl z-[90]`}>
+      <div className="p-4 space-y-3">
+        {children}
+      </div>
+    </div>
+  );
+};
+
 export default function HRMSSidebarNav({
   onNavigate,
   collapsed = false,
@@ -129,12 +169,16 @@ export default function HRMSSidebarNav({
   collapsed?: boolean;
 }) {
   const { data: profile } = useProfile();
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
   const [attendanceOpen, setAttendanceOpen] = useState(false);
   const [hrAdminOpen, setHrAdminOpen] = useState(false);
   const [hrWorkforceOpen, setHrWorkforceOpen] = useState(false);
   const [boardingOpen, setBoardingOpen] = useState(false);
   const [documentsOpen, setDocumentsOpen] = useState(false);
   const [departmentOpen, setDepartmentOpen] = useState(false);
+  const [recruitmentOpen, setRecruitmentOpen] = useState(false);
+  const [performanceOpen, setPerformanceOpen] = useState(false);
 
   const isAdministrator = profile?.role === "administrator";
   const isOrganization = profile?.role === "organization";
@@ -143,6 +187,17 @@ export default function HRMSSidebarNav({
   const isAgent = profile?.role === "agent";
   const isOther = profile?.role === "other";
   const { permissions: contextPermissions } = usePermissions();
+
+  /**
+   * Personal HRMS: user has self-service access to their own HRMS pages
+   * (attendance, leaves, performance, tasks) without full HRMS admin rights.
+   */
+  const hasPersonalHrms = hasFeatureSync(profile, "personal_hrms");
+  /**
+   * Full HRMS: user has full HRMS admin access.
+   * Personal-only users should NOT see management-only sections.
+   */
+  const hasFullHrms = hasFeatureSync(profile, "hrms") || isHr || isAdministrator || isOrganization;
 
   const { guardState: navigationGuard, attemptNavigation: attemptGuardNavigation } = useNavigationGuard();
   const guardProps = useMemo(() => ({
@@ -155,6 +210,7 @@ export default function HRMSSidebarNav({
   // Administrator has all permissions, others need explicit permissions
   const canViewEmployees =
     isAdministrator ||
+    isOrganization ||
     isHr ||
     hasPermissionSync(profile, "view_employees", contextPermissions) ||
     hasPermissionSync(profile, "create_employees", contextPermissions);
@@ -174,10 +230,6 @@ export default function HRMSSidebarNav({
     isAdministrator ||
     isOrganization ||
     hasPermissionSync(profile, "manage_documents", contextPermissions);
-  const _canManageHrTasks =
-    isAdministrator ||
-    isOrganization ||
-    hasPermissionSync(profile, "manage_hr_tasks", contextPermissions);
   const canManageOnboarding =
     isAdministrator ||
     isOrganization ||
@@ -186,53 +238,123 @@ export default function HRMSSidebarNav({
     isAdministrator ||
     isOrganization ||
     hasPermissionSync(profile, "manage_offboarding", contextPermissions);
-  const _canConfigurePayroll =
-    isAdministrator ||
-    isOrganization ||
-    hasPermissionSync(profile, "configure_payroll", contextPermissions);
-  const _canConfigureBiometric =
-    isAdministrator ||
-    isOrganization ||
-    hasPermissionSync(profile, "configure_biometric", contextPermissions);
   const canViewPayrollNative =
     !isAgent && (
       isAdministrator ||
       isOrganization ||
       hasPermissionSync(profile, "manage_payroll_management", contextPermissions)
-    );
+    ) && hasFeatureSync(profile, "hrms_payroll");
   const canManageDepartments =
     !isAgent && (
       isAdministrator ||
       isOrganization ||
       hasPermissionSync(profile, "manage_departments", contextPermissions)
     );
+  const canManageRecruitment =
+    (isAdministrator ||
+      isOrganization ||
+      hasPermissionSync(profile, "recruitment", contextPermissions)) &&
+    hasFeatureSync(profile, "hrms_recruitment");
 
   // Show sections based on permissions - strict permission control
-  const showEmployees = (isAdministrator || isOrganization || isHr) && canViewEmployees;
-  const showAttendance = canManageAttendance || isOrganization || isHr || isManager || isAgent || isOther;
-  const showLeaves = canApproveLeaves || isOrganization || isHr || isManager || isAgent || isOther;
-  
-  // Show sections based on permissions - strict permission control
-  const showPerformance = canManagePerformance || isOrganization || isHr || isManager || isAgent || isOther;
-  const showDocuments = canManageDocuments || isOrganization || isHr || isManager || isAgent || isOther;
-  const showTasks = isAdministrator || isOrganization || isHr || isManager || isAgent || isOther;
+  // Personal HRMS users see their own pages (attendance, leaves, performance, tasks)
+  // without any management sections.
+  const canManageManualAttendance =
+    isAdministrator ||
+    isOrganization ||
+    hasPermissionSync(profile, "manage_manual_attendance", contextPermissions);
+  const canManageShiftsOrDays =
+    isAdministrator ||
+    isOrganization ||
+    isHr ||
+    hasPermissionSync(profile, "working_shift", contextPermissions) ||
+    hasPermissionSync(profile, "working_days", contextPermissions);
+  /** True for managers/supervisors who have been granted leave approval rights */
+  const canManageTeamLeaves =
+    (isManager || hasTeamVisibility(profile)) &&
+    hasPermissionSync(profile, "approve_leaves", contextPermissions);
+  const isTeamOnlyHrms = isHrmsTeamOnly(profile);
+  const showEmployees = (isAdministrator || isOrganization || isHr || isManager || hasTeamVisibility(profile)) && canViewEmployees && hasFeatureSync(profile, "hrms_employees");
+  const showAttendance = (canManageAttendance || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_attendance") || hasPersonalHrms);
+  const showLeaves = (canApproveLeaves || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_leaves") || hasPersonalHrms);
+  const showPerformance = (canManagePerformance || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_performance") || hasPersonalHrms);
+  const showAppraisal = (isAdministrator || isOrganization || isHr) && hasFeatureSync(profile, "hrms_appraisal");
+  const showDocuments = hasFullHrms && (canManageDocuments || isOrganization || isHr || isManager || isAgent || isOther) && hasFeatureSync(profile, "hrms_documents");
+  const showTasks = (isAdministrator || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_tasks") || hasPersonalHrms);
   const showBoarding =
     (canManageOnboarding || canManageOffboarding) &&
     !isAgent &&
     !isOther &&
-    !isAdministrator;
+    !isAdministrator &&
+    hasFeatureSync(profile, "hrms_onboarding");
   const canAccessOnboarding = (isOrganization || isHr) && canManageOnboarding;
   const canAccessOffboarding =
     (isOrganization || isHr || isManager) && canManageOffboarding;
-  const showDepartments = !isAgent && (canManageDepartments || isHr || isOrganization);
+  const showDepartments = !isAgent && (canManageDepartments || isHr || isOrganization) && hasFeatureSync(profile, "hrms_departments");
   const showManageNotices = isAdministrator || isOrganization || isHr;
   const showTopLevelManageNotices = showManageNotices && !isOrganization;
 
+  type SectionKey = 'attendance' | 'hrAdmin' | 'hrWorkforce' | 'boarding' | 'documents' | 'department' | 'recruitment' | 'performance';
+
+  const toggleSection = (section: SectionKey) => {
+    setAttendanceOpen(section === 'attendance' ? !attendanceOpen : false);
+    setHrAdminOpen(section === 'hrAdmin' ? !hrAdminOpen : false);
+    setHrWorkforceOpen(section === 'hrWorkforce' ? !hrWorkforceOpen : false);
+    setBoardingOpen(section === 'boarding' ? !boardingOpen : false);
+    setDocumentsOpen(section === 'documents' ? !documentsOpen : false);
+    setDepartmentOpen(section === 'department' ? !departmentOpen : false);
+    setRecruitmentOpen(section === 'recruitment' ? !recruitmentOpen : false);
+    setPerformanceOpen(section === 'performance' ? !performanceOpen : false);
+  };
+
+  const handleDropdownToggle = (section: SectionKey) => {
+    toggleSection(section);
+  };
+
+  const handleMouseEnter = (section: SectionKey) => {
+    if (collapsed) {
+      toggleSection(section);
+    }
+  };
+
+  const handleMouseLeave = () => {
+    if (collapsed) {
+      setAttendanceOpen(false);
+      setHrAdminOpen(false);
+      setHrWorkforceOpen(false);
+      setBoardingOpen(false);
+      setDocumentsOpen(false);
+      setDepartmentOpen(false);
+      setRecruitmentOpen(false);
+      setPerformanceOpen(false);
+    }
+  };
+
+  useEffect(() => {
+    const handleOutside = (e: Event) => {
+      const target = e.target as Node;
+      if (!containerRef.current) return;
+      if (!containerRef.current.contains(target)) {
+        setAttendanceOpen(false);
+        setHrAdminOpen(false);
+        setHrWorkforceOpen(false);
+        setBoardingOpen(false);
+        setDocumentsOpen(false);
+        setDepartmentOpen(false);
+        setRecruitmentOpen(false);
+        setPerformanceOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
   return (
-    <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col sidebar-scrollbar">
+    <div ref={containerRef} className="h-full overflow-y-auto p-3 space-y-1.5 flex flex-col sidebar-scrollbar bg-white">
       
       <div>
-        <div className={`space-y-2 ${collapsed ? "items-center" : ""}`}>
+        <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
           <NavItem
             to="/hrms"
             icon={<i className="fas fa-chart-pie" aria-hidden></i>}
@@ -240,6 +362,7 @@ export default function HRMSSidebarNav({
             onClick={onNavigate}
             collapsed={collapsed}
             end={true}
+            iconColorClass="text-[#20AE9B]"
             {...guardProps}
           />
           {profile?.id && (
@@ -249,6 +372,8 @@ export default function HRMSSidebarNav({
               label="My Profile"
               onClick={onNavigate}
               collapsed={collapsed}
+              end={true}
+              iconColorClass="text-zinc-500"
               {...guardProps}
             />
           )}
@@ -259,447 +384,907 @@ export default function HRMSSidebarNav({
               label="Manage Notices"
               onClick={onNavigate}
               collapsed={collapsed}
+              iconColorClass="text-amber-500"
               {...guardProps}
             />
           )}
         </div>
       </div>
 
-
-      
-
       {showEmployees && (
         <div>
-          <NavItem
-            to="/hrms/employees"
-            icon={<i className="fas fa-users" aria-hidden></i>}
-            label="Employees"
-            onClick={onNavigate}
-            collapsed={collapsed}
-            {...guardProps}
-          />
+          <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
+            <NavItem
+              to="/hrms/employees"
+              icon={<i className="fas fa-users" aria-hidden></i>}
+              label="Employees"
+              onClick={onNavigate}
+              collapsed={collapsed}
+              end={true}
+              iconColorClass="text-teal-600"
+              {...guardProps}
+            />
+          </div>
         </div>
       )}
 
-      
       {showAttendance && (
-        <div>
-          {isOrganization || isHr ? (
+        <div className="relative" onMouseEnter={() => handleMouseEnter('attendance')} onMouseLeave={handleMouseLeave}>
+          {isOrganization || isHr || isManager || hasTeamVisibility(profile) || canManageShiftsOrDays ? (
             <>
               <SectionHeader
                 title="Attendance"
                 icon={<i className="fas fa-calendar-check" aria-hidden></i>}
                 isOpen={attendanceOpen}
-                onClick={() => setAttendanceOpen(!attendanceOpen)}
+                onClick={() => handleDropdownToggle('attendance')}
                 collapsed={collapsed}
+                iconColorClass="text-emerald-500"
                 {...guardProps}
               />
               {!collapsed && attendanceOpen && (
-                <div className="mt-2 space-y-1 sidebar-sub-item-line">
+                <div className="mt-1 space-y-1 pl-10">
                   <NavItem
                     to={isHr ? "/hr/attendance" : "/hrms/attendance"}
-                    icon={<i className="fas fa-list" aria-hidden></i>}
+                    icon={<i className="fas fa-list text-xs" aria-hidden></i>}
                     label="Attendance Records"
                     onClick={onNavigate}
                     collapsed={collapsed}
-                    isSubItem={true}
+                    iconColorClass="text-neutral-400"
                     {...guardProps}
                   />
-                  {isHr && canManageAttendance && (
+                  {canManageManualAttendance && (
                     <NavItem
                       to="/hrms/attendance/manual"
-                      icon={<i className="fas fa-edit" aria-hidden></i>}
+                      icon={<i className="fas fa-edit text-xs" aria-hidden></i>}
                       label="Manual Attendance"
                       onClick={onNavigate}
                       collapsed={collapsed}
-                      isSubItem={true}
+                      iconColorClass="text-neutral-400"
                       {...guardProps}
                     />
                   )}
+                  {canManageShiftsOrDays && (
+                    <NavItem
+                      to="/hrms/shifts"
+                      icon={<i className="fas fa-business-time text-xs" aria-hidden></i>}
+                      label="Working Schedules"
+                      onClick={onNavigate}
+                      collapsed={collapsed}
+                      iconColorClass="text-neutral-400"
+                      {...guardProps}
+                    />
+                  )}
+                </div>
+              )}
+              {collapsed && attendanceOpen && (
+                <CollapsedDropdown className="w-56">
                   <NavItem
-                    to="/hrms/shifts"
-                    icon={<i className="fas fa-business-time" aria-hidden></i>}
-                    label="Working Schedules"
+                    to={isHr ? "/hr/attendance" : "/hrms/attendance"}
+                    icon={<i className="fas fa-list text-xs" aria-hidden></i>}
+                    label="Attendance Records"
+                    onClick={() => { setAttendanceOpen(false); onNavigate?.(); }}
+                    collapsed={false}
+                    iconColorClass="text-neutral-400"
+                    {...guardProps}
+                  />
+                  {canManageManualAttendance && (
+                    <NavItem
+                      to="/hrms/attendance/manual"
+                      icon={<i className="fas fa-edit text-xs" aria-hidden></i>}
+                      label="Manual Attendance"
+                      onClick={() => { setAttendanceOpen(false); onNavigate?.(); }}
+                      collapsed={false}
+                      iconColorClass="text-neutral-400"
+                      {...guardProps}
+                    />
+                  )}
+                  {canManageShiftsOrDays && (
+                    <NavItem
+                      to="/hrms/shifts"
+                      icon={<i className="fas fa-business-time text-xs" aria-hidden></i>}
+                      label="Working Schedules"
+                      onClick={() => { setAttendanceOpen(false); onNavigate?.(); }}
+                      collapsed={false}
+                      iconColorClass="text-neutral-400"
+                      {...guardProps}
+                    />
+                  )}
+                </CollapsedDropdown>
+              )}
+            </>
+          ) : (
+            <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
+              <NavItem
+                to="/hrms/attendance"
+                icon={<i className="fas fa-calendar-check" aria-hidden></i>}
+                label="Attendance"
+                onClick={onNavigate}
+                collapsed={collapsed}
+                iconColorClass="text-emerald-500"
+                {...guardProps}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {showLeaves && (
+        <div>
+          {canManageTeamLeaves ? (
+            isTeamOnlyHrms ? (
+              <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
+                <NavItem
+                  to="/hrms/leaves/team"
+                  icon={<i className="fas fa-calendar-times" aria-hidden></i>}
+                  label="Team Leaves"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                  iconColorClass="text-rose-500"
+                  {...guardProps}
+                />
+              </div>
+            ) : (
+            // Manager/Supervisor with approve_leaves — show dropdown with "My Leaves" + "Team Leaves"
+            <div className="relative" onMouseEnter={() => handleMouseEnter('hrAdmin')} onMouseLeave={handleMouseLeave}>
+              <SectionHeader
+                title="Leaves"
+                icon={<i className="fas fa-calendar-times" aria-hidden></i>}
+                isOpen={hrAdminOpen}
+                onClick={() => handleDropdownToggle('hrAdmin')}
+                collapsed={collapsed}
+                iconColorClass="text-rose-500"
+                {...guardProps}
+              />
+              {!collapsed && hrAdminOpen && (
+                <div className="mt-1 space-y-1 pl-10">
+                  <NavItem
+                    to="/hrms/leaves"
+                    icon={<i className="fas fa-calendar-minus text-xs" aria-hidden></i>}
+                    label="My Leaves"
                     onClick={onNavigate}
                     collapsed={collapsed}
-                    isSubItem={true}
+                    iconColorClass="text-neutral-400"
+                    {...guardProps}
+                  />
+                  <NavItem
+                    to="/hrms/leaves/team"
+                    icon={<i className="fas fa-users-cog text-xs" aria-hidden></i>}
+                    label="Team Leaves"
+                    onClick={onNavigate}
+                    collapsed={collapsed}
+                    iconColorClass="text-neutral-400"
                     {...guardProps}
                   />
                 </div>
               )}
-            </>
+              {collapsed && hrAdminOpen && (
+                <CollapsedDropdown className="w-52">
+                  <NavItem
+                    to="/hrms/leaves"
+                    icon={<i className="fas fa-calendar-minus text-xs" aria-hidden></i>}
+                    label="My Leaves"
+                    onClick={() => { setHrAdminOpen(false); onNavigate?.(); }}
+                    collapsed={false}
+                    iconColorClass="text-neutral-400"
+                    {...guardProps}
+                  />
+                  <NavItem
+                    to="/hrms/leaves/team"
+                    icon={<i className="fas fa-users-cog text-xs" aria-hidden></i>}
+                    label="Team Leaves"
+                    onClick={() => { setHrAdminOpen(false); onNavigate?.(); }}
+                    collapsed={false}
+                    iconColorClass="text-neutral-400"
+                    {...guardProps}
+                  />
+                </CollapsedDropdown>
+              )}
+            </div>
+            )
           ) : (
-            <NavItem
-              to="/hrms/attendance"
-              icon={<i className="fas fa-calendar-check" aria-hidden></i>}
-              label="Attendance"
-              onClick={onNavigate}
-              collapsed={collapsed}
-              {...guardProps}
-            />
+            // Simple direct link for agents/others
+            <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
+              <NavItem
+                to="/hrms/leaves"
+                icon={<i className="fas fa-calendar-times" aria-hidden></i>}
+                label={isHr || isManager || isAgent || isOther ? "My Leaves" : "Leaves"}
+                onClick={onNavigate}
+                collapsed={collapsed}
+                iconColorClass="text-rose-500"
+                {...guardProps}
+              />
+            </div>
           )}
         </div>
       )}
 
-      
-      {showLeaves && (
-        <div>
-          <NavItem
-            to="/hrms/leaves"
-            icon={<i className="fas fa-calendar-times" aria-hidden></i>}
-            label={isHr || isManager || isAgent || isOther ? "My Leaves" : "Leaves"}
-            onClick={onNavigate}
-            collapsed={collapsed}
-            {...guardProps}
-          />
-        </div>
-      )}
-
-      
       {showPerformance && (
-        <div className="space-y-2">
-          <NavItem
-            to="/hrms/performance"
-            icon={<i className="fas fa-chart-line" aria-hidden></i>}
-            label="Performance"
-            onClick={onNavigate}
-            collapsed={collapsed}
-            {...guardProps}
-          />
-          {(isAdministrator || isOrganization || isHr) && (
-            <NavItem
-              to="/hrms/appraisal"
-              icon={<i className="fas fa-award" aria-hidden></i>}
-              label="Appraisal Center"
-              onClick={onNavigate}
-              collapsed={collapsed}
-              {...guardProps}
-            />
+        <div className="relative" onMouseEnter={() => handleMouseEnter('performance')} onMouseLeave={handleMouseLeave}>
+          {isOther || isAgent ? (
+            <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
+              <NavItem
+                to="/hrms/performance"
+                icon={<i className="fas fa-chart-line" aria-hidden></i>}
+                label="Performance"
+                onClick={onNavigate}
+                collapsed={collapsed}
+                iconColorClass="text-purple-500"
+                {...guardProps}
+              />
+            </div>
+          ) : (
+            <>
+              <SectionHeader
+                title="Performance"
+                icon={<i className="fas fa-chart-line" aria-hidden></i>}
+                isOpen={performanceOpen}
+                onClick={() => handleDropdownToggle('performance')}
+                collapsed={collapsed}
+                iconColorClass="text-purple-500"
+                {...guardProps}
+              />
+              {!collapsed && performanceOpen && (
+                <div className="mt-1 space-y-1 pl-10">
+                  <NavItem
+                    to="/hrms/performance"
+                    icon={<i className="fas fa-chart-bar text-xs" aria-hidden></i>}
+                    label="My Performance"
+                    onClick={onNavigate}
+                    collapsed={collapsed}
+                    iconColorClass="text-neutral-400"
+                    {...guardProps}
+                  />
+                  {(isManager || hasTeamVisibility(profile) || isHr || isOrganization || isAdministrator) && (
+                    <NavItem
+                      to="/hrms/team-performance"
+                      icon={<i className="fas fa-users-cog text-xs" aria-hidden></i>}
+                      label="Team Performance"
+                      onClick={onNavigate}
+                      collapsed={collapsed}
+                      iconColorClass="text-neutral-400"
+                      {...guardProps}
+                    />
+                  )}
+                  {showAppraisal && (
+                    <NavItem
+                      to="/hrms/appraisal"
+                      icon={<i className="fas fa-award text-xs" aria-hidden></i>}
+                      label="Appraisal Center"
+                      onClick={onNavigate}
+                      collapsed={collapsed}
+                      iconColorClass="text-neutral-400"
+                      {...guardProps}
+                    />
+                  )}
+                </div>
+              )}
+              {collapsed && performanceOpen && (
+                <CollapsedDropdown className="w-56">
+                  <NavItem
+                    to="/hrms/performance"
+                    icon={<i className="fas fa-chart-bar text-xs" aria-hidden></i>}
+                    label="My Performance"
+                    onClick={() => { setPerformanceOpen(false); onNavigate?.(); }}
+                    collapsed={false}
+                    iconColorClass="text-neutral-400"
+                    {...guardProps}
+                  />
+                  {(isManager || hasTeamVisibility(profile) || isHr || isOrganization || isAdministrator) && (
+                    <NavItem
+                      to="/hrms/team-performance"
+                      icon={<i className="fas fa-users-cog text-xs" aria-hidden></i>}
+                      label="Team Performance"
+                      onClick={() => { setPerformanceOpen(false); onNavigate?.(); }}
+                      collapsed={false}
+                      iconColorClass="text-neutral-400"
+                      {...guardProps}
+                    />
+                  )}
+                  {showAppraisal && (
+                    <NavItem
+                      to="/hrms/appraisal"
+                      icon={<i className="fas fa-award text-xs" aria-hidden></i>}
+                      label="Appraisal Center"
+                      onClick={() => { setPerformanceOpen(false); onNavigate?.(); }}
+                      collapsed={false}
+                      iconColorClass="text-neutral-400"
+                      {...guardProps}
+                    />
+                  )}
+                </CollapsedDropdown>
+              )}
+            </>
           )}
         </div>
       )}
 
-      
       {showDocuments && (
-        <div>
-          {/* For employees (other role), agents, and managers, show simple Documents link */}
-          {isOther || isAgent || isManager ? (
-            <NavItem
-              to="/hrms/documents"
-              icon={<i className="fas fa-file" aria-hidden></i>}
-              label="Documents"
-              onClick={onNavigate}
-              collapsed={collapsed}
-              {...guardProps}
-            />
+        <div className="relative" onMouseEnter={() => handleMouseEnter('documents')} onMouseLeave={handleMouseLeave}>
+          {isOther || isAgent ? (
+            hasTeamVisibility(profile) ? (
+              <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
+                <NavItem
+                  to="/hrms/documents"
+                  icon={<i className="fas fa-file-alt" aria-hidden></i>}
+                  label="My Documents"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                  iconColorClass="text-blue-500"
+                  {...guardProps}
+                />
+                <NavItem
+                  to="/hrms/team-documents"
+                  icon={<i className="fas fa-users-cog" aria-hidden></i>}
+                  label="Team Documents"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                  iconColorClass="text-blue-500"
+                  {...guardProps}
+                />
+              </div>
+            ) : (
+              <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
+                <NavItem
+                  to="/hrms/documents"
+                  icon={<i className="fas fa-file" aria-hidden></i>}
+                  label="Documents"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                  iconColorClass="text-blue-500"
+                  {...guardProps}
+                />
+              </div>
+            )
           ) : (
             <>
               <SectionHeader
                 title="Documents"
                 icon={<i className="fas fa-file" aria-hidden></i>}
                 isOpen={documentsOpen}
-                onClick={() => setDocumentsOpen(!documentsOpen)}
+                onClick={() => handleDropdownToggle('documents')}
                 collapsed={collapsed}
+                iconColorClass="text-blue-500"
                 {...guardProps}
               />
               {!collapsed && documentsOpen && (
-                <div className="mt-2 space-y-1 sidebar-sub-item-line">
-                  {/* Manage Documents - For Administrator, Organization, and HR */}
+                <div className="mt-1 space-y-1 pl-10">
+                  <NavItem
+                    to="/hrms/documents"
+                    icon={<i className="fas fa-file-alt text-xs" aria-hidden></i>}
+                    label="My Documents"
+                    onClick={onNavigate}
+                    collapsed={collapsed}
+                    iconColorClass="text-neutral-400"
+                    {...guardProps}
+                  />
+                  {(isManager || hasTeamVisibility(profile) || isHr || isOrganization || isAdministrator) && (
+                    <NavItem
+                      to="/hrms/team-documents"
+                      icon={<i className="fas fa-users-cog text-xs" aria-hidden></i>}
+                      label="Team Documents"
+                      onClick={onNavigate}
+                      collapsed={collapsed}
+                      iconColorClass="text-neutral-400"
+                      {...guardProps}
+                    />
+                  )}
                   {(isAdministrator || isOrganization || isHr) &&
                     canManageDocuments && (
                       <NavItem
                         to="/hrms/ManageDocuments"
-                        icon={
-                          <i className="fas fa-folder-open" aria-hidden></i>
-                        }
+                        icon={<i className="fas fa-folder-open text-xs" aria-hidden></i>}
                         label="Manage Documents"
                         onClick={onNavigate}
                         collapsed={collapsed}
-                        isSubItem={true}
+                        iconColorClass="text-neutral-400"
                         {...guardProps}
                       />
                     )}
                 </div>
+              )}
+              {collapsed && documentsOpen && (
+                <CollapsedDropdown className="w-56">
+                  <NavItem
+                    to="/hrms/documents"
+                    icon={<i className="fas fa-file-alt text-xs" aria-hidden></i>}
+                    label="My Documents"
+                    onClick={() => { setDocumentsOpen(false); onNavigate?.(); }}
+                    collapsed={false}
+                    iconColorClass="text-neutral-400"
+                    {...guardProps}
+                  />
+                  {(isManager || hasTeamVisibility(profile) || isHr || isOrganization || isAdministrator) && (
+                    <NavItem
+                      to="/hrms/team-documents"
+                      icon={<i className="fas fa-users-cog text-xs" aria-hidden></i>}
+                      label="Team Documents"
+                      onClick={() => { setDocumentsOpen(false); onNavigate?.(); }}
+                      collapsed={false}
+                      iconColorClass="text-neutral-400"
+                      {...guardProps}
+                    />
+                  )}
+                  {(isAdministrator || isOrganization || isHr) &&
+                    canManageDocuments && (
+                      <NavItem
+                        to="/hrms/ManageDocuments"
+                        icon={<i className="fas fa-folder-open text-xs" aria-hidden></i>}
+                        label="Manage Documents"
+                        onClick={() => { setDocumentsOpen(false); onNavigate?.(); }}
+                        collapsed={false}
+                        iconColorClass="text-neutral-400"
+                        {...guardProps}
+                      />
+                    )}
+                </CollapsedDropdown>
               )}
             </>
           )}
         </div>
       )}
 
-      
       {showTasks && (
         <div>
-          <NavItem
-            to="/hrms/tasks"
-            icon={<i className="fas fa-list-check" aria-hidden></i>}
-            label={isHr || isManager || isAgent || isOther ? "My Tasks" : "Task Management"}
-            onClick={onNavigate}
-            collapsed={collapsed}
-            {...guardProps}
-          />
+          <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
+            <NavItem
+              to="/hrms/tasks"
+              icon={<i className="fas fa-list-check" aria-hidden></i>}
+              label={isHr || isManager || isAgent || isOther ? "My Tasks" : "Task Management"}
+              onClick={onNavigate}
+              collapsed={collapsed}
+              iconColorClass="text-indigo-500"
+              {...guardProps}
+            />
+          </div>
         </div>
       )}
 
-      
       <div>
-        <NavItem
-          to="/feedback"
-          icon={<i className="fas fa-comment-dots" aria-hidden></i>}
-          label="Feedback"
-          onClick={onNavigate}
-          collapsed={collapsed}
-          {...guardProps}
-        />
+        <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
+          <NavItem
+            to="/feedback"
+            icon={<i className="fas fa-comment-dots" aria-hidden></i>}
+            label="Feedback"
+            onClick={onNavigate}
+            collapsed={collapsed}
+            iconColorClass="text-violet-500"
+            {...guardProps}
+          />
+        </div>
       </div>
 
-      
+      {(canManageRecruitment || (isHr && canManageRecruitment)) && (
+        <div className="relative" onMouseEnter={() => handleMouseEnter('recruitment')} onMouseLeave={handleMouseLeave}>
+          <SectionHeader
+            title="Recruitment"
+            icon={<i className="fas fa-user-tie"></i>}
+            isOpen={recruitmentOpen}
+            onClick={() => handleDropdownToggle('recruitment')}
+            collapsed={collapsed}
+            iconColorClass="text-pink-500"
+            {...guardProps}
+          />
+          {!collapsed && recruitmentOpen && (
+            <div className="mt-1 space-y-1 pl-10">
+              <NavItem
+                to="/hrms/job-applications"
+                icon={<i className="fas fa-file-lines text-xs" aria-hidden></i>}
+                label="Recruitment Dashboard"
+                onClick={onNavigate}
+                collapsed={collapsed}
+                iconColorClass="text-neutral-400"
+                {...guardProps}
+              />
+              <NavItem
+                to="/hrms/recruitment/create-application"
+                icon={<i className="fas fa-file-upload text-xs" aria-hidden></i>}
+                label="Create Application"
+                onClick={onNavigate}
+                collapsed={collapsed}
+                iconColorClass="text-neutral-400"
+                {...guardProps}
+              />
+              <NavItem
+                to="/hrms/recruitment"
+                icon={<i className="fas fa-user-tie text-xs" aria-hidden></i>}
+                label="Hiring"
+                onClick={onNavigate}
+                collapsed={collapsed}
+                iconColorClass="text-neutral-400"
+                {...guardProps}
+              />
+            </div>
+          )}
+          {collapsed && recruitmentOpen && (
+            <CollapsedDropdown className="w-56">
+              <NavItem
+                to="/hrms/job-applications"
+                icon={<i className="fas fa-file-lines text-xs" aria-hidden></i>}
+                label="Recruitment Dashboard"
+                onClick={() => { setRecruitmentOpen(false); onNavigate?.(); }}
+                collapsed={false}
+                iconColorClass="text-neutral-400"
+                {...guardProps}
+              />
+              <NavItem
+                to="/hrms/recruitment/create-application"
+                icon={<i className="fas fa-file-upload text-xs" aria-hidden></i>}
+                label="Create Application"
+                onClick={() => { setRecruitmentOpen(false); onNavigate?.(); }}
+                collapsed={false}
+                iconColorClass="text-neutral-400"
+                {...guardProps}
+              />
+              <NavItem
+                to="/hrms/recruitment"
+                icon={<i className="fas fa-user-tie text-xs" aria-hidden></i>}
+                label="Hiring"
+                onClick={() => { setRecruitmentOpen(false); onNavigate?.(); }}
+                collapsed={false}
+                iconColorClass="text-neutral-400"
+                {...guardProps}
+              />
+            </CollapsedDropdown>
+          )}
+        </div>
+      )}
+
       {showBoarding && (
-        <div>
+        <div className="relative" onMouseEnter={() => handleMouseEnter('boarding')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Boarding"
             icon={<i className="fas fa-user-plus"></i>}
             isOpen={boardingOpen}
-            onClick={() => setBoardingOpen(!boardingOpen)}
+            onClick={() => handleDropdownToggle('boarding')}
             collapsed={collapsed}
+            iconColorClass="text-cyan-500"
             {...guardProps}
           />
           {!collapsed && boardingOpen && (
-            <div className="mt-2 space-y-1 sidebar-sub-item-line">
+            <div className="mt-1 space-y-1 pl-10">
               {canAccessOnboarding && (
                 <NavItem
                   to="/hrms/onboarding"
-                  icon={<i className="fas fa-user-plus" aria-hidden></i>}
+                  icon={<i className="fas fa-user-plus text-xs" aria-hidden></i>}
                   label="Onboarding"
                   onClick={onNavigate}
                   collapsed={collapsed}
-                  isSubItem={true}
+                  iconColorClass="text-neutral-400"
                   {...guardProps}
                 />
               )}
               {canAccessOffboarding && (
                 <NavItem
                   to="/hrms/offboarding"
-                  icon={<i className="fas fa-user-minus" aria-hidden></i>}
+                  icon={<i className="fas fa-user-minus text-xs" aria-hidden></i>}
                   label="Offboarding"
                   onClick={onNavigate}
                   collapsed={collapsed}
-                  isSubItem={true}
+                  iconColorClass="text-neutral-400"
                   {...guardProps}
                 />
               )}
               {(isOrganization || isHr) && canManageOnboarding && (
                 <NavItem
                   to="/hrms/onboarding/checklists"
-                  icon={<i className="fas fa-list-check" aria-hidden></i>}
+                  icon={<i className="fas fa-list-check text-xs" aria-hidden></i>}
                   label="Onboarding Checklists"
                   onClick={onNavigate}
                   collapsed={collapsed}
-                  isSubItem={true}
+                  iconColorClass="text-neutral-400"
                   {...guardProps}
                 />
               )}
               {(isOrganization || isHr) && canManageOffboarding && (
                 <NavItem
                   to="/hrms/offboarding/checklists"
-                  icon={<i className="fas fa-list-check" aria-hidden></i>}
+                  icon={<i className="fas fa-list-check text-xs" aria-hidden></i>}
                   label="Offboarding Checklists"
                   onClick={onNavigate}
                   collapsed={collapsed}
-                  isSubItem={true}
+                  iconColorClass="text-neutral-400"
                   {...guardProps}
                 />
               )}
               {isAgent && canManageOffboarding && (
                 <NavItem
                   to="/hrms/offboarding/my"
-                  icon={<i className="fas fa-user-shield" aria-hidden></i>}
+                  icon={<i className="fas fa-user-shield text-xs" aria-hidden></i>}
                   label="My Offboarding"
                   onClick={onNavigate}
                   collapsed={collapsed}
-                  isSubItem={true}
+                  iconColorClass="text-neutral-400"
                   {...guardProps}
                 />
               )}
             </div>
+          )}
+          {collapsed && boardingOpen && (
+            <CollapsedDropdown className="w-56">
+              {canAccessOnboarding && (
+                <NavItem
+                  to="/hrms/onboarding"
+                  icon={<i className="fas fa-user-plus text-xs" aria-hidden></i>}
+                  label="Onboarding"
+                  onClick={() => { setBoardingOpen(false); onNavigate?.(); }}
+                  collapsed={false}
+                  iconColorClass="text-neutral-400"
+                  {...guardProps}
+                />
+              )}
+              {canAccessOffboarding && (
+                <NavItem
+                  to="/hrms/offboarding"
+                  icon={<i className="fas fa-user-minus text-xs" aria-hidden></i>}
+                  label="Offboarding"
+                  onClick={() => { setBoardingOpen(false); onNavigate?.(); }}
+                  collapsed={false}
+                  iconColorClass="text-neutral-400"
+                  {...guardProps}
+                />
+              )}
+              {(isOrganization || isHr) && canManageOnboarding && (
+                <NavItem
+                  to="/hrms/onboarding/checklists"
+                  icon={<i className="fas fa-list-check text-xs" aria-hidden></i>}
+                  label="Onboarding Checklists"
+                  onClick={() => { setBoardingOpen(false); onNavigate?.(); }}
+                  collapsed={false}
+                  iconColorClass="text-neutral-400"
+                  {...guardProps}
+                />
+              )}
+              {(isOrganization || isHr) && canManageOffboarding && (
+                <NavItem
+                  to="/hrms/offboarding/checklists"
+                  icon={<i className="fas fa-list-check text-xs" aria-hidden></i>}
+                  label="Offboarding Checklists"
+                  onClick={() => { setBoardingOpen(false); onNavigate?.(); }}
+                  collapsed={false}
+                  iconColorClass="text-neutral-400"
+                  {...guardProps}
+                />
+              )}
+              {isAgent && canManageOffboarding && (
+                <NavItem
+                  to="/hrms/offboarding/my"
+                  icon={<i className="fas fa-user-shield text-xs" aria-hidden></i>}
+                  label="My Offboarding"
+                  onClick={() => { setBoardingOpen(false); onNavigate?.(); }}
+                  collapsed={false}
+                  iconColorClass="text-neutral-400"
+                  {...guardProps}
+                />
+              )}
+            </CollapsedDropdown>
           )}
         </div>
       )}
 
-      {/* Integration Section - Admin/Organization Only - Hidden from sidebar but accessible by URL */}
-      {/* {showIntegrationSection && (
-        <div>
-          <SectionHeader
-            title="Integration"
-            icon={<i className="fas fa-plug"></i>}
-            isOpen={integrationsOpen}
-            onClick={() => setIntegrationsOpen(!integrationsOpen)}
-            collapsed={collapsed}
-            {...guardProps}
-          />
-          {!collapsed && integrationsOpen && (
-            <div className="mt-2 space-y-2 pl-6">
-              {showBiometricIntegration && (
-                <NavItem
-                  to="/hrms/biometric"
-                  icon={<i className="fas fa-fingerprint" aria-hidden></i>}
-                  label="Bio Integration"
-                  onClick={onNavigate}
-                  collapsed={collapsed}
-                  {...guardProps}
-                />
-              )}
-              {showPayrollIntegration && (
-                <NavItem
-                  to="/hrms/payroll/integration"
-                  icon={<i className="fas fa-plug" aria-hidden></i>}
-                  label="External Sync"
-                  onClick={onNavigate}
-                  collapsed={collapsed}
-                  {...guardProps}
-                />
-              )}
-            </div>
-          )}
-        </div>
-      )} */}
-      {/* HR Admin specific navigation */}
       {isOrganization && (
-        <div className="space-y-2">
+        <div className="relative" onMouseEnter={() => handleMouseEnter('hrAdmin')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="HR Administration"
             icon={<i className="fas fa-user-gear"></i>}
             isOpen={hrAdminOpen}
-            onClick={() => setHrAdminOpen(!hrAdminOpen)}
+            onClick={() => handleDropdownToggle('hrAdmin')}
             collapsed={collapsed}
+            iconColorClass="text-sky-500"
             {...guardProps}
           />
           {!collapsed && hrAdminOpen && (
-            <div className="mt-2 space-y-1 sidebar-sub-item-line">
+            <div className="mt-1 space-y-1 pl-10">
               <NavItem
                 to="/org/hr/list"
-                icon={<i className="fas fa-address-book" aria-hidden></i>}
+                icon={<i className="fas fa-address-book text-xs" aria-hidden></i>}
                 label="HR Directory"
                 onClick={onNavigate}
                 collapsed={collapsed}
-                isSubItem={true}
+                iconColorClass="text-neutral-400"
                 {...guardProps}
               />
               <NavItem
                 to="/org/hr/create"
-                icon={<i className="fas fa-user-plus" aria-hidden></i>}
+                icon={<i className="fas fa-user-plus text-xs" aria-hidden></i>}
                 label="Create HR"
                 onClick={onNavigate}
                 collapsed={collapsed}
-                isSubItem={true}
+                iconColorClass="text-neutral-400"
                 {...guardProps}
               />
               <NavItem
                 to="/org/hr/assign"
-                icon={<i className="fas fa-random" aria-hidden></i>}
+                icon={<i className="fas fa-random text-xs" aria-hidden></i>}
                 label="Assign HR"
                 onClick={onNavigate}
                 collapsed={collapsed}
-                isSubItem={true}
+                iconColorClass="text-neutral-400"
                 {...guardProps}
               />
               <NavItem
                 to="/hr/notices"
-                icon={<i className="fas fa-bullhorn" aria-hidden></i>}
+                icon={<i className="fas fa-bullhorn text-xs" aria-hidden></i>}
                 label="Manage Notices"
                 onClick={onNavigate}
                 collapsed={collapsed}
-                isSubItem={true}
+                iconColorClass="text-neutral-400"
                 {...guardProps}
               />
             </div>
           )}
+          {collapsed && hrAdminOpen && (
+            <CollapsedDropdown className="w-56">
+              <NavItem
+                to="/org/hr/list"
+                icon={<i className="fas fa-address-book text-xs" aria-hidden></i>}
+                label="HR Directory"
+                onClick={() => { setHrAdminOpen(false); onNavigate?.(); }}
+                collapsed={false}
+                iconColorClass="text-neutral-400"
+                {...guardProps}
+              />
+              <NavItem
+                to="/org/hr/create"
+                icon={<i className="fas fa-user-plus text-xs" aria-hidden></i>}
+                label="Create HR"
+                onClick={() => { setHrAdminOpen(false); onNavigate?.(); }}
+                collapsed={false}
+                iconColorClass="text-neutral-400"
+                {...guardProps}
+              />
+              <NavItem
+                to="/org/hr/assign"
+                icon={<i className="fas fa-random text-xs" aria-hidden></i>}
+                label="Assign HR"
+                onClick={() => { setHrAdminOpen(false); onNavigate?.(); }}
+                collapsed={false}
+                iconColorClass="text-neutral-400"
+                {...guardProps}
+              />
+              <NavItem
+                to="/hr/notices"
+                icon={<i className="fas fa-bullhorn text-xs" aria-hidden></i>}
+                label="Manage Notices"
+                onClick={() => { setHrAdminOpen(false); onNavigate?.(); }}
+                collapsed={false}
+                iconColorClass="text-neutral-400"
+                {...guardProps}
+              />
+            </CollapsedDropdown>
+          )}
         </div>
       )}
 
-      
       {isHr && (
-        <div className="space-y-2">
+        <div className="relative" onMouseEnter={() => handleMouseEnter('hrWorkforce')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="My Workforce"
             icon={<i className="fas fa-people-group"></i>}
             isOpen={hrWorkforceOpen}
-            onClick={() => setHrWorkforceOpen(!hrWorkforceOpen)}
+            onClick={() => handleDropdownToggle('hrWorkforce')}
             collapsed={collapsed}
+            iconColorClass="text-teal-500"
             {...guardProps}
           />
           {!collapsed && hrWorkforceOpen && (
-            <div className="mt-2 space-y-1 sidebar-sub-item-line">
+            <div className="mt-1 space-y-1 pl-10">
               <NavItem
                 to="/hr/employees"
-                icon={<i className="fas fa-users" aria-hidden></i>}
+                icon={<i className="fas fa-users text-xs" aria-hidden></i>}
                 label="Assigned Team"
                 onClick={onNavigate}
                 collapsed={collapsed}
-                isSubItem={true}
+                iconColorClass="text-neutral-400"
                 {...guardProps}
               />
               <NavItem
                 to="/hrms/leaves?mode=control"
-                icon={<i className="fas fa-clipboard-check" aria-hidden></i>}
+                icon={<i className="fas fa-clipboard-check text-xs" aria-hidden></i>}
                 label="Leave Control"
                 onClick={onNavigate}
                 collapsed={collapsed}
-                isSubItem={true}
+                iconColorClass="text-neutral-400"
                 {...guardProps}
               />
               <NavItem
                 to="/hr/attendance"
-                icon={<i className="fas fa-clock" aria-hidden></i>}
+                icon={<i className="fas fa-clock text-xs" aria-hidden></i>}
                 label="Attendance Monitor"
                 onClick={onNavigate}
                 collapsed={collapsed}
-                isSubItem={true}
+                iconColorClass="text-neutral-400"
                 {...guardProps}
               />
             </div>
           )}
+          {collapsed && hrWorkforceOpen && (
+            <CollapsedDropdown className="w-56">
+              <NavItem
+                to="/hr/employees"
+                icon={<i className="fas fa-users text-xs" aria-hidden></i>}
+                label="Assigned Team"
+                onClick={() => { setHrWorkforceOpen(false); onNavigate?.(); }}
+                collapsed={false}
+                iconColorClass="text-neutral-400"
+                {...guardProps}
+              />
+              <NavItem
+                to="/hrms/leaves?mode=control"
+                icon={<i className="fas fa-clipboard-check text-xs" aria-hidden></i>}
+                label="Leave Control"
+                onClick={() => { setHrWorkforceOpen(false); onNavigate?.(); }}
+                collapsed={false}
+                iconColorClass="text-neutral-400"
+                {...guardProps}
+              />
+              <NavItem
+                to="/hr/attendance"
+                icon={<i className="fas fa-clock text-xs" aria-hidden></i>}
+                label="Attendance Monitor"
+                onClick={() => { setHrWorkforceOpen(false); onNavigate?.(); }}
+                collapsed={false}
+                iconColorClass="text-neutral-400"
+                {...guardProps}
+              />
+            </CollapsedDropdown>
+          )}
         </div>
       )}
 
-      {/* Department Section */}
       {showDepartments && (
-        <div>
+        <div className="relative" onMouseEnter={() => handleMouseEnter('department')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Department"
             icon={<i className="fas fa-building"></i>}
             isOpen={departmentOpen}
-            onClick={() => setDepartmentOpen(!departmentOpen)}
+            onClick={() => handleDropdownToggle('department')}
             collapsed={collapsed}
+            iconColorClass="text-lime-600"
             {...guardProps}
           />
-
           {!collapsed && departmentOpen && (
-            <div className="mt-2 space-y-1 sidebar-sub-item-line">
-              {/* Main Department Page */}
+            <div className="mt-1 space-y-1 pl-10">
               <NavItem
                 to="/hrms/department"
-                icon={<i className="fas fa-sitemap" aria-hidden></i>}
+                icon={<i className="fas fa-sitemap text-xs" aria-hidden></i>}
                 label="Department Management"
                 onClick={onNavigate}
                 collapsed={collapsed}
-                isSubItem={true}
+                iconColorClass="text-neutral-400"
                 {...guardProps}
               />
-
             </div>
+          )}
+          {collapsed && departmentOpen && (
+            <CollapsedDropdown className="w-56">
+              <NavItem
+                to="/hrms/department"
+                icon={<i className="fas fa-sitemap text-xs" aria-hidden></i>}
+                label="Department Management"
+                onClick={() => { setDepartmentOpen(false); onNavigate?.(); }}
+                collapsed={false}
+                iconColorClass="text-neutral-400"
+                {...guardProps}
+              />
+            </CollapsedDropdown>
           )}
         </div>
       )}
 
       {canViewPayrollNative && (
-        <NavItem
-          to="/hrms/payroll"
-          icon={<i className="fas fa-calculator" aria-hidden></i>}
-          label="Payroll Management"
-          onClick={onNavigate}
-          collapsed={collapsed}
-          {...guardProps}
-        />
+        <div>
+          <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
+            <NavItem
+              to="/hrms/payroll"
+              icon={<i className="fas fa-calculator text-xs"></i>}
+              label="Payroll Management"
+              onClick={onNavigate}
+              collapsed={collapsed}
+              iconColorClass="text-green-600"
+              {...guardProps}
+            />
+          </div>
+        </div>
       )}
     </div>
   );

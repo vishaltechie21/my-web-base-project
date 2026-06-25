@@ -23,6 +23,8 @@ import { UI_TERMINOLOGY } from '../constants/terminology'
 import { notifyUnitEvent } from '../utils/notifications'
 import { supabase } from '../lib/supabase'
 import { usePermissions } from './layout/permissions-context'
+import type { OrganizationPermission } from '../types/user'
+import { UserService } from '../services/userService'
 
 
 interface PlotDetailsModalProps {
@@ -94,22 +96,22 @@ export default function PlotDetailsModal({
 }: PlotDetailsModalProps) {
   const { data: profile } = useProfile()
   const { hasPermission } = usePermissions()
+  const isAdministrator = profile?.role === 'administrator'
+  const canShowAssignableUsersDropdown =
+    isAdministrator || profile?.role === 'organization' || hasPermission('access_all_org_agents_booked_by')
 
   // Logic: Visible if empty (permissions is null or empty array)
   // OR if edit_unit_btn is explicitly granted
   // AND NOT if edit_unit_btn:false is explicitly present
   const canEditUnit = useMemo(() => {
-    // Check for explicit denial string
-    if ((profile?.permissions as string[])?.includes('edit_unit_btn:false')) return false;
+    if (profile?.role === 'administrator' || profile?.role === 'organization') return true;
 
-    // Administrators with restricted features must have the 'units' feature
-    if (profile?.role === 'administrator' && profile.features && profile.features.length > 0) {
-      return hasPermission('edit_unit_btn');
-    }
+    const currentStatus = plot?.status || 'available';
+    const statusSuffix = currentStatus === 'empty' ? 'available' : currentStatus;
+    const permKey = `edit_unit_${statusSuffix}` as OrganizationPermission;
 
-    // Visible if empty OR has the permission
-    return !profile?.permissions || profile.permissions.length === 0 || hasPermission('edit_unit_btn');
-  }, [profile, hasPermission]);
+    return hasPermission(permKey);
+  }, [profile, plot?.status, hasPermission]);
 
   const [formData, setFormData] = useState<{
     plot_number: string
@@ -123,6 +125,8 @@ export default function PlotDetailsModal({
     sold_date: string
     registry_name: string
     expected_registry_date: string
+    overdue_price_date: string
+    overdue_price: string
   }>({
     plot_number: '',
     status: 'available',
@@ -134,7 +138,9 @@ export default function PlotDetailsModal({
     registry_date: '',
     sold_date: '',
     registry_name: '',
-    expected_registry_date: ''
+    expected_registry_date: '',
+    overdue_price_date: '',
+    overdue_price: ''
   })
   const [plotSizeValue, setPlotSizeValue] = useState('')
   const [plotSizeUnit, setPlotSizeUnit] = useState<UnitSizeUnit>('sq ft')
@@ -196,7 +202,9 @@ export default function PlotDetailsModal({
         formData.registry_date !== (plot.registry_date ? new Date(plot.registry_date).toISOString().slice(0, 10) : '') ||
         formData.sold_date !== (plot.sold_date ? new Date(plot.sold_date).toISOString().slice(0, 10) : '') ||
         formData.registry_name !== (plot.registry_name || '') ||
-        formData.expected_registry_date !== (plot.expected_registry_date ? new Date(plot.expected_registry_date).toISOString().slice(0, 10) : '')
+        formData.expected_registry_date !== (plot.expected_registry_date ? new Date(plot.expected_registry_date).toISOString().slice(0, 10) : '') ||
+        formData.overdue_price_date !== (plot.overdue_price_date ? new Date(plot.overdue_price_date).toISOString().slice(0, 10) : '') ||
+        formData.overdue_price !== (plot.overdue_price ? String(plot.overdue_price) : '')
       )
     }
 
@@ -218,7 +226,9 @@ export default function PlotDetailsModal({
       formData.registry_date.trim() !== '' ||
       formData.sold_date.trim() !== '' ||
       formData.registry_name.trim() !== '' ||
-      formData.expected_registry_date.trim() !== ''
+      formData.expected_registry_date.trim() !== '' ||
+      formData.overdue_price_date.trim() !== '' ||
+      formData.overdue_price.trim() !== ''
     )
   }, [plot, formData, plotSizeValue, plotSizeUnit, unitLocation, unitDescription, width, length, dimensionUnit, defaultUserName])
 
@@ -244,41 +254,90 @@ export default function PlotDetailsModal({
   }, [isOpen, hasFormChanges])
 
   useEffect(() => {
-    const fetchProjectAgents = async () => {
-      if (!profile || !projectId) {
+    const fetchAssignableUsers = async () => {
+      if (!profile) {
         setUserSuggestions([])
         return
       }
 
-      try {
-        const agents = await ProjectAgentService.getProjectAgentsWithDetails(projectId)
+      const uniqueNames = new Set<string>()
 
-        const uniqueNames = new Set<string>()
-        agents.forEach(agent => {
-          if (agent.users?.name) {
-            uniqueNames.add(agent.users.name)
+      // 1. Add current user/profile
+      if (profile.name) {
+        uniqueNames.add(profile.name)
+      }
+
+      // 2. Add current hold_by and sold_by values from the plot
+      if (plot) {
+        if (plot.sold_by) {
+          uniqueNames.add(plot.sold_by.trim())
+        }
+        if (plot.hold_by) {
+          const currentHoldBy = (() => {
+            if (Array.isArray(plot.hold_by)) {
+              return plot.hold_by.map(h => typeof h === 'string' ? h.trim() : ((h as HoldEntry).name || '').trim()).join(', ')
+            }
+            if (typeof plot.hold_by === 'string' && plot.hold_by.trim().startsWith('[')) {
+              try {
+                const parsed = JSON.parse(plot.hold_by) as Array<string | HoldEntry>
+                if (Array.isArray(parsed)) {
+                  return parsed.map(h => typeof h === 'string' ? h.trim() : (h.name || '').trim()).join(', ')
+                }
+              } catch {
+                // Ignore
+              }
+            }
+            return String(plot.hold_by).trim()
+          })()
+
+          if (currentHoldBy) {
+            currentHoldBy.split(',').forEach(name => {
+              const trimmed = name.trim()
+              if (trimmed) uniqueNames.add(trimmed)
+            })
           }
-        })
+        }
+      }
 
-        // Also add current user if they are an agent and not already in the list
-        if (profile.role === 'agent' && profile.name) {
-          uniqueNames.add(profile.name)
+      try {
+        // 3. Fetch organization users for dropdown suggestions
+        const organizationScopeId =
+          profile.role === 'organization'
+            ? profile.id
+            : profile.organization_id ?? profile.parent_id
+
+        if (organizationScopeId) {
+          const orgUsers = await UserService.listUsers(
+            canShowAssignableUsersDropdown
+              ? { organization_id: organizationScopeId, allOrgUsers: true, status: 'active' }
+              : { organization_id: organizationScopeId, status: 'active' }
+          )
+          orgUsers?.forEach(user => {
+            if (user?.name) {
+              uniqueNames.add(user.name)
+            }
+          })
         }
 
-        // If no agents found, fallback to minimum
-        if (uniqueNames.size === 0 && profile.name) {
-          uniqueNames.add(profile.name)
+        // 4. Fetch project agents
+        if (projectId) {
+          const agents = await ProjectAgentService.getProjectAgentsWithDetails(projectId)
+          agents.forEach(agent => {
+            if (agent.users?.name) {
+              uniqueNames.add(agent.users.name)
+            }
+          })
         }
 
         setUserSuggestions(Array.from(uniqueNames))
       } catch (error) {
-        console.error('Error fetching project agents:', error)
-        setUserSuggestions(profile.name ? [profile.name] : [])
+        console.error('Error fetching assignable users:', error)
+        setUserSuggestions(Array.from(uniqueNames))
       }
     }
 
-    void fetchProjectAgents()
-  }, [profile, projectId])
+    void fetchAssignableUsers()
+  }, [profile, projectId, plot, canShowAssignableUsersDropdown])
 
   // Keep dimension unit aligned with selected plot size unit
   useEffect(() => {
@@ -348,21 +407,23 @@ export default function PlotDetailsModal({
         plot_number: plot.plot_number || '',
         status: plot.status,
         sold_to: plot.sold_to || '',
-        sold_by: plot.sold_by || defaultUserName,
+        sold_by: plot.sold_by ? plot.sold_by.trim() : defaultUserName,
         hold_by: (() => {
           if (!plot.hold_by) return defaultUserName
-          if (Array.isArray(plot.hold_by)) return plot.hold_by.join(', ')
+          if (Array.isArray(plot.hold_by)) {
+            return plot.hold_by.map(h => typeof h === 'string' ? h.trim() : ((h as HoldEntry).name || '').trim()).join(', ')
+          }
           if (typeof plot.hold_by === 'string' && plot.hold_by.trim().startsWith('[')) {
             try {
               const parsed = JSON.parse(plot.hold_by) as Array<string | HoldEntry>
               if (Array.isArray(parsed)) {
-                return parsed.map(h => typeof h === 'string' ? h : h.name || '').join(', ')
+                return parsed.map(h => typeof h === 'string' ? h.trim() : (h.name || '').trim()).join(', ')
               }
             } catch {
               // Ignore parsing errors, fall back to string representation
             }
           }
-          return String(plot.hold_by)
+          return String(plot.hold_by).trim()
         })(),
         hold_valid_till: plot.hold_valid_till
           ? new Date(plot.hold_valid_till).toISOString().slice(0, 10)
@@ -371,7 +432,9 @@ export default function PlotDetailsModal({
         registry_date: plot.registry_date ? new Date(plot.registry_date).toISOString().slice(0, 10) : '',
         sold_date: plot.sold_date ? new Date(plot.sold_date).toISOString().slice(0, 10) : '',
         registry_name: plot.registry_name || '',
-        expected_registry_date: plot.expected_registry_date ? new Date(plot.expected_registry_date).toISOString().slice(0, 10) : ''
+        expected_registry_date: plot.expected_registry_date ? new Date(plot.expected_registry_date).toISOString().slice(0, 10) : '',
+        overdue_price_date: plot.overdue_price_date ? new Date(plot.overdue_price_date).toISOString().slice(0, 10) : '',
+        overdue_price: plot.overdue_price ? String(plot.overdue_price) : ''
       })
       if (plot.plot_size) {
         const sizeMatch = plot.plot_size.match(/^([\d.]+)/)
@@ -407,7 +470,9 @@ export default function PlotDetailsModal({
         registry_date: '',
         sold_date: '',
         registry_name: '',
-        expected_registry_date: ''
+        expected_registry_date: '',
+        overdue_price_date: '',
+        overdue_price: ''
       })
       setPlotSizeValue('')
       setPlotSizeUnit('sq ft')
@@ -550,8 +615,34 @@ export default function PlotDetailsModal({
         setIsSoldByValid(true)
       }
 
-      if (formData.status === 'sold' && !formData.expected_registry_date.trim()) {
-        newErrors.expected_registry_date = 'Expected Registry Date is required'
+      if (!formData.sold_date.trim()) {
+        newErrors.sold_date = `${UI_TERMINOLOGY.SOLD_DATE} is required`
+      }
+      if (formData.status === 'sold') {
+        if (!formData.expected_registry_date.trim()) {
+          newErrors.expected_registry_date = 'Expected Registry Date is required'
+        }
+        if (!formData.overdue_price_date.trim()) {
+          newErrors.overdue_price_date = 'Overdue Price Date is required'
+        } else {
+          const opDate = new Date(formData.overdue_price_date)
+          const tomorrow = new Date()
+          tomorrow.setDate(tomorrow.getDate() + 1)
+          tomorrow.setHours(0, 0, 0, 0)
+          if (isNaN(opDate.getTime())) {
+            newErrors.overdue_price_date = 'Overdue Price Date must be a valid date'
+          } else if (opDate < tomorrow) {
+            newErrors.overdue_price_date = 'Overdue Price Date must be a future date'
+          }
+        }
+        if (!formData.overdue_price.trim()) {
+          newErrors.overdue_price = 'Overdue Price is required'
+        } else {
+          const opPrice = Number(formData.overdue_price)
+          if (isNaN(opPrice) || opPrice <= 0) {
+            newErrors.overdue_price = 'Overdue Price must be greater than 0'
+          }
+        }
       }
       if (formData.status === 'registry' && !formData.registry_date.trim()) {
         newErrors.registry_date = 'Registry Date is required'
@@ -656,7 +747,9 @@ export default function PlotDetailsModal({
       return
     }
 
-    if (!hasFormChanges) {
+    const canSave = canEditUnit
+
+    if (!hasFormChanges || !canSave) {
       onClose()
       return
     }
@@ -695,7 +788,7 @@ export default function PlotDetailsModal({
       }
       // If cancelled, do nothing - stay in modal
     })
-  }, [submitting, hasFormChanges, onClose])
+  }, [submitting, hasFormChanges, onClose, canEditUnit])
 
   // Handle escape key
   useEffect(() => {
@@ -777,6 +870,20 @@ export default function PlotDetailsModal({
           })()
           : (formData.status === 'registry' ? null : (plot?.expected_registry_date || null))
 
+      const overduePriceDateIso =
+        formData.status === 'sold' && formData.overdue_price_date
+          ? (() => {
+            const opDate = new Date(formData.overdue_price_date)
+            opDate.setHours(12, 0, 0, 0)
+            return opDate.toISOString()
+          })()
+          : (formData.status === 'sold' ? (plot?.overdue_price_date || null) : null)
+
+      const overduePriceValue =
+        formData.status === 'sold' && formData.overdue_price
+          ? Number(formData.overdue_price)
+          : (formData.status === 'sold' ? (plot?.overdue_price || null) : null)
+
       // If OTP was verified, we need to ensure the hold entry is marked as verified
       let finalHoldBy = holdByValue
       if (otpVerified && isHoldStatus && holdByValue) {
@@ -834,13 +941,15 @@ export default function PlotDetailsModal({
           registry_date: registryDateIso,
           sold_date: soldDateIso,
           registry_name: formData.status === 'registry' ? formData.registry_name.trim() : (formData.status === 'available' || formData.status === 'resell' ? null : (plot?.registry_name || null)),
-          expected_registry_date: expectedRegistryDateIso
+          expected_registry_date: expectedRegistryDateIso,
+          overdue_price_date: overduePriceDateIso,
+          overdue_price: overduePriceValue ?? undefined
         }
 
         await ProjectService.updatePlot(plot.id, updateData, profile)
         
-        // Notify stakeholders for Hold or Registry
-        if (formData.status === 'hold' || formData.status === 'registry') {
+        // Notify stakeholders and inventory permissioned users on status change
+        if (plot && formData.status !== plot.status) {
           const { data: project } = await supabase
             .from('projects')
             .select('name')
@@ -852,7 +961,7 @@ export default function PlotDetailsModal({
             projectName: project?.name || 'Unknown Project',
             unitNumber: formData.plot_number.trim(),
             organizationId: profile.organization_id || profile.id,
-            status: formData.status as 'hold' | 'registry'
+            status: formData.status
           })
         }
 
@@ -882,27 +991,27 @@ export default function PlotDetailsModal({
           dimension_unit: dimensionUnitValue,
           price: priceValue,
           registry_date: registryDateIso,
-          expected_registry_date: expectedRegistryDateIso
+          expected_registry_date: expectedRegistryDateIso,
+          overdue_price_date: overduePriceDateIso,
+          overdue_price: overduePriceValue ?? undefined
         }
 
         await ProjectService.createPlot(projectId, createData, profile)
 
-        // Notify stakeholders for Hold or Registry
-        if (formData.status === 'hold' || formData.status === 'registry') {
-          const { data: project } = await supabase
-            .from('projects')
-            .select('name')
-            .eq('id', projectId)
-            .single()
+        // Notify stakeholders and inventory permissioned users on creation
+        const { data: project } = await supabase
+          .from('projects')
+          .select('name')
+          .eq('id', projectId)
+          .single()
 
-          await notifyUnitEvent({
-            projectId,
-            projectName: project?.name || 'Unknown Project',
-            unitNumber: formData.plot_number.trim(),
-            organizationId: profile.organization_id || profile.id,
-            status: formData.status as 'hold' | 'registry'
-          })
-        }
+        await notifyUnitEvent({
+          projectId,
+          projectName: project?.name || 'Unknown Project',
+          unitNumber: formData.plot_number.trim(),
+          organizationId: profile.organization_id || profile.id,
+          status: formData.status
+        })
 
         void Swal.fire({
 
@@ -1072,18 +1181,17 @@ export default function PlotDetailsModal({
 
   const isSoldOrRegistry = formData.status === 'sold' || formData.status === 'registry'
   const isHoldStatus = formData.status === 'hold' || formData.status === 'strong_hold'
-  const isAdministrator = profile?.role === 'administrator'
   const isSoldOrRegistryUnit = plot?.status === 'sold' || plot?.status === 'registry'
 
   // General details (number, location, description, status, dimensions, price)
-  // are read-only if the unit is already sold.
-  const isGeneralReadOnly = isSoldOrRegistryUnit && !isAdministrator
+  // are read-only if the user does not have permission to edit units of the current status.
+  const isGeneralReadOnly = !canEditUnit
 
-  // Sale info (sold_to, sold_by) is read-only if the unit is sold AND user is not an admin.
-  const isSaleReadOnly = isSoldOrRegistryUnit && !isAdministrator
+  // Sale info (sold_to, sold_by) is read-only if the user does not have permission to edit units of the current status.
+  const isSaleReadOnly = !canEditUnit
 
-  // The modal is effectively read-only for non-administrators on sold units
-  const isEffectivelyReadOnly = isSoldOrRegistryUnit && !isAdministrator
+  // The modal is effectively read-only for non-administrators on sold units when they lack the status-specific permission.
+  const isEffectivelyReadOnly = isSoldOrRegistryUnit && !canEditUnit
 
   const disableSubmitButton =
     submitting ||
@@ -1292,11 +1400,12 @@ export default function PlotDetailsModal({
                   if (status.value === 'resell') {
                     // Always show if it's the current status to avoid confusion
                     if (formData.status === 'resell') return true
-                    // Only show for administrators
-                    if (profile?.role !== 'administrator') return false
+                    // Show if administrator, organization, or has edit_unit_resell permission
+                    const hasResellPerm = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermission('edit_unit_resell')
+                    if (!hasResellPerm) return false
                     // AND only if the unit was previously Sold or Registered
                     const wasSoldOrRegistered = plot?.status === 'sold' || plot?.status === 'registry'
-                    return wasSoldOrRegistered
+                    return wasSoldOrRegistered || profile?.role === 'organization' || profile?.role === 'administrator'
                   }
                   return true
                 }).map((status) => (
@@ -1311,7 +1420,7 @@ export default function PlotDetailsModal({
             </div>
 
             {isHoldStatus && (
-              isAdministrator ? (
+              canShowAssignableUsersDropdown ? (
                 <div className="space-y-1.5">
                   <label className="block text-sm font-medium text-neutral-600">
                     Hold By <span className="text-error">*</span>
@@ -1326,7 +1435,7 @@ export default function PlotDetailsModal({
                       } ${isGeneralReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
                     required={isHoldStatus}
                   >
-                    <option value="">Select Agent</option>
+                    <option value="">Select User</option>
                     {userSuggestions.map((name) => (
                       <option key={name} value={name}>
                         {name}
@@ -1410,7 +1519,7 @@ export default function PlotDetailsModal({
 
             
             {isSoldOrRegistry && (
-              isAdministrator ? (
+              canShowAssignableUsersDropdown ? (
                 <div className="space-y-1.5">
                   <label className="block text-sm font-medium text-neutral-600">
                     {UI_TERMINOLOGY.SOLD_BY} <span className="text-error">*</span>
@@ -1425,7 +1534,7 @@ export default function PlotDetailsModal({
                       } ${isSaleReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
                     required={isSoldOrRegistry}
                   >
-                    <option value="">Select Agent</option>
+                    <option value="">Select User</option>
                     {userSuggestions.map((name) => (
                       <option key={name} value={name}>
                         {name}
@@ -1460,15 +1569,34 @@ export default function PlotDetailsModal({
             {isSoldOrRegistry && (
               <div>
                 <label className="block text-sm font-medium text-neutral-600 mb-1">
-                  {UI_TERMINOLOGY.SOLD_DATE}
+                  {UI_TERMINOLOGY.SOLD_DATE} <span className="text-error">*</span>
                 </label>
                 <input
                   type="date"
                   value={formData.sold_date}
-                  onChange={(e) => updateField('sold_date', e.target.value)}
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 border-neutral-300 focus:ring-success ${isSaleReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
+                  onChange={(e) => {
+                    updateField('sold_date', e.target.value)
+                    if (e.target.value.trim() && errors.sold_date) {
+                      setErrors(prev => ({ ...prev, sold_date: undefined }))
+                    }
+                  }}
+                  onBlur={(e) => {
+                    if (!e.target.value.trim()) {
+                      setErrors(prev => ({ ...prev, sold_date: `${UI_TERMINOLOGY.SOLD_DATE} is required` }))
+                    } else if (errors.sold_date) {
+                      setErrors(prev => ({ ...prev, sold_date: undefined }))
+                    }
+                  }}
+                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.sold_date
+                    ? 'border-error focus:ring-error'
+                    : 'border-neutral-300 focus:ring-success'
+                    } ${isSaleReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
+                  required={isSoldOrRegistry}
                   disabled={submitting || isSaleReadOnly}
                 />
+                {errors.sold_date && (
+                  <p className="text-error text-xs mt-1">{errors.sold_date}</p>
+                )}
               </div>
             )}
 
@@ -1512,6 +1640,58 @@ export default function PlotDetailsModal({
                 <p className="text-xs text-neutral-500 mt-1">
                   Expected date of registry for this unit.
                 </p>
+              </div>
+            )}
+
+            {formData.status === 'sold' && (
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-neutral-600 mb-1">
+                    Overdue Price Date <span className="text-error">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={formData.overdue_price_date}
+                    onChange={(e) => updateField('overdue_price_date', e.target.value)}
+                    min={new Date(new Date().setDate(new Date().getDate() + 1)).toISOString().slice(0, 10)}
+                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.overdue_price_date
+                      ? 'border-error focus:ring-error'
+                      : 'border-neutral-300 focus:ring-success'
+                      } ${isEffectivelyReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
+                    disabled={submitting || isEffectivelyReadOnly}
+                    required
+                  />
+                  {errors.overdue_price_date && (
+                    <p className="text-error text-xs mt-1">{errors.overdue_price_date}</p>
+                  )}
+                  <p className="text-xs text-neutral-500 mt-1">
+                    Date after which overdue price applies. Only future dates allowed.
+                  </p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-neutral-600 mb-1">
+                    Overdue Price <span className="text-error">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    value={formData.overdue_price}
+                    onChange={(e) => updateField('overdue_price', e.target.value)}
+                    placeholder="Enter overdue price"
+                    min="0"
+                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.overdue_price
+                      ? 'border-error focus:ring-error'
+                      : 'border-neutral-300 focus:ring-success'
+                      } ${isEffectivelyReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
+                    disabled={submitting || isEffectivelyReadOnly}
+                    required
+                  />
+                  {errors.overdue_price && (
+                    <p className="text-error text-xs mt-1">{errors.overdue_price}</p>
+                  )}
+                  <p className="text-xs text-neutral-500 mt-1">
+                    Price to apply after overdue date.
+                  </p>
+                </div>
               </div>
             )}
 
@@ -1936,7 +2116,7 @@ export default function PlotDetailsModal({
                 <div className="flex items-center gap-2">
                   <i className="fas fa-info-circle text-warning"></i>
                   <p className="text-sm text-neutral-700">
-                    This unit is sold and cannot be edited.{isAdministrator && " You can view the timeline to see its complete history."}
+                    This unit is sold and cannot be edited.{(isAdministrator || hasPermission('view_unit_timeline')) && " You can view the timeline to see its complete history."}
                   </p>
                 </div>
               </div>
@@ -1946,7 +2126,7 @@ export default function PlotDetailsModal({
           
           <div className="flex items-center justify-between space-x-3 px-6 py-4 border-t border-neutral-200">
             <div className="flex items-center space-x-3">
-              {plot && isAdministrator && (
+              {plot && (isAdministrator || hasPermission('view_unit_timeline')) && (
                 <button
                   type="button"
                   onClick={() => setShowTimelineModal(true)}
@@ -1978,7 +2158,7 @@ export default function PlotDetailsModal({
               >
                 Cancel
               </button>
-              {(plot?.status !== 'sold' || isAdministrator) && canEditUnit && (
+              {canEditUnit && (
                 <button
                   type="submit"
                   disabled={disableSubmitButton}
@@ -2014,6 +2194,7 @@ export default function PlotDetailsModal({
           plotId={plot.id}
           plotNumber={plot.plot_number || undefined}
           unitTitle={plot.plot_number || undefined}
+          plotStatus={plot.status}
         />
       )}
       {showOtpModal && (

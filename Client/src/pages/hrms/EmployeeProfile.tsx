@@ -9,8 +9,7 @@ import { DocumentService } from '../../services/documentService'
 import { supabase } from '../../lib/supabase'
 import { ShiftService } from '../../services/shiftService'
 import { WorkingDayPlanService } from '../../services/workingDayPlanService'
-import { FEATURE_DESCRIPTIONS } from '../../utils/features'
-import { clearOrganizationFeaturesCache } from '../../utils/features'
+import { FEATURE_DESCRIPTIONS, clearOrganizationFeaturesCache, HRMS_FEATURES } from '../../utils/features'
 import Swal from 'sweetalert2'
 import type { EmployeeProfile, AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument, EmploymentStatus, EmployeeFormData, WorkingShift, WorkingDayPlan } from '../../types/hrms'
 import type { CrmUserProfile, CRMFeature } from '../../types/user'
@@ -21,6 +20,7 @@ import EmployeePayrollView from './EmployeePayrollView'
 import Loader from '../../components/Loader'
 import EditEmployeeModal from './EditEmployeeModal'
 import TransferAgentsModal from '../../components/TransferAgentsModal'
+import { createEmployeeTimelineEvent } from '../../utils/employeeTimelineUtils'
 
 export default function EmployeeProfile() {
   const { id } = useParams<{ id: string }>()
@@ -176,12 +176,25 @@ export default function EmployeeProfile() {
       const employeeService = new EmployeeService(profile)
 
       // Sync parent_id with reporting_manager_id if it's being updated
-      if (formData.reporting_manager_id !== undefined && (employee.role === 'agent' || employee.role === 'other')) {
+      if (formData.reporting_manager_id !== undefined) {
         formData.parent_id = formData.reporting_manager_id || employee.organization_id || profile.organization_id || profile.id
       }
 
       // Update employee profile (includes basic info in users table)
       await employeeService.updateEmployeeProfile(employee.id, formData)
+
+      // Create a timeline event for profile update
+      await createEmployeeTimelineEvent(profile, {
+        employee_id: employee.id,
+        event_type: 'profile_updated',
+        title: 'Profile Updated',
+        description: profile.id === employee.id ? 'Employee updated their own profile' : `Profile was updated by ${profile.name}`,
+        event_date: new Date().toISOString(),
+        metadata: {
+          updated_by: profile.name,
+          updated_by_id: profile.id
+        }
+      })
 
       const documentService = new DocumentService(profile)
 
@@ -579,7 +592,6 @@ async function handleUpdateFeatures(employeeId: string, features: CRMFeature[]):
   }
 }
 
-// Feature Management Modal Component
 function EmployeeFeatureManagementModal({
   employee,
   onClose,
@@ -589,28 +601,20 @@ function EmployeeFeatureManagementModal({
   onClose: () => void
   onUpdate: (features: CRMFeature[]) => Promise<void>
 }) {
-  const [selectedFeatures, setSelectedFeatures] = useState<CRMFeature[]>(
-    (employee.features as CRMFeature[]) || ['hrms']
-  )
+  const getInitialFeatures = (): CRMFeature[] => {
+    const raw = (employee.features as CRMFeature[]) || []
+    if (raw.includes('hrms')) {
+      return Array.from(new Set([...raw.filter((f) => f !== 'hrms'), ...HRMS_FEATURES]))
+    }
+    return [...raw]
+  }
+
+  const [selectedFeatures, setSelectedFeatures] = useState<CRMFeature[]>(getInitialFeatures)
   const [saving, setSaving] = useState(false)
 
-  // Ensure HRMS is always selected for "other" role
-  useEffect(() => {
-    if (employee.role === 'other' && !selectedFeatures.includes('hrms')) {
-      setSelectedFeatures(prev => ['hrms', ...prev])
-    }
-  }, [employee.role, selectedFeatures])
-
   const handleFeatureToggle = (feature: CRMFeature) => {
-    // HRMS is always required for "other" role
-    if (employee.role === 'other' && feature === 'hrms') {
-      return
-    }
-
-    setSelectedFeatures(prev =>
-      prev.includes(feature)
-        ? prev.filter(f => f !== feature)
-        : [...prev, feature]
+    setSelectedFeatures((prev) =>
+      prev.includes(feature) ? prev.filter((f) => f !== feature) : [...prev, feature]
     )
   }
 
@@ -626,12 +630,10 @@ function EmployeeFeatureManagementModal({
     }
   }
 
-  // Only show HRMS and CRM-related features for "other" role
-  const availableFeatures = employee.role === 'other'
-    ? (Object.keys(FEATURE_DESCRIPTIONS) as CRMFeature[]).filter(f =>
-      f === 'hrms' || f === 'leads' || f === 'deals' || f === 'tasks' || f === 'calling'
-    )
-    : (Object.keys(FEATURE_DESCRIPTIONS) as CRMFeature[])
+  // CRM + HRMS features available for employee feature management
+  const availableFeatures = (Object.keys(FEATURE_DESCRIPTIONS) as CRMFeature[]).filter(
+    (f) => f !== 'hrms' && f !== 'organizations_management'
+  )
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -669,28 +671,25 @@ function EmployeeFeatureManagementModal({
         <div className="p-6 overflow-y-auto flex-1 min-h-0">
           <div className="mb-4">
             <p className="text-sm text-neutral-600">
-              {employee.role === 'other'
-                ? 'Grant access to features for this employee. HRMS is always included by default.'
-                : 'Select features to grant access to this employee.'}
+              Grant access to CRM and HRMS features for this employee. Changes respect the
+              organization&apos;s enabled feature modules.
             </p>
           </div>
           <div className="space-y-4">
             {availableFeatures.map((feature) => {
-              const isRequired = employee.role === 'other' && feature === 'hrms'
               return (
-                <div key={feature} className={`flex items-start space-x-3 p-4 border rounded-lg ${isRequired ? 'bg-neutral-50 border-primary' : 'border-neutral-200'}`}>
+                <div key={feature} className="flex items-start space-x-3 p-4 border rounded-lg border-neutral-200">
                   <input
                     type="checkbox"
                     id={feature}
                     checked={selectedFeatures.includes(feature)}
                     onChange={() => handleFeatureToggle(feature)}
-                    disabled={isRequired || saving}
+                    disabled={saving}
                     className="mt-1 h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded"
                   />
                   <div className="flex-1">
-                    <label htmlFor={feature} className={`text-sm font-medium cursor-pointer ${isRequired ? 'text-neutral-700' : 'text-neutral-900'}`}>
+                    <label htmlFor={feature} className="text-sm font-medium cursor-pointer text-neutral-900">
                       {feature.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
-                      {isRequired && <span className="ml-2 text-xs text-neutral-500">(Required)</span>}
                     </label>
                     <p className="text-sm text-neutral-500 mt-1">{FEATURE_DESCRIPTIONS[feature]}</p>
                   </div>

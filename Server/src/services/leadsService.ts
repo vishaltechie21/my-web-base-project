@@ -1,5 +1,7 @@
 import { supabase } from '../config/database.js';
-import { assertCanViewLead, getManagerAgentIds, type LeadAccessContext } from './leadAccess.js';
+import { assertCanViewLead, type LeadAccessContext } from './leadAccess.js';
+import { LeadAccessService } from './LeadAccessService.js';
+import { shouldAutoAssignLeadToCreator } from '../authorization/leadAuthorization.js';
 
 export interface CreateLeadParams {
   name: string;
@@ -20,6 +22,7 @@ export interface UpdateLeadParams {
   userRole: string;
   userId: string;
   organizationId?: string | null;
+  assignerPermissions?: string[] | null;
 }
 
 export interface LeadQueryParams {
@@ -36,23 +39,25 @@ export class LeadsService {
   /**
    * Fetch all leads based on role
    */
-  static async getLeads(organizationId: string, userRole: string, userId: string, queryParams: LeadQueryParams) {
+  static async getLeads(organizationId: string, userRole: string, userId: string, queryParams: LeadQueryParams, permissions?: string[]) {
     let query = supabase.from('leads').select('*, users!leads_assigned_to_fkey(name, email)');
 
-    // Role-based filtering
-    if (userRole === 'organization' || userRole === 'other') {
-      query = query.eq('organization_id', organizationId);
-    } else if (userRole === 'manager') {
-      const { data: agents } = await supabase.from('users').select('id').eq('parent_id', userId);
-      const agentIds = agents?.map(a => a.id) || [];
-      if (agentIds.length > 0) {
-        query = query.in('assigned_to', agentIds);
-      } else {
-        query = query.eq('assigned_to', userId); // Fallback
-      }
-    } else if (userRole === 'agent' || userRole === 'channel_partner') {
-      query = query.eq('assigned_to', userId);
+    const ctx: LeadAccessContext = {
+      userId,
+      userRole,
+      organizationId: userRole === 'organization' ? userId : organizationId,
+      permissions,
+    };
+
+    let managerAssigneeIds: string[] | undefined;
+    if (userRole !== 'administrator' && userRole !== 'organization') {
+      managerAssigneeIds = await LeadAccessService.getManagerVisibleAssigneeIds(
+        userId,
+        ctx.organizationId
+      );
     }
+
+    query = LeadAccessService.applyLeadListVisibility(query, ctx, { managerAssigneeIds });
 
     if (queryParams.is_deal) {
       query = query.eq('is_deal', queryParams.is_deal === 'true');
@@ -76,17 +81,17 @@ export class LeadsService {
     return { data, count };
   }
 
-  static async getLeadById(id: string, userRole: string, userId: string, organizationId?: string | null) {
+  static async getLeadById(id: string, userRole: string, userId: string, organizationId?: string | null, permissions?: string[]) {
     const { data: lead, error } = await supabase.from('leads').select('*').eq('id', id).maybeSingle();
     if (error) throw error;
     if (!lead) throw new Error('Lead not found');
 
-    const ctx: LeadAccessContext = { userId, userRole, organizationId };
-    let managerAgentIds: string[] | undefined;
-    if (userRole === 'manager') {
-      managerAgentIds = await getManagerAgentIds(userId);
+    const ctx: LeadAccessContext = { userId, userRole, organizationId, permissions };
+    let managerAssigneeIds: string[] | undefined;
+    if (userRole !== 'administrator' && userRole !== 'organization') {
+      managerAssigneeIds = await LeadAccessService.getManagerVisibleAssigneeIds(userId, organizationId);
     }
-    assertCanViewLead(lead as { organization_id?: string | null; assigned_to?: string | null }, ctx, managerAgentIds);
+    assertCanViewLead(lead as { organization_id?: string | null; assigned_to?: string | null }, ctx, managerAssigneeIds);
 
     return this.applySiteVisitDefaults(lead as Record<string, unknown>);
   }
@@ -159,11 +164,12 @@ export class LeadsService {
     userRole: string,
     userId: string,
     organizationId: string | null | undefined,
-    leadOrganizationId: string | null | undefined
+    leadOrganizationId: string | null | undefined,
+    assignerPermissions?: string[] | null
   ) {
     const { data: assignee, error } = await supabase
       .from('users')
-      .select('id, name, email, role, organization_id, parent_id, status')
+      .select('id, name, email, role, organization_id, parent_id, status, permissions')
       .eq('id', assigneeId)
       .single();
     if (error || !assignee) throw new Error('Assignee not found');
@@ -171,27 +177,13 @@ export class LeadsService {
       throw new Error('Assignee is not active');
     }
 
-    if (userRole === 'organization') {
-      if (!['agent', 'independent_agent', 'channel_partner'].includes(assignee.role)) {
-        throw new Error('Invalid assignee role');
-      }
-      if (assignee.organization_id !== userId) {
-        throw new Error('You can only assign to users in your organization');
-      }
-    } else if (userRole === 'manager' || userRole === 'channel_partner') {
-      if (assignee.role !== 'agent' || assignee.parent_id !== userId) {
-        throw new Error('You can only assign to agents under your management');
-      }
-    } else if (userRole === 'administrator') {
-      if (!['agent', 'independent_agent', 'channel_partner'].includes(assignee.role)) {
-        throw new Error('Invalid assignee role');
-      }
-      if (leadOrganizationId && assignee.organization_id !== leadOrganizationId) {
-        throw new Error('Assignee must belong to the lead organization');
-      }
-    } else {
-      throw new Error('Forbidden');
-    }
+    const ctx: LeadAccessContext = {
+      userId,
+      userRole,
+      organizationId: organizationId ?? null,
+      permissions: assignerPermissions ?? null,
+    };
+    await LeadAccessService.assertCanAssignLeadTo(assignee, ctx, leadOrganizationId);
 
     return assignee;
   }
@@ -233,7 +225,8 @@ export class LeadsService {
     assigneeId: string,
     userRole: string,
     userId: string,
-    organizationId?: string | null
+    organizationId?: string | null,
+    assignerPermissions?: string[] | null
   ) {
     if (!leadIds.length) return { success: true, updated: 0 };
 
@@ -249,7 +242,8 @@ export class LeadsService {
         userRole,
         userId,
         organizationId,
-        lead.organization_id as string | null
+        lead.organization_id as string | null,
+        assignerPermissions
       );
     }
 
@@ -258,16 +252,21 @@ export class LeadsService {
     return { success: true, updated: leadIds.length };
   }
 
-  static async createLead(userId: string, userRole: string, params: CreateLeadParams) {
+  static async createLead(
+    userId: string,
+    userRole: string,
+    params: CreateLeadParams,
+    creatorPermissions?: string[] | null
+  ) {
     // The frontend sends 'name' but the leads table uses 'full_name'
     const name = params.name || params.full_name as string | undefined;
     if (!name || !params.phone) {
       throw new Error('Name and phone are required fields');
     }
 
-    // Determine assigned_to logic based on role if not explicitly provided
+    // Auto-assign when creator has assign_lead (permission-based, not role-based)
     let assigned_to = params.assigned_to;
-    if (!assigned_to && (userRole === 'agent' || userRole === 'independent_agent' || userRole === 'manager' || userRole === 'channel_partner')) {
+    if (!assigned_to && shouldAutoAssignLeadToCreator(creatorPermissions)) {
       assigned_to = userId;
     }
 
@@ -317,7 +316,7 @@ export class LeadsService {
   }
 
   static async updateLead(params: UpdateLeadParams) {
-    const { id, updateData, userRole, userId, organizationId } = params;
+    const { id, updateData, userRole, userId, organizationId, assignerPermissions } = params;
     
     // Verify access first
     const existing = await this.getLeadById(id, userRole, userId, organizationId);
@@ -333,7 +332,8 @@ export class LeadsService {
         userRole,
         userId,
         organizationId,
-        (existing as { organization_id?: string | null }).organization_id
+        (existing as { organization_id?: string | null }).organization_id,
+        assignerPermissions
       );
     }
 
@@ -358,6 +358,48 @@ export class LeadsService {
       console.error('Supabase updateLead error:', error);
       throw new Error(error.message || 'Failed to update lead');
     }
+
+    // Add timeline events for status or stage changes
+    const oldStatus = (existing as any).status;
+    const newStatus = cleanUpdateData.status;
+    
+    if (newStatus && newStatus !== oldStatus) {
+      await supabase.from('timeline_events').insert({
+        lead_id: id,
+        organization_id: (existing as any).organization_id,
+        agent_id: userId,
+        event_type: 'status_change',
+        event_subtype: 'status_updated',
+        title: `Status changed from ${oldStatus || 'Not Contacted'} to ${newStatus}`,
+        description: `Lead status was updated to ${newStatus}`,
+        metadata: {
+          old_status: oldStatus || 'Not Contacted',
+          new_status: newStatus
+        },
+        is_system: true
+      });
+    }
+
+    const oldStage = (existing as any).deal_stage;
+    const newStage = cleanUpdateData.deal_stage;
+    
+    if (newStage && newStage !== oldStage) {
+      await supabase.from('timeline_events').insert({
+        lead_id: id,
+        organization_id: (existing as any).organization_id,
+        agent_id: userId,
+        event_type: 'status_change',
+        event_subtype: 'stage_updated',
+        title: `Deal Stage changed from ${oldStage || 'Qualified'} to ${newStage}`,
+        description: `Deal stage was updated to ${newStage}`,
+        metadata: {
+          old_stage: oldStage || 'Qualified',
+          new_stage: newStage
+        },
+        is_system: true
+      });
+    }
+
     return data;
   }
 

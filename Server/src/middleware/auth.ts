@@ -1,6 +1,9 @@
 import { Request, Response, NextFunction } from 'express'
 import jwt from 'jsonwebtoken'
 import { supabase } from '../config/database.js'
+import type { AuthContext } from '../authorization/types.js'
+import { getOrganizationAuthMode } from '../authorization/authContextLoader.js'
+import { shouldEnforceNewAuthorization } from '../authorization/authMode.js'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-default-secret-change-me-in-production'
 
@@ -9,6 +12,7 @@ export interface CustomRequest extends Request {
   userRole?: string | undefined;
   organizationId?: string | undefined;
   sessionId?: string | undefined;
+  authContext?: AuthContext | undefined;
   user?: {
     id: string;
     role: string;
@@ -23,8 +27,15 @@ export interface CustomRequest extends Request {
  */
 export async function authenticateJWT(req: CustomRequest, res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers.authorization
+  let token = ''
 
-  if (!authHeader) {
+  if (authHeader) {
+    token = (authHeader.split(' ')[1] || '').trim()
+  } else if (req.query.token) {
+    token = String(req.query.token).trim()
+  }
+
+  if (!token) {
     // Fallback to legacy headers (x-user-id, x-user-role) ONLY in dev if token is missing
     // or if we're gradually migrating. But for security, we should ONLY trust JWT.
     const userId = req.headers['x-user-id'] as string | undefined
@@ -32,7 +43,7 @@ export async function authenticateJWT(req: CustomRequest, res: Response, next: N
     const organizationId = req.headers['x-organization-id'] as string | undefined
 
     if (process.env.NODE_ENV === 'production') {
-      console.log('❌ Auth failed: No authorization header in production');
+      console.log('❌ Auth failed: No authorization token in production');
       res.status(401).json({ success: false, error: 'Unauthorized: Access token is required' })
       return
     } else if (userId && userRole) {
@@ -43,30 +54,19 @@ export async function authenticateJWT(req: CustomRequest, res: Response, next: N
       req.user = { id: userId, role: userRole, organizationId }
       return next()
     } else {
-      console.log('❌ Auth failed: No authorization header and no fallback headers');
+      console.log('❌ Auth failed: No authorization token and no fallback headers');
       res.status(401).json({ success: false, error: 'Unauthorized' })
       return
     }
   }
 
-  const token = (authHeader.split(' ')[1] || '').trim()
-
-  if (!token) {
-    console.log('❌ Auth failed: Token missing or malformed from header:', authHeader.substring(0, 20));
-    res.status(401).json({ success: false, error: 'Unauthorized: missing or malformed token. Please log in again.' })
-    return
-  }
-
   try {
-    console.log('🔐 Verifying token with JWT_SECRET...');
     const decoded = jwt.verify(token, JWT_SECRET) as {
       userId: string
       userRole: string
       role: string
       organizationId: string
     }
-
-    console.log('✅ JWT verified successfully:', { userId: decoded.userId, role: decoded.role });
 
     let currentSessionId: string | undefined;
 
@@ -87,6 +87,10 @@ export async function authenticateJWT(req: CustomRequest, res: Response, next: N
           res.status(403).json({ success: false, error: 'Session has been revoked. Please log in again.' })
           return
         }
+
+        // ❌ REMOVED: Do NOT auto-update last_activity_at on every API call
+        // Activity should only be updated by explicit user interactions via /api/auth/activity
+        // This prevents background requests (polling, heartbeats, etc.) from keeping sessions alive
       }
     } catch (dbError) {
       // Session tracking is optional - if database query fails, allow the request
@@ -115,17 +119,32 @@ export async function authenticateJWT(req: CustomRequest, res: Response, next: N
   }
 }
 
+export interface AuthorizeRoleOptions {
+  /** When true, role check always applies (e.g. administrator-only system routes). */
+  alwaysEnforce?: boolean;
+}
+
 /**
- * Checks if the user has the required roles
+ * Legacy role gate. On dual/new_only orgs, defers to authz middleware unless alwaysEnforce is set.
  */
-export function authorizeRole(roles: string[]) {
-  return (req: CustomRequest, res: Response, next: NextFunction) => {
-    if (!req.userRole || !roles.includes(req.userRole)) {
-      res.status(403).json({ success: false, error: 'Forbidden: Insufficient permissions' })
-      return
+export function authorizeRole(roles: string[], options?: AuthorizeRoleOptions) {
+  return async (req: CustomRequest, res: Response, next: NextFunction): Promise<void> => {
+    if (!options?.alwaysEnforce && req.userId && req.userRole) {
+      const orgId =
+        req.organizationId ?? (req.userRole === 'organization' ? req.userId : null);
+      const mode = await getOrganizationAuthMode(orgId ?? null);
+      if (shouldEnforceNewAuthorization(mode)) {
+        next();
+        return;
+      }
     }
-    next()
-  }
+
+    if (!req.userRole || !roles.includes(req.userRole)) {
+      res.status(403).json({ success: false, error: 'Forbidden: Insufficient permissions' });
+      return;
+    }
+    next();
+  };
 }
 
 /** Alias used by API routes; same behavior as JWT/header auth extraction. */

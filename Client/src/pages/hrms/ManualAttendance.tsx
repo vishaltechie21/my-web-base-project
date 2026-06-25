@@ -6,6 +6,7 @@ import { LeaveService } from '../../services/leaveService'
 import { LeaveBalanceService } from '../../services/leaveBalanceService'
 import type { AttendanceStatus, LeaveType, LeaveBalance } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
+import { hasPermissionSync } from '../../utils/permissions'
 import Swal from 'sweetalert2'
 
 interface ManualFormState {
@@ -36,14 +37,15 @@ export default function ManualAttendance() {
     remarks: ''
   }))
 
-  const isHr = profile?.role === 'hr' || (profile?.role === 'other' && profile?.profile_type?.toLowerCase().includes('hr'))
+  const hasManualAttendancePerm = profile?.role === 'administrator' ||
+                                  profile?.role === 'organization' ||
+                                  hasPermissionSync(profile, 'manage_manual_attendance')
   const [employeeSearch, setEmployeeSearch] = useState('')
 
   useEffect(() => {
     const loadEmployees = async () => {
       if (!profile) return
-      const canAccess = isHr || profile?.role === 'organization' || profile?.role === 'administrator'
-      if (!canAccess) {
+      if (!hasManualAttendancePerm) {
         setError('You do not have permission to access manual attendance.')
         setLoading(false)
         return
@@ -77,12 +79,12 @@ export default function ManualAttendance() {
     }
 
     void loadEmployees()
-  }, [profile, isHr, form.employee_id])
+  }, [profile, hasManualAttendancePerm, form.employee_id])
 
   // Check if attendance already exists for the selected employee and date
   useEffect(() => {
     const checkExistingAttendance = async () => {
-      if (!profile || !isHr || !form.employee_id || !form.date) {
+      if (!profile || !hasManualAttendancePerm || !form.employee_id || !form.date) {
         setAttendanceMarked(false)
         return
       }
@@ -115,11 +117,11 @@ export default function ManualAttendance() {
     }
 
     void checkExistingAttendance()
-  }, [profile, isHr, form.employee_id, form.date, form.action_type, form.form_mode])
+  }, [profile, hasManualAttendancePerm, form.employee_id, form.date, form.action_type, form.form_mode])
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!profile || !isHr || !form.employee_id) return
+    if (!profile || !hasManualAttendancePerm || !form.employee_id) return
 
     const attendanceService = new AttendanceService(profile)
     const leaveService = new LeaveService(profile)
@@ -314,7 +316,7 @@ export default function ManualAttendance() {
     return null
   }
 
-  if (!isHr) {
+  if (!hasManualAttendancePerm) {
     return (
       <div className="mx-auto w-full max-w-7xl p-6">
         <div className="text-center py-12">
@@ -322,7 +324,7 @@ export default function ManualAttendance() {
             <i className="fas fa-ban text-error text-2xl"></i>
           </div>
           <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
-          <p className="text-neutral-600">Only HR users can access manual attendance.</p>
+          <p className="text-neutral-600">You do not have permission to access manual attendance.</p>
         </div>
       </div>
     )

@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
+import { usePermissions } from '../../components/layout/permissions-context'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import Loader from '../../components/Loader'
 import { AttendanceService } from '../../services/attendanceService'
@@ -66,13 +67,20 @@ interface AttendanceRow {
   record: AttendanceRecord
 }
 
-type TableRow = AttendanceRow | HolidayRow | LeaveRow
+/** A virtual row for a working day with no record (no punch, no leave, no holiday) */
+interface AbsentRow {
+  type: 'absent_nopunch'
+  date: string  // YYYY-MM-DD
+}
+
+type TableRow = AttendanceRow | HolidayRow | LeaveRow | AbsentRow
 
 export default function EmployeeAttendanceDetail() {
   const { employeeId } = useParams<{ employeeId: string }>()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { data: profile, loading: profileLoading } = useProfile()
+  const { hasPermission } = usePermissions()
   const { organizationId, loading: organizationLoading } = useHRMSOrganization()
 
   const [loading, setLoading] = useState(true)
@@ -113,7 +121,9 @@ export default function EmployeeAttendanceDetail() {
   const canView =
     profile?.role === 'administrator' ||
     profile?.role === 'organization' ||
-    profile?.role === 'hr'
+    profile?.role === 'hr' ||
+    hasPermission('manage_attendance') ||
+    profile?.id === employeeId
 
   useEffect(() => {
     if (!profile || !employeeId || !organizationId) return
@@ -630,7 +640,8 @@ export default function EmployeeAttendanceDetail() {
   const canAssignShift =
     profile?.role === 'administrator' ||
     profile?.role === 'organization' ||
-    profile?.role === 'hr'
+    profile?.role === 'hr' ||
+    hasPermission('manage_attendance')
 
   const handleAssignShift = async (shiftId: string) => {
     if (!profile || !employeeId || !shiftId) return
@@ -759,6 +770,49 @@ export default function EmployeeAttendanceDetail() {
       }
     }
 
+    // Build a set of all dates already accounted for (attendance + holiday + leave)
+    const leaveDateSet = new Set<string>()
+    for (const leave of leaveRequests) {
+      if (leave.is_short_leave && leave.sl_date) {
+        leaveDateSet.add(leave.sl_date)
+        continue
+      }
+      const leaveStart = new Date(leave.start_date + 'T00:00:00')
+      const leaveEnd = new Date(leave.end_date + 'T00:00:00')
+      const rangeStart = leaveStart < new Date(year, month - 1, 1) ? new Date(year, month - 1, 1) : leaveStart
+      const rangeEnd = leaveEnd > new Date(year, month, 0) ? new Date(year, month, 0) : leaveEnd
+      const cur = new Date(rangeStart)
+      while (cur <= rangeEnd) {
+        const ds = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`
+        leaveDateSet.add(ds)
+        cur.setDate(cur.getDate() + 1)
+      }
+    }
+
+    // Add virtual absent rows for every past working day with no record
+    const daysInMonthForAbsent = new Date(year, month, 0).getDate()
+    const todayForAbsent = new Date()
+    todayForAbsent.setHours(0, 0, 0, 0)
+    // Get holiday days set (from working day plan if available)
+    const planHolidayDays = workingDayPlan
+      ? WorkingDayPlanService.getHolidayDays(workingDayPlan)
+      : []
+    for (let day = 1; day <= daysInMonthForAbsent; day++) {
+      const d = new Date(year, month - 1, day)
+      // Only past days (strictly before today, excluding today)
+      if (d >= todayForAbsent) break
+      const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+      const dayOfWeek = d.getDay() as WeekDay
+      // Skip if already has attendance record, is a holiday, or is a leave day
+      if (
+        attendanceDateSet.has(dateStr) ||
+        holidayDateSet.has(dateStr) ||
+        leaveDateSet.has(dateStr) ||
+        planHolidayDays.includes(dayOfWeek)
+      ) continue
+      rows.push({ type: 'absent_nopunch', date: dateStr })
+    }
+
     // Sort all rows by date descending
     rows.sort((a, b) => {
       const dateA = a.type === 'attendance' ? a.record.date : a.date
@@ -816,7 +870,10 @@ export default function EmployeeAttendanceDetail() {
     return tableRows.filter(row => {
       if (activeFilter === 'leave') return row.type === 'leave'
       if (activeFilter === 'present') return row.type === 'attendance' && row.record.status === 'present'
-      if (activeFilter === 'absent') return row.type === 'attendance' && row.record.status === 'absent'
+      if (activeFilter === 'absent') return (
+        (row.type === 'attendance' && row.record.status === 'absent') ||
+        row.type === 'absent_nopunch'
+      )
       if (activeFilter === 'late') return row.type === 'attendance' && row.record.remarks?.includes('Late')
       return false
     })
@@ -1086,6 +1143,43 @@ export default function EmployeeAttendanceDetail() {
                               </span>
                             </td>
                             <td className="py-4 px-5"></td>
+                            <td className="py-4 px-5"></td>
+                          </tr>
+                        )
+                      }
+
+                      if (row.type === 'absent_nopunch') {
+                        const absentDate = new Date(row.date + 'T00:00:00')
+                        return (
+                          <tr
+                            key={`absent-nopunch-${row.date}`}
+                            className="border-b border-neutral-200 bg-error/5 hover:bg-error/10 transition-colors"
+                          >
+                            <td className="py-4 px-5 whitespace-nowrap">
+                              <div className="font-medium text-neutral-900 text-sm">
+                                {absentDate.toLocaleDateString('en-US', {
+                                  weekday: 'short',
+                                  month: 'short',
+                                  day: 'numeric',
+                                  year: 'numeric'
+                                })}
+                              </div>
+                            </td>
+                            <td className="py-4 px-5">
+                              <span className="text-error italic text-sm">Not checked in</span>
+                            </td>
+                            <td className="py-4 px-5"></td>
+                            <td className="py-4 px-5">
+                              <span className="text-neutral-400 text-sm">-</span>
+                            </td>
+                            <td className="py-4 px-5 whitespace-nowrap">
+                              <span className="px-3 py-1.5 rounded-md text-xs font-semibold inline-block bg-error/10 text-error">
+                                Absent
+                              </span>
+                            </td>
+                            <td className="py-4 px-5">
+                              <span className="text-xs text-neutral-400 italic">No Punch</span>
+                            </td>
                             <td className="py-4 px-5"></td>
                           </tr>
                         )

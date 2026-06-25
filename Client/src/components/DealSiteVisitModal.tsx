@@ -5,6 +5,9 @@ import { timelineService } from '../services/timelineService'
 import { ProjectService } from '../services/projectService'
 import { useProfile } from '../hooks/useProfile'
 import { useFeatures } from '../hooks/useFeatures'
+import { usePermissions } from '../components/layout/permissions-context'
+import { useAuthorizationAccess } from '../components/layout/authorization-context'
+import { canSelectProjectInDealStage } from '../utils/unitsAccess'
 import { formatDate } from '../utils/dateFormat'
 import type { Project } from '../types/project'
 
@@ -98,7 +101,9 @@ export default function DealSiteVisitModal({
 }: DealSiteVisitModalProps) {
   const { data: profile } = useProfile()
   const { hasFeature } = useFeatures()
-  const hasInventoryFeature = hasFeature('units')
+  const { hasPermission } = usePermissions()
+  const { can } = useAuthorizationAccess()
+  const showProjectPicker = canSelectProjectInDealStage(profile ?? null, hasPermission, hasFeature, can)
   const [projects, setProjects] = useState<Project[]>([])
   const [selectedProjectId, setSelectedProjectId] = useState<string>('')
   const [projectNameInput, setProjectNameInput] = useState('')
@@ -117,12 +122,12 @@ export default function DealSiteVisitModal({
     setPreferredTime(currentSiteVisitData?.time || '')
     setNumberOfVisitors(currentSiteVisitData?.number_of_visitor?.toString() || '1')
 
-    if (!hasInventoryFeature) {
+    if (!showProjectPicker) {
       setProjectNameInput(currentSiteVisitData?.project_interested || '')
     }
   }, [
     isOpen,
-    hasInventoryFeature,
+    showProjectPicker,
     currentSiteVisitData?.date,
     currentSiteVisitData?.time,
     currentSiteVisitData?.number_of_visitor,
@@ -130,7 +135,7 @@ export default function DealSiteVisitModal({
   ])
 
   useEffect(() => {
-    if (isOpen && profile && hasInventoryFeature) {
+    if (isOpen && profile && showProjectPicker) {
       let isMounted = true
       setLoadingProjects(true)
 
@@ -168,12 +173,12 @@ export default function DealSiteVisitModal({
       return () => {
         isMounted = false
       }
-    } else if (isOpen && !hasInventoryFeature) {
+    } else if (isOpen && !showProjectPicker) {
       setProjects([])
       setSelectedProjectId('')
       setLoadingProjects(false)
     }
-  }, [isOpen, profile, hasInventoryFeature, currentSiteVisitData?.project_interested])
+  }, [isOpen, profile, showProjectPicker, currentSiteVisitData?.project_interested])
 
   const todayIsoDate = getTodayIsoDate()
 
@@ -200,7 +205,7 @@ export default function DealSiteVisitModal({
   }, [preferredTime, availableTimeSlots])
 
   useEffect(() => {
-    if (!hasInventoryFeature) {
+    if (!showProjectPicker) {
       return
     }
     if (isOpen && currentSiteVisitData?.project_interested && projects.length > 0) {
@@ -210,7 +215,7 @@ export default function DealSiteVisitModal({
         setSelectedProjectId(project.id)
       }
     }
-  }, [isOpen, currentSiteVisitData?.project_interested, projects, hasInventoryFeature])
+  }, [isOpen, currentSiteVisitData?.project_interested, projects, showProjectPicker])
 
   const handleSave = async () => {
     if (!preferredDate) {
@@ -256,7 +261,7 @@ export default function DealSiteVisitModal({
     }
 
     let siteVisitProjectName = ''
-    if (hasInventoryFeature) {
+    if (showProjectPicker) {
       if (!selectedProjectId) {
         await Swal.fire({
           title: 'Project Required!',
@@ -306,7 +311,7 @@ export default function DealSiteVisitModal({
       const formattedDate = preferredDate.includes('-') ? preferredDate :
         new Date(preferredDate).toISOString().split('T')[0]
 
-      if (hasInventoryFeature) {
+      if (showProjectPicker) {
         const selectedProject = projects.find(p => p.id === selectedProjectId)
         if (!selectedProject) {
           throw new Error('Selected project not found')
@@ -465,7 +470,7 @@ export default function DealSiteVisitModal({
   const today = todayIsoDate
   const trimmedProjectName = projectNameInput.trim()
   const isCustomProjectNameValid = ALPHABET_REGEX.test(trimmedProjectName)
-  const isProjectSelectionValid = hasInventoryFeature ? Boolean(selectedProjectId) : isCustomProjectNameValid
+  const isProjectSelectionValid = showProjectPicker ? Boolean(selectedProjectId) : isCustomProjectNameValid
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
@@ -560,7 +565,7 @@ export default function DealSiteVisitModal({
                 Select Project <span className="text-error">*</span>
               </label>
               <div className="relative">
-                {hasInventoryFeature ? (
+                {showProjectPicker ? (
                   loadingProjects ? (
                     <div className="w-full px-4 py-2 border-2 border-neutral-200 rounded-lg bg-neutral-50 flex items-center justify-center">
                       <i className="fas fa-spinner fa-spin mr-2 text-primary"></i>
@@ -578,7 +583,9 @@ export default function DealSiteVisitModal({
                         backgroundSize: '1.2em 1.2em'
                       }}
                     >
-                      <option value="">Select a project</option>
+                      <option value="">
+                        {projects.length === 0 ? 'No projects assigned to you' : 'Select a project'}
+                      </option>
                       {projects.map((project) => (
                         <option key={project.id} value={project.id}>
                           {project.name}
@@ -597,7 +604,7 @@ export default function DealSiteVisitModal({
                 )}
               </div>
               <p className="mt-1 text-xs text-neutral-500">
-                {hasInventoryFeature
+                {showProjectPicker
                   ? 'Select or change the project to visit'
                   : 'Enter the project or property name (must include letters)'}
               </p>
@@ -665,7 +672,7 @@ export default function DealSiteVisitModal({
               !preferredDate ||
               !preferredTime ||
               !isProjectSelectionValid ||
-              (hasInventoryFeature && loadingProjects)
+              (showProjectPicker && loadingProjects)
             }
             className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center cursor-pointer"
           >

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { CallerDeskController } from '../controllers/callerdeskController.js';
+import { extractUserFromHeaders } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -16,7 +17,7 @@ router.post('/webhook/callerdesk/:organizationToken', CallerDeskController.handl
 // CallerDesk API routes
 router.post('/api/callerdesk/initiate-call', CallerDeskController.initiateCall);
 router.post('/api/callerdesk/test-connection', CallerDeskController.testConnection);
-router.get('/api/callerdesk/call-logs/:organizationToken', CallerDeskController.getCallLogs);
+router.get('/api/callerdesk/call-logs/:organizationToken', extractUserFromHeaders, CallerDeskController.getCallLogs);
 router.get('/api/callerdesk/available-agents/:organizationToken', CallerDeskController.getAvailableAgents);
 router.put('/api/callerdesk/agent-availability/:organizationToken', CallerDeskController.updateAgentAvailability);
 router.post('/api/callerdesk/call-routing/:organizationToken', CallerDeskController.handleCallRouting);

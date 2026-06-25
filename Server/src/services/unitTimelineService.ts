@@ -33,10 +33,12 @@ export class UnitTimelineService {
    */
   static async getUnitTimelineEvents(plotId: string, organizationId: string | null, userRole: string): Promise<UnitTimelineEventWithCreator[]> {
     try {
-      // First, get the plot's organization_id to ensure proper authorization
+      // First, get the plot's details to ensure proper authorization and retrieve creation info
       const { data: plotData, error: plotError } = await supabase
         .from('plots')
         .select(`
+          plot_number,
+          created_at,
           project_id,
           projects!inner (
             organization_id
@@ -49,7 +51,8 @@ export class UnitTimelineService {
         throw new Error('Plot not found');
       }
 
-      const plotOrgId = (plotData.projects as any)?.organization_id;
+      const projectsData = plotData.projects as unknown as { organization_id: string | null } | null;
+      const plotOrgId = projectsData?.organization_id ?? null;
 
       // Authorization check: user must be administrator or belong to the same organization
       if (userRole !== 'administrator' && organizationId !== plotOrgId) {
@@ -80,10 +83,50 @@ export class UnitTimelineService {
         throw new Error(`Failed to fetch unit timeline events: ${eventsError.message}`);
       }
 
-      return (events || []).map((event: any) => ({
-        ...event,
-        creator: event.creator || null
-      }));
+      const allEvents: UnitTimelineEventWithCreator[] = (events || []).map((event) => {
+        const creatorData = event.creator as unknown as { id: string; name: string; email: string } | null;
+        return {
+          ...event,
+          creator: creatorData || null
+        };
+      });
+
+      // Check if unit_created event exists in the timeline
+      const hasUnitCreated = allEvents.some((e) => e.event_type === 'unit_created');
+
+      if (!hasUnitCreated && plotData) {
+        const plotCreatedAt = plotData.created_at || new Date().toISOString();
+        const synthesizedEvent: UnitTimelineEventWithCreator = {
+          id: `synthesized-created-${plotId}`,
+          plot_id: plotId,
+          event_type: 'unit_created',
+          event_subtype: null,
+          title: 'Unit Created',
+          description: `Unit ${plotData.plot_number || ''} was created`,
+          notes: null,
+          metadata: {},
+          outcome: null,
+          priority: 'normal',
+          is_private: false,
+          duration: null,
+          event_date: plotCreatedAt,
+          created_at: plotCreatedAt,
+          updated_at: plotCreatedAt,
+          created_by: null,
+          organization_id: plotOrgId || '',
+          creator: null
+        };
+
+        allEvents.push(synthesizedEvent);
+        // Sort descending by event_date (or created_at if event_date is missing)
+        allEvents.sort((a, b) => {
+          const dateA = new Date(a.event_date || a.created_at || 0).getTime();
+          const dateB = new Date(b.event_date || b.created_at || 0).getTime();
+          return dateB - dateA;
+        });
+      }
+
+      return allEvents;
     } catch (error) {
       console.error('Error fetching unit timeline events:', error);
       throw error;

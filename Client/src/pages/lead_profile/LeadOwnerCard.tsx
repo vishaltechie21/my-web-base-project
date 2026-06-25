@@ -21,8 +21,8 @@ export default function LeadOwnerCard({
     if (!isExpanded) return null
 
     if (!assignedUser || !assignedUser.name) {
-        // If the user has permission to reassign, show an unassigned card
-        const canAssign = canAssignLead && (profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator')
+        // If the user has permission to reassign, show an unassigned card instead of null
+        const canAssign = canAssignLead
         
         if (!canAssign) return null
 
@@ -133,6 +133,25 @@ export default function LeadOwnerCard({
                                 </div>
                                 <span className="text-sm font-semibold text-neutral-600">{assignedUser.phone}</span>
                             </div>
+                        )}
+
+                        {canAssignLead &&
+                        !(lead.is_deal && lead.deal_stage && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
+                            <button
+                                onClick={() => {
+                                    if (shouldBlockTopAction()) {
+                                        return
+                                    }
+                                    onOpenReassignModal()
+                                }}
+                                disabled={areTopActionsTemporarilyDisabled}
+                                aria-disabled={areTopActionsTemporarilyDisabled}
+                                className={`ml-auto px-4 py-2.5 text-sm font-medium text-primary bg-primary/10 border border-primary/20 rounded-xl transition-colors duration-200 flex items-center gap-2 ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-primary/20 cursor-pointer'}`}
+                                title={`Reassign ${lead.is_deal ? 'deal' : 'lead'}`}
+                            >
+                                <i className="fas fa-user-edit"></i>
+                                Reassign
+                            </button>
                         )}
                     </div>
                 </div>

@@ -16,13 +16,18 @@ export function SocketProvider({ children }: SocketProviderProps) {
   const { data: profile } = useProfile();
 
   useEffect(() => {
-    // Connect to Socket.IO with user ID for targeted notifications
-    const socketInstance = metaSocket.connect(profile?.id);
+    if (!profile?.id) {
+      metaSocket.disconnect();
+      setSocket(null);
+      setIsConnected(false);
+      return;
+    }
+
+    const socketInstance = metaSocket.connect(profile.id);
     setSocket(socketInstance);
 
 
     if (socketInstance) {
-      // Listen for connection events
       socketInstance.on('connect', () => {
         setIsConnected(true);
       });
@@ -35,18 +40,15 @@ export function SocketProvider({ children }: SocketProviderProps) {
         setIsConnected(false);
       });
 
-      // Listen for quotation expiry events
       socketInstance.on('quotation-expired', (data: {
         leadId: string;
         organizationId: string | null;
         releasedUnits: string[];
         timestamp: string;
       }) => {
-        // Only process if it's for the current user's organization
         if (profile && data.organizationId) {
           const userOrgId = profile.role === 'organization' ? profile.id : profile.organization_id;
           if (userOrgId === data.organizationId) {
-            // Dispatch custom event for pages to listen and refresh
             window.dispatchEvent(new CustomEvent('quotationExpired', {
               detail: {
                 leadId: data.leadId,
@@ -58,7 +60,6 @@ export function SocketProvider({ children }: SocketProviderProps) {
         }
       });
 
-      // Listen for call completion events (when agent and lead had a conversation)
       socketInstance.on('call-completed', (data: {
         leadId: string;
         agentId: string;
@@ -70,11 +71,9 @@ export function SocketProvider({ children }: SocketProviderProps) {
         hangupCause?: string;
         timestamp: string;
       }) => {
-        // Only process if it's for the current user's organization
         if (profile) {
           const userOrgId = profile.role === 'organization' ? profile.id : profile.organization_id;
           if (userOrgId === data.organizationId) {
-            // Dispatch custom event for pages/widgets to listen
             window.dispatchEvent(new CustomEvent('callCompleted', {
               detail: data
             }));
@@ -82,7 +81,6 @@ export function SocketProvider({ children }: SocketProviderProps) {
         }
       });
 
-      // Listen for call status update events (ringing, answered, etc.)
       socketInstance.on('call-status-update', (data: {
         leadId: string;
         agentId: string;
@@ -92,7 +90,6 @@ export function SocketProvider({ children }: SocketProviderProps) {
         callDuration: number;
         timestamp: string;
       }) => {
-        // Only process if it's for the current user's organization
         if (profile) {
           const userOrgId = profile.role === 'organization' ? profile.id : profile.organization_id;
           if (userOrgId === data.organizationId) {
@@ -103,7 +100,6 @@ export function SocketProvider({ children }: SocketProviderProps) {
         }
       });
 
-      // Listen for inventory update events
       socketInstance.on('inventory-updated', (data: {
         projectId: string;
         plotId?: string;
@@ -112,22 +108,17 @@ export function SocketProvider({ children }: SocketProviderProps) {
         timestamp: string;
       }) => {
 
-        // Dispatch custom event for inventory-related pages to listen and refresh
         window.dispatchEvent(new CustomEvent('inventoryUpdated', {
           detail: data
         }));
       });
 
-      // Listen for real-time notifications for UI Toasts
       socketInstance.on('notification', (data: {
         id: string;
         title: string;
         body: string;
         type: string;
       }) => {
-        console.log('🔔 [Socket] Received notification event:', data);
-
-        // Helper for icons based on notification type
         const getNotificationIcon = (type: string) => {
           switch (type) {
             case 'lead_assigned': return <i className="fas fa-user-plus text-primary"></i>;
@@ -141,17 +132,15 @@ export function SocketProvider({ children }: SocketProviderProps) {
           }
         };
 
-        // Show ultra-premium sonner toast
         toast.custom(() => (
           <div className="animate-in fade-in slide-in-from-top-4 pointer-events-auto flex w-full max-w-sm overflow-hidden rounded-2xl bg-white/95 shadow-2xl ring-1 ring-black/5 backdrop-blur-md border border-white/20">
-            {/* Left accent bar */}
             <div className={`w-1 ${data.type === 'deal_won' ? 'bg-success' :
                 data.type === 'lead_created' ? 'bg-success' :
                   'bg-primary'
               }`} />
 
             <div className="flex flex-1 items-center p-4">
-              <div className="flex-shrink-0">
+              <div className="shrink-0">
                 <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-50 border border-neutral-100 shadow-sm text-xl">
                   {getNotificationIcon(data.type)}
                 </div>
@@ -164,7 +153,7 @@ export function SocketProvider({ children }: SocketProviderProps) {
                   {data.body}
                 </p>
               </div>
-              <div className="ml-4 flex-shrink-0">
+              <div className="ml-4 shrink-0">
                 <button
                   onClick={() => toast.dismiss(data.id)}
                   className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 transition-all duration-200"
@@ -179,47 +168,73 @@ export function SocketProvider({ children }: SocketProviderProps) {
           id: data.id,
         });
 
-        // Also show browser push notification if permission is granted
         if ('Notification' in window && Notification.permission === 'granted') {
           try {
             new Notification(data.title, {
               body: data.body,
               icon: '/logo.png',
-              tag: `notification-${data.id}`, // Deduplicate
+              tag: `notification-${data.id}`,
               requireInteraction: false
             });
-          } catch (err) {
-            console.error('Failed to show browser notification:', err);
+          } catch (_err) {
+            void _err
           }
         }
 
-        // Dispatch custom event for notification center or other components
         window.dispatchEvent(new CustomEvent('newNotification', {
           detail: data
         }));
       });
 
-      // Listen for session revocation
+      const performLogout = (reason: string) => {
+        toast.error('Session Expired', {
+          description: reason,
+          duration: 5000,
+        });
+        
+        window.dispatchEvent(new CustomEvent('authError', {
+          detail: { status: 403, message: reason }
+        }));
+      };
+
       socketInstance.on('session-revoked', (data: { sessionId: string }) => {
         const savedSession = localStorage.getItem('user_session');
-        if (savedSession) {
-          try {
-            const parsed = JSON.parse(savedSession);
-            if (data.sessionId === 'all' || data.sessionId === parsed.session_id) {
-              console.log('🔴 Session revoked via socket, triggering logout...');
-              window.dispatchEvent(new CustomEvent('authError', {
-                detail: { status: 403, message: 'Your session has been revoked by an administrator.' }
-              }));
-            }
-          } catch (e) {
-            console.error('Error parsing session for revocation check:', e);
+        if (!savedSession) {
+          return;
+        }
+
+        try {
+          const parsed = JSON.parse(savedSession);
+          const currentSessionId = parsed.session_id || parsed.sessionId;
+          
+          if (data.sessionId === 'all') {
+            performLogout('All sessions revoked by administrator');
+            return;
           }
+          
+          if (data.sessionId === currentSessionId) {
+            performLogout('Your session has expired due to inactivity');
+            return;
+          }
+          
+          if (parsed.token) {
+            fetch(`${import.meta.env.VITE_API_BASE_URL || window.location.origin}/api/auth/session`, {
+              headers: { 'Authorization': `Bearer ${parsed.token}` }
+            }).then(res => {
+              if (res.status === 403 || res.status === 401) {
+                performLogout('Your session has expired');
+              }
+            }).catch((_err) => {
+              void _err
+            });
+          }
+        } catch (_e) {
+          void _e
         }
       });
 
     }
 
-    // Cleanup on unmount
     return () => {
       if (socketInstance) {
         socketInstance.off('connect');
@@ -230,6 +245,7 @@ export function SocketProvider({ children }: SocketProviderProps) {
         socketInstance.off('call-status-update');
         socketInstance.off('inventory-updated');
         socketInstance.off('notification');
+        socketInstance.off('session-revoked');
       }
 
     };

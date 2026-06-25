@@ -2,6 +2,12 @@ import { Response } from 'express';
 import { supabase } from '../config/database.js';
 import { CustomRequest } from '../middleware/auth.js';
 import { TimelineWriteService } from '../services/timelineWriteService.js';
+import {
+  deduplicateTaskEvents,
+  filterTasksByStatus,
+  filterTasksByType,
+  resolveTaskVisibleUserIds,
+} from '../services/taskQueryService.js';
 
 export class TaskController {
   static async createTask(req: CustomRequest, res: Response) {
@@ -89,9 +95,9 @@ export class TaskController {
       const { data, error } = await query;
       if (error) throw error;
 
-      let tasks = data || [];
-      if (status) tasks = tasks.filter(t => (t.metadata as any)?.task_status === status);
-      if (taskType) tasks = tasks.filter(t => (t.metadata as any)?.task_type === taskType);
+      let tasks = deduplicateTaskEvents(data || []);
+      if (status) tasks = filterTasksByStatus(tasks, status as string);
+      if (taskType) tasks = filterTasksByType(tasks, taskType as string);
 
       return res.status(200).json({ success: true, data: tasks });
     } catch (error: unknown) {
@@ -120,24 +126,32 @@ export class TaskController {
         .in('event_subtype', ['task_created', 'task_updated'])
         .order('created_at', { ascending: false });
 
-      // Apply role filtering
-      if (userRole === 'organization') {
+      // Role-independent hierarchy-based scoping
+      if (userRole === 'administrator') {
+        // no extra scoping
+      } else if (userRole === 'organization') {
         query = query.eq('organization_id', organizationId);
-      } else if (userRole === 'manager') {
-        const { data: team } = await supabase.from('users').select('id').eq('parent_id', userId);
-        const agentIds = team?.map(a => a.id) || [];
-        const allTargetIds = [...agentIds, userId];
-        query = query.or(`agent_id.in.(${allTargetIds.join(',')}),metadata->>assigned_to.in.(${allTargetIds.join(',')})`);
-      } else if (userRole === 'agent') {
-        query = query.or(`agent_id.eq.${userId},metadata->>assigned_to.eq.${userId}`);
+      } else {
+        const allowedUserIds = await resolveTaskVisibleUserIds(
+          userId || '',
+          userRole || '',
+          organizationId
+        );
+        if (allowedUserIds && allowedUserIds.length > 0) {
+          query = query.or(
+            `agent_id.in.(${allowedUserIds.join(',')}),metadata->>assigned_to.in.(${allowedUserIds.join(',')})`
+          );
+        } else {
+          query = query.or(`agent_id.eq.${userId},metadata->>assigned_to.eq.${userId}`);
+        }
       }
 
       const { data, error } = await query;
       if (error) throw error;
 
-      let tasks = data || [];
-      if (status) tasks = tasks.filter(t => (t.metadata as any)?.task_status === status);
-      if (taskType) tasks = tasks.filter(t => (t.metadata as any)?.task_type === taskType);
+      let tasks = deduplicateTaskEvents(data || []);
+      if (status) tasks = filterTasksByStatus(tasks, status as string);
+      if (taskType) tasks = filterTasksByType(tasks, taskType as string);
 
       return res.status(200).json({ success: true, data: tasks });
     } catch (error: unknown) {

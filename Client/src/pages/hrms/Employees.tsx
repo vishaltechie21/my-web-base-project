@@ -1,10 +1,12 @@
 
-import { useState, useEffect, useMemo, useRef } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import { EmployeeService } from '../../services/employeeService'
+import { usePermissions } from '../../components/layout/permissions-context'
+import { hasPermissionSync } from '../../utils/permissions'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter, type ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import type { CrmUserProfile } from '../../types/user'
@@ -36,8 +38,14 @@ function useDebounce<T>(value: T, delay: number): T {
 export default function Employees() {
   const { data: profile, loading: profileLoading } = useProfile()
   const { organizationId, loading: organizationLoading } = useHRMSOrganization()
+  const { permissions: contextPermissions } = usePermissions()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+
+  const canChangePassword =
+    profile?.role === 'administrator' ||
+    profile?.role === 'organization' ||
+    hasPermissionSync(profile, 'change_team_password', contextPermissions)
 
   const [loading, setLoading] = useState(false)
   const location = useLocation()
@@ -56,6 +64,72 @@ export default function Employees() {
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
+
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['total', 'manager', 'agent', 'hr', 'other'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`hrms_employees_metrics_order_${profile.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['total', 'manager', 'agent', 'hr', 'other']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading employees metrics card order:', e)
+        }
+      }
+      setCardOrder(['total', 'manager', 'agent', 'hr', 'other'])
+    }
+  }, [profile?.role])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`hrms_employees_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
@@ -496,7 +570,7 @@ export default function Employees() {
                     <i className="fas fa-users text-white text-xl"></i>
                   </div>
                   <div>
-                    <h1 className="text-4xl font-bold text-neutral-800 mb-2">HR Directory</h1>
+                    <h1 className="text-4xl font-bold text-neutral-800 mb-2">Employee Management</h1>
                     <p className="text-neutral-600 text-lg">
                       {profile?.role === 'hr'
                         ? 'View employees assigned to you'
@@ -581,13 +655,6 @@ export default function Employees() {
                   </div>
                 </div>
               </div>
-              <p className="text-neutral-600 text-lg">
-                {profile?.role === 'hr'
-                  ? 'View employees assigned to you'
-                  : profile?.role === 'manager'
-                    ? 'View your team members'
-                    : 'Manage your organization\'s employees'}
-              </p>
             </div>
 
 
@@ -604,61 +671,122 @@ export default function Employees() {
 
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-              <StatCard
-                title="Total Employees"
-                value={roleCounts.total}
-                icon="fas fa-users"
-                onClick={() => {
-                  setSelectedRoleFilter('all')
-                  setCurrentPage(1)
-                }}
-                isActive={selectedRoleFilter === 'all'}
-                variant="primary"
-              />
-              <StatCard
-                title="Managers"
-                value={roleCounts.manager}
-                icon="fas fa-user-tie"
-                onClick={() => {
-                  setSelectedRoleFilter('manager')
-                  setCurrentPage(1)
-                }}
-                isActive={selectedRoleFilter === 'manager'}
-                variant="info"
-              />
-              <StatCard
-                title="Agents"
-                value={roleCounts.agent}
-                icon="fas fa-user-tie"
-                onClick={() => {
-                  setSelectedRoleFilter('agent')
-                  setCurrentPage(1)
-                }}
-                isActive={selectedRoleFilter === 'agent'}
-                variant="success"
-              />
-              <StatCard
-                title="HR"
-                value={roleCounts.hr}
-                icon="fas fa-user-shield"
-                onClick={() => {
-                  setSelectedRoleFilter('hr')
-                  setCurrentPage(1)
-                }}
-                isActive={selectedRoleFilter === 'hr'}
-                variant="error"
-              />
-              <StatCard
-                title="Others"
-                value={roleCounts.other}
-                icon="fas fa-user-circle"
-                onClick={() => {
-                  setSelectedRoleFilter('other')
-                  setCurrentPage(1)
-                }}
-                isActive={selectedRoleFilter === 'other'}
-                variant="warning"
-              />
+              {cardOrder.map((key, index) => {
+                switch (key) {
+                  case 'total':
+                    return (
+                      <StatCard
+                        key={key}
+                        title="Total Employees"
+                        value={roleCounts.total}
+                        icon="fas fa-users"
+                        onClick={() => {
+                          setSelectedRoleFilter('all')
+                          setCurrentPage(1)
+                        }}
+                        isActive={selectedRoleFilter === 'all'}
+                        variant="primary"
+                        draggable={true}
+                        onDragStart={(e) => handleDragStart(e, index)}
+                        onDragOver={(e) => handleDragOver(e, index)}
+                        onDragEnd={handleDragEnd}
+                        onDrop={(e) => handleDrop(e, index)}
+                        isDragging={draggedIndex === index}
+                        isDragOver={dragOverIndex === index}
+                      />
+                    )
+                  case 'manager':
+                    return (
+                      <StatCard
+                        key={key}
+                        title="Managers"
+                        value={roleCounts.manager}
+                        icon="fas fa-user-tie"
+                        onClick={() => {
+                          setSelectedRoleFilter('manager')
+                          setCurrentPage(1)
+                        }}
+                        isActive={selectedRoleFilter === 'manager'}
+                        variant="info"
+                        draggable={true}
+                        onDragStart={(e) => handleDragStart(e, index)}
+                        onDragOver={(e) => handleDragOver(e, index)}
+                        onDragEnd={handleDragEnd}
+                        onDrop={(e) => handleDrop(e, index)}
+                        isDragging={draggedIndex === index}
+                        isDragOver={dragOverIndex === index}
+                      />
+                    )
+                  case 'agent':
+                    return (
+                      <StatCard
+                        key={key}
+                        title="Agents"
+                        value={roleCounts.agent}
+                        icon="fas fa-user-tie"
+                        onClick={() => {
+                          setSelectedRoleFilter('agent')
+                          setCurrentPage(1)
+                        }}
+                        isActive={selectedRoleFilter === 'agent'}
+                        variant="success"
+                        draggable={true}
+                        onDragStart={(e) => handleDragStart(e, index)}
+                        onDragOver={(e) => handleDragOver(e, index)}
+                        onDragEnd={handleDragEnd}
+                        onDrop={(e) => handleDrop(e, index)}
+                        isDragging={draggedIndex === index}
+                        isDragOver={dragOverIndex === index}
+                      />
+                    )
+                  case 'hr':
+                    return (
+                      <StatCard
+                        key={key}
+                        title="HR"
+                        value={roleCounts.hr}
+                        icon="fas fa-user-shield"
+                        onClick={() => {
+                          setSelectedRoleFilter('hr')
+                          setCurrentPage(1)
+                        }}
+                        isActive={selectedRoleFilter === 'hr'}
+                        variant="error"
+                        draggable={true}
+                        onDragStart={(e) => handleDragStart(e, index)}
+                        onDragOver={(e) => handleDragOver(e, index)}
+                        onDragEnd={handleDragEnd}
+                        onDrop={(e) => handleDrop(e, index)}
+                        isDragging={draggedIndex === index}
+                        isDragOver={dragOverIndex === index}
+                      />
+                    )
+                  case 'other':
+                    return (
+                      <StatCard
+                        key={key}
+                        title="Others"
+                        value={roleCounts.other}
+                        icon="fas fa-user-circle"
+                        onClick={() => {
+                          setSelectedRoleFilter('other')
+                          setCurrentPage(1)
+                        }}
+                        isActive={selectedRoleFilter === 'other'}
+                        variant="warning"
+                        draggable={true}
+                        onDragStart={(e) => handleDragStart(e, index)}
+                        onDragOver={(e) => handleDragOver(e, index)}
+                        onDragEnd={handleDragEnd}
+                        onDrop={(e) => handleDrop(e, index)}
+                        isDragging={draggedIndex === index}
+                        isDragOver={dragOverIndex === index}
+                      />
+                    )
+                  default:
+                    return null
+                }
+              })}
             </div>
 
 
@@ -864,7 +992,7 @@ export default function Employees() {
                                   <i className="fas fa-eye mr-2"></i>
                                   View
                                 </button>
-                                {profile?.role === 'organization' && (
+                                {canChangePassword && (
                                   <button
                                     onClick={async (e) => {
                                       e.stopPropagation()

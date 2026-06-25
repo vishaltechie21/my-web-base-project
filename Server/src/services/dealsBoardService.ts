@@ -1,5 +1,6 @@
 import { supabase } from '../config/database.js'
-import { getManagerAgentIds } from './leadAccess.js'
+import type { LeadAccessContext } from './leadAccess.js'
+import { LeadAccessService } from './LeadAccessService.js'
 
 export type DealsViewType = 'all' | 'won' | 'lost' | 'reopen'
 
@@ -7,6 +8,52 @@ type ProfileLike = {
   id: string
   role: string
   organization_id?: string | null
+  permissions?: string[] | null
+}
+
+function toLeadAccessContext(profile: ProfileLike): LeadAccessContext {
+  return {
+    userId: profile.id,
+    userRole: profile.role,
+    organizationId: profile.organization_id ?? null,
+    permissions: profile.permissions ?? null,
+  }
+}
+
+async function resolveDealsScope(profile: ProfileLike): Promise<{ managerAssigneeIds: string[] }> {
+  if (profile.role === 'administrator' || profile.role === 'organization') {
+    return { managerAssigneeIds: [] }
+  }
+
+  const managerAssigneeIds = await LeadAccessService.getManagerVisibleAssigneeIds(
+    profile.id,
+    profile.organization_id ?? null
+  )
+  return { managerAssigneeIds }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function applyDealsVisibilitySync(
+  query: any,
+  profile: ProfileLike,
+  scope: { managerAssigneeIds: string[] }
+): any {
+  const ctx = toLeadAccessContext(profile)
+
+  if (profile.role === 'administrator') {
+    if (profile.organization_id) {
+      return query.eq('organization_id', profile.organization_id)
+    }
+    return query
+  }
+
+  if (profile.role === 'organization') {
+    return query.eq('organization_id', profile.id)
+  }
+
+  return LeadAccessService.applyLeadListVisibility(query, ctx, {
+    managerAssigneeIds: scope.managerAssigneeIds,
+  })
 }
 
 function leadSelectWithJoins() {
@@ -41,24 +88,24 @@ export class DealsBoardService {
 
     if (profile.role === 'organization') {
       timelineQuery = timelineQuery.eq('organization_id', profile.id)
-    } else if (profile.role === 'manager') {
+    } else if (profile.role === 'administrator' && profile.organization_id) {
+      timelineQuery = timelineQuery.eq('organization_id', profile.organization_id)
+    } else if (profile.role !== 'administrator') {
       timelineQuery = timelineQuery.eq(
         'organization_id',
         profile.organization_id || profile.id
       )
-    } else if (profile.role === 'agent') {
-      timelineQuery = timelineQuery.contains('metadata', { requested_by_id: profile.id })
-    } else if (profile.role === 'administrator' && profile.organization_id) {
-      timelineQuery = timelineQuery.eq('organization_id', profile.organization_id)
     }
 
     const { data: timelineData, error: timelineError } = await timelineQuery
 
     if (timelineError) throw timelineError
 
-    let managerAgentIds: string[] = []
-    if (profile.role === 'manager') {
-      managerAgentIds = await getManagerAgentIds(profile.id)
+    const orgId = profile.organization_id || (profile.role === 'organization' ? profile.id : null);
+    let allowedIds: string[] = [profile.id];
+    if (orgId && profile.role !== 'organization' && profile.role !== 'administrator') {
+      const visible = await LeadAccessService.getManagerVisibleAssigneeIds(profile.id, orgId);
+      allowedIds = visible;
     }
 
     const mappedRows = (timelineData ?? [])
@@ -108,12 +155,11 @@ export class DealsBoardService {
       .filter((row): row is Record<string, unknown> => row !== null)
       .filter((row) => ['Closed Lost', 'Closed Won'].includes((row.deal_stage as string) || ''))
       .filter((row) => {
-        if (profile.role === 'manager') {
-          if (managerAgentIds.length === 0) return false
-          const rr = row.reopenRequest as { requestedById?: string | null }
-          return Boolean(rr?.requestedById && managerAgentIds.includes(rr.requestedById))
+        if (profile.role === 'organization' || profile.role === 'administrator') {
+          return true;
         }
-        return true
+        const rr = row.reopenRequest as { requestedById?: string | null }
+        return Boolean(rr?.requestedById && allowedIds.includes(rr.requestedById))
       })
 
     return mappedRows
@@ -147,18 +193,14 @@ export class DealsBoardService {
       query = query.in('deal_stage', ['Closed Won', 'Closed Lost'])
     }
 
-    if (profile.role === 'organization') {
-      query = query.eq('organization_id', profile.id)
-    } else if (profile.role === 'manager') {
-      // Match Client/src/pages/deals/Deals.tsx: list only deals assigned to manager's agents (not manager's own assignee slot).
-      const agentIds = await getManagerAgentIds(profile.id)
-      if (agentIds.length > 0) {
-        query = query.in('assigned_to', agentIds)
-      } else {
-        query = query.eq('id', 'no-deals-for-manager')
+    const dealsScope = await resolveDealsScope(profile)
+
+    if (profile.role === 'administrator') {
+      if (profile.organization_id) {
+        query = query.eq('organization_id', profile.organization_id)
       }
-    } else if (profile.role === 'agent') {
-      query = query.eq('assigned_to', profile.id)
+    } else {
+      query = applyDealsVisibilitySync(query, profile, dealsScope)
     }
 
     const { data, error } = await query
@@ -179,51 +221,38 @@ export class DealsBoardService {
     negotiationCount: number
     otherDealsCount: number
   }> {
-    const buildBaseQuery = () => {
+    const dealsScope = await resolveDealsScope(profile)
+
+    const getBase = () => {
       let q = supabase.from('leads').select('id', { count: 'exact', head: true }).eq('is_deal', true)
 
-      if (profile.role === 'organization') {
-        q = q.eq('organization_id', profile.id)
-      } else if (profile.role === 'agent') {
-        q = q.eq('assigned_to', profile.id)
+      if (profile.role === 'administrator') {
+        if (profile.organization_id) {
+          q = q.eq('organization_id', profile.organization_id)
+        }
+      } else {
+        q = applyDealsVisibilitySync(q, profile, dealsScope)
       }
+
       return q
     }
 
-    if (profile.role === 'manager') {
-      const agentIds = await getManagerAgentIds(profile.id)
-      const allowedAssignees = [profile.id, ...agentIds]
+    const [totalResult, qualifiedResult, siteVisitResult, quotationResult, negotiationResult, otherDealsResult] =
+      await Promise.all([
+        getBase(),
+        getBase().or('deal_stage.eq.Qualified,deal_stage.is.null'),
+        getBase().eq('deal_stage', 'Site Visit'),
+        getBase().eq('deal_stage', 'Quotation'),
+        getBase().eq('deal_stage', 'Negotiation'),
+        getBase().in('deal_stage', ['Closed Won', 'Closed Lost']),
+      ])
 
-      const mk = () =>
-        supabase
-          .from('leads')
-          .select('id', { count: 'exact', head: true })
-          .eq('is_deal', true)
-          .in('assigned_to', allowedAssignees)
-
-      const { count: totalCountManager } = await mk()
-      const { count: qualifiedManager } = await mk().or('deal_stage.eq.Qualified,deal_stage.is.null')
-      const { count: siteVisitManager } = await mk().eq('deal_stage', 'Site Visit')
-      const { count: quotationManager } = await mk().eq('deal_stage', 'Quotation')
-      const { count: negotiationManager } = await mk().eq('deal_stage', 'Negotiation')
-      const { count: otherDealsManager } = await mk().in('deal_stage', ['Closed Won', 'Closed Lost'])
-
-      return {
-        totalDealsCount: totalCountManager || 0,
-        qualifiedCount: qualifiedManager || 0,
-        siteVisitCount: siteVisitManager || 0,
-        quotationCount: quotationManager || 0,
-        negotiationCount: negotiationManager || 0,
-        otherDealsCount: otherDealsManager || 0
-      }
-    }
-
-    const { count: totalCount } = await buildBaseQuery()
-    const { count: qualified } = await buildBaseQuery().or('deal_stage.eq.Qualified,deal_stage.is.null')
-    const { count: siteVisit } = await buildBaseQuery().eq('deal_stage', 'Site Visit')
-    const { count: quotation } = await buildBaseQuery().eq('deal_stage', 'Quotation')
-    const { count: negotiation } = await buildBaseQuery().eq('deal_stage', 'Negotiation')
-    const { count: otherDeals } = await buildBaseQuery().in('deal_stage', ['Closed Won', 'Closed Lost'])
+    const totalCount = totalResult.count || 0
+    const qualified = qualifiedResult.count || 0
+    const siteVisit = siteVisitResult.count || 0
+    const quotation = quotationResult.count || 0
+    const negotiation = negotiationResult.count || 0
+    const otherDeals = otherDealsResult.count || 0
 
     return {
       totalDealsCount: totalCount || 0,

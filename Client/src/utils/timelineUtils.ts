@@ -3,6 +3,30 @@ import { UserService } from '../services/userService'
 import { API_BASE_URL, getAuthHeaders } from '../api'
 import type { TimelineEventType, TimelineEventSubtype, TimelineEventOutcome } from '../types/timeline'
 
+/** Resolve display name for timeline actor without users.view (uses session, then /api/users/me). */
+async function resolveCurrentActorName(): Promise<string> {
+  try {
+    const savedSession = localStorage.getItem('user_session')
+    if (savedSession) {
+      const parsed = JSON.parse(savedSession) as { name?: string }
+      const sessionName = parsed.name?.trim()
+      if (sessionName) {
+        return sessionName
+      }
+    }
+  } catch (error) {
+    console.error('Error parsing session for timeline actor:', error)
+  }
+
+  try {
+    const profile = await UserService.getCurrentUserProfile()
+    return profile.name?.trim() || 'Unknown User'
+  } catch (error) {
+    console.error('Error resolving timeline actor name:', error)
+    return 'Unknown User'
+  }
+}
+
 export interface AutoTimelineEventData {
   leadId: string
   eventType: TimelineEventType
@@ -20,13 +44,22 @@ export interface AutoTimelineEventData {
 export async function createAutoTimelineEvent(data: AutoTimelineEventData): Promise<void> {
   try {
     // Use the backend API instead of direct database calls
-    const response = await fetch(`${API_BASE_URL}/api/timeline/auto-create`, {
+    const response = await fetch(`${API_BASE_URL}/api/timeline/events`, {
       method: 'POST',
       headers: {
         ...getAuthHeaders(),
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify(data)
+      body: JSON.stringify({
+        lead_id: data.leadId,
+        event_type: data.eventType,
+        event_subtype: data.eventSubtype,
+        title: data.title,
+        description: data.description,
+        metadata: data.metadata,
+        outcome: data.outcome,
+        duration: data.duration
+      })
     });
 
     if (!response.ok) {
@@ -186,60 +219,266 @@ export async function createEmailTimelineEvent(
 }
 
 /**
- * Detect which fields changed between old and new lead data
+ * Fields we track for lead/deal update timeline (ignores relation/join noise on lead objects).
  */
+const LEAD_TRACKED_FIELDS = [
+  'salutation', 'first_name', 'last_name', 'full_name', 'title', 'email', 'secondary_email',
+  'phone', 'mobile', 'date_of_birth', 'fax', 'company', 'industry', 'website', 'web_page',
+  'street', 'city', 'state', 'postal_code', 'country', 'twitter', 'skype_id', 'email_opt_out',
+  'status', 'priority', 'currency', 'private', 'description', 'message', 'date', 'time',
+  'project_interested', 'number_of_visitor', 'purpose_of_buying', 'interested_in_location',
+  'deal_stage', 'deal_value', 'deal_start_date', 'deal_end_date', 'deal_loss_reason',
+  'plot_id', 'plot_ids', 'primary_plot_id', 'form_data', 'lead_source', 'subsource',
+  'assigned_to', 'area_in_yards', 'location', 'subject', 'form_name'
+] as const
+
+const FIELD_LABELS: Record<string, string> = {
+  salutation: 'Salutation',
+  first_name: 'First Name',
+  last_name: 'Last Name',
+  full_name: 'Full Name',
+  title: 'Title',
+  email: 'Email',
+  secondary_email: 'Secondary Email',
+  phone: 'Phone',
+  mobile: 'Mobile',
+  date_of_birth: 'Date of Birth',
+  fax: 'Fax',
+  company: 'Company',
+  industry: 'Industry',
+  website: 'Website',
+  web_page: 'Web Page',
+  street: 'Street',
+  city: 'City',
+  state: 'State',
+  postal_code: 'Postal Code',
+  country: 'Country',
+  twitter: 'Twitter',
+  skype_id: 'WhatsApp',
+  email_opt_out: 'Email Opt Out',
+  status: 'Status',
+  priority: 'Priority',
+  currency: 'Currency',
+  private: 'Private',
+  description: 'Description',
+  message: 'Message',
+  date: 'Date',
+  time: 'Time',
+  project_interested: 'Project Interested',
+  number_of_visitor: 'Number of Visitors',
+  purpose_of_buying: 'Purpose of Buying',
+  interested_in_location: 'Interested Location',
+  deal_stage: 'Deal Stage',
+  deal_value: 'Deal Value',
+  deal_start_date: 'Deal Start Date',
+  deal_end_date: 'Deal End Date',
+  deal_loss_reason: 'Loss Reason',
+  plot_id: 'Plot',
+  plot_ids: 'Plots',
+  primary_plot_id: 'Primary Plot',
+  form_data: 'Form Data',
+  lead_source: 'Lead Source',
+  subsource: 'Sub Source',
+  assigned_to: 'Assigned To',
+  area_in_yards: 'Area (Yards)',
+  location: 'Location',
+  subject: 'Subject',
+  form_name: 'Form Name'
+}
+
+export interface LeadFieldChange {
+  field: string
+  label: string
+  old_value: string
+  new_value: string
+}
+
+const PHONE_FIELDS = new Set(['phone', 'mobile', 'skype_id'])
+
+function normalizePhoneForCompare(value: unknown): string | null {
+  if (value === undefined || value === null || value === '') return null
+  return String(value).replace(/\D/g, '')
+}
+
+function normalizeForCompare(value: unknown, field: string): unknown {
+  if (value === undefined || value === null || value === '') return null
+
+  if (PHONE_FIELDS.has(field)) {
+    return normalizePhoneForCompare(value)
+  }
+
+  if (field === 'plot_ids' && Array.isArray(value)) {
+    return JSON.stringify([...value].map(String).sort())
+  }
+
+  if (field === 'form_data' && typeof value === 'object' && value !== null) {
+    return JSON.stringify(value)
+  }
+
+  if (typeof value === 'boolean' || typeof value === 'number') {
+    return value
+  }
+
+  if (typeof value === 'string') {
+    return value.trim()
+  }
+
+  if (Array.isArray(value)) {
+    return JSON.stringify([...value].map(String).sort())
+  }
+
+  if (typeof value === 'object') {
+    return JSON.stringify(value)
+  }
+
+  return value
+}
+
+function valuesAreEqual(oldValue: unknown, newValue: unknown, field: string): boolean {
+  return normalizeForCompare(oldValue, field) === normalizeForCompare(newValue, field)
+}
+
+function formatValueForDisplay(value: unknown, field: string): string {
+  if (value === undefined || value === null || value === '') {
+    return '(empty)'
+  }
+
+  if (field === 'email_opt_out' || field === 'private' || typeof value === 'boolean') {
+    return value ? 'Yes' : 'No'
+  }
+
+  if (field === 'plot_ids' && Array.isArray(value)) {
+    return value.length > 0 ? value.join(', ') : '(empty)'
+  }
+
+  if (field === 'form_data' && typeof value === 'object' && value !== null) {
+    const entries = Object.entries(value as Record<string, unknown>)
+    if (entries.length === 0) return '(empty)'
+    return entries.map(([k, v]) => `${k}: ${v ?? ''}`).join('; ')
+  }
+
+  if (typeof value === 'object') {
+    return JSON.stringify(value)
+  }
+
+  return String(value)
+}
+
+function truncateForTimeline(text: string, max = 120): string {
+  const normalized = text.replace(/\s+/g, ' ').trim()
+  if (normalized.length <= max) return normalized
+  return `${normalized.slice(0, max)}…`
+}
+
 function detectChangedFields(
   oldData: Record<string, unknown>,
   newData: Record<string, unknown>
-): { fields: string[], sections: string[] } {
+): string[] {
   const fields: string[] = []
-  const sections = new Set<string>()
 
-  // Define field to section mapping
-  const fieldToSection: Record<string, string> = {
-    salutation: 'Personal Information',
-    first_name: 'Personal Information',
-    last_name: 'Personal Information',
-    full_name: 'Personal Information',
-    title: 'Personal Information',
-    email: 'Personal Information',
-    secondary_email: 'Personal Information',
-    phone: 'Personal Information',
-    mobile: 'Personal Information',
-    date_of_birth: 'Personal Information',
-    fax: 'Personal Information',
-    company: 'Company Information',
-    industry: 'Company Information',
-    website: 'Company Information',
-    web_page: 'Company Information',
-    street: 'Address Information',
-    city: 'Address Information',
-    state: 'Address Information',
-    postal_code: 'Address Information',
-    country: 'Address Information',
-    twitter: 'Social Media & Communication',
-    skype_id: 'Social Media & Communication',
-    email_opt_out: 'Social Media & Communication',
-    status: 'Lead Details',
-    priority: 'Lead Details',
-    currency: 'Lead Details',
-    private: 'Lead Details',
-    description: 'Other'
-  }
-
-  // Check each field
-  Object.keys(newData).forEach(key => {
-    if (newData[key] !== oldData[key]) {
+  for (const key of LEAD_TRACKED_FIELDS) {
+    if (!valuesAreEqual(oldData[key], newData[key], key)) {
       fields.push(key)
-      const section = fieldToSection[key] || 'Other'
-      sections.add(section)
     }
-  })
-
-  return {
-    fields: fields,
-    sections: Array.from(sections)
   }
+
+  return fields
+}
+
+const FIELD_TO_SECTION: Record<string, string> = {
+  salutation: 'Personal Information',
+  first_name: 'Personal Information',
+  last_name: 'Personal Information',
+  full_name: 'Personal Information',
+  title: 'Personal Information',
+  email: 'Personal Information',
+  secondary_email: 'Personal Information',
+  phone: 'Personal Information',
+  mobile: 'Personal Information',
+  date_of_birth: 'Personal Information',
+  fax: 'Personal Information',
+  company: 'Company Information',
+  industry: 'Company Information',
+  website: 'Company Information',
+  web_page: 'Company Information',
+  street: 'Address Information',
+  city: 'Address Information',
+  state: 'Address Information',
+  postal_code: 'Address Information',
+  country: 'Address Information',
+  twitter: 'Social Media & Communication',
+  skype_id: 'Social Media & Communication',
+  email_opt_out: 'Social Media & Communication',
+  status: 'Lead Details',
+  priority: 'Lead Details',
+  currency: 'Lead Details',
+  private: 'Lead Details',
+  deal_stage: 'Deal Details',
+  deal_value: 'Deal Details',
+  deal_start_date: 'Deal Details',
+  deal_end_date: 'Deal Details',
+  deal_loss_reason: 'Deal Details',
+  plot_id: 'Inventory',
+  plot_ids: 'Inventory',
+  primary_plot_id: 'Inventory',
+  form_data: 'Form Data',
+  form_name: 'Form Data',
+  lead_source: 'Lead Details',
+  subsource: 'Lead Details',
+  assigned_to: 'Assignment',
+  project_interested: 'Other',
+  number_of_visitor: 'Other',
+  purpose_of_buying: 'Other',
+  interested_in_location: 'Other',
+  description: 'Other',
+  message: 'Other',
+  date: 'Other',
+  time: 'Other',
+  area_in_yards: 'Other',
+  location: 'Other',
+  subject: 'Other'
+}
+
+function formatSectionsList(sections: string[]): string {
+  if (sections.length === 0) return 'Lead Details'
+  if (sections.length === 1) return sections[0]
+  if (sections.length === 2) return `${sections[0]} and ${sections[1]}`
+  return `${sections.slice(0, -1).join(', ')} and ${sections[sections.length - 1]}`
+}
+
+function buildFieldChanges(
+  oldData: Record<string, unknown>,
+  newData: Record<string, unknown>,
+  fields: string[]
+): LeadFieldChange[] {
+  return fields.map((field) => ({
+    field,
+    label: FIELD_LABELS[field] || field.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+    old_value: formatValueForDisplay(oldData[field], field),
+    new_value: formatValueForDisplay(newData[field], field)
+  }))
+}
+
+function buildUpdateDescription(changes: LeadFieldChange[]): string {
+  if (changes.length === 0) return ''
+
+  const sections = Array.from(
+    new Set(changes.map((change) => FIELD_TO_SECTION[change.field] || 'Other'))
+  )
+  const sectionsText = formatSectionsList(sections)
+
+  const fieldsSummary = changes
+    .map((change) => change.label.toLowerCase())
+    .join(', ')
+
+  const changeDetails = changes
+    .map(
+      (change) =>
+        `${change.label} changed from "${truncateForTimeline(change.old_value)}" to "${truncateForTimeline(change.new_value)}"`
+    )
+    .join('. ')
+
+  return `Updated ${sectionsText}. Changed fields: ${fieldsSummary}. ${changeDetails}.`
 }
 
 /**
@@ -251,91 +490,50 @@ export async function createLeadUpdateTimelineEvent(
   newData: Record<string, unknown>
 ): Promise<void> {
   try {
-    const { fields, sections } = detectChangedFields(oldData, newData)
+    const fields = detectChangedFields(oldData, newData)
 
     if (fields.length === 0) {
       return
     }
 
-    // Get current user from session (avoid direct supabase calls)
-    let userId: string | null = null
-    const savedSession = localStorage.getItem('user_session')
+    const actorName = await resolveCurrentActorName()
+    const fieldChanges = buildFieldChanges(oldData, newData, fields)
+    const description = buildUpdateDescription(fieldChanges)
 
-    if (savedSession) {
-      try {
-        const parsed = JSON.parse(savedSession)
-        userId = parsed.user_id
-      } catch (e) {
-        console.error('Error parsing session:', e)
-      }
-    }
+    const sections = Array.from(
+      new Set(fieldChanges.map((change) => FIELD_TO_SECTION[change.field] || 'Other'))
+    )
 
-    if (!userId) {
-      console.error('No user ID found in session')
-      return
-    }
-
-    // Get user details via backend API
-    const profile = await UserService.getUserById(userId)
-
-    if (!profile) {
-      console.error('User profile not found')
-      return
-    }
-
-    // Create descriptive message with special handling for status changes
-    let description: string
     const metadata: Record<string, unknown> = {
-      updated_by: profile.name,
+      updated_by: actorName,
       updated_fields: fields,
       updated_sections: sections,
+      field_changes: fieldChanges,
       updated_at: new Date().toISOString()
     }
 
-    // Store old and new values for description field if it changed
-    if (fields.includes('description')) {
-      metadata.old_description = (oldData.description as string) || ''
-      metadata.new_description = (newData.description as string) || ''
+    const statusChange = fieldChanges.find((change) => change.field === 'status')
+    if (statusChange) {
+      metadata.old_status = statusChange.old_value === '(empty)' ? 'Not Set' : statusChange.old_value
+      metadata.new_status = statusChange.new_value === '(empty)' ? 'Not Set' : statusChange.new_value
     }
 
-    // Special handling for status field changes
-    if (fields.includes('status') && fields.length === 1) {
-      // Only status changed - show "from X to Y" format
-      const oldStatus = (oldData.status as string) || 'Not Set'
-      const newStatus = (newData.status as string) || 'Not Set'
-      description = `Status changed from "${oldStatus}" to "${newStatus}"`
-      metadata.old_status = oldStatus
-      metadata.new_status = newStatus
-    } else if (fields.includes('status')) {
-      // Status changed along with other fields - include status change prominently
-      const oldStatus = (oldData.status as string) || 'Not Set'
-      const newStatus = (newData.status as string) || 'Not Set'
-      const otherFields = fields.filter(f => f !== 'status')
-      const otherFieldsText = otherFields.length <= 4
-        ? otherFields.map(f => f.replace(/_/g, ' ')).join(', ')
-        : `${otherFields.slice(0, 4).map(f => f.replace(/_/g, ' ')).join(', ')} and ${otherFields.length - 4} more`
-
-      description = `Status changed from "${oldStatus}" to "${newStatus}". Also updated: ${otherFieldsText}`
-      metadata.old_status = oldStatus
-      metadata.new_status = newStatus
-    } else {
-      // No status change - use original format
-      const sectionsText = sections.length === 1
-        ? sections[0]
-        : `${sections.slice(0, -1).join(', ')} and ${sections[sections.length - 1]}`
-
-      const fieldsText = fields.length <= 5
-        ? fields.map(f => f.replace(/_/g, ' ')).join(', ')
-        : `${fields.slice(0, 5).map(f => f.replace(/_/g, ' ')).join(', ')} and ${fields.length - 5} more`
-
-      description = `Updated ${sectionsText}. Changed fields: ${fieldsText}`
+    const descriptionChange = fieldChanges.find((change) => change.field === 'description')
+    if (descriptionChange) {
+      metadata.old_description = descriptionChange.old_value === '(empty)' ? '' : descriptionChange.old_value
+      metadata.new_description = descriptionChange.new_value === '(empty)' ? '' : descriptionChange.new_value
     }
+
+    const title =
+      fieldChanges.length === 1
+        ? `${fieldChanges[0].label} Updated`
+        : 'Lead Updated'
 
     await createAutoTimelineEvent({
       leadId,
       eventType: 'status_change',
       eventSubtype: 'status_updated',
-      title: 'Lead Updated',
+      title,
       description,
       metadata
     })

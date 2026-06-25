@@ -537,4 +537,6 @@ class GoogleAdsAPI {
   }
 }
 
-export const googleAdsAPI = new GoogleAdsAPI();
+export function createGoogleAdsAPI() {
+  return new GoogleAdsAPI();
+}

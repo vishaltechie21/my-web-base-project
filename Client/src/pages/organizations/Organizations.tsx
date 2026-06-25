@@ -387,7 +387,7 @@ export default function Organizations() {
   }
 
   // Organization Management Functions
-  const handleUpdatePermissions = async (organizationId: string, permissions: OrganizationPermission[]) => {
+  const handleUpdatePermissions = async (organizationId: string, permissions: OrganizationPermission[], silent = false) => {
     try {
       const { error } = await supabase
         .from('users')
@@ -405,16 +405,18 @@ export default function Organizations() {
         )
       )
 
-      await Swal.fire({
-        title: 'Success!',
-        text: 'Permissions have been updated successfully.',
-        icon: 'success',
-        timer: 2000,
-        showConfirmButton: false
-      })
+      if (!silent) {
+        await Swal.fire({
+          title: 'Success!',
+          text: 'Permissions have been updated successfully.',
+          icon: 'success',
+          timer: 2000,
+          showConfirmButton: false
+        })
 
-      setShowPermissionModal(false)
-      setSelectedOrganization(null)
+        setShowPermissionModal(false)
+        setSelectedOrganization(null)
+      }
     } catch (e) {
       await Swal.fire({
         title: 'Error!',
@@ -683,11 +685,13 @@ export default function Organizations() {
       {showFeatureModal && selectedOrganizationForFeatures && (
         <FeatureManagementModal
           organization={organizations.find(org => org.id === selectedOrganizationForFeatures)!}
+          me={me}
           onClose={() => {
             setShowFeatureModal(false)
             setSelectedOrganizationForFeatures(null)
           }}
           onUpdateFeatures={handleUpdateFeatures}
+          onUpdatePermissions={handleUpdatePermissions}
         />
       )}
 
@@ -1980,8 +1984,6 @@ function PermissionManagementModal({
   )
 
   const CORE_PERMISSIONS: OrganizationPermission[] = [
-    'add_managers',
-    'add_agents',
     'delete_managers',
     'delete_agents',
     'transfer_agents'
@@ -1996,6 +1998,7 @@ function PermissionManagementModal({
     'access_task_performance',
     'access_call_history',
     'access_caller_desk',
+    'access_live_calls',
     'export_leads',
     'export_calls',
     'export_tasks',
@@ -2008,6 +2011,7 @@ function PermissionManagementModal({
     'edit_employees',
     'delete_employees',
     'manage_attendance',
+    'manage_manual_attendance',
     'approve_leaves',
     'manage_performance',
     'manage_documents',
@@ -2021,7 +2025,9 @@ function PermissionManagementModal({
     'approve_payroll_org',
     'configure_biometric',
     'manage_hr_tasks',
-    'manage_departments'
+    'manage_departments',
+    'view_previous_month_attendance',
+    'change_team_password'
   ]
 
   const handlePermissionToggle = (permission: OrganizationPermission) => {
@@ -2194,14 +2200,20 @@ function PermissionSection({
 function FeatureManagementModal({
   organization,
   onClose,
-  onUpdateFeatures
+  onUpdateFeatures,
+  onUpdatePermissions
 }: {
   organization: CrmUserProfile
+  me: CrmUserProfile | null
   onClose: () => void
   onUpdateFeatures: (organizationId: string, features: CRMFeature[]) => void
+  onUpdatePermissions: (organizationId: string, permissions: OrganizationPermission[], silent?: boolean) => void
 }) {
   const [selectedFeatures, setSelectedFeatures] = useState<CRMFeature[]>(
     (organization.features as CRMFeature[]) || []
+  )
+  const [canExportUnits, setCanExportUnits] = useState(
+    (organization.permissions as OrganizationPermission[] || []).includes('can_export_units')
   )
 
   const handleFeatureToggle = (feature: CRMFeature) => {
@@ -2213,6 +2225,16 @@ function FeatureManagementModal({
   }
 
   const handleSave = async () => {
+    const currentPerms = (organization.permissions as OrganizationPermission[]) || []
+    let newPerms = [...currentPerms]
+    if (canExportUnits && !newPerms.includes('can_export_units')) {
+      newPerms.push('can_export_units')
+    } else if (!canExportUnits && newPerms.includes('can_export_units')) {
+      newPerms = newPerms.filter(p => p !== 'can_export_units')
+    }
+    
+    // Call permissions update silently so we only show the features success modal once
+    await onUpdatePermissions(organization.id, newPerms, true)
     await onUpdateFeatures(organization.id, selectedFeatures)
     onClose()
   }
@@ -2268,6 +2290,22 @@ function FeatureManagementModal({
                 </div>
               </div>
             ))}
+            
+            <div className="flex items-start space-x-3 p-4 border border-neutral-200 rounded-lg border-primary-200">
+              <input
+                type="checkbox"
+                id="can_export_units"
+                checked={canExportUnits}
+                onChange={(e) => setCanExportUnits(e.target.checked)}
+                className="mt-1 h-4 w-4 text-primary focus:ring-primary border-primary-300 rounded"
+              />
+              <div className="flex-1">
+                <label htmlFor="can_export_units" className="text-sm font-medium text-primary-900 cursor-pointer">
+                  Export Units
+                </label>
+                <p className="text-sm text-neutral-500 mt-1">Exports Unit details to Excel Sheet</p>
+              </div>
+            </div>
           </div>
         </div>
 

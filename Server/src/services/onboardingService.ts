@@ -101,20 +101,33 @@ export class OnboardingService {
     const tempPassword = generateTempPassword();
     const hashedPassword = await hashPassword(tempPassword);
 
+    // Determine parent_id based on role to satisfy database constraints
+    const userRole = data.role || 'agent';
+    let parentId: string | null = null;
+    
+    if (userRole === 'agent') {
+      parentId = data.reporting_manager_id || organizationId; // Fallback to org if reporting manager not specified, though constraint might fail if org is not manager/channel_partner
+    } else if (userRole === 'manager') {
+      parentId = organizationId;
+    } else {
+      parentId = organizationId;
+    }
+
     const { data: newUser, error: userError } = await supabase
       .from('users')
       .insert({
         name: data.name.trim(),
         email: data.email.toLowerCase().trim(),
         phone: data.phone?.trim() || null,
-        role: data.role || 'agent',
-        status: 'inactive',
+        role: userRole,
+        parent_id: parentId,
+        status: 'pending',
         onboarding_status: 'pending',
         source: data.source || null,
         organization_id: organizationId,
         employee_id: employeeId,
         department: data.department,
-        designation: data.profile_type || data.role || 'Employee',
+        designation: data.profile_type || userRole || 'Employee',
         date_of_joining: data.date_of_joining,
         password_hash: hashedPassword,
         reporting_manager_id: data.reporting_manager_id || null,
@@ -450,6 +463,37 @@ export class OnboardingService {
       
     if (error) throw new Error(`Failed to update checklist item: ${error.message}`);
     return data;
+  }
+
+  /**
+   * Delete an onboarding record and the associated user
+   */
+  static async deleteOnboarding(userId: string, userRole: string, onboardingId: string): Promise<void> {
+    // Check permissions - only hr, manager, admin, org can delete
+    if (userRole === 'agent') {
+      throw new Error('Not authorized to delete onboardings');
+    }
+
+    const { data: onboarding, error: fetchErr } = await supabase
+      .from('employee_onboarding')
+      .select('user_id, status')
+      .eq('id', onboardingId)
+      .single();
+      
+    if (fetchErr || !onboarding) {
+      throw new Error('Onboarding not found');
+    }
+
+    // Usually, we only want to delete rejected onboardings from the UI, but we'll leave that logic to the frontend
+    // The cascade on employee_onboarding.user_id will automatically delete the onboarding record when the user is deleted
+    const { error: deleteError } = await supabase
+      .from('users')
+      .delete()
+      .eq('id', onboarding.user_id);
+
+    if (deleteError) {
+      throw new Error(`Failed to delete user: ${deleteError.message}`);
+    }
   }
 
   /**

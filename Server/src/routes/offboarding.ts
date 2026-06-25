@@ -1,27 +1,26 @@
-import { Router } from 'express'
-import { OffboardingController } from '../controllers/offboardingController.js'
-import { extractUserFromHeaders } from '../middleware/auth.js'
+import { Router } from 'express';
+import { OffboardingController } from '../controllers/offboardingController.js';
+import { extractUserFromHeaders } from '../middleware/auth.js';
+import { authz } from '../authorization/routeAuthorizers.js';
 
-const router = Router()
+const router = Router();
 
-router.use(extractUserFromHeaders)
+router.use(extractUserFromHeaders);
 
-router.post('/create', OffboardingController.create)
-router.post('/start', OffboardingController.start)
-router.post('/complete-item', OffboardingController.completeChecklistItem)
-router.post('/finalize', OffboardingController.finalize)
-router.post('/reject', OffboardingController.reject)
+router.post('/create', authz.hrms.offboardingManage, OffboardingController.create);
+router.post('/start', authz.hrms.offboardingManage, OffboardingController.start);
+router.post('/complete-item', authz.hrms.offboardingManage, OffboardingController.completeChecklistItem);
+router.post('/finalize', authz.hrms.offboardingManage, OffboardingController.finalize);
+router.post('/reject', authz.hrms.offboardingManage, OffboardingController.reject);
 
-router.get('/list', OffboardingController.list)
-router.get('/my', OffboardingController.getMyOffboarding)
-router.get('/:id', OffboardingController.getById)
+router.get('/list', authz.hrms.offboardingManage, OffboardingController.list);
+router.get('/my', authz.hrmsEmployee.access, OffboardingController.getMyOffboarding);
+router.get('/:id', authz.hrms.offboardingManage, OffboardingController.getById);
 
-// Checklist routes
-router.get('/checklists/:organizationId', OffboardingController.getChecklists);
-router.post('/checklists', OffboardingController.createChecklist);
-router.put('/checklists/:id', OffboardingController.updateChecklist);
-router.delete('/checklists/:id', OffboardingController.deleteChecklist);
-router.patch('/checklists/:id/default', OffboardingController.setDefaultChecklist);
+router.get('/checklists/:organizationId', authz.hrms.offboardingManage, OffboardingController.getChecklists);
+router.post('/checklists', authz.hrms.offboardingManage, OffboardingController.createChecklist);
+router.put('/checklists/:id', authz.hrms.offboardingManage, OffboardingController.updateChecklist);
+router.delete('/checklists/:id', authz.hrms.offboardingManage, OffboardingController.deleteChecklist);
+router.patch('/checklists/:id/default', authz.hrms.offboardingManage, OffboardingController.setDefaultChecklist);
 
-export default router
-
+export default router;

@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '../lib/supabase'
 import Swal from 'sweetalert2'
 import { createLeadUpdateTimelineEvent } from '../utils/timelineUtils'
+import { updateLeadApi } from '../services/leadsServerApi'
 import type { Database } from '../types/db'
+import { useProfile } from '../hooks/useProfile'
+import { notifyLeadStatusChange } from '../utils/notifications'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
@@ -95,6 +97,7 @@ export default function StatusChangeModal({
   onAddTask,
   callDetails
 }: StatusChangeModalProps) {
+  const { data: profile } = useProfile()
   const [description, setDescription] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [createTask, setCreateTask] = useState(false)
@@ -186,16 +189,25 @@ export default function StatusChangeModal({
       const oldDescription = lead.description || ''
       const newDescription = description.trim()
 
-      // Update lead with new status and description
-      const { error } = await supabase
-        .from('leads')
-        .update({
-          status: activeNewStatus,
-          description: newDescription
-        })
-        .eq('id', leadId)
+      // Update lead with new status and description via server API (permission-checked)
+      await updateLeadApi(leadId, {
+        status: activeNewStatus,
+        description: newDescription
+      })
 
-      if (error) throw error
+      // Send status change notification to team/stakeholders
+      if (profile) {
+        notifyLeadStatusChange({
+          leadId,
+          leadName: lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown',
+          oldStatus: oldStatus || 'Not Contacted',
+          newStatus: activeNewStatus,
+          agentId: lead.assigned_to || '',
+          organizationId: lead.organization_id || profile.organization_id || '',
+          updatedById: profile.id,
+          updatedByName: profile.name || profile.full_name || 'Team Member'
+        }).catch(err => console.error('Error triggering status change notification:', err))
+      }
 
       // Store old data for timeline event
       const oldData = { ...lead }
@@ -253,9 +265,10 @@ export default function StatusChangeModal({
       }, 300)
     } catch (error) {
       console.error('Error updating status:', error)
+      const message = error instanceof Error ? error.message : 'Unknown error'
       await Swal.fire({
         title: 'Error!',
-        text: 'Failed to update status. Please try again.',
+        text: message.includes('Failed') ? message : `Failed to update status: ${message}`,
         icon: 'error',
         didOpen: () => {
           const container = document.querySelector('.swal2-container') as HTMLElement

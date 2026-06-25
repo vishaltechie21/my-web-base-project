@@ -2,6 +2,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { UI_TERMINOLOGY } from '../../constants/terminology';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
+import {
+  getLeadManagementCreateRoute,
+  getLeadManagementEditRoute,
+} from '../../utils/roleBasedRoutes';
 import { RuleManagementService } from '../../services/ruleManagementService';
 import { DefaultRulesService } from '../../services/defaultRulesService';
 import type { AssignmentRule, AssignmentMethod } from '../../types/assignment';
@@ -46,15 +50,85 @@ const ASSIGNMENT_METHOD_META: Record<
 
 export default function LeadManagement() {
   const navigate = useNavigate();
-  const { data: profile } = useProfile();
+  const { data: profile, loading: profileLoading } = useProfile();
   const [rules, setRules] = useState<AssignmentRule[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState<'all' | 'active' | 'default' | 'custom'>('all');
 
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['activeRules', 'totalAgents', 'defaultRules', 'customRules'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (profile?.id) {
+      const savedOrder = localStorage.getItem(`lead_rules_metrics_order_${profile.id}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['activeRules', 'totalAgents', 'defaultRules', 'customRules']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading lead rules metrics card order:', e)
+        }
+      }
+      setCardOrder(['activeRules', 'totalAgents', 'defaultRules', 'customRules'])
+    }
+  }, [profile?.id])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`lead_rules_metrics_order_${profile.id}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
   const fetchRules = useCallback(async () => {
-    if (!profile?.organization_id) return;
+    if (!profile?.organization_id) {
+      setLoading(false);
+      setError('Organization context is missing.');
+      return;
+    }
 
     try {
       setLoading(true);
@@ -75,17 +149,25 @@ export default function LeadManagement() {
   }, [profile?.organization_id]);
 
   useEffect(() => {
-    if (profile?.role === 'organization') {
-      fetchRules();
+    if (profileLoading) {
+      return;
     }
-  }, [profile, fetchRules]);
+
+    if (!profile) {
+      setLoading(false);
+      setError('Unable to load user profile.');
+      return;
+    }
+
+    void fetchRules();
+  }, [profile, profileLoading, fetchRules]);
 
   const handleCreateRule = () => {
-    navigate('/lead-management/create');
+    navigate(getLeadManagementCreateRoute(profile?.role));
   };
 
   const handleEditRule = (rule: AssignmentRule) => {
-    navigate(`/lead-management/edit/${rule.id}`);
+    navigate(getLeadManagementEditRoute(rule.id, profile?.role));
   };
 
   const handleDeleteRule = async (rule: AssignmentRule) => {
@@ -237,48 +319,95 @@ export default function LeadManagement() {
 
 
       <div className="mb-6 sm:mb-8 grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title="Active Rules"
-          value={rules.filter(rule => rule.is_active).length}
-          icon="fas fa-check-circle"
-          variant="success"
-          onClick={() => setFilterType(prev => prev === 'active' ? 'all' : 'active')}
-          isActive={filterType === 'active'}
-        />
-
-        <StatCard
-          title="Total Agents"
-          value={(() => {
-            const uniqueAgentIds = new Set<string>();
-            rules.forEach(rule => {
-              rule.assignment_rule_agents.forEach(agent => {
-                uniqueAgentIds.add(agent.agent_id);
-              });
-            });
-            return uniqueAgentIds.size;
-          })()}
-          icon="fas fa-users"
-          variant="primary"
-          onClick={() => navigate('/hrms/employees')}
-        />
-
-        <StatCard
-          title="Default Rules"
-          value={rules.filter(rule => rule.is_default).length}
-          icon="fas fa-cog"
-          variant="warning"
-          onClick={() => setFilterType(prev => prev === 'default' ? 'all' : 'default')}
-          isActive={filterType === 'default'}
-        />
-
-        <StatCard
-          title="Custom Rules"
-          value={rules.filter(rule => !rule.is_default).length}
-          icon="fas fa-plus-circle"
-          variant="primary"
-          onClick={() => setFilterType(prev => prev === 'custom' ? 'all' : 'custom')}
-          isActive={filterType === 'custom'}
-        />
+        {cardOrder.map((key, index) => {
+          switch (key) {
+            case 'activeRules':
+              return (
+                <StatCard
+                  key={key}
+                  title="Active Rules"
+                  value={rules.filter(rule => rule.is_active).length}
+                  icon="fas fa-check-circle"
+                  variant="success"
+                  onClick={() => setFilterType(prev => prev === 'active' ? 'all' : 'active')}
+                  isActive={filterType === 'active'}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'totalAgents':
+              return (
+                <StatCard
+                  key={key}
+                  title="Total Agents"
+                  value={(() => {
+                    const uniqueAgentIds = new Set<string>();
+                    rules.forEach(rule => {
+                      rule.assignment_rule_agents.forEach(agent => {
+                        uniqueAgentIds.add(agent.agent_id);
+                      });
+                    });
+                    return uniqueAgentIds.size;
+                  })()}
+                  icon="fas fa-users"
+                  variant="primary"
+                  onClick={() => navigate('/hrms/employees')}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'defaultRules':
+              return (
+                <StatCard
+                  key={key}
+                  title="Default Rules"
+                  value={rules.filter(rule => rule.is_default).length}
+                  icon="fas fa-cog"
+                  variant="warning"
+                  onClick={() => setFilterType(prev => prev === 'default' ? 'all' : 'default')}
+                  isActive={filterType === 'default'}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'customRules':
+              return (
+                <StatCard
+                  key={key}
+                  title="Custom Rules"
+                  value={rules.filter(rule => !rule.is_default).length}
+                  icon="fas fa-plus-circle"
+                  variant="primary"
+                  onClick={() => setFilterType(prev => prev === 'custom' ? 'all' : 'custom')}
+                  isActive={filterType === 'custom'}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            default:
+              return null
+          }
+        })}
       </div>
 
 
@@ -296,7 +425,7 @@ export default function LeadManagement() {
               : 'Create your first assignment rule to automatically distribute leads to your team members.'
             }
           </p>
-          {!searchTerm && (
+          {!searchTerm && UI_TERMINOLOGY.SHOW_CREATE_RULE_BUTTON && (
             <button
               onClick={handleCreateRule}
               className="inline-flex items-center px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer"
@@ -359,6 +488,15 @@ function RuleCard({
             <div>
               <h3 className="font-semibold text-neutral-900">{rule.rule_name}</h3>
               <p className="text-sm text-neutral-500">{rule.description}</p>
+              <span
+                className={`inline-block mt-1 px-2 py-0.5 rounded text-xs font-medium ${
+                  rule.assignment_target === 'job_application'
+                    ? 'bg-info-light text-info'
+                    : 'bg-neutral-100 text-neutral-600'
+                }`}
+              >
+                {rule.assignment_target === 'job_application' ? 'Recruitment' : 'CRM Leads'}
+              </span>
             </div>
           </div>
           <span className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wide shadow-sm border ${rule.is_default
@@ -375,7 +513,7 @@ function RuleCard({
 
         <div className="mb-6">
           <h4 className="text-sm font-medium text-neutral-700 mb-3">
-            Agents ({(() => {
+            {rule.assignment_target === 'job_application' ? 'HR Members' : 'Agents'} ({(() => {
               const uniqueAgentIds = new Set<string>();
               (rule.assignment_rule_agents || []).forEach(agent => {
                 uniqueAgentIds.add(agent.agent_id);

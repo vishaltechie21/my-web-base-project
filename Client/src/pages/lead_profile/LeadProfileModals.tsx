@@ -46,7 +46,6 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
         setShowQualifiedModal,
         showQuotationModal,
         setShowQuotationModal,
-        hasInventoryFeature,
         showStatusChangeModal,
         setShowStatusChangeModal,
         pendingStatusChange,
@@ -346,7 +345,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                 />
             )}
 
-            {hasInventoryFeature && showQuotationModal && lead && (
+            {showQuotationModal && lead && (
                 <DealQuotationModal
                     isOpen={showQuotationModal}
                     onClose={() => setShowQuotationModal(false)}
@@ -360,7 +359,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                 />
             )}
 
-            {hasInventoryFeature && showNegotiationModal && lead && (
+            {showNegotiationModal && lead && (
                 <DealNegotiationPlotModal
                     isOpen={showNegotiationModal}
                     onClose={() => setShowNegotiationModal(false)}
@@ -483,9 +482,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                                         <i className="fas fa-users text-neutral-400 text-3xl mb-3"></i>
                                         <p className="text-neutral-600 font-medium">No assignees available</p>
                                         <p className="text-neutral-500 text-sm mt-1">
-                                            {profile?.role === 'manager'
-                                                ? 'No assignees are assigned under your management'
-                                                : 'No active assignees found in your organization'}
+                                            No users with Assign Lead permission are available in your reporting hierarchy
                                         </p>
                                     </div>
                                 ) : (
@@ -505,14 +502,10 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                                     >
                                         <option value="" disabled>Choose an assignee...</option>
                                         {assignableUsers
-                                            .filter(user => user.id !== lead.assigned_to && (
-                                                user.role === 'agent' ||
-                                                (user.role === 'independent_agent' && (profile?.role === 'administrator' || profile?.role === 'organization')) ||
-                                                (user.role === 'channel_partner' && (profile?.role === 'administrator' || profile?.role === 'organization'))
-                                            ))
+                                            .filter((user) => user.id !== lead.assigned_to)
                                             .map((user) => (
                                                 <option key={user.id} value={user.id}>
-                                                    {user.name} {user.email ? `(${user.email})` : ''} - {user.role === 'channel_partner' ? 'Channel Partner' : user.role === 'independent_agent' ? 'Independent Agent' : 'Agent'}
+                                                    {user.name} {user.email ? `(${user.email})` : ''} - {user.role}
                                                 </option>
                                             ))}
                                     </select>
@@ -522,8 +515,8 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                                     <p className="mt-2 mb-4 text-xs text-neutral-600">
                                         <i className="fas fa-info-circle mr-1 text-primary"></i>
                                         {profile?.role === 'organization'
-                                            ? 'You can reassign to any assignee in your organization'
-                                            : 'You can reassign to any assignee under your management'}
+                                            ? 'You can assign to any user with Assign Lead permission in your organization'
+                                            : 'You can assign to users in your reporting hierarchy who have Assign Lead permission'}
                                     </p>
                                 )}
 
@@ -635,7 +628,6 @@ type LeadProfileModalsProps = {
     setShowQualifiedModal: React.Dispatch<React.SetStateAction<boolean>>
     showQuotationModal: boolean
     setShowQuotationModal: React.Dispatch<React.SetStateAction<boolean>>
-    hasInventoryFeature: boolean
     showStatusChangeModal: boolean
     setShowStatusChangeModal: React.Dispatch<React.SetStateAction<boolean>>
     pendingStatusChange: {

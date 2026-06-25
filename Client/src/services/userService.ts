@@ -1,5 +1,9 @@
 import { API_BASE_URL, getAuthHeaders } from '../api';
 import type { CrmUserProfile } from '../types/user';
+import type {
+  CreateHierarchyVisibilityGrantInput,
+  HierarchyVisibilityGrant,
+} from '../types/hierarchyVisibility';
 
 interface CreateOrganizationRequest {
   name: string;
@@ -42,7 +46,22 @@ interface CreateAgentRequest {
   agent_type?: 'human' | 'ai';
 }
 
-interface UserCreationResponse {
+export interface CreateUserRequest {
+  name: string;
+  email: string;
+  phone?: string;
+  password?: string;
+  role: 'hr' | 'manager' | 'agent' | 'other';
+  organization_id?: string;
+  reporting_manager_id?: string | null;
+  hr_manager_id?: string | null;
+  designation?: string | null;
+  permissions?: string[];
+  features?: string[];
+  hrms_team_only?: boolean;
+}
+
+export interface UserCreationResponse {
   success: boolean;
   organization?: {
     id: string;
@@ -209,6 +228,8 @@ export class UserService {
     status?: string; 
     organization_id?: string;
     reporting_manager_id?: string;
+    permission?: string;
+    allOrgUsers?: boolean;
   }): Promise<CrmUserProfile[]> {
     try {
       const queryParams = new URLSearchParams();
@@ -223,6 +244,8 @@ export class UserService {
         if (filters.status) queryParams.append('status', filters.status);
         if (filters.organization_id) queryParams.append('organization_id', filters.organization_id);
         if (filters.reporting_manager_id) queryParams.append('reporting_manager_id', filters.reporting_manager_id);
+        if (filters.permission) queryParams.append('permission', filters.permission);
+        if (filters.allOrgUsers) queryParams.append('allOrgUsers', 'true');
       }
 
       const url = `${API_BASE_URL}/api/users${queryParams.toString() ? `?${queryParams.toString()}` : ''}`;
@@ -240,6 +263,28 @@ export class UserService {
       return result.data || result;
     } catch (error) {
       console.error('Error listing users:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Returns the full transitive team of the authenticated user —
+   * all descendants at any depth, regardless of system role.
+   * Uses the dedicated /api/users/my-team endpoint backed by reporting_closure.
+   */
+  static async listMyTeam(): Promise<CrmUserProfile[]> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/my-team`, {
+        method: 'GET',
+        headers: this.getAuthHeaders(),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to load team: ${response.statusText}`);
+      }
+      return result.data || [];
+    } catch (error) {
+      console.error('Error listing my team:', error);
       throw error;
     }
   }
@@ -269,6 +314,30 @@ export class UserService {
   }
 
   /**
+   * Transfer users to a new manager/parent via backend API
+   */
+  static async transferUsers(userIds: string[], newManagerId: string | null): Promise<{ success: boolean; error?: string }> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/transfer`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({ userIds, newManagerId }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to transfer users: ${response.statusText}`);
+      }
+
+      return result;
+    } catch (error) {
+      console.error('Error transferring users:', error);
+      throw error;
+    }
+  }
+
+  /**
    * Get user by ID
    */
   static async getUserById(id: string): Promise<CrmUserProfile> {
@@ -287,6 +356,196 @@ export class UserService {
       return result.data || result;
     } catch (error) {
       console.error('Error fetching user:', error);
+      throw error;
+    }
+  }
+
+  /** Authenticated user's own profile — does not require users.view permission. */
+  static async getCurrentUserProfile(): Promise<CrmUserProfile> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/me`, {
+        method: 'GET',
+        headers: this.getAuthHeaders(),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to fetch profile: ${response.statusText}`);
+      }
+
+      return result.data || result;
+    } catch (error) {
+      console.error('Error fetching current user profile:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Create a new user with any role, manager assignments, designations, features and permissions overrides.
+   */
+  static async createUser(data: CreateUserRequest): Promise<UserCreationResponse> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify(data),
+      });
+
+      const result: UserCreationResponse = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to create user: ${response.statusText}`);
+      }
+
+      return result;
+    } catch (error) {
+      console.error('Error in createUser service:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get all unique designations for the organization.
+   */
+  static async getDesignations(): Promise<string[]> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/designations`, {
+        method: 'GET',
+        headers: this.getAuthHeaders(),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to fetch designations: ${response.statusText}`);
+      }
+
+      return result.data || result;
+    } catch (error) {
+      console.error('Error fetching designations:', error);
+      return [];
+    }
+  }
+
+  /**
+   * List hierarchy visibility grants for the current organization.
+   */
+  static async listHierarchyVisibilityGrants(): Promise<HierarchyVisibilityGrant[]> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/hierarchy-visibility`, {
+        method: 'GET',
+        headers: this.getAuthHeaders(),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to list visibility grants: ${response.statusText}`);
+      }
+
+      return result.data || [];
+    } catch (error) {
+      console.error('Error listing hierarchy visibility grants:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Grant a user visibility into another user's team (optionally full subtree).
+   */
+  static async createHierarchyVisibilityGrant(
+    input: CreateHierarchyVisibilityGrantInput
+  ): Promise<HierarchyVisibilityGrant> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/hierarchy-visibility`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({
+          viewerId: input.viewerId,
+          anchorId: input.anchorId,
+          includeSubtree: input.includeSubtree ?? true,
+          notes: input.notes ?? null,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to create visibility grant: ${response.statusText}`);
+      }
+
+      return result.data;
+    } catch (error) {
+      console.error('Error creating hierarchy visibility grant:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Revoke a hierarchy visibility grant.
+   */
+  static async deleteHierarchyVisibilityGrant(grantId: string): Promise<void> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/hierarchy-visibility/${grantId}`, {
+        method: 'DELETE',
+        headers: this.getAuthHeaders(),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to delete visibility grant: ${response.statusText}`);
+      }
+    } catch (error) {
+      console.error('Error deleting hierarchy visibility grant:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Deactivate user and transfer their leads and reporting structure to a recipient.
+   */
+  static async deleteAndTransferUser(id: string, transferToId: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/${id}/delete-and-transfer`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({ transferToId }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to delete user: ${response.statusText}`);
+      }
+
+      return result;
+    } catch (error) {
+      console.error('Error deleting user:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Permanently delete a user/agent/manager and clean up call logs/documents on backend.
+   */
+  static async deleteUser(id: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/${id}`, {
+        method: 'DELETE',
+        headers: this.getAuthHeaders(),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to delete user: ${response.statusText}`);
+      }
+
+      return result;
+    } catch (error) {
+      console.error('Error deleting user:', error);
       throw error;
     }
   }

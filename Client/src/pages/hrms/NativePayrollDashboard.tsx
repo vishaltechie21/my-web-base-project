@@ -32,6 +32,72 @@ export default function NativePayrollDashboard() {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
 
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['records', 'payable', 'pending', 'paid']);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`hrms_payroll_metrics_order_${profile.role}`);
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder);
+          const defaultOrder = ['records', 'payable', 'pending', 'paid'];
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key));
+            if (hasSameKeys) {
+              setCardOrder(parsed);
+              return;
+            }
+          }
+        } catch (e) {
+          console.error('Error loading payroll metrics card order:', e);
+        }
+      }
+      setCardOrder(['records', 'payable', 'pending', 'paid']);
+    }
+  }, [profile?.role]);
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', index.toString());
+  };
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    if (draggedIndex === null || draggedIndex === index) return;
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    if (draggedIndex === null) return;
+
+    const newOrder = [...cardOrder];
+    const draggedKey = newOrder[draggedIndex];
+    
+    newOrder.splice(draggedIndex, 1);
+    newOrder.splice(index, 0, draggedKey);
+
+    setCardOrder(newOrder);
+    if (profile?.role) {
+      localStorage.setItem(`hrms_payroll_metrics_order_${profile.role}`, JSON.stringify(newOrder));
+    }
+
+    setDraggedIndex(null);
+    setDragOverIndex(null);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null);
+    setDragOverIndex(null);
+  };
+
   useEffect(() => {
     setSearchParams({ month: month.toString(), year: year.toString() }, { replace: true });
   }, [month, year, setSearchParams]);
@@ -373,37 +439,88 @@ export default function NativePayrollDashboard() {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <StatCard 
-          title="Total Records" 
-          value={records.length.toString()} 
-          icon="fas fa-users" 
-          onClick={() => setStatusFilter(null)}
-          variant="primary"
-        />
-        <StatCard 
-          title="Total Net Payable" 
-          value={`₹${records.reduce((acc, r) => acc + r.net_salary, 0).toLocaleString()}`} 
-          icon="fas fa-indian-rupee-sign" 
-          onClick={() => setStatusFilter(null)}
-          isActive={false}
-          variant="info"
-        />
-        <StatCard 
-          title="Pending Approvals" 
-          value={records.filter(r => r.status === 'generated' || r.status === 'admin_approved').length.toString()} 
-          icon="fas fa-clock" 
-          onClick={() => setStatusFilter('pending')}
-          isActive={statusFilter === 'pending'}
-          variant="warning"
-        />
-        <StatCard 
-          title="Paid Records" 
-          value={records.filter(r => r.status === 'paid').length.toString()} 
-          icon="fas fa-check-circle" 
-          onClick={() => setStatusFilter('paid')}
-          isActive={statusFilter === 'paid'}
-          variant="success"
-        />
+        {cardOrder.map((key, index) => {
+          if (key === 'records') {
+            return (
+              <StatCard 
+                key="records"
+                title="Total Records" 
+                value={records.length.toString()} 
+                icon="fas fa-users" 
+                onClick={() => setStatusFilter(null)}
+                variant="primary"
+                draggable
+                onDragStart={(e) => handleDragStart(e, index)}
+                onDragOver={(e) => handleDragOver(e, index)}
+                onDrop={(e) => handleDrop(e, index)}
+                onDragEnd={handleDragEnd}
+                isDragging={draggedIndex === index}
+                isDragOver={dragOverIndex === index}
+              />
+            );
+          }
+          if (key === 'payable') {
+            return (
+              <StatCard 
+                key="payable"
+                title="Total Net Payable" 
+                value={`₹${records.reduce((acc, r) => acc + r.net_salary, 0).toLocaleString()}`} 
+                icon="fas fa-indian-rupee-sign" 
+                onClick={() => setStatusFilter(null)}
+                isActive={false}
+                variant="info"
+                draggable
+                onDragStart={(e) => handleDragStart(e, index)}
+                onDragOver={(e) => handleDragOver(e, index)}
+                onDrop={(e) => handleDrop(e, index)}
+                onDragEnd={handleDragEnd}
+                isDragging={draggedIndex === index}
+                isDragOver={dragOverIndex === index}
+              />
+            );
+          }
+          if (key === 'pending') {
+            return (
+              <StatCard 
+                key="pending"
+                title="Pending Approvals" 
+                value={records.filter(r => r.status === 'generated' || r.status === 'admin_approved').length.toString()} 
+                icon="fas fa-clock" 
+                onClick={() => setStatusFilter('pending')}
+                isActive={statusFilter === 'pending'}
+                variant="warning"
+                draggable
+                onDragStart={(e) => handleDragStart(e, index)}
+                onDragOver={(e) => handleDragOver(e, index)}
+                onDrop={(e) => handleDrop(e, index)}
+                onDragEnd={handleDragEnd}
+                isDragging={draggedIndex === index}
+                isDragOver={dragOverIndex === index}
+              />
+            );
+          }
+          if (key === 'paid') {
+            return (
+              <StatCard 
+                key="paid"
+                title="Paid Records" 
+                value={records.filter(r => r.status === 'paid').length.toString()} 
+                icon="fas fa-check-circle" 
+                onClick={() => setStatusFilter('paid')}
+                isActive={statusFilter === 'paid'}
+                variant="success"
+                draggable
+                onDragStart={(e) => handleDragStart(e, index)}
+                onDragOver={(e) => handleDragOver(e, index)}
+                onDrop={(e) => handleDrop(e, index)}
+                onDragEnd={handleDragEnd}
+                isDragging={draggedIndex === index}
+                isDragOver={dragOverIndex === index}
+              />
+            );
+          }
+          return null;
+        })}
       </div>
 
       {/* Main Records Table */}

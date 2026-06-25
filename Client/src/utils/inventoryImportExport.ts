@@ -970,13 +970,45 @@ export const downloadSampleTemplate = (): void => {
 }
 
 /**
+ * List of exportable fields for inventory
+ */
+export const EXPORTABLE_FIELDS = [
+  { key: 'id', label: 'Unit ID' },
+  { key: 'project_id', label: 'Project ID' },
+  { key: 'plot_number', label: 'Unit Number' },
+  { key: 'block_id', label: 'Block Name' },
+  { key: 'status', label: 'Status' },
+  { key: 'unit_location', label: 'Unit Location' },
+  { key: 'unit_description', label: 'Unit Description' },
+  { key: 'grid_row', label: 'Grid Row' },
+  { key: 'grid_col', label: 'Grid Column' },
+  { key: 'plot_size', label: 'Plot Size' },
+  { key: 'width', label: 'Width' },
+  { key: 'length', label: 'Length' },
+  { key: 'dimension_unit', label: 'Dimension Unit' },
+  { key: 'price', label: 'Price' },
+  { key: 'sold_to', label: 'Sold To' },
+  { key: 'sold_by', label: 'Sold By' },
+  { key: 'sold_date', label: 'Booking Date' },
+  { key: 'registry_name', label: 'Registry Name' },
+  { key: 'registry_date', label: 'Registry Date' },
+  { key: 'expected_registry_date', label: 'Expected Registry Date' },
+  { key: 'hold_by', label: 'Hold By' },
+  { key: 'hold_till', label: 'Hold Till' },
+  { key: 'hold_date', label: 'Hold Date' },
+  { key: 'created_at', label: 'Created At' },
+  { key: 'updated_at', label: 'Updated At' }
+] as const
+
+/**
  * Export filtered inventory data to Excel format
  */
 export const exportFilteredResults = async (
   filteredPlots: Plot[],
   project: ProjectWithPlots,
   blockNameMap: Record<string, string>,
-  quotationHoldInfoMap: Record<string, QuotationHoldInfo>
+  quotationHoldInfoMap: Record<string, QuotationHoldInfo>,
+  selectedFields?: string[]
 ): Promise<void> => {
   try {
     if (filteredPlots.length === 0) {
@@ -1013,8 +1045,11 @@ export const exportFilteredResults = async (
     })
 
     // Format plots data for Excel export with human-readable labels
+    const hasProjectBlocks = project.blocks && project.blocks.length > 0;
+    
     const excelData = filteredPlots.map((plot) => {
-      const blockName = plot.block_id ? (blockNameMap[plot.block_id] || 'Other') : 'Other'
+      const defaultBlockName = hasProjectBlocks ? 'Other' : '—';
+      const blockName = plot.block_id ? (blockNameMap[plot.block_id] || defaultBlockName) : defaultBlockName;
       const statusLabel = STATUS_LABELS[plot.status] || plot.status
 
       // Format price with currency symbol
@@ -1024,65 +1059,166 @@ export const exportFilteredResults = async (
 
       // Get hold information from quotation hold map
       const holdInfo = quotationHoldInfoMap[plot.id]
-      const holdTill = plot.hold_valid_till || holdInfo?.holdTill
       const holdDate = holdInfo?.holdDate
 
-      return {
-        'Unit Number': plot.plot_number || '—',
-        'Block': blockName,
-        'Status': statusLabel,
-        'Unit Location': plot.unit_location || '—',
-        'Unit Description': plot.unit_description || '—',
-        'Plot Size': plot.plot_size || '—',
-        'Width': plot.width ?? '—',
-        'Length': plot.length ?? '—',
-        'Dimension Unit': plot.dimension_unit ? plot.dimension_unit.toUpperCase() : '—',
-        'Price': priceFormatted,
-        'Price (Numeric)': plot.price ?? '—',
-        'Sold To': plot.sold_to || '—',
-        'Sold By': plot.sold_by || '—',
-        'Hold By': plot.hold_by || '—',
-        'Hold Till': holdTill ? formatDatePreserveInput(holdTill) : '—',
-        'Hold Date': holdDate ? formatDatePreserveInput(holdDate) : '—',
-        'Grid Row': plot.grid_row ?? '—',
-        'Grid Column': plot.grid_col ?? '—',
-        'Created At': plot.created_at ? formatDatePreserveInput(plot.created_at) : '—',
-        'Updated At': plot.updated_at ? formatDatePreserveInput(plot.updated_at) : '—'
+      /**
+       * Parse hold_by which can be:
+       * - null/undefined → "—"
+       * - A plain string like "vishal" → return as-is
+       * - An array of strings ["vishal", "rahul"] → join with comma
+       * - A JSON string of HoldEntry objects like [{"name":"vishal","till":null,"lead_id":"..."}] → extract names
+       */
+      const parseHoldByData = (holdBy: string | string[] | null | undefined): { names: string; till: string | null } => {
+        if (!holdBy) return { names: '—', till: null }
+
+        // Already an array of strings
+        if (Array.isArray(holdBy)) {
+          return { names: holdBy.join(', '), till: null }
+        }
+
+        const holdByStr = String(holdBy).trim()
+
+        // Try parsing as JSON (could be HoldEntry[] serialized as string)
+        if (holdByStr.startsWith('[') || holdByStr.startsWith('{')) {
+          try {
+            const parsed: unknown = JSON.parse(holdByStr)
+            if (Array.isArray(parsed)) {
+              const names: string[] = []
+              let latestTill: string | null = null
+
+              for (const entry of parsed) {
+                if (typeof entry === 'string') {
+                  names.push(entry)
+                } else if (typeof entry === 'object' && entry !== null && 'name' in entry) {
+                  const holdEntry = entry as { name: string; till?: string | null }
+                  if (holdEntry.name) names.push(holdEntry.name)
+                  if (holdEntry.till) latestTill = holdEntry.till
+                }
+              }
+
+              return {
+                names: names.length > 0 ? names.join(', ') : '—',
+                till: latestTill
+              }
+            }
+          } catch {
+            // Not valid JSON, treat as plain string
+          }
+        }
+
+        return { names: holdByStr || '—', till: null }
       }
+
+      const holdByData = parseHoldByData(plot.hold_by)
+      // Use hold_valid_till first, then quotation hold info, then extracted till from HoldEntry
+      const holdTill = plot.hold_valid_till || holdInfo?.holdTill || holdByData.till
+      
+      // If no quotation hold date exists but plot is manually on hold, fallback to its last updated time
+      const finalHoldDate = holdDate || ((plot.status === 'hold' || plot.status === 'strong_hold') ? plot.updated_at : null)
+
+      const row: Record<string, string | number> = {}
+      
+      const fieldMappings: Record<string, { label: string, value: string | number }> = {
+        'id': { label: 'Unit ID', value: plot.id || '—' },
+        'project_id': { label: 'Project ID', value: plot.project_id || '—' },
+        'plot_number': { label: 'Unit Number', value: plot.plot_number || '—' },
+        'block_id': { label: 'Block Name', value: blockName },
+        'status': { label: 'Status', value: statusLabel },
+        'unit_location': { label: 'Unit Location', value: plot.unit_location || '—' },
+        'unit_description': { label: 'Unit Description', value: plot.unit_description || '—' },
+        'grid_row': { label: 'Grid Row', value: plot.grid_row ?? '—' },
+        'grid_col': { label: 'Grid Column', value: plot.grid_col ?? '—' },
+        'plot_size': { label: 'Plot Size', value: plot.plot_size || '—' },
+        'width': { label: 'Width', value: plot.width ?? '—' },
+        'length': { label: 'Length', value: plot.length ?? '—' },
+        'dimension_unit': { label: 'Dimension Unit', value: plot.dimension_unit ? plot.dimension_unit.toUpperCase() : '—' },
+        'price': { label: 'Price', value: priceFormatted },
+        'sold_to': { label: 'Sold To', value: plot.sold_to || '—' },
+        'sold_by': { label: 'Sold By', value: plot.sold_by || '—' },
+        'sold_date': { label: 'Booking Date', value: plot.sold_date ? formatDatePreserveInput(plot.sold_date) : '—' },
+        'registry_name': { label: 'Registry Name', value: plot.registry_name || '—' },
+        'registry_date': { label: 'Registry Date', value: plot.registry_date ? formatDatePreserveInput(plot.registry_date) : '—' },
+        'expected_registry_date': { label: 'Expected Registry Date', value: plot.expected_registry_date ? formatDatePreserveInput(plot.expected_registry_date) : '—' },
+        'hold_by': { label: 'Hold By', value: holdByData.names },
+        'hold_till': { label: 'Hold Till', value: holdTill ? formatDatePreserveInput(holdTill) : '—' },
+        'hold_date': { label: 'Hold Date', value: finalHoldDate ? formatDatePreserveInput(finalHoldDate) : '—' },
+        'created_at': { label: 'Created At', value: plot.created_at ? formatDatePreserveInput(plot.created_at) : '—' },
+        'updated_at': { label: 'Updated At', value: plot.updated_at ? formatDatePreserveInput(plot.updated_at) : '—' }
+      }
+
+      // If selectedFields is provided, only include those fields
+      if (selectedFields && selectedFields.length > 0) {
+        selectedFields.forEach(fieldKey => {
+          const mapping = fieldMappings[fieldKey]
+          if (mapping) {
+            row[mapping.label] = mapping.value
+          }
+        })
+      } else {
+        // Default to all fields if none specified (backward compatibility)
+        Object.values(fieldMappings).forEach(mapping => {
+          row[mapping.label] = mapping.value
+        })
+      }
+
+      return row
     })
 
     // Create workbook and worksheet
     const workbook = XLSX.utils.book_new()
-    const worksheet = XLSX.utils.json_to_sheet(excelData)
-
-    // Set column widths for better readability
-    const columnWidths = [
-      { wch: 15 }, // Unit Number
-      { wch: 20 }, // Block
-      { wch: 15 }, // Status
-      { wch: 25 }, // Unit Location
-      { wch: 30 }, // Unit Description
-      { wch: 15 }, // Plot Size
-      { wch: 12 }, // Width
-      { wch: 12 }, // Length
-      { wch: 15 }, // Dimension Unit
-      { wch: 18 }, // Price
-      { wch: 15 }, // Price (Numeric)
-      { wch: 25 }, // Sold To
-      { wch: 20 }, // Sold By
-      { wch: 20 }, // Hold By
-      { wch: 20 }, // Hold Till
-      { wch: 20 }, // Hold Date
-      { wch: 12 }, // Grid Row
-      { wch: 12 }, // Grid Column
-      { wch: 20 }, // Created At
-      { wch: 20 }  // Updated At
+    
+    // Create data with headers for the worksheet
+    const finalData = [
+      [`Project: ${project.name}`],
+      [], // Empty row for spacing
+      Object.keys(excelData[0] || {}), // Table Headers
+      ...excelData.map(row => Object.values(row)) // Data rows
     ]
-    worksheet['!cols'] = columnWidths
+    const finalWorksheet = XLSX.utils.aoa_to_sheet(finalData)
+
+    // Set column widths based on selected fields
+    const columnWidths: { wch: number }[] = []
+    
+    const allColumnWidths: Record<string, number> = {
+      'Unit ID': 36,
+      'Project ID': 36,
+      'Unit Number': 15,
+      'Block Name': 20,
+      'Status': 15,
+      'Unit Location': 25,
+      'Unit Description': 30,
+      'Grid Row': 12,
+      'Grid Column': 12,
+      'Plot Size': 15,
+      'Width': 12,
+      'Length': 12,
+      'Dimension Unit': 15,
+      'Price': 18,
+      'Sold To': 25,
+      'Sold By': 20,
+      'Booking Date': 20,
+      'Registry Name': 25,
+      'Registry Date': 20,
+      'Expected Registry Date': 20,
+      'Hold By': 20,
+      'Hold Till': 20,
+      'Hold Date': 20,
+      'Created At': 20,
+      'Updated At': 20
+    }
+
+    if (excelData.length > 0) {
+      const headers = Object.keys(excelData[0])
+      headers.forEach(header => {
+        columnWidths.push({ wch: allColumnWidths[header] || 15 })
+      })
+    }
+
+    finalWorksheet['!cols'] = columnWidths
 
     // Add worksheet to workbook with project name (Excel sheet names max 31 chars)
     const sheetName = `${project.name} - Inventory`.substring(0, 31)
-    XLSX.utils.book_append_sheet(workbook, worksheet, sheetName)
+    XLSX.utils.book_append_sheet(workbook, finalWorksheet, sheetName)
 
     // Generate Excel file and trigger download
     const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' })

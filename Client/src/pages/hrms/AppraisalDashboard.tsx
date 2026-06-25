@@ -19,6 +19,72 @@ export default function AppraisalDashboard() {
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
 
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['total', 'pending', 'completed'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`hrms_appraisal_metrics_order_${profile.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['total', 'pending', 'completed']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading appraisal metrics card order:', e)
+        }
+      }
+      setCardOrder(['total', 'pending', 'completed'])
+    }
+  }, [profile?.role])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`hrms_appraisal_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
   useEffect(() => {
     const fetchEmployees = async () => {
       if (!profile) return;
@@ -119,35 +185,72 @@ export default function AppraisalDashboard() {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <StatCard
-          title="Total Employees"
-          value={employees.length}
-          icon="fas fa-users"
-          onClick={() => setStatusFilter('all')}
-          isActive={statusFilter === 'all'}
-          variant="primary"
-          subtext={statusFilter === 'all' ? "Active Filter" : '-'}
-        />
-        
-        <StatCard
-          title="Pending Appraisals"
-          value={employees.length - Object.keys(appraisals).length}
-          icon="fas fa-clock"
-          onClick={() => setStatusFilter('pending')}
-          isActive={statusFilter === 'pending'}
-          variant="warning"
-          subtext={statusFilter === 'pending' ? "Active Filter" : '-'}
-        />
-
-        <StatCard
-          title="Completed (This Quarter)"
-          value={Object.values(appraisals).filter(a => a.status === 'completed').length}
-          icon="fas fa-check-circle"
-          onClick={() => setStatusFilter('completed')}
-          isActive={statusFilter === 'completed'}
-          variant="success"
-          subtext={statusFilter === 'completed' ? "Active Filter" : '-'}
-        />
+        {cardOrder.map((key, index) => {
+          switch (key) {
+            case 'total':
+              return (
+                <StatCard
+                  key={key}
+                  title="Total Employees"
+                  value={employees.length}
+                  icon="fas fa-users"
+                  onClick={() => setStatusFilter('all')}
+                  isActive={statusFilter === 'all'}
+                  variant="primary"
+                  subtext={statusFilter === 'all' ? "Active Filter" : '-'}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'pending':
+              return (
+                <StatCard
+                  key={key}
+                  title="Pending Appraisals"
+                  value={employees.length - Object.keys(appraisals).length}
+                  icon="fas fa-clock"
+                  onClick={() => setStatusFilter('pending')}
+                  isActive={statusFilter === 'pending'}
+                  variant="warning"
+                  subtext={statusFilter === 'pending' ? "Active Filter" : '-'}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'completed':
+              return (
+                <StatCard
+                  key={key}
+                  title="Completed (This Quarter)"
+                  value={Object.values(appraisals).filter(a => a.status === 'completed').length}
+                  icon="fas fa-check-circle"
+                  onClick={() => setStatusFilter('completed')}
+                  isActive={statusFilter === 'completed'}
+                  variant="success"
+                  subtext={statusFilter === 'completed' ? "Active Filter" : '-'}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            default:
+              return null
+          }
+        })}
       </div>
 
       {/* Filter Toolbar */}

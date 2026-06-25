@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
+import type { OrganizationPermission } from '../../types/user'
 import { ProjectService } from '../../services/projectService'
 import type { ProjectWithPlots, Plot, Block } from '../../types/project'
 import PlotDetailsModal from '../../components/PlotDetailsModal'
@@ -17,6 +18,7 @@ import { useQuotationHolds } from '../../hooks/useQuotationHolds'
 import { getPlotTooltipContent } from '../../utils/plotTooltips'
 import { getBackNavigationUrl } from '../../utils/navigation'
 import { calculateGridDimensions } from '../../utils/gridCalculations'
+import { isPlotHoldOwnedByUser, isPlotSoldOwnedByUser } from '../../utils/unitsAccess'
 import {
   exportFilteredResults,
   downloadSampleTemplate,
@@ -29,6 +31,7 @@ import PlotBox from '../../components/projects/ProjectDetail/PlotBox'
 import BlockTabs from '../../components/projects/ProjectDetail/BlockTabs'
 import InventoryStatistics from '../../components/projects/ProjectDetail/InventoryStatistics'
 import InventoryListView from '../../components/projects/ProjectDetail/InventoryListView'
+import InventoryExportModal from '../../components/InventoryExportModal'
 
 const INVENTORY_STATUS_KEYS = ['empty', 'available', 'hold', 'strong_hold', 'sold', 'registry', 'resell'] as const
 type InventoryStatusKey = typeof INVENTORY_STATUS_KEYS[number]
@@ -38,6 +41,25 @@ export default function ProjectDetail() {
   const { id } = useParams<{ id: string }>()
   const [searchParams] = useSearchParams()
   const { data: profile, loading: profileLoading } = useProfile()
+
+  const hasPermission = useCallback((permission: OrganizationPermission): boolean => {
+    if (profile?.role === 'organization') {
+      if (permission === 'view_only_added_units') return false
+      return true
+    }
+    if (profile?.role === 'administrator') return true
+    return profile?.permissions?.includes(permission) ?? false
+  }, [profile])
+
+  const hasTableView = hasPermission('access_units_table_view') ||
+    hasPermission('access_units_grid_view') ||
+    hasPermission('view_own_held_units') ||
+    hasPermission('view_own_strong_held_units') ||
+    hasPermission('view_own_booked_units')
+  const hasGridView = hasPermission('access_units_grid_view') ||
+    hasPermission('view_own_held_units') ||
+    hasPermission('view_own_strong_held_units') ||
+    hasPermission('view_own_booked_units')
   const [project, setProject] = useState<ProjectWithPlots | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -57,13 +79,30 @@ export default function ProjectDetail() {
   const gridContainerRef = useRef<HTMLDivElement>(null)
   const filterPanelRef = useRef<ZohoStyleFilterPanelHandle>(null)
 
+  const handleInventoryViewModeChange = useCallback((mode: 'grid' | 'list') => {
+    if (hasTableView && hasGridView) {
+      setInventoryViewMode(mode)
+    }
+  }, [hasTableView, hasGridView])
+
+  useEffect(() => {
+    if (profileLoading || !profile) return
+
+    if (hasGridView && !hasTableView) {
+      setInventoryViewMode('grid')
+    } else if (hasTableView && !hasGridView) {
+      setInventoryViewMode('list')
+    }
+  }, [profile, profileLoading, hasTableView, hasGridView])
+
   // Unit distribution modal state (for manual distribution)
   const [showDistributionModal, setShowDistributionModal] = useState(false)
+  const [showExportModal, setShowExportModal] = useState(false)
 
   // Get blocks and determine if project has blocks
   const blockCount = project?.blocks?.length ?? 0
   const hasBlocks = blockCount > 0
-  const showInventoryViewToggle = blockCount > 1
+  const showInventoryViewToggle = blockCount > 1 && hasTableView && hasGridView
 
   // Use extracted hooks
   const {
@@ -163,6 +202,25 @@ export default function ProjectDetail() {
     return project.blocks.find(block => block.id === effectiveBlockId) || null
   }, [hasBlocks, project, effectiveBlockId])
 
+  const isStatusAllowed = useCallback((status: string | null | undefined): boolean => {
+    if (!status) return true
+    const s = status.toLowerCase()
+    if (s === 'empty') return true
+    
+    let key = s
+    if (s === 'booked') key = 'sold'
+    if (s === 'registered') key = 'registry'
+    
+    const validKeys = ['available', 'hold', 'strong_hold', 'sold', 'registry', 'resell']
+    if (!validKeys.includes(key)) return true
+    
+    const viewPerm = `view_tooltip_${key}` as OrganizationPermission
+    const editUnitPerm = `edit_unit_${key}` as OrganizationPermission
+    const editTimelinePerm = `edit_timeline_${key}` as OrganizationPermission
+    
+    return hasPermission(viewPerm) || hasPermission(editUnitPerm) || hasPermission(editTimelinePerm)
+  }, [hasPermission])
+
   // Collect plots for current context (block vs legacy)
   const blockScopedPlots = useMemo(() => {
     if (!project) return []
@@ -210,14 +268,14 @@ export default function ProjectDetail() {
     
     if (hasBlocks) {
       if (inventoryViewMode === 'list') {
-        return project.plots
+        return project.plots.filter(plot => isStatusAllowed(plot.status))
       }
       if (effectiveBlockId === 'other') {
         // Return plots with block_id = null for "Other" block
-        return project.plots.filter(plot => plot.block_id === null)
+        return project.plots.filter(plot => plot.block_id === null && isStatusAllowed(plot.status))
       }
       if (effectiveBlockId) {
-        const filtered = project.plots.filter(plot => plot.block_id === effectiveBlockId)
+        const filtered = project.plots.filter(plot => plot.block_id === effectiveBlockId && isStatusAllowed(plot.status))
         // Debug: Log plot numbers to help identify missing plots
         if (filtered.length > 0) {
           const plotNumbers = filtered.map(p => p.plot_number).sort((a, b) => {
@@ -248,15 +306,153 @@ export default function ProjectDetail() {
             }
           }
         }
-        return filtered
+        return filtered.filter(plot => {
+          const isSuperUser = profile?.role === 'administrator' || profile?.role === 'organization'
+          if (plot.status === 'hold' && !isSuperUser && hasPermission('view_own_held_units')) {
+            return isPlotHoldOwnedByUser(plot, profile)
+          }
+          if (plot.status === 'strong_hold' && !isSuperUser && hasPermission('view_own_strong_held_units')) {
+            return isPlotHoldOwnedByUser(plot, profile)
+          }
+          if (plot.status === 'sold' && !isSuperUser && hasPermission('view_own_booked_units')) {
+            return isPlotSoldOwnedByUser(plot, profile)
+          }
+          return true
+        })
       }
       return []
     }
-    return project.plots
-  }, [project, hasBlocks, effectiveBlockId, inventoryViewMode])
+    const basePlots = project.plots.filter(plot => isStatusAllowed(plot.status))
+    return basePlots.filter(plot => {
+      const isSuperUser = profile?.role === 'administrator' || profile?.role === 'organization'
+      if (plot.status === 'hold' && !isSuperUser && hasPermission('view_own_held_units')) {
+        return isPlotHoldOwnedByUser(plot, profile)
+      }
+      if (plot.status === 'strong_hold' && !isSuperUser && hasPermission('view_own_strong_held_units')) {
+        return isPlotHoldOwnedByUser(plot, profile)
+      }
+      if (plot.status === 'sold' && !isSuperUser && hasPermission('view_own_booked_units')) {
+        return isPlotSoldOwnedByUser(plot, profile)
+      }
+      return true
+    })
+  }, [project, hasBlocks, effectiveBlockId, inventoryViewMode, isStatusAllowed, hasPermission, profile])
+
+  const statusLabelKeyMap = useMemo(() => {
+    const map = new Map<string, InventoryStatusKey>()
+    INVENTORY_STATUS_KEYS.forEach(key => {
+      map.set(STATUS_LABELS[key].toLowerCase().replace(/\s+/g, '_'), key)
+    })
+    return map
+  }, [])
+
+  const applyInventoryFilters = useCallback((sourcePlots: Plot[], includeStatus: boolean) => {
+    let plots = sourcePlots
+
+    if (hasBlocks && inventoryFilterState.excludeBlocks.length > 0) {
+      plots = plots.filter(plot => !inventoryFilterState.excludeBlocks.includes(plot.block_id || ''))
+    }
+
+    if (includeStatus && inventoryFilterState.statuses.length > 0) {
+      const normalizedStatuses = inventoryFilterState.statuses.map(status => {
+        const normalized = status.toLowerCase().replace(/\s+/g, '_')
+        if (INVENTORY_STATUS_KEYS.includes(normalized as InventoryStatusKey)) {
+          return normalized as InventoryStatusKey
+        }
+        return statusLabelKeyMap.get(normalized) ?? normalized
+      })
+      const includesEmpty = normalizedStatuses.includes('empty')
+      const actualStatuses = normalizedStatuses.filter(
+        (status): status is InventoryStatusKey =>
+          status !== 'empty' && INVENTORY_STATUS_KEYS.includes(status as InventoryStatusKey)
+      )
+
+      if (actualStatuses.length > 0) {
+        plots = plots.filter(plot => {
+          const match = actualStatuses.includes(plot.status as InventoryStatusKey)
+          return inventoryFilterState.statusOperator === 'exclude' ? !match : match
+        })
+      } else if (includesEmpty) {
+        plots = []
+      }
+    }
+
+    if (inventoryFilterState.plotSizes.length > 0) {
+      plots = plots.filter(plot => {
+        const sizeValue = plot.plot_size || ''
+        const match = inventoryFilterState.plotSizes.includes(sizeValue)
+        return inventoryFilterState.plotSizeOperator === 'exclude' ? !match : match
+      })
+    }
+
+    if (inventoryFilterState.soldBy.length > 0) {
+      plots = plots.filter(plot => {
+        const value = plot.sold_by || ''
+        const match = inventoryFilterState.soldBy.includes(value)
+        return inventoryFilterState.soldByOperator === 'exclude' ? !match : match
+      })
+    }
+
+    if (inventoryFilterState.soldTo.length > 0) {
+      plots = plots.filter(plot => {
+        const value = plot.sold_to || ''
+        const match = inventoryFilterState.soldTo.includes(value)
+        return inventoryFilterState.soldToOperator === 'exclude' ? !match : match
+      })
+    }
+
+    if (inventoryFilterState.holdBy.length > 0) {
+      plots = plots.filter(plot => {
+        const holdBy = plot.hold_by || ''
+        let match = false
+
+        if (Array.isArray(holdBy)) {
+          match = holdBy.some(h => {
+            const name = typeof h === 'string' ? h : (typeof h === 'object' && h !== null && 'name' in h ? (h as { name: string }).name : '')
+            return inventoryFilterState.holdBy.includes(name)
+          })
+        } else if (typeof holdBy === 'string' && holdBy.trim().startsWith('[')) {
+          try {
+            const parsed = JSON.parse(holdBy)
+            if (Array.isArray(parsed)) {
+              match = parsed.some(h => {
+                const name = typeof h === 'string' ? h : (typeof h === 'object' && h !== null && 'name' in h ? (h as { name: string }).name : '')
+                return inventoryFilterState.holdBy.includes(name)
+              })
+            } else {
+              match = inventoryFilterState.holdBy.includes(holdBy)
+            }
+          } catch {
+            match = inventoryFilterState.holdBy.includes(holdBy)
+          }
+        } else {
+          match = inventoryFilterState.holdBy.includes(String(holdBy))
+        }
+
+        return inventoryFilterState.holdByOperator === 'exclude' ? !match : match
+      })
+    }
+
+    if (inventoryFilterState.description) {
+      const searchTerm = inventoryFilterState.description.toLowerCase()
+      plots = plots.filter(plot => {
+        const plotDescription = (plot.unit_description || '').toLowerCase()
+        return plotDescription.includes(searchTerm)
+      })
+    }
+
+    return plots
+  }, [hasBlocks, inventoryFilterState, statusLabelKeyMap])
+
+  const matchedAddedPlots = useMemo(() => {
+    return applyInventoryFilters(blockScopedPlots, true)
+  }, [applyInventoryFilters, blockScopedPlots])
 
   // Calculate total slots for current view context
   const totalSlotsForView = useMemo(() => {
+    if (hasPermission('view_only_added_units')) {
+      return matchedAddedPlots.length
+    }
     if (hasBlocks) {
       if (inventoryViewMode === 'grid' && activeBlock) {
         // For single block view, use the ACTUAL number of plots in this block
@@ -276,7 +472,7 @@ export default function ProjectDetail() {
       return Math.max(actualPlotCount, configuredCount)
     }
     return 0
-  }, [hasBlocks, inventoryViewMode, activeBlock, project, blockScopedPlots])
+  }, [hasBlocks, inventoryViewMode, activeBlock, project, blockScopedPlots, matchedAddedPlots, hasPermission])
 
   const baseGridDimensions = useMemo(() => {
     if (activeBlock) {
@@ -311,7 +507,13 @@ export default function ProjectDetail() {
     return { rows, cols, total }
   }, [activeBlock, project, blockScopedPlots])
 
-  const gridCols = baseGridDimensions.cols
+  const gridCols = useMemo(() => {
+    if (hasPermission('view_only_added_units')) {
+      const count = matchedAddedPlots.length
+      return Math.max(1, Math.min(10, count))
+    }
+    return baseGridDimensions.cols
+  }, [baseGridDimensions.cols, matchedAddedPlots, hasPermission])
 
   /** Map (row,col) to plot for slot-based grid lookup; uses block-scoped plots (unfiltered). */
   const plotByPosition = useMemo(() => {
@@ -399,111 +601,12 @@ export default function ProjectDetail() {
     return map
   }, [blockScopedPlots, baseGridDimensions])
 
-  const statusLabelKeyMap = useMemo(() => {
-    const map = new Map<string, InventoryStatusKey>()
-    INVENTORY_STATUS_KEYS.forEach(key => {
-      map.set(STATUS_LABELS[key].toLowerCase().replace(/\s+/g, '_'), key)
-    })
-    return map
-  }, [])
-
-  const applyInventoryFilters = useCallback((sourcePlots: Plot[], includeStatus: boolean) => {
-    let plots = sourcePlots
-
-    if (hasBlocks && inventoryFilterState.excludeBlocks.length > 0) {
-      plots = plots.filter(plot => !inventoryFilterState.excludeBlocks.includes(plot.block_id || ''))
-    }
-
-    if (includeStatus && inventoryFilterState.statuses.length > 0) {
-      const normalizedStatuses = inventoryFilterState.statuses.map(status => {
-        const normalized = status.toLowerCase().replace(/\s+/g, '_')
-        if (INVENTORY_STATUS_KEYS.includes(normalized as InventoryStatusKey)) {
-          return normalized as InventoryStatusKey
-        }
-        return statusLabelKeyMap.get(normalized) ?? normalized
-      })
-      const includesEmpty = normalizedStatuses.includes('empty')
-      const actualStatuses = normalizedStatuses.filter(
-        (status): status is InventoryStatusKey =>
-          status !== 'empty' && INVENTORY_STATUS_KEYS.includes(status as InventoryStatusKey)
-      )
-
-      if (actualStatuses.length > 0) {
-        plots = plots.filter(plot => {
-          const match = actualStatuses.includes(plot.status as InventoryStatusKey)
-          return inventoryFilterState.statusOperator === 'exclude' ? !match : match
-        })
-      } else if (includesEmpty) {
-        plots = []
-      }
-    }
-
-    if (inventoryFilterState.plotSizes.length > 0) {
-      plots = plots.filter(plot => {
-        const sizeValue = plot.plot_size || ''
-        const match = inventoryFilterState.plotSizes.includes(sizeValue)
-        return inventoryFilterState.plotSizeOperator === 'exclude' ? !match : match
-      })
-    }
-
-    if (inventoryFilterState.soldBy.length > 0) {
-      plots = plots.filter(plot => {
-        const value = plot.sold_by || ''
-        const match = inventoryFilterState.soldBy.includes(value)
-        return inventoryFilterState.soldByOperator === 'exclude' ? !match : match
-      })
-    }
-
-    if (inventoryFilterState.soldTo.length > 0) {
-      plots = plots.filter(plot => {
-        const value = plot.sold_to || ''
-        const match = inventoryFilterState.soldTo.includes(value)
-        return inventoryFilterState.soldToOperator === 'exclude' ? !match : match
-      })
-    }
-
-    if (inventoryFilterState.holdBy.length > 0) {
-      plots = plots.filter(plot => {
-        const holdBy = plot.hold_by || ''
-        let match = false
-
-        if (Array.isArray(holdBy)) {
-          match = holdBy.some(h => inventoryFilterState.holdBy.includes(h))
-        } else if (typeof holdBy === 'string' && holdBy.trim().startsWith('[')) {
-          try {
-            const parsed = JSON.parse(holdBy)
-            if (Array.isArray(parsed)) {
-              match = parsed.some(h => {
-                const name = typeof h === 'string' ? h : (typeof h === 'object' && h !== null && 'name' in h ? (h as { name: string }).name : '')
-                return inventoryFilterState.holdBy.includes(name)
-              })
-            } else {
-              match = inventoryFilterState.holdBy.includes(holdBy)
-            }
-          } catch {
-            match = inventoryFilterState.holdBy.includes(holdBy)
-          }
-        } else {
-          match = inventoryFilterState.holdBy.includes(String(holdBy))
-        }
-
-        return inventoryFilterState.holdByOperator === 'exclude' ? !match : match
-      })
-    }
-
-    if (inventoryFilterState.description) {
-      const searchTerm = inventoryFilterState.description.toLowerCase()
-      plots = plots.filter(plot => {
-        const plotDescription = (plot.unit_description || '').toLowerCase()
-        return plotDescription.includes(searchTerm)
-      })
-    }
-
-    return plots
-  }, [hasBlocks, inventoryFilterState, statusLabelKeyMap])
-
   const filteredPlots = useMemo(() => {
-    const plots = applyInventoryFilters(blockScopedPlots, true)
+    const plots = matchedAddedPlots
+
+    if (hasPermission('view_only_added_units')) {
+      return plots
+    }
 
     // Check if Empty status is selected (handle include/exclude)
     const normalizedStatuses = inventoryFilterState.statuses.map(status => {
@@ -570,7 +673,7 @@ export default function ProjectDetail() {
     }
 
     return [...plots, ...emptyPlots]
-  }, [applyInventoryFilters, blockScopedPlots, inventoryFilterState, statusLabelKeyMap, baseGridDimensions.cols, totalSlotsForView, plotByPosition, effectiveBlockId, id])
+  }, [matchedAddedPlots, hasPermission, inventoryFilterState, statusLabelKeyMap, baseGridDimensions.cols, totalSlotsForView, plotByPosition, effectiveBlockId, id])
 
   const statusSummaryPlots = useMemo(() => (
     applyInventoryFilters(blockScopedPlots, false)
@@ -627,18 +730,18 @@ export default function ProjectDetail() {
     return getBackNavigationUrl(searchParams, profile, project)
   }, [searchParams, profile, project])
 
-  const handlePlotClick = (gridRow: number, gridCol: number) => {
+  const handlePlotClick = (gridRow: number, gridCol: number, plotParam?: Plot | null) => {
     if (!project) return
 
-    // Use unfiltered block-scoped plots to determine actual occupancy
-    const actualPlot =
-      blockScopedPlots.find(p => p.grid_row === gridRow && p.grid_col === gridCol) || null
-    const plot = actualPlot
+    // If plotParam is provided, use it directly (useful for view_only_added_units compacted layout)
+    // Otherwise, look it up by row/col in blockScopedPlots
+    const plot = plotParam !== undefined ? plotParam : (blockScopedPlots.find(p => p.grid_row === gridRow && p.grid_col === gridCol) || null)
 
-    // Check if unit is sold or registry and user is not an administrator
-    const isSoldOrRegistry = plot?.status === 'sold' || plot?.status === 'registry'
-    const isAdministrator = profile?.role === 'administrator'
-    if (plot && isSoldOrRegistry && !isAdministrator) {
+    // Check status-specific tooltip/view or edit permission
+    const statusSuffix = plot?.status === 'empty' || !plot ? 'available' : plot.status
+    const viewPermKey = `view_tooltip_${statusSuffix}` as OrganizationPermission
+    const editPermKey = `edit_unit_${statusSuffix}` as OrganizationPermission
+    if (!hasPermission(viewPermKey) && !hasPermission(editPermKey)) {
       return
     }
 
@@ -675,10 +778,11 @@ export default function ProjectDetail() {
   }
 
   const handlePlotRowClick = (plot: Plot) => {
-    // Check if unit is sold or registry and user is not an administrator
-    const isSoldOrRegistry = plot.status === 'sold' || plot.status === 'registry'
-    const isAdministrator = profile?.role === 'administrator'
-    if (isSoldOrRegistry && !isAdministrator) {
+    // Check status-specific tooltip/view or edit permission
+    const statusSuffix = plot.status === 'empty' ? 'available' : plot.status
+    const viewPermKey = `view_tooltip_${statusSuffix}` as OrganizationPermission
+    const editPermKey = `edit_unit_${statusSuffix}` as OrganizationPermission
+    if (!hasPermission(viewPermKey) && !hasPermission(editPermKey)) {
       return
     }
 
@@ -688,6 +792,9 @@ export default function ProjectDetail() {
 
   const handleEmptySlotSelection = (blockId: string | null, gridRow: number, gridCol: number) => {
     if (!project) return
+    if (!hasPermission('view_tooltip_available') && !hasPermission('edit_unit_available')) {
+      return
+    }
     setSelectedPlot({
       plot: null,
       gridRow,
@@ -734,13 +841,78 @@ export default function ProjectDetail() {
   })
 
   /**
-   * Export filtered inventory data to Excel format
-   * Only available for organization role users
+   * Open the export field selection modal
    */
-  const handleExportFilteredResults = useCallback(async () => {
+  const handleOpenExportModal = useCallback(() => {
+    if (!project || filteredPlots.length === 0) {
+      void Swal.fire({
+        title: 'No Results',
+        text: 'There are no units to export.',
+        icon: 'info',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+    setShowExportModal(true)
+  }, [project, filteredPlots.length])
+
+  /**
+   * Export filtered inventory data to Excel format with selected fields and blocks
+   */
+  const handleExportFilteredResults = useCallback(async (selectedFields: string[], selectedBlockIds: string[]) => {
     if (!project) return
-    await exportFilteredResults(filteredPlots, project, blockNameMap, quotationHoldInfoMap)
-  }, [filteredPlots, project, blockNameMap, quotationHoldInfoMap])
+    
+    // Use ALL project plots (not blockScopedPlots/filteredPlots which are scoped to the active tab)
+    // Then apply inventory filters and filter by selected block IDs
+    const allPlots = project.plots || []
+    
+    // Apply inventory filters (status, plot size, sold by, etc.) across all plots
+    const filteredAllPlots = applyInventoryFilters(allPlots, true)
+    
+    // Filter by the user's selected block IDs from the export modal
+    // If the project has no blocks, ignore block selection and export all filtered plots
+    const hasProjectBlocks = project.blocks && project.blocks.length > 0;
+    const plotsToExport = filteredAllPlots.filter(plot => {
+      if (!hasProjectBlocks) return true;
+      
+      const blockId = plot.block_id || 'other'
+      return selectedBlockIds.includes(blockId)
+    })
+
+    if (plotsToExport.length === 0) {
+      void Swal.fire({
+        title: 'No Data',
+        text: 'No units found in the selected blocks.',
+        icon: 'warning',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    // Sort plots by block order (matching the order of blocks in the project),
+    // then by plot_number within each block
+    const blockOrderMap = new Map<string, number>()
+    if (project.blocks) {
+      project.blocks.forEach((block, index) => {
+        blockOrderMap.set(block.id, index)
+      })
+    }
+    // "Other" (no block) goes last
+    const otherOrder = (project.blocks?.length ?? 0)
+
+    const sortedPlotsToExport = [...plotsToExport].sort((a, b) => {
+      const orderA = a.block_id ? (blockOrderMap.get(a.block_id) ?? otherOrder) : otherOrder
+      const orderB = b.block_id ? (blockOrderMap.get(b.block_id) ?? otherOrder) : otherOrder
+      if (orderA !== orderB) return orderA - orderB
+      // Within same block, sort by plot_number numerically (fallback to string)
+      const numA = parseInt(a.plot_number) || 0
+      const numB = parseInt(b.plot_number) || 0
+      if (numA !== numB) return numA - numB
+      return a.plot_number.localeCompare(b.plot_number)
+    })
+
+    await exportFilteredResults(sortedPlotsToExport, project, blockNameMap, quotationHoldInfoMap, selectedFields)
+  }, [project, blockNameMap, quotationHoldInfoMap, applyInventoryFilters])
 
   /**
    * Download sample import template file
@@ -1031,21 +1203,21 @@ export default function ProjectDetail() {
     }
   }, [project, profile, fetchProject])
 
+
   const getPlotTooltip = useCallback((plot: Plot | null): string => {
     if (!plot) return ''
-    const isSoldOrRegistry = plot.status === 'sold' || plot.status === 'registry'
-    const isAdministrator = profile?.role === 'administrator'
-    if (isSoldOrRegistry && !isAdministrator) {
-      return ''
-    }
+    const statusSuffix = plot.status === 'empty' ? 'available' : plot.status
+    const permKey = `view_tooltip_${statusSuffix}` as OrganizationPermission
+    if (!hasPermission(permKey)) return ''
     return getPlotTooltipContent(plot, quotationHoldInfoMap)
-  }, [profile, quotationHoldInfoMap])
+  }, [hasPermission, quotationHoldInfoMap])
 
   const isPlotEditable = useCallback((plot: Plot | null): boolean => {
-    if (profile?.role === 'administrator') return true
     if (!plot) return true
-    return plot.status !== 'sold' && plot.status !== 'registry'
-  }, [profile?.role])
+    const statusSuffix = plot.status === 'empty' ? 'available' : plot.status
+    const permKey = `edit_unit_${statusSuffix}` as OrganizationPermission
+    return hasPermission(permKey)
+  }, [hasPermission])
 
 
   const statusSummary = useMemo(() => {
@@ -1166,6 +1338,38 @@ export default function ProjectDetail() {
   }, [activeInventoryFiltersCount, inventoryFilterState]);
 
   const gridCells = useMemo(() => {
+    if (hasPermission('view_only_added_units')) {
+      const sortedAddedPlots = [...matchedAddedPlots].sort((a, b) => {
+        const numA = parseInt(a.plot_number)
+        const numB = parseInt(b.plot_number)
+        const isNumA = !isNaN(numA)
+        const isNumB = !isNaN(numB)
+        if (isNumA && isNumB) {
+          if (numA !== numB) return numA - numB
+          return a.plot_number.localeCompare(b.plot_number)
+        }
+        if (isNumA) return -1
+        if (isNumB) return 1
+        return a.plot_number.localeCompare(b.plot_number)
+      })
+
+      return sortedAddedPlots.map((plot, i) => {
+        const gridRow = Math.floor(i / gridCols)
+        const gridCol = i % gridCols
+        return {
+          key: `${gridRow}-${gridCol}`,
+          gridRow,
+          gridCol,
+          plot,
+          isEmpty: false,
+          statusColors: PLOT_STATUS_COLORS[plot.status] || null,
+          isEditable: isPlotEditable(plot),
+          tooltipContent: getPlotTooltip(plot),
+          matchesFilter: true
+        }
+      })
+    }
+
     const allCells = Array.from({ length: totalSlotsForView }, (_, i) => {
       const gridRow = Math.floor(i / gridCols)
       const gridCol = i % gridCols
@@ -1199,6 +1403,8 @@ export default function ProjectDetail() {
     }
     return allCells;
   }, [
+    hasPermission,
+    matchedAddedPlots,
     activeInventoryFiltersCount,
     totalSlotsForView,
     gridCols,
@@ -1217,8 +1423,8 @@ export default function ProjectDetail() {
       color: STATUS_COLOR_TOKENS[status]
     }))
 
-    return primarySegments.filter(segment => segment.value > 0)
-  }, [statusSummary])
+    return primarySegments.filter(segment => segment.value > 0 && isStatusAllowed(segment.key))
+  }, [statusSummary, isStatusAllowed])
 
   const pieChartFooter = inventoryViewMode === 'grid'
     ? 'Current block snapshot'
@@ -1232,6 +1438,20 @@ export default function ProjectDetail() {
             <div className="h-24 bg-neutral-200 rounded-lg"></div>
           </div>
           <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-96"></div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!profileLoading && !loading && !hasTableView && !hasGridView) {
+    return (
+      <div className="mx-auto w-full max-w-7xl p-6">
+        <div className="text-center py-12">
+          <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
+            <i className="fas fa-ban text-error text-2xl"></i>
+          </div>
+          <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
+          <p className="text-neutral-600">You do not have permission to view this project details page.</p>
         </div>
       </div>
     )
@@ -1286,7 +1506,7 @@ export default function ProjectDetail() {
               activeFilterCount={activeInventoryFiltersCount}
               onClose={() => setShowInventoryFilters(false)}
               inventoryScope={inventoryViewMode}
-              onInventoryScopeChange={setInventoryViewMode}
+              onInventoryScopeChange={handleInventoryViewModeChange}
             />
           </div>
         )}
@@ -1294,12 +1514,12 @@ export default function ProjectDetail() {
         <div className="flex-1">
 
           <div className="mb-8">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex items-center">
                 <button
                   type="button"
                   onClick={() => navigate(backNavigationUrl, { state: { fromProjectDetail: true } })}
-                  className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+                  className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer whitespace-nowrap"
                   title="Back to Projects"
                 >
                   <i className="fas fa-arrow-left text-xl"></i>
@@ -1321,12 +1541,12 @@ export default function ProjectDetail() {
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3 lg:justify-end">
                 {showInventoryViewToggle && (
-                  <div className="inline-flex rounded-lg border border-neutral-200 bg-white shadow-sm overflow-hidden">
+                  <div className="inline-flex rounded-lg border border-neutral-200 bg-white shadow-sm overflow-hidden whitespace-nowrap">
                     <button
                       type="button"
-                      className={`px-4 py-2 text-sm font-semibold transition-colors duration-200 ${inventoryViewMode === 'grid'
+                      className={`px-4 py-2 text-sm font-semibold transition-colors duration-200 whitespace-nowrap ${inventoryViewMode === 'grid'
                         ? 'bg-primary text-white'
                         : 'text-neutral-600 hover:bg-neutral-100'
                         }`}
@@ -1337,7 +1557,7 @@ export default function ProjectDetail() {
                     </button>
                     <button
                       type="button"
-                      className={`px-4 py-2 text-sm font-semibold transition-colors duration-200 ${inventoryViewMode === 'list'
+                      className={`px-4 py-2 text-sm font-semibold transition-colors duration-200 whitespace-nowrap ${inventoryViewMode === 'list'
                         ? 'bg-primary text-white'
                         : 'text-neutral-600 hover:bg-neutral-100'
                         }`}
@@ -1348,15 +1568,15 @@ export default function ProjectDetail() {
                     </button>
                   </div>
                 )}
-                {profile?.role === 'organization' && activeInventoryFiltersCount > 0 && (
+                {hasPermission('can_export_units') && project?.plots && project.plots.length > 0 && (
                   <button
                     type="button"
-                    onClick={handleExportFilteredResults}
-                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-success text-white hover:bg-success-dark shadow-sm cursor-pointer"
-                    title="Export filtered data to Excel"
+                    onClick={handleOpenExportModal}
+                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-success text-white hover:bg-success-dark shadow-sm cursor-pointer whitespace-nowrap"
+                    title={activeInventoryFiltersCount > 0 ? "Export filtered data to Excel" : "Export all data to Excel"}
                   >
                     <i className="fas fa-file-excel mr-2"></i>
-                    Export ({filteredPlots.length})
+                    Export Units
                   </button>
                 )}
                 <button
@@ -1367,7 +1587,7 @@ export default function ProjectDetail() {
                     if (!project) return
                     setShowInventoryFilters(prev => !prev)
                   }}
-                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary/5 shadow-sm cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary/5 shadow-sm cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap"
                 >
                   <i className="fas fa-filter mr-2 text-primary"></i>
                   {activeInventoryFiltersCount > 0 ? 'Filters Applied' : showInventoryFilters ? 'Hide Filters' : 'Show Filters'}
@@ -1377,38 +1597,38 @@ export default function ProjectDetail() {
                     </span>
                   )}
                 </button>
-                {profile?.role === 'organization' && (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={handleDownloadSampleTemplate}
-                        className="px-3 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 cursor-pointer flex items-center gap-2 border border-neutral-300"
-                        title="Download Sample Template"
-                      >
-                        <i className="fas fa-download"></i>
-                        <span className="hidden sm:inline">Template</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleImportUnits}
-                        className="px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg"
-                        title="Import Units from Excel"
-                      >
-                        <i className="fas fa-file-import"></i>
-                        <span>Import Units</span>
-                      </button>
-                    </div>
+                {hasPermission('can_add_projects') && (
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => navigate(`/projects/${id}/edit`)}
-                      className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg"
-                      title="Edit Project"
+                      onClick={handleDownloadSampleTemplate}
+                      className="px-3 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 cursor-pointer flex items-center gap-2 border border-neutral-300 whitespace-nowrap"
+                      title="Download Sample Template"
                     >
-                      <i className="fas fa-edit"></i>
-                      <span>Edit Project</span>
+                      <i className="fas fa-download"></i>
+                      <span className="hidden sm:inline">Template</span>
                     </button>
-                  </>
+                    <button
+                      type="button"
+                      onClick={handleImportUnits}
+                      className="px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg whitespace-nowrap"
+                      title="Import Units from Excel"
+                    >
+                      <i className="fas fa-file-import"></i>
+                      <span>Import Units</span>
+                    </button>
+                  </div>
+                )}
+                {hasPermission('can_edit_projects') && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/projects/${id}/edit`)}
+                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg whitespace-nowrap"
+                    title="Edit Project"
+                  >
+                    <i className="fas fa-edit"></i>
+                    <span>Edit Project</span>
+                  </button>
                 )}
               </div>
             </div>
@@ -1456,10 +1676,10 @@ export default function ProjectDetail() {
                   </div>
                 </div>
                 <div className="flex items-center space-x-2">
-                  {profile?.role === 'organization' && (
+                  {hasPermission('can_export_units') && (
                     <button
                       type="button"
-                      onClick={handleExportFilteredResults}
+                      onClick={handleOpenExportModal}
                       className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer bg-info-light px-3 py-1.5 rounded-md hover:bg-info/10"
                     >
                       <i className="fas fa-file-excel mr-1"></i>
@@ -1492,6 +1712,7 @@ export default function ProjectDetail() {
             statusSummary={statusSummary}
             onCardClick={handleInventoryStatusCardClick}
             activeStatus={activeInventoryStatusFilter}
+            isStatusAllowed={isStatusAllowed}
           />
 
           {inventoryViewMode === 'grid' ? (
@@ -1561,7 +1782,7 @@ export default function ProjectDetail() {
                             plot={cell.plot}
                             statusColors={cell.statusColors}
                             isEditable={cell.isEditable}
-                            onClick={() => handlePlotClick(cell.gridRow, cell.gridCol)}
+                            onClick={() => handlePlotClick(cell.gridRow, cell.gridCol, cell.plot)}
                             tooltipContent={cell.tooltipContent}
                           />
                         </div>
@@ -1626,6 +1847,7 @@ export default function ProjectDetail() {
           plotId={timelinePlot.id}
           plotNumber={timelinePlot.plot_number || undefined}
           unitTitle={timelinePlot.plot_number || undefined}
+          plotStatus={timelinePlot.status}
         />
       )}
 
@@ -1643,6 +1865,13 @@ export default function ProjectDetail() {
           initialNewBlocks={[]}
         />
       )}
+      {/* Field selection modal for export */}
+      <InventoryExportModal
+        isOpen={showExportModal}
+        onClose={() => setShowExportModal(false)}
+        onExport={handleExportFilteredResults}
+        blocks={project?.blocks || []}
+      />
     </div>
   )
 }

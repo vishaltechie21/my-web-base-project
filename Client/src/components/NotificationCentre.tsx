@@ -53,16 +53,22 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
       case 'lead_assigned':
       case 'lead_updated':
       case 'lead_created':
+      case 'lead_status_changed':
         return notification.lead_id ? `/leads/profile/${notification.lead_id}` : '/leads';
+
+      case 'lead_deleted':
+        return '/leads';
 
       // Deal-related
       case 'deal_created':
       case 'deal_won':
+      case 'deal_updated':
         return notification.lead_id ? `/leads/profile/${notification.lead_id}` : '/deals';
 
       case 'unit_booked':
       case 'unit_registered':
-        return notification.lead_id ? `/leads/profile/${notification.lead_id}` : null;
+      case 'unit_status_changed':
+        return meta.project_id ? `/projects/${meta.project_id}` : (notification.lead_id ? `/leads/profile/${notification.lead_id}` : '/projects');
 
       // Leave management
       case 'leave_request':
@@ -299,7 +305,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
       
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2.5 text-neutral-600 hover:text-primary hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-primary/20 rounded-xl transition-all duration-200 cursor-pointer"
+        className="relative p-2.5 text-white/80 hover:text-white hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-white/20 rounded-xl transition-all duration-200 cursor-pointer"
         aria-label="Notifications"
       >
         <i className="fa-solid fa-bell text-xl" aria-hidden></i>
@@ -323,26 +329,26 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
 
           <div
             ref={popupRef}
-            className="fixed right-4 top-20 w-96 bg-white rounded-xl shadow-2xl border border-neutral-300 z-[9999] overflow-hidden"
+            className="fixed right-4 top-24 w-96 bg-white rounded-xl shadow-2xl border border-neutral-300 z-[9999] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             
-            <div className="bg-gradient-to-r from-primary to-primary-dark p-4">
+            <div className="bg-white border-b border-neutral-100 p-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center">
-                  <div className="w-10 h-10 bg-white/20 rounded-lg flex items-center justify-center mr-3">
-                    <i className="fa-solid fa-bell text-primary text-lg"></i>
+                  <div className="w-10 h-10 bg-[#20AE9B]/10 rounded-lg flex items-center justify-center mr-3">
+                    <i className="fa-solid fa-bell text-[#20AE9B] text-lg"></i>
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold text-primary">Notifications</h3>
-                    <p className="text-xs text-primary/80">
+                    <h3 className="text-lg font-bold text-[#20AE9B]">Notifications</h3>
+                    <p className="text-xs text-neutral-500">
                       {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up!'}
                     </p>
                   </div>
                 </div>
                 <button
                   onClick={() => setIsOpen(false)}
-                  className="text-primary/80 hover:text-primary hover:bg-primary/10 p-2 rounded-lg transition-colors cursor-pointer"
+                  className="text-[#20AE9B] hover:bg-[#20AE9B]/10 p-2 rounded-lg transition-colors cursor-pointer"
                   aria-label="Close notifications"
                 >
                   <i className="fa-solid fa-xmark text-xl"></i>
@@ -401,17 +407,6 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
                             <span className="text-xs text-neutral-600 font-medium">
                               <i className="fa-regular fa-clock mr-1 text-neutral-500"></i>
                               {formatTimeAgo(notification.created_at)}
-                            </span>
-
-                            {notification.channels.includes('push') && (
-                              <span className="text-xs bg-success-light text-success px-2 py-1 rounded-full font-semibold border border-success">
-                                <i className="fa-solid fa-paper-plane mr-1"></i>
-                                Push
-                              </span>
-                            )}
-
-                            <span className={`text-xs px-2 py-1 rounded-full font-semibold border ${getPriorityBadgeStyle(notification.priority)}`}>
-                              {notification.priority}
                             </span>
                           </div>
                         </div>

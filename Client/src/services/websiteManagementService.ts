@@ -7,6 +7,7 @@ export interface Website {
   website_url: string;
   organization_token: string;
   rule_id: string | null;
+  source_type: 'lead' | 'job_application';
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -27,6 +28,7 @@ export interface CreateWebsiteRequest {
   website_name: string;
   website_url: string;
   rule_id: string | null;
+  source_type?: 'lead' | 'job_application';
 }
 
 export interface UpdateWebsiteRequest {
@@ -34,6 +36,7 @@ export interface UpdateWebsiteRequest {
   website_url?: string;
   rule_id?: string | null;
   is_active?: boolean;
+  source_type?: 'lead' | 'job_application';
 }
 
 export class WebsiteManagementService {

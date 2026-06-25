@@ -1,5 +1,5 @@
 import { useMemo, memo } from 'react'
-import type { Plot } from '../../../types/project'
+import type { Plot, HoldEntry } from '../../../types/project'
 import { PLOT_STATUS_COLORS, STATUS_LABELS, PLOT_BOX_SIZE_PX, GRID_GAP_PX, BLOCK_COLOR_FALLBACK } from '../../../constants/inventory'
 import type { InventoryBlockSection } from '../../../constants/inventory'
 import PlotBoxWithBlockMarker from './PlotBoxWithBlockMarker'
@@ -38,6 +38,24 @@ const InventoryListView = memo(function InventoryListView({
     const numericValue = typeof value === 'string' ? Number(value) : value
     if (Number.isNaN(numericValue)) return '—'
     return `₹${numericValue.toLocaleString('en-IN')}`
+  }
+
+  const getHoldByDisplay = (holdBy: string | Array<string | HoldEntry> | null | undefined): string => {
+    if (!holdBy) return ''
+    if (Array.isArray(holdBy)) {
+      return holdBy.map(h => typeof h === 'string' ? h : (h as HoldEntry).name || '').join(', ')
+    }
+    if (typeof holdBy === 'string' && holdBy.trim().startsWith('[')) {
+      try {
+        const parsed = JSON.parse(holdBy) as Array<string | HoldEntry>
+        if (Array.isArray(parsed)) {
+          return parsed.map((h: string | HoldEntry) => typeof h === 'string' ? h : (h as HoldEntry).name || '').join(', ')
+        }
+      } catch {
+        // ignore
+      }
+    }
+    return String(holdBy)
   }
 
   const blockColors = useMemo(() => {
@@ -93,9 +111,19 @@ const InventoryListView = memo(function InventoryListView({
       color: { border: string; bg: string; dot: string; dotOpacity?: string; name: string },
       sectionPlots: Plot[]
     ): InventoryBlockSection => {
-      const sortedPlots = sectionPlots.slice().sort((a, b) =>
-        (a.plot_number || '').localeCompare(b.plot_number || '')
-      )
+      const sortedPlots = sectionPlots.slice().sort((a, b) => {
+        const numA = parseInt(a.plot_number)
+        const numB = parseInt(b.plot_number)
+        const isNumA = !isNaN(numA)
+        const isNumB = !isNaN(numB)
+        if (isNumA && isNumB) {
+          if (numA !== numB) return numA - numB
+          return a.plot_number.localeCompare(b.plot_number)
+        }
+        if (isNumA) return -1
+        if (isNumB) return 1
+        return (a.plot_number || '').localeCompare(b.plot_number || '')
+      })
 
       const baseCols = Math.max(0, config.grid_cols || 0)
       // For list view, we only want to show actual units, effectively collapsing empty slots.
@@ -182,6 +210,22 @@ const InventoryListView = memo(function InventoryListView({
     return entries
   }, [normalizedBlocks, blockColors, blockCounts, unassignedPlots, blockNameMap])
 
+  const sortedPlotsForTable = useMemo(() => {
+    return [...plots].sort((a, b) => {
+      const numA = parseInt(a.plot_number)
+      const numB = parseInt(b.plot_number)
+      const isNumA = !isNaN(numA)
+      const isNumB = !isNaN(numB)
+      if (isNumA && isNumB) {
+        if (numA !== numB) return numA - numB
+        return a.plot_number.localeCompare(b.plot_number)
+      }
+      if (isNumA) return -1
+      if (isNumB) return 1
+      return (a.plot_number || '').localeCompare(b.plot_number || '')
+    })
+  }, [plots])
+
   if (!canRenderUnifiedGrid) {
     return (
       <div className="bg-background-secondary rounded-2xl shadow-lg border border-neutral-200 p-6">
@@ -207,7 +251,7 @@ const InventoryListView = memo(function InventoryListView({
                 </tr>
               </thead>
               <tbody>
-                {plots.map(plot => {
+                {sortedPlotsForTable.map(plot => {
                   const statusColors = PLOT_STATUS_COLORS[plot.status]
                   const isEditable = plot.status !== 'sold'
                   return (
@@ -230,7 +274,7 @@ const InventoryListView = memo(function InventoryListView({
                         {userRole === 'organization' ? '—' : formatCurrency(plot.price)}
                       </td>
                       <td className="py-3 pr-4 text-neutral-700">
-                        {plot.sold_to || plot.hold_by || '—'}
+                        {plot.sold_to || getHoldByDisplay(plot.hold_by) || '—'}
                       </td>
                       <td className="py-3 pr-0 text-right">
                         <button

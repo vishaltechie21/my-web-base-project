@@ -62,6 +62,72 @@ export default function TodayAttendanceManagement() {
   const [taskStatsMap, setTaskStatsMap] = useState<Record<string, TaskStats>>({})
   const [manualDaysMap, setManualDaysMap] = useState<Record<string, { attendance: number; total: number }>>({})
 
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['salary', 'entries', 'late', 'leaves', 'taskRate'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`hrms_today_attendance_metrics_order_${profile.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['salary', 'entries', 'late', 'leaves', 'taskRate']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading today attendance metrics card order:', e)
+        }
+      }
+      setCardOrder(['salary', 'entries', 'late', 'leaves', 'taskRate'])
+    }
+  }, [profile?.role])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`hrms_today_attendance_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
   const [itemsPerPage, setItemsPerPage] = useState(10)
@@ -509,11 +575,97 @@ export default function TodayAttendanceManagement() {
       </div>
 
       <div className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-5">
-        <StatCard title="Total Salary" value={`₹${totalSalary.toLocaleString()}`} icon="fas fa-indian-rupee-sign" variant="primary" />
-        <StatCard title="Attendance Entries" value={totalAttendance.toString()} icon="fas fa-clipboard-check" variant="success" />
-        <StatCard title="Late Count" value={totalLateCount.toString()} icon="fas fa-clock" variant="error" />
-        <StatCard title="Approved Leave Days" value={totalLeaves.toFixed(1)} icon="fas fa-calendar-minus" variant="warning" />
-        <StatCard title="Avg Task Submission" value={`${avgTaskRate.toFixed(1)}%`} icon="fas fa-list-check" variant="info" />
+        {cardOrder.map((key, index) => {
+          switch (key) {
+            case 'salary':
+              return (
+                <StatCard
+                  key={key}
+                  title="Total Salary"
+                  value={`₹${totalSalary.toLocaleString()}`}
+                  icon="fas fa-indian-rupee-sign"
+                  variant="primary"
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'entries':
+              return (
+                <StatCard
+                  key={key}
+                  title="Attendance Entries"
+                  value={totalAttendance.toString()}
+                  icon="fas fa-clipboard-check"
+                  variant="success"
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'late':
+              return (
+                <StatCard
+                  key={key}
+                  title="Late Count"
+                  value={totalLateCount.toString()}
+                  icon="fas fa-clock"
+                  variant="error"
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'leaves':
+              return (
+                <StatCard
+                  key={key}
+                  title="Approved Leave Days"
+                  value={totalLeaves.toFixed(1)}
+                  icon="fas fa-calendar-minus"
+                  variant="warning"
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'taskRate':
+              return (
+                <StatCard
+                  key={key}
+                  title="Avg Task Submission"
+                  value={`${avgTaskRate.toFixed(1)}%`}
+                  icon="fas fa-list-check"
+                  variant="info"
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            default:
+              return null
+          }
+        })}
       </div>
 
       <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm">
