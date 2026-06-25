@@ -126,6 +126,11 @@ export class LeadSourceTrackingService {
     createdAt?: string | null,
   ): Promise<void> {
     const timestamp = createdAt || new Date().toISOString();
+
+    // Step 1: Log in history
+    await this.logEnquiryHistory(leadId, sourceName, timestamp);
+
+    // Step 2: Create tracking entry
     const { error } = await supabase.from("lead_source_tracking").insert({
       lead_id: leadId,
       source_name: this.normalizeSourceName(sourceName),
@@ -143,6 +148,11 @@ export class LeadSourceTrackingService {
   ): Promise<void> {
     const normalizedSource = this.normalizeSourceName(sourceName);
     const now = new Date().toISOString();
+
+    // Step 1: Log this enquiry in history table
+    await this.logEnquiryHistory(leadId, normalizedSource, now);
+
+    // Step 2: Update the source tracking count
     const { data: existing, error: fetchError } = await supabase
       .from("lead_source_tracking")
       .select("id, source_count")
@@ -175,6 +185,62 @@ export class LeadSourceTrackingService {
       });
 
     if (insertError) throw insertError;
+  }
+
+  /**
+   * Log individual enquiry in history table
+   */
+  static async logEnquiryHistory(
+    leadId: string,
+    sourceName: string,
+    timestamp?: string,
+    metadata?: Record<string, unknown>,
+  ): Promise<void> {
+    const enquiryTimestamp = timestamp || new Date().toISOString();
+    const { error } = await supabase.from("enquiry_history").insert({
+      lead_id: leadId,
+      source_name: this.normalizeSourceName(sourceName),
+      enquiry_timestamp: enquiryTimestamp,
+      metadata: metadata || {},
+      created_at: new Date().toISOString(),
+    });
+
+    if (error) {
+      console.error('Failed to log enquiry history:', error);
+      // Don't throw - we don't want to fail the entire operation if history logging fails
+    }
+  }
+
+  /**
+   * Get all enquiry history for a lead
+   */
+  static async getEnquiryHistory(
+    leadId: string,
+    sourceName?: string,
+  ): Promise<Array<{
+    id: number;
+    source_name: string;
+    enquiry_timestamp: string;
+    metadata: Record<string, unknown>;
+  }>> {
+    let query = supabase
+      .from("enquiry_history")
+      .select("id, source_name, enquiry_timestamp, metadata")
+      .eq("lead_id", leadId)
+      .order("enquiry_timestamp", { ascending: false });
+
+    if (sourceName) {
+      query = query.eq("source_name", this.normalizeSourceName(sourceName));
+    }
+
+    const { data, error } = await query;
+    if (error) throw error;
+    return (data || []) as Array<{
+      id: number;
+      source_name: string;
+      enquiry_timestamp: string;
+      metadata: Record<string, unknown>;
+    }>;
   }
 
   static async attachTrackingToLead<T extends LeadRecord>(

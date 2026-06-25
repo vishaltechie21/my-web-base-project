@@ -524,6 +524,38 @@ export class LeadsController {
     }
   }
 
+  static async getEnquiryHistory(req: CustomRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const { sourceName } = req.query;
+
+      if (!id) {
+        return res.status(400).json({ success: false, error: 'Lead ID is required' });
+      }
+
+      // Verify user has access to this lead
+      await LeadsService.getLeadById(
+        id,
+        req.userRole || '',
+        req.userId || '',
+        req.organizationId
+      );
+
+      // Import the service
+      const { LeadSourceTrackingService } = await import('../services/leadSourceTrackingService.js');
+
+      const history = await LeadSourceTrackingService.getEnquiryHistory(
+        id,
+        sourceName as string | undefined
+      );
+
+      return res.status(200).json({ success: true, history });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      return res.status(message.includes('Unauthorized') ? 403 : 500).json({ success: false, error: message });
+    }
+  }
+
   static async releaseLeadHold(req: CustomRequest, res: Response) {
     try {
       const { id } = req.params;
