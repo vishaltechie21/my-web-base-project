@@ -69,8 +69,8 @@ export default function TeamDocuments() {
     const [searchTerm, setSearchTerm] = useState('')
     const [selectedDocTypeFilter, setSelectedDocTypeFilter] = useState<string>('all')
 
-    // Upload Form State
     const [showUploadForm, setShowUploadForm] = useState(false)
+    const [isUploading, setIsUploading] = useState(false)
     const [uploadForm, setUploadForm] = useState({
         employee_id: '',
         document_type: '' as DocumentType,
@@ -186,7 +186,7 @@ export default function TeamDocuments() {
             return
         }
 
-        setLoading(true)
+        setIsUploading(true)
         try {
             const documentService = new DocumentService(profile)
             await documentService.uploadDocument(
@@ -240,7 +240,7 @@ export default function TeamDocuments() {
                 confirmButtonText: 'OK'
             })
         } finally {
-            setLoading(false)
+            setIsUploading(false)
         }
     }
 
@@ -693,10 +693,17 @@ export default function TeamDocuments() {
                                 <button
                                     type="button"
                                     onClick={handleUpload}
-                                    disabled={!uploadForm.file || !uploadForm.document_type || !uploadForm.title || !uploadForm.employee_id || !!titleError}
-                                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    disabled={isUploading || !uploadForm.file || !uploadForm.document_type || !uploadForm.title || !uploadForm.employee_id || !!titleError}
+                                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
                                 >
-                                    Upload
+                                    {isUploading ? (
+                                        <>
+                                            <i className="fas fa-spinner fa-spin mr-2"></i>
+                                            Uploading...
+                                        </>
+                                    ) : (
+                                        'Upload'
+                                    )}
                                 </button>
                             </div>
                         </div>
