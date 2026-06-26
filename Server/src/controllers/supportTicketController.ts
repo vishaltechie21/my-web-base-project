@@ -45,8 +45,11 @@ export class SupportTicketController {
   static async createTicket(req: CustomRequest, res: Response): Promise<void> {
     try {
       const userId = req.userId;
-      const organizationId = req.organizationId || null;
-      const { subject, description, priority, assigned_to, tags, attachments } = req.body;
+      const organizationId =
+        req.organizationId ||
+        req.user?.organizationId ||
+        (req.userRole === 'organization' ? userId : null);
+      const { subject, description, priority, tags, attachments } = req.body;
 
       if (!userId) {
         res.status(401).json({ success: false, error: 'Unauthorized' });
@@ -54,24 +57,26 @@ export class SupportTicketController {
       }
 
       // Validate required fields
-      if (!subject || !assigned_to) {
-        res.status(400).json({ success: false, error: 'Subject and assigned_to are required' });
+      if (!subject) {
+        res.status(400).json({ success: false, error: 'Subject is required' });
         return;
       }
 
-      // Check if user can create ticket to this recipient
-      const canCreate = await SupportTicketAccessService.canCreateTicketTo(
-        userId,
-        assigned_to,
-        organizationId
-      );
+      // Determine organization-level assignee: find an admin/organization user for this organization
+      let assigned_to = userId; // fallback
 
-      if (!canCreate) {
-        res.status(403).json({
-          success: false,
-          error: 'You can only create tickets for your parent, grandparent, children, or descendants'
-        });
-        return;
+      if (organizationId) {
+        const { data: admins } = await supabase
+          .from('users')
+          .select('id')
+          .eq('organization_id', organizationId)
+          .in('role', ['organization', 'administrator'])
+          .eq('status', 'active')
+          .limit(1);
+
+        if (admins && admins.length > 0) {
+          assigned_to = admins[0]?.id ?? userId;
+        }
       }
 
       // Generate ticket number (format: TKT-YYYYMMDD-XXX)
@@ -83,7 +88,7 @@ export class SupportTicketController {
 
       const ticketNumber = `TKT-${today}-${String((count || 0) + 1).padStart(3, '0')}`;
 
-      // Create ticket
+      // Create ticket assigned to organization admin/support user
       const { data: ticket, error } = await supabase
         .from('support_tickets')
         .insert({
@@ -192,7 +197,7 @@ export class SupportTicketController {
       }
 
       // Check access
-      if (!SupportTicketAccessService.canAccessTicket(userId, ticket)) {
+      if (!await SupportTicketAccessService.canAccessTicket(userId, ticket)) {
         res.status(403).json({ success: false, error: 'Access denied' });
         return;
       }
@@ -233,11 +238,11 @@ export class SupportTicketController {
       // Check ticket access
       const { data: ticket } = await supabase
         .from('support_tickets')
-        .select('created_by, assigned_to')
+        .select('created_by, assigned_to, organization_id')
         .eq('id', ticketId)
         .single();
 
-      if (!ticket || !SupportTicketAccessService.canAccessTicket(userId, ticket)) {
+      if (!ticket || !await SupportTicketAccessService.canAccessTicket(userId, ticket)) {
         res.status(403).json({ success: false, error: 'Access denied' });
         return;
       }
@@ -290,11 +295,11 @@ export class SupportTicketController {
       // Check ticket access
       const { data: ticket } = await supabase
         .from('support_tickets')
-        .select('created_by, assigned_to, status')
+        .select('created_by, assigned_to, status, organization_id')
         .eq('id', ticketId)
         .single();
 
-      if (!ticket || !SupportTicketAccessService.canAccessTicket(userId, ticket)) {
+      if (!ticket || !await SupportTicketAccessService.canAccessTicket(userId, ticket)) {
         res.status(403).json({ success: false, error: 'Access denied' });
         return;
       }
