@@ -8,6 +8,7 @@ type PlotBoxProps = {
   plot: Plot | null
   statusColors: { bg: string; text: string; border: string } | null
   isEditable: boolean
+  isClickable?: boolean
   onClick: () => void
   tooltipContent: string
 }
@@ -20,7 +21,8 @@ const PlotBox = memo(function PlotBox({
   isEmpty,
   plot,
   statusColors,
-  isEditable,
+  isEditable: _isEditable,
+  isClickable = true,
   onClick,
   tooltipContent
 }: PlotBoxProps) {
@@ -52,7 +54,7 @@ const PlotBox = memo(function PlotBox({
     <>
       <div
         ref={boxRef}
-        onClick={onClick}
+        onClick={isClickable ? onClick : undefined}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         className={`
@@ -65,7 +67,7 @@ const PlotBox = memo(function PlotBox({
           relative
           rounded
           border
-          ${isEditable
+          ${isClickable
             ? 'cursor-pointer hover:scale-[1.02] hover:z-10 hover:ring-2 hover:ring-primary/40'
             : 'cursor-not-allowed opacity-75'
           }
@@ -95,7 +97,7 @@ const PlotBox = memo(function PlotBox({
           </div>
         )}
       </div>
-      {showTooltip && tooltipContent && typeof window !== 'undefined' && (
+      {showTooltip && isClickable && tooltipContent && typeof window !== 'undefined' && (
         <div
           className="fixed px-3 py-2 bg-neutral-800 text-white text-sm rounded-lg shadow-lg z-[10000] max-w-xs break-words whitespace-pre-line pointer-events-none"
           style={{

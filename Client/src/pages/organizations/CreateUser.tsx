@@ -91,7 +91,9 @@ const ROLE_DEFAULT_PERMISSIONS: Record<'hr' | 'manager' | 'agent' | 'other', Org
     'module_access_calls',
     'module_access_tasks',
     'module_access_team',
+    'view_plot_available',
     'view_tooltip_available',
+    'view_plot_hold',
     'view_tooltip_hold',
     'available_for_calls',
     'edit_deal_stages',
@@ -2393,12 +2395,12 @@ export default function CreateUser() {
                           'can_export_units',
                           'view_only_added_units',
                           'view_unit_timeline',
-                          'view_tooltip_available', 'edit_unit_available', 'edit_timeline_available',
-                          'view_tooltip_hold', 'edit_unit_hold', 'edit_timeline_hold',
-                          'view_tooltip_strong_hold', 'edit_unit_strong_hold', 'edit_timeline_strong_hold',
-                          'view_tooltip_sold', 'edit_unit_sold', 'edit_timeline_sold',
-                          'view_tooltip_registry', 'edit_unit_registry', 'edit_timeline_registry',
-                          'view_tooltip_resell', 'edit_unit_resell', 'edit_timeline_resell'
+                          'view_plot_available', 'view_tooltip_available', 'edit_unit_available', 'edit_timeline_available',
+                          'view_plot_hold', 'view_tooltip_hold', 'edit_unit_hold', 'edit_timeline_hold',
+                          'view_plot_strong_hold', 'view_tooltip_strong_hold', 'edit_unit_strong_hold', 'edit_timeline_strong_hold',
+                          'view_plot_sold', 'view_tooltip_sold', 'edit_unit_sold', 'edit_timeline_sold',
+                          'view_plot_registry', 'view_tooltip_registry', 'edit_unit_registry', 'edit_timeline_registry',
+                          'view_plot_resell', 'view_tooltip_resell', 'edit_unit_resell', 'edit_timeline_resell'
                         ] as OrganizationPermission[]
                       },
                     ].filter((group) => !group.perms.every((p) => PAGE_LEVEL_PERMS.has(p)))
@@ -2506,6 +2508,7 @@ export default function CreateUser() {
                                   ].map((status) => {
                                     const statusExpanded = !!expandedStatus[status.key]
                                     const statusPerms = [
+                                      `view_plot_${status.key}`,
                                       `view_tooltip_${status.key}`,
                                       `edit_unit_${status.key}`,
                                       `edit_timeline_${status.key}`
@@ -2525,7 +2528,7 @@ export default function CreateUser() {
                                               {status.label}
                                             </span>
                                             <span className="text-[10px] text-neutral-400 font-normal">
-                                              ({checkedCount}/3 selected)
+                                              ({checkedCount}/4 selected)
                                             </span>
                                           </div>
                                           <i className={`fas fa-chevron-${statusExpanded ? 'up' : 'down'} text-xs text-neutral-400`}></i>
@@ -2538,7 +2541,8 @@ export default function CreateUser() {
                                               const desc = PERMISSION_DESCRIPTIONS[perm] || perm
                                               
                                               let permLabel = ''
-                                              if (perm.startsWith('view_tooltip_')) permLabel = 'View Tooltip / Details'
+                                              if (perm.startsWith('view_plot_')) permLabel = 'View Unit Block Only'
+                                              else if (perm.startsWith('view_tooltip_')) permLabel = 'View Tooltip / Details'
                                               else if (perm.startsWith('edit_unit_')) permLabel = 'Edit Unit Details'
                                               else if (perm.startsWith('edit_timeline_')) permLabel = 'Edit Timeline'
 

@@ -1050,6 +1050,7 @@ export default function PermissionsPage() {
                 ].map((status) => {
                   const statusExpanded = !!expandedStatus[status.key];
                   const statusPerms = [
+                    `view_plot_${status.key}`,
                     `view_tooltip_${status.key}`,
                     `edit_unit_${status.key}`,
                     `edit_timeline_${status.key}`
@@ -1069,7 +1070,7 @@ export default function PermissionsPage() {
                             {status.label}
                           </span>
                           <span className="text-[10px] text-neutral-400 font-normal">
-                            ({checkedCount}/3 selected)
+                            ({checkedCount}/4 selected)
                           </span>
                         </div>
                         <i className={`fas fa-chevron-${statusExpanded ? 'up' : 'down'} text-xs text-neutral-400`}></i>
@@ -1081,13 +1082,15 @@ export default function PermissionsPage() {
                             const isChecked = rolePermissions.includes(perm);
                             const desc = PERMISSION_DESCRIPTIONS[perm] || perm;
                             
-                            const permLabel = perm.startsWith('view_tooltip_')
-                              ? 'View Tooltip / Details'
-                              : perm.startsWith('edit_unit_')
-                                ? 'Edit Unit Details'
-                                : perm.startsWith('edit_timeline_')
-                                  ? 'Edit Timeline'
-                                  : '';
+                            const permLabel = perm.startsWith('view_plot_')
+                              ? 'View Unit Block Only'
+                              : perm.startsWith('view_tooltip_')
+                                ? 'View Tooltip / Details'
+                                : perm.startsWith('edit_unit_')
+                                  ? 'Edit Unit Details'
+                                  : perm.startsWith('edit_timeline_')
+                                    ? 'Edit Timeline'
+                                    : '';
 
                             return (
                               <PermissionToggle

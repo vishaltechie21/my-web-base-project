@@ -12,6 +12,7 @@ type InventoryListViewProps = {
   blocks?: Array<{ id: string; name: string; grid_rows: number; grid_cols: number; number_of_plots: number }>
   getPlotTooltipContent?: (plot: Plot | null) => string
   isPlotEditable?: (plot: Plot | null) => boolean
+  isPlotClickable?: (plot: Plot | null) => boolean
   userRole?: string
 }
 
@@ -27,6 +28,7 @@ const InventoryListView = memo(function InventoryListView({
   blocks,
   getPlotTooltipContent,
   isPlotEditable,
+  isPlotClickable,
   userRole
 }: InventoryListViewProps) {
   const hasPlots = plots.length > 0
@@ -253,7 +255,7 @@ const InventoryListView = memo(function InventoryListView({
               <tbody>
                 {sortedPlotsForTable.map(plot => {
                   const statusColors = PLOT_STATUS_COLORS[plot.status]
-                  const isEditable = plot.status !== 'sold'
+                  const isClickable = isPlotClickable?.(plot) ?? true
                   return (
                     <tr
                       key={plot.id ?? `${plot.block_id || 'project'}-${plot.grid_row ?? 0}-${plot.grid_col ?? 0}`}
@@ -279,9 +281,9 @@ const InventoryListView = memo(function InventoryListView({
                       <td className="py-3 pr-0 text-right">
                         <button
                           type="button"
-                          disabled={!isEditable}
+                          disabled={!isClickable}
                           onClick={() => onSelectPlot(plot)}
-                          className={`inline-flex items-center px-3 py-1.5 rounded-md text-sm font-medium transition-colors duration-200 ${isEditable
+                          className={`inline-flex items-center px-3 py-1.5 rounded-md text-sm font-medium transition-colors duration-200 ${isClickable
                             ? 'bg-primary text-white hover:bg-primary-dark cursor-pointer'
                             : 'bg-neutral-200 text-neutral-500 cursor-not-allowed'
                             }`}
@@ -364,13 +366,14 @@ const InventoryListView = memo(function InventoryListView({
                       const plot = cell.plot
                       const statusColors = plot ? PLOT_STATUS_COLORS[plot.status] : null
                       const editable = isPlotEditable?.(plot ?? null) ?? !plot
+                      const clickable = isPlotClickable?.(plot ?? null) ?? !plot
                       // Use the actual grid position stored in cell, not calculated from visual index
                       const row = cell.gridRow
                       const col = cell.gridCol
                       const normalizedBlockId = section.blockId === 'other' || section.blockId === 'no-block' ? null : section.blockId
 
                       const handleCellSelect = () => {
-                        if (!editable) return
+                        if (!clickable) return
                         if (plot) {
                           onSelectPlot(plot)
                           return
@@ -385,6 +388,7 @@ const InventoryListView = memo(function InventoryListView({
                           plot={plot}
                           statusColors={statusColors}
                           isEditable={editable}
+                          isClickable={clickable}
                           onClick={handleCellSelect}
                           tooltipContent={
                             plot ? (getPlotTooltipContent?.(plot) ?? '') : `Empty slot • ${section.blockName}`

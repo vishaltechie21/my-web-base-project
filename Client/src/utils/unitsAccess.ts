@@ -43,7 +43,9 @@ export function canViewInventoryDashboardMetric(
 ): boolean {
   if (hasPermission('access_inventory_dashboard')) return true;
   if (hasPermission('module_access_inventory')) return true;
+  const viewPlotPerm = viewPerm.replace('view_tooltip_', 'view_plot_') as OrganizationPermission;
   return (
+    hasPermission(viewPlotPerm) ||
     hasPermission(viewPerm) ||
     hasPermission(editUnitPerm) ||
     hasPermission(editTimelinePerm)
