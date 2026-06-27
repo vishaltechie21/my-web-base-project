@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { useNavigate, useParams } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import { useProfile } from '../hooks/useProfile';
-import { useSocketContext } from '../hooks/useSocketContext';
 import { usePermissions } from '../components/layout/permissions-context';
 import { SupportTicketService } from '../services/supportTicketService';
-import type { TicketMessage, TicketStatus, TicketWithMessages } from '../types/supportTicket';
+import type { TicketStatus, TicketWithMessages } from '../types/supportTicket';
 
 type DetailTab = 'information' | 'conversation' | 'timeline';
 
@@ -26,18 +25,21 @@ export default function SupportTicketDetail() {
   const { hasPermission } = usePermissions();
   // Organization role always has permission to change ticket status, users need the permission
   const canChangeTicketStatus = profile?.role === 'organization' || hasPermission('resolve_support_ticket');
-  const { socket, isConnected } = useSocketContext();
+  // TODO: Conversation feature disabled
+  // const { socket, isConnected } = useSocketContext();
   const [ticket, setTicket] = useState<TicketWithMessages | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [message, setMessage] = useState('');
-  const [isSendingMessage, setIsSendingMessage] = useState(false);
+  // TODO: Conversation feature disabled
+  // const [message, setMessage] = useState('');
+  // const [isSendingMessage, setIsSendingMessage] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [activeTab, setActiveTab] = useState<DetailTab>('information');
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  // const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
+  // TODO: Conversation feature disabled
+  // const scrollToBottom = () => {
+  //   messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  // };
 
   const loadTicket = useCallback(async () => {
     if (!ticketId) return;
@@ -65,93 +67,97 @@ export default function SupportTicketDetail() {
     }
   }, [ticketId, loadTicket]);
 
-  useEffect(() => {
-    if (activeTab === 'conversation') {
-      scrollToBottom();
-    }
-  }, [ticket?.messages, activeTab]);
+  // TODO: Conversation feature disabled - scroll to bottom effect
+  // useEffect(() => {
+  //   if (activeTab === 'conversation') {
+  //     scrollToBottom();
+  //   }
+  // }, [ticket?.messages, activeTab]);
 
-  useEffect(() => {
-    if (!socket || !isConnected || !ticketId) return;
+  // TODO: Conversation feature disabled - keeping code commented for potential future use
+  // Socket listeners for real-time message updates
+  // useEffect(() => {
+  //   if (!socket || !isConnected || !ticketId) return;
 
-    socket.emit('support-ticket:join', ticketId);
+  //   socket.emit('support-ticket:join', ticketId);
 
-    const handleNewMessage = (newMessage: TicketMessage) => {
-      setTicket((prev) => {
-        if (!prev) return prev;
+  //   const handleNewMessage = (newMessage: TicketMessage) => {
+  //     setTicket((prev) => {
+  //       if (!prev) return prev;
 
-        const exists = prev.messages.some((item) => item.id === newMessage.id);
-        if (exists) return prev;
+  //       const exists = prev.messages.some((item) => item.id === newMessage.id);
+  //       if (exists) return prev;
 
-        return {
-          ...prev,
-          messages: [...prev.messages, newMessage],
-          updated_at: new Date().toISOString()
-        };
-      });
+  //       return {
+  //         ...prev,
+  //         messages: [...prev.messages, newMessage],
+  //         updated_at: new Date().toISOString()
+  //       };
+  //     });
 
-      setTimeout(scrollToBottom, 100);
-    };
+  //     setTimeout(scrollToBottom, 100);
+  //   };
 
-    const handleStatusUpdate = (data: { status: TicketStatus; updated_at: string; resolved_at?: string; closed_at?: string }) => {
-      setTicket((prev) => {
-        if (!prev) return prev;
+  //   const handleStatusUpdate = (data: { status: TicketStatus; updated_at: string; resolved_at?: string; closed_at?: string }) => {
+  //     setTicket((prev) => {
+  //       if (!prev) return prev;
 
-        return {
-          ...prev,
-          status: data.status,
-          updated_at: data.updated_at,
-          resolved_at: data.resolved_at || prev.resolved_at,
-          closed_at: data.closed_at || prev.closed_at
-        };
-      });
-    };
+  //       return {
+  //         ...prev,
+  //         status: data.status,
+  //         updated_at: data.updated_at,
+  //         resolved_at: data.resolved_at || prev.resolved_at,
+  //         closed_at: data.closed_at || prev.closed_at
+  //       };
+  //     });
+  //   };
 
-    socket.on('support-ticket:new-message', handleNewMessage);
-    socket.on('support-ticket:status-update', handleStatusUpdate);
+  //   socket.on('support-ticket:new-message', handleNewMessage);
+  //   socket.on('support-ticket:status-update', handleStatusUpdate);
 
-    return () => {
-      socket.emit('support-ticket:leave', ticketId);
-      socket.off('support-ticket:new-message', handleNewMessage);
-      socket.off('support-ticket:status-update', handleStatusUpdate);
-    };
-  }, [socket, isConnected, ticketId]);
+  //   return () => {
+  //     socket.emit('support-ticket:leave', ticketId);
+  //     socket.off('support-ticket:new-message', handleNewMessage);
+  //     socket.off('support-ticket:status-update', handleStatusUpdate);
+  //   };
+  // }, [socket, isConnected, ticketId]);
 
-  const handleSendMessage = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  // TODO: Conversation feature disabled - keeping code commented for potential future use
+  // const handleSendMessage = async (e: React.FormEvent<HTMLFormElement>) => {
+  //   e.preventDefault();
 
-    if (!message.trim() || !ticketId || !ticket) return;
+  //   if (!message.trim() || !ticketId || !ticket) return;
 
-    setIsSendingMessage(true);
-    try {
-      const newMessage = await SupportTicketService.addMessage(ticketId, message.trim());
+  //   setIsSendingMessage(true);
+  //   try {
+  //     const newMessage = await SupportTicketService.addMessage(ticketId, message.trim());
 
-      setTicket({
-        ...ticket,
-        messages: [...ticket.messages, newMessage]
-      });
+  //     setTicket({
+  //       ...ticket,
+  //       messages: [...ticket.messages, newMessage]
+  //     });
 
-      if (socket && isConnected) {
-        socket.emit('support-ticket:message-sent', {
-          ticketId,
-          message: newMessage
-        });
-      }
+  //     if (socket && isConnected) {
+  //       socket.emit('support-ticket:message-sent', {
+  //         ticketId,
+  //         message: newMessage
+  //       });
+  //     }
 
-      setMessage('');
-      setActiveTab('conversation');
-      scrollToBottom();
-    } catch (error) {
-      console.error('Failed to send message:', error);
-      await Swal.fire({
-        icon: 'error',
-        title: 'Error',
-        text: 'Failed to send message'
-      });
-    } finally {
-      setIsSendingMessage(false);
-    }
-  };
+  //     setMessage('');
+  //     setActiveTab('conversation');
+  //     scrollToBottom();
+  //   } catch (error) {
+  //     console.error('Failed to send message:', error);
+  //     await Swal.fire({
+  //       icon: 'error',
+  //       title: 'Error',
+  //       text: 'Failed to send message'
+  //     });
+  //   } finally {
+  //     setIsSendingMessage(false);
+  //   }
+  // };
 
   const handleStatusChange = async (newStatus: TicketStatus) => {
     if (!ticketId || !ticket) return;
@@ -245,7 +251,8 @@ export default function SupportTicketDetail() {
     return tones[tone];
   };
 
-  const isMessageFromCurrentUser = (msg: TicketMessage) => msg.user_id === profile?.id;
+  // TODO: Conversation feature disabled - helper functions
+  // const isMessageFromCurrentUser = (msg: TicketMessage) => msg.user_id === profile?.id;
 
   const formatDateTime = (value?: string) => {
     if (!value) return '-';
@@ -257,18 +264,19 @@ export default function SupportTicketDetail() {
     return formatDistanceToNow(new Date(value), { addSuffix: true });
   };
 
-  const getDateLabel = (date: Date) => {
-    const today = new Date();
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
+  // TODO: Conversation feature disabled - date label helper for grouping messages
+  // const getDateLabel = (date: Date) => {
+  //   const today = new Date();
+  //   const yesterday = new Date(today);
+  //   yesterday.setDate(yesterday.getDate() - 1);
 
-    const isToday = date.toDateString() === today.toDateString();
-    const isYesterday = date.toDateString() === yesterday.toDateString();
+  //   const isToday = date.toDateString() === today.toDateString();
+  //   const isYesterday = date.toDateString() === yesterday.toDateString();
 
-    if (isToday) return 'Today';
-    if (isYesterday) return 'Yesterday';
-    return format(date, 'MM/dd/yyyy');
-  };
+  //   if (isToday) return 'Today';
+  //   if (isYesterday) return 'Yesterday';
+  //   return format(date, 'MM/dd/yyyy');
+  // };
 
   const statusAction = useMemo(() => {
     if (!ticket) return null;
@@ -358,34 +366,35 @@ export default function SupportTicketDetail() {
     return items.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [ticket]);
 
-  const groupedMessages = useMemo(() => {
-    if (!ticket) return [];
+  // TODO: Conversation feature disabled - grouped messages for displaying in timeline
+  // const groupedMessages = useMemo(() => {
+  //   if (!ticket) return [];
 
-    const groups: Array<{ dateLabel: string; messages: TicketMessage[] }> = [];
-    let currentDateLabel: string | null = null;
-    let currentGroup: TicketMessage[] = [];
+  //   const groups: Array<{ dateLabel: string; messages: TicketMessage[] }> = [];
+  //   let currentDateLabel: string | null = null;
+  //   let currentGroup: TicketMessage[] = [];
 
-    ticket.messages.forEach((msg) => {
-      const msgDate = new Date(msg.created_at);
-      const dateLabel = getDateLabel(msgDate);
+  //   ticket.messages.forEach((msg) => {
+  //     const msgDate = new Date(msg.created_at);
+  //     const dateLabel = getDateLabel(msgDate);
 
-      if (dateLabel !== currentDateLabel) {
-        if (currentGroup.length > 0) {
-          groups.push({ dateLabel: currentDateLabel!, messages: currentGroup });
-        }
-        currentDateLabel = dateLabel;
-        currentGroup = [msg];
-      } else {
-        currentGroup.push(msg);
-      }
-    });
+  //     if (dateLabel !== currentDateLabel) {
+  //       if (currentGroup.length > 0) {
+  //         groups.push({ dateLabel: currentDateLabel!, messages: currentGroup });
+  //       }
+  //       currentDateLabel = dateLabel;
+  //       currentGroup = [msg];
+  //     } else {
+  //       currentGroup.push(msg);
+  //     }
+  //   });
 
-    if (currentGroup.length > 0 && currentDateLabel) {
-      groups.push({ dateLabel: currentDateLabel, messages: currentGroup });
-    }
+  //   if (currentGroup.length > 0 && currentDateLabel) {
+  //     groups.push({ dateLabel: currentDateLabel, messages: currentGroup });
+  //   }
 
-    return groups;
-  }, [ticket]);
+  //   return groups;
+  // }, [ticket]);
 
   if (isLoading) {
     return (
@@ -414,9 +423,16 @@ export default function SupportTicketDetail() {
     );
   }
 
+  // TODO: Conversation feature disabled
+  // const tabs: Array<{ key: DetailTab; label: string; icon: string }> = [
+  //   { key: 'information', label: 'Information', icon: 'fas fa-file-lines' },
+  //   { key: 'conversation', label: `Conversation (${ticket.messages.length})`, icon: 'far fa-comment' },
+  //   { key: 'timeline', label: 'Timeline', icon: 'fas fa-clock-rotate-left' }
+  // ];
+
   const tabs: Array<{ key: DetailTab; label: string; icon: string }> = [
     { key: 'information', label: 'Information', icon: 'fas fa-file-lines' },
-    { key: 'conversation', label: `Conversation (${ticket.messages.length})`, icon: 'far fa-comment' },
+    // { key: 'conversation', label: `Conversation (${ticket.messages.length})`, icon: 'far fa-comment' }, // DISABLED
     { key: 'timeline', label: 'Timeline', icon: 'fas fa-clock-rotate-left' }
   ];
 
@@ -663,6 +679,7 @@ export default function SupportTicketDetail() {
         </div>
       )}
 
+      {/* TODO: Conversation feature disabled - keeping code commented for potential future use
       {activeTab === 'conversation' && (
         <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
           <div className="border-b border-gray-200 px-6 py-4">
@@ -779,6 +796,7 @@ export default function SupportTicketDetail() {
           </div>
         </div>
       )}
+      */}
 
       {activeTab === 'timeline' && (
         <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
