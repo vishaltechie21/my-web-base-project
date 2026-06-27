@@ -191,6 +191,13 @@ export class LeadAccessService {
       throw new Error('Assignee must have Assign Lead permission');
     }
 
+    if (assignee.role === 'organization') {
+      const perms = Array.isArray(assigneePermissions) ? assigneePermissions : [];
+      if (!perms.includes('assign_leads_to_organization')) {
+        throw new Error('Leads cannot be assigned to this Organization');
+      }
+    }
+
     const leadOrgId = leadOrganizationId ?? effectiveOrganizationId(ctx);
 
     if (userRole === 'organization') {

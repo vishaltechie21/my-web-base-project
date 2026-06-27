@@ -48,6 +48,7 @@ export type OrganizationPermission =
   | 'delete_managers'
   | 'delete_agents'
   | 'assign_lead'
+  | 'assign_leads_to_organization'
   | 'add_managers'
   | 'add_agents'
   | 'create_employees'

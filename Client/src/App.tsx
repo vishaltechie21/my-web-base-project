@@ -534,11 +534,25 @@ export default function App() {
                             />
                             <Route
                               path="/leads/import"
-                              element={<RoleBasedRedirect />}
+                              element={
+                                <AuthorizedRoute
+                                  feature="leads"
+                                  permissionBypass={["access_leads"]}
+                                >
+                                  <ImportLeads />
+                                </AuthorizedRoute>
+                              }
                             />
                             <Route
                               path="/leads/import/create-sample"
-                              element={<RoleBasedRedirect />}
+                              element={
+                                <AuthorizedRoute
+                                  feature="leads"
+                                  permissionBypass={["access_leads"]}
+                                >
+                                  <CreateSampleFilePage />
+                                </AuthorizedRoute>
+                              }
                             />
                             <Route
                               path="/integrations"
