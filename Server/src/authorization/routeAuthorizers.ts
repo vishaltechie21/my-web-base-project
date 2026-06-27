@@ -220,6 +220,12 @@ export const authz = {
     ]),
     manage: authorize('hrms', 'performance.manage'),
   },
+  supportTickets: {
+    module: authorize('support_tickets', 'module'),
+    view: authorize('support_tickets', 'view'),
+    create: authorize('support_tickets', 'create'),
+    resolve: authorize('support_tickets', 'resolve'),
+  },
   feedback: {
     access: authorizeAny([
       { module: 'users', action: 'view' },

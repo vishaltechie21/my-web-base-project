@@ -130,6 +130,11 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, OrganizationPermission | Or
 
   'integrations.whatsapp': 'access_whatsapp',
   'integrations.google_ads': 'access_google_ads',
+
+  'support_tickets.module': 'module_access_support_tickets',
+  'support_tickets.view': 'access_support_tickets',
+  'support_tickets.create': 'create_support_ticket',
+  'support_tickets.resolve': 'resolve_support_ticket',
 };
 
 export function getModuleActionKey(module: string, action: string): string {

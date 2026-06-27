@@ -170,6 +170,10 @@ function legacyPermissionToFeature(legacyPermission: string): string | null {
     view_own_strong_held_units: 'units',
     view_own_booked_units: 'units',
     change_unit_status_via_deal_stages: 'units',
+    module_access_support_tickets: 'support_tickets',
+    access_support_tickets: 'support_tickets',
+    create_support_ticket: 'support_tickets',
+    resolve_support_ticket: 'support_tickets',
   };
 
   return map[legacyPermission] ?? null;

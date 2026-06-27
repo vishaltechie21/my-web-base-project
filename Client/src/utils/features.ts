@@ -17,6 +17,7 @@ export const FEATURE_DESCRIPTIONS: Partial<Record<CRMFeature, string>> = {
   units: 'Manage real estate projects and plot inventory',
   hrms: 'Complete HRMS with employee management, attendance, leaves, performance, and payroll',
   personal_hrms: 'Employee self-service HRMS – view personal attendance, leaves, performance, and tasks',
+  support_tickets: 'Create and manage support tickets for customer issues',
   live_messages: 'Real-time WhatsApp messages for all leads',
   hrms_employees: 'Manage employees, schedules, and profile status',
   hrms_attendance: 'Attendance records monitor and schedules',
@@ -45,6 +46,7 @@ export const FEATURE_ICONS: Record<CRMFeature, string> = {
   hrms: 'fas fa-user-tie',
   personal_hrms: 'fas fa-user-clock',
   organizations_management: 'fas fa-building',
+  support_tickets: 'fas fa-headset',
   live_messages: 'fab fa-whatsapp',
   hrms_employees: 'fas fa-id-card',
   hrms_attendance: 'fas fa-calendar-check',
@@ -68,7 +70,8 @@ export const CRM_FEATURES: CRMFeature[] = [
   'analytics',
   'team_management',
   'assignment_rules',
-  'units'
+  'units',
+  'support_tickets'
 ]
 
 export const HRMS_FEATURES: CRMFeature[] = [
@@ -212,6 +215,8 @@ export async function hasFeature(user: CrmUserProfile | null, feature: CRMFeatur
 
   // Organizations get features from their own record
   if (user.role === 'organization') {
+    // Organizations always have support_tickets feature by default
+    if (feature === 'support_tickets') return true
     if (!user.features) return false
     const validatedFeatures = validateFeatures(user.features as string[])
     return checkFeatureMatching(validatedFeatures, feature)
@@ -251,6 +256,8 @@ export function hasFeatureSync(user: CrmUserProfile | null, feature: CRMFeature,
 
   // Organizations check their own features
   if (user.role === 'organization') {
+    // Organizations always have support_tickets feature by default
+    if (feature === 'support_tickets') return true
     if (!user.features) return false
     const validatedFeatures = validateFeatures(user.features as string[])
     return checkFeatureMatching(validatedFeatures, feature)
@@ -309,7 +316,12 @@ export async function getUserFeatures(user: CrmUserProfile | null): Promise<CRMF
 
   // Organizations get features from their own record
   if (user.role === 'organization') {
-    return resolveFeatures(validateFeatures((user.features || []) as string[]))
+    const orgFeatures = validateFeatures((user.features || []) as string[])
+    // Organizations always have support_tickets feature by default
+    if (!orgFeatures.includes('support_tickets')) {
+      orgFeatures.push('support_tickets')
+    }
+    return resolveFeatures(orgFeatures)
   }
 
   if (['manager', 'agent', 'other'].includes(user.role)) {
@@ -335,6 +347,7 @@ export function getAvailableFeatures(): CRMFeature[] {
     'team_management',
     'assignment_rules',
     'units',
+    'support_tickets',
     'hrms',
     'personal_hrms',
     'organizations_management',

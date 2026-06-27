@@ -286,6 +286,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     showInventoryProjects,
     showOverdueUnits,
     showOverduePriceUnits,
+    canAccessSupportTickets,
   } = navAccess
 
   const hasTeamManagementFeature = hasFeature('team_management')
@@ -1144,20 +1145,22 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         </div>
       )}
 
-      <div>
-        <div className={`flex flex-col space-y-1.5 ${collapsed ? 'items-center' : ''}`}>
-          <NavItem
-            to="/support-tickets"
-            icon={<i className="fas fa-ticket-alt" aria-hidden></i>}
-            label="Support Tickets"
-            onClick={onNavigate}
-            collapsed={collapsed}
-            iconColorClass="text-neutral-500"
-            activeVariant="neutral"
-            {...guardProps}
-          />
+      {canAccessSupportTickets && (
+        <div>
+          <div className={`flex flex-col space-y-1.5 ${collapsed ? 'items-center' : ''}`}>
+            <NavItem
+              to="/support-tickets"
+              icon={<i className="fas fa-ticket-alt" aria-hidden></i>}
+              label="Support Tickets"
+              onClick={onNavigate}
+              collapsed={collapsed}
+              iconColorClass="text-neutral-500"
+              activeVariant="neutral"
+              {...guardProps}
+            />
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

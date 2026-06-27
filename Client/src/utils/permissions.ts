@@ -129,6 +129,10 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   revoke_team_sessions: 'Revoke active sessions for users in your visible team',
   access_performance_reports: 'View performance reports for yourself and your visible team',
   access_inventory_dashboard: 'View Inventory Dashboard for your assigned projects',
+  module_access_support_tickets: 'Allow access to Support Tickets module',
+  access_support_tickets: 'View all support tickets in organization (like organization role)',
+  create_support_ticket: 'Allow creating new support tickets',
+  resolve_support_ticket: 'Allow changing ticket status (in progress, resolved, closed, etc.)',
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
@@ -201,6 +205,10 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'revoke_team_sessions',
   'access_performance_reports',
   'access_inventory_dashboard',
+  'module_access_support_tickets',
+  'access_support_tickets',
+  'create_support_ticket',
+  'resolve_support_ticket',
 ]
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
@@ -315,6 +323,10 @@ export const PERMISSION_TO_FEATURE_MAP: Partial<Record<OrganizationPermission, C
   available_for_calls: 'leads',
   edit_lead_status: 'leads',
   edit_deal_stages: 'deals',
+  module_access_support_tickets: 'support_tickets',
+  access_support_tickets: 'support_tickets',
+  create_support_ticket: 'support_tickets',
+  resolve_support_ticket: 'support_tickets',
   // Session permissions are standalone — grantable without enabling the Team Management module.
 }
 
