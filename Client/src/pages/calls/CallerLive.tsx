@@ -6,6 +6,7 @@ import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
 import { metaSocket } from '../../lib/socket';
 import { formatCallTime } from '../../utils/timeFormat';
+import { fetchVisibleTeamUsers, hasTeamVisibility } from '../../utils/teamVisibility';
 import Swal from 'sweetalert2';
 
 interface LiveCall {
@@ -173,21 +174,18 @@ export default function CallerLivePage() {
                 .gte('created_at', new Date(Date.now() - 10 * 60 * 1000).toISOString())
                 .order('call_start_time', { ascending: false });
 
-            // Role-based visibility
-            if (user?.role === 'agent') {
-                query = query.eq('agent_id', user.id);
-            } else if (user?.role === 'manager') {
-                const { data: teamAgents } = await supabase
-                    .from('users')
-                    .select('id')
-                    .eq('parent_id', user.id)
-                    .eq('role', 'agent');
-                const agentIds = (teamAgents || []).map((a) => a.id);
-                if (agentIds.length > 0) {
-                    query = query.in('agent_id', agentIds);
-                } else {
-                    setLiveCalls([]);
-                    return;
+            // Role-based visibility (structural team + delegated grants)
+            if (user?.role !== 'organization' && user?.role !== 'administrator') {
+                if (hasTeamVisibility(user)) {
+                    const teamAgents = await fetchVisibleTeamUsers(user, 'id');
+                    const agentIds = teamAgents.map((a) => a.id);
+                    if (agentIds.length > 0) {
+                        query = query.in('agent_id', [user.id, ...agentIds]);
+                    } else {
+                        query = query.eq('agent_id', user.id);
+                    }
+                } else if (user?.role === 'agent') {
+                    query = query.eq('agent_id', user.id);
                 }
             }
 

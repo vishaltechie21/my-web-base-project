@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
 import { useProfile } from '../hooks/useProfile';
 import { formatCallTime } from '../utils/timeFormat';
-import { API_BASE_URL, getAuthHeaders } from '../api';
+import { buildPhoneVariants } from '../utils/phoneUtils';
+import { getTeamScopeUserIds, hasTeamVisibility } from '../utils/teamVisibility';
 
 interface MissedCall {
   id: string;
@@ -17,6 +19,46 @@ interface MissedCall {
 
 const PREVIEW_LIMIT = 7;
 const ORG_FULL_LIMIT = 500;
+const MISSED_STATUSES = ['missed', 'no_answer', 'busy'] as const;
+const AGENT_ID_CHUNK_SIZE = 80;
+
+function chunkIds(ids: string[]): string[][] {
+  if (ids.length <= AGENT_ID_CHUNK_SIZE) {
+    return [ids];
+  }
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += AGENT_ID_CHUNK_SIZE) {
+    chunks.push(ids.slice(i, i + AGENT_ID_CHUNK_SIZE));
+  }
+  return chunks;
+}
+
+function normalizeMissedCalls(data: unknown): MissedCall[] {
+  if (!Array.isArray(data)) {
+    return [];
+  }
+
+  return data.map((row) => {
+    const record = row as Record<string, unknown>;
+    const leads = record.leads;
+    const users = record.users;
+
+    return {
+      id: String(record.id ?? ''),
+      caller_number: String(record.caller_number ?? ''),
+      called_number: (record.called_number as string | null) ?? null,
+      call_start_time: String(record.call_start_time ?? ''),
+      call_type: String(record.call_type ?? ''),
+      tata_agent_name: (record.tata_agent_name as string | null) ?? null,
+      leads: Array.isArray(leads)
+        ? (leads[0] as MissedCall['leads']) ?? null
+        : (leads as MissedCall['leads']) ?? null,
+      users: Array.isArray(users)
+        ? (users[0] as MissedCall['users']) ?? null
+        : (users as MissedCall['users']) ?? null,
+    };
+  });
+}
 
 interface MissedCallNotificationsProps {
   /** When true, loads all org missed calls (scrollable) instead of the latest 7 preview. */
@@ -38,39 +80,109 @@ export default function MissedCallNotifications({ showAll = false }: MissedCallN
         return;
       }
 
+      const organizationId = user.organization_id || user.id;
+      if (!organizationId) {
+        setLoading(false);
+        return;
+      }
+
       try {
-        const params: Record<string, string> = {
-          status: 'missed',
-          page: '1',
-          limit: String(showAll ? ORG_FULL_LIMIT : PREVIEW_LIMIT),
-          sortField: 'call_start_time',
-          sortOrder: 'desc'
+        const resultLimit = showAll ? ORG_FULL_LIMIT : PREVIEW_LIMIT;
+
+        const buildScopedQuery = (agentIds: string[] | null) => {
+          let q = supabase
+            .from('call_logs')
+            .select(
+              'id, caller_number, called_number, call_start_time, call_type, tata_agent_name, leads!left(full_name, phone), users!call_logs_agent_id_fkey(name)',
+              { count: 'exact' }
+            )
+            .eq('organization_id', organizationId)
+            .in('call_status', [...MISSED_STATUSES]);
+
+          if (activeTab === 'CallerDesk') {
+            q = q.eq('calling_platform', 'callerdesk');
+          } else if (activeTab === 'IvrWale') {
+            q = q.eq('calling_platform', 'ivrwale');
+          }
+
+          if (agentIds) {
+            q = agentIds.length === 1 ? q.eq('agent_id', agentIds[0]) : q.in('agent_id', agentIds);
+          }
+
+          return q;
         };
 
-        if (activeTab === 'CallerDesk') {
-          params.platform = 'callerdesk';
-        } else if (activeTab === 'IvrWale') {
-          params.platform = 'ivrwale';
+        let rows: MissedCall[] = [];
+        let count = 0;
+
+        if (user.role === 'organization' || user.role === 'administrator') {
+          const { data, error, count: total } = await buildScopedQuery(null)
+            .order('call_start_time', { ascending: false })
+            .limit(resultLimit);
+          if (error) throw error;
+          rows = normalizeMissedCalls(data);
+          count = total ?? rows.length;
+        } else if (hasTeamVisibility(user)) {
+          const teamUserIds = getTeamScopeUserIds(user);
+          const chunks = chunkIds(teamUserIds);
+          const chunkResults = await Promise.all(
+            chunks.map((agentIds) =>
+              buildScopedQuery(agentIds)
+                .order('call_start_time', { ascending: false })
+                .limit(resultLimit)
+            )
+          );
+
+          for (const result of chunkResults) {
+            if (result.error) {
+              throw result.error;
+            }
+          }
+
+          rows = chunkResults
+            .flatMap((result) => normalizeMissedCalls(result.data))
+            .sort(
+              (a, b) =>
+                new Date(b.call_start_time).getTime() - new Date(a.call_start_time).getTime()
+            )
+            .slice(0, resultLimit);
+
+          count = chunkResults.reduce((sum, result) => sum + (result.count ?? 0), 0);
+        } else if (user.role === 'agent') {
+          let q = buildScopedQuery(null);
+          const variants = user.phone ? buildPhoneVariants(user.phone) : [];
+          if (variants.length > 0) {
+            const orParts: string[] = [];
+            variants.forEach((v) => {
+              orParts.push(`caller_number.ilike.%${v}%`);
+              orParts.push(`called_number.ilike.%${v}%`);
+            });
+            orParts.push(`agent_id.eq.${user.id}`);
+            q = q.or(orParts.join(','));
+          } else {
+            q = q.eq('agent_id', user.id);
+          }
+          const { data, error, count: total } = await q
+            .order('call_start_time', { ascending: false })
+            .limit(resultLimit);
+          if (error) throw error;
+          rows = normalizeMissedCalls(data);
+          count = total ?? rows.length;
+        } else {
+          const { data, error, count: total } = await buildScopedQuery([user.id])
+            .order('call_start_time', { ascending: false })
+            .limit(resultLimit);
+          if (error) throw error;
+          rows = normalizeMissedCalls(data);
+          count = total ?? rows.length;
         }
 
-        const qs = new URLSearchParams(params).toString();
-        const response = await fetch(`${API_BASE_URL}/api/call-logs?${qs}`, {
-          headers: getAuthHeaders()
-        });
-
-        if (!response.ok) {
-          throw new Error('Failed to fetch missed calls');
-        }
-
-        const result = await response.json();
-        const rawLogs = result.data || [];
-
-        setMissedCalls(rawLogs as MissedCall[]);
-        if (result.count !== undefined) {
-          setTotalCount(result.count);
-        }
+        setMissedCalls(rows);
+        setTotalCount(count);
       } catch (err) {
         console.error('Error fetching missed calls:', err);
+        setMissedCalls([]);
+        setTotalCount(0);
       } finally {
         setLoading(false);
       }
@@ -79,11 +191,8 @@ export default function MissedCallNotifications({ showAll = false }: MissedCallN
     fetchMissedCalls();
   }, [user, activeTab, showAll]);
 
-
   return (
     <div className="bg-white rounded-lg border border-black p-4 shadow-sm h-full flex flex-col min-w-0">
-
-      {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-[20px] font-bold text-[#1e3a5f] flex items-center">
           <i className="fas fa-phone-slash text-[#cf3833] mr-2"></i>
@@ -92,7 +201,6 @@ export default function MissedCallNotifications({ showAll = false }: MissedCallN
         <span className="text-[12px] font-medium text-neutral-400">{totalCount} missed</span>
       </div>
 
-      {/* Tabs */}
       <div className="flex items-center gap-6 border-b border-neutral-200 mb-5">
         <button
           onClick={() => setActiveTab('CallerDesk')}
@@ -110,7 +218,6 @@ export default function MissedCallNotifications({ showAll = false }: MissedCallN
         </button>
       </div>
 
-      {/* Sub Header */}
       <div className="mb-3">
         <h3 className="text-[14px] font-medium text-[#466a87]">
           {showAll
@@ -133,7 +240,12 @@ export default function MissedCallNotifications({ showAll = false }: MissedCallN
           <div className={`space-y-2.5${showAll ? ' flex-1 min-h-0 overflow-y-auto pr-1' : ''}`}>
             {missedCalls.map((call) => {
               const timeInfo = formatCallTime(call.call_start_time);
-              const displayName = call.leads?.full_name || call.users?.name || call.tata_agent_name || call.caller_number || 'Unknown Caller';
+              const displayName =
+                call.leads?.full_name ||
+                call.users?.name ||
+                call.tata_agent_name ||
+                call.caller_number ||
+                'Unknown Caller';
 
               return (
                 <div
@@ -147,7 +259,9 @@ export default function MissedCallNotifications({ showAll = false }: MissedCallN
                     </div>
                     <div className="flex flex-col min-w-0">
                       <span className="font-semibold text-[#c83a34] text-[15px] truncate">{displayName}</span>
-                      <span className="text-[#db5855] text-[13px] mt-0.5">{timeInfo.date} {timeInfo.time}</span>
+                      <span className="text-[#db5855] text-[13px] mt-0.5">
+                        {timeInfo.date} {timeInfo.time}
+                      </span>
                     </div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0 ml-4">

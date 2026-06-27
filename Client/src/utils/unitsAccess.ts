@@ -43,7 +43,9 @@ export function canViewInventoryDashboardMetric(
 ): boolean {
   if (hasPermission('access_inventory_dashboard')) return true;
   if (hasPermission('module_access_inventory')) return true;
+  const viewPlotPerm = viewPerm.replace('view_tooltip_', 'view_plot_') as OrganizationPermission;
   return (
+    hasPermission(viewPlotPerm) ||
     hasPermission(viewPerm) ||
     hasPermission(editUnitPerm) ||
     hasPermission(editTimelinePerm)
@@ -93,6 +95,16 @@ export function canUserViewOverduePriceUnits(
     return true;
   }
   return hasPermission('can_see_overdue_price');
+}
+
+export function canSeeAllAssignableUsers(profile: CrmUserProfile | null): boolean {
+  if (!profile) {
+    return false;
+  }
+  if (profile.role === 'administrator' || profile.role === 'organization') {
+    return true;
+  }
+  return (profile.permissions ?? []).includes('access_all_org_agents_booked_by');
 }
 
 export function canUserViewUnitsTable(

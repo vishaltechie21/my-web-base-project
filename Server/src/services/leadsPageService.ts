@@ -1,6 +1,11 @@
 import { supabase } from '../config/database.js'
 import type { LeadAccessContext } from './leadAccess.js'
 import { LeadAccessService } from './LeadAccessService.js'
+import {
+  assertLeadRecords,
+  LeadSourceTrackingService,
+  type LeadRecord,
+} from './leadSourceTrackingService.js'
 
 const LEAD_SELECT = `
   *,
@@ -38,7 +43,7 @@ export class LeadsPageService {
     }
 
     const chunkSize = 1000
-    const allLeads: unknown[] = []
+    const allLeads: LeadRecord[] = []
     let offset = 0
     let hasMore = true
 
@@ -52,6 +57,7 @@ export class LeadsPageService {
       const { data, error } = await q.range(offset, offset + chunkSize - 1)
       if (error) throw error
       if (data && data.length > 0) {
+        assertLeadRecords(data)
         allLeads.push(...data)
         offset += chunkSize
         hasMore = data.length === chunkSize
@@ -72,12 +78,27 @@ export class LeadsPageService {
       }
     }
 
-    return { leads: allLeads, organizations }
+    // Safely attach tracking data - if it fails, return leads without tracking
+    let leadsWithTracking
+    try {
+      leadsWithTracking = await LeadSourceTrackingService.attachTrackingToLeads(allLeads)
+    } catch (trackingError) {
+      console.error('Failed to attach lead source tracking, returning leads without tracking:', trackingError)
+      // Return leads with empty tracking arrays as fallback
+      leadsWithTracking = allLeads.map(lead => ({
+        ...lead,
+        lead_source_tracking: [],
+        total_enquiries: Math.max(Number(lead.enquiry_count ?? 1), 1),
+      }))
+    }
+
+    return { leads: leadsWithTracking, organizations }
   }
 
   static async getAssignableUsersForLeadsList(
     ctx: LeadAccessContext,
-    forOrganizationId?: string | null
+    forOrganizationId?: string | null,
+    allOrgUsers = false
   ): Promise<
     { id: string; name: string; email: string; role: string; organization_id: string | null; phone?: string | null }[]
   > {
@@ -91,22 +112,30 @@ export class LeadsPageService {
       .order('name')
 
     const orgId =
-      userRole === 'organization' ? userId : (ctx.organizationId ?? null)
+      userRole === 'organization'
+        ? userId
+        : (userRole === 'administrator' && forOrganizationId
+          ? forOrganizationId
+          : (ctx.organizationId ?? null))
 
-    if (userRole === 'organization') {
-      q = q.eq('organization_id', userId)
-    } else if (userRole === 'administrator') {
-      if (forOrganizationId) {
-        q = q.eq('organization_id', forOrganizationId)
-      }
-    } else if (orgId) {
-      const descendantIds = await LeadAccessService.getManagerVisibleAssigneeIds(userId, orgId)
-      if (descendantIds.length === 0) {
+    if (allOrgUsers && orgId) {
+      q = q.eq('organization_id', orgId)
+    } else {
+      if (userRole === 'organization') {
+        q = q.eq('organization_id', userId)
+      } else if (userRole === 'administrator') {
+        if (forOrganizationId) {
+          q = q.eq('organization_id', forOrganizationId)
+        }
+      } else if (orgId) {
+        const descendantIds = await LeadAccessService.getManagerVisibleAssigneeIds(userId, orgId)
+        if (descendantIds.length === 0) {
+          return []
+        }
+        q = q.in('id', descendantIds)
+      } else {
         return []
       }
-      q = q.in('id', descendantIds)
-    } else {
-      return []
     }
 
     const { data, error } = await q

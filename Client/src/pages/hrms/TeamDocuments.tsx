@@ -9,6 +9,55 @@ import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
 import { validateInputLength, sanitizeTitleInput, validateTitleInput } from '../../utils/inputSanitizers'
 import { StatCard } from './dashboard/components/StatCard'
+import { hasTeamVisibility } from '../../utils/teamVisibility'
+
+type TeamDocument = HRMSDocument & {
+    user?: { id: string; name: string; email?: string } | null
+}
+
+function getDocumentEmployee(
+    doc: TeamDocument,
+    teamMembers: CrmUserProfile[]
+): { name?: string; email?: string } | null {
+    const member = teamMembers.find(m => m.id === doc.user_id)
+    if (member) {
+        return { name: member.name, email: member.email }
+    }
+    if (doc.user) {
+        return { name: doc.user.name, email: doc.user.email }
+    }
+    return null
+}
+
+async function fetchTeamDocuments(
+    profile: CrmUserProfile,
+    documentService: DocumentService,
+    options: {
+        selectedEmployee: string | null
+        teamMembers: CrmUserProfile[]
+    }
+): Promise<TeamDocument[]> {
+    const { selectedEmployee, teamMembers } = options
+    const isOrgOrAdmin = profile.role === 'organization' || profile.role === 'administrator'
+
+    if (selectedEmployee) {
+        return documentService.getDocuments(selectedEmployee)
+    }
+    if (isOrgOrAdmin) {
+        const orgId = profile.organization_id || profile.id
+        return documentService.getDocuments(undefined, undefined, orgId)
+    }
+    if (profile.role === 'manager') {
+        return documentService.getDocuments(undefined, undefined, undefined, profile.id)
+    }
+    if (teamMembers.length > 0) {
+        return documentService.getDocuments(teamMembers.map(m => m.id))
+    }
+    if (hasTeamVisibility(profile)) {
+        return documentService.getDocuments()
+    }
+    return []
+}
 
 export default function TeamDocuments() {
     const { data: profile, loading: profileLoading } = useProfile()
@@ -16,12 +65,12 @@ export default function TeamDocuments() {
     const [loading, setLoading] = useState(false)
     const [teamMembers, setTeamMembers] = useState<CrmUserProfile[]>([])
     const [selectedEmployee, setSelectedEmployee] = useState<string | null>(null)
-    const [documents, setDocuments] = useState<HRMSDocument[]>([])
+    const [documents, setDocuments] = useState<TeamDocument[]>([])
     const [searchTerm, setSearchTerm] = useState('')
     const [selectedDocTypeFilter, setSelectedDocTypeFilter] = useState<string>('all')
 
-    // Upload Form State
     const [showUploadForm, setShowUploadForm] = useState(false)
+    const [isUploading, setIsUploading] = useState(false)
     const [uploadForm, setUploadForm] = useState({
         employee_id: '',
         document_type: '' as DocumentType,
@@ -57,28 +106,14 @@ export default function TeamDocuments() {
         if (!profile) return
 
         const loadDocs = async () => {
-            const isOrgOrAdmin = profile.role === 'organization' || profile.role === 'administrator';
-            if (!isOrgOrAdmin && teamMembers.length === 0) return;
-
             setLoading(true)
             try {
                 const documentService = new DocumentService(profile)
-                if (selectedEmployee) {
-                    const docs = await documentService.getDocuments(selectedEmployee)
-                    setDocuments(docs)
-                } else if (profile.role === 'organization' || profile.role === 'administrator') {
-                    const orgId = profile.organization_id || profile.id
-                    const docs = await documentService.getDocuments(undefined, undefined, orgId)
-                    setDocuments(docs)
-                } else if (profile.role === 'manager') {
-                    const docs = await documentService.getDocuments(undefined, undefined, undefined, profile.id)
-                    setDocuments(docs)
-                } else {
-                    // Fetch documents for the entire team
-                    const teamIds = teamMembers.map(member => member.id)
-                    const docs = await documentService.getDocuments(teamIds)
-                    setDocuments(docs)
-                }
+                const docs = await fetchTeamDocuments(profile, documentService, {
+                    selectedEmployee,
+                    teamMembers,
+                })
+                setDocuments(docs)
             } catch (error) {
                 console.error('Error fetching team documents:', error)
                 setDocuments([])
@@ -107,8 +142,8 @@ export default function TeamDocuments() {
         if (searchTerm) {
             const term = searchTerm.toLowerCase()
             filtered = filtered.filter(doc => {
-                const member = teamMembers.find(m => m.id === doc.user_id)
-                const memberName = member?.name?.toLowerCase() || ''
+                const employee = getDocumentEmployee(doc, teamMembers)
+                const memberName = employee?.name?.toLowerCase() || ''
                 const title = doc.title?.toLowerCase() || ''
                 const docType = doc.document_type?.toLowerCase() || ''
                 const fileName = doc.file_name?.toLowerCase() || ''
@@ -151,7 +186,7 @@ export default function TeamDocuments() {
             return
         }
 
-        setLoading(true)
+        setIsUploading(true)
         try {
             const documentService = new DocumentService(profile)
             await documentService.uploadDocument(
@@ -191,17 +226,10 @@ export default function TeamDocuments() {
             })
 
             // Reload documents
-            let docs: HRMSDocument[] = []
-            if (selectedEmployee) {
-                docs = await documentService.getDocuments(selectedEmployee)
-            } else if (profile.role === 'organization' || profile.role === 'administrator') {
-                const orgId = profile.organization_id || profile.id
-                docs = await documentService.getDocuments(undefined, undefined, orgId)
-            } else if (profile.role === 'manager') {
-                docs = await documentService.getDocuments(undefined, undefined, undefined, profile.id)
-            } else {
-                docs = await documentService.getDocuments(teamMembers.map(m => m.id))
-            }
+            const docs = await fetchTeamDocuments(profile, documentService, {
+                selectedEmployee,
+                teamMembers,
+            })
             setDocuments(docs)
         } catch (error) {
             console.error('Error uploading document:', error)
@@ -212,7 +240,7 @@ export default function TeamDocuments() {
                 confirmButtonText: 'OK'
             })
         } finally {
-            setLoading(false)
+            setIsUploading(false)
         }
     }
 
@@ -300,17 +328,10 @@ export default function TeamDocuments() {
             })
 
             // Reload documents
-            let docs: HRMSDocument[] = []
-            if (selectedEmployee) {
-                docs = await documentService.getDocuments(selectedEmployee)
-            } else if (profile.role === 'organization' || profile.role === 'administrator') {
-                const orgId = profile.organization_id || profile.id
-                docs = await documentService.getDocuments(undefined, undefined, orgId)
-            } else if (profile.role === 'manager') {
-                docs = await documentService.getDocuments(undefined, undefined, undefined, profile.id)
-            } else {
-                docs = await documentService.getDocuments(teamMembers.map(m => m.id))
-            }
+            const docs = await fetchTeamDocuments(profile, documentService, {
+                selectedEmployee,
+                teamMembers,
+            })
             setDocuments(docs)
         } catch (error) {
             console.error('Error deleting document:', error)
@@ -466,13 +487,13 @@ export default function TeamDocuments() {
                             </thead>
                             <tbody>
                                 {paginatedDocuments.map((doc) => {
-                                    const member = teamMembers.find(m => m.id === doc.user_id)
+                                    const employee = getDocumentEmployee(doc, teamMembers)
                                     return (
                                         <tr key={doc.id} className="border-b border-neutral-100 hover:bg-neutral-50">
                                             <td className="py-3 px-4">
                                                 <div>
-                                                    <p className="font-medium text-neutral-900">{member?.name || 'Unknown'}</p>
-                                                    <p className="text-sm text-neutral-600">{member?.email}</p>
+                                                    <p className="font-medium text-neutral-900">{employee?.name || 'Unknown'}</p>
+                                                    <p className="text-sm text-neutral-600">{employee?.email}</p>
                                                 </div>
                                             </td>
                                             <td className="py-3 px-4">
@@ -672,10 +693,17 @@ export default function TeamDocuments() {
                                 <button
                                     type="button"
                                     onClick={handleUpload}
-                                    disabled={!uploadForm.file || !uploadForm.document_type || !uploadForm.title || !uploadForm.employee_id || !!titleError}
-                                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    disabled={isUploading || !uploadForm.file || !uploadForm.document_type || !uploadForm.title || !uploadForm.employee_id || !!titleError}
+                                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
                                 >
-                                    Upload
+                                    {isUploading ? (
+                                        <>
+                                            <i className="fas fa-spinner fa-spin mr-2"></i>
+                                            Uploading...
+                                        </>
+                                    ) : (
+                                        'Upload'
+                                    )}
                                 </button>
                             </div>
                         </div>

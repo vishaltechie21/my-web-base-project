@@ -277,6 +277,7 @@ export default function PermissionsPage() {
       if (data.success) {
         await refreshPermissions();
         await refreshAuthorization();
+        window.dispatchEvent(new Event('sessionUpdated'));
 
         Swal.fire({
           title: "Success!",
@@ -821,6 +822,13 @@ export default function PermissionsPage() {
                     onToggle={() => togglePermission("access_caller_desk")}
                     disabled={!canManageRole(selectedRole)}
                   />
+                  <PermissionToggle
+                    permission="access_live_calls"
+                    description="Access to View Live Calls page"
+                    enabled={rolePermissions.includes("access_live_calls")}
+                    onToggle={() => togglePermission("access_live_calls")}
+                    disabled={!canManageRole(selectedRole)}
+                  />
                   <div className="pt-2 border-t border-neutral-200 mt-2">
                     <PermissionToggle
                       permission="export_calls"
@@ -985,6 +993,13 @@ export default function PermissionsPage() {
                   disabled={!canManageRole(selectedRole)}
                 />
                 <PermissionToggle
+                  permission="access_all_org_agents_booked_by"
+                  description="Show all assign users in Units and Projects"
+                  enabled={rolePermissions.includes("access_all_org_agents_booked_by")}
+                  onToggle={() => togglePermission("access_all_org_agents_booked_by")}
+                  disabled={!canManageRole(selectedRole)}
+                />
+                <PermissionToggle
                   permission="view_own_held_units"
                   description="Only view units held by oneself"
                   enabled={rolePermissions.includes("view_own_held_units")}
@@ -1035,6 +1050,7 @@ export default function PermissionsPage() {
                 ].map((status) => {
                   const statusExpanded = !!expandedStatus[status.key];
                   const statusPerms = [
+                    `view_plot_${status.key}`,
                     `view_tooltip_${status.key}`,
                     `edit_unit_${status.key}`,
                     `edit_timeline_${status.key}`
@@ -1054,7 +1070,7 @@ export default function PermissionsPage() {
                             {status.label}
                           </span>
                           <span className="text-[10px] text-neutral-400 font-normal">
-                            ({checkedCount}/3 selected)
+                            ({checkedCount}/4 selected)
                           </span>
                         </div>
                         <i className={`fas fa-chevron-${statusExpanded ? 'up' : 'down'} text-xs text-neutral-400`}></i>
@@ -1066,13 +1082,15 @@ export default function PermissionsPage() {
                             const isChecked = rolePermissions.includes(perm);
                             const desc = PERMISSION_DESCRIPTIONS[perm] || perm;
                             
-                            const permLabel = perm.startsWith('view_tooltip_')
-                              ? 'View Tooltip / Details'
-                              : perm.startsWith('edit_unit_')
-                                ? 'Edit Unit Details'
-                                : perm.startsWith('edit_timeline_')
-                                  ? 'Edit Timeline'
-                                  : '';
+                            const permLabel = perm.startsWith('view_plot_')
+                              ? 'View Unit Block Only'
+                              : perm.startsWith('view_tooltip_')
+                                ? 'View Tooltip / Details'
+                                : perm.startsWith('edit_unit_')
+                                  ? 'Edit Unit Details'
+                                  : perm.startsWith('edit_timeline_')
+                                    ? 'Edit Timeline'
+                                    : '';
 
                             return (
                               <PermissionToggle

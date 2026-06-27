@@ -453,11 +453,11 @@ export default function Projects() {
       {metrics && (() => {
         const visibleCardsCount = [
           true, // totalUnits is always visible
-          hasPermission('view_tooltip_available') || hasPermission('edit_unit_available') || hasPermission('edit_timeline_available'),
-          hasPermission('view_tooltip_hold') || hasPermission('edit_unit_hold') || hasPermission('edit_timeline_hold'),
-          hasPermission('view_tooltip_strong_hold') || hasPermission('edit_unit_strong_hold') || hasPermission('edit_timeline_strong_hold'),
-          hasPermission('view_tooltip_sold') || hasPermission('edit_unit_sold') || hasPermission('edit_timeline_sold'),
-          hasPermission('view_tooltip_registry') || hasPermission('edit_unit_registry') || hasPermission('edit_timeline_registry')
+          hasPermission('view_plot_available') || hasPermission('view_tooltip_available') || hasPermission('edit_unit_available') || hasPermission('edit_timeline_available'),
+          hasPermission('view_plot_hold') || hasPermission('view_tooltip_hold') || hasPermission('edit_unit_hold') || hasPermission('edit_timeline_hold'),
+          hasPermission('view_plot_strong_hold') || hasPermission('view_tooltip_strong_hold') || hasPermission('edit_unit_strong_hold') || hasPermission('edit_timeline_strong_hold'),
+          hasPermission('view_plot_sold') || hasPermission('view_tooltip_sold') || hasPermission('edit_unit_sold') || hasPermission('edit_timeline_sold'),
+          hasPermission('view_plot_registry') || hasPermission('view_tooltip_registry') || hasPermission('edit_unit_registry') || hasPermission('edit_timeline_registry')
         ].filter(Boolean).length
 
         const gridColsClass = 
@@ -477,11 +477,11 @@ export default function Projects() {
               if (!metric) return null
 
               // Check permission for status visibility
-              if (key === 'availableUnits' && !hasPermission('view_tooltip_available') && !hasPermission('edit_unit_available') && !hasPermission('edit_timeline_available')) return null
-              if (key === 'holdUnits' && !hasPermission('view_tooltip_hold') && !hasPermission('edit_unit_hold') && !hasPermission('edit_timeline_hold')) return null
-              if (key === 'strongHoldUnits' && !hasPermission('view_tooltip_strong_hold') && !hasPermission('edit_unit_strong_hold') && !hasPermission('edit_timeline_strong_hold')) return null
-              if (key === 'bookedUnits' && !hasPermission('view_tooltip_sold') && !hasPermission('edit_unit_sold') && !hasPermission('edit_timeline_sold')) return null
-              if (key === 'soldUnits' && !hasPermission('view_tooltip_registry') && !hasPermission('edit_unit_registry') && !hasPermission('edit_timeline_registry')) return null
+              if (key === 'availableUnits' && !hasPermission('view_plot_available') && !hasPermission('view_tooltip_available') && !hasPermission('edit_unit_available') && !hasPermission('edit_timeline_available')) return null
+              if (key === 'holdUnits' && !hasPermission('view_plot_hold') && !hasPermission('view_tooltip_hold') && !hasPermission('edit_unit_hold') && !hasPermission('edit_timeline_hold')) return null
+              if (key === 'strongHoldUnits' && !hasPermission('view_plot_strong_hold') && !hasPermission('view_tooltip_strong_hold') && !hasPermission('edit_unit_strong_hold') && !hasPermission('edit_timeline_strong_hold')) return null
+              if (key === 'bookedUnits' && !hasPermission('view_plot_sold') && !hasPermission('view_tooltip_sold') && !hasPermission('edit_unit_sold') && !hasPermission('edit_timeline_sold')) return null
+              if (key === 'soldUnits' && !hasPermission('view_plot_registry') && !hasPermission('view_tooltip_registry') && !hasPermission('edit_unit_registry') && !hasPermission('edit_timeline_registry')) return null
 
               const getIcon = () => {
                 switch (key) {

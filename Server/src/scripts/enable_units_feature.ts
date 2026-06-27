@@ -5,21 +5,27 @@ import { UserProvisioningService } from '../authorization/UserProvisioningServic
 // All units (Inventory) permissions that need to be added to organization users
 const UNITS_PERMISSIONS = [
   'module_access_inventory',
+  'view_plot_available',
   'view_tooltip_available',
   'edit_unit_available',
   'edit_timeline_available',
+  'view_plot_hold',
   'view_tooltip_hold',
   'edit_unit_hold',
   'edit_timeline_hold',
+  'view_plot_strong_hold',
   'view_tooltip_strong_hold',
   'edit_unit_strong_hold',
   'edit_timeline_strong_hold',
+  'view_plot_sold',
   'view_tooltip_sold',
   'edit_unit_sold',
   'edit_timeline_sold',
+  'view_plot_registry',
   'view_tooltip_registry',
   'edit_unit_registry',
   'edit_timeline_registry',
+  'view_plot_resell',
   'view_tooltip_resell',
   'edit_unit_resell',
   'edit_timeline_resell',
@@ -32,7 +38,8 @@ const UNITS_PERMISSIONS = [
   'view_own_held_units',
   'view_own_strong_held_units',
   'view_own_booked_units',
-  'change_unit_status_via_deal_stages'
+  'change_unit_status_via_deal_stages',
+  'access_all_org_agents_booked_by'
 ];
 
 async function enableUnits() {

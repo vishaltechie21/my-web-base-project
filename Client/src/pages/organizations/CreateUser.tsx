@@ -38,6 +38,7 @@ import { ProjectService } from '../../services/projectService'
 import { ProjectAgentService } from '../../services/projectAgentService'
 import type { Project } from '../../types/project'
 import { useProfile } from '../../hooks/useProfile'
+import { usePermissions } from '../../components/layout/permissions-context'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 import HierarchyVisibilityGrantsPanel from '../../components/organizations/HierarchyVisibilityGrantsPanel'
 
@@ -79,6 +80,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<'hr' | 'manager' | 'agent' | 'other', Org
     'access_task_performance',
     'access_call_history',
     'access_caller_desk',
+    'access_live_calls',
     'access_won_deals',
     'access_lost_deals',
     'create_task',
@@ -89,7 +91,9 @@ const ROLE_DEFAULT_PERMISSIONS: Record<'hr' | 'manager' | 'agent' | 'other', Org
     'module_access_calls',
     'module_access_tasks',
     'module_access_team',
+    'view_plot_available',
     'view_tooltip_available',
+    'view_plot_hold',
     'view_tooltip_hold',
     'available_for_calls',
     'edit_deal_stages',
@@ -103,6 +107,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<'hr' | 'manager' | 'agent' | 'other', Org
     'access_closed_tasks',
     'access_call_history',
     'access_caller_desk',
+    'access_live_calls',
     'access_won_deals',
     'access_lost_deals',
     'create_task',
@@ -263,6 +268,15 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
       toggle: (perms, checked) => checked
         ? Array.from(new Set([...perms, 'access_caller_desk' as OrganizationPermission]))
         : perms.filter((p) => p !== 'access_caller_desk')
+    },
+    {
+      id: 'live_calls_page',
+      label: 'Live Calls page',
+      icon: 'fas fa-phone-volume',
+      checked: (perms) => perms.includes('access_live_calls'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'access_live_calls' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'access_live_calls')
     }
   ],
   tasks: [
@@ -370,6 +384,15 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
       toggle: (perms, checked) => checked
         ? Array.from(new Set([...perms, 'change_unit_status_via_deal_stages' as OrganizationPermission]))
         : perms.filter((p) => p !== 'change_unit_status_via_deal_stages')
+    },
+    {
+      id: 'access_all_org_agents_booked_by',
+      label: 'Show all assign users in Units & Projects',
+      icon: 'fas fa-users',
+      checked: (perms) => perms.includes('access_all_org_agents_booked_by'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'access_all_org_agents_booked_by' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'access_all_org_agents_booked_by')
     },
     {
       id: 'units_grid_view',
@@ -667,6 +690,7 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
 export default function CreateUser() {
   const navigate = useNavigate()
   const { data: profile } = useProfile()
+  const { hasPermission } = usePermissions()
   const [searchParams] = useSearchParams()
   const userId = searchParams.get('userId')
   const isEditMode = !!userId
@@ -730,6 +754,10 @@ export default function CreateUser() {
   const [selectedSupervisorId, setSelectedSupervisorId] = useState('')
   const [selectedHrManagerId, setSelectedHrManagerId] = useState('')
   const [hrmsTeamOnly, setHrmsTeamOnly] = useState(false)
+  const showAllAssignableUsers =
+    profile?.role === 'administrator' ||
+    profile?.role === 'organization' ||
+    hasPermission('access_all_org_agents_booked_by')
 
   // Overrides & Options
   const [selectedFeatures, setSelectedFeatures] = useState<CRMFeature[]>([])
@@ -886,7 +914,7 @@ export default function CreateUser() {
       try {
         setFetchingData(true)
         const [usersData, designationsData, projectsData] = await Promise.all([
-          UserService.listUsers(),
+          UserService.listUsers(showAllAssignableUsers ? { allOrgUsers: true } : undefined),
           UserService.getDesignations(),
           ProjectService.getProjects(userProfile)
         ])
@@ -900,7 +928,7 @@ export default function CreateUser() {
       }
     }
     loadOptions()
-  }, [profile])
+  }, [profile, showAllAssignableUsers])
 
   // Fetch organization lead statuses
   useEffect(() => {
@@ -2347,7 +2375,7 @@ export default function CreateUser() {
                       'access_leads', 'access_leads_readonly', 'export_leads',
                       'access_deals', 'access_won_deals', 'access_lost_deals', 'access_reopen_requests',
                       'access_open_tasks', 'access_closed_tasks', 'access_task_performance',
-                      'access_call_history', 'access_caller_desk',
+                      'access_call_history', 'access_caller_desk', 'access_live_calls',
                       'manage_assignment_rules',
                       'module_access_inventory', 'can_see_overdue_price',
                       'module_access_team',
@@ -2396,12 +2424,12 @@ export default function CreateUser() {
                           'can_export_units',
                           'view_only_added_units',
                           'view_unit_timeline',
-                          'view_tooltip_available', 'edit_unit_available', 'edit_timeline_available',
-                          'view_tooltip_hold', 'edit_unit_hold', 'edit_timeline_hold',
-                          'view_tooltip_strong_hold', 'edit_unit_strong_hold', 'edit_timeline_strong_hold',
-                          'view_tooltip_sold', 'edit_unit_sold', 'edit_timeline_sold',
-                          'view_tooltip_registry', 'edit_unit_registry', 'edit_timeline_registry',
-                          'view_tooltip_resell', 'edit_unit_resell', 'edit_timeline_resell'
+                          'view_plot_available', 'view_tooltip_available', 'edit_unit_available', 'edit_timeline_available',
+                          'view_plot_hold', 'view_tooltip_hold', 'edit_unit_hold', 'edit_timeline_hold',
+                          'view_plot_strong_hold', 'view_tooltip_strong_hold', 'edit_unit_strong_hold', 'edit_timeline_strong_hold',
+                          'view_plot_sold', 'view_tooltip_sold', 'edit_unit_sold', 'edit_timeline_sold',
+                          'view_plot_registry', 'view_tooltip_registry', 'edit_unit_registry', 'edit_timeline_registry',
+                          'view_plot_resell', 'view_tooltip_resell', 'edit_unit_resell', 'edit_timeline_resell'
                         ] as OrganizationPermission[]
                       },
                     ].filter((group) => !group.perms.every((p) => PAGE_LEVEL_PERMS.has(p)))
@@ -2509,6 +2537,7 @@ export default function CreateUser() {
                                   ].map((status) => {
                                     const statusExpanded = !!expandedStatus[status.key]
                                     const statusPerms = [
+                                      `view_plot_${status.key}`,
                                       `view_tooltip_${status.key}`,
                                       `edit_unit_${status.key}`,
                                       `edit_timeline_${status.key}`
@@ -2528,7 +2557,7 @@ export default function CreateUser() {
                                               {status.label}
                                             </span>
                                             <span className="text-[10px] text-neutral-400 font-normal">
-                                              ({checkedCount}/3 selected)
+                                              ({checkedCount}/4 selected)
                                             </span>
                                           </div>
                                           <i className={`fas fa-chevron-${statusExpanded ? 'up' : 'down'} text-xs text-neutral-400`}></i>
@@ -2541,7 +2570,8 @@ export default function CreateUser() {
                                               const desc = PERMISSION_DESCRIPTIONS[perm] || perm
                                               
                                               let permLabel = ''
-                                              if (perm.startsWith('view_tooltip_')) permLabel = 'View Tooltip / Details'
+                                              if (perm.startsWith('view_plot_')) permLabel = 'View Unit Block Only'
+                                              else if (perm.startsWith('view_tooltip_')) permLabel = 'View Tooltip / Details'
                                               else if (perm.startsWith('edit_unit_')) permLabel = 'Edit Unit Details'
                                               else if (perm.startsWith('edit_timeline_')) permLabel = 'Edit Timeline'
 

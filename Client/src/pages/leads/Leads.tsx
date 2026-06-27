@@ -48,6 +48,8 @@ const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
 const LEADS_ITEMS_PER_PAGE_STORAGE_KEY = 'leads-items-per-page'
 
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
+  lead_source_tracking?: Database['public']['Tables']['lead_source_tracking']['Row'][]
+  total_enquiries?: number
   organization?: { name: string; email: string } | null;
   assigned_user?: { name: string; email: string } | null;
 }
@@ -218,6 +220,31 @@ export default function Leads() {
     if (!text || text.length <= maxLength) return text;
     return text.substring(0, maxLength) + '...';
   };
+
+  const getLeadSourceEntries = (row: LeadRow) => {
+    const tracking = Array.isArray(row.lead_source_tracking)
+      ? row.lead_source_tracking.filter((entry) => entry?.source_name)
+      : []
+
+    if (tracking.length > 0) {
+      return tracking
+    }
+
+    if (row.lead_source) {
+      return [
+        {
+          id: 0,
+          lead_id: row.id,
+          source_name: row.lead_source,
+          source_count: row.total_enquiries ?? row.enquiry_count ?? 1,
+          created_at: row.created_at,
+          updated_at: row.created_at,
+        },
+      ]
+    }
+
+    return []
+  }
 
   // Check if user has permission to view leads using the centralized utility
   const canViewLeads = canUserViewLeads(profile, hasPermission, hasFeature)
@@ -2646,13 +2673,40 @@ export default function Leads() {
                               </td>
                               <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">{row.phone ?? '-'}</td>
                               <td className="px-3 py-4 whitespace-nowrap">
-                                <span
-                                  className="bg-primary/10 text-primary px-2 py-1 rounded-full text-xs font-semibold truncate  inline-block"
-                                  title={row.lead_source ?? '-'}
-                                  style={{ maxWidth: '120px' }}
-                                >
-                                  {row.lead_source ?? '-'}
-                                </span>
+                                {(() => {
+                                  const sourceEntries = getLeadSourceEntries(row)
+                                  const totalEnquiries = row.total_enquiries ?? row.enquiry_count ?? 1
+
+                                  return (
+                                    <div className="max-w-[220px]">
+                                      <div className="flex flex-wrap gap-1">
+                                        {sourceEntries.length === 0 ? (
+                                          <span className="bg-primary/10 text-primary px-2 py-1 rounded-full text-xs font-semibold inline-block">
+                                            -
+                                          </span>
+                                        ) : (
+                                          sourceEntries.slice(0, 2).map((entry) => (
+                                            <span
+                                              key={`${row.id}-${entry.source_name}`}
+                                              className="bg-primary/10 text-primary px-2 py-1 rounded-full text-xs font-semibold inline-block"
+                                              title={`${entry.source_name} (${entry.source_count})`}
+                                            >
+                                              {truncateText(`${entry.source_name} (${entry.source_count})`, 22)}
+                                            </span>
+                                          ))
+                                        )}
+                                        {sourceEntries.length > 2 && (
+                                          <span className="bg-neutral-100 text-neutral-600 px-2 py-1 rounded-full text-xs font-semibold inline-block">
+                                            +{sourceEntries.length - 2} more
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="mt-1 text-[11px] font-medium text-neutral-500">
+                                        Total: {totalEnquiries}
+                                      </div>
+                                    </div>
+                                  )
+                                })()}
                               </td>
                               <td className="px-3 py-4 whitespace-nowrap">
                                 <span

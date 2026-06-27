@@ -210,15 +210,7 @@ export class InventoryDashboardBackendService {
         // Fetch user and team details for scope checks
         let descendants: string[] = [];
         if (!isAdministrator && this.user.role !== 'organization') {
-            if (organization_id) {
-                descendants = await HierarchyService.getDescendantUserIds(organization_id, this.user.id);
-            } else {
-                const { data: legacyDescendants } = await supabase
-                    .from('users')
-                    .select('id')
-                    .eq('parent_id', this.user.id);
-                descendants = (legacyDescendants || []).map((u) => u.id);
-            }
+            descendants = await HierarchyService.resolveDataScopeUserIds(organization_id, this.user.id);
         }
         
         const allUserIds = [this.user.id, ...descendants];
@@ -263,7 +255,9 @@ export class InventoryDashboardBackendService {
             editTimelinePerm: string
         ): boolean => {
             if (canViewAllUnitsInAssignedProjects) return true;
+            const viewPlotPerm = viewPerm.replace('view_tooltip_', 'view_plot_');
             return (
+                hasPermission(viewPlotPerm) ||
                 hasPermission(viewPerm) ||
                 hasPermission(editUnitPerm) ||
                 hasPermission(editTimelinePerm)
@@ -644,15 +638,7 @@ export class InventoryDashboardBackendService {
         // Fetch user and team details for scope checks
         let descendants: string[] = [];
         if (!isAdministrator && this.user.role !== 'organization') {
-            if (organization_id) {
-                descendants = await HierarchyService.getDescendantUserIds(organization_id, this.user.id);
-            } else {
-                const { data: legacyDescendants } = await supabase
-                    .from('users')
-                    .select('id')
-                    .eq('parent_id', this.user.id);
-                descendants = (legacyDescendants || []).map((u) => u.id);
-            }
+            descendants = await HierarchyService.resolveDataScopeUserIds(organization_id, this.user.id);
         }
         
         const allUserIds = [this.user.id, ...descendants];

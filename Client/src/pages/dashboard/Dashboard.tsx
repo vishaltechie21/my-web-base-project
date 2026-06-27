@@ -480,77 +480,88 @@ export default function Dashboard() {
   return (
     <div className="mx-auto w-full max-w-7xl">
 
-      <div className="relative overflow-hidden rounded-2xl border border-success/30 bg-gradient-to-r from-emerald-100 via-green-50 to-teal-100 p-6 shadow-sm mb-8">
+      <div className="relative overflow-hidden rounded-2xl border border-primary-200 bg-gradient-welcome-banner p-8 shadow-md mb-8">
         {/* Decorative background shape */}
-        <div className="absolute -right-16 -top-16 w-48 h-48 rounded-full bg-success/20 blur-3xl pointer-events-none"></div>
-        <div className="absolute -left-16 -bottom-16 w-48 h-48 rounded-full bg-emerald-500/20 blur-3xl pointer-events-none"></div>
+        <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-primary-light/20 blur-3xl pointer-events-none"></div>
+        <div className="absolute -left-16 -bottom-16 w-64 h-64 rounded-full bg-primary/20 blur-3xl pointer-events-none"></div>
         
+        {/* Real estate cityscape silhouette overlay */}
+        <div className="absolute right-6 bottom-0 translate-y-6 text-primary-800/5 text-8xl pointer-events-none select-none">
+          <i className="fas fa-city"></i>
+        </div>
+
         <div className="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 bg-gradient-to-tr from-success to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg shadow-success/20 text-white flex-shrink-0 animate-pulse">
-              <i className={`fas ${greeting.icon} text-2xl`}></i>
-            </div>
+            {dashboardUser?.profile_image ? (
+              <div className="w-14 h-14 rounded-2xl overflow-hidden shadow-lg shadow-primary/20 flex-shrink-0 border border-primary/20">
+                <img src={dashboardUser.profile_image} alt={dashboardUser.name || 'User'} className="h-full w-full object-cover" />
+              </div>
+            ) : (
+              <div className="w-14 h-14 bg-gradient-to-tr from-primary to-primary-light rounded-2xl flex items-center justify-center shadow-lg shadow-primary/20 text-white flex-shrink-0">
+                <i className={`fas ${greeting.icon} text-2xl`}></i>
+              </div>
+            )}
             <div>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-xs font-bold text-success-600 tracking-wider uppercase">{greeting.text}</span>
-                <span className="inline-flex items-center rounded-full bg-success/10 px-2 py-0.5 text-[10px] font-bold text-success ring-1 ring-inset ring-success/20">
-                  <span className="h-1.5 w-1.5 rounded-full bg-success mr-1"></span> Live
+              <div className="flex items-center gap-2 mb-1.5">
+                <span className="text-xs font-bold text-neutral-600 tracking-wider uppercase">{greeting.text}</span>
+                <span className="inline-flex items-center rounded-full bg-primary-50 px-2.5 py-0.5 text-[10px] font-bold text-primary ring-1 ring-inset ring-primary-200">
+                  <span className="h-1.5 w-1.5 rounded-full bg-primary mr-1"></span> Live
                 </span>
               </div>
               <h1 className="text-2xl font-extrabold text-neutral-800 tracking-tight">
                 Welcome back, {user?.name}!
               </h1>
               <p className="text-neutral-500 text-xs mt-0.5">
-                Designation: <span className="font-semibold text-neutral-600">{dashboardUser?.designation?.trim() || formatRoleLabel(dashboardUser?.role || null)}</span>
+                Designation: <span className="font-semibold text-neutral-700">{dashboardUser?.designation?.trim() || formatRoleLabel(dashboardUser?.role || null)}</span>
               </p>
             </div>
           </div>
           
           {metrics && (
-            <div className="flex flex-wrap gap-3 items-center">
+            <div className="flex flex-wrap gap-4 items-center">
               {showLeadsOnDashboard && (
-                <div className="px-4 py-2.5 rounded-xl border border-primary/25 bg-gradient-to-br from-primary/15 to-primary/5 text-sm flex items-center gap-3 shadow-[0_4px_20px_rgba(59,130,246,0.04)] hover:shadow-[0_8px_30px_rgba(59,130,246,0.08)] hover:-translate-y-0.5 hover:ring-2 hover:ring-primary/15 transition-all duration-300">
-                <div className="w-8 h-8 rounded-lg bg-primary text-white flex items-center justify-center flex-shrink-0 shadow-sm shadow-primary/30">
-                  <i className="fas fa-users text-sm"></i>
-                </div>
-                <div>
-                  <div className="text-[9px] uppercase font-bold text-primary-700/80 tracking-wider">Total Leads</div>
-                  <div className="font-extrabold text-neutral-800">
-                    <CountUp value={(metrics?.leads?.total || 0) + (metrics?.deals?.total || 0)} />
+                <div className="px-5 py-3 rounded-2xl border border-primary-200 bg-primary-50 text-sm flex items-center gap-4 shadow-lg hover:bg-primary-100 hover:-translate-y-0.5 transition-all duration-300">
+                  <div className="w-10 h-10 rounded-xl bg-primary text-white flex items-center justify-center flex-shrink-0 shadow-md shadow-primary/30">
+                    <i className="fas fa-users text-base"></i>
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-neutral-600 tracking-wider">Total Leads</div>
+                    <div className="text-xl font-extrabold text-neutral-900 mt-0.5">
+                      <CountUp value={(metrics?.leads?.total || 0) + (metrics?.deals?.total || 0)} />
+                    </div>
                   </div>
                 </div>
-              </div>
               )}
               {showDealsOnDashboard && (
-              <div className="px-4 py-2.5 rounded-xl border border-success/25 bg-gradient-to-br from-success/15 to-success/5 text-sm flex items-center gap-3 shadow-[0_4px_20px_rgba(34,197,94,0.04)] hover:shadow-[0_8px_30px_rgba(34,197,94,0.08)] hover:-translate-y-0.5 hover:ring-2 hover:ring-success/15 transition-all duration-300">
-                <div className="w-8 h-8 rounded-lg bg-success text-white flex items-center justify-center flex-shrink-0 shadow-sm shadow-success/30">
-                  <i className="fas fa-handshake text-sm"></i>
-                </div>
-                <div>
-                  <div className="text-[9px] uppercase font-bold text-success-700/80 tracking-wider">Leads Converted</div>
-                  <div className="font-extrabold text-neutral-800">
-                    <CountUp value={metrics?.deals?.total || 0} />
+                <div className="px-5 py-3 rounded-2xl border border-success/30 bg-success-light text-sm flex items-center gap-4 shadow-lg hover:bg-success-light/85 hover:-translate-y-0.5 transition-all duration-300">
+                  <div className="w-10 h-10 rounded-xl bg-success text-white flex items-center justify-center flex-shrink-0 shadow-md shadow-success/30">
+                    <i className="fas fa-handshake text-base"></i>
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-neutral-600 tracking-wider">Leads Converted</div>
+                    <div className="text-xl font-extrabold text-neutral-900 mt-0.5">
+                      <CountUp value={metrics?.deals?.total || 0} />
+                    </div>
                   </div>
                 </div>
-              </div>
               )}
               {showLeadsOnDashboard && (
-              <div className="px-4 py-2.5 rounded-xl border border-warning/25 bg-gradient-to-br from-warning/15 to-warning/5 text-sm flex items-center gap-3 shadow-[0_4px_20px_rgba(245,158,11,0.04)] hover:shadow-[0_8px_30px_rgba(245,158,11,0.08)] hover:-translate-y-0.5 hover:ring-2 hover:ring-warning/15 transition-all duration-300">
-                <div className="w-8 h-8 rounded-lg bg-warning text-white flex items-center justify-center flex-shrink-0 shadow-sm shadow-warning/30">
-                  <i className="fas fa-clock text-sm"></i>
-                </div>
-                <div>
-                  <div className="text-[9px] uppercase font-bold text-warning-700/80 tracking-wider">Remaining Leads</div>
-                  <div className="font-extrabold text-neutral-800">
-                    <CountUp value={metrics?.leads?.total || 0} />
+                <div className="px-5 py-3 rounded-2xl border border-warning/30 bg-warning-light text-sm flex items-center gap-4 shadow-lg hover:bg-warning-light/85 hover:-translate-y-0.5 transition-all duration-300">
+                  <div className="w-10 h-10 rounded-xl bg-warning text-white flex items-center justify-center flex-shrink-0 shadow-md shadow-warning/30">
+                    <i className="fas fa-clock text-base"></i>
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase font-bold text-neutral-600 tracking-wider">Remaining Leads</div>
+                    <div className="text-xl font-extrabold text-neutral-900 mt-0.5">
+                      <CountUp value={metrics?.leads?.total || 0} />
+                    </div>
                   </div>
                 </div>
-              </div>
               )}
               {isOrderCustom && (
                 <button
                   onClick={handleResetLayout}
-                  className="px-4 py-2.5 rounded-xl border border-primary/20 bg-primary/5 hover:bg-primary/10 text-primary text-xs font-bold shadow-sm flex items-center gap-2 transition-all duration-200"
+                  className="px-4 py-2.5 rounded-xl border border-white/20 bg-white/10 hover:bg-white/25 text-white text-xs font-bold shadow-sm flex items-center gap-2 transition-all duration-200 cursor-pointer"
                   title="Restore original metric card order"
                 >
                   <i className="fas fa-undo"></i>

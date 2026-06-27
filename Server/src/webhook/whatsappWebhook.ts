@@ -184,11 +184,8 @@ export class WhatsAppWebhook {
                 console.error('❌ Error logging to timeline:', timelineError);
             } else {
 
-                // Update lead's updated_at timestamp
-                await supabase
-                    .from('leads')
-                    .update({ updated_at: new Date().toISOString() })
-                    .eq('id', lead.id);
+                // Note: updated_at column doesn't exist in leads table yet
+                // If you need to track updates, add the column via migration first
 
                 // Emit socket event for real-time updates
                 if (WhatsAppWebhook.io) {

@@ -5,6 +5,33 @@ import { RuleManagementService } from '../services/ruleManagementService'
 
 type ProjectMember = Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status' | 'parent_id'>
 
+function mergeAssignedMembersIntoAvailable(
+  available: ProjectMember[],
+  projectAgents: Array<{
+    agent_id: string
+    is_active: boolean
+    users?: { id: string; name: string; email: string } | null
+  }>
+): ProjectMember[] {
+  const byId = new Map(available.map((member) => [member.id, member]))
+
+  for (const assignment of projectAgents) {
+    if (!assignment.is_active || byId.has(assignment.agent_id) || !assignment.users) {
+      continue
+    }
+    byId.set(assignment.agent_id, {
+      id: assignment.agent_id,
+      name: assignment.users.name,
+      email: assignment.users.email,
+      role: 'agent',
+      status: 'active',
+      parent_id: null,
+    })
+  }
+
+  return Array.from(byId.values()).sort((a, b) => a.name.localeCompare(b.name))
+}
+
 /**
  * Hook for managing project agent assignments
  * Handles loading members, tracking assignments, and managing protected/locked members
@@ -12,7 +39,8 @@ type ProjectMember = Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'st
 export const useProjectAgents = (
   projectId: string | undefined,
   profile: CrmUserProfile | null | undefined,
-  organizationId?: string | null
+  organizationId?: string | null,
+  showAllAssignableUsers = false
 ) => {
   const [availableAgents, setAvailableAgents] = useState<ProjectMember[]>([])
   const [assignedAgentIds, setAssignedAgentIds] = useState<string[]>([])
@@ -27,15 +55,18 @@ export const useProjectAgents = (
 
     try {
       setLoadingAgents(true)
-      // Load all available members
-      const members = await RuleManagementService.getAvailableMembers(orgId)
-      setAvailableAgents(members)
+      // Load either assignable agents or all active members depending on permission
+      const members = showAllAssignableUsers
+        ? await RuleManagementService.getAvailableMembers(orgId)
+        : await RuleManagementService.getAvailableAgents(orgId)
 
-      // Load assigned agents for this project
-      const projectAgents = await ProjectAgentService.getProjectAgents(projectId)
-      const assignedIds = projectAgents
-        .filter(pa => pa.is_active)
-        .map(pa => pa.agent_id)
+      // Load assigned agents with user details so every linked member is visible in the UI
+      const projectAgents = await ProjectAgentService.getProjectAgentsWithDetails(projectId)
+      const activeProjectAgents = projectAgents.filter((pa) => pa.is_active)
+      const assignedIds = activeProjectAgents.map((pa) => pa.agent_id)
+      const mergedMembers = mergeAssignedMembersIntoAvailable(members, activeProjectAgents)
+      setAvailableAgents(mergedMembers)
+
       setAssignedAgentIds(assignedIds)
       setInitialAssignedAgentIds(assignedIds) // Store initial state for change detection
 
@@ -44,7 +75,7 @@ export const useProjectAgents = (
 
       // Check which agents are protected (assigned via rules or other projects)
       const protectedSet = new Set<string>()
-      for (const member of members) {
+      for (const member of mergedMembers) {
         const protectionStatus = await ProjectAgentService.isAgentProtected(member.id)
         if (protectionStatus.isProtected) {
           protectedSet.add(member.id)
@@ -56,7 +87,7 @@ export const useProjectAgents = (
     } finally {
       setLoadingAgents(false)
     }
-  }, [profile?.organization_id, organizationId, projectId])
+  }, [profile?.organization_id, organizationId, projectId, showAllAssignableUsers])
 
   useEffect(() => {
     if (projectId && profile) {

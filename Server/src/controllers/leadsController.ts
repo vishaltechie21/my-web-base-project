@@ -34,7 +34,7 @@ export class LeadsController {
       const authCtx = await getRequestAuthContext(req);
       const result = await LeadsService.getLeads(organizationId, userRole || '', userId || '', req.query as unknown as LeadQueryParams, authCtx?.permissions || []);
       return res.status(200).json({ success: true, ...result });
-    } catch (error: unknown) {  
+    } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       return res.status(500).json({ success: false, error: message });
     }
@@ -80,7 +80,7 @@ export class LeadsController {
       console.error('Error in getLeadById:', error);
       const message = error instanceof Error ? error.message : 'Unknown error';
       return res.status(message.includes('Unauthorized') ? 403 : 500)
-                .json({ success: false, error: message });
+        .json({ success: false, error: message });
     }
   }
 
@@ -100,8 +100,8 @@ export class LeadsController {
       return res.status(201).json({ success: true, lead });
     } catch (error: unknown) {
       console.error('createLead controller error:', error);
-      const message = error instanceof Error 
-        ? error.message 
+      const message = error instanceof Error
+        ? error.message
         : (error as { message?: string })?.message || 'Failed to create lead';
       return res.status(400).json({ success: false, error: message });
     }
@@ -119,10 +119,10 @@ export class LeadsController {
 
       const authCtx = await getRequestAuthContext(req);
 
-      const lead = await LeadsService.updateLead({ 
-        id, 
-        updateData: req.body, 
-        userRole: userRole || '', 
+      const lead = await LeadsService.updateLead({
+        id,
+        updateData: req.body,
+        userRole: userRole || '',
         userId: userId || '',
         organizationId: req.organizationId ?? null,
         assignerPermissions: authCtx?.permissions ?? null,
@@ -130,8 +130,8 @@ export class LeadsController {
       return res.status(200).json({ success: true, lead });
     } catch (error: unknown) {
       console.error('updateLead controller error:', error);
-      const message = error instanceof Error 
-        ? error.message 
+      const message = error instanceof Error
+        ? error.message
         : (error as { message?: string })?.message || 'Failed to update lead';
       return res.status(400).json({ success: false, error: message });
     }
@@ -232,6 +232,7 @@ export class LeadsController {
       const result = await LeadsPageService.fetchPageLeads(ctx, agentViewId || null);
       return res.status(200).json({ success: true, ...result });
     } catch (error: unknown) {
+      console.error('❌ Error in getPageList:', error);
       const message = error instanceof Error ? error.message : 'Unknown error';
       const status = message.includes('not found') ? 404 : 500;
       return res.status(status).json({ success: false, error: message });
@@ -283,7 +284,12 @@ export class LeadsController {
     try {
       const ctx = await LeadsController.buildLeadAccessContext(req);
       const forOrganizationId = (req.query.forOrganizationId as string) || undefined;
-      const users = await LeadsPageService.getAssignableUsersForLeadsList(ctx, forOrganizationId || null);
+      const allOrgUsers = req.query.allOrgUsers === 'true';
+      const users = await LeadsPageService.getAssignableUsersForLeadsList(
+        ctx,
+        forOrganizationId || null,
+        allOrgUsers
+      );
       return res.status(200).json({ success: true, users });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unknown error';
@@ -512,6 +518,38 @@ export class LeadsController {
         req.organizationId
       );
       return res.status(200).json({ success: true, plots });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      return res.status(message.includes('Unauthorized') ? 403 : 500).json({ success: false, error: message });
+    }
+  }
+
+  static async getEnquiryHistory(req: CustomRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const { sourceName } = req.query;
+
+      if (!id) {
+        return res.status(400).json({ success: false, error: 'Lead ID is required' });
+      }
+
+      // Verify user has access to this lead
+      await LeadsService.getLeadById(
+        id,
+        req.userRole || '',
+        req.userId || '',
+        req.organizationId
+      );
+
+      // Import the service
+      const { LeadSourceTrackingService } = await import('../services/leadSourceTrackingService.js');
+
+      const history = await LeadSourceTrackingService.getEnquiryHistory(
+        id,
+        sourceName as string | undefined
+      );
+
+      return res.status(200).json({ success: true, history });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       return res.status(message.includes('Unauthorized') ? 403 : 500).json({ success: false, error: message });

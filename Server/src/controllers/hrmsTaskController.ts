@@ -57,16 +57,7 @@ export class HrmsTaskController {
         if (assignedBy) query = query.eq('assigned_by', assignedBy);
       } else {
         const orgId = userOrgId || null;
-        let descendants: string[] = [];
-        if (orgId) {
-          descendants = await HierarchyService.getDescendantUserIds(orgId, userId);
-        } else {
-          const { data: legacyDescendants } = await supabase
-            .from('users')
-            .select('id')
-            .eq('parent_id', userId);
-          descendants = (legacyDescendants || []).map((u) => u.id);
-        }
+        const descendants = await HierarchyService.resolveDataScopeUserIds(orgId, userId);
 
         const allowedUserIds = [userId, ...descendants];
         

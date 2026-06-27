@@ -1236,7 +1236,7 @@ export class UserController {
    * List users with filters
    * GET /api/users
    */
-  static async listUsers(req: Request, res: Response): Promise<void> {
+  static async listUsers(req: CustomRequest, res: Response): Promise<void> {
     try {
       const typed = req as any;
       const callerId = typed.userId;
@@ -1281,11 +1281,34 @@ export class UserController {
         search,
         permission,
         for_hrms_roster,
+        allOrgUsers,
       } = req.query;
 
       let query = supabase.from('users').select('*');
+      const wantsAllOrgUsers = allOrgUsers === 'true';
+      const authContext =
+        wantsAllOrgUsers && callerId
+          ? req.authContext ?? (await loadAuthContext(callerId, callerRole, req.organizationId))
+          : null;
+      const canSeeAllOrgUsers =
+        callerRole === 'administrator' ||
+        callerRole === 'organization' ||
+        (authContext?.permissions ?? []).includes('access_all_org_agents_booked_by');
 
-      if (callerRole === 'administrator') {
+      if (wantsAllOrgUsers && canSeeAllOrgUsers) {
+        const targetOrgId =
+          callerRole === 'administrator'
+            ? (organization_id || organizationId || authContext?.organizationId || null)
+            : (callerRole === 'organization'
+                ? callerId
+                : (typed.organizationId || authContext?.organizationId || null));
+
+        if (targetOrgId) {
+          query = query.eq('organization_id', targetOrgId);
+        } else if (callerRole !== 'administrator') {
+          query = query.eq('id', callerId);
+        }
+      } else if (callerRole === 'administrator') {
         // Admins see all users or filtered by org
         const targetOrgId = organization_id || organizationId;
         if (targetOrgId) {
@@ -2390,6 +2413,10 @@ export class UserController {
         .in('project_id', projectsToDeactivate);
 
       if (deactivateError) throw deactivateError;
+
+      for (const projectId of projectsToDeactivate) {
+        await ProjectAgentController.reconcileSupervisorProjectAccessAfterRemoval(projectId, userId);
+      }
     }
 
     if (projectIds.length > 0) {

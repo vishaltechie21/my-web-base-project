@@ -36,6 +36,7 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, OrganizationPermission | Or
 
   'calling.history.view': 'access_call_history',
   'calling.desk.view': 'access_caller_desk',
+  'calling.live.view': 'access_live_calls',
   'calling.export': 'export_calls',
   'calling.module': 'module_access_calls',
 
@@ -97,11 +98,17 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, OrganizationPermission | Or
     'module_access_inventory',
     'access_units_table_view',
     'access_units_grid_view',
+    'view_plot_available',
     'view_tooltip_available',
+    'view_plot_hold',
     'view_tooltip_hold',
+    'view_plot_strong_hold',
     'view_tooltip_strong_hold',
+    'view_plot_sold',
     'view_tooltip_sold',
+    'view_plot_registry',
     'view_tooltip_registry',
+    'view_plot_resell',
     'view_tooltip_resell',
     'view_unit_timeline'
   ],

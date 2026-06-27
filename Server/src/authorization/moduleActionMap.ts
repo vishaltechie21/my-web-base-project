@@ -41,6 +41,7 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
   // Calling
   'calling.history.view': 'access_call_history',
   'calling.desk.view': 'access_caller_desk',
+  'calling.live.view': 'access_live_calls',
   'calling.export': 'export_calls',
   'calling.module': 'module_access_calls',
 
@@ -95,11 +96,17 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
     'module_access_inventory',
     'access_units_table_view',
     'access_units_grid_view',
+    'view_plot_available',
     'view_tooltip_available',
+    'view_plot_hold',
     'view_tooltip_hold',
+    'view_plot_strong_hold',
     'view_tooltip_strong_hold',
+    'view_plot_sold',
     'view_tooltip_sold',
+    'view_plot_registry',
     'view_tooltip_registry',
+    'view_plot_resell',
     'view_tooltip_resell',
     'view_own_held_units',
     'view_own_strong_held_units',
@@ -135,6 +142,7 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
   'units.view_own_strong_held': 'view_own_strong_held_units',
   'units.view_own_booked': 'view_own_booked_units',
   'units.change_status_via_deals': 'change_unit_status_via_deal_stages',
+  'units.access_all_org_agents_booked_by': 'access_all_org_agents_booked_by',
 
   // Integrations
   'integrations.google_ads.view': 'access_google_ads',

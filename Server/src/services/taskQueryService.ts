@@ -11,7 +11,7 @@ export type TaskTimelineEvent = {
 
 /**
  * User IDs whose tasks a supervisor/manager/agent may see.
- * Uses structural reporting hierarchy only (self + descendants), not view-team grants.
+ * Includes structural reporting hierarchy and delegated visibility grants.
  */
 export async function resolveTaskVisibleUserIds(
   userId: string,
@@ -22,18 +22,7 @@ export async function resolveTaskVisibleUserIds(
     return null;
   }
 
-  const orgId = organizationId ?? null;
-  let descendantIds: string[] = [];
-
-  if (orgId) {
-    descendantIds = await HierarchyService.getDescendantUserIds(orgId, userId);
-  } else {
-    const { data: legacyDescendants } = await supabase
-      .from('users')
-      .select('id')
-      .eq('parent_id', userId);
-    descendantIds = (legacyDescendants || []).map((u) => String(u.id));
-  }
+  const descendantIds = await HierarchyService.resolveDataScopeUserIds(organizationId, userId);
 
   return Array.from(new Set([userId, ...descendantIds]));
 }

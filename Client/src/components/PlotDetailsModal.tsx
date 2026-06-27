@@ -24,7 +24,7 @@ import { notifyUnitEvent } from '../utils/notifications'
 import { supabase } from '../lib/supabase'
 import { usePermissions } from './layout/permissions-context'
 import type { OrganizationPermission } from '../types/user'
-import { fetchAssignableUsersForLeads } from '../services/leadsServerApi'
+import { UserService } from '../services/userService'
 
 
 interface PlotDetailsModalProps {
@@ -97,6 +97,8 @@ export default function PlotDetailsModal({
   const { data: profile } = useProfile()
   const { hasPermission } = usePermissions()
   const isAdministrator = profile?.role === 'administrator'
+  const canShowAssignableUsersDropdown =
+    isAdministrator || profile?.role === 'organization' || hasPermission('access_all_org_agents_booked_by')
 
   // Logic: Visible if empty (permissions is null or empty array)
   // OR if edit_unit_btn is explicitly granted
@@ -298,14 +300,18 @@ export default function PlotDetailsModal({
       }
 
       try {
-        // 3. Fetch organization assignable users
+        // 3. Fetch organization users for dropdown suggestions
         const organizationScopeId =
           profile.role === 'organization'
             ? profile.id
             : profile.organization_id ?? profile.parent_id
 
         if (organizationScopeId) {
-          const orgUsers = await fetchAssignableUsersForLeads(organizationScopeId)
+          const orgUsers = await UserService.listUsers(
+            canShowAssignableUsersDropdown
+              ? { organization_id: organizationScopeId, allOrgUsers: true, status: 'active' }
+              : { organization_id: organizationScopeId, status: 'active' }
+          )
           orgUsers?.forEach(user => {
             if (user?.name) {
               uniqueNames.add(user.name)
@@ -331,7 +337,7 @@ export default function PlotDetailsModal({
     }
 
     void fetchAssignableUsers()
-  }, [profile, projectId, plot])
+  }, [profile, projectId, plot, canShowAssignableUsersDropdown])
 
   // Keep dimension unit aligned with selected plot size unit
   useEffect(() => {
@@ -1399,7 +1405,7 @@ export default function PlotDetailsModal({
                     if (!hasResellPerm) return false
                     // AND only if the unit was previously Sold or Registered
                     const wasSoldOrRegistered = plot?.status === 'sold' || plot?.status === 'registry'
-                    return wasSoldOrRegistered
+                    return wasSoldOrRegistered || profile?.role === 'organization' || profile?.role === 'administrator'
                   }
                   return true
                 }).map((status) => (
@@ -1414,7 +1420,7 @@ export default function PlotDetailsModal({
             </div>
 
             {isHoldStatus && (
-              isAdministrator ? (
+              canShowAssignableUsersDropdown ? (
                 <div className="space-y-1.5">
                   <label className="block text-sm font-medium text-neutral-600">
                     Hold By <span className="text-error">*</span>
@@ -1429,7 +1435,7 @@ export default function PlotDetailsModal({
                       } ${isGeneralReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
                     required={isHoldStatus}
                   >
-                    <option value="">Select Agent</option>
+                    <option value="">Select User</option>
                     {userSuggestions.map((name) => (
                       <option key={name} value={name}>
                         {name}
@@ -1513,7 +1519,7 @@ export default function PlotDetailsModal({
 
             
             {isSoldOrRegistry && (
-              isAdministrator ? (
+              canShowAssignableUsersDropdown ? (
                 <div className="space-y-1.5">
                   <label className="block text-sm font-medium text-neutral-600">
                     {UI_TERMINOLOGY.SOLD_BY} <span className="text-error">*</span>
@@ -1528,7 +1534,7 @@ export default function PlotDetailsModal({
                       } ${isSaleReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
                     required={isSoldOrRegistry}
                   >
-                    <option value="">Select Agent</option>
+                    <option value="">Select User</option>
                     {userSuggestions.map((name) => (
                       <option key={name} value={name}>
                         {name}

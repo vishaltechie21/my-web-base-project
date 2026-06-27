@@ -297,7 +297,8 @@ export default function DealClosedWonModal({
           return
         }
 
-        const data = await fetchAssignableUsersForLeads(organizationScopeId)
+        const hasAllOrgAgentsPerm = profile?.role === 'organization' || hasPermissionSync(profile, 'access_all_org_agents_booked_by')
+        const data = await fetchAssignableUsersForLeads(organizationScopeId, hasAllOrgAgentsPerm)
 
         const uniqueNames = new Set<string>()
         if (profile.name) {
