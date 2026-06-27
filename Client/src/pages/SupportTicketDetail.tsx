@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import { useProfile } from '../hooks/useProfile';
 import { useSocketContext } from '../hooks/useSocketContext';
+import { usePermissions } from '../components/layout/permissions-context';
 import { SupportTicketService } from '../services/supportTicketService';
 import type { TicketMessage, TicketStatus, TicketWithMessages } from '../types/supportTicket';
 
@@ -22,6 +23,9 @@ export default function SupportTicketDetail() {
   const { ticketId } = useParams<{ ticketId: string }>();
   const navigate = useNavigate();
   const { data: profile } = useProfile();
+  const { hasPermission } = usePermissions();
+  // Organization role always has permission to change ticket status, users need the permission
+  const canChangeTicketStatus = profile?.role === 'organization' || hasPermission('resolve_support_ticket');
   const { socket, isConnected } = useSocketContext();
   const [ticket, setTicket] = useState<TicketWithMessages | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -471,7 +475,7 @@ export default function SupportTicketDetail() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 xl:justify-end">
-            {statusAction && (
+            {statusAction && canChangeTicketStatus && (
               <button
                 type="button"
                 onClick={() => handleStatusChange(statusAction.nextStatus)}
@@ -518,14 +522,10 @@ export default function SupportTicketDetail() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="flex items-center gap-3 text-sm text-neutral-700">
                 <i className="far fa-user text-neutral-400"></i>
                 <span>{ticket.creator?.name || 'Unknown'}</span>
-              </div>
-              <div className="flex items-center gap-3 text-sm text-neutral-700">
-                <i className="far fa-envelope text-neutral-400"></i>
-                <span>{ticket.creator?.email || 'No email available'}</span>
               </div>
               <div className="flex items-center gap-3 text-sm text-neutral-700">
                 <i className="fas fa-briefcase text-neutral-400"></i>
@@ -555,7 +555,6 @@ export default function SupportTicketDetail() {
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Assigned To</p>
                   <p className="mt-2 text-sm font-semibold text-neutral-900">{ticket.assignee?.name || 'Unknown'}</p>
-                  <p className="mt-1 text-xs text-neutral-500">{ticket.assignee?.email || 'No email available'}</p>
                 </div>
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Status / Priority</p>
@@ -648,12 +647,12 @@ export default function SupportTicketDetail() {
             </div>
           </div>
 
-          {statusAction && (
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => handleStatusChange(statusAction.nextStatus)}
-                disabled={isUpdatingStatus}
+      {statusAction && canChangeTicketStatus && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => handleStatusChange(statusAction.nextStatus)}
+            disabled={isUpdatingStatus}
                 className={`inline-flex items-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${statusAction.className}`}
               >
                 <i className={statusAction.icon}></i>

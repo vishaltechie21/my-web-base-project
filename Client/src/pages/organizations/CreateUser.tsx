@@ -97,7 +97,7 @@ const ROLE_DEFAULT_PERMISSIONS: Record<'hr' | 'manager' | 'agent' | 'other', Org
     'view_tooltip_hold',
     'available_for_calls',
     'edit_deal_stages',
-    'edit_lead_status'
+    'edit_lead_status',
   ],
   agent: [
     'access_leads',
@@ -646,6 +646,35 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
       toggle: (perms, checked) => checked
         ? Array.from(new Set([...perms, 'access_google_ads' as OrganizationPermission]))
         : perms.filter((p) => p !== 'access_google_ads')
+    }
+  ],
+  support_tickets: [
+    {
+      id: 'view_support_tickets_page',
+      label: 'View All Support Tickets',
+      icon: 'fas fa-headset',
+      checked: (perms) => perms.includes('access_support_tickets'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'access_support_tickets' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'access_support_tickets')
+    },
+    {
+      id: 'create_support_ticket',
+      label: 'Create Support Ticket',
+      icon: 'fas fa-plus-circle',
+      checked: (perms) => perms.includes('create_support_ticket'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'create_support_ticket' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'create_support_ticket')
+    },
+    {
+      id: 'resolve_support_ticket',
+      label: 'Change Support Ticket Status',
+      icon: 'fas fa-check-circle',
+      checked: (perms) => perms.includes('resolve_support_ticket'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'resolve_support_ticket' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'resolve_support_ticket')
     }
   ],
   analytics: [],

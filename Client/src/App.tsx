@@ -1086,17 +1086,21 @@ export default function App() {
                             <Route
                               path="/support-tickets"
                               element={
-                                <ProtectedRoute>
+                                <AuthorizedRoute
+                                  feature="support_tickets"
+                                >
                                   <SupportTickets />
-                                </ProtectedRoute>
+                                </AuthorizedRoute>
                               }
                             />
                             <Route
                               path="/support-tickets/view/:ticketId"
                               element={
-                                <ProtectedRoute>
+                                <AuthorizedRoute
+                                  feature="support_tickets"
+                                >
                                   <SupportTicketDetail />
-                                </ProtectedRoute>
+                                </AuthorizedRoute>
                               }
                             />
                             <Route

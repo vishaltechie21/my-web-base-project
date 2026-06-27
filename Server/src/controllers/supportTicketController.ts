@@ -126,7 +126,10 @@ export class SupportTicketController {
   }
 
   /**
-   * Get tickets for current user (created by or assigned to)
+   * Get tickets for current user
+   * - Organization/Administrator: see all tickets in their organization
+   * - Users with 'access_support_tickets' permission: see all tickets in organization
+   * - Other users: see only tickets they created or are assigned to
    */
   static async getMyTickets(req: CustomRequest, res: Response): Promise<void> {
     try {
@@ -138,15 +141,42 @@ export class SupportTicketController {
         return;
       }
 
+      // Get user details to check role and permissions
+      const { data: user, error: userError } = await supabase
+        .from('users')
+        .select('role, organization_id, permissions')
+        .eq('id', userId)
+        .single();
+
+      if (userError || !user) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+
+      // Check if user can view all tickets
+      const canViewAllTickets =
+        user.role === 'organization' ||
+        user.role === 'administrator' ||
+        (Array.isArray(user.permissions) && user.permissions.includes('access_support_tickets'));
+
       let query = supabase
         .from('support_tickets')
         .select(`
           *,
           creator:created_by(id, name, email, role),
           assignee:assigned_to(id, name, email, role)
-        `)
-        .or(`created_by.eq.${userId},assigned_to.eq.${userId}`)
-        .order('created_at', { ascending: false });
+        `);
+
+      // Apply access filter
+      if (canViewAllTickets && user.organization_id) {
+        // View all tickets in organization
+        query = query.eq('organization_id', user.organization_id);
+      } else {
+        // View only own tickets (created by or assigned to)
+        query = query.or(`created_by.eq.${userId},assigned_to.eq.${userId}`);
+      }
+
+      query = query.order('created_at', { ascending: false });
 
       if (status) {
         query = query.eq('status', status);
@@ -331,6 +361,9 @@ export class SupportTicketController {
 
   /**
    * Get ticket counts by status
+   * - Organization/Administrator: count all tickets in their organization
+   * - Users with 'access_support_tickets' permission: count all tickets in organization
+   * - Other users: count only tickets they created or are assigned to
    */
   static async getTicketCounts(req: CustomRequest, res: Response): Promise<void> {
     try {
@@ -341,10 +374,38 @@ export class SupportTicketController {
         return;
       }
 
-      const { data, error } = await supabase
+      // Get user details to check role and permissions
+      const { data: user, error: userError } = await supabase
+        .from('users')
+        .select('role, organization_id, permissions')
+        .eq('id', userId)
+        .single();
+
+      if (userError || !user) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+
+      // Check if user can view all tickets
+      const canViewAllTickets =
+        user.role === 'organization' ||
+        user.role === 'administrator' ||
+        (Array.isArray(user.permissions) && user.permissions.includes('access_support_tickets'));
+
+      let query = supabase
         .from('support_tickets')
-        .select('status')
-        .or(`created_by.eq.${userId},assigned_to.eq.${userId}`);
+        .select('status');
+
+      // Apply access filter
+      if (canViewAllTickets && user.organization_id) {
+        // Count all tickets in organization
+        query = query.eq('organization_id', user.organization_id);
+      } else {
+        // Count only own tickets (created by or assigned to)
+        query = query.or(`created_by.eq.${userId},assigned_to.eq.${userId}`);
+      }
+
+      const { data, error } = await query;
 
       if (error) throw error;
 

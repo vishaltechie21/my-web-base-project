@@ -152,6 +152,8 @@ export function getSidebarAccess(
       canAccessFeatureModule('integrations', hasFeature, hasPermission),
     hasInventoryManagementFeature,
     hasLiveMessagesFeature: hasFeature('live_messages'),
+    // All users can access support tickets page to see their own tickets
+    canAccessSupportTickets: true,
     showInventoryDashboard: canUserViewInventoryDashboard(profile, hasPermission, hasFeature),
     showInventoryProjects: canUserViewInventoryProjects(profile, hasPermission, hasFeature, can),
     showOverdueUnits: canUserViewOverdueUnits(profile, hasPermission, hasFeature, can),
