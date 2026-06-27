@@ -548,55 +548,44 @@ export default function EmployeeAttendanceDetail() {
 
     setIsSyncing(true)
     try {
-      // 0. Optimization: Check if we already have biometric records for this month
-      // We skip sync for past months if data already exists to save resources
-      const hasBiometricData = records.some(r => r.attendance_source === 'biometric')
-      const now = new Date()
-      const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-      const isCurrentMonth = selectedMonth === currentMonthStr
+      // 1. Calculate Month Range for Sync
+      const [yearStr, monthStr] = selectedMonth.split('-')
+      const year = parseInt(yearStr ?? '2026', 10)
+      const month = parseInt(monthStr ?? '1', 10)
+      
+      const startDate = new Date(year, month - 1, 1)
+      startDate.setHours(0, 0, 0, 0)
+      const endDate = new Date(year, month, 0)
+      endDate.setHours(23, 59, 59, 999)
 
-      if (hasBiometricData && !isCurrentMonth) {
-        toast.info('Attendance records already loaded for this month.', { autoClose: 2000 })
+      // 2. Get Biometric Device ID
+      if (!organizationId) {
+        toast.error('Organization ID not found')
+        setIsSyncing(false)
+        return
+      }
+      const biometricServiceInstance = new BiometricService(profile!)
+      const devices = await biometricServiceInstance.getBiometricDevices(organizationId)
+      const activeDevice = devices.find((d: { id: string; is_active: boolean }) => d.is_active)
+
+      if (!activeDevice) {
+        toast.warn('No active biometric device found for automated sync')
       } else {
-        // 1. Calculate Month Range for Sync
-        const [yearStr, monthStr] = selectedMonth.split('-')
-        const year = parseInt(yearStr ?? '2026', 10)
-        const month = parseInt(monthStr ?? '1', 10)
+        toast.info(`Fetching latest logs for ${monthOptions.find(o => o.value === selectedMonth)?.label}...`, { autoClose: 2000 })
         
-        const startDate = new Date(year, month - 1, 1)
-        startDate.setHours(0, 0, 0, 0)
-        const endDate = new Date(year, month, 0)
-        endDate.setHours(23, 59, 59, 999)
-
-        // 2. Get Biometric Device ID
-        if (!organizationId) {
-          toast.error('Organization ID not found')
-          setIsSyncing(false)
-          return
-        }
-        const biometricServiceInstance = new BiometricService(profile!)
-        const devices = await biometricServiceInstance.getBiometricDevices(organizationId)
-        const activeDevice = devices.find((d: { id: string; is_active: boolean }) => d.is_active)
-
-        if (!activeDevice) {
-          toast.warn('No active biometric device found for automated sync')
-        } else {
-          toast.info(`Fetching latest logs for ${monthOptions.find(o => o.value === selectedMonth)?.label}...`, { autoClose: 2000 })
-          
-          const syncResult = await biometricServiceInstance.syncBiometricDataRange(
-            activeDevice.id, 
-            startDate, 
-            endDate
-          )
-          
-          if (syncResult.success) {
-            if (syncResult.records > 0) {
-              toast.success(`Success! Imported ${syncResult.records} new/updated records.`)
-              // Refresh main table data
-              await loadData()
-            } else {
-              toast.success('Attendance for this month is already up to date.')
-            }
+        const syncResult = await biometricServiceInstance.syncBiometricDataRange(
+          activeDevice.id, 
+          startDate, 
+          endDate
+        )
+        
+        if (syncResult.success) {
+          if (syncResult.records > 0) {
+            toast.success(`Success! Imported ${syncResult.records} new/updated records.`)
+            // Refresh main table data
+            await loadData()
+          } else {
+            toast.success('Attendance for this month is already up to date.')
           }
         }
       }
