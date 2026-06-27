@@ -537,7 +537,7 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="leads"
-                                  permissionBypass={["access_leads"]}
+                                  permissionBypass={["export_leads"]}
                                 >
                                   <ImportLeads />
                                 </AuthorizedRoute>
@@ -548,7 +548,7 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="leads"
-                                  permissionBypass={["access_leads"]}
+                                  permissionBypass={["export_leads"]}
                                 >
                                   <CreateSampleFilePage />
                                 </AuthorizedRoute>

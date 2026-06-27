@@ -541,6 +541,10 @@ export function hasPermissionSync(
     if (permission === 'view_only_added_units') {
       return false
     }
+    if (permission === 'assign_leads_to_organization') {
+      const permissions = effectivePermissions ?? getEffectivePermissionsSync(user)
+      return permissions.includes(permission)
+    }
     if (user.features && user.features.length > 0) {
       const requiredFeature = getRequiredFeatureForPermission(permission)
       if (requiredFeature && requiredFeature !== 'units') {
