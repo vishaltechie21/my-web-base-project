@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import CreateSupportTicketModal from "../components/CreateSupportTicketModal";
 import StatCard from "../components/StatCards";
 import { SupportTicketService } from "../services/supportTicketService";
+import { usePermissions } from "../components/layout/permissions-context";
 import type {
   SupportTicket,
   TicketCounts,
@@ -59,6 +60,8 @@ const cloneTicketFilters = (filters: TicketFilters): TicketFilters => ({
 
 export default function SupportTickets() {
   const navigate = useNavigate();
+  const { hasPermission } = usePermissions();
+  const canCreateTicket = hasPermission('create_support_ticket');
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [counts, setCounts] = useState<TicketCounts>({
     total: 0,
@@ -587,7 +590,7 @@ export default function SupportTickets() {
               </div>
             </div>
           </div>
-          {currentUserRole !== "organization" && (
+          {currentUserRole !== "organization" && canCreateTicket && (
             <button
               onClick={() => setIsCreateModalOpen(true)}
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-white shadow-lg transition-colors duration-200 hover:bg-primary-dark"

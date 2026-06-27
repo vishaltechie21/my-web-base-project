@@ -212,6 +212,10 @@ export const PERMISSION_TO_FEATURE: Record<string, string> = {
   view_own_strong_held_units: 'units',
   view_own_booked_units: 'units',
   change_unit_status_via_deal_stages: 'units',
+  module_access_support_tickets: 'support_tickets',
+  access_support_tickets: 'support_tickets',
+  create_support_ticket: 'support_tickets',
+  resolve_support_ticket: 'support_tickets',
   access_all_org_agents_booked_by: 'units',
 };
 

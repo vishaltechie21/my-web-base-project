@@ -160,7 +160,11 @@ export type OrganizationPermission =
   | 'access_inventory_dashboard'
   | 'accept_leave_request'
   | 'view_unit_timeline'
-  | 'access_all_org_agents_booked_by';
+  | 'access_all_org_agents_booked_by'
+  | 'module_access_support_tickets'
+  | 'access_support_tickets'
+  | 'create_support_ticket'
+  | 'resolve_support_ticket';
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  
@@ -186,6 +190,7 @@ export type CRMFeature =
   | 'hrms_onboarding'
   | 'hrms_departments'
   | 'hrms_payroll'
+  | 'support_tickets'
 
 export interface CrmUserProfile {
   full_name: string

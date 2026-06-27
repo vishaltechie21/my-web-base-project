@@ -153,6 +153,12 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
   'integrations.meta.manage': 'access_leads',
   'integrations.facebook.view': 'access_leads',
   'integrations.facebook.manage': 'access_leads',
+
+  // Support Tickets
+  'support_tickets.module': 'module_access_support_tickets',
+  'support_tickets.view': 'access_support_tickets',
+  'support_tickets.create': 'create_support_ticket',
+  'support_tickets.resolve': 'resolve_support_ticket',
 };
 
 export function getModuleActionKey(module: string, action: string): string {

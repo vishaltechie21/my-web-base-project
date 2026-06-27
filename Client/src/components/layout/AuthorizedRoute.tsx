@@ -104,6 +104,8 @@ export function AuthorizedRoute({
   if (feature && !passesFeatureRouteGate(feature, hasFeature, hasPermission, bypassKeys)) {
     if (feature === 'units' && profile.role === 'organization') {
       // Bypass units feature check for org role
+    } else if (feature === 'support_tickets' && (profile.role === 'organization' || hasPermission('module_access_support_tickets') || hasPermission('access_support_tickets') || hasPermission('create_support_ticket') || hasPermission('resolve_support_ticket'))) {
+      // Bypass support_tickets feature gate for organization role and any user with support ticket permissions
     } else {
       return fallback ?? <Navigate to={dashboardRoute} replace />
     }
