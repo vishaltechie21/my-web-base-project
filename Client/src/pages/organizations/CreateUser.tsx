@@ -261,15 +261,6 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
         : perms.filter((p) => p !== 'access_call_history')
     },
     {
-      id: 'caller_desk_page',
-      label: 'Caller Desk page',
-      icon: 'fas fa-headset',
-      checked: (perms) => perms.includes('access_caller_desk'),
-      toggle: (perms, checked) => checked
-        ? Array.from(new Set([...perms, 'access_caller_desk' as OrganizationPermission]))
-        : perms.filter((p) => p !== 'access_caller_desk')
-    },
-    {
       id: 'live_calls_page',
       label: 'Live Calls page',
       icon: 'fas fa-phone-volume',
