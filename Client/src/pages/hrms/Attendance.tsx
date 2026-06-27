@@ -235,13 +235,14 @@ export default function Attendance() {
     profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'other'
   const isManagerOrSupervisor = profile?.role === 'manager' || hasTeamVisibility(profile)
   const isTeamOnlyHrms = isHrmsTeamOnly(profile)
-  const showMyTeamTabs = isManagerOrSupervisor && !isTeamOnlyHrms
+  const isOrgOrAdmin = profile?.role === 'organization' || profile?.role === 'administrator'
+  const showMyTeamTabs = isManagerOrSupervisor && !isTeamOnlyHrms && !isOrgOrAdmin
 
   useEffect(() => {
-    if (isTeamOnlyHrms) {
+    if (isTeamOnlyHrms || isOrgOrAdmin) {
       setActiveTab('team')
     }
-  }, [isTeamOnlyHrms])
+  }, [isTeamOnlyHrms, isOrgOrAdmin])
 
   const isEmployeeView = useMemo(() => {
     if (profile?.role === 'organization' || profile?.role === 'administrator') {

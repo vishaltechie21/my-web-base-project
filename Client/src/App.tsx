@@ -963,6 +963,14 @@ export default function App() {
                               }
                             />
                             <Route
+                              path="/calls/live"
+                              element={
+                                <CRMCallGuard type="live">
+                                  <CallerLivePage />
+                                </CRMCallGuard>
+                              }
+                            />
+                            <Route
                               path="/calls/:callId"
                               element={
                                 <CRMCallGuard type="history">

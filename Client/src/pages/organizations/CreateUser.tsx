@@ -252,9 +252,9 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
   ],
   calling: [
     {
-      id: 'ivr_call_logs_page',
-      label: 'IVRWale Call Logs page',
-      icon: 'fas fa-phone-alt',
+      id: 'call_history_page',
+      label: 'Call History page',
+      icon: 'fas fa-history',
       checked: (perms) => perms.includes('access_call_history'),
       toggle: (perms, checked) => checked
         ? Array.from(new Set([...perms, 'access_call_history' as OrganizationPermission]))

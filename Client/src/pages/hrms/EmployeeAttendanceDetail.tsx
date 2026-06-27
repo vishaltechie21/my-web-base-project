@@ -42,6 +42,7 @@ import { toast } from 'react-toastify'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'
 import type { CrmUserProfile } from '../../types/user'
+import { getAuthHeaders } from '../../api'
 import { LeaveRequestService } from '../../services/leaveRequestService'
 import { StatCard } from './dashboard/components/StatCard'
 
@@ -602,7 +603,9 @@ export default function EmployeeAttendanceDetail() {
 
       // 4. Fetch the Analysis Report (Same as before but now data is fresh)
       // Note: We use 'both' for the report to show current/previous context if needed
-      const response = await fetch(`${API_BASE_URL}/api/attendance/${employee.employee_id}?range=both`)
+      const response = await fetch(`${API_BASE_URL}/api/attendance/${employee.employee_id}?range=both`, {
+        headers: getAuthHeaders()
+      })
       const result = await response.json()
       
       if (result.success) {
