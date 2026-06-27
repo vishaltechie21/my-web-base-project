@@ -100,6 +100,7 @@ function legacyPermissionToFeature(legacyPermission: string): string | null {
   const map: Record<string, string> = {
     access_leads: 'leads',
     assign_lead: 'leads',
+    assign_leads_to_organization: 'leads',
     access_leads_readonly: 'leads',
     access_lead_profile: 'leads',
     export_leads: 'leads',

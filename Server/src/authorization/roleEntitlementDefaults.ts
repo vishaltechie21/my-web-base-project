@@ -144,6 +144,7 @@ export const PERMISSION_TO_FEATURE: Record<string, string> = {
   approve_payroll_admin: 'hrms_payroll',
   access_leads: 'leads',
   assign_lead: 'leads',
+  assign_leads_to_organization: 'leads',
   access_leads_readonly: 'leads',
   access_lead_profile: 'leads',
   export_leads: 'leads',

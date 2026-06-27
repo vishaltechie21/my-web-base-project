@@ -140,14 +140,22 @@ export class LeadsPageService {
 
     const { data, error } = await q
     if (error) throw error
-    return (data || []) as {
+    const users = (data || []) as {
       id: string
       name: string
       email: string
       role: string
       organization_id: string | null
       phone?: string | null
+      permissions?: string[] | null
     }[]
+    return users.filter(u => {
+      if (u.role === 'organization') {
+        const perms = Array.isArray(u.permissions) ? u.permissions : []
+        return perms.includes('assign_leads_to_organization')
+      }
+      return true
+    })
   }
 
   static async getUserForAssignmentLookup(

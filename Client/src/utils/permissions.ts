@@ -25,6 +25,7 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   delete_managers: 'Delete managers from the organization',
   delete_agents: 'Delete agents from the organization',
   assign_lead: 'Allow lead to be assigned to this user and allow them to view their assigned leads',
+  assign_leads_to_organization: 'Allow assigning leads to the Organization user',
   add_managers: 'Add managers to the organization',
   add_agents: 'Add agents to the organization',
   create_employees: 'Create new employee profiles',
@@ -146,6 +147,7 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'access_leads',
   'assign_lead',
+  'assign_leads_to_organization',
   'access_leads_readonly',
   'access_lead_profile',
   'access_open_tasks',
@@ -276,6 +278,7 @@ export const PERMISSION_TO_FEATURE_MAP: Partial<Record<OrganizationPermission, C
   approve_payroll_org: 'hrms_payroll',
   approve_payroll_admin: 'hrms_payroll',
   access_leads: 'leads',
+  assign_leads_to_organization: 'leads',
   access_leads_readonly: 'leads',
   access_lead_profile: 'leads',
   export_leads: 'leads',
@@ -537,6 +540,10 @@ export function hasPermissionSync(
   if (user.role === 'organization') {
     if (permission === 'view_only_added_units') {
       return false
+    }
+    if (permission === 'assign_leads_to_organization') {
+      const permissions = effectivePermissions ?? getEffectivePermissionsSync(user)
+      return permissions.includes(permission)
     }
     if (user.features && user.features.length > 0) {
       const requiredFeature = getRequiredFeatureForPermission(permission)
