@@ -121,42 +121,42 @@ export default function SupportTickets() {
     icon: string;
     variant: "primary" | "warning" | "info" | "success";
   }> = [
-    {
-      key: "all",
-      label: "Total Tickets",
-      value: counts.total,
-      icon: "fas fa-ticket-alt",
-      variant: "primary",
-    },
-    {
-      key: "pending",
-      label: "Pending",
-      value: counts.pending,
-      icon: "fas fa-hourglass-half",
-      variant: "warning",
-    },
-    {
-      key: "in_progress",
-      label: "In Progress",
-      value: counts.in_progress,
-      icon: "fas fa-spinner",
-      variant: "info",
-    },
-    {
-      key: "resolved",
-      label: "Resolved",
-      value: counts.resolved,
-      icon: "fas fa-check-circle",
-      variant: "success",
-    },
-    {
-      key: "closed",
-      label: "Closed",
-      value: counts.closed,
-      icon: "fas fa-times-circle",
-      variant: "primary",
-    },
-  ];
+      {
+        key: "all",
+        label: "Total Tickets",
+        value: counts.total,
+        icon: "fas fa-ticket-alt",
+        variant: "primary",
+      },
+      {
+        key: "pending",
+        label: "Pending",
+        value: counts.pending,
+        icon: "fas fa-hourglass-half",
+        variant: "warning",
+      },
+      {
+        key: "in_progress",
+        label: "In Progress",
+        value: counts.in_progress,
+        icon: "fas fa-spinner",
+        variant: "info",
+      },
+      {
+        key: "resolved",
+        label: "Resolved",
+        value: counts.resolved,
+        icon: "fas fa-check-circle",
+        variant: "success",
+      },
+      {
+        key: "closed",
+        label: "Closed",
+        value: counts.closed,
+        icon: "fas fa-times-circle",
+        variant: "primary",
+      },
+    ];
 
   const loadTickets = useCallback(async () => {
     setIsLoading(true);
@@ -197,6 +197,7 @@ export default function SupportTickets() {
   const getStatusBadge = (status: TicketStatus) => {
     const styles = {
       pending: "bg-warning/10 text-warning border border-warning/20",
+      read: "bg-blue-100 text-blue-700 border border-blue-200",
       in_progress: "bg-info/10 text-info border border-info/20",
       resolved: "bg-success/10 text-success border border-success/20",
       closed: "bg-neutral-100 text-neutral-700 border border-neutral-200",
@@ -205,6 +206,7 @@ export default function SupportTickets() {
 
     const labels = {
       pending: "Pending",
+      read: "Read",
       in_progress: "In Progress",
       resolved: "Resolved",
       closed: "Closed",
@@ -240,6 +242,7 @@ export default function SupportTickets() {
   const getTicketAccent = (status: TicketStatus) => {
     const styles = {
       pending: "border-warning",
+      read: "border-blue-400",
       in_progress: "border-info",
       resolved: "border-success",
       closed: "border-neutral-300",
@@ -633,11 +636,10 @@ export default function SupportTickets() {
               type="button"
               onClick={handleOpenFilters}
               data-filter-toggle="true"
-              className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors ${
-                appliedFilterCount > 0
+              className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors ${appliedFilterCount > 0
                   ? "border-primary bg-primary/10 text-primary"
                   : "border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50"
-              }`}
+                }`}
             >
               <i className="fas fa-filter" data-filter-toggle="true"></i>
               <span data-filter-toggle="true">Filters</span>
@@ -994,7 +996,7 @@ export default function SupportTickets() {
                             </div>
                             {Array.isArray(draftFilters[field.id]) &&
                               (draftFilters[field.id] as string[]).length >
-                                0 && (
+                              0 && (
                                 <div className="mt-2 border-t border-neutral-200 pt-2">
                                   <p className="text-xs text-neutral-600">
                                     <span className="font-medium">
