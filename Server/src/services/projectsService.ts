@@ -219,6 +219,31 @@ export class ProjectsService {
   }
 
   /**
+   * Helper function to check if a user has access to a project
+   */
+  static async checkUserHasProjectAccess(userId: string, projectId: string): Promise<boolean> {
+    const { data: user, error } = await supabase
+      .from('users')
+      .select('role, organization_id')
+      .eq('id', userId)
+      .single();
+
+    if (error || !user) return false;
+
+    if (user.role === 'administrator' || user.role === 'organization') {
+      return true;
+    }
+
+    const assignedProjectIds = await this.getAssignedProjectIdsForScopedUser(
+      user.organization_id,
+      userId,
+      user.role
+    );
+
+    return assignedProjectIds !== null && assignedProjectIds.includes(projectId);
+  }
+
+  /**
    * Scoped users may only modify plots in projects assigned to them (or their team).
    */
   private static async assertUserCanModifyPlot(
@@ -1216,16 +1241,20 @@ export class ProjectsService {
           });
 
           if (loser.agent_id) {
-            await supabase.from('notification').insert({
-              user_id: loser.agent_id,
-              title: `Unit ${plotData.plot_number} ${isStrongHoldStatus ? 'on Strong Hold' : 'Sold'}`,
-              body: `You have lost the hold on unit ${plotData.plot_number} for your lead. Deal stage updated to Side Visit.`,
-              type: 'system',
-              priority: 'high',
-              lead_id: loser.lead_id,
-              organization_id: project.organization_id,
-              created_at: new Date().toISOString()
-            });
+            const hasAccess = await ProjectsService.checkUserHasProjectAccess(loser.agent_id, plotData.project_id);
+            if (hasAccess) {
+              await supabase.from('notification').insert({
+                user_id: loser.agent_id,
+                title: `Unit ${plotData.plot_number} ${isStrongHoldStatus ? 'on Strong Hold' : 'Sold'}`,
+                body: `You have lost the hold on unit ${plotData.plot_number} for your lead. Deal stage updated to Side Visit.`,
+                type: 'unit_status_changed',
+                priority: 'high',
+                lead_id: loser.lead_id,
+                organization_id: project.organization_id,
+                created_at: new Date().toISOString(),
+                metadata: { project_id: plotData.project_id }
+              });
+            }
           }
         }
       }
@@ -1234,16 +1263,20 @@ export class ProjectsService {
       if (isStrongHoldStatus && winningLeadId) {
         const { data: winnerLead } = await supabase.from('leads').select('assigned_to').eq('id', winningLeadId).single();
         if (winnerLead?.assigned_to) {
-          await supabase.from('notification').insert({
-            user_id: winnerLead.assigned_to,
-            title: `Strong Hold Successful: Unit ${plotData.plot_number}`,
-            body: `Unit ${plotData.plot_number} successfully placed on Strong Hold for your lead.`,
-            type: 'system',
-            priority: 'normal',
-            lead_id: winningLeadId,
-            organization_id: project.organization_id,
-            created_at: new Date().toISOString()
-          });
+          const hasAccess = await ProjectsService.checkUserHasProjectAccess(winnerLead.assigned_to, plotData.project_id);
+          if (hasAccess) {
+            await supabase.from('notification').insert({
+              user_id: winnerLead.assigned_to,
+              title: `Strong Hold Successful: Unit ${plotData.plot_number}`,
+              body: `Unit ${plotData.plot_number} successfully placed on Strong Hold for your lead.`,
+              type: 'unit_status_changed',
+              priority: 'normal',
+              lead_id: winningLeadId,
+              organization_id: project.organization_id,
+              created_at: new Date().toISOString(),
+              metadata: { project_id: plotData.project_id }
+            });
+          }
         }
       }
     }
