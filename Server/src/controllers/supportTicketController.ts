@@ -49,7 +49,7 @@ export class SupportTicketController {
         req.organizationId ||
         req.user?.organizationId ||
         (req.userRole === 'organization' ? userId : null);
-      const { subject, description, priority, tags, attachments } = req.body;
+      const { subject, description, priority, tags, attachments, image_urls, video_url } = req.body;
 
       if (!userId) {
         res.status(401).json({ success: false, error: 'Unauthorized' });
@@ -101,7 +101,9 @@ export class SupportTicketController {
           organization_id: organizationId,
           status: 'pending',
           tags: tags || [],
-          attachments: attachments || []
+          attachments: attachments || [],
+          image_urls: image_urls || [],
+          video_url: video_url || null
         })
         .select()
         .single();
@@ -315,7 +317,7 @@ export class SupportTicketController {
     try {
       const userId = req.userId;
       const { ticketId } = req.params;
-      const { status } = req.body;
+      const { status, deadline } = req.body;
 
       if (!userId || !status) {
         res.status(400).json({ success: false, error: 'Status is required' });
@@ -335,6 +337,15 @@ export class SupportTicketController {
       }
 
       const updates: Record<string, unknown> = { status, updated_at: new Date().toISOString() };
+
+      // Set deadline when status changes to in_progress
+      if (status === 'in_progress' && ticket.status !== 'in_progress') {
+        if (!deadline) {
+          res.status(400).json({ success: false, error: 'Deadline is required when changing status to in_progress' });
+          return;
+        }
+        updates.deadline = deadline;
+      }
 
       if (status === 'resolved' && ticket.status !== 'resolved') {
         updates.resolved_at = new Date().toISOString();

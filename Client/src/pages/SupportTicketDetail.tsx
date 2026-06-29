@@ -34,6 +34,9 @@ export default function SupportTicketDetail() {
   // const [isSendingMessage, setIsSendingMessage] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [activeTab, setActiveTab] = useState<DetailTab>('information');
+  const [selectedStatus, setSelectedStatus] = useState<TicketStatus | null>(null);
+  const [deadline, setDeadline] = useState<string>('');
+  const [showDeadlineModal, setShowDeadlineModal] = useState(false);
   // const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // TODO: Conversation feature disabled
@@ -159,7 +162,7 @@ export default function SupportTicketDetail() {
   //   }
   // };
 
-  const handleStatusChange = async (newStatus: TicketStatus) => {
+  const handleStatusChange = async (newStatus: TicketStatus, deadlineInput?: string) => {
     if (!ticketId || !ticket) return;
 
     const result = await Swal.fire({
@@ -175,7 +178,7 @@ export default function SupportTicketDetail() {
 
     setIsUpdatingStatus(true);
     try {
-      const updatedTicket = await SupportTicketService.updateTicketStatus(ticketId, newStatus);
+      const updatedTicket = await SupportTicketService.updateTicketStatus(ticketId, newStatus, deadlineInput);
       setTicket({
         ...ticket,
         ...updatedTicket
@@ -200,9 +203,38 @@ export default function SupportTicketDetail() {
     }
   };
 
+  const handleStatusSelect = (status: TicketStatus) => {
+    setSelectedStatus(status);
+
+    if (status === 'in_progress') {
+      // Show deadline modal for in_progress status
+      setShowDeadlineModal(true);
+    } else {
+      // For other statuses, proceed directly
+      handleStatusChange(status);
+    }
+  };
+
+  const handleDeadlineSubmit = () => {
+    if (!selectedStatus || !deadline) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'Please select a deadline'
+      });
+      return;
+    }
+
+    setShowDeadlineModal(false);
+    handleStatusChange(selectedStatus, deadline);
+    setDeadline('');
+    setSelectedStatus(null);
+  };
+
   const getStatusBadge = (status: TicketStatus) => {
     const styles = {
       pending: 'bg-warning/10 text-warning border border-warning/20',
+      read: 'bg-blue-100 text-blue-700 border border-blue-200',
       in_progress: 'bg-info/10 text-info border border-info/20',
       resolved: 'bg-success/10 text-success border border-success/20',
       closed: 'bg-neutral-100 text-neutral-700 border border-neutral-200',
@@ -211,6 +243,7 @@ export default function SupportTicketDetail() {
 
     const labels = {
       pending: 'Open',
+      read: 'Read',
       in_progress: 'In Progress',
       resolved: 'Resolved',
       closed: 'Closed',
@@ -254,14 +287,57 @@ export default function SupportTicketDetail() {
   // TODO: Conversation feature disabled - helper functions
   // const isMessageFromCurrentUser = (msg: TicketMessage) => msg.user_id === profile?.id;
 
+  // Convert UTC time to Indian Standard Time (IST = UTC+5:30)
+  const convertToIST = (utcDate: Date): Date => {
+    if (!utcDate || isNaN(utcDate.getTime())) {
+      console.warn('Invalid date passed to convertToIST:', utcDate);
+      return new Date(); // Return current date as fallback
+    }
+    const istOffset = 5.5 * 60 * 60 * 1000; // 5.5 hours in milliseconds
+    return new Date(utcDate.getTime() + istOffset);
+  };
+
+  // Parse UTC string and convert to IST with better error handling
+  const parseAndConvertToIST = (utcString: string): Date | null => {
+    if (!utcString || utcString.trim() === '') {
+      return null;
+    }
+
+    try {
+      // Try to parse the date as-is first
+      let date = new Date(utcString);
+
+      // If date is invalid and string doesn't end with Z, try appending 'Z' for UTC
+      if (isNaN(date.getTime()) && !utcString.endsWith('Z')) {
+        const normalizedString = utcString + 'Z';
+        date = new Date(normalizedString);
+      }
+
+      // If still invalid, return null
+      if (isNaN(date.getTime())) {
+        console.warn('Invalid date string:', utcString);
+        return null;
+      }
+
+      return convertToIST(date);
+    } catch (error) {
+      console.error('Error parsing date:', error);
+      return null;
+    }
+  };
+
   const formatDateTime = (value?: string) => {
     if (!value) return '-';
-    return format(new Date(value), 'M/d/yyyy, h:mm:ss a');
+    const istDate = parseAndConvertToIST(value);
+    if (!istDate) return 'Invalid date';
+    return format(istDate, 'M/d/yyyy, h:mm:ss a');
   };
 
   const formatRelative = (value?: string) => {
     if (!value) return null;
-    return formatDistanceToNow(new Date(value), { addSuffix: true });
+    const istDate = parseAndConvertToIST(value);
+    if (!istDate) return null;
+    return formatDistanceToNow(istDate, { addSuffix: true });
   };
 
   // TODO: Conversation feature disabled - date label helper for grouping messages
@@ -491,16 +567,23 @@ export default function SupportTicketDetail() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 xl:justify-end">
-            {statusAction && canChangeTicketStatus && (
-              <button
-                type="button"
-                onClick={() => handleStatusChange(statusAction.nextStatus)}
-                disabled={isUpdatingStatus}
-                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${statusAction.className}`}
-              >
-                <i className={statusAction.icon}></i>
-                {statusAction.label}
-              </button>
+            {canChangeTicketStatus && (
+              <div className="relative">
+                <select
+                  value={ticket.status}
+                  onChange={(e) => handleStatusSelect(e.target.value as TicketStatus)}
+                  disabled={isUpdatingStatus}
+                  className="appearance-none rounded-lg border border-gray-300 bg-white px-4 py-2.5 pr-10 text-sm font-medium text-neutral-800 shadow-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <option value="pending">Pending</option>
+                  <option value="read">Read</option>
+                  <option value="in_progress">In Progress</option>
+                  <option value="resolved">Resolved</option>
+                  <option value="closed">Closed</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+                <i className="fas fa-chevron-down pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs text-neutral-500"></i>
+              </div>
             )}
           </div>
         </div>
@@ -579,6 +662,13 @@ export default function SupportTicketDetail() {
                     {getPriorityBadge(ticket.priority)}
                   </div>
                 </div>
+                {ticket.deadline && (
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Deadline</p>
+                    <p className="mt-2 text-sm font-semibold text-neutral-900">{formatDateTime(ticket.deadline)}</p>
+                    <p className="mt-1 text-xs text-neutral-500">{formatRelative(ticket.deadline)}</p>
+                  </div>
+                )}
                 {ticket.resolved_at && (
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Resolved</p>
@@ -644,6 +734,14 @@ export default function SupportTicketDetail() {
                   <p className="mt-1 text-xs text-neutral-500">{formatRelative(ticket.updated_at)}</p>
                 </div>
 
+                {ticket.deadline && (
+                  <div>
+                    <p className="text-sm font-medium text-neutral-500">Deadline</p>
+                    <p className="mt-2 text-sm font-semibold text-neutral-900">{formatDateTime(ticket.deadline)}</p>
+                    <p className="mt-1 text-xs text-neutral-500">{formatRelative(ticket.deadline)}</p>
+                  </div>
+                )}
+
                 {ticket.resolved_at && (
                   <div>
                     <p className="text-sm font-medium text-neutral-500">Resolved</p>
@@ -663,17 +761,94 @@ export default function SupportTicketDetail() {
             </div>
           </div>
 
-      {statusAction && canChangeTicketStatus && (
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={() => handleStatusChange(statusAction.nextStatus)}
-            disabled={isUpdatingStatus}
-                className={`inline-flex items-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${statusAction.className}`}
-              >
-                <i className={statusAction.icon}></i>
-                {statusAction.label}
-              </button>
+          {/* Attachments Section */}
+          {(ticket.image_urls && ticket.image_urls.length > 0) || ticket.video_url ? (
+            <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+              <div className="mb-5 flex items-center gap-3">
+                <i className="fas fa-paperclip text-primary"></i>
+                <h3 className="text-lg font-semibold text-neutral-900">Attachments</h3>
+              </div>
+
+              {/* Screenshots */}
+              {ticket.image_urls && ticket.image_urls.length > 0 && (
+                <div className="mb-6">
+                  <h4 className="mb-3 text-sm font-medium text-neutral-700">Screenshots</h4>
+                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
+                    {ticket.image_urls.map((url, index) => (
+                      <div key={index} className="group relative overflow-hidden rounded-lg border border-gray-200">
+                        <a href={url} target="_blank" rel="noopener noreferrer" className="block">
+                          <img
+                            src={url}
+                            alt={`Screenshot ${index + 1}`}
+                            className="h-32 w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                          />
+                          <div className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/20">
+                            <i className="fas fa-expand text-white opacity-0 transition-opacity group-hover:opacity-100"></i>
+                          </div>
+                        </a>
+                        <div className="p-2">
+                          <p className="truncate text-xs text-neutral-600">Screenshot {index + 1}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Loom Video */}
+              {ticket.video_url && (
+                <div>
+                  <h4 className="mb-3 text-sm font-medium text-neutral-700">Loom Video</h4>
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-purple-100 text-purple-600">
+                        <i className="fas fa-video text-lg"></i>
+                      </div>
+                      <div className="flex-1">
+                        <a
+                          href={ticket.video_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-sm font-medium text-purple-600 hover:text-purple-800"
+                        >
+                          {ticket.video_url}
+                        </a>
+                        <p className="mt-1 text-xs text-neutral-500">Click to view the Loom video</p>
+                      </div>
+                      <a
+                        href={ticket.video_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-lg bg-purple-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-purple-700"
+                      >
+                        <i className="fas fa-external-link-alt mr-1"></i>
+                        Open
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : null}
+
+          {canChangeTicketStatus && (
+            <div className="flex justify-end">
+              <div className="relative">
+                <select
+                  value={ticket.status}
+                  onChange={(e) => handleStatusSelect(e.target.value as TicketStatus)}
+                  disabled={isUpdatingStatus}
+                  className="appearance-none rounded-lg border border-gray-300 bg-white px-4 py-2.5 pr-10 text-sm font-medium text-neutral-800 shadow-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <option value="pending">Pending</option>
+                  <option value="read">Read</option>
+                  <option value="in_progress">In Progress</option>
+                  <option value="resolved">Resolved</option>
+                  <option value="closed">Closed</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+                <i className="fas fa-chevron-down pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs text-neutral-500"></i>
+              </div>
             </div>
           )}
         </div>
@@ -825,6 +1000,45 @@ export default function SupportTicketDetail() {
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Deadline Modal */}
+      {showDeadlineModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/50 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-6 shadow-2xl">
+            <h3 className="mb-4 text-lg font-semibold text-neutral-900">Set Deadline</h3>
+            <p className="mb-4 text-sm text-neutral-600">Please select a deadline for resolving this ticket.</p>
+
+            <input
+              type="datetime-local"
+              value={deadline}
+              onChange={(e) => setDeadline(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-neutral-800 shadow-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+              min={new Date().toISOString().slice(0, 16)}
+            />
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowDeadlineModal(false);
+                  setDeadline('');
+                  setSelectedStatus(null);
+                }}
+                className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDeadlineSubmit}
+                className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-dark"
+              >
+                Set Deadline
+              </button>
             </div>
           </div>
         </div>

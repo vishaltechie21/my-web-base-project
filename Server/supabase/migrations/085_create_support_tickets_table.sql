@@ -2,6 +2,7 @@
 -- Note: If this fails with "type already exists", that's OK - skip to next statement
 CREATE TYPE ticket_status AS ENUM (
   'pending',
+  'read',
   'in_progress',
   'resolved',
   'closed',
@@ -36,10 +37,13 @@ CREATE TABLE IF NOT EXISTS support_tickets (
   updated_at TIMESTAMPTZ DEFAULT NOW(),
   resolved_at TIMESTAMPTZ,
   closed_at TIMESTAMPTZ,
+  deadline TIMESTAMPTZ,
   
   -- Additional fields
   tags TEXT[] DEFAULT '{}',
   attachments JSONB DEFAULT '[]'::jsonb,
+  image_urls JSONB DEFAULT '[]'::jsonb,
+  video_url VARCHAR(500),
   
   CONSTRAINT ticket_number_format CHECK (ticket_number ~ '^TKT-[0-9]{8}-[0-9]{3}$')
 );
@@ -54,8 +58,9 @@ CREATE INDEX IF NOT EXISTS idx_support_tickets_ticket_number ON support_tickets(
 
 -- Comments for documentation
 COMMENT ON TABLE support_tickets IS 'Support tickets created by users for parent, grandparent, children, or descendants';
-COMMENT ON COLUMN support_tickets.status IS 'Ticket status: pending, in_progress, resolved, closed, cancelled';
+COMMENT ON COLUMN support_tickets.status IS 'Ticket status: pending, read, in_progress, resolved, closed, cancelled';
 COMMENT ON COLUMN support_tickets.priority IS 'Ticket priority: low, medium, high, urgent';
 COMMENT ON COLUMN support_tickets.created_by IS 'User who created the ticket';
 COMMENT ON COLUMN support_tickets.assigned_to IS 'User to whom the ticket is assigned';
 COMMENT ON COLUMN support_tickets.ticket_number IS 'Unique ticket number in format TKT-YYYYMMDD-XXX';
+COMMENT ON COLUMN support_tickets.deadline IS 'Deadline for resolving the ticket, set when status changes to in_progress';

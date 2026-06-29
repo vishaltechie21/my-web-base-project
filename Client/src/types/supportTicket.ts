@@ -1,5 +1,6 @@
 export type TicketStatus =
   | "pending"
+  | "read"
   | "in_progress"
   | "resolved"
   | "closed"
@@ -20,8 +21,11 @@ export interface SupportTicket {
   updated_at: string;
   resolved_at?: string;
   closed_at?: string;
+  deadline?: string;
   tags?: string[];
   attachments?: unknown[];
+  image_urls?: string[];
+  video_url?: string;
   creator?: {
     id: string;
     name: string;
@@ -64,6 +68,8 @@ export interface CreateTicketData {
   assigned_to?: string;
   tags?: string[];
   attachments?: unknown[];
+  image_urls?: string[];
+  video_url?: string;
 }
 
 export interface EligibleRecipient {

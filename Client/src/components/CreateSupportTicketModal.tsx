@@ -15,12 +15,18 @@ export default function CreateSupportTicketModal({
   onTicketCreated,
 }: CreateSupportTicketModalProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const [formData, setFormData] = useState<CreateTicketData>({
     subject: "",
     description: "",
     priority: "medium",
     tags: [],
+    image_urls: [],
+    video_url: "",
   });
+
+  const [selectedImages, setSelectedImages] = useState<File[]>([]);
+  const [imagePreviewUrls, setImagePreviewUrls] = useState<string[]>([]);
 
   const [errors, setErrors] = useState({
     subject: "",
@@ -34,7 +40,11 @@ export default function CreateSupportTicketModal({
         description: "",
         priority: "medium",
         tags: [],
+        image_urls: [],
+        video_url: "",
       });
+      setSelectedImages([]);
+      setImagePreviewUrls([]);
       setErrors({ subject: "" });
     }
   }, [isOpen]);
@@ -66,6 +76,56 @@ export default function CreateSupportTicketModal({
     }
   };
 
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (files) {
+      const fileArray = Array.from(files);
+      
+      // Validate file sizes (1MB = 1,048,576 bytes)
+      const maxImageSize = 1 * 1024 * 1024; // 1MB
+      const invalidFiles = fileArray.filter(file => file.size > maxImageSize);
+      
+      if (invalidFiles.length > 0) {
+        Swal.fire({
+          icon: "error",
+          title: "File Size Error",
+          text: `Image size must be less than 1MB. ${invalidFiles.length} file(s) exceeded the limit.`,
+        });
+        e.target.value = "";
+        return;
+      }
+      
+      const newImages = [...selectedImages, ...fileArray];
+      
+      // Limit to 10 images max
+      if (newImages.length > 10) {
+        Swal.fire({
+          icon: "warning",
+          title: "Limit Exceeded",
+          text: "Maximum 10 images allowed per ticket",
+        });
+        e.target.value = "";
+        return;
+      }
+
+      setSelectedImages(newImages);
+
+      // Generate preview URLs
+      const newPreviewUrls = fileArray.map((file) =>
+        URL.createObjectURL(file)
+      );
+      setImagePreviewUrls((prev) => [...prev, ...newPreviewUrls]);
+    }
+    // Reset input
+    e.target.value = "";
+  };
+
+  const removeImage = (index: number) => {
+    setSelectedImages((prev) => prev.filter((_, i) => i !== index));
+    URL.revokeObjectURL(imagePreviewUrls[index]);
+    setImagePreviewUrls((prev) => prev.filter((_, i) => i !== index));
+  };
+
   const validateForm = (): boolean => {
     const newErrors = { subject: "" };
     let isValid = true;
@@ -87,9 +147,27 @@ export default function CreateSupportTicketModal({
     }
 
     setIsSubmitting(true);
+    setIsUploading(true);
 
     try {
-      await SupportTicketService.createTicket(formData);
+      // Upload images to Cloudinary
+      const imageUrls: string[] = [];
+
+      for (const image of selectedImages) {
+        const imageUrl = await SupportTicketService.uploadToCloudinary(
+          image,
+          "image"
+        );
+        imageUrls.push(imageUrl);
+      }
+
+      // Create ticket with media URLs
+      const ticketData: CreateTicketData = {
+        ...formData,
+        image_urls: imageUrls,
+      };
+
+      await SupportTicketService.createTicket(ticketData);
 
       Swal.fire({
         icon: "success",
@@ -111,6 +189,7 @@ export default function CreateSupportTicketModal({
       });
     } finally {
       setIsSubmitting(false);
+      setIsUploading(false);
     }
   };
 
@@ -132,9 +211,9 @@ export default function CreateSupportTicketModal({
         />
 
         {/* Modal panel - must be relative to appear above overlay */}
-        <div className="relative w-full max-w-2xl overflow-hidden rounded-xl border border-gray-200 bg-white text-left shadow-2xl transition-all">
+        <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-gray-200 bg-white text-left shadow-2xl transition-all">
           {/* Header */}
-          <div className="border-b border-gray-200 bg-white px-6 py-5">
+          <div className="border-b border-gray-200 bg-white px-6 py-5 sticky top-0">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
@@ -247,6 +326,84 @@ export default function CreateSupportTicketModal({
                   quickly
                 </p>
               </div>
+
+              {/* Image Upload */}
+              <div>
+                <label className="mb-2 block text-sm font-medium text-neutral-700">
+                  Attach Images <span className="text-xs text-neutral-500 font-normal">(Max 10 images, 1MB each)</span>
+                </label>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="file"
+                    id="image-upload"
+                    multiple
+                    accept="image/*"
+                    onChange={handleImageSelect}
+                    disabled={isSubmitting || isUploading || selectedImages.length >= 10}
+                    className="hidden"
+                  />
+                  <label
+                    htmlFor="image-upload"
+                    className="flex items-center gap-2 rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 px-6 py-3 cursor-pointer transition hover:border-primary hover:bg-primary/5 disabled:cursor-not-allowed"
+                  >
+                    <i className="fas fa-image text-primary text-lg"></i>
+                    <span className="text-sm font-medium text-neutral-700">
+                      Choose Images
+                    </span>
+                  </label>
+                  <span className="text-xs text-neutral-500">
+                    {selectedImages.length}/10
+                  </span>
+                </div>
+
+                {/* Image Preview */}
+                {imagePreviewUrls.length > 0 && (
+                  <div className="mt-4 grid grid-cols-3 gap-3">
+                    {imagePreviewUrls.map((url, index) => (
+                      <div
+                        key={index}
+                        className="relative rounded-lg overflow-hidden border border-gray-200"
+                      >
+                        <img
+                          src={url}
+                          alt={`Preview ${index + 1}`}
+                          className="w-full h-24 object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeImage(index)}
+                          disabled={isSubmitting || isUploading}
+                          className="absolute top-1 right-1 flex h-6 w-6 items-center justify-center rounded-full bg-error text-white transition hover:bg-error/90"
+                        >
+                          <i className="fas fa-times text-xs"></i>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Loom Video URL */}
+              <div>
+                <label
+                  htmlFor="video-url"
+                  className="mb-2 block text-sm font-medium text-neutral-700"
+                >
+                  Loom Video URL <span className="text-xs text-neutral-500 font-normal">(Optional)</span>
+                </label>
+                <input
+                  id="video-url"
+                  type="url"
+                  value={formData.video_url}
+                  onChange={(e) => handleInputChange("video_url", e.target.value)}
+                  placeholder="https://www.loom.com/share/..."
+                  className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-neutral-800 shadow-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  disabled={isSubmitting}
+                />
+                <p className="mt-1 text-xs text-neutral-500">
+                  Paste your Loom video link to attach a screen recording
+                </p>
+              </div>
             </div>
 
             {/* Footer */}
@@ -267,7 +424,7 @@ export default function CreateSupportTicketModal({
                 {isSubmitting ? (
                   <>
                     <i className="fas fa-spinner fa-spin"></i>
-                    Creating...
+                    {isUploading ? "Uploading..." : "Creating..."}
                   </>
                 ) : (
                   <>
