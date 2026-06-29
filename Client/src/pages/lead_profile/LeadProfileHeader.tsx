@@ -421,7 +421,7 @@ export default function LeadProfileHeader({
                         </div>
                     )}
 
-                    {(profile?.role === 'administrator' || profile?.role === 'organization') && (
+                    {hasPermission('delete_lead_btn') && (
                         <button
                             data-top-action-button="delete"
                             onClick={handleDeleteClick}
