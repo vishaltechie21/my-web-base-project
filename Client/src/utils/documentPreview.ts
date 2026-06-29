@@ -206,11 +206,13 @@ export const previewDocument = async (
               window.removeEventListener('mouseup', onUp);
             };
           }
-          (popup as any)._panCleanup = cleanup;
+          const extendedPopup = popup as HTMLElement & { _panCleanup?: () => void };
+          extendedPopup._panCleanup = cleanup;
         },
         willClose: (popup) => {
-          if ((popup as any)._panCleanup) {
-            (popup as any)._panCleanup();
+          const extendedPopup = popup as HTMLElement & { _panCleanup?: () => void };
+          if (extendedPopup._panCleanup) {
+            extendedPopup._panCleanup();
           }
         }
       })
