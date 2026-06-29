@@ -303,8 +303,20 @@ export class LeadsService {
 
     // Auto-assign when creator has assign_lead (permission-based, not role-based)
     let assigned_to = params.assigned_to;
-    if (!assigned_to && shouldAutoAssignLeadToCreator(creatorPermissions)) {
+    if (!assigned_to && shouldAutoAssignLeadToCreator(creatorPermissions, userRole)) {
       assigned_to = userId;
+    }
+
+    if (assigned_to) {
+      const leadOrgId = params.organization_id || (userRole === 'organization' ? userId : null);
+      await this.fetchAssigneeAndAssert(
+        assigned_to,
+        userRole,
+        userId,
+        leadOrgId,
+        leadOrgId,
+        creatorPermissions
+      );
     }
 
     // Build a clean insert payload with only valid leads table columns.

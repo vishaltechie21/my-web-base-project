@@ -3033,6 +3033,7 @@ function AssignLeadModal({
                   }))
                 ]}
                 className="w-full"
+                listMaxHeightClass="max-h-[210px]"
               />
             )}
           </div>
@@ -3142,6 +3143,7 @@ function BulkAssignModal({
                   }))
                 ]}
                 className="w-full"
+                listMaxHeightClass="max-h-[210px]"
               />
             )}
           </div>
