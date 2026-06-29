@@ -1,9 +1,5 @@
 import Swal from 'sweetalert2'
 
-type PreviewPopup = HTMLElement & {
-  _panCleanup?: () => void
-}
-
 /**
  * Utility to preview documents in a unified way.
  * Handles PDFs, Images, and Microsoft Office formats by leveraging Google Docs Viewer for public URLs,
@@ -210,12 +206,14 @@ export const previewDocument = async (
               window.removeEventListener('mouseup', onUp);
             };
           }
-          const previewPopup = popup as PreviewPopup
-          previewPopup._panCleanup = cleanup
+          const extendedPopup = popup as HTMLElement & { _panCleanup?: () => void };
+          extendedPopup._panCleanup = cleanup;
         },
         willClose: (popup) => {
-          const previewPopup = popup as PreviewPopup
-          previewPopup._panCleanup?.()
+          const extendedPopup = popup as HTMLElement & { _panCleanup?: () => void };
+          if (extendedPopup._panCleanup) {
+            extendedPopup._panCleanup();
+          }
         }
       })
     } else if (isPdf && !isPublicUrl) {
