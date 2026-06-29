@@ -379,7 +379,11 @@ export function hasTeamWideLeadProfileAccess(role: string | undefined | null): b
 
 /** Auto-assign created leads when the creator has assign_lead permission. */
 export function shouldAutoAssignLeadToCreator(
-  hasPermission: (permission: OrganizationPermission) => boolean
+  hasPermission: (permission: OrganizationPermission) => boolean,
+  profile?: CrmUserProfile | null
 ): boolean {
+  if (profile?.role === 'organization') {
+    return hasPermission('assign_leads_to_organization');
+  }
   return hasPermission('assign_lead');
 }

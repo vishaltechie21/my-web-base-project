@@ -245,9 +245,8 @@ export class LeadsService {
     organizationId?: string | null
   ) {
     if (!leadIds.length) return { success: true, deleted: 0 };
-    if (!(userRole === 'administrator' || userRole === 'organization' || userRole === 'manager')) {
-      throw new Error('Forbidden');
-    }
+    // Authorization is handled upstream by the authorize('leads', 'delete') middleware
+    // which checks the delete_lead_btn permission.
 
     for (const id of leadIds) {
       await this.getLeadById(id, userRole, userId, organizationId);
@@ -303,8 +302,20 @@ export class LeadsService {
 
     // Auto-assign when creator has assign_lead (permission-based, not role-based)
     let assigned_to = params.assigned_to;
-    if (!assigned_to && shouldAutoAssignLeadToCreator(creatorPermissions)) {
+    if (!assigned_to && shouldAutoAssignLeadToCreator(creatorPermissions, userRole)) {
       assigned_to = userId;
+    }
+
+    if (assigned_to) {
+      const leadOrgId = params.organization_id || (userRole === 'organization' ? userId : null);
+      await this.fetchAssigneeAndAssert(
+        assigned_to,
+        userRole,
+        userId,
+        leadOrgId,
+        leadOrgId,
+        creatorPermissions
+      );
     }
 
     // Build a clean insert payload with only valid leads table columns.
@@ -484,9 +495,8 @@ export class LeadsService {
   }
 
   static async deleteLead(id: string, userRole: string, userId: string, organizationId?: string | null) {
-    if (!(userRole === 'administrator' || userRole === 'organization')) {
-      throw new Error('Forbidden');
-    }
+    // Authorization is handled upstream by the authorize('leads', 'delete') middleware
+    // which checks the delete_lead_btn permission.
     await this.getLeadById(id, userRole, userId, organizationId);
     await this.cascadeDeleteLeadIds([id]);
     return { success: true, id };

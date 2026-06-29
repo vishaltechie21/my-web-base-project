@@ -609,7 +609,7 @@ const LeadForm: React.FC = () => {
         website: form.website || null,
         description: form.description || null,
         organization_id: organizationId || null,
-        assigned_to: shouldAutoAssignLeadToCreator(hasPermission) && me ? me.id : null,
+        assigned_to: shouldAutoAssignLeadToCreator(hasPermission, me) && me ? me.id : null,
       };
 
       const headers = getAuthHeaders();
@@ -735,7 +735,7 @@ const LeadForm: React.FC = () => {
           Promise.resolve().then(async () => {
             try {
               const isAutoAssigned =
-                insertedLead.assigned_to === me.id && shouldAutoAssignLeadToCreator(hasPermission);
+                insertedLead.assigned_to === me.id && shouldAutoAssignLeadToCreator(hasPermission, me);
               const assignmentNote = isAutoAssigned
                 ? ` and automatically assigned to ${me.name}`
                 : '';

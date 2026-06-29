@@ -2683,7 +2683,7 @@ export default function LeadProfile() {
     }
 
     const handleDeleteLead = async () => {
-        if (!lead || !profile || (profile.role !== 'administrator' && profile.role !== 'organization')) return
+        if (!lead || !profile || !hasPermission('delete_lead_btn')) return
         // demo
 
         const result = await Swal.fire({

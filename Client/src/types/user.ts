@@ -152,6 +152,7 @@ export type OrganizationPermission =
   | 'working_days'
   | 'receive_leave'
   | 'delete_document_btn'
+  | 'delete_lead_btn'
   | 'create_department_btn'
   | 'create_hr_tasks'
   | 'change_team_password'

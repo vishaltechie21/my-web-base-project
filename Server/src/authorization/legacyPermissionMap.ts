@@ -36,6 +36,7 @@ export const LEGACY_TO_PERMISSION_KEY: Record<string, string> = {
   receive_leave: 'hrms.leaves.receive_leave',
   accept_leave_request: 'hrms.leaves.accept',
   delete_document_btn: 'hrms.documents.delete_btn',
+  delete_lead_btn: 'leads.delete',
   create_department_btn: 'hrms.departments.create_btn',
   access_leads: 'leads.view',
   assign_lead: 'leads.assign_lead',

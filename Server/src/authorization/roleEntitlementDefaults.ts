@@ -147,6 +147,7 @@ export const PERMISSION_TO_FEATURE: Record<string, string> = {
   assign_leads_to_organization: 'leads',
   access_leads_readonly: 'leads',
   access_lead_profile: 'leads',
+  delete_lead_btn: 'leads',
   export_leads: 'leads',
   access_deals: 'deals',
   access_won_deals: 'deals',
