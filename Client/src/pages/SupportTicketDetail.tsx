@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { format, formatDistanceToNow } from 'date-fns';
-import { useNavigate, useParams } from 'react-router-dom';
-import Swal from 'sweetalert2';
-import { useProfile } from '../hooks/useProfile';
-import { usePermissions } from '../components/layout/permissions-context';
-import { SupportTicketService } from '../services/supportTicketService';
-import type { TicketStatus, TicketWithMessages } from '../types/supportTicket';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { format, formatDistanceToNow } from "date-fns";
+import { useNavigate, useParams } from "react-router-dom";
+import Swal from "sweetalert2";
+import { useProfile } from "../hooks/useProfile";
+import { usePermissions } from "../components/layout/permissions-context";
+import { SupportTicketService } from "../services/supportTicketService";
+import type { TicketStatus, TicketWithMessages } from "../types/supportTicket";
 
-type DetailTab = 'information' | 'conversation' | 'timeline';
+type DetailTab = "information" | "conversation" | "timeline";
 
 type TimelineItem = {
   id: string;
@@ -15,7 +15,7 @@ type TimelineItem = {
   description: string;
   date: string;
   icon: string;
-  tone: 'primary' | 'info' | 'success' | 'warning' | 'neutral';
+  tone: "primary" | "info" | "success" | "warning" | "neutral";
 };
 
 export default function SupportTicketDetail() {
@@ -24,7 +24,8 @@ export default function SupportTicketDetail() {
   const { data: profile } = useProfile();
   const { hasPermission } = usePermissions();
   // Organization role always has permission to change ticket status, users need the permission
-  const canChangeTicketStatus = profile?.role === 'organization' || hasPermission('resolve_support_ticket');
+  const canChangeTicketStatus =
+    profile?.role === "organization" || hasPermission("resolve_support_ticket");
   // TODO: Conversation feature disabled
   // const { socket, isConnected } = useSocketContext();
   const [ticket, setTicket] = useState<TicketWithMessages | null>(null);
@@ -33,9 +34,11 @@ export default function SupportTicketDetail() {
   // const [message, setMessage] = useState('');
   // const [isSendingMessage, setIsSendingMessage] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
-  const [activeTab, setActiveTab] = useState<DetailTab>('information');
-  const [selectedStatus, setSelectedStatus] = useState<TicketStatus | null>(null);
-  const [deadline, setDeadline] = useState<string>('');
+  const [activeTab, setActiveTab] = useState<DetailTab>("information");
+  const [selectedStatus, setSelectedStatus] = useState<TicketStatus | null>(
+    null,
+  );
+  const [deadline, setDeadline] = useState<string>("");
   const [showDeadlineModal, setShowDeadlineModal] = useState(false);
   // const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -52,13 +55,13 @@ export default function SupportTicketDetail() {
       const data = await SupportTicketService.getTicketById(ticketId);
       setTicket(data);
     } catch (error) {
-      console.error('Failed to load ticket:', error);
+      console.error("Failed to load ticket:", error);
       await Swal.fire({
-        icon: 'error',
-        title: 'Error',
-        text: 'Failed to load ticket details'
+        icon: "error",
+        title: "Error",
+        text: "Failed to load ticket details",
       });
-      navigate('/support-tickets');
+      navigate("/support-tickets");
     } finally {
       setIsLoading(false);
     }
@@ -162,41 +165,48 @@ export default function SupportTicketDetail() {
   //   }
   // };
 
-  const handleStatusChange = async (newStatus: TicketStatus, deadlineInput?: string) => {
+  const handleStatusChange = async (
+    newStatus: TicketStatus,
+    deadlineInput?: string,
+  ) => {
     if (!ticketId || !ticket) return;
 
     const result = await Swal.fire({
-      title: 'Change Ticket Status?',
-      text: `Are you sure you want to mark this ticket as ${newStatus.replace('_', ' ')}?`,
-      icon: 'question',
+      title: "Change Ticket Status?",
+      text: `Are you sure you want to mark this ticket as ${newStatus.replace("_", " ")}?`,
+      icon: "question",
       showCancelButton: true,
-      confirmButtonText: 'Yes, change status',
-      cancelButtonText: 'Cancel'
+      confirmButtonText: "Yes, change status",
+      cancelButtonText: "Cancel",
     });
 
     if (!result.isConfirmed) return;
 
     setIsUpdatingStatus(true);
     try {
-      const updatedTicket = await SupportTicketService.updateTicketStatus(ticketId, newStatus, deadlineInput);
+      const updatedTicket = await SupportTicketService.updateTicketStatus(
+        ticketId,
+        newStatus,
+        deadlineInput,
+      );
       setTicket({
         ...ticket,
-        ...updatedTicket
+        ...updatedTicket,
       });
 
       await Swal.fire({
-        icon: 'success',
-        title: 'Status Updated',
-        text: `Ticket status changed to ${newStatus.replace('_', ' ')}`,
+        icon: "success",
+        title: "Status Updated",
+        text: `Ticket status changed to ${newStatus.replace("_", " ")}`,
         timer: 2000,
-        showConfirmButton: false
+        showConfirmButton: false,
       });
     } catch (error) {
-      console.error('Failed to update status:', error);
+      console.error("Failed to update status:", error);
       await Swal.fire({
-        icon: 'error',
-        title: 'Error',
-        text: 'Failed to update ticket status'
+        icon: "error",
+        title: "Error",
+        text: "Failed to update ticket status",
       });
     } finally {
       setIsUpdatingStatus(false);
@@ -206,7 +216,7 @@ export default function SupportTicketDetail() {
   const handleStatusSelect = (status: TicketStatus) => {
     setSelectedStatus(status);
 
-    if (status === 'in_progress') {
+    if (status === "in_progress") {
       // Show deadline modal for in_progress status
       setShowDeadlineModal(true);
     } else {
@@ -218,40 +228,42 @@ export default function SupportTicketDetail() {
   const handleDeadlineSubmit = () => {
     if (!selectedStatus || !deadline) {
       Swal.fire({
-        icon: 'error',
-        title: 'Error',
-        text: 'Please select a deadline'
+        icon: "error",
+        title: "Error",
+        text: "Please select a deadline",
       });
       return;
     }
 
     setShowDeadlineModal(false);
     handleStatusChange(selectedStatus, deadline);
-    setDeadline('');
+    setDeadline("");
     setSelectedStatus(null);
   };
 
   const getStatusBadge = (status: TicketStatus) => {
     const styles = {
-      pending: 'bg-warning/10 text-warning border border-warning/20',
-      read: 'bg-blue-100 text-blue-700 border border-blue-200',
-      in_progress: 'bg-info/10 text-info border border-info/20',
-      resolved: 'bg-success/10 text-success border border-success/20',
-      closed: 'bg-neutral-100 text-neutral-700 border border-neutral-200',
-      cancelled: 'bg-error/10 text-error border border-error/20'
+      pending: "bg-warning/10 text-warning border border-warning/20",
+      read: "bg-blue-100 text-blue-700 border border-blue-200",
+      in_progress: "bg-info/10 text-info border border-info/20",
+      resolved: "bg-success/10 text-success border border-success/20",
+      closed: "bg-neutral-100 text-neutral-700 border border-neutral-200",
+      cancelled: "bg-error/10 text-error border border-error/20",
     };
 
     const labels = {
-      pending: 'Open',
-      read: 'Read',
-      in_progress: 'In Progress',
-      resolved: 'Resolved',
-      closed: 'Closed',
-      cancelled: 'Cancelled'
+      pending: "Open",
+      read: "Read",
+      in_progress: "In Progress",
+      resolved: "Resolved",
+      closed: "Closed",
+      cancelled: "Cancelled",
     };
 
     return (
-      <span className={`inline-flex items-center rounded-md px-3 py-1 text-[11px] font-semibold tracking-wide ${styles[status]}`}>
+      <span
+        className={`inline-flex items-center rounded-md px-3 py-1 text-[11px] font-semibold tracking-wide ${styles[status]}`}
+      >
         {labels[status]}
       </span>
     );
@@ -259,26 +271,28 @@ export default function SupportTicketDetail() {
 
   const getPriorityBadge = (priority: string) => {
     const styles = {
-      low: 'bg-success/10 text-success border border-success/20',
-      medium: 'bg-info/10 text-info border border-info/20',
-      high: 'bg-warning/10 text-warning border border-warning/20',
-      urgent: 'bg-error/10 text-error border border-error/20'
+      low: "bg-success/10 text-success border border-success/20",
+      medium: "bg-info/10 text-info border border-info/20",
+      high: "bg-warning/10 text-warning border border-warning/20",
+      urgent: "bg-error/10 text-error border border-error/20",
     };
 
     return (
-      <span className={`inline-flex items-center rounded-md px-3 py-1 text-[11px] font-semibold tracking-wide ${styles[priority as keyof typeof styles]}`}>
+      <span
+        className={`inline-flex items-center rounded-md px-3 py-1 text-[11px] font-semibold tracking-wide ${styles[priority as keyof typeof styles]}`}
+      >
         {priority.toUpperCase()}
       </span>
     );
   };
 
-  const getToneClasses = (tone: TimelineItem['tone']) => {
+  const getToneClasses = (tone: TimelineItem["tone"]) => {
     const tones = {
-      primary: 'bg-primary/10 text-primary',
-      info: 'bg-info/10 text-info',
-      success: 'bg-success/10 text-success',
-      warning: 'bg-warning/10 text-warning',
-      neutral: 'bg-neutral-100 text-neutral-600'
+      primary: "bg-primary/10 text-primary",
+      info: "bg-info/10 text-info",
+      success: "bg-success/10 text-success",
+      warning: "bg-warning/10 text-warning",
+      neutral: "bg-neutral-100 text-neutral-600",
     };
 
     return tones[tone];
@@ -290,7 +304,7 @@ export default function SupportTicketDetail() {
   // Convert UTC time to Indian Standard Time (IST = UTC+5:30)
   const convertToIST = (utcDate: Date): Date => {
     if (!utcDate || isNaN(utcDate.getTime())) {
-      console.warn('Invalid date passed to convertToIST:', utcDate);
+      console.warn("Invalid date passed to convertToIST:", utcDate);
       return new Date(); // Return current date as fallback
     }
     const istOffset = 5.5 * 60 * 60 * 1000; // 5.5 hours in milliseconds
@@ -299,7 +313,7 @@ export default function SupportTicketDetail() {
 
   // Parse UTC string and convert to IST with better error handling
   const parseAndConvertToIST = (utcString: string): Date | null => {
-    if (!utcString || utcString.trim() === '') {
+    if (!utcString || utcString.trim() === "") {
       return null;
     }
 
@@ -308,29 +322,29 @@ export default function SupportTicketDetail() {
       let date = new Date(utcString);
 
       // If date is invalid and string doesn't end with Z, try appending 'Z' for UTC
-      if (isNaN(date.getTime()) && !utcString.endsWith('Z')) {
-        const normalizedString = utcString + 'Z';
+      if (isNaN(date.getTime()) && !utcString.endsWith("Z")) {
+        const normalizedString = utcString + "Z";
         date = new Date(normalizedString);
       }
 
       // If still invalid, return null
       if (isNaN(date.getTime())) {
-        console.warn('Invalid date string:', utcString);
+        console.warn("Invalid date string:", utcString);
         return null;
       }
 
       return convertToIST(date);
     } catch (error) {
-      console.error('Error parsing date:', error);
+      console.error("Error parsing date:", error);
       return null;
     }
   };
 
   const formatDateTime = (value?: string) => {
-    if (!value) return '-';
+    if (!value) return "-";
     const istDate = parseAndConvertToIST(value);
-    if (!istDate) return 'Invalid date';
-    return format(istDate, 'M/d/yyyy, h:mm:ss a');
+    if (!istDate) return "Invalid date";
+    return format(istDate, "M/d/yyyy, h:mm:ss a");
   };
 
   const formatRelative = (value?: string) => {
@@ -354,35 +368,66 @@ export default function SupportTicketDetail() {
   //   return format(date, 'MM/dd/yyyy');
   // };
 
-  const statusAction = useMemo(() => {
+  const _statusAction = useMemo(() => {
     if (!ticket) return null;
 
     switch (ticket.status) {
-      case 'pending':
+      case "pending":
         return {
-          label: 'Mark as In Progress',
-          icon: 'fas fa-play',
-          nextStatus: 'in_progress' as TicketStatus,
-          className: 'bg-primary text-white hover:bg-primary-dark'
+          label: "Mark as In Progress",
+          icon: "fas fa-play",
+          nextStatus: "in_progress" as TicketStatus,
+          className: "bg-primary text-white hover:bg-primary-dark",
         };
-      case 'in_progress':
+      case "in_progress":
         return {
-          label: 'Mark as Resolved',
-          icon: 'fas fa-check',
-          nextStatus: 'resolved' as TicketStatus,
-          className: 'bg-success text-white hover:bg-success-dark'
+          label: "Mark as Resolved",
+          icon: "fas fa-check",
+          nextStatus: "resolved" as TicketStatus,
+          className: "bg-success text-white hover:bg-success-dark",
         };
-      case 'resolved':
+      case "resolved":
         return {
-          label: 'Close Ticket',
-          icon: 'fas fa-lock',
-          nextStatus: 'closed' as TicketStatus,
-          className: 'bg-neutral-700 text-white hover:bg-neutral-800'
+          label: "Close Ticket",
+          icon: "fas fa-lock",
+          nextStatus: "closed" as TicketStatus,
+          className: "bg-neutral-700 text-white hover:bg-neutral-800",
         };
       default:
         return null;
     }
   }, [ticket]);
+
+  // // statusAction variable unused - keep useMemo wrapper for existing implementation
+  // const statusAction = useMemo(() => {
+  //   if (!ticket) return null;
+
+  //   switch (ticket.status) {
+  //     case 'pending':
+  //       return {
+  //         label: 'Mark as In Progress',
+  //         icon: 'fas fa-play',
+  //         nextStatus: 'in_progress' as TicketStatus,
+  //         className: 'bg-primary text-white hover:bg-primary-dark'
+  //       };
+  //     case 'in_progress':
+  //       return {
+  //         label: 'Mark as Resolved',
+  //         icon: 'fas fa-check',
+  //         nextStatus: 'resolved' as TicketStatus,
+  //         className: 'bg-success text-white hover:bg-success-dark'
+  //       };
+  //     case 'resolved':
+  //       return {
+  //         label: 'Close Ticket',
+  //         icon: 'fas fa-lock',
+  //         nextStatus: 'closed' as TicketStatus,
+  //         className: 'bg-neutral-700 text-white hover:bg-neutral-800'
+  //       };
+  //     default:
+  //       return null;
+  //   }
+  // }, [ticket]);
 
   const timelineItems = useMemo<TimelineItem[]>(() => {
     if (!ticket) return [];
@@ -390,56 +435,58 @@ export default function SupportTicketDetail() {
     const items: TimelineItem[] = [
       {
         id: `created-${ticket.id}`,
-        title: 'Ticket Created',
-        description: `${ticket.creator?.name || 'Unknown user'} created this ticket.`,
+        title: "Ticket Created",
+        description: `${ticket.creator?.name || "Unknown user"} created this ticket.`,
         date: ticket.created_at,
-        icon: 'fas fa-plus-circle',
-        tone: 'primary'
+        icon: "fas fa-plus-circle",
+        tone: "primary",
       },
       {
         id: `updated-${ticket.id}`,
-        title: 'Last Updated',
-        description: 'Ticket details were updated.',
+        title: "Last Updated",
+        description: "Ticket details were updated.",
         date: ticket.updated_at,
-        icon: 'fas fa-rotate',
-        tone: 'info'
-      }
+        icon: "fas fa-rotate",
+        tone: "info",
+      },
     ];
 
     if (ticket.resolved_at) {
       items.push({
         id: `resolved-${ticket.id}`,
-        title: 'Ticket Resolved',
-        description: 'The ticket was marked as resolved.',
+        title: "Ticket Resolved",
+        description: "The ticket was marked as resolved.",
         date: ticket.resolved_at,
-        icon: 'fas fa-check-circle',
-        tone: 'success'
+        icon: "fas fa-check-circle",
+        tone: "success",
       });
     }
 
     if (ticket.closed_at) {
       items.push({
         id: `closed-${ticket.id}`,
-        title: 'Ticket Closed',
-        description: 'The ticket was closed.',
+        title: "Ticket Closed",
+        description: "The ticket was closed.",
         date: ticket.closed_at,
-        icon: 'fas fa-lock',
-        tone: 'neutral'
+        icon: "fas fa-lock",
+        tone: "neutral",
       });
     }
 
     ticket.messages.forEach((msg) => {
       items.push({
         id: `message-${msg.id}`,
-        title: 'Message Added',
-        description: `${msg.user?.name || 'Unknown user'} replied in the conversation.`,
+        title: "Message Added",
+        description: `${msg.user?.name || "Unknown user"} replied in the conversation.`,
         date: msg.created_at,
-        icon: 'fas fa-comment-dots',
-        tone: 'warning'
+        icon: "fas fa-comment-dots",
+        tone: "warning",
       });
     });
 
-    return items.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    return items.sort(
+      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
+    );
   }, [ticket]);
 
   // TODO: Conversation feature disabled - grouped messages for displaying in timeline
@@ -479,8 +526,12 @@ export default function SupportTicketDetail() {
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
             <i className="fas fa-spinner fa-spin text-2xl"></i>
           </div>
-          <p className="text-lg font-medium text-neutral-700">Loading ticket details...</p>
-          <p className="mt-1 text-sm text-neutral-500">Fetching the latest support activity.</p>
+          <p className="text-lg font-medium text-neutral-700">
+            Loading ticket details...
+          </p>
+          <p className="mt-1 text-sm text-neutral-500">
+            Fetching the latest support activity.
+          </p>
         </div>
       </div>
     );
@@ -493,7 +544,9 @@ export default function SupportTicketDetail() {
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-error/10 text-error">
             <i className="fas fa-exclamation-circle text-2xl"></i>
           </div>
-          <p className="text-lg font-medium text-neutral-700">Ticket not found</p>
+          <p className="text-lg font-medium text-neutral-700">
+            Ticket not found
+          </p>
         </div>
       </div>
     );
@@ -507,9 +560,9 @@ export default function SupportTicketDetail() {
   // ];
 
   const tabs: Array<{ key: DetailTab; label: string; icon: string }> = [
-    { key: 'information', label: 'Information', icon: 'fas fa-file-lines' },
+    { key: "information", label: "Information", icon: "fas fa-file-lines" },
     // { key: 'conversation', label: `Conversation (${ticket.messages.length})`, icon: 'far fa-comment' }, // DISABLED
-    { key: 'timeline', label: 'Timeline', icon: 'fas fa-clock-rotate-left' }
+    { key: "timeline", label: "Timeline", icon: "fas fa-clock-rotate-left" },
   ];
 
   return (
@@ -517,7 +570,7 @@ export default function SupportTicketDetail() {
       <div className="mb-8 flex items-start justify-between gap-4">
         <div className="flex items-start">
           <button
-            onClick={() => navigate('/support-tickets')}
+            onClick={() => navigate("/support-tickets")}
             className="mr-4 mt-1 rounded-lg p-2 text-neutral-600 transition-colors duration-200 hover:bg-neutral-100 hover:text-neutral-800"
             type="button"
           >
@@ -528,9 +581,13 @@ export default function SupportTicketDetail() {
               <div className="mr-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-white shadow-lg">
                 <i className="fas fa-ticket-alt text-xl"></i>
               </div>
-              <h1 className="text-4xl font-bold text-neutral-800">Ticket Details</h1>
+              <h1 className="text-4xl font-bold text-neutral-800">
+                Ticket Details
+              </h1>
             </div>
-            <p className="text-lg text-neutral-600">View and manage support ticket information</p>
+            <p className="text-lg text-neutral-600">
+              View and manage support ticket information
+            </p>
           </div>
         </div>
       </div>
@@ -545,19 +602,22 @@ export default function SupportTicketDetail() {
                 {ticket.ticket_number}
               </span>
             </div>
-            <h2 className="mb-2 text-3xl font-bold text-neutral-900">{ticket.subject}</h2>
+            <h2 className="mb-2 text-3xl font-bold text-neutral-900">
+              {ticket.subject}
+            </h2>
             <p className="mb-5 max-w-4xl text-sm leading-6 text-neutral-600">
-              {ticket.description || 'No description has been provided for this ticket yet.'}
+              {ticket.description ||
+                "No description has been provided for this ticket yet."}
             </p>
 
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-neutral-500">
               <div className="flex items-center gap-2">
                 <i className="fas fa-user text-neutral-400"></i>
-                <span>Requested by {ticket.creator?.name || 'Unknown'}</span>
+                <span>Requested by {ticket.creator?.name || "Unknown"}</span>
               </div>
               <div className="flex items-center gap-2">
                 <i className="fas fa-user-check text-neutral-400"></i>
-                <span>Assigned to {ticket.assignee?.name || 'Unknown'}</span>
+                <span>Assigned to {ticket.assignee?.name || "Unknown"}</span>
               </div>
               <div className="flex items-center gap-2">
                 <i className="far fa-clock text-neutral-400"></i>
@@ -571,7 +631,9 @@ export default function SupportTicketDetail() {
               <div className="relative">
                 <select
                   value={ticket.status}
-                  onChange={(e) => handleStatusSelect(e.target.value as TicketStatus)}
+                  onChange={(e) =>
+                    handleStatusSelect(e.target.value as TicketStatus)
+                  }
                   disabled={isUpdatingStatus}
                   className="appearance-none rounded-lg border border-gray-300 bg-white px-4 py-2.5 pr-10 text-sm font-medium text-neutral-800 shadow-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -596,10 +658,11 @@ export default function SupportTicketDetail() {
               key={tab.key}
               type="button"
               onClick={() => setActiveTab(tab.key)}
-              className={`relative flex items-center gap-2 border-b-2 px-1 py-3 text-sm font-medium transition-colors ${activeTab === tab.key
-                ? 'border-primary text-primary'
-                : 'border-transparent text-neutral-500 hover:text-neutral-700'
-                }`}
+              className={`relative flex items-center gap-2 border-b-2 px-1 py-3 text-sm font-medium transition-colors ${
+                activeTab === tab.key
+                  ? "border-primary text-primary"
+                  : "border-transparent text-neutral-500 hover:text-neutral-700"
+              }`}
             >
               <i className={tab.icon}></i>
               {tab.label}
@@ -608,7 +671,7 @@ export default function SupportTicketDetail() {
         </div>
       </div>
 
-      {activeTab === 'information' && (
+      {activeTab === "information" && (
         <div className="space-y-6">
           <div className="rounded-xl border border-primary/15 bg-primary/5 p-5">
             <div className="mb-4 flex items-center gap-3">
@@ -616,7 +679,9 @@ export default function SupportTicketDetail() {
                 <i className="fas fa-user text-lg"></i>
               </div>
               <div>
-                <h3 className="text-lg font-semibold text-neutral-900">Requester Information</h3>
+                <h3 className="text-lg font-semibold text-neutral-900">
+                  Requester Information
+                </h3>
                 <p className="text-sm text-neutral-500">Requested by</p>
               </div>
             </div>
@@ -624,11 +689,11 @@ export default function SupportTicketDetail() {
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="flex items-center gap-3 text-sm text-neutral-700">
                 <i className="far fa-user text-neutral-400"></i>
-                <span>{ticket.creator?.name || 'Unknown'}</span>
+                <span>{ticket.creator?.name || "Unknown"}</span>
               </div>
               <div className="flex items-center gap-3 text-sm text-neutral-700">
                 <i className="fas fa-briefcase text-neutral-400"></i>
-                <span>{ticket.creator?.role || 'No role available'}</span>
+                <span>{ticket.creator?.role || "No role available"}</span>
               </div>
             </div>
           </div>
@@ -637,26 +702,46 @@ export default function SupportTicketDetail() {
             <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
               <div className="mb-5 flex items-center gap-3">
                 <i className="fas fa-file-lines text-primary"></i>
-                <h3 className="text-lg font-semibold text-neutral-900">Ticket Details</h3>
+                <h3 className="text-lg font-semibold text-neutral-900">
+                  Ticket Details
+                </h3>
               </div>
 
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Created</p>
-                  <p className="mt-2 text-sm font-semibold text-neutral-900">{formatDateTime(ticket.created_at)}</p>
-                  <p className="mt-1 text-xs text-neutral-500">{formatRelative(ticket.created_at)}</p>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                    Created
+                  </p>
+                  <p className="mt-2 text-sm font-semibold text-neutral-900">
+                    {formatDateTime(ticket.created_at)}
+                  </p>
+                  <p className="mt-1 text-xs text-neutral-500">
+                    {formatRelative(ticket.created_at)}
+                  </p>
                 </div>
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Last Updated</p>
-                  <p className="mt-2 text-sm font-semibold text-neutral-900">{formatDateTime(ticket.updated_at)}</p>
-                  <p className="mt-1 text-xs text-neutral-500">{formatRelative(ticket.updated_at)}</p>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                    Last Updated
+                  </p>
+                  <p className="mt-2 text-sm font-semibold text-neutral-900">
+                    {formatDateTime(ticket.updated_at)}
+                  </p>
+                  <p className="mt-1 text-xs text-neutral-500">
+                    {formatRelative(ticket.updated_at)}
+                  </p>
                 </div>
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Assigned To</p>
-                  <p className="mt-2 text-sm font-semibold text-neutral-900">{ticket.assignee?.name || 'Unknown'}</p>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                    Assigned To
+                  </p>
+                  <p className="mt-2 text-sm font-semibold text-neutral-900">
+                    {ticket.assignee?.name || "Unknown"}
+                  </p>
                 </div>
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Status / Priority</p>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                    Status / Priority
+                  </p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     {getStatusBadge(ticket.status)}
                     {getPriorityBadge(ticket.priority)}
@@ -664,21 +749,35 @@ export default function SupportTicketDetail() {
                 </div>
                 {ticket.deadline && (
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Deadline</p>
-                    <p className="mt-2 text-sm font-semibold text-neutral-900">{formatDateTime(ticket.deadline)}</p>
-                    <p className="mt-1 text-xs text-neutral-500">{formatRelative(ticket.deadline)}</p>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      Deadline
+                    </p>
+                    <p className="mt-2 text-sm font-semibold text-neutral-900">
+                      {formatDateTime(ticket.deadline)}
+                    </p>
+                    <p className="mt-1 text-xs text-neutral-500">
+                      {formatRelative(ticket.deadline)}
+                    </p>
                   </div>
                 )}
                 {ticket.resolved_at && (
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Resolved</p>
-                    <p className="mt-2 text-sm font-semibold text-neutral-900">{formatDateTime(ticket.resolved_at)}</p>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      Resolved
+                    </p>
+                    <p className="mt-2 text-sm font-semibold text-neutral-900">
+                      {formatDateTime(ticket.resolved_at)}
+                    </p>
                   </div>
                 )}
                 {ticket.closed_at && (
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Closed</p>
-                    <p className="mt-2 text-sm font-semibold text-neutral-900">{formatDateTime(ticket.closed_at)}</p>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      Closed
+                    </p>
+                    <p className="mt-2 text-sm font-semibold text-neutral-900">
+                      {formatDateTime(ticket.closed_at)}
+                    </p>
                   </div>
                 )}
               </div>
@@ -687,74 +786,122 @@ export default function SupportTicketDetail() {
             <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
               <div className="mb-5 flex items-center gap-3">
                 <i className="fas fa-circle-info text-primary"></i>
-                <h3 className="text-lg font-semibold text-neutral-900">Ticket Details</h3>
+                <h3 className="text-lg font-semibold text-neutral-900">
+                  Ticket Details
+                </h3>
               </div>
 
               <div className="space-y-5">
                 <div>
-                  <p className="text-sm font-medium text-neutral-500">Priority</p>
-                  <div className="mt-2">{getPriorityBadge(ticket.priority)}</div>
+                  <p className="text-sm font-medium text-neutral-500">
+                    Priority
+                  </p>
+                  <div className="mt-2">
+                    {getPriorityBadge(ticket.priority)}
+                  </div>
                 </div>
 
                 <div>
-                  <p className="text-sm font-medium text-neutral-500">Created By</p>
+                  <p className="text-sm font-medium text-neutral-500">
+                    Created By
+                  </p>
                   <div className="mt-2 flex items-center gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-sm font-semibold text-white">
-                      {ticket.creator?.name?.charAt(0).toUpperCase() || 'U'}
+                      {ticket.creator?.name?.charAt(0).toUpperCase() || "U"}
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-neutral-900">{ticket.creator?.name || 'Unknown'}</p>
-                      <p className="text-xs text-neutral-500">{ticket.creator?.role || 'No role available'}</p>
+                      <p className="text-sm font-semibold text-neutral-900">
+                        {ticket.creator?.name || "Unknown"}
+                      </p>
+                      <p className="text-xs text-neutral-500">
+                        {ticket.creator?.role || "No role available"}
+                      </p>
                     </div>
                   </div>
                 </div>
 
                 <div>
-                  <p className="text-sm font-medium text-neutral-500">Assigned To</p>
+                  <p className="text-sm font-medium text-neutral-500">
+                    Assigned To
+                  </p>
                   <div className="mt-2 flex items-center gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-neutral-700 text-sm font-semibold text-white">
-                      {ticket.assignee?.name?.charAt(0).toUpperCase() || 'U'}
+                      {ticket.assignee?.name?.charAt(0).toUpperCase() || "U"}
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-neutral-900">{ticket.assignee?.name || 'Unknown'}</p>
-                      <p className="text-xs text-neutral-500">{ticket.assignee?.role || 'No role available'}</p>
+                      <p className="text-sm font-semibold text-neutral-900">
+                        {ticket.assignee?.name || "Unknown"}
+                      </p>
+                      <p className="text-xs text-neutral-500">
+                        {ticket.assignee?.role || "No role available"}
+                      </p>
                     </div>
                   </div>
                 </div>
 
                 <div>
-                  <p className="text-sm font-medium text-neutral-500">Created</p>
-                  <p className="mt-2 text-sm font-semibold text-neutral-900">{formatDateTime(ticket.created_at)}</p>
-                  <p className="mt-1 text-xs text-neutral-500">{formatRelative(ticket.created_at)}</p>
+                  <p className="text-sm font-medium text-neutral-500">
+                    Created
+                  </p>
+                  <p className="mt-2 text-sm font-semibold text-neutral-900">
+                    {formatDateTime(ticket.created_at)}
+                  </p>
+                  <p className="mt-1 text-xs text-neutral-500">
+                    {formatRelative(ticket.created_at)}
+                  </p>
                 </div>
 
                 <div>
-                  <p className="text-sm font-medium text-neutral-500">Last Updated</p>
-                  <p className="mt-2 text-sm font-semibold text-neutral-900">{formatDateTime(ticket.updated_at)}</p>
-                  <p className="mt-1 text-xs text-neutral-500">{formatRelative(ticket.updated_at)}</p>
+                  <p className="text-sm font-medium text-neutral-500">
+                    Last Updated
+                  </p>
+                  <p className="mt-2 text-sm font-semibold text-neutral-900">
+                    {formatDateTime(ticket.updated_at)}
+                  </p>
+                  <p className="mt-1 text-xs text-neutral-500">
+                    {formatRelative(ticket.updated_at)}
+                  </p>
                 </div>
 
                 {ticket.deadline && (
                   <div>
-                    <p className="text-sm font-medium text-neutral-500">Deadline</p>
-                    <p className="mt-2 text-sm font-semibold text-neutral-900">{formatDateTime(ticket.deadline)}</p>
-                    <p className="mt-1 text-xs text-neutral-500">{formatRelative(ticket.deadline)}</p>
+                    <p className="text-sm font-medium text-neutral-500">
+                      Deadline
+                    </p>
+                    <p className="mt-2 text-sm font-semibold text-neutral-900">
+                      {formatDateTime(ticket.deadline)}
+                    </p>
+                    <p className="mt-1 text-xs text-neutral-500">
+                      {formatRelative(ticket.deadline)}
+                    </p>
                   </div>
                 )}
 
                 {ticket.resolved_at && (
                   <div>
-                    <p className="text-sm font-medium text-neutral-500">Resolved</p>
-                    <p className="mt-2 text-sm font-semibold text-neutral-900">{formatDateTime(ticket.resolved_at)}</p>
-                    <p className="mt-1 text-xs text-neutral-500">{formatRelative(ticket.resolved_at)}</p>
+                    <p className="text-sm font-medium text-neutral-500">
+                      Resolved
+                    </p>
+                    <p className="mt-2 text-sm font-semibold text-neutral-900">
+                      {formatDateTime(ticket.resolved_at)}
+                    </p>
+                    <p className="mt-1 text-xs text-neutral-500">
+                      {formatRelative(ticket.resolved_at)}
+                    </p>
                   </div>
                 )}
 
                 {ticket.closed_at && (
                   <div>
-                    <p className="text-sm font-medium text-neutral-500">Closed</p>
-                    <p className="mt-2 text-sm font-semibold text-neutral-900">{formatDateTime(ticket.closed_at)}</p>
-                    <p className="mt-1 text-xs text-neutral-500">{formatRelative(ticket.closed_at)}</p>
+                    <p className="text-sm font-medium text-neutral-500">
+                      Closed
+                    </p>
+                    <p className="mt-2 text-sm font-semibold text-neutral-900">
+                      {formatDateTime(ticket.closed_at)}
+                    </p>
+                    <p className="mt-1 text-xs text-neutral-500">
+                      {formatRelative(ticket.closed_at)}
+                    </p>
                   </div>
                 )}
               </div>
@@ -762,21 +909,34 @@ export default function SupportTicketDetail() {
           </div>
 
           {/* Attachments Section */}
-          {(ticket.image_urls && ticket.image_urls.length > 0) || ticket.video_url ? (
+          {(ticket.image_urls && ticket.image_urls.length > 0) ||
+          ticket.video_url ? (
             <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
               <div className="mb-5 flex items-center gap-3">
                 <i className="fas fa-paperclip text-primary"></i>
-                <h3 className="text-lg font-semibold text-neutral-900">Attachments</h3>
+                <h3 className="text-lg font-semibold text-neutral-900">
+                  Attachments
+                </h3>
               </div>
 
               {/* Screenshots */}
               {ticket.image_urls && ticket.image_urls.length > 0 && (
                 <div className="mb-6">
-                  <h4 className="mb-3 text-sm font-medium text-neutral-700">Screenshots</h4>
+                  <h4 className="mb-3 text-sm font-medium text-neutral-700">
+                    Screenshots
+                  </h4>
                   <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
                     {ticket.image_urls.map((url, index) => (
-                      <div key={index} className="group relative overflow-hidden rounded-lg border border-gray-200">
-                        <a href={url} target="_blank" rel="noopener noreferrer" className="block">
+                      <div
+                        key={index}
+                        className="group relative overflow-hidden rounded-lg border border-gray-200"
+                      >
+                        <a
+                          href={url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block"
+                        >
                           <img
                             src={url}
                             alt={`Screenshot ${index + 1}`}
@@ -787,7 +947,9 @@ export default function SupportTicketDetail() {
                           </div>
                         </a>
                         <div className="p-2">
-                          <p className="truncate text-xs text-neutral-600">Screenshot {index + 1}</p>
+                          <p className="truncate text-xs text-neutral-600">
+                            Screenshot {index + 1}
+                          </p>
                         </div>
                       </div>
                     ))}
@@ -798,7 +960,9 @@ export default function SupportTicketDetail() {
               {/* Loom Video */}
               {ticket.video_url && (
                 <div>
-                  <h4 className="mb-3 text-sm font-medium text-neutral-700">Loom Video</h4>
+                  <h4 className="mb-3 text-sm font-medium text-neutral-700">
+                    Loom Video
+                  </h4>
                   <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
                     <div className="flex items-center gap-3">
                       <div className="flex h-12 w-12 items-center justify-center rounded-full bg-purple-100 text-purple-600">
@@ -813,7 +977,9 @@ export default function SupportTicketDetail() {
                         >
                           {ticket.video_url}
                         </a>
-                        <p className="mt-1 text-xs text-neutral-500">Click to view the Loom video</p>
+                        <p className="mt-1 text-xs text-neutral-500">
+                          Click to view the Loom video
+                        </p>
                       </div>
                       <a
                         href={ticket.video_url}
@@ -836,7 +1002,9 @@ export default function SupportTicketDetail() {
               <div className="relative">
                 <select
                   value={ticket.status}
-                  onChange={(e) => handleStatusSelect(e.target.value as TicketStatus)}
+                  onChange={(e) =>
+                    handleStatusSelect(e.target.value as TicketStatus)
+                  }
                   disabled={isUpdatingStatus}
                   className="appearance-none rounded-lg border border-gray-300 bg-white px-4 py-2.5 pr-10 text-sm font-medium text-neutral-800 shadow-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -973,11 +1141,15 @@ export default function SupportTicketDetail() {
       )}
       */}
 
-      {activeTab === 'timeline' && (
+      {activeTab === "timeline" && (
         <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
           <div className="border-b border-gray-200 px-6 py-4">
-            <h3 className="text-lg font-semibold text-neutral-900">Ticket Timeline</h3>
-            <p className="text-sm text-neutral-500">A chronological view of important activity on this ticket.</p>
+            <h3 className="text-lg font-semibold text-neutral-900">
+              Ticket Timeline
+            </h3>
+            <p className="text-sm text-neutral-500">
+              A chronological view of important activity on this ticket.
+            </p>
           </div>
 
           <div className="px-6 py-5">
@@ -987,16 +1159,26 @@ export default function SupportTicketDetail() {
                   {index !== timelineItems.length - 1 && (
                     <div className="absolute left-[19px] top-11 h-[calc(100%-12px)] w-px bg-gray-200"></div>
                   )}
-                  <div className={`relative z-10 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full ${getToneClasses(item.tone)}`}>
+                  <div
+                    className={`relative z-10 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full ${getToneClasses(item.tone)}`}
+                  >
                     <i className={item.icon}></i>
                   </div>
                   <div className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white p-4">
                     <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
-                      <h4 className="text-sm font-semibold text-neutral-900">{item.title}</h4>
-                      <span className="text-xs text-neutral-500">{formatDateTime(item.date)}</span>
+                      <h4 className="text-sm font-semibold text-neutral-900">
+                        {item.title}
+                      </h4>
+                      <span className="text-xs text-neutral-500">
+                        {formatDateTime(item.date)}
+                      </span>
                     </div>
-                    <p className="mt-2 text-sm text-neutral-600">{item.description}</p>
-                    <p className="mt-2 text-xs text-neutral-500">{formatRelative(item.date)}</p>
+                    <p className="mt-2 text-sm text-neutral-600">
+                      {item.description}
+                    </p>
+                    <p className="mt-2 text-xs text-neutral-500">
+                      {formatRelative(item.date)}
+                    </p>
                   </div>
                 </div>
               ))}
@@ -1009,8 +1191,12 @@ export default function SupportTicketDetail() {
       {showDeadlineModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/50 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-6 shadow-2xl">
-            <h3 className="mb-4 text-lg font-semibold text-neutral-900">Set Deadline</h3>
-            <p className="mb-4 text-sm text-neutral-600">Please select a deadline for resolving this ticket.</p>
+            <h3 className="mb-4 text-lg font-semibold text-neutral-900">
+              Set Deadline
+            </h3>
+            <p className="mb-4 text-sm text-neutral-600">
+              Please select a deadline for resolving this ticket.
+            </p>
 
             <input
               type="datetime-local"
@@ -1025,7 +1211,7 @@ export default function SupportTicketDetail() {
                 type="button"
                 onClick={() => {
                   setShowDeadlineModal(false);
-                  setDeadline('');
+                  setDeadline("");
                   setSelectedStatus(null);
                 }}
                 className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-50"
