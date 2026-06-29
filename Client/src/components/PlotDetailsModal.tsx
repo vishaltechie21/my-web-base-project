@@ -24,7 +24,6 @@ import { notifyUnitEvent } from '../utils/notifications'
 import { supabase } from '../lib/supabase'
 import { usePermissions } from './layout/permissions-context'
 import type { OrganizationPermission } from '../types/user'
-import { UserService } from '../services/userService'
 
 
 interface PlotDetailsModalProps {
@@ -300,34 +299,18 @@ export default function PlotDetailsModal({
       }
 
       try {
-        // 3. Fetch organization users for dropdown suggestions
-        const organizationScopeId =
-          profile.role === 'organization'
-            ? profile.id
-            : profile.organization_id ?? profile.parent_id
-
-        if (organizationScopeId) {
-          const orgUsers = await UserService.listUsers(
-            canShowAssignableUsersDropdown
-              ? { organization_id: organizationScopeId, allOrgUsers: true, status: 'active' }
-              : { organization_id: organizationScopeId, status: 'active' }
-          )
-          orgUsers?.forEach(user => {
-            if (user?.name) {
-              uniqueNames.add(user.name)
-            }
-          })
-        }
-
-        // 4. Fetch project agents
+        // 3. Fetch project agents (only show project-assigned users for booking)
         if (projectId) {
           const agents = await ProjectAgentService.getProjectAgentsWithDetails(projectId)
           agents.forEach(agent => {
-            if (agent.users?.name) {
+            if (agent.users?.name && agent.is_active) {
               uniqueNames.add(agent.users.name)
             }
           })
         }
+
+        // Note: We no longer fetch all organization users to ensure only project-assigned agents can book units
+        // This prevents agents not assigned to the project from appearing in the dropdown
 
         setUserSuggestions(Array.from(uniqueNames))
       } catch (error) {

@@ -6,7 +6,7 @@ import type { Database } from '../../types/db'
 import { useNavigate, type NavigateFunction } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
-import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
+import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import type { Props as LegendContentProps } from 'recharts/types/component/DefaultLegendContent'
 import { useState, useEffect, useCallback } from 'react'
 import { DashboardService } from '../../services/dashboardService'
@@ -892,7 +892,7 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
   loading?: boolean,
   userRole?: string | null
 }) {
-  const [chartType, setChartType] = useState<'area' | 'bar' | 'pie'>('area');
+  const [chartType, setChartType] = useState<'area' | 'bar'>('area');
 
   if (loading) {
     return (
@@ -926,29 +926,6 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
     )
   }
 
-  // aggregate data for pie chart
-  const aggregateData = () => {
-    if (userRole === 'agent') {
-      return [
-        { name: 'Not Contacted', value: data.reduce((sum, item) => sum + (item.notContacted || 0), 0), color: 'var(--color-neutral-400)' },
-        { name: 'Attempted to Contact', value: data.reduce((sum, item) => sum + (item.attemptedToContact || 0), 0), color: 'var(--color-warning)' },
-        { name: 'Contacted', value: data.reduce((sum, item) => sum + (item.contacted || 0), 0), color: 'var(--color-info)' },
-        { name: 'Qualified', value: data.reduce((sum, item) => sum + (item.qualified || 0), 0), color: 'var(--color-success)' },
-        { name: 'Unqualified', value: data.reduce((sum, item) => sum + (item.unqualified || 0), 0), color: 'var(--color-error)' },
-        { name: 'Junk Lead', value: data.reduce((sum, item) => sum + (item.junkLead || 0), 0), color: 'var(--color-neutral-500)' },
-        { name: 'Lost Lead', value: data.reduce((sum, item) => sum + (item.lostLead || 0), 0), color: 'var(--color-chart-purple)' },
-      ].filter(item => item.value > 0);
-    } else {
-      return [
-        { name: 'Managers', value: data.reduce((sum, item) => sum + (item.managers || 0), 0), color: 'var(--color-error)' },
-        { name: 'Agents', value: data.reduce((sum, item) => sum + (item.agents || 0), 0), color: 'var(--color-warning)' },
-        { name: 'Total Leads', value: data.reduce((sum, item) => sum + (item.totalLeads || 0), 0), color: 'var(--color-chart-purple)' },
-      ].filter(item => item.value > 0);
-    }
-  };
-
-  const pieData = aggregateData();
-
   return (
     <div className="h-full flex flex-col">
       <div className="flex justify-end mb-4 px-2">
@@ -972,16 +949,6 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
           >
             <i className="fas fa-chart-bar"></i>
             Bar
-          </button>
-          <button
-            onClick={() => setChartType('pie')}
-            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all duration-200 flex items-center gap-2 ${chartType === 'pie'
-              ? 'bg-white text-primary shadow-sm'
-              : 'text-neutral-500 hover:text-neutral-700'
-              }`}
-          >
-            <i className="fas fa-chart-pie"></i>
-            Pie
           </button>
         </div>
       </div>
@@ -1078,7 +1045,7 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
                 </>
               )}
             </AreaChart>
-          ) : chartType === 'bar' ? (
+          ) : (
             <BarChart
               data={data}
               margin={{ top: 5, right: 30, left: 10, bottom: 20 }}
@@ -1133,34 +1100,6 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
                 </>
               )}
             </BarChart>
-          ) : (
-            <PieChart>
-              <Pie
-                data={pieData}
-                cx="50%"
-                cy="45%"
-                innerRadius="55%"
-                outerRadius="80%"
-                paddingAngle={5}
-                dataKey="value"
-                label={({ name, percent }) => `${name} ${((percent || 0) * 100).toFixed(0)}%`}
-                labelLine={false}
-              >
-                {pieData.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={entry.color} />
-                ))}
-              </Pie>
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                  border: 'none',
-                  borderRadius: '12px',
-                  boxShadow: '0 8px 16px -4px rgba(0, 0, 0, 0.1), 0 4px 8px -2px rgba(0, 0, 0, 0.05)',
-                  padding: '12px',
-                }}
-              />
-              <Legend content={renderPipelineLegend} />
-            </PieChart>
           )}
         </ResponsiveContainer>
       </div>
@@ -2006,7 +1945,7 @@ function getMetricsCards({
 
 // System Analytics Chart Component
 function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string; organizations: number; managers: number; agents: number; leads: number }>, loading?: boolean }) {
-  const [chartType, setChartType] = useState<'area' | 'bar' | 'pie'>('area');
+  const [chartType, setChartType] = useState<'area' | 'bar'>('area');
 
   // Show loading state
   if (loading) {
@@ -2039,13 +1978,6 @@ function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string;
     )
   }
 
-  const pieData = [
-    { name: 'Organizations', value: data.reduce((sum, item) => sum + (item.organizations || 0), 0), color: 'var(--color-chart-green-light)' },
-    { name: 'Managers', value: data.reduce((sum, item) => sum + (item.managers || 0), 0), color: 'var(--color-error)' },
-    { name: 'Agents', value: data.reduce((sum, item) => sum + (item.agents || 0), 0), color: 'var(--color-warning)' },
-    { name: 'Leads', value: data.reduce((sum, item) => sum + (item.leads || 0), 0), color: 'var(--color-chart-purple)' },
-  ].filter(item => item.value > 0);
-
   return (
     <div className="h-full flex flex-col">
       <div className="flex justify-end mb-4 px-2">
@@ -2069,16 +2001,6 @@ function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string;
           >
             <i className="fas fa-chart-bar"></i>
             Bar
-          </button>
-          <button
-            onClick={() => setChartType('pie')}
-            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all duration-200 flex items-center gap-2 ${chartType === 'pie'
-              ? 'bg-white text-primary shadow-sm'
-              : 'text-neutral-500 hover:text-neutral-700'
-              }`}
-          >
-            <i className="fas fa-chart-pie"></i>
-            Pie
           </button>
         </div>
       </div>
@@ -2132,7 +2054,7 @@ function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string;
               <Area type="monotone" dataKey="agents" stroke="var(--color-warning)" strokeWidth={3} fill="url(#gradient-sys-agents)" dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Agents" />
               <Area type="monotone" dataKey="leads" stroke="var(--color-chart-purple)" strokeWidth={3} fill="url(#gradient-sys-leads)" dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Leads" />
             </AreaChart>
-          ) : chartType === 'bar' ? (
+          ) : (
             <BarChart
               data={data}
               margin={{ top: 5, right: 30, left: 10, bottom: 20 }}
@@ -2171,34 +2093,6 @@ function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string;
               <Bar dataKey="agents" fill="var(--color-warning)" radius={[4, 4, 0, 0]} name="Agents" />
               <Bar dataKey="leads" fill="var(--color-chart-purple)" radius={[4, 4, 0, 0]} name="Leads" />
             </BarChart>
-          ) : (
-            <PieChart>
-              <Pie
-                data={pieData}
-                cx="50%"
-                cy="45%"
-                innerRadius={80}
-                outerRadius={120}
-                paddingAngle={5}
-                dataKey="value"
-                label={({ name, percent }) => `${name} ${((percent || 0) * 100).toFixed(0)}%`}
-                labelLine={false}
-              >
-                {pieData.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={entry.color} />
-                ))}
-              </Pie>
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                  border: 'none',
-                  borderRadius: '12px',
-                  boxShadow: '0 8px 16px -4px rgba(0, 0, 0, 0.1), 0 4px 8px -2px rgba(0, 0, 0, 0.05)',
-                  padding: '12px',
-                }}
-              />
-              <Legend verticalAlign="bottom" height={36} iconType="circle" />
-            </PieChart>
           )}
         </ResponsiveContainer>
       </div>

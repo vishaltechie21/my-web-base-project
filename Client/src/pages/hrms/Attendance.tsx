@@ -235,13 +235,14 @@ export default function Attendance() {
     profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'other'
   const isManagerOrSupervisor = profile?.role === 'manager' || hasTeamVisibility(profile)
   const isTeamOnlyHrms = isHrmsTeamOnly(profile)
-  const showMyTeamTabs = isManagerOrSupervisor && !isTeamOnlyHrms
+  const isOrgOrAdmin = profile?.role === 'organization' || profile?.role === 'administrator'
+  const showMyTeamTabs = isManagerOrSupervisor && !isTeamOnlyHrms && !isOrgOrAdmin
 
   useEffect(() => {
-    if (isTeamOnlyHrms) {
+    if (isTeamOnlyHrms || isOrgOrAdmin) {
       setActiveTab('team')
     }
-  }, [isTeamOnlyHrms])
+  }, [isTeamOnlyHrms, isOrgOrAdmin])
 
   const isEmployeeView = useMemo(() => {
     if (profile?.role === 'organization' || profile?.role === 'administrator') {
@@ -1113,8 +1114,8 @@ export default function Attendance() {
     }
   }, [attendanceRecords, employees, employeeTodayAttendance, todayOnLeaveIds, todayLateIds, zohoFilters])
 
-  // Filter display records based on search, status, shifts, zoho filters
-  const filteredDisplayRecords = useMemo(() => {
+  // Filter display records based on search, shifts, zoho filters (but NOT selectedStatusFilter)
+  const recordsBeforeStatusFilter = useMemo(() => {
     let records = [...displayRecords]
 
     // 1. Search term filter
@@ -1137,23 +1138,7 @@ export default function Attendance() {
       })
     }
 
-    // 2. Status filter from cards
-    if (selectedStatusFilter !== 'all') {
-      records = records.filter((r) => {
-        if (selectedStatusFilter === 'present') {
-          return r.status === 'present' || r.status === 'half_day'
-        } else if (selectedStatusFilter === 'on_leave') {
-          return r.status === 'on_leave'
-        } else if (selectedStatusFilter === 'absent') {
-          return r.status === 'absent' || r.status === 'no_attendance'
-        } else if (selectedStatusFilter === 'late') {
-          return r.isLate
-        }
-        return true
-      })
-    }
-
-    // 3. Shift filter from dropdown
+    // 2. Shift filter from dropdown
     if (selectedShiftIds.length > 0) {
       records = records.filter((r) => {
         const empShiftId = r.employee?.shift_id || null
@@ -1165,7 +1150,7 @@ export default function Attendance() {
       })
     }
 
-    // 4. Zoho Filters from sidebar
+    // 3. Zoho Filters from sidebar
     if (zohoFilters && zohoFilters.fieldFilters) {
       zohoFilters.fieldFilters.forEach((filter) => {
         if (!filter.active) return
@@ -1204,7 +1189,29 @@ export default function Attendance() {
     }
 
     return records
-  }, [displayRecords, debouncedSearchTerm, selectedStatusFilter, selectedShiftIds, zohoFilters])
+  }, [displayRecords, debouncedSearchTerm, selectedShiftIds, zohoFilters])
+
+  // Apply status filter from cards on top of recordsBeforeStatusFilter to get final display records
+  const filteredDisplayRecords = useMemo(() => {
+    let records = [...recordsBeforeStatusFilter]
+
+    if (selectedStatusFilter !== 'all') {
+      records = records.filter((r) => {
+        if (selectedStatusFilter === 'present') {
+          return r.status === 'present' || r.status === 'half_day'
+        } else if (selectedStatusFilter === 'on_leave') {
+          return r.status === 'on_leave'
+        } else if (selectedStatusFilter === 'absent') {
+          return r.status === 'absent' || r.status === 'no_attendance'
+        } else if (selectedStatusFilter === 'late') {
+          return r.isLate
+        }
+        return true
+      })
+    }
+
+    return records
+  }, [recordsBeforeStatusFilter, selectedStatusFilter])
 
   // Is date range filter active?
   const isDateRangeActive = useMemo(() => {
@@ -1217,27 +1224,27 @@ export default function Attendance() {
     return false
   }, [zohoFilters])
 
-  // Stats computed dynamically based on active filters
+  // Stats computed dynamically based on active filters (excluding selectedStatusFilter)
   const uniqueEmployeesCount = useMemo(() => {
-    const ids = new Set(filteredDisplayRecords.map((r) => r.employee.id))
+    const ids = new Set(recordsBeforeStatusFilter.map((r) => r.employee.id))
     return ids.size
-  }, [filteredDisplayRecords])
+  }, [recordsBeforeStatusFilter])
 
   const presentCount = useMemo(() => {
-    return filteredDisplayRecords.filter((r) => r.status === 'present' || r.status === 'half_day').length
-  }, [filteredDisplayRecords])
+    return recordsBeforeStatusFilter.filter((r) => r.status === 'present' || r.status === 'half_day').length
+  }, [recordsBeforeStatusFilter])
 
   const absentCount = useMemo(() => {
-    return filteredDisplayRecords.filter((r) => r.status === 'absent' || r.status === 'no_attendance').length
-  }, [filteredDisplayRecords])
+    return recordsBeforeStatusFilter.filter((r) => r.status === 'absent' || r.status === 'no_attendance').length
+  }, [recordsBeforeStatusFilter])
 
   const leaveCount = useMemo(() => {
-    return filteredDisplayRecords.filter((r) => r.status === 'on_leave').length
-  }, [filteredDisplayRecords])
+    return recordsBeforeStatusFilter.filter((r) => r.status === 'on_leave').length
+  }, [recordsBeforeStatusFilter])
 
   const lateCount = useMemo(() => {
-    return filteredDisplayRecords.filter((r) => r.isLate).length
-  }, [filteredDisplayRecords])
+    return recordsBeforeStatusFilter.filter((r) => r.isLate).length
+  }, [recordsBeforeStatusFilter])
 
   // Pagination
   const totalItems = filteredDisplayRecords.length

@@ -17,7 +17,7 @@ interface MissedCall {
   call_type: string;
 }
 
-const PREVIEW_LIMIT = 7;
+const PREVIEW_LIMIT = 5;
 const ORG_FULL_LIMIT = 500;
 const MISSED_STATUSES = ['missed', 'no_answer', 'busy'] as const;
 const AGENT_ID_CHUNK_SIZE = 80;
@@ -61,7 +61,7 @@ function normalizeMissedCalls(data: unknown): MissedCall[] {
 }
 
 interface MissedCallNotificationsProps {
-  /** When true, loads all org missed calls (scrollable) instead of the latest 7 preview. */
+  /** When true, loads all org missed calls (scrollable) instead of the latest 5 preview. */
   showAll?: boolean;
 }
 
@@ -225,8 +225,8 @@ export default function MissedCallNotifications({ showAll = false }: MissedCallN
               ? 'All missed calls from CallerDesk'
               : 'All missed calls from IvrWale'
             : activeTab === 'CallerDesk'
-              ? 'Latest 7 missed calls from CallerDesk'
-              : 'Latest 7 missed calls from IvrWale'}
+              ? 'Latest 5 missed calls from CallerDesk'
+              : 'Latest 5 missed calls from IvrWale'}
         </h3>
       </div>
 

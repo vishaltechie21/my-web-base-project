@@ -534,11 +534,25 @@ export default function App() {
                             />
                             <Route
                               path="/leads/import"
-                              element={<RoleBasedRedirect />}
+                              element={
+                                <AuthorizedRoute
+                                  feature="leads"
+                                  permissionBypass={["export_leads"]}
+                                >
+                                  <ImportLeads />
+                                </AuthorizedRoute>
+                              }
                             />
                             <Route
                               path="/leads/import/create-sample"
-                              element={<RoleBasedRedirect />}
+                              element={
+                                <AuthorizedRoute
+                                  feature="leads"
+                                  permissionBypass={["export_leads"]}
+                                >
+                                  <CreateSampleFilePage />
+                                </AuthorizedRoute>
+                              }
                             />
                             <Route
                               path="/integrations"
@@ -959,6 +973,14 @@ export default function App() {
                               element={
                                 <CRMCallGuard type="history">
                                   <CallHistoryPage />
+                                </CRMCallGuard>
+                              }
+                            />
+                            <Route
+                              path="/calls/live"
+                              element={
+                                <CRMCallGuard type="live">
+                                  <CallerLivePage />
                                 </CRMCallGuard>
                               }
                             />

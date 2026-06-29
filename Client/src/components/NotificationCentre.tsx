@@ -308,7 +308,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
         className="relative p-2.5 text-white/80 hover:text-white hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-white/20 rounded-xl transition-all duration-200 cursor-pointer"
         aria-label="Notifications"
       >
-        <i className="fa-solid fa-bell text-xl" aria-hidden></i>
+        <i className="fa-solid fa-bell text-xl animate-bell-ring" aria-hidden></i>
 
         
         {unreadCount > 0 && (

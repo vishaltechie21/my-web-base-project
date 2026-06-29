@@ -201,6 +201,15 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
       toggle: (perms, checked) => checked
         ? Array.from(new Set([...perms, 'edit_lead_status' as OrganizationPermission]))
         : perms.filter((p) => p !== 'edit_lead_status')
+    },
+    {
+      id: 'delete_lead_btn',
+      label: 'Delete lead button',
+      icon: 'fas fa-trash-alt',
+      checked: (perms) => perms.includes('delete_lead_btn'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'delete_lead_btn' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'delete_lead_btn')
     }
   ],
   deals: [
@@ -252,22 +261,13 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
   ],
   calling: [
     {
-      id: 'ivr_call_logs_page',
-      label: 'IVRWale Call Logs page',
-      icon: 'fas fa-phone-alt',
+      id: 'call_history_page',
+      label: 'Call History page',
+      icon: 'fas fa-history',
       checked: (perms) => perms.includes('access_call_history'),
       toggle: (perms, checked) => checked
         ? Array.from(new Set([...perms, 'access_call_history' as OrganizationPermission]))
         : perms.filter((p) => p !== 'access_call_history')
-    },
-    {
-      id: 'caller_desk_page',
-      label: 'Caller Desk page',
-      icon: 'fas fa-headset',
-      checked: (perms) => perms.includes('access_caller_desk'),
-      toggle: (perms, checked) => checked
-        ? Array.from(new Set([...perms, 'access_caller_desk' as OrganizationPermission]))
-        : perms.filter((p) => p !== 'access_caller_desk')
     },
     {
       id: 'live_calls_page',
@@ -2389,6 +2389,7 @@ export default function CreateUser() {
                         icon: 'fas fa-user-tag',
                         perms: [
                           'module_access_leads', 'access_lead_profile',
+                          'delete_lead_btn',
                           'access_agent_filter_leads'
                         ] as OrganizationPermission[]
                       },

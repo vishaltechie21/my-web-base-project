@@ -9,7 +9,7 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, OrganizationPermission | Or
   'leads.assign_lead': 'assign_lead',
   'leads.create': 'access_leads',
   'leads.update': 'access_leads',
-  'leads.delete': 'access_leads',
+  'leads.delete': 'delete_lead_btn',
   'leads.export': 'export_leads',
   'leads.profile.view': 'access_lead_profile',
   'leads.assignment_rules.manage': 'manage_assignment_rules',

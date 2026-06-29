@@ -52,7 +52,7 @@ export function getSidebarAccess(
   const showIvrWale = canUserViewIvrWale(profile, hasPermission, hasFeature);
   const showLiveCalls = canUserViewLiveCalls(profile, hasPermission, hasFeature);
   const canAccessCalling =
-    (showCallerDesk || showIvrWale || showCallHistory || showLiveCalls) && role !== 'administrator' && hasFeature('calling');
+    (showCallHistory || showLiveCalls) && role !== 'administrator' && hasFeature('calling');
 
   const showDeals = canUserViewDeals(profile, hasPermission, hasFeature);
   const showWonDeals = canUserViewWonDeals(profile, hasPermission, hasFeature);

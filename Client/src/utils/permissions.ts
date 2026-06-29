@@ -25,6 +25,7 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   delete_managers: 'Delete managers from the organization',
   delete_agents: 'Delete agents from the organization',
   assign_lead: 'Allow lead to be assigned to this user and allow them to view their assigned leads',
+  assign_leads_to_organization: 'Allow assigning leads to the Organization user',
   add_managers: 'Add managers to the organization',
   add_agents: 'Add agents to the organization',
   create_employees: 'Create new employee profiles',
@@ -126,6 +127,7 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   receive_leave: 'Receive and accept leave requests',
   accept_leave_request: 'Approve or reject leave requests (Approve/Reject buttons access)',
   delete_document_btn: 'Delete document button access',
+  delete_lead_btn: 'Delete lead button access',
   create_department_btn: 'Create department button access',
   available_for_calls: 'Available for calls (Show/hide the call button on lead profiles)',
   edit_deal_stages: 'Edit deal stages (Allow progressing deal stages)',
@@ -146,8 +148,10 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'access_leads',
   'assign_lead',
+  'assign_leads_to_organization',
   'access_leads_readonly',
   'access_lead_profile',
+  'delete_lead_btn',
   'access_open_tasks',
   'access_closed_tasks',
   'access_task_performance',
@@ -276,8 +280,10 @@ export const PERMISSION_TO_FEATURE_MAP: Partial<Record<OrganizationPermission, C
   approve_payroll_org: 'hrms_payroll',
   approve_payroll_admin: 'hrms_payroll',
   access_leads: 'leads',
+  assign_leads_to_organization: 'leads',
   access_leads_readonly: 'leads',
   access_lead_profile: 'leads',
+  delete_lead_btn: 'leads',
   export_leads: 'leads',
   access_deals: 'deals',
   access_won_deals: 'deals',
@@ -537,6 +543,10 @@ export function hasPermissionSync(
   if (user.role === 'organization') {
     if (permission === 'view_only_added_units') {
       return false
+    }
+    if (permission === 'assign_leads_to_organization') {
+      const permissions = effectivePermissions ?? getEffectivePermissionsSync(user)
+      return permissions.includes(permission)
     }
     if (user.features && user.features.length > 0) {
       const requiredFeature = getRequiredFeatureForPermission(permission)
