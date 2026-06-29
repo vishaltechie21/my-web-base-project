@@ -25,7 +25,14 @@ export class EmailService {
 
   async sendEmail(message: EmailMessage): Promise<EmailResponse> {
     try {
-      return await this.sendEmailViaSendGrid(message);
+      // Email service is stopped/disabled by user request to prevent errors from invalid SendGrid grants.
+      const recipient = Array.isArray(message.to) ? message.to.join(', ') : message.to;
+      console.warn(`[EmailService] Service is currently stopped. Bypassing email to: ${recipient}`);
+      return {
+        success: true,
+        messageId: `disabled-${Date.now()}`,
+        service: 'disabled'
+      };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       console.error(`[EmailService] sendEmail error: ${errorMessage}`);
@@ -109,15 +116,8 @@ export class EmailService {
   }
 
   async testConnection(): Promise<boolean> {
-    try {
-      if (!this.isConfigured()) return false;
-      // We don't want to send a real email, but we can verify the API key 
-      // by checking its format at minimum.
-      return this.apiKey.length > 20 && this.apiKey.startsWith('SG.');
-    } catch (error) {
-      console.error('SendGrid connection test failed:', error);
-      return false;
-    }
+    // Return false immediately as the service has been stopped by user request.
+    return false;
   }
 }
 
