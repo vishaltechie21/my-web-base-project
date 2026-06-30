@@ -351,7 +351,13 @@ export default function TeamLeaves() {
   const [loading, setLoading] = useState(true)
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([])
   const [teamMembers, setTeamMembers] = useState<CrmUserProfile[]>([])
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(() => {
+    const statusParam = searchParams.get('status') as StatusFilter | null
+    if (statusParam && ['all', 'pending', 'approved', 'rejected', 'cancelled'].includes(statusParam)) {
+      return statusParam
+    }
+    return 'all'
+  })
   const [searchTerm, setSearchTerm] = useState('')
   const isTeamOnlyHrms = isHrmsTeamOnly(profile)
   const tabFromUrl = searchParams.get('tab') as TeamLeavesTab | null
@@ -447,6 +453,15 @@ export default function TeamLeaves() {
     const teamMemberId = searchParams.get('teamMemberId')
     if (teamMemberId) {
       setFilteredTeamMemberId(teamMemberId)
+    }
+  }, [searchParams])
+
+  useEffect(() => {
+    const status = searchParams.get('status') as StatusFilter | null
+    if (status && ['all', 'pending', 'approved', 'rejected', 'cancelled'].includes(status)) {
+      setStatusFilter(status)
+    } else {
+      setStatusFilter('all')
     }
   }, [searchParams])
 

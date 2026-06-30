@@ -84,18 +84,18 @@ export default function Attendance() {
   const [todayAttendance, setTodayAttendance] = useState<AttendanceRecord | null>(null)
 
   // Drag and drop states for metrics cards
-  const [cardOrder, setCardOrder] = useState<string[]>(['total', 'present', 'absent', 'leave', 'late'])
+  const [cardOrder, setCardOrder] = useState<string[]>(['present', 'late', 'leave', 'total', 'absent'])
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
 
   // Load card order from localStorage
   useEffect(() => {
     if (profile?.role) {
-      const savedOrder = localStorage.getItem(`hrms_attendance_metrics_order_${profile.role}`)
+      const savedOrder = localStorage.getItem(`hrms_attendance_metrics_order_v2_${profile.role}`)
       if (savedOrder) {
         try {
           const parsed = JSON.parse(savedOrder)
-          const defaultOrder = ['total', 'present', 'absent', 'leave', 'late']
+          const defaultOrder = ['present', 'late', 'leave', 'total', 'absent']
           if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
             const hasSameKeys = parsed.every((key) => defaultOrder.includes(key))
             if (hasSameKeys) {
@@ -107,7 +107,7 @@ export default function Attendance() {
           console.error('Error loading attendance metrics card order:', e)
         }
       }
-      setCardOrder(['total', 'present', 'absent', 'leave', 'late'])
+      setCardOrder(['present', 'late', 'leave', 'total', 'absent'])
     }
   }, [profile?.role])
 
@@ -137,7 +137,7 @@ export default function Attendance() {
 
     setCardOrder(newOrder)
     if (profile?.role) {
-      localStorage.setItem(`hrms_attendance_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+      localStorage.setItem(`hrms_attendance_metrics_order_v2_${profile.role}`, JSON.stringify(newOrder))
     }
 
     setDraggedIndex(null)

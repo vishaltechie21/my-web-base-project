@@ -73,6 +73,13 @@ export class LegacyPermissionEvaluator {
       if (legacyPermission === 'view_only_added_units') {
         return false;
       }
+      if (
+        legacyPermission === 'assign_leads_to_organization' ||
+        legacyPermission === 'access_live_calls' ||
+        legacyPermission === 'delete_lead_btn'
+      ) {
+        return (ctx.permissions ?? []).includes(legacyPermission);
+      }
       if (ctx.features && ctx.features.length > 0) {
         const feature = legacyPermissionToFeature(legacyPermission);
         if (feature && feature !== 'units') {
