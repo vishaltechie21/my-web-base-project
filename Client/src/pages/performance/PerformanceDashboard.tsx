@@ -18,6 +18,7 @@ import { usePermissions } from '../../components/layout/permissions-context'
 import { useFeatures } from '../../hooks/useFeatures'
 import { canUserViewTaskPerformance } from '../../utils/crmAccess'
 import { fetchVisibleTeamUsers, hasTeamVisibility } from '../../utils/teamVisibility'
+import { taskBelongsToUser } from '../../utils/taskPerformance'
 
 // Define colors matching the theme
 const COLORS = {
@@ -162,7 +163,7 @@ export default function PerformanceDashboard() {
   // Aggregate stats
   const stats = useMemo(() => {
     const filteredTasks = tasks.filter(t => {
-      const userMatch = selectedUserId ? t.agent_id === selectedUserId : true
+      const userMatch = selectedUserId ? taskBelongsToUser(t, selectedUserId) : true
       const statusMatch = selectedStatus === 'all' ? true : t.task_metadata.task_status === selectedStatus
       return userMatch && statusMatch
     })
@@ -215,7 +216,7 @@ export default function PerformanceDashboard() {
     return teamMembers
       .filter(m => m.role !== 'administrator' && m.role !== 'organization' && m.role !== 'other')
       .map(member => {
-        const userTasks = tasks.filter(t => t.agent_id === member.id || t.task_metadata.assigned_to === member.id)
+        const userTasks = tasks.filter(t => taskBelongsToUser(t, member.id))
         const total = userTasks.length
         const closed = userTasks.filter(t => t.task_metadata.task_status === 'closed').length
         const completionRate = total > 0 ? (closed / total) * 100 : 0

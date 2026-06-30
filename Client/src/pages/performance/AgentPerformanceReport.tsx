@@ -14,6 +14,7 @@ import {
 import { StatCard } from '../../components/StatCards'
 import Loader from '../../components/Loader'
 import { useProfile } from '../../hooks/useProfile'
+import { taskBelongsToUser } from '../../utils/taskPerformance'
 
 const COLORS = {
   primary: 'var(--color-primary)',
@@ -109,7 +110,7 @@ export default function AgentPerformanceReport() {
   }, [profile, agentId])
 
   const loadData = useCallback(async () => {
-    if (!agentId) return
+    if (!agentId || !profile) return
     setLoading(true)
     try {
       // 1. Fetch agent profile
@@ -122,20 +123,21 @@ export default function AgentPerformanceReport() {
       if (agentError) throw agentError
       setAgent(mapToCrmUserProfile(agentData))
 
-      // 2. Fetch tasks for this agent
-      // We use 'organization' role logic or similar to get all tasks for this specific user
-      // Or we can just query timeline_events directly for more precision if needed
-      const allTasks = await TaskService.getTasksForUser(
-        agentId,
-        'agent'
+      // 2. Fetch tasks visible to the viewer, then scope to this agent
+      const organizationId =
+        profile.role === 'organization' ? profile.id : profile.organization_id || undefined
+      const scopedTasks = await TaskService.getTasksForUser(
+        profile.id,
+        profile.role,
+        organizationId
       )
-      setTasks(allTasks)
+      setTasks(scopedTasks.filter((task) => taskBelongsToUser(task, agentId)))
     } catch (error) {
       console.error('Error loading agent report:', error)
     } finally {
       setLoading(false)
     }
-  }, [agentId])
+  }, [agentId, profile])
 
   useEffect(() => {
     loadData()
