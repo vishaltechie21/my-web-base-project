@@ -1263,7 +1263,7 @@ export default function Activities() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex w-full min-h-0 overflow-x-hidden">
       
       <div
         className={`flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-2xl rounded-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? (isFilterCollapsed && !isFilterHovered ? "w-20 mr-5 opacity-100" : "w-80 mr-5 opacity-100") : "w-0 mr-0 opacity-0"}`}
@@ -1293,7 +1293,7 @@ export default function Activities() {
       </div>
 
       
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 min-w-0">
         <div className="mx-auto w-full max-w-7xl p-6">
           <div className="bg-white rounded-lg shadow-sm border border-neutral-200">
             <div className="p-6 border-b border-neutral-200">
