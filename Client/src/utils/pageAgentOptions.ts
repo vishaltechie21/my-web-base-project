@@ -1,4 +1,9 @@
-export type PageAgentOption = { id: string; name: string };
+export type PageAgentOption = {
+  id: string;
+  name: string;
+  manager_id?: string;
+  manager_name?: string;
+};
 
 /** Deduplicate agent options by id and sort by name. */
 export function uniquePageAgentOptions(

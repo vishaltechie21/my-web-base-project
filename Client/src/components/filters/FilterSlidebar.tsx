@@ -106,23 +106,71 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   const [searchTerm, setSearchTerm] = useState('')
   const [organizations, setOrganizations] = useState<Array<{ id: string, name: string }>>([])
   const [agents, setAgents] = useState<Array<{ id: string, name: string, manager_id: string, manager_name: string }>>([])
+  const [managers, setManagers] = useState<Array<{ id: string, name: string }>>([])
+  const [pageAgentManagerMap, setPageAgentManagerMap] = useState<Map<string, { manager_id: string; manager_name: string }>>(new Map())
   const usePageAgentOptions = pageAgentOptions !== undefined
   const agentFilterOptions = useMemo(() => {
     if (usePageAgentOptions) {
-      return pageAgentOptions.map((agent) => ({
-        id: agent.id,
-        name: agent.name,
-        manager_id: '',
-        manager_name: '',
-      }))
+      return pageAgentOptions.map((agent) => {
+        const resolvedManager =
+          pageAgentManagerMap.get(agent.id) ??
+          (agent.manager_id
+            ? {
+                manager_id: agent.manager_id,
+                manager_name:
+                  agent.manager_name ||
+                  managers.find((manager) => manager.id === agent.manager_id)?.name ||
+                  '',
+              }
+            : null) ??
+          (() => {
+            const fullAgent = agents.find((entry) => entry.id === agent.id)
+            if (!fullAgent?.manager_id) return null
+            return {
+              manager_id: fullAgent.manager_id,
+              manager_name:
+                fullAgent.manager_name ||
+                managers.find((manager) => manager.id === fullAgent.manager_id)?.name ||
+                '',
+            }
+          })()
+
+        return {
+          id: agent.id,
+          name: agent.name,
+          manager_id: resolvedManager?.manager_id || '',
+          manager_name: resolvedManager?.manager_name || '',
+        }
+      })
     }
     return agents
-  }, [usePageAgentOptions, pageAgentOptions, agents])
+  }, [usePageAgentOptions, pageAgentOptions, pageAgentManagerMap, agents, managers])
   const agentFilterOptionNames = useMemo(
     () => agentFilterOptions.map((agent) => agent.name),
     [agentFilterOptions]
   )
-  const [managers, setManagers] = useState<Array<{ id: string, name: string }>>([])
+  const managerFilterOptions = useMemo(() => {
+    if (!usePageAgentOptions) {
+      return managers
+    }
+
+    const byId = new Map<string, { id: string; name: string }>()
+    for (const agent of agentFilterOptions) {
+      if (!agent.manager_id) continue
+      const name =
+        agent.manager_name ||
+        managers.find((manager) => manager.id === agent.manager_id)?.name ||
+        ''
+      if (name) {
+        byId.set(agent.manager_id, { id: agent.manager_id, name })
+      }
+    }
+    return Array.from(byId.values()).sort((a, b) => a.name.localeCompare(b.name))
+  }, [usePageAgentOptions, agentFilterOptions, managers])
+  const managerFilterOptionNames = useMemo(
+    () => managerFilterOptions.map((manager) => manager.name),
+    [managerFilterOptions]
+  )
   const [statusOptions, setStatusOptions] = useState<string[]>([])
   const [subsources, setSubsources] = useState<string[]>([])
   const [formNames, setFormNames] = useState<string[]>([])
@@ -593,6 +641,58 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     }
   }, [entityType, organizationId, normalizedEntityType, hasAgentFilterPermission, userHasTeamVisibility, visibleTeamIds, usePageAgentOptions])
 
+  // Resolve supervisor links for current-page agents when manager_id is not provided
+  useEffect(() => {
+    if (!usePageAgentOptions || !pageAgentOptions?.length) {
+      setPageAgentManagerMap(new Map())
+      return
+    }
+
+    const missingManagerIds = pageAgentOptions
+      .filter((agent) => !agent.manager_id)
+      .map((agent) => agent.id)
+
+    if (missingManagerIds.length === 0) {
+      setPageAgentManagerMap(new Map())
+      return
+    }
+
+    let cancelled = false
+
+    const loadManagerLinks = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('users')
+          .select('id, parent_id, parent:parent_id(name)')
+          .in('id', missingManagerIds)
+
+        if (cancelled || error || !data) {
+          if (error) {
+            console.error('FilterSlidebar: Error resolving page agent managers:', error)
+          }
+          return
+        }
+
+        const nextMap = new Map<string, { manager_id: string; manager_name: string }>()
+        for (const row of data) {
+          const parent = row.parent as { name?: string } | null
+          if (row.parent_id && parent?.name) {
+            nextMap.set(row.id, { manager_id: row.parent_id, manager_name: parent.name })
+          }
+        }
+        setPageAgentManagerMap(nextMap)
+      } catch (error) {
+        console.error('FilterSlidebar: Error resolving page agent managers:', error)
+      }
+    }
+
+    void loadManagerLinks()
+
+    return () => {
+      cancelled = true
+    }
+  }, [usePageAgentOptions, pageAgentOptions])
+
   // Fetch subsources for leads page
   useEffect(() => {
     if (normalizedEntityType === 'leads') {
@@ -989,7 +1089,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         const additionalFilters: FieldFilter[] = []
 
         // Add Manager filter if managers are loaded
-        if (managers.length > 0) {
+        if (managerFilterOptions.length > 0) {
           const managerFilter: FieldFilter = {
             id: 'manager_id',
             field: 'manager_id',
@@ -997,7 +1097,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
             type: 'multiselect',
             operator: 'include',
             value: [],
-            options: managers.map(m => m.name),
+            options: managerFilterOptionNames,
             active: false
           }
           additionalFilters.push(managerFilter)
@@ -1080,7 +1180,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         }
       ]
 
-      if (userRole === 'organization' && managers.length > 0) {
+      if (userRole === 'organization' && managerFilterOptions.length > 0) {
         baseFilters.push({
           id: 'manager_id',
           field: 'manager_id',
@@ -1088,7 +1188,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           type: 'multiselect',
           operator: 'include',
           value: [],
-          options: managers.map(m => m.name),
+          options: managerFilterOptionNames,
           active: false
         })
       }
@@ -1795,7 +1895,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         const additionalFilters: FieldFilter[] = []
 
         // Add Manager filter if managers are loaded
-        if (managers.length > 0) {
+        if (managerFilterOptions.length > 0) {
           const managerFilter: FieldFilter = {
             id: 'manager_id',
             field: 'manager_id',
@@ -1803,7 +1903,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
             type: 'multiselect',
             operator: 'include',
             value: [],
-            options: managers.map(m => m.name),
+            options: managerFilterOptionNames,
             active: false
           }
           additionalFilters.push(managerFilter)
@@ -1943,7 +2043,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         const additionalFilters: FieldFilter[] = []
 
         // Add Manager filter if managers are loaded
-        if (managers.length > 0) {
+        if (managerFilterOptions.length > 0) {
           const managerFilter: FieldFilter = {
             id: 'manager_id',
             field: 'manager_id',
@@ -1951,7 +2051,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
             type: 'multiselect',
             operator: 'include',
             value: [],
-            options: managers.map(m => m.name),
+            options: managerFilterOptionNames,
             active: false
           }
           additionalFilters.push(managerFilter)
@@ -2229,7 +2329,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       return filters
     }
     return []
-  }, [normalizedEntityType, departments, statusOptions, formNames, subsources, websiteSources, userRole, organizations, managers, agentFilterOptions, agentFilterOptionNames, isTeamsEntity, plotSizes, soldByOptions, soldToOptions, holdByOptions, hasAgentFilterPermission, leaveTypesData, userHasTeamVisibility])
+  }, [normalizedEntityType, departments, statusOptions, formNames, subsources, websiteSources, userRole, organizations, managerFilterOptions, managerFilterOptionNames, agentFilterOptions, agentFilterOptionNames, isTeamsEntity, plotSizes, soldByOptions, soldToOptions, holdByOptions, hasAgentFilterPermission, leaveTypesData, userHasTeamVisibility])
 
   const [fieldFilters, setFieldFilters] = useState<FieldFilter[]>(getFieldFilters())
 
@@ -2282,12 +2382,12 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
   // Update fieldFilters when agents or managers are loaded for organization or permitted users
   useEffect(() => {
-    if ((userRole === 'organization' || (userRole === 'other' && hasAgentFilterPermission)) && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals' || normalizedEntityType === 'activities' || normalizedEntityType === 'teams') && (agentFilterOptions.length > 0 || managers.length > 0)) {
+    if ((userRole === 'organization' || (userRole === 'other' && hasAgentFilterPermission)) && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals' || normalizedEntityType === 'activities' || normalizedEntityType === 'teams') && (agentFilterOptions.length > 0 || managerFilterOptions.length > 0)) {
       const newFilters = getFieldFilters()
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-  }, [agents, agentFilterOptions, managers, userRole, normalizedEntityType, getFieldFilters, mergeSavedFilters, hasAgentFilterPermission])
+  }, [agents, agentFilterOptions, managerFilterOptions, managers, userRole, normalizedEntityType, getFieldFilters, mergeSavedFilters, hasAgentFilterPermission])
 
   // Update fieldFilters when agents are loaded for attendance, employees, documents, leaves
   useEffect(() => {
@@ -2361,7 +2461,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     const newFilters = getFieldFilters()
     const mergedFilters = mergeSavedFilters(newFilters)
     setFieldFilters(mergedFilters)
-  }, [pageAgentOptions, usePageAgentOptions, getFieldFilters, mergeSavedFilters])
+  }, [pageAgentOptions, pageAgentManagerMap, managerFilterOptions, usePageAgentOptions, getFieldFilters, mergeSavedFilters])
 
   // Update filters when inventory-specific data loads
   useEffect(() => {
@@ -2557,7 +2657,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
           for (const name of filter.value) {
             if (typeof name === 'string') {
-              const manager = managers.find(m => m.name === name)
+              const manager = managerFilterOptions.find(m => m.name === name) ?? managers.find(m => m.name === name)
               if (manager?.id) {
                 selectedManagerIds.push(manager.id)
                 displayValues.push(name)
@@ -2579,7 +2679,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
         for (const name of filter.value) {
           if (typeof name === 'string') {
-            const manager = managers.find(m => m.name === name)
+            const manager = managerFilterOptions.find(m => m.name === name) ?? managers.find(m => m.name === name)
             if (manager?.id) {
               selectedManagerIds.push(manager.id)
               displayValues.push(name)
