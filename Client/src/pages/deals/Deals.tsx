@@ -22,6 +22,27 @@ import { StatCard } from '../../components/StatCards.tsx'
 import Loader from '../../components/Loader'
 import { useActivityLog } from '../../hooks/useActivityLog'
 
+const REOPEN_DEALS_HIDDEN_FILTER_IDS = [
+  'purpose_of_buying',
+  'interested_in_location',
+  'deal_stage',
+  'deal_value',
+  'company',
+] as const
+
+const sanitizeReopenDealsFilters = (filters: ZohoFilterData | null): ZohoFilterData | null => {
+  if (!filters?.fieldFilters) return filters
+
+  const hidden = new Set<string>(REOPEN_DEALS_HIDDEN_FILTER_IDS)
+  const fieldFilters = filters.fieldFilters.filter((filter) => !hidden.has(filter.id))
+
+  if (fieldFilters.length === filters.fieldFilters.length) {
+    return filters
+  }
+
+  return { ...filters, fieldFilters }
+}
+
 export interface DealRow {
   id: string
   full_name?: string | null
@@ -199,7 +220,8 @@ export default function Deals() {
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(() => {
     try {
       const saved = sessionStorage.getItem(`${entityTypeForFilters}-zohoFilters`)
-      return saved ? JSON.parse(saved) : null
+      const parsed = saved ? (JSON.parse(saved) as ZohoFilterData) : null
+      return viewType === 'reopen' ? sanitizeReopenDealsFilters(parsed) : parsed
     } catch { return null }
   })
   const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
@@ -329,7 +351,8 @@ export default function Deals() {
     setSearchTerm(savedSearch)
     setStageFilter(savedStage)
     setDealSourceFilter(savedSource)
-    setZohoFilters(savedZoho ? JSON.parse(savedZoho) : null)
+    const parsedZoho = savedZoho ? (JSON.parse(savedZoho) as ZohoFilterData) : null
+    setZohoFilters(viewType === 'reopen' ? sanitizeReopenDealsFilters(parsedZoho) : parsedZoho)
   }, [viewType, entityTypeForFilters])
 
   // Get stage filter based on view type
@@ -906,8 +929,9 @@ export default function Deals() {
 
   // Zoho filter handlers
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
-    setZohoFilters(filters)
-    const leadSourceZohoFilter = filters.fieldFilters.find(f => f.id === 'lead_source' && f.type === 'multiselect')
+    const nextFilters = viewType === 'reopen' ? sanitizeReopenDealsFilters(filters) : filters
+    setZohoFilters(nextFilters)
+    const leadSourceZohoFilter = nextFilters?.fieldFilters.find(f => f.id === 'lead_source' && f.type === 'multiselect')
     if (leadSourceZohoFilter && Array.isArray(leadSourceZohoFilter.value)) {
       const values = (leadSourceZohoFilter.value as string[]).map(v => String(v))
       if (values.length === 1) {
@@ -1111,7 +1135,7 @@ export default function Deals() {
       >
         <ZohoStyleFilterPanel
           ref={zohoFilterPanelRef}
-          entityType={entityTypeForFilters as 'deals' | 'calls' | 'activities' | 'leads'}
+          entityType={entityTypeForFilters as 'deals' | 'deals-reopen' | 'calls' | 'activities' | 'leads'}
           userRole={profile?.role || 'agent'}
           userId={profile?.id || ''}
           organizationId={profile?.organization_id || undefined}
@@ -1122,6 +1146,9 @@ export default function Deals() {
           onClose={() => setShowZohoFilters(false)}
           userPermissions={userPermissions}
           pageAgentOptions={pageAgentOptions}
+          hiddenFilterIds={
+            viewType === 'reopen' ? [...REOPEN_DEALS_HIDDEN_FILTER_IDS] : undefined
+          }
         />
       </div>
 
