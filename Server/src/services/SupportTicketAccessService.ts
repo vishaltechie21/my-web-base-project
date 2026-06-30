@@ -83,13 +83,22 @@ export class SupportTicketAccessService {
     // Fetch user's role and organization
     const { data: user } = await supabase
       .from('users')
-      .select('role, organization_id')
+      .select('role, organization_id, permissions')
       .eq('id', userId)
       .single();
 
     if (!user) return false;
 
     if ((user.role === 'organization' || user.role === 'administrator') && user.organization_id && ticket.organization_id === user.organization_id) {
+      return true;
+    }
+
+    if (
+      Array.isArray(user.permissions) &&
+      user.permissions.includes('access_support_tickets') &&
+      user.organization_id &&
+      ticket.organization_id === user.organization_id
+    ) {
       return true;
     }
 
