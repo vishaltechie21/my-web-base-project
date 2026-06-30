@@ -103,7 +103,9 @@ export default function Tasks() {
   // Inline filter state
   const [inlineStatusFilter, setInlineStatusFilter] = useState<string>('all')
   const [inlinePriorityFilter, setInlinePriorityFilter] = useState<string>('all')
-  const [inlineDateFilter, setInlineDateFilter] = useState<string>('')
+  const [inlineDateFrom, setInlineDateFrom] = useState<string>('')
+  const [inlineDateTo, setInlineDateTo] = useState<string>('')
+  const [inlineSearchTerm, setInlineSearchTerm] = useState('')
   const [showInlineFilters, setShowInlineFilters] = useState(false)
 
   // Pagination state
@@ -112,6 +114,7 @@ export default function Tasks() {
 
   // Debounce search term
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
+  const debouncedInlineSearchTerm = useDebounce(inlineSearchTerm, 300)
 
   useEffect(() => {
     if (!profile) return
@@ -263,16 +266,39 @@ export default function Tasks() {
     if (inlinePriorityFilter !== 'all') {
       result = result.filter(t => t.priority === inlinePriorityFilter)
     }
-    if (inlineDateFilter) {
-      const filterDateStr = inlineDateFilter
-      result = result.filter(t => {
-        const taskDateStr = t.due_date.split('T')[0]
-        return taskDateStr === filterDateStr
+    if (debouncedInlineSearchTerm.trim()) {
+      const query = debouncedInlineSearchTerm.trim().toLowerCase()
+      result = result.filter((task) => {
+        const title = task.title?.toLowerCase() || ''
+        const assignedToName = task.assigned_to_user?.name?.toLowerCase() || ''
+        return title.includes(query) || assignedToName.includes(query)
+      })
+    }
+    if (inlineDateFrom || inlineDateTo) {
+      const fromDate = inlineDateFrom ? new Date(inlineDateFrom) : null
+      const toDate = inlineDateTo ? new Date(inlineDateTo) : null
+      if (toDate) {
+        toDate.setHours(23, 59, 59, 999)
+      }
+
+      result = result.filter((task) => {
+        const taskDate = new Date(task.due_date)
+        if (Number.isNaN(taskDate.getTime())) return false
+        if (fromDate && taskDate < fromDate) return false
+        if (toDate && taskDate > toDate) return false
+        return true
       })
     }
 
     return result
-  }, [filteredTasks, inlineStatusFilter, inlinePriorityFilter, inlineDateFilter])
+  }, [
+    filteredTasks,
+    inlineStatusFilter,
+    inlinePriorityFilter,
+    inlineDateFrom,
+    inlineDateTo,
+    debouncedInlineSearchTerm,
+  ])
 
   // Pagination
   const totalPages = Math.ceil(inlineFilteredTasks.length / itemsPerPage)
@@ -284,7 +310,16 @@ export default function Tasks() {
   // Reset page when filters change
   useEffect(() => {
     setCurrentPage(1)
-  }, [activeTab, inlineStatusFilter, inlinePriorityFilter, inlineDateFilter, debouncedSearchTerm, zohoFilters])
+  }, [
+    activeTab,
+    inlineStatusFilter,
+    inlinePriorityFilter,
+    inlineDateFrom,
+    inlineDateTo,
+    debouncedInlineSearchTerm,
+    debouncedSearchTerm,
+    zohoFilters,
+  ])
 
   // Weekly trend chart data
   const weeklyTrendData = useMemo(() => {
@@ -346,10 +381,17 @@ export default function Tasks() {
   const handleClearInlineFilters = () => {
     setInlineStatusFilter('all')
     setInlinePriorityFilter('all')
-    setInlineDateFilter('')
+    setInlineDateFrom('')
+    setInlineDateTo('')
+    setInlineSearchTerm('')
   }
 
-  const hasActiveInlineFilters = inlineStatusFilter !== 'all' || inlinePriorityFilter !== 'all' || inlineDateFilter !== ''
+  const hasActiveInlineFilters =
+    inlineStatusFilter !== 'all' ||
+    inlinePriorityFilter !== 'all' ||
+    inlineDateFrom !== '' ||
+    inlineDateTo !== '' ||
+    inlineSearchTerm.trim() !== ''
 
   const handleApplyFilters = (filters: ZohoFilterData, isAutoApply = false) => {
     setZohoFilters(filters)
@@ -1095,6 +1137,19 @@ export default function Tasks() {
           {/* Inline Filters Row */}
           {showInlineFilters && (
             <div className="flex flex-wrap items-center gap-4 mb-4 p-4 bg-neutral-50 rounded-lg border border-neutral-200">
+              <div className="flex items-center gap-2 w-full md:w-auto md:min-w-[260px]">
+                <label className="text-sm font-medium text-neutral-600 whitespace-nowrap">Search:</label>
+                <div className="relative flex-1 min-w-[200px]">
+                  <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-sm"></i>
+                  <input
+                    type="text"
+                    value={inlineSearchTerm}
+                    onChange={(e) => setInlineSearchTerm(e.target.value)}
+                    placeholder="Title or assigned to..."
+                    className="w-full border border-neutral-300 rounded-lg pl-9 pr-3 py-1.5 text-sm bg-white text-neutral-800 focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+              </div>
               <div className="flex items-center gap-2">
                 <label className="text-sm font-medium text-neutral-600">Status:</label>
                 <select
@@ -1132,11 +1187,19 @@ export default function Tasks() {
                 </select>
               </div>
               <div className="flex items-center gap-2">
-                <label className="text-sm font-medium text-neutral-600">Date:</label>
+                <label className="text-sm font-medium text-neutral-600 whitespace-nowrap">Due Date:</label>
                 <input
                   type="date"
-                  value={inlineDateFilter}
-                  onChange={(e) => setInlineDateFilter(e.target.value)}
+                  value={inlineDateFrom}
+                  onChange={(e) => setInlineDateFrom(e.target.value)}
+                  className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm bg-white text-neutral-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+                <span className="text-sm text-neutral-500">to</span>
+                <input
+                  type="date"
+                  value={inlineDateTo}
+                  onChange={(e) => setInlineDateTo(e.target.value)}
+                  min={inlineDateFrom || undefined}
                   className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm bg-white text-neutral-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
