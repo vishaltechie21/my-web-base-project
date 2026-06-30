@@ -26,6 +26,7 @@ import {
   hasPersonalHrmsSelfService,
   isHrmsTeamOnly,
 } from '../../utils/hrmsTeamOnly'
+import { pageAgentsFromUserRows } from '../../utils/pageAgentOptions'
 
 // Sub-components
 import MyAttendanceView from './attendance/MyAttendanceView'
@@ -1253,6 +1254,16 @@ export default function Attendance() {
   const endIndex = startIndex + itemsPerPage
   const paginatedRecords = filteredDisplayRecords.slice(startIndex, endIndex)
 
+  const pageAgentOptions = useMemo(
+    () => pageAgentsFromUserRows(
+      paginatedRecords.map((record) => ({
+        user_id: record.employee.id,
+        user: { name: record.employee.name },
+      }))
+    ),
+    [paginatedRecords]
+  )
+
   useEffect(() => {
     setCurrentPage(1)
   }, [debouncedSearchTerm, zohoFilters, selectedStatusFilter, selectedShiftIds])
@@ -1480,6 +1491,7 @@ export default function Attendance() {
               activeFilterCount={activeFilterCount}
               isCollapsed={false}
               onClose={() => setShowFilters(false)}
+              pageAgentOptions={pageAgentOptions}
             />
           </div>
         )}

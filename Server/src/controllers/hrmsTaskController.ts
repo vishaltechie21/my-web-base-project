@@ -25,10 +25,10 @@ export class HrmsTaskController {
         .from('hrms_tasks')
         .select(`
           *,
-          assigned_to_user:users!hrms_tasks_assigned_to_fkey(id, name, email, role, department),
-          assigned_by_user:users!hrms_tasks_assigned_by_fkey(id, name, email, role, department),
-          completed_by_user:users!hrms_tasks_completed_by_fkey(id, name, email, role, department),
-          last_updated_by_user:users!hrms_tasks_last_updated_by_fkey(id, name, email, role, department)
+          assigned_to_user:users!hrms_tasks_assigned_to_fkey(id, name, email, role, department, designation),
+          assigned_by_user:users!hrms_tasks_assigned_by_fkey(id, name, email, role, department, designation),
+          completed_by_user:users!hrms_tasks_completed_by_fkey(id, name, email, role, department, designation),
+          last_updated_by_user:users!hrms_tasks_last_updated_by_fkey(id, name, email, role, department, designation)
         `)
         .order('created_at', { ascending: false });
 
@@ -111,8 +111,8 @@ export class HrmsTaskController {
         .insert(taskData)
         .select(`
           *,
-          assigned_to_user:users!hrms_tasks_assigned_to_fkey(id, name, email, role, department),
-          assigned_by_user:users!hrms_tasks_assigned_by_fkey(id, name, email, role, department)
+          assigned_to_user:users!hrms_tasks_assigned_to_fkey(id, name, email, role, department, designation),
+          assigned_by_user:users!hrms_tasks_assigned_by_fkey(id, name, email, role, department, designation)
         `)
         .single();
 
@@ -148,10 +148,10 @@ export class HrmsTaskController {
         .eq('id', id)
         .select(`
           *,
-          assigned_to_user:users!hrms_tasks_assigned_to_fkey(id, name, email, role, department),
-          assigned_by_user:users!hrms_tasks_assigned_by_fkey(id, name, email, role, department),
-          completed_by_user:users!hrms_tasks_completed_by_fkey(id, name, email, role, department),
-          last_updated_by_user:users!hrms_tasks_last_updated_by_fkey(id, name, email, role, department)
+          assigned_to_user:users!hrms_tasks_assigned_to_fkey(id, name, email, role, department, designation),
+          assigned_by_user:users!hrms_tasks_assigned_by_fkey(id, name, email, role, department, designation),
+          completed_by_user:users!hrms_tasks_completed_by_fkey(id, name, email, role, department, designation),
+          last_updated_by_user:users!hrms_tasks_last_updated_by_fkey(id, name, email, role, department, designation)
         `)
         .single();
 
@@ -192,10 +192,10 @@ export class HrmsTaskController {
         .from('hrms_tasks')
         .select(`
           *,
-          assigned_to_user:users!hrms_tasks_assigned_to_fkey(id, name, email, role, department),
-          assigned_by_user:users!hrms_tasks_assigned_by_fkey(id, name, email, role, department),
-          completed_by_user:users!hrms_tasks_completed_by_fkey(id, name, email, role, department),
-          last_updated_by_user:users!hrms_tasks_last_updated_by_fkey(id, name, email, role, department)
+          assigned_to_user:users!hrms_tasks_assigned_to_fkey(id, name, email, role, department, designation),
+          assigned_by_user:users!hrms_tasks_assigned_by_fkey(id, name, email, role, department, designation),
+          completed_by_user:users!hrms_tasks_completed_by_fkey(id, name, email, role, department, designation),
+          last_updated_by_user:users!hrms_tasks_last_updated_by_fkey(id, name, email, role, department, designation)
         `)
         .eq('id', id)
         .single();

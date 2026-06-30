@@ -13,6 +13,7 @@ import { useDebounce } from '../../hooks/useDebounce'
 import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
+import { pageAgentsFromAssignedRows } from '../../utils/pageAgentOptions'
 import { API_BASE_URL } from '../../api'
 import {
   bulkAssignLeadsApi,
@@ -1096,6 +1097,11 @@ export default function Leads() {
   const endIndex = startIndex + itemsPerPage
   const paginatedRows = filteredRows.slice(startIndex, endIndex)
 
+  const pageAgentOptions = useMemo(
+    () => pageAgentsFromAssignedRows(paginatedRows),
+    [paginatedRows]
+  )
+
   // Reset to first page when filters change
   useEffect(() => {
     setCurrentPage(1)
@@ -1957,6 +1963,7 @@ export default function Leads() {
           activeFilterCount={activeZohoFiltersCount}
           onClose={() => setShowZohoFilters(false)}
           userPermissions={userPermissions}
+          pageAgentOptions={pageAgentOptions}
         />
       </div>
 

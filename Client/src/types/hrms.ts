@@ -273,10 +273,10 @@ export interface HrmsTask {
   created_at: string
   updated_at: string
   // Joined data
-  assigned_to_user?: { id: string; name: string; email: string; role: string; department?: string | null }
-  assigned_by_user?: { id: string; name: string; email: string; role: string; department?: string | null }
-  completed_by_user?: { id: string; name: string; email: string; role: string; department?: string | null } | null
-  last_updated_by_user?: { id: string; name: string; email: string; role: string; department?: string | null } | null
+  assigned_to_user?: { id: string; name: string; email: string; role: string; department?: string | null; designation?: string | null }
+  assigned_by_user?: { id: string; name: string; email: string; role: string; department?: string | null; designation?: string | null }
+  completed_by_user?: { id: string; name: string; email: string; role: string; department?: string | null; designation?: string | null } | null
+  last_updated_by_user?: { id: string; name: string; email: string; role: string; department?: string | null; designation?: string | null } | null
 }
 
 export interface CreateHrmsTaskData {
