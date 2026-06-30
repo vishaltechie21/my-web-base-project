@@ -1197,10 +1197,6 @@ export default function Activities() {
       );
     }
 
-    // Get task type display info
-    const taskTypeDisplay =
-      selectedTask.task_metadata.task_type.charAt(0).toUpperCase() +
-      selectedTask.task_metadata.task_type.slice(1);
     const taskTypeIcon = getTaskTypeIcon(selectedTask.task_metadata.task_type);
 
     // Render TaskDetailsModal as page with proper header (with modified onClose to navigate)
@@ -1208,7 +1204,7 @@ export default function Activities() {
       <div className="mx-auto w-full max-w-7xl">
         
         <div className="mb-8">
-          <div className="flex items-center mb-2">
+          <div className="flex items-center">
             <button
               onClick={() => {
                 void handleBackWithGuard();
@@ -1229,7 +1225,6 @@ export default function Activities() {
               {selectedTask.task_metadata.task_subject}
             </h1>
           </div>
-          <p className="text-neutral-600 text-lg">{taskTypeDisplay} Task</p>
         </div>
 
         
