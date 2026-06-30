@@ -6,7 +6,13 @@ import {
   deduplicateTaskEvents,
   filterTasksByStatus,
   filterTasksByType,
+  getTaskTypeCounts,
+  paginateTasks,
+  parseTaskSortField,
+  parseTaskSortOrder,
   resolveTaskVisibleUserIds,
+  searchTasks,
+  sortTasks,
 } from '../services/taskQueryService.js';
 
 export class TaskController {
@@ -73,8 +79,7 @@ export class TaskController {
   static async getTasksForLead(req: CustomRequest, res: Response) {
     try {
       const { leadId } = req.params;
-      const { status, taskType } = req.query;
-      const { userId, userRole, organizationId } = req;
+      const { status, taskType, page, limit, sortBy, sortOrder, search } = req.query;
 
       let query = supabase
         .from('timeline_events')
@@ -97,9 +102,27 @@ export class TaskController {
 
       let tasks = deduplicateTaskEvents(data || []);
       if (status) tasks = filterTasksByStatus(tasks, status as string);
+      const counts = getTaskTypeCounts(tasks);
       if (taskType) tasks = filterTasksByType(tasks, taskType as string);
+      tasks = searchTasks(tasks, typeof search === 'string' ? search : undefined);
+      tasks = sortTasks(
+        tasks,
+        parseTaskSortField(sortBy),
+        parseTaskSortOrder(sortOrder)
+      );
 
-      return res.status(200).json({ success: true, data: tasks });
+      if (page !== undefined) {
+        const parsedPage = Math.max(1, Number(page) || 1);
+        const parsedLimit = Math.max(1, Math.min(Number(limit) || 10, 100));
+        const paginated = paginateTasks(tasks, parsedPage, parsedLimit);
+        return res.status(200).json({
+          success: true,
+          ...paginated,
+          counts,
+        });
+      }
+
+      return res.status(200).json({ success: true, data: tasks, counts });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       return res.status(500).json({ success: false, error: message });
@@ -109,7 +132,7 @@ export class TaskController {
   static async getTasksForUser(req: CustomRequest, res: Response) {
     try {
       const { userId, userRole, organizationId } = req;
-      const { status, taskType } = req.query;
+      const { status, taskType, page, limit, sortBy, sortOrder, search } = req.query;
 
       let query = supabase
         .from('timeline_events')
@@ -151,9 +174,27 @@ export class TaskController {
 
       let tasks = deduplicateTaskEvents(data || []);
       if (status) tasks = filterTasksByStatus(tasks, status as string);
+      const counts = getTaskTypeCounts(tasks);
       if (taskType) tasks = filterTasksByType(tasks, taskType as string);
+      tasks = searchTasks(tasks, typeof search === 'string' ? search : undefined);
+      tasks = sortTasks(
+        tasks,
+        parseTaskSortField(sortBy),
+        parseTaskSortOrder(sortOrder)
+      );
 
-      return res.status(200).json({ success: true, data: tasks });
+      if (page !== undefined) {
+        const parsedPage = Math.max(1, Number(page) || 1);
+        const parsedLimit = Math.max(1, Math.min(Number(limit) || 10, 100));
+        const paginated = paginateTasks(tasks, parsedPage, parsedLimit);
+        return res.status(200).json({
+          success: true,
+          ...paginated,
+          counts,
+        });
+      }
+
+      return res.status(200).json({ success: true, data: tasks, counts });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       return res.status(500).json({ success: false, error: message });

@@ -13,6 +13,38 @@ const getHeaders = () => ({
   'Content-Type': 'application/json'
 });
 
+export type TaskSortField =
+  | 'created_at'
+  | 'due_date'
+  | 'meeting_date'
+  | 'task_subject'
+  | 'lead_name'
+  | 'creator_name'
+  | 'priority';
+
+export interface TaskListQueryOptions {
+  page?: number;
+  limit?: number;
+  sortBy?: TaskSortField;
+  sortOrder?: 'asc' | 'desc';
+  search?: string;
+}
+
+export interface TaskTypeCounts {
+  all: number;
+  calls: number;
+  emails: number;
+  meetings: number;
+}
+
+export interface PaginatedTasksResult {
+  data: TaskWithDetails[];
+  total: number;
+  page: number;
+  limit: number;
+  counts: TaskTypeCounts;
+}
+
 export class TaskService {
   static async createTask(taskData: CreateTaskData): Promise<string> {
     try {
@@ -62,6 +94,46 @@ export class TaskService {
     }
   }
 
+  static async getTasksForLeadPaginated(
+    leadId: string,
+    options: TaskListQueryOptions & {
+      status?: TaskStatus;
+      taskType?: TaskType;
+    }
+  ): Promise<PaginatedTasksResult> {
+    try {
+      const params = new URLSearchParams();
+      if (options.status) params.append('status', options.status);
+      if (options.taskType) params.append('taskType', options.taskType);
+      params.append('page', String(options.page ?? 1));
+      params.append('limit', String(options.limit ?? 10));
+      if (options.sortBy) params.append('sortBy', options.sortBy);
+      if (options.sortOrder) params.append('sortOrder', options.sortOrder);
+      if (options.search?.trim()) params.append('search', options.search.trim());
+
+      const response = await fetch(`${API_BASE_URL}/api/tasks/lead/${leadId}?${params.toString()}`, {
+        headers: getHeaders()
+      });
+
+      if (!response.ok) {
+        const result = await response.json();
+        throw new Error(result.error || 'Failed to fetch tasks for lead');
+      }
+
+      const result = await response.json();
+      return {
+        data: (result.data || []).map(this.transformTask),
+        total: result.total ?? 0,
+        page: result.page ?? 1,
+        limit: result.limit ?? 10,
+        counts: result.counts ?? { all: 0, calls: 0, emails: 0, meetings: 0 },
+      };
+    } catch (error) {
+      console.error('Error in getTasksForLeadPaginated:', error);
+      throw error;
+    }
+  }
+
   static async getTasksForUser(
     userId: string,
     userRole: string,
@@ -88,6 +160,49 @@ export class TaskService {
       return (result.data || []).map(this.transformTask);
     } catch (error) {
       console.error('Error in getTasksForUser:', error);
+      throw error;
+    }
+  }
+
+  static async getTasksForUserPaginated(
+    userId: string,
+    userRole: string,
+    organizationId: string | undefined,
+    options: TaskListQueryOptions & {
+      status?: TaskStatus;
+      taskType?: TaskType;
+    }
+  ): Promise<PaginatedTasksResult> {
+    try {
+      const params = new URLSearchParams();
+      if (options.status) params.append('status', options.status);
+      if (options.taskType) params.append('taskType', options.taskType);
+      if (organizationId) params.append('organizationId', organizationId);
+      params.append('page', String(options.page ?? 1));
+      params.append('limit', String(options.limit ?? 10));
+      if (options.sortBy) params.append('sortBy', options.sortBy);
+      if (options.sortOrder) params.append('sortOrder', options.sortOrder);
+      if (options.search?.trim()) params.append('search', options.search.trim());
+
+      const response = await fetch(`${API_BASE_URL}/api/tasks/user?${params.toString()}`, {
+        headers: getHeaders()
+      });
+
+      if (!response.ok) {
+        const result = await response.json();
+        throw new Error(result.error || 'Failed to fetch tasks for user');
+      }
+
+      const result = await response.json();
+      return {
+        data: (result.data || []).map(this.transformTask),
+        total: result.total ?? 0,
+        page: result.page ?? 1,
+        limit: result.limit ?? 10,
+        counts: result.counts ?? { all: 0, calls: 0, emails: 0, meetings: 0 },
+      };
+    } catch (error) {
+      console.error('Error in getTasksForUserPaginated:', error);
       throw error;
     }
   }
