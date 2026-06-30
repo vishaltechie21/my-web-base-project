@@ -15,6 +15,7 @@ import { useDebounce } from "../../hooks/useDebounce";
 import { useFilterClearGuard } from "../../hooks/useUnsavedChangesPrompt";
 import Swal from "sweetalert2";
 import ZohoStyleFilterPanel from "../../components/filters/FilterSlidebar";
+import { pageAgentsFromTaskRows } from "../../utils/pageAgentOptions";
 import { StatCard } from "../../components/StatCards";
 import type {
   TaskWithDetails,
@@ -587,6 +588,11 @@ export default function Activities() {
     return result;
   }, [tasks, filter, debouncedSearchTerm, zohoFilters]);
 
+  const pageAgentOptions = useMemo(
+    () => pageAgentsFromTaskRows(filteredTasks),
+    [filteredTasks]
+  );
+
   // Task volume counts for cards
   const counts = useMemo(() => {
     return {
@@ -1068,6 +1074,7 @@ export default function Activities() {
           isCollapsed={isFilterCollapsed && !isFilterHovered}
           onClose={() => setShowZohoFilters(false)}
           userPermissions={userPermissions}
+          pageAgentOptions={pageAgentOptions}
         />
       </div>
 

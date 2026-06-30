@@ -14,6 +14,7 @@ import ZohoStyleFilterPanel from '../../../components/filters/FilterSlidebar'
 import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../../components/filters/FilterSlidebar'
 import { CustomSelect } from '../../../components/ui/CustomSelect'
 import { removeSingleZohoFilterValue } from '../../../utils/zohoFilters'
+import { pageAgentsFromUserRows } from '../../../utils/pageAgentOptions'
 import ApplicationSourceStats from '../../../components/ApplicationSourceStats'
 
 
@@ -331,6 +332,16 @@ export default function JobApplicationsDashboard() {
     currentPage * itemsPerPage
   )
 
+  const pageAgentOptions = useMemo(
+    () => pageAgentsFromUserRows(
+      paginatedList.map((app) => ({
+        user_id: app.assigned_hr_id,
+        user: app.assigned_hr,
+      }))
+    ),
+    [paginatedList]
+  )
+
 
 
   if (loading || !profile) return <Loader />
@@ -360,6 +371,7 @@ export default function JobApplicationsDashboard() {
           activeFilterCount={activeZohoFiltersCount}
           onClose={() => setShowFilters(false)}
           disablePersistence={true}
+          pageAgentOptions={pageAgentOptions}
         />
       </div>
 

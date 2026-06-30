@@ -5,6 +5,7 @@ import { DocumentService } from '../../services/documentService'
 import { EmployeeService } from '../../services/employeeService'
 import { useActivityLog } from '../../hooks/useActivityLog'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter, type ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
+import { pageAgentsFromUserRows } from '../../utils/pageAgentOptions'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
@@ -338,6 +339,11 @@ export default function ManageDocuments() {
         return filteredDocuments.slice(startIndex, startIndex + itemsPerPage)
     }, [filteredDocuments, currentPage, itemsPerPage])
 
+    const pageAgentOptions = useMemo(
+        () => pageAgentsFromUserRows(paginatedDocuments),
+        [paginatedDocuments]
+    )
+
     // Reset pagination when filters change
     useEffect(() => {
         setCurrentPage(1)
@@ -579,6 +585,7 @@ export default function ManageDocuments() {
                         activeFilterCount={activeFilterCount}
                         isCollapsed={false}
                         onClose={() => setShowFilters(false)}
+                        pageAgentOptions={pageAgentOptions}
                     />
                 </div>
             )}

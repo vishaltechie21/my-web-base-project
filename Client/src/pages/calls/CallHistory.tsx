@@ -21,6 +21,7 @@ import {
     getSafeZohoFilters,
     removeSingleZohoFilterValue
 } from '../../utils/zohoFilters';
+import { pageAgentsFromCallLogRows } from '../../utils/pageAgentOptions';
 import type { CrmUserProfile } from '../../types/user';
 
 interface CallLog {
@@ -415,6 +416,11 @@ export default function CallHistoryPage() {
     // Count active Zoho filters
     const activeZohoFiltersCount = zohoFilters ? countActiveZohoFilters(zohoFilters) : 0;
 
+    const pageAgentOptions = useMemo(
+        () => pageAgentsFromCallLogRows(callLogs),
+        [callLogs]
+    );
+
     // Get detailed active filter information for display
     type FilterKind = 'search' | 'zoho';
     interface FilterDetail {
@@ -598,6 +604,7 @@ export default function CallHistoryPage() {
                     isCollapsed={isFilterCollapsed}
                     onClose={() => setShowZohoFilters(false)}
                     userPermissions={userPermissions}
+                    pageAgentOptions={pageAgentOptions}
                 />
             </div>
 

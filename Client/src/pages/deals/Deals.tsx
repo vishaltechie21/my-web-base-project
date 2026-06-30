@@ -10,6 +10,7 @@ import Swal from 'sweetalert2'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import Tooltip from '../../components/Tooltip'
 import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
+import { pageAgentsFromAssignedRows } from '../../utils/pageAgentOptions'
 import { formatDate } from '../../utils/dateFormat'
 import DealSourceStats from '../../components/DealSourceStats'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
@@ -1020,6 +1021,11 @@ export default function Deals() {
   const endIndex = startIndex + itemsPerPage
   const paginatedRows = filteredRows.slice(startIndex, endIndex)
 
+  const pageAgentOptions = useMemo(
+    () => pageAgentsFromAssignedRows(paginatedRows),
+    [paginatedRows]
+  )
+
   const handleRowClick = (dealId: string) => {
     navigate(`/deals/profile/${dealId}`, { state: { backTo: `${location.pathname}${location.search}` } })
   }
@@ -1115,6 +1121,7 @@ export default function Deals() {
           isCollapsed={isFilterCollapsed && !isFilterHovered}
           onClose={() => setShowZohoFilters(false)}
           userPermissions={userPermissions}
+          pageAgentOptions={pageAgentOptions}
         />
       </div>
 
