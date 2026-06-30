@@ -56,6 +56,7 @@ export interface ManagerDashboardStats {
   pendingTeamLeaveRequests: number
   upcomingAppraisals: number
   totalTasks: number
+  birthdaysThisMonth: number
 }
 
 export interface AgentDocumentSummary {

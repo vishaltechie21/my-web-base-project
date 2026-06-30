@@ -4,8 +4,10 @@ import { useAuthorizationAccess } from '../../../components/layout/authorization
 import OrganizationDashboard from './OrganizationDashboard'
 import HrDashboard from './HrDashboard'
 import OtherDashboard from './OtherDashboard'
+import SupervisorDashboard from './SupervisorDashboard'
 import Loader from '../../../components/Loader'
 import { hasTeamVisibility } from '../../../utils/teamVisibility'
+import { isHrmsTeamOnly } from '../../../utils/hrmsTeamOnly'
 
 /**
  * HRMS dashboard variant picker. Access is enforced by HrmsModuleGuard on the /hrms route.
@@ -29,6 +31,10 @@ export default function DashboardRouter() {
 
   if (profile.role === 'organization' || profile.role === 'administrator') {
     return <OrganizationDashboard />
+  }
+
+  if (isHrmsTeamOnly(profile)) {
+    return <SupervisorDashboard profile={profile} />
   }
 
   if (profile.role === 'manager' || hasTeamVisibility(profile)) {

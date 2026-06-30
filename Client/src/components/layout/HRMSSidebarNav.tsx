@@ -284,9 +284,9 @@ export default function HRMSSidebarNav({
     !isOther &&
     !isAdministrator &&
     hasFeatureSync(profile, "hrms_onboarding");
-  const canAccessOnboarding = (isOrganization || isHr) && canManageOnboarding;
+  const canAccessOnboarding = (isOrganization || isHr || isManager || hasTeamVisibility(profile)) && canManageOnboarding;
   const canAccessOffboarding =
-    (isOrganization || isHr || isManager) && canManageOffboarding;
+    (isOrganization || isHr || isManager || hasTeamVisibility(profile)) && canManageOffboarding;
   const showDepartments = !isAgent && (canManageDepartments || isHr || isOrganization) && hasFeatureSync(profile, "hrms_departments");
   const showManageNotices = isAdministrator || isOrganization || isHr;
   const showTopLevelManageNotices = showManageNotices && !isOrganization;
@@ -362,7 +362,7 @@ export default function HRMSSidebarNav({
             iconColorClass="text-[#20AE9B]"
             {...guardProps}
           />
-          {profile?.id && (
+          {profile?.id && !isTeamOnlyHrms && (
             <NavItem
               to={`/hrms/employees/${profile.id}`}
               icon={<i className="fas fa-user-circle" aria-hidden></i>}
@@ -597,7 +597,19 @@ export default function HRMSSidebarNav({
 
       {showPerformance && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('performance')} onMouseLeave={handleMouseLeave}>
-          {isOther || isAgent ? (
+          {isTeamOnlyHrms ? (
+            <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
+              <NavItem
+                to="/hrms/team-performance"
+                icon={<i className="fas fa-users-cog" aria-hidden></i>}
+                label="Team Performance"
+                onClick={onNavigate}
+                collapsed={collapsed}
+                iconColorClass="text-purple-500"
+                {...guardProps}
+              />
+            </div>
+          ) : isOther || isAgent ? (
             <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
               <NavItem
                 to="/hrms/performance"
@@ -697,7 +709,19 @@ export default function HRMSSidebarNav({
 
       {showDocuments && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('documents')} onMouseLeave={handleMouseLeave}>
-          {isOther || isAgent ? (
+          {isTeamOnlyHrms ? (
+            <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
+              <NavItem
+                to="/hrms/team-documents"
+                icon={<i className="fas fa-users-cog" aria-hidden></i>}
+                label="Team Documents"
+                onClick={onNavigate}
+                collapsed={collapsed}
+                iconColorClass="text-blue-500"
+                {...guardProps}
+              />
+            </div>
+          ) : isOther || isAgent ? (
             hasTeamVisibility(profile) ? (
               <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
                 <NavItem
@@ -826,7 +850,7 @@ export default function HRMSSidebarNav({
             <NavItem
               to="/hrms/tasks"
               icon={<i className="fas fa-list-check" aria-hidden></i>}
-              label={isHr || isManager || isAgent || isOther ? "My Tasks" : "Task Management"}
+              label={isTeamOnlyHrms ? "Hrms Tasks" : (isHr || isManager || isAgent || isOther ? "My Tasks" : "Task Management")}
               onClick={onNavigate}
               collapsed={collapsed}
               iconColorClass="text-indigo-500"
@@ -835,20 +859,6 @@ export default function HRMSSidebarNav({
           </div>
         </div>
       )}
-
-      <div>
-        <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
-          <NavItem
-            to="/feedback"
-            icon={<i className="fas fa-comment-dots" aria-hidden></i>}
-            label="Feedback"
-            onClick={onNavigate}
-            collapsed={collapsed}
-            iconColorClass="text-violet-500"
-            {...guardProps}
-          />
-        </div>
-      </div>
 
       {(canManageRecruitment || (isHr && canManageRecruitment)) && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('recruitment')} onMouseLeave={handleMouseLeave}>
