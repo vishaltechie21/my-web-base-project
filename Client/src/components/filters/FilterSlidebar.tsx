@@ -1986,15 +1986,6 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           active: false
         },
         {
-          id: 'creator_name',
-          field: 'creator_name',
-          label: 'Creator',
-          type: 'text',
-          operator: 'include',
-          value: '',
-          active: false
-        },
-        {
           id: 'date_range',
           field: 'created_at',
           label: 'Created Date',
@@ -2057,12 +2048,12 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           additionalFilters.push(managerFilter)
         }
 
-        // Add Agent/Creator filter if agents are loaded
+        // Add Creator filter if agents are loaded
         if (agentFilterOptions.length > 0) {
           const agentFilter: FieldFilter = {
             id: 'agent_id',
             field: 'agent_id',
-            label: 'Creator/Agent',
+            label: 'Creator',
             type: 'multiselect',
             operator: 'include',
             value: [],
@@ -2077,12 +2068,12 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         }
       }
 
-      // Add Agent filter for manager users
+      // Add Creator filter for manager users
       if (userRole === 'manager' && agentFilterOptions.length > 0) {
         const agentFilter: FieldFilter = {
           id: 'agent_id',
           field: 'agent_id',
-          label: 'Creator/Agent',
+          label: 'Creator',
           type: 'multiselect',
           operator: 'include',
           value: [],
