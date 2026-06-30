@@ -340,6 +340,16 @@ export class LeadsService {
     });
 
     if (existingLead) {
+      // If an existing lead already exists and is assigned to another user,
+      // agents should not be allowed to create a duplicate lead under their own account.
+      if (
+        existingLead.assigned_to &&
+        existingLead.assigned_to !== userId &&
+        userRole !== 'organization' &&
+        userRole !== 'administrator'
+      ) {
+        throw new Error('Lead already assigned to another agent');
+      }
       const nextCount = await LeadSourceTrackingService.incrementLeadEnquiryCount(
         existingLead.id,
         existingLead.enquiry_count
@@ -372,6 +382,38 @@ export class LeadsService {
       enquiry_count: 1,
       created_at: new Date().toISOString(),
     };
+
+    // Re-check for existing lead just before insert to avoid race-condition duplicates
+    const recheckExisting = await LeadSourceTrackingService.findExistingLeadByPhone({
+      organizationId: typeof cleanParams.organization_id === 'string' ? cleanParams.organization_id : null,
+      phone: typeof cleanParams.phone === 'string' ? cleanParams.phone : null,
+      mobile: typeof cleanParams.mobile === 'string' ? cleanParams.mobile : null,
+    });
+
+    if (recheckExisting) {
+      // another process created the lead in the meantime — increment enquiry/source tracking and return it
+      const nextCount = await LeadSourceTrackingService.incrementLeadEnquiryCount(
+        recheckExisting.id,
+        recheckExisting.enquiry_count
+      );
+      await LeadSourceTrackingService.incrementSourceTracking(recheckExisting.id, leadSource);
+
+      const { data: updatedExisting, error: fetchError } = await supabase
+        .from('leads')
+        .select('*')
+        .eq('id', recheckExisting.id)
+        .single();
+
+      if (fetchError || !updatedExisting) {
+        throw new Error(fetchError?.message || 'Failed to load existing lead');
+      }
+      assertLeadRecord(updatedExisting);
+
+      return LeadSourceTrackingService.attachTrackingToLead({
+        ...updatedExisting,
+        enquiry_count: nextCount,
+      });
+    }
 
     const { data, error } = await supabase.from('leads').insert(insertPayload).select().single();
 
