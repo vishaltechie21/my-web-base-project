@@ -19,6 +19,7 @@ import {
   getSafeZohoFilters,
   removeSingleZohoFilterValue
 } from '../../utils/zohoFilters';
+import { pageAgentsFromCallLogRows } from '../../utils/pageAgentOptions';
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal';
 import { CALL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils';
 import { API_BASE_URL, getAuthHeaders } from '../../api';
@@ -397,6 +398,11 @@ export default function CompletedCalls() {
 
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters ? countActiveZohoFilters(zohoFilters) : 0;
+
+  const pageAgentOptions = useMemo(
+    () => pageAgentsFromCallLogRows(callLogs),
+    [callLogs]
+  );
   const hasActiveFilters =
     Boolean(filters.searchTerm && filters.searchTerm.trim()) ||
     filters.callType !== 'all' ||
@@ -635,6 +641,7 @@ export default function CompletedCalls() {
           activeFilterCount={activeZohoFiltersCount}
           isCollapsed={isFilterCollapsed && !isFilterHovered}
           onClose={() => setShowZohoFilters(false)}
+          pageAgentOptions={pageAgentOptions}
         />
       </div>
       <div className="flex-1 overflow-y-auto bg-neutral-50 px-8 py-8 transition-all duration-300">

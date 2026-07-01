@@ -255,7 +255,9 @@ export class InventoryDashboardBackendService {
             editTimelinePerm: string
         ): boolean => {
             if (canViewAllUnitsInAssignedProjects) return true;
+            const viewPlotPerm = viewPerm.replace('view_tooltip_', 'view_plot_');
             return (
+                hasPermission(viewPlotPerm) ||
                 hasPermission(viewPerm) ||
                 hasPermission(editUnitPerm) ||
                 hasPermission(editTimelinePerm)

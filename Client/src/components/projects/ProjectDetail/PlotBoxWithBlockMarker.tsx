@@ -7,6 +7,7 @@ type PlotBoxWithBlockMarkerProps = {
   plot: Plot | null
   statusColors: { bg: string; text: string; border: string } | null
   isEditable: boolean
+  isClickable?: boolean
   onClick: () => void
   tooltipContent: string
   blockColor: { border: string; bg: string; dot: string; dotOpacity?: string; name: string }
@@ -21,7 +22,8 @@ const PlotBoxWithBlockMarker = memo(function PlotBoxWithBlockMarker({
   isEmpty,
   plot,
   statusColors,
-  isEditable,
+  isEditable: _isEditable,
+  isClickable = true,
   onClick,
   tooltipContent,
   blockColor,
@@ -54,7 +56,7 @@ const PlotBoxWithBlockMarker = memo(function PlotBoxWithBlockMarker({
     <>
       <div
         ref={boxRef}
-        onClick={isEditable ? onClick : undefined}
+        onClick={isClickable ? onClick : undefined}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         className={`
@@ -69,7 +71,7 @@ const PlotBoxWithBlockMarker = memo(function PlotBoxWithBlockMarker({
           border-2
           ${blockColor.border}
           shadow-sm
-          ${isEditable
+          ${isClickable
             ? 'cursor-pointer hover:scale-[1.05] hover:z-10 hover:ring-2 hover:ring-primary/50 hover:shadow-md'
             : 'cursor-not-allowed opacity-75'
           }
@@ -83,7 +85,7 @@ const PlotBoxWithBlockMarker = memo(function PlotBoxWithBlockMarker({
         title={
           isEmpty
             ? `${blockColor.name} • Empty slot`
-            : isEditable
+            : isClickable
               ? (blockNameMap[plot?.block_id || ''] || blockColor.name)
               : undefined
         }
@@ -111,7 +113,7 @@ const PlotBoxWithBlockMarker = memo(function PlotBoxWithBlockMarker({
           </>
         )}
       </div>
-      {showTooltip && tooltipContent && typeof window !== 'undefined' && (
+      {showTooltip && isClickable && tooltipContent && typeof window !== 'undefined' && (
         <div
           className="fixed px-3 py-2 bg-neutral-800 text-white text-sm rounded-lg shadow-lg z-[10000] max-w-xs break-words whitespace-pre-line pointer-events-none"
           style={{

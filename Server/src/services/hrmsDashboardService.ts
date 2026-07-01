@@ -35,6 +35,7 @@ interface ManagerStats {
   pendingTeamLeaveRequests: number;
   upcomingAppraisals: number;
   totalTasks: number;
+  birthdaysThisMonth: number;
 }
 
 interface AttendanceSnapshot {
@@ -447,12 +448,14 @@ export class HrmsDashboardService {
       pendingTeamLeaveRequests,
       upcomingAppraisals,
       totalTasks,
+      birthdaysThisMonth,
     ] = await Promise.all([
       this.countPresentToday(teamMemberIds),
       this.countEmployeesOnLeave(teamMemberIds),
       this.countPendingLeaveRequests(teamMemberIds),
       this.countUpcomingAppraisals(teamMemberIds),
       this.countManagerTasks(teamMemberIds, managerId),
+      this.countBirthdaysThisMonth(teamMemberIds),
     ]);
 
     return {
@@ -462,6 +465,7 @@ export class HrmsDashboardService {
       pendingTeamLeaveRequests,
       upcomingAppraisals,
       totalTasks,
+      birthdaysThisMonth,
     };
   }
 

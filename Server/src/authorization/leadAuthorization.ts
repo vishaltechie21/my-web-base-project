@@ -82,6 +82,16 @@ export function userCanReceiveLeadTransfers(user: {
 }
 
 /** Users who create leads and can hold assignments get the lead assigned to themselves. */
-export function shouldAutoAssignLeadToCreator(permissions: string[] | null | undefined): boolean {
-  return Array.isArray(permissions) && permissions.includes('assign_lead');
+export function shouldAutoAssignLeadToCreator(
+  permissions: string[] | null | undefined,
+  role?: string
+): boolean {
+  if (!Array.isArray(permissions)) {
+    return false;
+  }
+  if (role === 'organization') {
+    return permissions.includes('assign_leads_to_organization') && !permissions.includes('assign_leads_to_organization:false');
+  }
+  return permissions.includes('assign_lead');
 }
+

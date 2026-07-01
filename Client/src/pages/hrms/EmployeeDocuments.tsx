@@ -667,7 +667,7 @@ export default function EmployeeDocuments() {
                               {(doc.mime_type.startsWith('image/') || doc.mime_type === 'application/pdf') && (
                                 <button
                                   onClick={() => handlePreview(doc)}
-                                  className="w-10 h-10 flex items-center justify-center rounded-full bg-primary/10 text-primary hover:bg-primary hover:!text-white transition-all shadow-sm"
+                                  className="w-10 h-10 flex items-center justify-center rounded-full bg-primary/10 text-primary hover:text-primary-dark transition-all shadow-sm"
                                   title="View document"
                                 >
                                   <i className="fas fa-eye text-sm"></i>
@@ -675,7 +675,7 @@ export default function EmployeeDocuments() {
                               )}
                               <button
                                 onClick={() => handleDownload(doc.id)}
-                                className="w-10 h-10 flex items-center justify-center rounded-full bg-success/10 text-success hover:bg-success hover:!text-white transition-all shadow-sm"
+                                className="w-10 h-10 flex items-center justify-center rounded-full bg-success/10 text-success hover:text-success-dark transition-all shadow-sm"
                                 title="Download document"
                               >
                                 <i className="fas fa-download text-sm"></i>
@@ -683,7 +683,7 @@ export default function EmployeeDocuments() {
                               {canDelete && (
                                 <button
                                   onClick={() => handleDelete(doc.id)}
-                                  className="w-10 h-10 flex items-center justify-center rounded-full bg-error/10 text-error hover:bg-error hover:!text-white transition-all shadow-sm"
+                                  className="w-10 h-10 flex items-center justify-center rounded-full bg-error/10 text-error hover:text-error-dark transition-all shadow-sm"
                                   title="Delete document"
                                 >
                                   <i className="fas fa-trash text-sm"></i>

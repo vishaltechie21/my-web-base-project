@@ -11,7 +11,6 @@ import { supabase } from '../../lib/supabase'
 
 import FilterSlidebar, {
   type ZohoFilterData,
-  type FieldFilter,
   type ZohoStyleFilterPanelHandle,
 } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
@@ -27,10 +26,11 @@ import {
   hasPersonalHrmsSelfService,
   isHrmsTeamOnly,
 } from '../../utils/hrmsTeamOnly'
+import { pageAgentsFromUserRows } from '../../utils/pageAgentOptions'
 
 // Sub-components
 import MyAttendanceView from './attendance/MyAttendanceView'
-import AttendanceRecordsTable from './attendance/AttendanceRecordsTable'
+import AttendanceRecordsTable, { type AttendanceDisplayRecord } from './attendance/AttendanceRecordsTable'
 
 // Debounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -73,29 +73,29 @@ export default function Attendance() {
 
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([])
   const [employees, setEmployees] = useState<CrmUserProfile[]>([])
-  const [totalEmployees, setTotalEmployees] = useState(0)
-  const [todayPresent, setTodayPresent] = useState(0)
-  const [todayAbsent, setTodayAbsent] = useState(0)
-  const [todayOnLeave, setTodayOnLeave] = useState(0)
+  const [_totalEmployees, setTotalEmployees] = useState(0)
+  const [_todayPresent, setTodayPresent] = useState(0)
+  const [_todayAbsent, setTodayAbsent] = useState(0)
+  const [_todayOnLeave, setTodayOnLeave] = useState(0)
   const [todayOnLeaveIds, setTodayOnLeaveIds] = useState<Set<string>>(new Set())
   const [leaveDataLoaded, setLeaveDataLoaded] = useState(false)
-  const [todayLate, setTodayLate] = useState(0)
+  const [_todayLate, setTodayLate] = useState(0)
   const [todayLateIds, setTodayLateIds] = useState<Set<string>>(new Set())
   const [todayAttendance, setTodayAttendance] = useState<AttendanceRecord | null>(null)
 
   // Drag and drop states for metrics cards
-  const [cardOrder, setCardOrder] = useState<string[]>(['total', 'present', 'absent', 'leave', 'late'])
+  const [cardOrder, setCardOrder] = useState<string[]>(['present', 'late', 'leave', 'total', 'absent'])
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
 
   // Load card order from localStorage
   useEffect(() => {
     if (profile?.role) {
-      const savedOrder = localStorage.getItem(`hrms_attendance_metrics_order_${profile.role}`)
+      const savedOrder = localStorage.getItem(`hrms_attendance_metrics_order_v2_${profile.role}`)
       if (savedOrder) {
         try {
           const parsed = JSON.parse(savedOrder)
-          const defaultOrder = ['total', 'present', 'absent', 'leave', 'late']
+          const defaultOrder = ['present', 'late', 'leave', 'total', 'absent']
           if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
             const hasSameKeys = parsed.every((key) => defaultOrder.includes(key))
             if (hasSameKeys) {
@@ -107,7 +107,7 @@ export default function Attendance() {
           console.error('Error loading attendance metrics card order:', e)
         }
       }
-      setCardOrder(['total', 'present', 'absent', 'leave', 'late'])
+      setCardOrder(['present', 'late', 'leave', 'total', 'absent'])
     }
   }, [profile?.role])
 
@@ -137,7 +137,7 @@ export default function Attendance() {
 
     setCardOrder(newOrder)
     if (profile?.role) {
-      localStorage.setItem(`hrms_attendance_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+      localStorage.setItem(`hrms_attendance_metrics_order_v2_${profile.role}`, JSON.stringify(newOrder))
     }
 
     setDraggedIndex(null)
@@ -236,13 +236,14 @@ export default function Attendance() {
     profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'other'
   const isManagerOrSupervisor = profile?.role === 'manager' || hasTeamVisibility(profile)
   const isTeamOnlyHrms = isHrmsTeamOnly(profile)
-  const showMyTeamTabs = isManagerOrSupervisor && !isTeamOnlyHrms
+  const isOrgOrAdmin = profile?.role === 'organization' || profile?.role === 'administrator'
+  const showMyTeamTabs = isManagerOrSupervisor && !isTeamOnlyHrms && !isOrgOrAdmin
 
   useEffect(() => {
-    if (isTeamOnlyHrms) {
+    if (isTeamOnlyHrms || isOrgOrAdmin) {
       setActiveTab('team')
     }
-  }, [isTeamOnlyHrms])
+  }, [isTeamOnlyHrms, isOrgOrAdmin])
 
   const isEmployeeView = useMemo(() => {
     if (profile?.role === 'organization' || profile?.role === 'administrator') {
@@ -313,6 +314,19 @@ export default function Attendance() {
     return now >= shiftEndToday
   }, [isEmployee, isTeamOnlyHrms, employeeShift, todayAttendance, todayOnLeaveIds, profile?.id, leaveDataLoaded])
 
+  // Parse active date range from filters
+  const activeDateRange = useMemo(() => {
+    if (!zohoFilters?.fieldFilters) return null
+    const dateRangeFilter = zohoFilters.fieldFilters.find(f => f.id === 'date_range' && f.active)
+    if (dateRangeFilter && dateRangeFilter.value && typeof dateRangeFilter.value === 'object') {
+      const { from, to } = dateRangeFilter.value as { from?: string; to?: string }
+      if (from || to) {
+        return { from: from || null, to: to || null }
+      }
+    }
+    return null
+  }, [zohoFilters])
+
   // Main data loading effect
   useEffect(() => {
     effectRunCountRef.current += 1
@@ -344,7 +358,9 @@ export default function Attendance() {
       effectiveOrgId = profile.organization_id || profile.id
     }
 
-    const currentLoadKey = `${profile.id}-${effectiveOrgId || 'none'}-${selectedMonth}`
+    const fromStr = activeDateRange?.from || 'none'
+    const toStr = activeDateRange?.to || 'none'
+    const currentLoadKey = `${profile.id}-${effectiveOrgId || 'none'}-${selectedMonth}-${fromStr}-${toStr}`
 
     if (loadedForProfileOrgRef.current === currentLoadKey && hasInitiallyLoadedRef.current) {
       setLoading(false)
@@ -372,6 +388,43 @@ export default function Attendance() {
         const today = new Date()
         today.setHours(0, 0, 0, 0)
 
+        const [yearStr, monthStr] = selectedMonth.split('-')
+        const year = parseInt(yearStr, 10)
+        const month = parseInt(monthStr, 10)
+        const monthStart = new Date(year, month - 1, 1)
+        monthStart.setHours(0, 0, 0, 0)
+        const monthEnd = new Date(year, month, 0)
+        monthEnd.setHours(23, 59, 59, 999)
+
+        let startToQuery = monthStart
+        let endToQuery = monthEnd
+
+        if (profile.role === 'organization' || profile.role === 'hr' || profile.role === 'administrator') {
+          // Defaults for Org/HR/Admin bulk history fetch (3 months)
+          startToQuery = new Date()
+          startToQuery.setMonth(startToQuery.getMonth() - 3)
+          startToQuery.setDate(1)
+          startToQuery.setHours(0, 0, 0, 0)
+          
+          endToQuery = new Date()
+          endToQuery.setHours(23, 59, 59, 999)
+        }
+
+        if (activeDateRange) {
+          if (activeDateRange.from) {
+            startToQuery = new Date(activeDateRange.from)
+          } else {
+            startToQuery = new Date(0)
+          }
+          if (activeDateRange.to) {
+            endToQuery = new Date(activeDateRange.to)
+          } else {
+            endToQuery = new Date()
+          }
+          startToQuery.setHours(0, 0, 0, 0)
+          endToQuery.setHours(23, 59, 59, 999)
+        }
+
         if ((profile.role === 'agent' || profile.role === 'other') && !hasTeamVisibility(profile)) {
           // Agent-only view
           setEmployees([profile])
@@ -397,19 +450,11 @@ export default function Attendance() {
             setEmployeeTodayAttendance(new Map())
           }
 
-          const [yearStr, monthStr] = selectedMonth.split('-')
-          const year = parseInt(yearStr, 10)
-          const month = parseInt(monthStr, 10)
-          const monthStart = new Date(year, month - 1, 1)
-          monthStart.setHours(0, 0, 0, 0)
-          const monthEnd = new Date(year, month, 0)
-          monthEnd.setHours(23, 59, 59, 999)
-
           try {
             const summary = await attendanceService.getAttendanceSummaryByDateRange(
               profile.id,
-              monthStart,
-              monthEnd,
+              startToQuery,
+              endToQuery,
             )
             setAttendanceSummary(summary)
           } catch (error) {
@@ -431,8 +476,8 @@ export default function Attendance() {
           try {
             const records = await attendanceService.getAttendanceRecords(
               profile.id,
-              monthStart,
-              monthEnd,
+              startToQuery,
+              endToQuery,
             )
             records.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
             setAttendanceRecords(records)
@@ -479,14 +524,6 @@ export default function Attendance() {
           const empIds = emps.map((e) => e.id)
           allEmpIds = empIds
 
-          const [yearStr, monthStr] = selectedMonth.split('-')
-          const year = parseInt(yearStr, 10)
-          const month = parseInt(monthStr, 10)
-          const monthStart = new Date(year, month - 1, 1)
-          monthStart.setHours(0, 0, 0, 0)
-          const monthEnd = new Date(year, month, 0)
-          monthEnd.setHours(23, 59, 59, 999)
-
           if (!isTeamOnlyHrms) {
             try {
               const todayRecords = await attendanceService.getAttendanceRecords(profile.id, today, today)
@@ -499,8 +536,8 @@ export default function Attendance() {
             try {
               const summary = await attendanceService.getAttendanceSummaryByDateRange(
                 profile.id,
-                monthStart,
-                monthEnd,
+                startToQuery,
+                endToQuery,
               )
               setAttendanceSummary(summary)
             } catch (error) {
@@ -562,8 +599,8 @@ export default function Attendance() {
             try {
               const allRecords = await attendanceService.getBulkAttendanceRecords(
                 empIds,
-                monthStart,
-                monthEnd,
+                startToQuery,
+                endToQuery,
               )
               allRecords.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
               setAttendanceRecords(allRecords)
@@ -617,18 +654,11 @@ export default function Attendance() {
               console.error('Error loading bulk today attendance:', error)
             }
 
-            const startDate = new Date()
-            startDate.setMonth(startDate.getMonth() - 3)
-            startDate.setDate(1)
-            startDate.setHours(0, 0, 0, 0)
-            const endDate = new Date()
-            endDate.setHours(23, 59, 59, 999)
-
             try {
               const allRecords = await attendanceService.getBulkAttendanceRecords(
                 empIds,
-                startDate,
-                endDate,
+                startToQuery,
+                endToQuery,
               )
               setAttendanceRecords(allRecords)
             } catch (error) {
@@ -680,18 +710,11 @@ export default function Attendance() {
               console.error('Error loading bulk today attendance:', error)
             }
 
-            const startDate = new Date()
-            startDate.setMonth(startDate.getMonth() - 3)
-            startDate.setDate(1)
-            startDate.setHours(0, 0, 0, 0)
-            const endDate = new Date()
-            endDate.setHours(23, 59, 59, 999)
-
             try {
               const allRecords = await attendanceService.getBulkAttendanceRecords(
                 empIds,
-                startDate,
-                endDate,
+                startToQuery,
+                endToQuery,
               )
               setAttendanceRecords(allRecords)
             } catch (error) {
@@ -748,18 +771,11 @@ export default function Attendance() {
                 console.error('Error loading bulk today attendance:', error)
               }
 
-              const startDate = new Date()
-              startDate.setMonth(startDate.getMonth() - 3)
-              startDate.setDate(1)
-              startDate.setHours(0, 0, 0, 0)
-              const endDate = new Date()
-              endDate.setHours(23, 59, 59, 999)
-
               try {
                 const allRecords = await attendanceService.getBulkAttendanceRecords(
                   empIds,
-                  startDate,
-                  endDate,
+                  startToQuery,
+                  endToQuery,
                 )
                 setAttendanceRecords(allRecords)
               } catch (error) {
@@ -830,7 +846,7 @@ export default function Attendance() {
     }
 
     loadData()
-  }, [profile, profile?.id, organizationId, profileLoading, organizationLoading, selectedMonth, isTeamOnlyHrms])
+  }, [profile, profile?.id, organizationId, profileLoading, organizationLoading, selectedMonth, isTeamOnlyHrms, activeDateRange])
 
   // Auto-mark absent for current employee if shift ended
   useEffect(() => {
@@ -1021,47 +1037,112 @@ export default function Attendance() {
     }
   }, [attendanceRecords, isEmployee, profile, todayAttendance])
 
-  // Filter employees based on search, status, shifts, zoho filters
-  const filteredEmployees = useMemo(() => {
-    let filtered = filterHrmsRosterEmployees([...employees])
+  // Construct unified display records list
+  const displayRecords = useMemo((): AttendanceDisplayRecord[] => {
+    // Parse date range filter if active
+    let activeDateRange: { from: string | null; to: string | null } | null = null
+    if (zohoFilters?.fieldFilters) {
+      const dateRangeFilter = zohoFilters.fieldFilters.find(f => f.id === 'date_range' && f.active)
+      if (dateRangeFilter && dateRangeFilter.value && typeof dateRangeFilter.value === 'object') {
+        const { from, to } = dateRangeFilter.value as { from?: string; to?: string }
+        if (from || to) {
+          activeDateRange = { from: from || null, to: to || null }
+        }
+      }
+    }
 
+    const todayStr = new Date().toISOString().split('T')[0]
+
+    if (activeDateRange) {
+      // 1. History View: Map over queried attendanceRecords and associate with employee
+      const mapped = attendanceRecords.map((record): AttendanceDisplayRecord | null => {
+        const employee = employees.find((emp) => emp.id === record.user_id)
+        if (!employee) return null
+
+        // Check if late
+        const remarks = record.remarks?.toLowerCase() || ''
+        const isLateRemark = remarks.includes('late')
+        const isEarlyRemark = remarks.includes('early')
+        const isOnTimeRemark = remarks.includes('on time') || remarks.includes('on-time')
+        let isLate = false
+
+        if (isLateRemark) {
+          isLate = true
+        } else if (!isEarlyRemark && !isOnTimeRemark && record.check_in_time) {
+          const checkInTime = new Date(record.check_in_time)
+          const thresholdTime = new Date(checkInTime)
+          thresholdTime.setHours(9, 30, 0, 0)
+          if (checkInTime > thresholdTime) {
+            isLate = true
+          }
+        }
+
+        return {
+          id: record.id,
+          employee,
+          date: record.date,
+          check_in_time: record.check_in_time,
+          check_out_time: record.check_out_time,
+          total_work_hours: record.total_work_hours,
+          status: record.status as AttendanceStatus | 'no_attendance',
+          remarks: record.remarks,
+          attendance_source: record.attendance_source,
+          isLate,
+        }
+      })
+
+      return mapped.filter((r): r is AttendanceDisplayRecord => r !== null)
+    } else {
+      // 2. Default Today View: Map over all employees and get today's status
+      return employees.map((emp) => {
+        const record = employeeTodayAttendance.get(emp.id)
+        const isLeave = todayOnLeaveIds.has(emp.id)
+        const isLate = todayLateIds.has(emp.id)
+
+        return {
+          id: record?.id || `placeholder-${emp.id}`,
+          employee: emp,
+          date: todayStr,
+          check_in_time: record?.check_in_time || null,
+          check_out_time: record?.check_out_time || null,
+          total_work_hours: record?.total_work_hours || null,
+          status: (record?.status || (isLeave ? 'on_leave' : 'no_attendance')) as AttendanceStatus | 'no_attendance',
+          remarks: record?.remarks || null,
+          attendance_source: record?.attendance_source || null,
+          isLate,
+        }
+      })
+    }
+  }, [attendanceRecords, employees, employeeTodayAttendance, todayOnLeaveIds, todayLateIds, zohoFilters])
+
+  // Filter display records based on search, shifts, zoho filters (but NOT selectedStatusFilter)
+  const recordsBeforeStatusFilter = useMemo(() => {
+    let records = [...displayRecords]
+
+    // 1. Search term filter
     if (debouncedSearchTerm) {
       const searchLower = debouncedSearchTerm.toLowerCase()
-      filtered = filtered.filter((emp) => {
-        const employeeName = emp?.name?.toLowerCase() || ''
-        const employeeEmail = emp?.email?.toLowerCase() || ''
-        const todayRecord = employeeTodayAttendance.get(emp.id)
-        const status = todayRecord?.status?.toLowerCase() || ''
-        const source = todayRecord?.attendance_source?.toLowerCase() || ''
+      records = records.filter((r) => {
+        const name = r.employee?.name?.toLowerCase() || ''
+        const email = r.employee?.email?.toLowerCase() || ''
+        const status = r.status?.toLowerCase() || ''
+        const source = r.attendance_source?.toLowerCase() || ''
+        const date = r.date || ''
 
         return (
-          employeeName.includes(searchLower) ||
-          employeeEmail.includes(searchLower) ||
+          name.includes(searchLower) ||
+          email.includes(searchLower) ||
           status.includes(searchLower) ||
-          source.includes(searchLower)
+          source.includes(searchLower) ||
+          date.includes(searchLower)
         )
       })
     }
 
-    if (selectedStatusFilter !== 'all') {
-      filtered = filtered.filter((emp) => {
-        const todayRecord = employeeTodayAttendance.get(emp.id)
-        if (selectedStatusFilter === 'present') {
-          return todayRecord?.status === 'present' || todayRecord?.status === 'half_day'
-        } else if (selectedStatusFilter === 'on_leave') {
-          return todayOnLeaveIds.has(emp.id) || todayRecord?.status === 'on_leave'
-        } else if (selectedStatusFilter === 'absent') {
-          return (!todayRecord || todayRecord.status === 'absent') && !todayOnLeaveIds.has(emp.id)
-        } else if (selectedStatusFilter === 'late') {
-          return todayLateIds.has(emp.id)
-        }
-        return true
-      })
-    }
-
+    // 2. Shift filter from dropdown
     if (selectedShiftIds.length > 0) {
-      filtered = filtered.filter((emp) => {
-        const empShiftId = emp.shift_id || null
+      records = records.filter((r) => {
+        const empShiftId = r.employee?.shift_id || null
         if (selectedShiftIds.includes('__unassigned__')) {
           if (!empShiftId) return true
           return selectedShiftIds.filter((id) => id !== '__unassigned__').includes(empShiftId)
@@ -1070,87 +1151,118 @@ export default function Attendance() {
       })
     }
 
+    // 3. Zoho Filters from sidebar
     if (zohoFilters && zohoFilters.fieldFilters) {
-      zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
+      zohoFilters.fieldFilters.forEach((filter) => {
         if (!filter.active) return
 
         if (filter.type === 'multiselect' && Array.isArray(filter.value) && filter.value.length > 0) {
           const filterValues = filter.value as string[]
+          
           if (filter.field === 'user_id') {
-            filtered =
-              filter.operator === 'include'
-                ? filtered.filter((emp) => filterValues.includes(emp.id))
-                : filtered.filter((emp) => !filterValues.includes(emp.id))
+            records = filter.operator === 'include'
+              ? records.filter((r) => filterValues.includes(r.employee.id))
+              : records.filter((r) => !filterValues.includes(r.employee.id))
           } else if (filter.field === 'status') {
-            filtered =
-              filter.operator === 'include'
-                ? filtered.filter((emp) => {
-                    const todayRecord = employeeTodayAttendance.get(emp.id)
-                    const status = todayRecord?.status || 'absent'
-                    if (status === 'absent' && filterValues.includes('no_attendance')) return true
-                    if (!todayRecord && filterValues.includes('no_attendance')) return true
-                    return filterValues.includes(status)
-                  })
-                : filtered.filter((emp) => {
-                    const todayRecord = employeeTodayAttendance.get(emp.id)
-                    const status = todayRecord?.status || 'absent'
-                    if (status === 'absent' && filterValues.includes('no_attendance')) return false
-                    if (!todayRecord && filterValues.includes('no_attendance')) return false
-                    return !filterValues.includes(status)
-                  })
-          } else if (filter.field === 'attendance_source') {
-            filtered =
-              filter.operator === 'include'
-                ? filtered.filter((emp) => {
-                    const todayRecord = employeeTodayAttendance.get(emp.id)
-                    return todayRecord && filterValues.includes(todayRecord.attendance_source)
-                  })
-                : filtered.filter((emp) => {
-                    const todayRecord = employeeTodayAttendance.get(emp.id)
-                    return !todayRecord || !filterValues.includes(todayRecord.attendance_source)
-                  })
+            records = filter.operator === 'include'
+              ? records.filter((r) => {
+                  if (r.status === 'no_attendance' && filterValues.includes('no_attendance')) return true
+                  return filterValues.includes(r.status)
+                })
+              : records.filter((r) => {
+                  if (r.status === 'no_attendance' && filterValues.includes('no_attendance')) return false
+                  return !filterValues.includes(r.status)
+                })
           }
-        } else if (
-          filter.type === 'daterange' &&
-          filter.value &&
-          typeof filter.value === 'object' &&
-          'from' in filter.value &&
-          'to' in filter.value
-        ) {
-          const fromDate = filter.value.from ? new Date(filter.value.from) : null
-          const toDate = filter.value.to ? new Date(filter.value.to) : null
-          const today = new Date()
-          today.setHours(0, 0, 0, 0)
-
-          if (fromDate || toDate) {
-            filtered = filtered.filter((_emp) => {
-              if (fromDate && today < fromDate) return false
-              if (toDate && today > toDate) return false
-              return true
-            })
+        }
+        // Local fallback for date_range filter
+        if (filter.id === 'date_range' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
+          const fromDate = filter.value.from ? filter.value.from : null
+          const toDate = filter.value.to ? filter.value.to : null
+          if (fromDate) {
+            records = records.filter((r) => r.date >= fromDate)
+          }
+          if (toDate) {
+            records = records.filter((r) => r.date <= toDate)
           }
         }
       })
     }
 
-    return filtered
-  }, [
-    employees,
-    zohoFilters,
-    debouncedSearchTerm,
-    employeeTodayAttendance,
-    selectedStatusFilter,
-    selectedShiftIds,
-    todayOnLeaveIds,
-    todayLateIds,
-  ])
+    return records
+  }, [displayRecords, debouncedSearchTerm, selectedShiftIds, zohoFilters])
+
+  // Apply status filter from cards on top of recordsBeforeStatusFilter to get final display records
+  const filteredDisplayRecords = useMemo(() => {
+    let records = [...recordsBeforeStatusFilter]
+
+    if (selectedStatusFilter !== 'all') {
+      records = records.filter((r) => {
+        if (selectedStatusFilter === 'present') {
+          return r.status === 'present' || r.status === 'half_day'
+        } else if (selectedStatusFilter === 'on_leave') {
+          return r.status === 'on_leave'
+        } else if (selectedStatusFilter === 'absent') {
+          return r.status === 'absent' || r.status === 'no_attendance'
+        } else if (selectedStatusFilter === 'late') {
+          return r.isLate
+        }
+        return true
+      })
+    }
+
+    return records
+  }, [recordsBeforeStatusFilter, selectedStatusFilter])
+
+  // Is date range filter active?
+  const isDateRangeActive = useMemo(() => {
+    if (!zohoFilters?.fieldFilters) return false
+    const dateRangeFilter = zohoFilters.fieldFilters.find(f => f.id === 'date_range' && f.active)
+    if (dateRangeFilter && dateRangeFilter.value && typeof dateRangeFilter.value === 'object') {
+      const { from, to } = dateRangeFilter.value as { from?: string; to?: string }
+      return !!(from || to)
+    }
+    return false
+  }, [zohoFilters])
+
+  // Stats computed dynamically based on active filters (excluding selectedStatusFilter)
+  const uniqueEmployeesCount = useMemo(() => {
+    const ids = new Set(recordsBeforeStatusFilter.map((r) => r.employee.id))
+    return ids.size
+  }, [recordsBeforeStatusFilter])
+
+  const presentCount = useMemo(() => {
+    return recordsBeforeStatusFilter.filter((r) => r.status === 'present' || r.status === 'half_day').length
+  }, [recordsBeforeStatusFilter])
+
+  const absentCount = useMemo(() => {
+    return recordsBeforeStatusFilter.filter((r) => r.status === 'absent' || r.status === 'no_attendance').length
+  }, [recordsBeforeStatusFilter])
+
+  const leaveCount = useMemo(() => {
+    return recordsBeforeStatusFilter.filter((r) => r.status === 'on_leave').length
+  }, [recordsBeforeStatusFilter])
+
+  const lateCount = useMemo(() => {
+    return recordsBeforeStatusFilter.filter((r) => r.isLate).length
+  }, [recordsBeforeStatusFilter])
 
   // Pagination
-  const totalItems = filteredEmployees.length
+  const totalItems = filteredDisplayRecords.length
   const totalPages = Math.ceil(totalItems / itemsPerPage)
   const startIndex = (currentPage - 1) * itemsPerPage
   const endIndex = startIndex + itemsPerPage
-  const paginatedEmployees = filteredEmployees.slice(startIndex, endIndex)
+  const paginatedRecords = filteredDisplayRecords.slice(startIndex, endIndex)
+
+  const pageAgentOptions = useMemo(
+    () => pageAgentsFromUserRows(
+      paginatedRecords.map((record) => ({
+        user_id: record.employee.id,
+        user: { name: record.employee.name },
+      }))
+    ),
+    [paginatedRecords]
+  )
 
   useEffect(() => {
     setCurrentPage(1)
@@ -1379,6 +1491,7 @@ export default function Attendance() {
               activeFilterCount={activeFilterCount}
               isCollapsed={false}
               onClose={() => setShowFilters(false)}
+              pageAgentOptions={pageAgentOptions}
             />
           </div>
         )}
@@ -1527,17 +1640,15 @@ export default function Attendance() {
             {/* Team / HR / Org View */}
             {!isEmployeeView && (
               <AttendanceRecordsTable
-                employees={employees}
-                paginatedEmployees={paginatedEmployees}
-                filteredEmployees={filteredEmployees}
-                employeeTodayAttendance={employeeTodayAttendance}
-                todayOnLeaveIds={todayOnLeaveIds}
-                todayLateIds={todayLateIds}
-                totalEmployees={totalEmployees}
-                todayPresent={todayPresent}
-                todayAbsent={todayAbsent}
-                todayOnLeave={todayOnLeave}
-                todayLate={todayLate}
+                paginatedRecords={paginatedRecords}
+                filteredRecords={filteredDisplayRecords}
+                totalRecordsCount={totalItems}
+                isDateRangeActive={isDateRangeActive}
+                totalEmployees={uniqueEmployeesCount}
+                todayPresent={presentCount}
+                todayAbsent={absentCount}
+                todayOnLeave={leaveCount}
+                todayLate={lateCount}
                 cardOrder={cardOrder}
                 draggedIndex={draggedIndex}
                 dragOverIndex={dragOverIndex}

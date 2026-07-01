@@ -1,6 +1,11 @@
 import { supabase } from '../config/database.js'
 import type { LeadAccessContext } from './leadAccess.js'
 import { LeadAccessService } from './LeadAccessService.js'
+import {
+  assertLeadRecords,
+  LeadSourceTrackingService,
+  type LeadRecord,
+} from './leadSourceTrackingService.js'
 
 const LEAD_SELECT = `
   *,
@@ -38,7 +43,7 @@ export class LeadsPageService {
     }
 
     const chunkSize = 1000
-    const allLeads: unknown[] = []
+    const allLeads: LeadRecord[] = []
     let offset = 0
     let hasMore = true
 
@@ -52,6 +57,7 @@ export class LeadsPageService {
       const { data, error } = await q.range(offset, offset + chunkSize - 1)
       if (error) throw error
       if (data && data.length > 0) {
+        assertLeadRecords(data)
         allLeads.push(...data)
         offset += chunkSize
         hasMore = data.length === chunkSize
@@ -72,7 +78,21 @@ export class LeadsPageService {
       }
     }
 
-    return { leads: allLeads, organizations }
+    // Safely attach tracking data - if it fails, return leads without tracking
+    let leadsWithTracking
+    try {
+      leadsWithTracking = await LeadSourceTrackingService.attachTrackingToLeads(allLeads)
+    } catch (trackingError) {
+      console.error('Failed to attach lead source tracking, returning leads without tracking:', trackingError)
+      // Return leads with empty tracking arrays as fallback
+      leadsWithTracking = allLeads.map(lead => ({
+        ...lead,
+        lead_source_tracking: [],
+        total_enquiries: Math.max(Number(lead.enquiry_count ?? 1), 1),
+      }))
+    }
+
+    return { leads: leadsWithTracking, organizations }
   }
 
   static async getAssignableUsersForLeadsList(
@@ -95,8 +115,8 @@ export class LeadsPageService {
       userRole === 'organization'
         ? userId
         : (userRole === 'administrator' && forOrganizationId
-            ? forOrganizationId
-            : (ctx.organizationId ?? null))
+          ? forOrganizationId
+          : (ctx.organizationId ?? null))
 
     if (allOrgUsers && orgId) {
       q = q.eq('organization_id', orgId)
@@ -120,14 +140,22 @@ export class LeadsPageService {
 
     const { data, error } = await q
     if (error) throw error
-    return (data || []) as {
+    const users = (data || []) as {
       id: string
       name: string
       email: string
       role: string
       organization_id: string | null
       phone?: string | null
+      permissions?: string[] | null
     }[]
+    return users.filter(u => {
+      if (u.role === 'organization') {
+        const perms = Array.isArray(u.permissions) ? u.permissions : []
+        return perms.includes('assign_leads_to_organization')
+      }
+      return true
+    })
   }
 
   static async getUserForAssignmentLookup(

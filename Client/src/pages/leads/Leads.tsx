@@ -14,6 +14,7 @@ import { useDebounce } from '../../hooks/useDebounce'
 import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
+import { pageAgentsFromAssignedRows } from '../../utils/pageAgentOptions'
 import { API_BASE_URL } from '../../api'
 import {
   bulkAssignLeadsApi,
@@ -48,6 +49,8 @@ const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
 const LEADS_ITEMS_PER_PAGE_STORAGE_KEY = 'leads-items-per-page'
 
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
+  lead_source_tracking?: Database['public']['Tables']['lead_source_tracking']['Row'][]
+  total_enquiries?: number
   organization?: { name: string; email: string } | null;
   assigned_user?: { name: string; email: string } | null;
 }
@@ -218,6 +221,31 @@ export default function Leads() {
     if (!text || text.length <= maxLength) return text;
     return text.substring(0, maxLength) + '...';
   };
+
+  const getLeadSourceEntries = (row: LeadRow) => {
+    const tracking = Array.isArray(row.lead_source_tracking)
+      ? row.lead_source_tracking.filter((entry) => entry?.source_name)
+      : []
+
+    if (tracking.length > 0) {
+      return tracking
+    }
+
+    if (row.lead_source) {
+      return [
+        {
+          id: 0,
+          lead_id: row.id,
+          source_name: row.lead_source,
+          source_count: row.total_enquiries ?? row.enquiry_count ?? 1,
+          created_at: row.created_at,
+          updated_at: row.created_at,
+        },
+      ]
+    }
+
+    return []
+  }
 
   // Check if user has permission to view leads using the centralized utility
   const canViewLeads = canUserViewLeads(profile, hasPermission, hasFeature)
@@ -1068,6 +1096,11 @@ export default function Leads() {
   const startIndex = (currentPage - 1) * itemsPerPage
   const endIndex = startIndex + itemsPerPage
   const paginatedRows = filteredRows.slice(startIndex, endIndex)
+
+  const pageAgentOptions = useMemo(
+    () => pageAgentsFromAssignedRows(paginatedRows),
+    [paginatedRows]
+  )
 
   // Reset to first page when filters change
   useEffect(() => {
@@ -1930,6 +1963,7 @@ export default function Leads() {
           activeFilterCount={activeZohoFiltersCount}
           onClose={() => setShowZohoFilters(false)}
           userPermissions={userPermissions}
+          pageAgentOptions={pageAgentOptions}
         />
       </div>
 
@@ -2322,7 +2356,7 @@ export default function Leads() {
                     )}
 
 
-                    {!isReadOnly && (profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+                    {!isReadOnly && hasPermission('delete_lead_btn') && (
                       <button
                         onClick={handleBulkDelete}
                         className="inline-flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-all duration-200 shadow-sm hover:shadow-md">
@@ -2386,7 +2420,7 @@ export default function Leads() {
                         </div>
 
                         <div className='flex flex-row items-center '>
-                          {canAssignLeads && (
+                          {(canAssignLeads || hasPermission('delete_lead_btn')) && (
                             <div className="relative flex items-center mr-3">
                               <div className="relative">
                                 <button
@@ -2603,8 +2637,49 @@ export default function Leads() {
                                   <span className="truncate">{row.lead_source ?? '—'}</span>
                                 </span>
                               </td>
-                              <td className="px-4 py-4 whitespace-nowrap">
-                                <span className="inline-flex items-center gap-1 bg-blue-50 text-blue-600 border border-blue-100 px-2.5 py-1 rounded-lg text-xs font-semibold" title={row.subsource ?? '-'} style={{maxWidth:'180px'}}>
+                              <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">{row.phone ?? '-'}</td>
+                              <td className="px-3 py-4 whitespace-nowrap">
+                                {(() => {
+                                  const sourceEntries = getLeadSourceEntries(row)
+                                  const totalEnquiries = row.total_enquiries ?? row.enquiry_count ?? 1
+
+                                  return (
+                                    <div className="max-w-[220px]">
+                                      <div className="flex flex-wrap gap-1">
+                                        {sourceEntries.length === 0 ? (
+                                          <span className="bg-primary/10 text-primary px-2 py-1 rounded-full text-xs font-semibold inline-block">
+                                            -
+                                          </span>
+                                        ) : (
+                                          sourceEntries.slice(0, 2).map((entry) => (
+                                            <span
+                                              key={`${row.id}-${entry.source_name}`}
+                                              className="bg-primary/10 text-primary px-2 py-1 rounded-full text-xs font-semibold inline-block"
+                                              title={`${entry.source_name} (${entry.source_count})`}
+                                            >
+                                              {truncateText(`${entry.source_name} (${entry.source_count})`, 22)}
+                                            </span>
+                                          ))
+                                        )}
+                                        {sourceEntries.length > 2 && (
+                                          <span className="bg-neutral-100 text-neutral-600 px-2 py-1 rounded-full text-xs font-semibold inline-block">
+                                            +{sourceEntries.length - 2} more
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="mt-1 text-[11px] font-medium text-neutral-500">
+                                        Total: {totalEnquiries}
+                                      </div>
+                                    </div>
+                                  )
+                                })()}
+                              </td>
+                              <td className="px-3 py-4 whitespace-nowrap">
+                                <span
+                                  className="inline-flex items-center gap-1 bg-info-light text-info-dark px-2 py-1 rounded-full text-xs font-semibold truncate "
+                                  title={row.subsource ?? '-'}
+                                  style={{ maxWidth: '180px' }}
+                                >
                                   <i className="fas fa-tag text-[10px]"></i>
                                   <span className="truncate">{row.subsource ?? '—'}</span>
                                 </span>
@@ -2880,6 +2955,7 @@ function AssignLeadModal({
                   }))
                 ]}
                 className="w-full"
+                listMaxHeightClass="max-h-[210px]"
               />
             )}
           </div>
@@ -2989,6 +3065,7 @@ function BulkAssignModal({
                   }))
                 ]}
                 className="w-full"
+                listMaxHeightClass="max-h-[210px]"
               />
             )}
           </div>

@@ -235,10 +235,9 @@ export function canUserViewLiveCalls(
   hasFeature: (feature: CRMFeature) => boolean
 ): boolean {
   if (!profile) return false;
-  return memberCanViewModule(profile, 'calling', hasPermission, hasFeature, [
-    'access_live_calls',
-    'module_access_calls',
-  ]);
+  if (!hasFeature('calling')) return false;
+  if (profile.role === 'administrator') return true;
+  return hasPermission('access_live_calls');
 }
 
 
@@ -379,7 +378,11 @@ export function hasTeamWideLeadProfileAccess(role: string | undefined | null): b
 
 /** Auto-assign created leads when the creator has assign_lead permission. */
 export function shouldAutoAssignLeadToCreator(
-  hasPermission: (permission: OrganizationPermission) => boolean
+  hasPermission: (permission: OrganizationPermission) => boolean,
+  profile?: CrmUserProfile | null
 ): boolean {
+  if (profile?.role === 'organization') {
+    return hasPermission('assign_leads_to_organization');
+  }
   return hasPermission('assign_lead');
 }

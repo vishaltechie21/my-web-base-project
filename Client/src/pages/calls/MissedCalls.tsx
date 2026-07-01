@@ -17,6 +17,7 @@ import {
   getSafeZohoFilters,
   removeSingleZohoFilterValue
 } from '../../utils/zohoFilters';
+import { pageAgentsFromCallLogRows } from '../../utils/pageAgentOptions';
 import { API_BASE_URL, getAuthHeaders } from '../../api';
 
 interface CallFilters {
@@ -318,6 +319,11 @@ export default function MissedCalls() {
 
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters ? countActiveZohoFilters(zohoFilters) : 0;
+
+  const pageAgentOptions = useMemo(
+    () => pageAgentsFromCallLogRows(callLogs),
+    [callLogs]
+  );
   const hasActiveFilters =
     Boolean(filters.searchTerm && filters.searchTerm.trim()) ||
     filters.callType !== 'all' ||
@@ -556,6 +562,7 @@ export default function MissedCalls() {
           activeFilterCount={activeZohoFiltersCount}
           isCollapsed={isFilterCollapsed && !isFilterHovered}
           onClose={() => setShowZohoFilters(false)}
+          pageAgentOptions={pageAgentOptions}
         />
       </div>
 

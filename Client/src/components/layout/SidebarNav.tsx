@@ -287,6 +287,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     showInventoryProjects,
     showOverdueUnits,
     showOverduePriceUnits,
+    canAccessSupportTickets,
   } = navAccess
 
   const hasTeamManagementFeature = hasFeature('team_management')
@@ -437,8 +438,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
 
 
-          {!collapsed && leadsOpen && (
-            <div className="mt-1 space-y-1 pl-10">
+          <div
+            className={`overflow-hidden transition-all duration-300 ease-in-out ${
+              !collapsed && leadsOpen ? 'max-h-48 opacity-100 mt-1' : 'max-h-0 opacity-0 pointer-events-none'
+            }`}
+          >
+            <div className="space-y-1 pl-10">
               <NavItem to={`${getRoleBasedRoute('/leads', profile?.role)}?status=all`} end icon={<i className="fas fa-list text-xs" aria-hidden></i>} label="View Leads" onClick={handleLeadsClick} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
               {canCreateLeads && (
                 <NavItem to={getRoleBasedRoute('/leads/create-leads', profile?.role)} icon={<i className="fas fa-plus-circle text-xs" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
@@ -447,7 +452,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                 <NavItem to={getRoleBasedRoute('/leads/import', profile?.role)} icon={<i className="fas fa-file-arrow-up text-xs" aria-hidden></i>} label="Import Leads" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
               )}
             </div>
-          )}
+          </div>
 
 
           {collapsed && leadsOpen && (
@@ -512,8 +517,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             iconColorClass="text-purple-500"
             onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
           />
-          {!collapsed && dealsOpen && (
-            <div className="mt-1 space-y-1 pl-10">
+          <div
+            className={`overflow-hidden transition-all duration-300 ease-in-out ${
+              !collapsed && dealsOpen ? 'max-h-72 opacity-100 mt-1' : 'max-h-0 opacity-0 pointer-events-none'
+            }`}
+          >
+            <div className="space-y-1 pl-10">
               {showDeals && <NavItem to={getRoleBasedRoute('/deals', profile?.role)} icon={<i className="fas fa-list text-xs" aria-hidden></i>} label="View Deals" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" />}
               {showWonDeals && <NavItem to={getRoleBasedRoute('/deals/won', profile?.role)} icon={<i className="fas fa-check-circle text-xs" aria-hidden></i>} label="Won Deals" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" />}
               {showLostDeals && <NavItem to={getRoleBasedRoute('/deals/lost', profile?.role)} icon={<i className="fas fa-times-circle text-xs" aria-hidden></i>} label="Lost Deals" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" />}
@@ -530,7 +539,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                 />
               )}
             </div>
-          )}
+          </div>
 
 
           {collapsed && dealsOpen && (
@@ -569,8 +578,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             iconColorClass="text-blue-500"
             onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
           />
-          {!collapsed && callsOpen && (
-            <div className="mt-1 space-y-1 pl-10">
+          <div
+            className={`overflow-hidden transition-all duration-300 ease-in-out ${
+              !collapsed && callsOpen ? 'max-h-32 opacity-100 mt-1' : 'max-h-0 opacity-0 pointer-events-none'
+            }`}
+          >
+            <div className="space-y-1 pl-10">
               {showCallHistory && (
                 <NavItem to={getRoleBasedRoute('/calls/history', profile?.role)} icon={<i className="fas fa-history text-xs" aria-hidden></i>} label="Call History" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
               )}
@@ -578,7 +591,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                 <NavItem to="/organization/calls/live" icon={<i className="fas fa-phone-volume text-xs" aria-hidden></i>} label=" View Live Calls" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
               )}
             </div>
-          )}
+          </div>
 
           {collapsed && callsOpen && (
             <CollapsedDropdown>
@@ -607,13 +620,17 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             iconColorClass="text-amber-500"
             onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
           />
-          {!collapsed && tasksOpen && (
-            <div className="mt-1 space-y-1 pl-10">
+          <div
+            className={`overflow-hidden transition-all duration-300 ease-in-out ${
+              !collapsed && tasksOpen ? 'max-h-48 opacity-100 mt-1' : 'max-h-0 opacity-0 pointer-events-none'
+            }`}
+          >
+            <div className="space-y-1 pl-10">
               {showOpenTasks && <NavItem to={getRoleBasedRoute('/activities', profile?.role)} excludeActivePaths={[getRoleBasedRoute('/activities/closed', profile?.role)]} icon={<i className="fas fa-list-check text-xs" aria-hidden></i>} label="View Open Tasks" onClick={handleOpenActivities} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />}
               {showClosedTasks && <NavItem to={getRoleBasedRoute('/activities/closed', profile?.role)} icon={<i className="fas fa-check-circle text-xs" aria-hidden></i>} label="View Closed Tasks" onClick={handleOpenClosedActivities} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />}
               {showTaskPerformance && <NavItem to="/performance" icon={<i className="fas fa-chart-bar text-xs" aria-hidden></i>} label="View Task Performance" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />}
             </div>
-          )}
+          </div>
 
           {collapsed && tasksOpen && (
             <CollapsedDropdown>
@@ -656,8 +673,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
           />
 
-          {!collapsed && integrationsOpen && (
-            <div className="mt-1 space-y-1 pl-10">
+          <div
+            className={`overflow-hidden transition-all duration-300 ease-in-out ${
+              !collapsed && integrationsOpen ? 'max-h-[600px] opacity-100 mt-1' : 'max-h-0 opacity-0 pointer-events-none'
+            }`}
+          >
+            <div className="space-y-1 pl-10">
               {canAccessWhatsapp && (
                 <div>
                   <SectionHeader
@@ -671,14 +692,18 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                     iconColorClass="text-emerald-500"
                     onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
                   />
-                  {!collapsed && whatsappOpen && (
-                    <div className="mt-1 space-y-1 pl-10">
+                  <div
+                    className={`overflow-hidden transition-all duration-300 ease-in-out ${
+                      !collapsed && whatsappOpen ? 'max-h-52 opacity-100 mt-1' : 'max-h-0 opacity-0 pointer-events-none'
+                    }`}
+                  >
+                    <div className="space-y-1 pl-10">
                       <NavItem to={getRoleBasedRoute('/integrations/whatsapp/templates', profile?.role)} icon={<i className="fas fa-file-alt text-xs" aria-hidden></i>} label="Templates" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
                       <NavItem to={getRoleBasedRoute('/integrations/whatsapp/conversations', profile?.role)} icon={<i className="fas fa-comments text-xs" aria-hidden></i>} label="Conversations" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
                       <NavItem to={getRoleBasedRoute('/integrations/whatsapp/workflow', profile?.role)} icon={<i className="fas fa-project-diagram text-xs" aria-hidden></i>} label="Workflow" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
                       <NavItem to={getRoleBasedRoute('/integrations/whatsapp/demo-chat', profile?.role)} icon={<i className="fas fa-vial" aria-hidden></i>} label="Demo Chat" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
                     </div>
-                  )}
+                  </div>
                 </div>
               )}
 
@@ -694,8 +719,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                     iconColorClass="text-blue-600"
                     onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
                   />
-                  {!collapsed && googleAdsOpen && (
-                    <div className="mt-1 space-y-1 pl-10">
+                  <div
+                    className={`overflow-hidden transition-all duration-300 ease-in-out ${
+                      !collapsed && googleAdsOpen ? 'max-h-72 opacity-100 mt-1' : 'max-h-0 opacity-0 pointer-events-none'
+                    }`}
+                  >
+                    <div className="space-y-1 pl-10">
                       <NavItem to="/google-ads/dashboard" icon={<i className="fas fa-chart-line text-xs" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
                       <NavItem to="/google-ads/campaigns" icon={<i className="fas fa-bullhorn text-xs" aria-hidden></i>} label="Campaigns" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
                       <NavItem to="/google-ads/ad-groups" icon={<i className="fas fa-layer-group text-xs" aria-hidden></i>} label="Ad Groups" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
@@ -703,11 +732,11 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                       <NavItem to="/google-ads/ads" icon={<i className="fas fa-ad text-xs" aria-hidden></i>} label="Ads" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
                       <NavItem to="/google-ads/conversions" icon={<i className="fas fa-trophy text-xs" aria-hidden></i>} label="Conversions" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
                     </div>
-                  )}
+                  </div>
                 </div>
               )}
             </div>
-          )}
+          </div>
 
           {collapsed && integrationsOpen && (
             <CollapsedDropdown>
@@ -751,11 +780,15 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               iconColorClass="text-rose-500"
               onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
             />
-            {!collapsed && rulesOpen && (
-              <div className="mt-1 space-y-1 pl-10">
+            <div
+              className={`overflow-hidden transition-all duration-300 ease-in-out ${
+                !collapsed && rulesOpen ? 'max-h-16 opacity-100 mt-1' : 'max-h-0 opacity-0 pointer-events-none'
+              }`}
+            >
+              <div className="space-y-1 pl-10">
                 <NavItem to={getRoleBasedRoute('/lead-management', profile?.role)} icon={<i className="fas fa-route text-xs" aria-hidden></i>} label="View Rules" onClick={onNavigate} collapsed={collapsed} end={true} iconColorClass="text-neutral-400" {...guardProps} />
               </div>
-            )}
+            </div>
 
             {collapsed && rulesOpen && (
               <CollapsedDropdown className="w-44">
@@ -780,8 +813,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               iconColorClass="text-cyan-500"
               onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
             />
-            {!collapsed && teamOpen && (
-              <div className="mt-1 space-y-1 pl-10">
+            <div
+              className={`overflow-hidden transition-all duration-300 ease-in-out ${
+                !collapsed && teamOpen ? 'max-h-32 opacity-100 mt-1' : 'max-h-0 opacity-0 pointer-events-none'
+              }`}
+            >
+              <div className="space-y-1 pl-10">
                 {showOrgTeamPage && (
                   <NavItem to={getRoleBasedRoute('/my-organization', profile?.role)} icon={<i className="fas fa-users text-xs" aria-hidden></i>} label="View Team" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
                 )}
@@ -797,7 +834,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   />
                 )}
               </div>
-            )}
+            </div>
 
             {collapsed && teamOpen && (
               <CollapsedDropdown className="w-48">
@@ -835,8 +872,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               iconColorClass="text-orange-500"
               onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
             />
-            {!collapsed && inventoryOpen && (
-              <div className="mt-1 space-y-1 pl-10">
+            <div
+              className={`overflow-hidden transition-all duration-300 ease-in-out ${
+                !collapsed && inventoryOpen ? 'max-h-72 opacity-100 mt-1' : 'max-h-0 opacity-0 pointer-events-none'
+              }`}
+            >
+              <div className="space-y-1 pl-10">
                 {showInventoryDashboard && (
                   <NavItem
                     to={getRoleBasedRoute('/inventory/dashboard', profile?.role)}
@@ -877,6 +918,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                     label="View due Price Units"
                     onClick={onNavigate}
                     collapsed={collapsed}
+                    iconColorClass="text-neutral-400"
                     {...guardProps}
                   />
                 )}
@@ -892,7 +934,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   />
                 )}
               </div>
-            )}
+            </div>
 
             {collapsed && inventoryOpen && (
               <CollapsedDropdown className="w-56">
@@ -971,13 +1013,15 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               iconColorClass="text-violet-500"
               onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
             />
-            {!collapsed && orgOpen && (
-              <div className="mt-1 space-y-1 pl-10">
+            <div
+              className={`overflow-hidden transition-all duration-300 ease-in-out ${
+                !collapsed && orgOpen ? 'max-h-16 opacity-100 mt-1' : 'max-h-0 opacity-0 pointer-events-none'
+              }`}
+            >
+              <div className="space-y-1 pl-10">
                 <NavItem to={getRoleBasedRoute('/organizations', profile?.role)} icon={<i className="fas fa-building text-xs" aria-hidden></i>} label="My Organizations" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
-
-
               </div>
-            )}
+            </div>
 
             {collapsed && orgOpen && (
               <CollapsedDropdown className="w-48">
@@ -1002,8 +1046,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               iconColorClass="text-teal-600"
               onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
             />
-            {!collapsed && independentOpen && (
-              <div className="mt-1 space-y-1 pl-10">
+            <div
+              className={`overflow-hidden transition-all duration-300 ease-in-out ${
+                !collapsed && independentOpen ? 'max-h-32 opacity-100 mt-1' : 'max-h-0 opacity-0 pointer-events-none'
+              }`}
+            >
+              <div className="space-y-1 pl-10">
                 <NavItem
                   to={getRoleBasedRoute('/channel-partners', profile?.role)}
                   icon={<i className="fas fa-handshake text-xs" aria-hidden></i>}
@@ -1023,7 +1071,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   {...guardProps}
                 />
               </div>
-            )}
+            </div>
 
             {collapsed && independentOpen && (
               <CollapsedDropdown className="w-56">
@@ -1122,8 +1170,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             iconColorClass="text-emerald-500"
             onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
           />
-          {!collapsed && sessionsOpen && (
-            <div className="mt-1 space-y-1 pl-10">
+          <div
+            className={`overflow-hidden transition-all duration-300 ease-in-out ${
+              !collapsed && sessionsOpen ? 'max-h-32 opacity-100 mt-1' : 'max-h-0 opacity-0 pointer-events-none'
+            }`}
+          >
+            <div className="space-y-1 pl-10">
               {canViewTeamSessions(profile, hasPermission) && (
                 <NavItem to="/active-sessions" icon={<i className="fas fa-user-clock text-xs" aria-hidden></i>} label="Active Sessions" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
               )}
@@ -1131,7 +1183,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                 <NavItem to="/performance-reports" icon={<i className="fas fa-chart-line text-xs" aria-hidden></i>} label="Performance Reports" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
               )}
             </div>
-          )}
+          </div>
           {collapsed && sessionsOpen && (
             <CollapsedDropdown className="w-56">
               {canViewTeamSessions(profile, hasPermission) && (
@@ -1145,20 +1197,22 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         </div>
       )}
 
-      <div>
-        <div className={`flex flex-col space-y-1.5 ${collapsed ? 'items-center' : ''}`}>
-          <NavItem
-            to="/support-tickets"
-            icon={<i className="fas fa-ticket-alt" aria-hidden></i>}
-            label="Support Tickets"
-            onClick={onNavigate}
-            collapsed={collapsed}
-            iconColorClass="text-neutral-500"
-            activeVariant="neutral"
-            {...guardProps}
-          />
+      {canAccessSupportTickets && (
+        <div>
+          <div className={`flex flex-col space-y-1.5 ${collapsed ? 'items-center' : ''}`}>
+            <NavItem
+              to="/support-tickets"
+              icon={<i className="fas fa-ticket-alt" aria-hidden></i>}
+              label="Support Tickets"
+              onClick={onNavigate}
+              collapsed={collapsed}
+              iconColorClass="text-neutral-500"
+              activeVariant="neutral"
+              {...guardProps}
+            />
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

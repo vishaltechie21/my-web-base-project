@@ -38,13 +38,13 @@ interface DealSiteVisitModalProps {
 // Generate all 24-hour time slots (30-minute intervals)
 const generateTimeSlots = (): string[] => {
   const slots: string[] = []
-  
+
   // Generate times from 12:00 AM to 11:30 PM
   for (let hour = 0; hour < 24; hour++) {
     for (let minute = 0; minute < 60; minute += 30) {
       let displayHour = hour
       let meridiem = 'AM'
-      
+
       if (hour === 0) {
         displayHour = 12
         meridiem = 'AM'
@@ -57,12 +57,12 @@ const generateTimeSlots = (): string[] => {
       } else {
         meridiem = 'AM'
       }
-      
+
       const timeString = `${displayHour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')} ${meridiem}`
       slots.push(timeString)
     }
   }
-  
+
   return slots
 }
 
@@ -76,20 +76,6 @@ const padNumber = (value: number) => value.toString().padStart(2, '0')
 const getTodayIsoDate = () => {
   const now = new Date()
   return `${now.getFullYear()}-${padNumber(now.getMonth() + 1)}-${padNumber(now.getDate())}`
-}
-
-const convertTimeSlotToMinutes = (slot: string): number => {
-  const [time, meridiem] = slot.split(' ')
-  const [rawHours, rawMinutes] = time.split(':').map(Number)
-  let hours = rawHours
-
-  if (meridiem === 'PM' && hours !== 12) {
-    hours += 12
-  } else if (meridiem === 'AM' && hours === 12) {
-    hours = 0
-  }
-
-  return hours * 60 + rawMinutes
 }
 
 export default function DealSiteVisitModal({
@@ -139,36 +125,36 @@ export default function DealSiteVisitModal({
       let isMounted = true
       setLoadingProjects(true)
 
-      ;(async () => {
-        try {
-          const fetchedProjects = await ProjectService.getProjects(profile)
-          if (!isMounted) return
-          setProjects(fetchedProjects)
+        ; (async () => {
+          try {
+            const fetchedProjects = await ProjectService.getProjects(profile)
+            if (!isMounted) return
+            setProjects(fetchedProjects)
 
-          if (currentSiteVisitData?.project_interested) {
-            const project = fetchedProjects.find(p => p.name === currentSiteVisitData.project_interested)
-            if (project) {
-              setSelectedProjectId(project.id)
+            if (currentSiteVisitData?.project_interested) {
+              const project = fetchedProjects.find(p => p.name === currentSiteVisitData.project_interested)
+              if (project) {
+                setSelectedProjectId(project.id)
+              }
+            } else if (fetchedProjects.length === 1) {
+              setSelectedProjectId(fetchedProjects[0].id)
             }
-          } else if (fetchedProjects.length === 1) {
-            setSelectedProjectId(fetchedProjects[0].id)
+          } catch (error) {
+            console.error('Error loading projects:', error)
+            if (isMounted) {
+              await Swal.fire({
+                title: 'Error',
+                text: error instanceof Error ? error.message : 'Failed to load projects',
+                icon: 'error',
+                didOpen: bringSwalToFront
+              })
+            }
+          } finally {
+            if (isMounted) {
+              setLoadingProjects(false)
+            }
           }
-        } catch (error) {
-          console.error('Error loading projects:', error)
-          if (isMounted) {
-            await Swal.fire({
-              title: 'Error',
-              text: error instanceof Error ? error.message : 'Failed to load projects',
-              icon: 'error',
-              didOpen: bringSwalToFront
-            })
-          }
-        } finally {
-          if (isMounted) {
-            setLoadingProjects(false)
-          }
-        }
-      })()
+        })()
 
       return () => {
         isMounted = false
@@ -183,20 +169,8 @@ export default function DealSiteVisitModal({
   const todayIsoDate = getTodayIsoDate()
 
   const availableTimeSlots = useMemo(() => {
-    if (!preferredDate) {
-      return TIME_SLOTS
-    }
-
-    if (preferredDate !== todayIsoDate) {
-      return TIME_SLOTS
-    }
-
-    const now = new Date()
-    const currentMinutes = now.getHours() * 60 + now.getMinutes()
-
-    const filteredSlots = TIME_SLOTS.filter(slot => convertTimeSlotToMinutes(slot) > currentMinutes)
-    return filteredSlots.length > 0 ? filteredSlots : []
-  }, [preferredDate, todayIsoDate])
+    return TIME_SLOTS
+  }, [])
 
   useEffect(() => {
     if (preferredTime && !availableTimeSlots.includes(preferredTime)) {
@@ -222,16 +196,6 @@ export default function DealSiteVisitModal({
       await Swal.fire({
         title: 'Invalid Date!',
         text: 'Please select a preferred date for the site visit.',
-        icon: 'warning',
-        didOpen: bringSwalToFront
-      })
-      return
-    }
-
-    if (preferredDate < todayIsoDate) {
-      await Swal.fire({
-        title: 'Past Date Not Allowed',
-        text: 'You cannot schedule a site visit in the past. Please choose today or a future date.',
         icon: 'warning',
         didOpen: bringSwalToFront
       })
@@ -466,15 +430,13 @@ export default function DealSiteVisitModal({
 
   if (!isOpen) return null
 
-    // Get today's date in YYYY-MM-DD format for min attribute
-  const today = todayIsoDate
   const trimmedProjectName = projectNameInput.trim()
   const isCustomProjectNameValid = ALPHABET_REGEX.test(trimmedProjectName)
   const isProjectSelectionValid = showProjectPicker ? Boolean(selectedProjectId) : isCustomProjectNameValid
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      
+
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -485,9 +447,9 @@ export default function DealSiteVisitModal({
         aria-hidden="true"
       />
 
-      
+
       <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-2xl mx-4 border border-neutral-200">
-        
+
         <div className="flex items-center justify-between p-6 border-b border-neutral-200">
           <h2 className="text-2xl font-semibold text-neutral-800">Schedule Site Visit</h2>
           <button
@@ -498,11 +460,11 @@ export default function DealSiteVisitModal({
           </button>
         </div>
 
-        
+
         <div className="p-6 space-y-6">
-          
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            
+
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 <i className="fas fa-calendar mr-2 text-primary"></i>
@@ -513,14 +475,13 @@ export default function DealSiteVisitModal({
                   type="date"
                   value={preferredDate}
                   onChange={(e) => setPreferredDate(e.target.value)}
-                  min={today}
                   className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
                 />
               </div>
               <p className="mt-1 text-xs text-neutral-500">Select the preferred date</p>
             </div>
 
-            
+
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 <i className="fas fa-clock mr-2 text-info"></i>
@@ -558,7 +519,7 @@ export default function DealSiteVisitModal({
               </p>
             </div>
 
-            
+
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 <i className="fas fa-building mr-2 text-success"></i>
@@ -610,7 +571,7 @@ export default function DealSiteVisitModal({
               </p>
             </div>
 
-            
+
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 <i className="fas fa-users mr-2 text-warning"></i>
@@ -639,7 +600,7 @@ export default function DealSiteVisitModal({
             </div>
           </div>
 
-          
+
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               Stage
@@ -656,7 +617,7 @@ export default function DealSiteVisitModal({
           </div>
         </div>
 
-        
+
         <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
           <button
             onClick={handleCancel}

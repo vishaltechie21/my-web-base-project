@@ -135,13 +135,18 @@ const Tooltip = ({ content, className = "", maxLength = 20, children }: { childr
     )
 }
 
-type LeadRow = Database['public']['Tables']['leads']['Row']
+type LeadRow = Database['public']['Tables']['leads']['Row'] & {
+    lead_source_tracking?: Database['public']['Tables']['lead_source_tracking']['Row'][]
+    total_enquiries?: number
+}
+
+type BaseLeadRow = Database['public']['Tables']['leads']['Row']
 
 const LETTERS_ONLY_REGEX = /^[A-Za-z\s]+$/
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const POSTAL_CODE_REGEX = /^\d{6}$/
-const ALPHA_ONLY_FIELDS = new Set<keyof LeadRow>(['first_name', 'last_name', 'city', 'state', 'country'])
-const VALIDATED_FIELD_ORDER: Array<keyof LeadRow> = [
+const ALPHA_ONLY_FIELDS = new Set<keyof BaseLeadRow>(['first_name', 'last_name', 'city', 'state', 'country'])
+const VALIDATED_FIELD_ORDER: Array<keyof BaseLeadRow> = [
     'first_name',
     'last_name',
     'email',
@@ -167,7 +172,7 @@ const sanitizePostalInput = (value: string) => value.replace(/\D/g, '').slice(0,
 const sanitizeAlphaNumericInput = (value: string) => value.replace(/[^A-Za-z0-9\s,./#-]/g, '')
 const sanitizeFaxInput = (value: string) => value.replace(/\D/g, '').slice(0, 15)
 
-const validateLeadField = (fieldName: keyof LeadRow, rawValue: unknown): string | null => {
+const validateLeadField = (fieldName: keyof BaseLeadRow, rawValue: unknown): string | null => {
     if (!VALIDATED_FIELD_ORDER.includes(fieldName)) {
         return null
     }
@@ -234,13 +239,13 @@ export default function LeadProfile() {
     const [isEditing, setIsEditing] = useState(false)
     const [formData, setFormData] = useState<Partial<LeadRow>>()
     const [originalFormData, setOriginalFormData] = useState<Partial<LeadRow>>()
-    const [formErrors, setFormErrors] = useState<Partial<Record<keyof LeadRow, string>>>()
+    const [formErrors, setFormErrors] = useState<Partial<Record<keyof BaseLeadRow, string>>>()
     const [activeTab, setActiveTab] = useState<'overview' | 'timeline'>('overview')
     // State for individually editing fields
-    const [editingFields, setEditingFields] = useState<Set<keyof LeadRow>>(new Set())
-    const [individualFieldValues, setIndividualFieldValues] = useState<Partial<Record<keyof LeadRow, string | null>>>()
-    const [originalFieldValues, setOriginalFieldValues] = useState<Partial<Record<keyof LeadRow, string>>>()
-    const activeEditingFieldRef = useRef<keyof LeadRow | null>(null)
+    const [editingFields, setEditingFields] = useState<Set<keyof BaseLeadRow>>(new Set())
+    const [individualFieldValues, setIndividualFieldValues] = useState<Partial<Record<keyof BaseLeadRow, string | null>>>()
+    const [originalFieldValues, setOriginalFieldValues] = useState<Partial<Record<keyof BaseLeadRow, string>>>()
+    const activeEditingFieldRef = useRef<keyof BaseLeadRow | null>(null)
     const [showCallModal, setShowCallModal] = useState(false)
     const [isTimelineNoteEditing, setIsTimelineNoteEditing] = useState(false)
     const [activeTimelineEventId, setActiveTimelineEventId] = useState<string | null>(null)
@@ -964,8 +969,8 @@ export default function LeadProfile() {
     // Track if there are unsaved changes (memoized)
     const unsavedChanges = hasUnsavedChanges()
     const navigateRef = useRef(navigate)
-    const handleIndividualFieldSaveRef = useRef<((fieldName: keyof LeadRow) => Promise<void>) | null>(null)
-    const handleCancelIndividualEditRef = useRef<((fieldName: keyof LeadRow) => void) | null>(null)
+    const handleIndividualFieldSaveRef = useRef<((fieldName: keyof BaseLeadRow) => Promise<void>) | null>(null)
+    const handleCancelIndividualEditRef = useRef<((fieldName: keyof BaseLeadRow) => void) | null>(null)
     const handleSaveLeadRef = useRef<(() => Promise<void>) | null>(null)
     const handleCancelEditRef = useRef<(() => void) | null>(null)
     const bypassInterceptorRef = useRef(false)
@@ -980,7 +985,7 @@ export default function LeadProfile() {
     }, [navigate])
 
     // Check if current editing field has unsaved changes
-    const hasUnsavedIndividualFieldChanges = useCallback((fieldName: keyof LeadRow): boolean => {
+    const hasUnsavedIndividualFieldChanges = useCallback((fieldName: keyof BaseLeadRow): boolean => {
         if (!lead || !editingFields.has(fieldName)) return false
 
         const currentValue = individualFieldValues?.[fieldName]?.trim() || ''
@@ -990,7 +995,7 @@ export default function LeadProfile() {
         return String(currentValue) !== String(originalValue)
     }, [lead, editingFields, individualFieldValues, originalFieldValues])
 
-    const editingFieldWithChanges = React.useMemo<keyof LeadRow | null>(() => {
+    const editingFieldWithChanges = React.useMemo<keyof BaseLeadRow | null>(() => {
         if (editingFields.size === 0) return null
         for (const field of editingFields) {
             if (hasUnsavedIndividualFieldChanges(field)) {
@@ -1491,7 +1496,7 @@ export default function LeadProfile() {
     }, [editingFields, individualFieldValues, hasUnsavedIndividualFieldChanges, isEditing])
 
     // Handle individual field edit start
-    const handleStartIndividualEdit = (fieldName: keyof LeadRow) => {
+    const handleStartIndividualEdit = (fieldName: keyof BaseLeadRow) => {
         if (!lead || isEditing) return // Don't allow individual edits when global edit is active
         if (fieldName === 'phone') return // Phone field is always non-editable
         if (editingFields.size > 0 && !editingFields.has(fieldName)) {
@@ -1535,7 +1540,7 @@ export default function LeadProfile() {
     }
 
     // Handle individual field edit cancel
-    const handleCancelIndividualEdit = useCallback((fieldName: keyof LeadRow) => {
+    const handleCancelIndividualEdit = useCallback((fieldName: keyof BaseLeadRow) => {
         setEditingFields(prev => {
             const newSet = new Set(prev)
             newSet.delete(fieldName)
@@ -1564,7 +1569,7 @@ export default function LeadProfile() {
     }, [handleCancelIndividualEdit])
 
     // Handle individual field save
-    const handleIndividualFieldSave = useCallback(async (fieldName: keyof LeadRow) => {
+    const handleIndividualFieldSave = useCallback(async (fieldName: keyof BaseLeadRow) => {
         if (!lead || !individualFieldValues) return
 
         let newValueRaw = individualFieldValues[fieldName]
@@ -2082,7 +2087,7 @@ export default function LeadProfile() {
     })
 
     // Helper function to render editable field
-    const renderEditableField = (label: string, value: string | null | undefined, fieldName: keyof LeadRow, type: 'text' | 'email' | 'tel' | 'date' = 'text') => {
+    const renderEditableField = (label: string, value: string | null | undefined, fieldName: keyof BaseLeadRow, type: 'text' | 'email' | 'tel' | 'date' = 'text') => {
         if (!isEditing || !canEditLead) return (
             <div className="bg-neutral-50 rounded-lg p-3 border border-neutral-200">
                 <h3 className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1">{label}</h3>
@@ -2143,7 +2148,7 @@ export default function LeadProfile() {
             return inputValue
         }
 
-        const validateField = (fieldName: keyof LeadRow, value: string): string | null => {
+        const validateField = (fieldName: keyof BaseLeadRow, value: string): string | null => {
             const trimmedValue = value.trim()
 
             // Validate on blur/change for real-time feedback
@@ -2527,7 +2532,7 @@ export default function LeadProfile() {
     const renderEditableCard = (
         label: string,
         value: string | null | undefined,
-        fieldName: keyof LeadRow,
+        fieldName: keyof BaseLeadRow,
         icon: string,
         colorType: 'primary' | 'success' | 'info' | 'warning' | 'error',
         type: 'text' | 'email' | 'tel' | 'date' = 'text'
@@ -2680,7 +2685,7 @@ export default function LeadProfile() {
     }
 
     const handleDeleteLead = async () => {
-        if (!lead || !profile || (profile.role !== 'administrator' && profile.role !== 'organization')) return
+        if (!lead || !profile || !hasPermission('delete_lead_btn')) return
         // demo
 
         const result = await Swal.fire({

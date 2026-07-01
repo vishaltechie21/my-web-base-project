@@ -19,6 +19,7 @@ import {
     getSafeZohoFilters,
     removeSingleZohoFilterValue
 } from '../../utils/zohoFilters';
+import { pageAgentsFromCallLogRows } from '../../utils/pageAgentOptions';
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal';
 import { CALL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils';
 import { API_BASE_URL, getAuthHeaders } from '../../api';
@@ -478,6 +479,11 @@ export default function IvrWalePage() {
     // Count active Zoho filters
     const activeZohoFiltersCount = zohoFilters ? countActiveZohoFilters(zohoFilters) : 0;
 
+    const pageAgentOptions = useMemo(
+        () => pageAgentsFromCallLogRows(callLogs),
+        [callLogs]
+    );
+
     // Get detailed active filter information for display
     type FilterKind = 'search' | 'call_type' | 'agent' | 'lead' | 'zoho'
     interface FilterDetail {
@@ -696,6 +702,7 @@ export default function IvrWalePage() {
                     onClose={() => setShowZohoFilters(false)}
                     hiddenFilterIds={['calling_platform']}
                     userPermissions={userPermissions}
+                    pageAgentOptions={pageAgentOptions}
                 />
             </div>
             <div className="flex-1 overflow-y-auto bg-neutral-50 px-8 py-8 transition-all duration-300">

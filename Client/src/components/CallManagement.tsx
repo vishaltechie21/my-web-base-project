@@ -22,6 +22,7 @@ import {
   getSafeZohoFilters,
   removeSingleZohoFilterValue
 } from '../utils/zohoFilters';
+import { pageAgentsFromCallLogRows } from '../utils/pageAgentOptions';
 import TaskWidget from './TaskWidget';
 import StatCard from './StatCards';
 import { CallLogService } from '../services/callLogService';
@@ -1158,6 +1159,11 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters ? countActiveZohoFilters(zohoFilters) : 0;
+
+  const pageAgentOptions = useMemo(
+    () => pageAgentsFromCallLogRows(callLogs),
+    [callLogs]
+  );
   const hasActiveFilters =
     Boolean(filters.searchTerm && filters.searchTerm.trim()) ||
     filters.callType !== 'all' ||
@@ -1436,6 +1442,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           isCollapsed={isFilterCollapsed && !isFilterHovered}
           onClose={handleCloseZohoFilters}
           userPermissions={userPermissions}
+          pageAgentOptions={pageAgentOptions}
         />
       </div>
 

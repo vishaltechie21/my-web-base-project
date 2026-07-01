@@ -9,7 +9,7 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, OrganizationPermission | Or
   'leads.assign_lead': 'assign_lead',
   'leads.create': 'access_leads',
   'leads.update': 'access_leads',
-  'leads.delete': 'access_leads',
+  'leads.delete': 'delete_lead_btn',
   'leads.export': 'export_leads',
   'leads.profile.view': 'access_lead_profile',
   'leads.assignment_rules.manage': 'manage_assignment_rules',
@@ -98,11 +98,17 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, OrganizationPermission | Or
     'module_access_inventory',
     'access_units_table_view',
     'access_units_grid_view',
+    'view_plot_available',
     'view_tooltip_available',
+    'view_plot_hold',
     'view_tooltip_hold',
+    'view_plot_strong_hold',
     'view_tooltip_strong_hold',
+    'view_plot_sold',
     'view_tooltip_sold',
+    'view_plot_registry',
     'view_tooltip_registry',
+    'view_plot_resell',
     'view_tooltip_resell',
     'view_unit_timeline'
   ],
@@ -131,6 +137,11 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, OrganizationPermission | Or
 
   'integrations.whatsapp': 'access_whatsapp',
   'integrations.google_ads': 'access_google_ads',
+
+  'support_tickets.module': 'module_access_support_tickets',
+  'support_tickets.view': 'access_support_tickets',
+  'support_tickets.create': 'create_support_ticket',
+  'support_tickets.resolve': 'resolve_support_ticket',
 };
 
 export function getModuleActionKey(module: string, action: string): string {

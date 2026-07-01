@@ -48,6 +48,7 @@ export type OrganizationPermission =
   | 'delete_managers'
   | 'delete_agents'
   | 'assign_lead'
+  | 'assign_leads_to_organization'
   | 'add_managers'
   | 'add_agents'
   | 'create_employees'
@@ -96,21 +97,27 @@ export type OrganizationPermission =
   | 'access_agent_filter_tasks'
   | 'access_agent_filter_calls'
   | 'access_agent_filter_deals'
+  | 'view_plot_available'
   | 'view_tooltip_available'
   | 'edit_unit_available'
   | 'edit_timeline_available'
+  | 'view_plot_hold'
   | 'view_tooltip_hold'
   | 'edit_unit_hold'
   | 'edit_timeline_hold'
+  | 'view_plot_strong_hold'
   | 'view_tooltip_strong_hold'
   | 'edit_unit_strong_hold'
   | 'edit_timeline_strong_hold'
+  | 'view_plot_sold'
   | 'view_tooltip_sold'
   | 'edit_unit_sold'
   | 'edit_timeline_sold'
+  | 'view_plot_registry'
   | 'view_tooltip_registry'
   | 'edit_unit_registry'
   | 'edit_timeline_registry'
+  | 'view_plot_resell'
   | 'view_tooltip_resell'
   | 'edit_unit_resell'
   | 'edit_timeline_resell'
@@ -145,6 +152,7 @@ export type OrganizationPermission =
   | 'working_days'
   | 'receive_leave'
   | 'delete_document_btn'
+  | 'delete_lead_btn'
   | 'create_department_btn'
   | 'create_hr_tasks'
   | 'change_team_password'
@@ -154,7 +162,11 @@ export type OrganizationPermission =
   | 'access_inventory_dashboard'
   | 'accept_leave_request'
   | 'view_unit_timeline'
-  | 'access_all_org_agents_booked_by';
+  | 'access_all_org_agents_booked_by'
+  | 'module_access_support_tickets'
+  | 'access_support_tickets'
+  | 'create_support_ticket'
+  | 'resolve_support_ticket';
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  
@@ -180,6 +192,7 @@ export type CRMFeature =
   | 'hrms_onboarding'
   | 'hrms_departments'
   | 'hrms_payroll'
+  | 'support_tickets'
 
 export interface CrmUserProfile {
   full_name: string

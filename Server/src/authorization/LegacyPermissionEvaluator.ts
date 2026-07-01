@@ -73,6 +73,13 @@ export class LegacyPermissionEvaluator {
       if (legacyPermission === 'view_only_added_units') {
         return false;
       }
+      if (
+        legacyPermission === 'assign_leads_to_organization' ||
+        legacyPermission === 'access_live_calls' ||
+        legacyPermission === 'delete_lead_btn'
+      ) {
+        return (ctx.permissions ?? []).includes(legacyPermission);
+      }
       if (ctx.features && ctx.features.length > 0) {
         const feature = legacyPermissionToFeature(legacyPermission);
         if (feature && feature !== 'units') {
@@ -100,8 +107,10 @@ function legacyPermissionToFeature(legacyPermission: string): string | null {
   const map: Record<string, string> = {
     access_leads: 'leads',
     assign_lead: 'leads',
+    assign_leads_to_organization: 'leads',
     access_leads_readonly: 'leads',
     access_lead_profile: 'leads',
+    delete_lead_btn: 'leads',
     export_leads: 'leads',
     access_deals: 'deals',
     access_won_deals: 'deals',
@@ -171,6 +180,10 @@ function legacyPermissionToFeature(legacyPermission: string): string | null {
     view_own_strong_held_units: 'units',
     view_own_booked_units: 'units',
     change_unit_status_via_deal_stages: 'units',
+    module_access_support_tickets: 'support_tickets',
+    access_support_tickets: 'support_tickets',
+    create_support_ticket: 'support_tickets',
+    resolve_support_ticket: 'support_tickets',
     access_all_org_agents_booked_by: 'units',
   };
 

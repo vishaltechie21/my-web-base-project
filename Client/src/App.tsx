@@ -537,11 +537,25 @@ export default function App() {
                             />
                             <Route
                               path="/leads/import"
-                              element={<RoleBasedRedirect />}
+                              element={
+                                <AuthorizedRoute
+                                  feature="leads"
+                                  permissionBypass={["export_leads"]}
+                                >
+                                  <ImportLeads />
+                                </AuthorizedRoute>
+                              }
                             />
                             <Route
                               path="/leads/import/create-sample"
-                              element={<RoleBasedRedirect />}
+                              element={
+                                <AuthorizedRoute
+                                  feature="leads"
+                                  permissionBypass={["export_leads"]}
+                                >
+                                  <CreateSampleFilePage />
+                                </AuthorizedRoute>
+                              }
                             />
                             <Route
                               path="/integrations"
@@ -966,6 +980,14 @@ export default function App() {
                               }
                             />
                             <Route
+                              path="/calls/live"
+                              element={
+                                <CRMCallGuard type="live">
+                                  <CallerLivePage />
+                                </CRMCallGuard>
+                              }
+                            />
+                            <Route
                               path="/calls/:callId"
                               element={
                                 <CRMCallGuard type="history">
@@ -1089,17 +1111,21 @@ export default function App() {
                             <Route
                               path="/support-tickets"
                               element={
-                                <ProtectedRoute>
+                                <AuthorizedRoute
+                                  feature="support_tickets"
+                                >
                                   <SupportTickets />
-                                </ProtectedRoute>
+                                </AuthorizedRoute>
                               }
                             />
                             <Route
                               path="/support-tickets/view/:ticketId"
                               element={
-                                <ProtectedRoute>
+                                <AuthorizedRoute
+                                  feature="support_tickets"
+                                >
                                   <SupportTicketDetail />
-                                </ProtectedRoute>
+                                </AuthorizedRoute>
                               }
                             />
                             <Route

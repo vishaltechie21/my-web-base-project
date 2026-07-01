@@ -18,6 +18,7 @@ import { usePermissions } from '../../components/layout/permissions-context'
 import { useFeatures } from '../../hooks/useFeatures'
 import { canUserViewTaskPerformance } from '../../utils/crmAccess'
 import { fetchVisibleTeamUsers, hasTeamVisibility } from '../../utils/teamVisibility'
+import { taskBelongsToUser } from '../../utils/taskPerformance'
 
 // Define colors matching the theme
 const COLORS = {
@@ -31,6 +32,18 @@ const COLORS = {
   priorityNormal: 'var(--color-warning)',
   priorityLow: 'var(--color-info)',
 }
+
+type RankingSortOption =
+  | 'completion_desc'
+  | 'completion_asc'
+  | 'total_desc'
+  | 'total_asc'
+  | 'completed_desc'
+  | 'completed_asc'
+  | 'name_asc'
+  | 'name_desc'
+
+const RANKINGS_PAGE_SIZE_OPTIONS = [5, 10, 20, 50] as const
 
 
 
@@ -48,6 +61,10 @@ export default function PerformanceDashboard() {
   const [teamMembers, setTeamMembers] = useState<CrmUserProfile[]>([])
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
   const [selectedStatus, setSelectedStatus] = useState<TaskStatus | 'all'>('all')
+  const [rankingSearch, setRankingSearch] = useState('')
+  const [rankingSort, setRankingSort] = useState<RankingSortOption>('completion_desc')
+  const [rankingPage, setRankingPage] = useState(1)
+  const [rankingItemsPerPage, setRankingItemsPerPage] = useState<number>(10)
   const [showCreateTaskModal, setShowCreateTaskModal] = useState(false)
   const navigate = useNavigate();
 
@@ -162,7 +179,7 @@ export default function PerformanceDashboard() {
   // Aggregate stats
   const stats = useMemo(() => {
     const filteredTasks = tasks.filter(t => {
-      const userMatch = selectedUserId ? t.agent_id === selectedUserId : true
+      const userMatch = selectedUserId ? taskBelongsToUser(t, selectedUserId) : true
       const statusMatch = selectedStatus === 'all' ? true : t.task_metadata.task_status === selectedStatus
       return userMatch && statusMatch
     })
@@ -215,7 +232,7 @@ export default function PerformanceDashboard() {
     return teamMembers
       .filter(m => m.role !== 'administrator' && m.role !== 'organization' && m.role !== 'other')
       .map(member => {
-        const userTasks = tasks.filter(t => t.agent_id === member.id || t.task_metadata.assigned_to === member.id)
+        const userTasks = tasks.filter(t => taskBelongsToUser(t, member.id))
         const total = userTasks.length
         const closed = userTasks.filter(t => t.task_metadata.task_status === 'closed').length
         const completionRate = total > 0 ? (closed / total) * 100 : 0
@@ -229,8 +246,68 @@ export default function PerformanceDashboard() {
           completionRate
         }
       })
-      .sort((a, b) => b.completionRate - a.completionRate)
   }, [teamMembers, tasks])
+
+  const filteredMemberPerformance = useMemo(() => {
+    const query = rankingSearch.trim().toLowerCase()
+    if (!query) return memberPerformance
+
+    return memberPerformance.filter((member) => {
+      const roleLabel = formatRoleLabel(member.role).toLowerCase()
+      return (
+        member.name.toLowerCase().includes(query) ||
+        roleLabel.includes(query)
+      )
+    })
+  }, [memberPerformance, rankingSearch])
+
+  const sortedMemberPerformance = useMemo(() => {
+    const rows = [...filteredMemberPerformance]
+
+    rows.sort((a, b) => {
+      switch (rankingSort) {
+        case 'completion_asc':
+          return a.completionRate - b.completionRate
+        case 'total_desc':
+          return b.total - a.total
+        case 'total_asc':
+          return a.total - b.total
+        case 'completed_desc':
+          return b.closed - a.closed
+        case 'completed_asc':
+          return a.closed - b.closed
+        case 'name_asc':
+          return a.name.localeCompare(b.name)
+        case 'name_desc':
+          return b.name.localeCompare(a.name)
+        case 'completion_desc':
+        default:
+          return b.completionRate - a.completionRate
+      }
+    })
+
+    return rows
+  }, [filteredMemberPerformance, rankingSort])
+
+  const rankingTotalPages = Math.max(
+    1,
+    Math.ceil(sortedMemberPerformance.length / rankingItemsPerPage)
+  )
+
+  const paginatedMemberPerformance = useMemo(() => {
+    const start = (rankingPage - 1) * rankingItemsPerPage
+    return sortedMemberPerformance.slice(start, start + rankingItemsPerPage)
+  }, [sortedMemberPerformance, rankingPage, rankingItemsPerPage])
+
+  useEffect(() => {
+    setRankingPage(1)
+  }, [rankingSearch, rankingSort, rankingItemsPerPage])
+
+  useEffect(() => {
+    if (rankingPage > rankingTotalPages) {
+      setRankingPage(rankingTotalPages)
+    }
+  }, [rankingPage, rankingTotalPages])
 
   if (loading) {
     return (
@@ -478,6 +555,51 @@ export default function PerformanceDashboard() {
                 {(profile.role === 'organization' || profile.role === 'other') ? 'Manager & Agent Rankings' : 'Team Performance'}
               </h2>
             </div>
+            <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+              <div className="relative w-full md:max-w-sm">
+                <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-sm"></i>
+                <input
+                  type="text"
+                  value={rankingSearch}
+                  onChange={(e) => setRankingSearch(e.target.value)}
+                  placeholder="Search by name or role..."
+                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-neutral-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                />
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <label className="text-sm text-neutral-600">Sort</label>
+                  <select
+                    value={rankingSort}
+                    onChange={(e) => setRankingSort(e.target.value as RankingSortOption)}
+                    className="text-sm border border-neutral-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  >
+                    <option value="completion_desc">Completion Rate: High to Low</option>
+                    <option value="completion_asc">Completion Rate: Low to High</option>
+                    <option value="total_desc">Total Tasks: High to Low</option>
+                    <option value="total_asc">Total Tasks: Low to High</option>
+                    <option value="completed_desc">Completed: High to Low</option>
+                    <option value="completed_asc">Completed: Low to High</option>
+                    <option value="name_asc">Name: A to Z</option>
+                    <option value="name_desc">Name: Z to A</option>
+                  </select>
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="text-sm text-neutral-600">Show</label>
+                  <select
+                    value={rankingItemsPerPage}
+                    onChange={(e) => setRankingItemsPerPage(Number(e.target.value))}
+                    className="text-sm border border-neutral-300 rounded-lg px-2 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  >
+                    {RANKINGS_PAGE_SIZE_OPTIONS.map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
             <div className="overflow-x-auto overflow-y-auto max-h-[500px] pr-2 custom-scrollbar">
               <table className="w-full text-left">
                 <thead>
@@ -491,7 +613,7 @@ export default function PerformanceDashboard() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
-                  {memberPerformance.map((member) => (
+                  {paginatedMemberPerformance.map((member) => (
                     <tr key={member.id} className={`group hover:bg-neutral-50 transition-colors ${selectedUserId === member.id ? 'bg-primary/5' : ''}`}>
                       <td className="py-4">
                         <div className="font-medium text-neutral-900">{member.name}</div>
@@ -524,16 +646,68 @@ export default function PerformanceDashboard() {
                       </td>
                     </tr>
                   ))}
-                  {memberPerformance.length === 0 && (
+                  {paginatedMemberPerformance.length === 0 && (
                     <tr>
                       <td colSpan={6} className="py-8 text-center text-neutral-500">
-                        No team members found.
+                        {rankingSearch.trim() ? 'No matching team members found.' : 'No team members found.'}
                       </td>
                     </tr>
                   )}
                 </tbody>
               </table>
             </div>
+            {sortedMemberPerformance.length > 0 && (
+              <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-neutral-600">
+                  Showing{' '}
+                  <span className="font-semibold text-neutral-800">
+                    {(rankingPage - 1) * rankingItemsPerPage + 1}
+                  </span>{' '}
+                  to{' '}
+                  <span className="font-semibold text-neutral-800">
+                    {Math.min(rankingPage * rankingItemsPerPage, sortedMemberPerformance.length)}
+                  </span>{' '}
+                  of{' '}
+                  <span className="font-semibold text-neutral-800">
+                    {sortedMemberPerformance.length}
+                  </span>{' '}
+                  members
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setRankingPage(1)}
+                    disabled={rankingPage === 1}
+                    className="px-3 py-1.5 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    First
+                  </button>
+                  <button
+                    onClick={() => setRankingPage((prev) => Math.max(1, prev - 1))}
+                    disabled={rankingPage === 1}
+                    className="px-3 py-1.5 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Previous
+                  </button>
+                  <span className="text-sm text-neutral-600">
+                    Page {rankingPage} of {rankingTotalPages}
+                  </span>
+                  <button
+                    onClick={() => setRankingPage((prev) => Math.min(rankingTotalPages, prev + 1))}
+                    disabled={rankingPage === rankingTotalPages}
+                    className="px-3 py-1.5 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Next
+                  </button>
+                  <button
+                    onClick={() => setRankingPage(rankingTotalPages)}
+                    disabled={rankingPage === rankingTotalPages}
+                    className="px-3 py-1.5 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Last
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

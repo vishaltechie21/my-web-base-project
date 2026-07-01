@@ -14,6 +14,7 @@ import ZohoStyleFilterPanel from '../../../components/filters/FilterSlidebar'
 import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../../components/filters/FilterSlidebar'
 import { CustomSelect } from '../../../components/ui/CustomSelect'
 import { removeSingleZohoFilterValue } from '../../../utils/zohoFilters'
+import { pageAgentsFromUserRows } from '../../../utils/pageAgentOptions'
 
 const STATUS_LABELS: Record<string, { label: string; color: string; bg: string; icon: string }> = {
   in_progress: { label: 'In Progress', color: 'text-blue-700', bg: 'bg-blue-50 border-blue-200', icon: 'fa-spinner' },
@@ -308,6 +309,16 @@ export default function RecruitmentDashboard() {
     currentPage * itemsPerPage
   )
 
+  const pageAgentOptions = useMemo(
+    () => pageAgentsFromUserRows(
+      paginatedList.map((app) => ({
+        user_id: app.assigned_hr_id,
+        user: app.assigned_hr,
+      }))
+    ),
+    [paginatedList]
+  )
+
   if (loading || !profile) return <Loader />
 
   if (!hasAccess) {
@@ -335,6 +346,7 @@ export default function RecruitmentDashboard() {
           activeFilterCount={activeZohoFiltersCount}
           onClose={() => setShowFilters(false)}
           disablePersistence={true}
+          pageAgentOptions={pageAgentOptions}
         />
       </div>
 

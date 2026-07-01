@@ -21,6 +21,8 @@ import {
     getSafeZohoFilters,
     removeSingleZohoFilterValue
 } from '../../utils/zohoFilters';
+import { pageAgentsFromCallLogRows } from '../../utils/pageAgentOptions';
+import type { CrmUserProfile } from '../../types/user';
 
 interface CallLog {
     id: string;
@@ -45,6 +47,88 @@ interface CallLog {
         name: string;
     } | null;
     [key: string]: unknown;
+}
+
+type CallLogFilterContext = {
+    user: CrmUserProfile | null | undefined;
+    activePlatformTab: 'all' | 'callerdesk' | 'ivrwale';
+    debouncedSearchTerm: string;
+    zohoFilters: ZohoFilterData | null;
+};
+
+// Supabase chained query types differ by select clause; filters are applied uniformly at runtime.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function appendCallLogFilters(query: any, ctx: CallLogFilterContext): any {
+    const { user, activePlatformTab, debouncedSearchTerm, zohoFilters } = ctx;
+
+    if (activePlatformTab !== 'all') {
+        query = query.eq('calling_platform', activePlatformTab);
+    }
+
+    if (user?.role !== 'administrator' && user?.role !== 'organization') {
+        if (hasTeamVisibility(user)) {
+            query = query.in('agent_id', getTeamScopeUserIds(user));
+        } else {
+            const variants = user?.phone ? buildPhoneVariants(user.phone) : [];
+            if (variants.length > 0) {
+                const orParts: string[] = [];
+                variants.forEach((v) => {
+                    orParts.push(`caller_number.ilike.%${v}%`);
+                    orParts.push(`called_number.ilike.%${v}%`);
+                });
+                orParts.push(`agent_id.eq.${user?.id}`);
+                query = query.or(orParts.join(','));
+            } else {
+                query = query.eq('agent_id', user?.id || '');
+            }
+        }
+    }
+
+    if (debouncedSearchTerm.trim()) {
+        query = query.or(`caller_number.ilike.%${debouncedSearchTerm.trim()}%,called_number.ilike.%${debouncedSearchTerm.trim()}%,tata_agent_name.ilike.%${debouncedSearchTerm.trim()}%`);
+    }
+
+    if (zohoFilters?.fieldFilters) {
+        zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
+            if (!filter.active) return;
+
+            if (filter.id === 'agent_id' && Array.isArray(filter.value) && filter.value.length > 0) {
+                query = query.in('agent_id', filter.value);
+            } else if (filter.id === 'call_type' && Array.isArray(filter.value) && filter.value.length > 0) {
+                query = query.in('call_type', filter.value);
+            } else if (filter.id === 'caller_number' && typeof filter.value === 'string' && filter.value) {
+                query = query.ilike('caller_number', `%${filter.value}%`);
+            } else if (filter.id === 'called_number' && typeof filter.value === 'string' && filter.value) {
+                query = query.ilike('called_number', `%${filter.value}%`);
+            } else if (filter.id === 'has_recording' && typeof filter.value === 'string' && filter.value) {
+                const isYes = filter.value === 'Yes';
+                const isInclude = filter.operator !== 'exclude';
+                if ((isYes && isInclude) || (!isYes && !isInclude)) {
+                    query = query
+                        .not('recording_url', 'is', null)
+                        .neq('recording_url', '');
+                } else {
+                    query = query.or('recording_url.is.null,recording_url.eq.""');
+                }
+            } else if (filter.id === 'calling_platform' && Array.isArray(filter.value) && filter.value.length > 0) {
+                const mapped = filter.value.map(v => {
+                    const clean = v.toLowerCase().replace(/\s+/g, '');
+                    if (clean === 'tatatele') return 'tatatele';
+                    return clean;
+                });
+                query = query.in('calling_platform', mapped);
+            } else if (filter.id === 'date_range' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
+                if (typeof filter.value.from === 'string' && filter.value.from) {
+                    query = query.gte('created_at', filter.value.from);
+                }
+                if (typeof filter.value.to === 'string' && filter.value.to) {
+                    query = query.lte('created_at', filter.value.to + 'T23:59:59');
+                }
+            }
+        });
+    }
+
+    return query;
 }
 
 export default function CallHistoryPage() {
@@ -117,41 +201,32 @@ export default function CallHistoryPage() {
         return minutes > 0 ? `${minutes}m ${remainingSeconds}s` : `${remainingSeconds}s`;
     };
 
-    // Fetch call log status stats counts
+    // Filter context shared by stat cards and table queries
+    const callLogFilterContext = useMemo<CallLogFilterContext>(() => ({
+        user,
+        activePlatformTab,
+        debouncedSearchTerm,
+        zohoFilters,
+    }), [user, activePlatformTab, debouncedSearchTerm, zohoFilters]);
+
+    // Fetch call log status stats counts (uses same filters as the table)
     const loadStatusStats = useCallback(async () => {
         try {
             const organizationId = user?.organization_id || user?.id;
             if (!organizationId) return;
 
-            const fetchStats = async (statuses: string[]) => {
+            const fetchCount = async (statusTab: 'all' | 'completed' | 'missed') => {
                 let query = supabase
                     .from('call_logs')
                     .select('id', { count: 'exact', head: true })
-                    .eq('organization_id', organizationId)
-                    .in('call_status', statuses);
+                    .eq('organization_id', organizationId);
 
-                if (activePlatformTab !== 'all') {
-                    query = query.eq('calling_platform', activePlatformTab);
-                }
+                query = appendCallLogFilters(query, callLogFilterContext);
 
-                // Apply role-independent scoping for stats
-                if (user?.role !== 'administrator' && user?.role !== 'organization') {
-                    if (hasTeamVisibility(user)) {
-                        query = query.in('agent_id', getTeamScopeUserIds(user));
-                    } else {
-                        const variants = user?.phone ? buildPhoneVariants(user.phone) : [];
-                        if (variants.length > 0) {
-                            const orParts: string[] = [];
-                            variants.forEach((v) => {
-                                orParts.push(`caller_number.ilike.%${v}%`);
-                                orParts.push(`called_number.ilike.%${v}%`);
-                            });
-                            orParts.push(`agent_id.eq.${user?.id}`);
-                            query = query.or(orParts.join(','));
-                        } else {
-                            query = query.eq('agent_id', user?.id || '');
-                        }
-                    }
+                if (statusTab === 'completed') {
+                    query = query.in('call_status', ['completed', 'answered']);
+                } else if (statusTab === 'missed') {
+                    query = query.eq('call_status', 'missed');
                 }
 
                 const { count, error } = await query;
@@ -160,9 +235,9 @@ export default function CallHistoryPage() {
             };
 
             const [allCount, completedCount, missedCount] = await Promise.all([
-                fetchStats(['completed', 'answered', 'missed']),
-                fetchStats(['completed', 'answered']),
-                fetchStats(['missed'])
+                fetchCount('all'),
+                fetchCount('completed'),
+                fetchCount('missed')
             ]);
 
             setStatusStats({
@@ -173,7 +248,7 @@ export default function CallHistoryPage() {
         } catch (err) {
             console.error('Error loading call stats:', err);
         }
-    }, [user, activePlatformTab]);
+    }, [user, callLogFilterContext]);
 
     // Main call log loading function
     const loadCallLogs = useCallback(async () => {
@@ -197,82 +272,13 @@ export default function CallHistoryPage() {
                 .select('*, users:agent_id(name), leads!left(full_name)', { count: 'exact' })
                 .eq('organization_id', organizationId);
 
-            // Apply Platform filter (sub-tab)
-            if (activePlatformTab !== 'all') {
-                query = query.eq('calling_platform', activePlatformTab);
-            }
+            query = appendCallLogFilters(query, callLogFilterContext);
 
             // Apply Status Tab filter
             if (activeStatusTab === 'completed') {
                 query = query.in('call_status', ['completed', 'answered']);
             } else if (activeStatusTab === 'missed') {
                 query = query.eq('call_status', 'missed');
-            }
-
-            // Role-independent hierarchy-based scoping
-            if (user?.role !== 'administrator' && user?.role !== 'organization') {
-                if (hasTeamVisibility(user)) {
-                    query = query.in('agent_id', getTeamScopeUserIds(user));
-                } else {
-                    const variants = user?.phone ? buildPhoneVariants(user.phone) : [];
-                    if (variants.length > 0) {
-                        const orParts: string[] = [];
-                        variants.forEach((v) => {
-                            orParts.push(`caller_number.ilike.%${v}%`);
-                            orParts.push(`called_number.ilike.%${v}%`);
-                        });
-                        orParts.push(`agent_id.eq.${user?.id}`);
-                        query = query.or(orParts.join(','));
-                    } else {
-                        query = query.eq('agent_id', user?.id || '');
-                    }
-                }
-            }
-
-            // Apply basic search term (phone number search on the top right)
-            if (debouncedSearchTerm.trim()) {
-                query = query.or(`caller_number.ilike.%${debouncedSearchTerm.trim()}%,called_number.ilike.%${debouncedSearchTerm.trim()}%,tata_agent_name.ilike.%${debouncedSearchTerm.trim()}%`);
-            }
-
-            // Apply Zoho filters
-            if (zohoFilters && zohoFilters.fieldFilters) {
-                zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
-                    if (!filter.active) return;
-
-                    if (filter.id === 'agent_id' && Array.isArray(filter.value) && filter.value.length > 0) {
-                        query = query.in('agent_id', filter.value);
-                    } else if (filter.id === 'call_type' && Array.isArray(filter.value) && filter.value.length > 0) {
-                        query = query.in('call_type', filter.value);
-                    } else if (filter.id === 'caller_number' && typeof filter.value === 'string' && filter.value) {
-                        query = query.ilike('caller_number', `%${filter.value}%`);
-                    } else if (filter.id === 'called_number' && typeof filter.value === 'string' && filter.value) {
-                        query = query.ilike('called_number', `%${filter.value}%`);
-                    } else if (filter.id === 'has_recording' && typeof filter.value === 'string' && filter.value) {
-                        const isYes = filter.value === 'Yes';
-                        const isInclude = filter.operator !== 'exclude';
-                        if ((isYes && isInclude) || (!isYes && !isInclude)) {
-                            query = query
-                                .not('recording_url', 'is', null)
-                                .neq('recording_url', '');
-                        } else {
-                            query = query.or('recording_url.is.null,recording_url.eq.""');
-                        }
-                    } else if (filter.id === 'calling_platform' && Array.isArray(filter.value) && filter.value.length > 0) {
-                        const mapped = filter.value.map(v => {
-                            const clean = v.toLowerCase().replace(/\s+/g, '');
-                            if (clean === 'tatatele') return 'tatatele';
-                            return clean;
-                        });
-                        query = query.in('calling_platform', mapped);
-                    } else if (filter.id === 'date_range' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
-                        if (typeof filter.value.from === 'string' && filter.value.from) {
-                            query = query.gte('created_at', filter.value.from);
-                        }
-                        if (typeof filter.value.to === 'string' && filter.value.to) {
-                            query = query.lte('created_at', filter.value.to + 'T23:59:59');
-                        }
-                    }
-                });
             }
 
             // Apply pagination
@@ -308,7 +314,7 @@ export default function CallHistoryPage() {
             setTableLoading(false);
             initialLoadDone.current = true;
         }
-    }, [user, currentPage, callLimit, activePlatformTab, activeStatusTab, debouncedSearchTerm, zohoFilters]);
+    }, [user, currentPage, callLimit, activeStatusTab, callLogFilterContext]);
 
     // Handle recording play/pause
     const handlePlayAudio = (e: React.MouseEvent, callId: string, url: string) => {
@@ -409,6 +415,11 @@ export default function CallHistoryPage() {
 
     // Count active Zoho filters
     const activeZohoFiltersCount = zohoFilters ? countActiveZohoFilters(zohoFilters) : 0;
+
+    const pageAgentOptions = useMemo(
+        () => pageAgentsFromCallLogRows(callLogs),
+        [callLogs]
+    );
 
     // Get detailed active filter information for display
     type FilterKind = 'search' | 'zoho';
@@ -593,6 +604,7 @@ export default function CallHistoryPage() {
                     isCollapsed={isFilterCollapsed}
                     onClose={() => setShowZohoFilters(false)}
                     userPermissions={userPermissions}
+                    pageAgentOptions={pageAgentOptions}
                 />
             </div>
 

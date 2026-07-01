@@ -17,6 +17,79 @@ const getHeaders = () => ({
 
 export class SupportTicketService {
   /**
+   * Validate file size
+   */
+  static validateFileSize(file: File, resourceType: 'image' | 'video'): void {
+    const maxSizeMB = resourceType === 'image' ? 1 : 10;
+    const maxSizeBytes = maxSizeMB * 1024 * 1024;
+
+    if (file.size > maxSizeBytes) {
+      throw new Error(
+        `${resourceType === 'image' ? 'Image' : 'Video'} size must be less than ${maxSizeMB}MB`
+      );
+    }
+  }
+
+  /**
+   * Upload file to Cloudinary
+   */
+  static async uploadToCloudinary(
+    file: File,
+    resourceType: 'image' | 'video'
+  ): Promise<string> {
+    try {
+      // Validate file size first
+      this.validateFileSize(file, resourceType);
+
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('folder', 'support_tickets');
+
+      // Parse Cloudinary URL from env
+      const cloudinaryUrl = 'cloudinary://267561471245388:Jf6mRWVjc1Pjr-6L8LQuieN-ytA@ddqs3d1nu';
+      const cloudName = cloudinaryUrl.split('@')[1];
+      const apiKey = cloudinaryUrl.split('://')[1].split(':')[0];
+      const apiSecret = cloudinaryUrl.split(':')[2].split('@')[0];
+
+      // Generate timestamp
+      const timestamp = Math.round(Date.now() / 1000).toString();
+
+      // Create signature for authenticated upload
+      const paramsToSign = `folder=support_tickets&timestamp=${timestamp}${apiSecret}`;
+
+      // Use SubtleCrypto for SHA-1 signature
+      const encoder = new TextEncoder();
+      const dataToHash = encoder.encode(paramsToSign);
+      const hashBuffer = await crypto.subtle.digest('SHA-1', dataToHash);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      const signature = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+
+      formData.append('api_key', apiKey);
+      formData.append('timestamp', timestamp);
+      formData.append('signature', signature);
+
+      const response = await fetch(
+        `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`,
+        {
+          method: 'POST',
+          body: formData
+        }
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error?.message || `Failed to upload ${resourceType}`);
+      }
+
+      const uploadData = await response.json();
+      return uploadData.secure_url;
+    } catch (error) {
+      console.error(`Error uploading ${resourceType} to Cloudinary:`, error);
+      throw error;
+    }
+  }
+
+  /**
    * Get eligible recipients for creating tickets
    */
   static async getEligibleRecipients(): Promise<EligibleRecipient[]> {
@@ -152,12 +225,17 @@ export class SupportTicketService {
   /**
    * Update ticket status
    */
-  static async updateTicketStatus(ticketId: string, status: TicketStatus): Promise<SupportTicket> {
+  static async updateTicketStatus(ticketId: string, status: TicketStatus, deadline?: string): Promise<SupportTicket> {
     try {
+      const body: Record<string, unknown> = { status };
+      if (deadline) {
+        body.deadline = deadline;
+      }
+
       const response = await fetch(`${API_BASE_URL}/api/support-tickets/${ticketId}/status`, {
         method: 'PATCH',
         headers: getHeaders(),
-        body: JSON.stringify({ status })
+        body: JSON.stringify(body)
       });
 
       if (!response.ok) {

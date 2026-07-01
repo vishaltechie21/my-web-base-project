@@ -214,11 +214,12 @@ export default function ProjectDetail() {
     const validKeys = ['available', 'hold', 'strong_hold', 'sold', 'registry', 'resell']
     if (!validKeys.includes(key)) return true
     
+    const viewPlotPerm = `view_plot_${key}` as OrganizationPermission
     const viewPerm = `view_tooltip_${key}` as OrganizationPermission
     const editUnitPerm = `edit_unit_${key}` as OrganizationPermission
     const editTimelinePerm = `edit_timeline_${key}` as OrganizationPermission
     
-    return hasPermission(viewPerm) || hasPermission(editUnitPerm) || hasPermission(editTimelinePerm)
+    return hasPermission(viewPlotPerm) || hasPermission(viewPerm) || hasPermission(editUnitPerm) || hasPermission(editTimelinePerm)
   }, [hasPermission])
 
   // Collect plots for current context (block vs legacy)
@@ -1219,6 +1220,16 @@ export default function ProjectDetail() {
     return hasPermission(permKey)
   }, [hasPermission])
 
+  const isPlotClickable = useCallback((plot: Plot | null): boolean => {
+    if (!plot) {
+      return hasPermission('view_tooltip_available') || hasPermission('edit_unit_available')
+    }
+    const statusSuffix = plot.status === 'empty' ? 'available' : plot.status
+    const viewPermKey = `view_tooltip_${statusSuffix}` as OrganizationPermission
+    const editPermKey = `edit_unit_${statusSuffix}` as OrganizationPermission
+    return hasPermission(viewPermKey) || hasPermission(editPermKey)
+  }, [hasPermission])
+
 
   const statusSummary = useMemo(() => {
     const summary = {
@@ -1364,6 +1375,7 @@ export default function ProjectDetail() {
           isEmpty: false,
           statusColors: PLOT_STATUS_COLORS[plot.status] || null,
           isEditable: isPlotEditable(plot),
+          isClickable: isPlotClickable(plot),
           tooltipContent: getPlotTooltip(plot),
           matchesFilter: true
         }
@@ -1393,6 +1405,7 @@ export default function ProjectDetail() {
         isEmpty: !showPlot,
         statusColors: showPlot && plot ? PLOT_STATUS_COLORS[plot.status] : null,
         isEditable: plot ? isPlotEditable(plot) : true,
+        isClickable: plot ? isPlotClickable(plot) : isPlotClickable(null),
         tooltipContent: showPlot && plot ? getPlotTooltip(plot) : 'Empty slot • Click to add unit',
         matchesFilter
       }
@@ -1412,6 +1425,7 @@ export default function ProjectDetail() {
     filteredPlotIdSet,
     doesEmptySlotMatchFilters,
     isPlotEditable,
+    isPlotClickable,
     getPlotTooltip
   ])
 
@@ -1782,6 +1796,7 @@ export default function ProjectDetail() {
                             plot={cell.plot}
                             statusColors={cell.statusColors}
                             isEditable={cell.isEditable}
+                            isClickable={cell.isClickable}
                             onClick={() => handlePlotClick(cell.gridRow, cell.gridCol, cell.plot)}
                             tooltipContent={cell.tooltipContent}
                           />
@@ -1806,9 +1821,10 @@ export default function ProjectDetail() {
                 onSelectPlot={handlePlotRowClick}
                 onSelectEmptySlot={handleEmptySlotSelection}
                 blockNameMap={blockNameMap}
-                blocks={project.blocks}
+                blocks={project?.blocks}
                 getPlotTooltipContent={getPlotTooltip}
                 isPlotEditable={isPlotEditable}
+                isPlotClickable={isPlotClickable}
                 userRole={profile?.role}
               />
             </>

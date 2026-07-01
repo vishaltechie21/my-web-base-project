@@ -12,6 +12,7 @@ import { usePermissions } from '../../components/layout/permissions-context'
 import { useFilterClearGuard, useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import { validatePasswordLength } from '../../utils/inputSanitizers'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
+import { pageAgentsFromUserRows } from '../../utils/pageAgentOptions'
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
 import TransferAgentsModal from '../../components/TransferAgentsModal'
 import EditManagerModal from '../../components/organizations/EditManagerModal'
@@ -1611,6 +1612,11 @@ export default function MyOrganization() {
 
   const paginatedFlatMembers = flatPagination.pageItems
 
+  const pageAgentOptions = useMemo(
+    () => pageAgentsFromUserRows(paginatedFlatMembers.filter((member) => member.role === 'agent')),
+    [paginatedFlatMembers]
+  )
+
   if (loading) {
     return (
       <div className="mx-auto w-full max-w-7xl">
@@ -2044,6 +2050,7 @@ export default function MyOrganization() {
                   activeFilterCount={activeZohoFiltersCount}
                   isCollapsed={false}
                   onClose={() => setShowZohoFilters(false)}
+                  pageAgentOptions={pageAgentOptions}
                 />
               </div>
             )}

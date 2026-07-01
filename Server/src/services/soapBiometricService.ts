@@ -274,7 +274,7 @@ export class SoapBiometricService {
                         .delete()
                         .in('user_id', userIds)
                         .in('date', uniqueDates)
-                        .eq('attendance_source', 'biometric');
+                        .or('attendance_source.eq.biometric,status.eq.absent');
                 }
 
                 // 5. Process attendance summaries (Daily records)
@@ -703,13 +703,14 @@ export class SoapBiometricService {
             attendance_source: string | null;
             check_in_time: string | null;
             check_out_time: string | null;
+            status: string | null;
         }
 
         const existingAttendanceMap = new Map<string, ExistingAttendance>();
         if (userIdsSet.size > 0 && uniqueDatesSet.size > 0) {
             const { data: allExisting } = await supabase
                 .from('attendance')
-                .select('id, user_id, date, attendance_source, check_in_time, check_out_time')
+                .select('id, user_id, date, attendance_source, check_in_time, check_out_time, status')
                 .in('user_id', Array.from(userIdsSet))
                 .in('date', Array.from(uniqueDatesSet));
             if (allExisting) {
@@ -746,8 +747,8 @@ export class SoapBiometricService {
             const shiftInfo = userData.shift_id ? shiftMap.get(userData.shift_id) : null;
             const existing = existingAttendanceMap.get(`${userId}|${dateStr}`);
 
-            // Skip if manually entered/non-biometric record already exists
-            if (existing && existing.attendance_source !== 'biometric' && existing.attendance_source !== null) {
+            // Skip if manually entered/non-biometric record already exists, unless it is an 'absent' record (which we should overwrite with actual punches)
+            if (existing && existing.attendance_source !== 'biometric' && existing.attendance_source !== null && existing.status !== 'absent') {
                 if (report) report.push({ employee_id: empId, date: dateStr, user_found: true, user_id: userId, action: 'skip', reason: `Source is ${existing.attendance_source}` });
                 continue;
             }

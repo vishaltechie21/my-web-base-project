@@ -107,6 +107,13 @@ export function resolveHomeRoute(
             hasPermission('manage_attendance') ||
             hasPermission('manage_manual_attendance'))),
       path: '/hrms',
+    },    {
+      allowed:
+        hasPermission('module_access_support_tickets') ||
+        hasPermission('access_support_tickets') ||
+        hasPermission('create_support_ticket') ||
+        hasPermission('resolve_support_ticket'),
+      path: '/support-tickets',
     },
   ];
 

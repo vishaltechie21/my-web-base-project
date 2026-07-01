@@ -8,6 +8,7 @@ import { EmployeeService } from '../../services/employeeService'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { hasPermissionSync } from '../../utils/permissions'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter, type ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
+import { pageAgentsFromUserRows } from '../../utils/pageAgentOptions'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
@@ -478,6 +479,11 @@ export default function Employees() {
   const endIndex = startIndex + itemsPerPage
   const paginatedEmployees = filteredEmployees.slice(startIndex, endIndex)
 
+  const pageAgentOptions = useMemo(
+    () => pageAgentsFromUserRows(paginatedEmployees),
+    [paginatedEmployees]
+  )
+
   // Reset to first page when filters change
   useEffect(() => {
     setCurrentPage(1)
@@ -554,6 +560,7 @@ export default function Employees() {
             activeFilterCount={activeFilterCount}
             isCollapsed={false}
             onClose={() => setShowFilters(false)}
+            pageAgentOptions={pageAgentOptions}
           />
         </div>
       )}
