@@ -5,6 +5,8 @@ import { useProfile } from '../../hooks/useProfile';
 import { formatDateTime } from '../../utils/timeFormat';
 import { buildPhoneVariants } from '../../utils/phoneUtils';
 import Swal from 'sweetalert2';
+import { API_BASE_URL } from '../../api';
+import { getTeamScopeUserIds, hasTeamVisibility } from '../../utils/teamVisibility';
 
 interface CallDetails {
   id: string;
@@ -26,7 +28,7 @@ interface CallDetails {
   description: string | null;
   created_at: string;
   updated_at: string;
-  calling_platform?: 'tata_tele' | 'callerdesk' | null;
+  calling_platform?: 'tata_tele' | 'callerdesk' | 'ivrwale' | null;
   tata_agent_name?: string | null;
   tata_agent_id?: string | null;
   tata_agent_number?: string | null;
@@ -135,49 +137,25 @@ export default function CallDetails() {
       // Verify role-based access permissions
       let hasAccess = false;
 
-      if (user.role === 'organization') {
-        // Organization can see all calls in their org
+      if (user.role === 'organization' || user.role === 'administrator') {
+        // Organization and Administrator can see all calls in their org
         hasAccess = true;
       } else if (user.role === 'other' && user.profile_type === 'trainer') {
         // Trainer can see all calls (since they are essentially an admin for calls)
         hasAccess = true;
-      } else if (user.role === 'agent') {
-        // Agent can see their own calls
-        if (callData.agent_id === user.id) {
+      } else if (hasTeamVisibility(user)) {
+        // Users with team visibility can see calls of agents in their team scope
+        const teamUserIds = getTeamScopeUserIds(user);
+        if (callData.agent_id && teamUserIds.includes(callData.agent_id)) {
           hasAccess = true;
-        } else if (user.phone) {
-          // Check if call matches agent's phone variants
-          const variants = buildPhoneVariants(user.phone);
-          const callerMatch = variants.some(v =>
-            callData.caller_number?.includes(v) ||
-            callData.called_number?.includes(v)
-          );
-          if (callerMatch) {
-            hasAccess = true;
-          }
-        }
-      } else if (user.role === 'manager') {
-        // Manager can see calls from agents under them
-        if (callData.agent_id) {
-          const { data: agentData } = await supabase
-            .from('users')
-            .select('id, parent_id')
-            .eq('id', callData.agent_id)
-            .eq('role', 'agent')
-            .single();
-
-          if (agentData && agentData.parent_id === user.id) {
-            hasAccess = true;
-          }
         }
 
         // Also check by phone variants if agent_id doesn't match
-        if (!hasAccess) {
+        if (!hasAccess && teamUserIds.length > 0) {
           const { data: teamAgents } = await supabase
             .from('users')
             .select('id, phone')
-            .eq('parent_id', user.id)
-            .eq('role', 'agent');
+            .in('id', teamUserIds);
 
           if (teamAgents && teamAgents.length > 0) {
             for (const agent of teamAgents) {
@@ -193,6 +171,21 @@ export default function CallDetails() {
                 }
               }
             }
+          }
+        }
+      } else {
+        // Users without team visibility (e.g. regular agents) can only see their own calls
+        if (callData.agent_id === user.id) {
+          hasAccess = true;
+        } else if (user.phone) {
+          // Check if call matches agent's phone variants
+          const variants = buildPhoneVariants(user.phone);
+          const callerMatch = variants.some(v =>
+            callData.caller_number?.includes(v) ||
+            callData.called_number?.includes(v)
+          );
+          if (callerMatch) {
+            hasAccess = true;
           }
         }
       }
@@ -483,6 +476,24 @@ export default function CallDetails() {
     }
   };
 
+  const getPlayUrl = (url: string | null | undefined): string => {
+    if (!url) return '';
+    if (url.startsWith('http:')) {
+      const savedSession = localStorage.getItem('user_session');
+      let token = '';
+      if (savedSession) {
+        try {
+          const parsed = JSON.parse(savedSession);
+          token = parsed.token || '';
+        } catch (e) {
+          console.error('Error parsing session for audio auth:', e);
+        }
+      }
+      return `${API_BASE_URL}/api/call-logs/${callId}/recording?token=${encodeURIComponent(token)}`;
+    }
+    return url;
+  };
+
   if (loading) {
     return (
       <div className="mx-auto w-full max-w-7xl">
@@ -538,7 +549,7 @@ export default function CallDetails() {
           <h1 className="text-4xl font-bold text-neutral-800">Call Details</h1>
         </div>
         <p className="text-neutral-600 text-lg">
-          Detailed information about {callDetails.calling_platform === 'tata_tele' ? 'Smartflo Call ID' : 'Caller Desk ID'}: {callDetails.smartflo_call_id}
+          Detailed information about {callDetails.calling_platform === 'ivrwale' ? 'IVRWale ID' : callDetails.calling_platform === 'tata_tele' ? 'Smartflo Call ID' : 'Caller Desk ID'}: {callDetails.smartflo_call_id}
         </p>
       </div>
 
@@ -565,7 +576,7 @@ export default function CallDetails() {
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">
                 <i className="fas fa-phone text-primary mr-2"></i>
-                Caller Number
+                {callDetails.call_type === 'outbound' ? "Agent's Number" : "Lead's Number"}
               </label>
               <p className="text-lg font-mono text-neutral-800">
                 {callDetails.call_type === 'outbound'
@@ -577,7 +588,7 @@ export default function CallDetails() {
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">
                 <i className="fas fa-phone-alt text-primary mr-2"></i>
-                Called Number
+                {callDetails.call_type === 'outbound' ? "Lead's Number" : "Agent's Number"}
               </label>
               <p className="text-lg font-mono text-neutral-800">
                 {callDetails.call_type === 'outbound'
@@ -703,7 +714,7 @@ export default function CallDetails() {
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">
                 <i className="fas fa-id-badge text-primary mr-2"></i>
-                {callDetails?.calling_platform === 'tata_tele' ? 'Smartflo Call ID' : 'Caller Desk ID'}
+                {callDetails?.calling_platform === 'ivrwale' ? 'IVRWale ID' : callDetails?.calling_platform === 'tata_tele' ? 'Smartflo Call ID' : 'Caller Desk ID'}
               </label>
               <p className="text-lg font-mono text-neutral-800">{callDetails?.smartflo_call_id}</p>
             </div>
@@ -719,7 +730,7 @@ export default function CallDetails() {
                     
                     <audio
                       controls
-                      src={callDetails.recording_url}
+                      src={getPlayUrl(callDetails.recording_url)}
                       className="w-full max-w-md"
                       preload="metadata"
                     >

@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useProfile } from '../hooks/useProfile';
-import { supabase } from '../lib/supabase';
 import { useCall } from '../hooks/useCall';
 import Swal from 'sweetalert2';
 import { AI_AGENT_TYPE, getAgentType } from '../types/user';
+import { fetchActiveCallingPlatforms } from '../services/callingPlatformApi';
+import { fetchUserForAssignment } from '../services/leadsServerApi';
 
 interface ClickToCallProps {
   leadId: string;
@@ -43,101 +44,53 @@ export default function ClickToCall({
   const menuRef = useRef<HTMLDivElement>(null);
 
   const loadAssignedAgentType = useCallback(async () => {
-    if (!assignedAgentId) {
-      setAssignedAgentProfileType(null);
-      return null;
-    }
-
-    const { data, error } = await supabase
-      .from('users')
-      .select('agent_type, profile_type, preferences')
-      .eq('id', assignedAgentId)
-      .eq('role', 'agent')
-      .maybeSingle();
-
-    if (error) {
-      console.error('Error loading assigned agent type:', error);
+    const assigneeId = assignedAgentId || user?.id;
+    if (!assigneeId) {
       setAssignedAgentProfileType(null);
       setAssignedAiProvider(null);
       return null;
     }
 
-    const resolvedAgentType = getAgentType(data ? {
-      profile_type: data.profile_type,
-      agent_type: data.agent_type === 'human' || data.agent_type === 'ai' ? data.agent_type : null
-    } : null);
-    const rawProvider = String((data?.preferences as Record<string, unknown> | null)?.ai_calling_provider || '').trim().toLowerCase();
-    const resolvedProvider: 'vobiz' | 'callerdesk' | null =
-      rawProvider === 'vobiz' || rawProvider === 'callerdesk' ? rawProvider : null;
-    setAssignedAgentProfileType(resolvedAgentType);
-    setAssignedAiProvider(resolvedProvider);
-    return resolvedAgentType;
-  }, [assignedAgentId]);
+    try {
+      const assignee = await fetchUserForAssignment(assigneeId);
+      const resolvedAgentType = getAgentType({
+        profile_type: assignee.profile_type ?? null,
+        agent_type:
+          assignee.agent_type === 'human' || assignee.agent_type === 'ai'
+            ? assignee.agent_type
+            : null
+      });
+      const rawProvider = String(
+        (assignee.preferences as Record<string, unknown> | null)?.ai_calling_provider || ''
+      )
+        .trim()
+        .toLowerCase();
+      const resolvedProvider: 'vobiz' | 'callerdesk' | null =
+        rawProvider === 'vobiz' || rawProvider === 'callerdesk' ? rawProvider : null;
+      setAssignedAgentProfileType(resolvedAgentType);
+      setAssignedAiProvider(resolvedProvider);
+      return resolvedAgentType;
+    } catch (error) {
+      console.error('Error loading assigned user calling profile:', error);
+      setAssignedAgentProfileType(null);
+      setAssignedAiProvider(null);
+      return null;
+    }
+  }, [assignedAgentId, user?.id]);
 
-  // Check which platforms are configured
   const checkPlatforms = useCallback(async () => {
     if (!user?.id) return;
-    const organizationId = user.organization_id || user.id;
 
     try {
-      // Check Tata Tele
-      let tataConfig = null;
-
-      try {
-        const result = await supabase
-          .from('organization_tata_tele_config')
-          .select('id, calling_platform')
-          .eq('organization_id', organizationId)
-          .eq('is_active', true)
-          .eq('calling_platform', 'tata_tele')
-          .maybeSingle();
-
-        tataConfig = result.data;
-      } catch {
-        // Fallback logic omitted for brevity as it was lengthy, assuming basic check is sufficient or reusing existing if absolutely needed.
-        // To keep it simple and robust, we'll try the basic check. If users rely on the fallback (no calling_platform col), they should migrate.
-        // But to be safe, I'll include a simple fallback.
-        const result = await supabase
-          .from('organization_tata_tele_config')
-          .select('id')
-          .eq('organization_id', organizationId)
-          .eq('is_active', true)
-          .maybeSingle();
-        tataConfig = result.data;
-      }
-
-      setTataTeleConfigured(!!tataConfig);
-
-      // Check CallerDesk
-      const callerDeskResult = await supabase
-        .from('organization_tata_tele_config')
-        .select('id')
-        .eq('organization_id', organizationId)
-        .eq('is_active', true)
-        .eq('calling_platform', 'callerdesk')
-        .maybeSingle();
-
-      const callerDeskConfig = callerDeskResult.data;
-
-      // Fallback for CallerDesk (check integration_key if calling_platform is missing/null)
-      let finalCallerDeskConfig = callerDeskConfig;
-      if (!finalCallerDeskConfig) {
-        const fallbackResult = await supabase
-          .from('organization_tata_tele_config')
-          .select('id')
-          .eq('organization_id', organizationId)
-          .eq('is_active', true)
-          .not('integration_key', 'is', null)
-          .maybeSingle();
-        finalCallerDeskConfig = fallbackResult.data;
-      }
-
-      setCallerDeskConfigured(!!finalCallerDeskConfig);
-
+      const platforms = await fetchActiveCallingPlatforms();
+      setTataTeleConfigured(platforms.tata);
+      setCallerDeskConfigured(platforms.callerdesk);
     } catch (err) {
       console.error('Error checking platform configurations:', err);
+      setTataTeleConfigured(false);
+      setCallerDeskConfigured(false);
     }
-  }, [user]);
+  }, [user?.id]);
 
   useEffect(() => {
     checkPlatforms();
@@ -234,8 +187,9 @@ export default function ClickToCall({
       return;
     }
 
-    if (!assignedAgentId) {
-      setError('No agent assigned to this lead. Please assign an agent first.');
+    const effectiveAssigneeId = assignedAgentId || user.id;
+    if (!effectiveAssigneeId) {
+      setError('No user assigned to this lead. Please assign an owner first.');
       return;
     }
 
@@ -281,7 +235,7 @@ export default function ClickToCall({
         leadId,
         phoneNumber,
         leadName: leadName || 'Unknown Lead',
-        assignedAgentId,
+        assignedAgentId: effectiveAssigneeId,
         platform,
         aiProvider: platform === 'ai_agent' ? (assignedAiProvider || 'vobiz') : undefined
       });

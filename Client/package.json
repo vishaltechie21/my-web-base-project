@@ -10,8 +10,10 @@
     "build:dev": "tsc -b && vite build --mode development",
     "build:prod": "tsc -b && vite build --mode production",
     "lint": "eslint .",
+    "validate:phase3": "node src/scripts/runPhase3Validation.mjs",
     "preview": "vite preview",
-    "preview:prod": "vite preview --mode production"
+    "preview:prod": "vite preview --mode production",
+    "update-routes": "node c:/Users/user/.gemini/antigravity-ide/brain/68352e06-16ec-478a-8bc6-47e92a99a5ee/scratch/update_routes.js"
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "7.0.1",
@@ -20,6 +22,7 @@
     "@types/react": "19.2.0",
     "@types/react-dom": "19.2.0",
     "axios": "^1.13.6",
+    "core-js": "^3.49.0",
     "cors": "^2.8.5",
     "date-fns": "^4.1.0",
     "express": "^5.1.0",
@@ -47,6 +50,7 @@
     "@types/xlsx": "^0.0.35",
     "@vitejs/plugin-react": "^5.0.3",
     "autoprefixer": "^10.4.21",
+    "baseline-browser-mapping": "^2.10.29",
     "dotenv": "^17.2.2",
     "eslint": "9.36.0",
     "eslint-plugin-react-hooks": "5.2.0",

@@ -1,5 +1,13 @@
 import { supabase } from '../config/database.js';
-import { assertCanViewLead, getManagerAgentIds, type LeadAccessContext } from './leadAccess.js';
+import { assertCanViewLead, type LeadAccessContext } from './leadAccess.js';
+import { LeadAccessService } from './LeadAccessService.js';
+import { shouldAutoAssignLeadToCreator } from '../authorization/leadAuthorization.js';
+import {
+  assertLeadRecord,
+  assertLeadRecords,
+  LeadSourceTrackingService,
+  type LeadRecord,
+} from './leadSourceTrackingService.js';
 
 export interface CreateLeadParams {
   name: string;
@@ -20,6 +28,7 @@ export interface UpdateLeadParams {
   userRole: string;
   userId: string;
   organizationId?: string | null;
+  assignerPermissions?: string[] | null;
 }
 
 export interface LeadQueryParams {
@@ -36,23 +45,25 @@ export class LeadsService {
   /**
    * Fetch all leads based on role
    */
-  static async getLeads(organizationId: string, userRole: string, userId: string, queryParams: LeadQueryParams) {
+  static async getLeads(organizationId: string, userRole: string, userId: string, queryParams: LeadQueryParams, permissions?: string[]) {
     let query = supabase.from('leads').select('*, users!leads_assigned_to_fkey(name, email)');
 
-    // Role-based filtering
-    if (userRole === 'organization' || userRole === 'other') {
-      query = query.eq('organization_id', organizationId);
-    } else if (userRole === 'manager') {
-      const { data: agents } = await supabase.from('users').select('id').eq('parent_id', userId);
-      const agentIds = agents?.map(a => a.id) || [];
-      if (agentIds.length > 0) {
-        query = query.in('assigned_to', agentIds);
-      } else {
-        query = query.eq('assigned_to', userId); // Fallback
-      }
-    } else if (userRole === 'agent' || userRole === 'channel_partner') {
-      query = query.eq('assigned_to', userId);
+    const ctx: LeadAccessContext = {
+      userId,
+      userRole,
+      organizationId: userRole === 'organization' ? userId : organizationId,
+      permissions,
+    };
+
+    let managerAssigneeIds: string[] | undefined;
+    if (userRole !== 'administrator' && userRole !== 'organization') {
+      managerAssigneeIds = await LeadAccessService.getManagerVisibleAssigneeIds(
+        userId,
+        ctx.organizationId
+      );
     }
+
+    query = LeadAccessService.applyLeadListVisibility(query, ctx, { managerAssigneeIds });
 
     if (queryParams.is_deal) {
       query = query.eq('is_deal', queryParams.is_deal === 'true');
@@ -61,37 +72,67 @@ export class LeadsService {
     if (queryParams.status) query = query.eq('status', queryParams.status);
     if (queryParams.source) query = query.eq('source', queryParams.source);
     if (queryParams.phone) query = query.ilike('phone', `%${queryParams.phone}%`);
-    
+
     // Pagination
     const page = parseInt(queryParams.page || '1') || 1;
     const limit = parseInt(queryParams.limit || '1000') || 1000;
     const start = (page - 1) * limit;
     const end = start + limit - 1;
-    
+
     query = query.range(start, end).order('created_at', { ascending: false });
 
     const { data, error, count } = await query;
     if (error) throw error;
-    
-    return { data, count };
+    const leads = data || [];
+    assertLeadRecords(leads);
+
+    // Safely attach tracking data - if it fails, return leads without tracking
+    let leadsWithTracking
+    try {
+      leadsWithTracking = await LeadSourceTrackingService.attachTrackingToLeads(leads);
+    } catch (trackingError) {
+      console.error('Failed to attach lead source tracking, returning leads without tracking:', trackingError);
+      // Return leads with empty tracking arrays as fallback
+      leadsWithTracking = leads.map(lead => ({
+        ...lead,
+        lead_source_tracking: [],
+        total_enquiries: Math.max(Number(lead.enquiry_count ?? 1), 1),
+      }));
+    }
+
+    return { data: leadsWithTracking, count };
   }
 
-  static async getLeadById(id: string, userRole: string, userId: string, organizationId?: string | null) {
+  static async getLeadById(id: string, userRole: string, userId: string, organizationId?: string | null, permissions?: string[]) {
     const { data: lead, error } = await supabase.from('leads').select('*').eq('id', id).maybeSingle();
     if (error) throw error;
     if (!lead) throw new Error('Lead not found');
+    assertLeadRecord(lead);
 
-    const ctx: LeadAccessContext = { userId, userRole, organizationId };
-    let managerAgentIds: string[] | undefined;
-    if (userRole === 'manager') {
-      managerAgentIds = await getManagerAgentIds(userId);
+    const ctx: LeadAccessContext = { userId, userRole, organizationId, permissions };
+    let managerAssigneeIds: string[] | undefined;
+    if (userRole !== 'administrator' && userRole !== 'organization') {
+      managerAssigneeIds = await LeadAccessService.getManagerVisibleAssigneeIds(userId, organizationId);
     }
-    assertCanViewLead(lead as { organization_id?: string | null; assigned_to?: string | null }, ctx, managerAgentIds);
+    assertCanViewLead(lead as { organization_id?: string | null; assigned_to?: string | null }, ctx, managerAssigneeIds);
 
-    return this.applySiteVisitDefaults(lead as Record<string, unknown>);
+    const leadWithDefaults = await this.applySiteVisitDefaults(lead);
+
+    // Safely attach tracking data - if it fails, return lead without tracking
+    try {
+      return await LeadSourceTrackingService.attachTrackingToLead(leadWithDefaults);
+    } catch (trackingError) {
+      console.error('Failed to attach lead source tracking, returning lead without tracking:', trackingError);
+      // Return lead with empty tracking arrays as fallback
+      return {
+        ...leadWithDefaults,
+        lead_source_tracking: [],
+        total_enquiries: Math.max(Number(leadWithDefaults.enquiry_count ?? 1), 1),
+      };
+    }
   }
 
-  private static async applySiteVisitDefaults(lead: Record<string, unknown>) {
+  private static async applySiteVisitDefaults(lead: LeadRecord): Promise<LeadRecord> {
     const subsourceValue = String(lead.subsource || '')
       .toLowerCase()
       .trim();
@@ -108,11 +149,12 @@ export class LeadsService {
     const { data, error } = await supabase
       .from('leads')
       .update(updatePayload)
-      .eq('id', lead.id as string)
+      .eq('id', lead.id)
       .select('*')
       .single();
     if (error || !data) return lead;
-    return data as Record<string, unknown>;
+    assertLeadRecord(data);
+    return data;
   }
 
   static async getAssignedUserProfile(userId: string) {
@@ -159,11 +201,12 @@ export class LeadsService {
     userRole: string,
     userId: string,
     organizationId: string | null | undefined,
-    leadOrganizationId: string | null | undefined
+    leadOrganizationId: string | null | undefined,
+    assignerPermissions?: string[] | null
   ) {
     const { data: assignee, error } = await supabase
       .from('users')
-      .select('id, name, email, role, organization_id, parent_id, status')
+      .select('id, name, email, role, organization_id, parent_id, status, permissions')
       .eq('id', assigneeId)
       .single();
     if (error || !assignee) throw new Error('Assignee not found');
@@ -171,27 +214,13 @@ export class LeadsService {
       throw new Error('Assignee is not active');
     }
 
-    if (userRole === 'organization') {
-      if (!['agent', 'independent_agent', 'channel_partner'].includes(assignee.role)) {
-        throw new Error('Invalid assignee role');
-      }
-      if (assignee.organization_id !== userId) {
-        throw new Error('You can only assign to users in your organization');
-      }
-    } else if (userRole === 'manager' || userRole === 'channel_partner') {
-      if (assignee.role !== 'agent' || assignee.parent_id !== userId) {
-        throw new Error('You can only assign to agents under your management');
-      }
-    } else if (userRole === 'administrator') {
-      if (!['agent', 'independent_agent', 'channel_partner'].includes(assignee.role)) {
-        throw new Error('Invalid assignee role');
-      }
-      if (leadOrganizationId && assignee.organization_id !== leadOrganizationId) {
-        throw new Error('Assignee must belong to the lead organization');
-      }
-    } else {
-      throw new Error('Forbidden');
-    }
+    const ctx: LeadAccessContext = {
+      userId,
+      userRole,
+      organizationId: organizationId ?? null,
+      permissions: assignerPermissions ?? null,
+    };
+    await LeadAccessService.assertCanAssignLeadTo(assignee, ctx, leadOrganizationId);
 
     return assignee;
   }
@@ -216,9 +245,8 @@ export class LeadsService {
     organizationId?: string | null
   ) {
     if (!leadIds.length) return { success: true, deleted: 0 };
-    if (!(userRole === 'administrator' || userRole === 'organization' || userRole === 'manager')) {
-      throw new Error('Forbidden');
-    }
+    // Authorization is handled upstream by the authorize('leads', 'delete') middleware
+    // which checks the delete_lead_btn permission.
 
     for (const id of leadIds) {
       await this.getLeadById(id, userRole, userId, organizationId);
@@ -233,14 +261,15 @@ export class LeadsService {
     assigneeId: string,
     userRole: string,
     userId: string,
-    organizationId?: string | null
+    organizationId?: string | null,
+    assignerPermissions?: string[] | null
   ) {
     if (!leadIds.length) return { success: true, updated: 0 };
 
-    const leads: Record<string, unknown>[] = [];
+    const leads: LeadRecord[] = [];
     for (const id of leadIds) {
       const lead = await this.getLeadById(id, userRole, userId, organizationId);
-      leads.push(lead as Record<string, unknown>);
+      leads.push(lead);
     }
 
     for (const lead of leads) {
@@ -249,7 +278,8 @@ export class LeadsService {
         userRole,
         userId,
         organizationId,
-        lead.organization_id as string | null
+        lead.organization_id as string | null,
+        assignerPermissions
       );
     }
 
@@ -258,17 +288,34 @@ export class LeadsService {
     return { success: true, updated: leadIds.length };
   }
 
-  static async createLead(userId: string, userRole: string, params: CreateLeadParams) {
+  static async createLead(
+    userId: string,
+    userRole: string,
+    params: CreateLeadParams,
+    creatorPermissions?: string[] | null
+  ) {
     // The frontend sends 'name' but the leads table uses 'full_name'
     const name = params.name || params.full_name as string | undefined;
     if (!name || !params.phone) {
       throw new Error('Name and phone are required fields');
     }
 
-    // Determine assigned_to logic based on role if not explicitly provided
+    // Auto-assign when creator has assign_lead (permission-based, not role-based)
     let assigned_to = params.assigned_to;
-    if (!assigned_to && (userRole === 'agent' || userRole === 'independent_agent' || userRole === 'manager' || userRole === 'channel_partner')) {
+    if (!assigned_to && shouldAutoAssignLeadToCreator(creatorPermissions, userRole)) {
       assigned_to = userId;
+    }
+
+    if (assigned_to) {
+      const leadOrgId = params.organization_id || (userRole === 'organization' ? userId : null);
+      await this.fetchAssigneeAndAssert(
+        assigned_to,
+        userRole,
+        userId,
+        leadOrgId,
+        leadOrgId,
+        creatorPermissions
+      );
     }
 
     // Build a clean insert payload with only valid leads table columns.
@@ -278,16 +325,95 @@ export class LeadsService {
       name: _name,        // not a leads column — mapped to full_name below
       budget: _budget,    // not a leads column
       source: _source,    // not a leads column — mapped to lead_source below
+      updated_at: _updated_at, // not a leads column (doesn't exist yet)
       ...cleanParams
     } = params as Record<string, unknown>;
+
+    const leadSource = LeadSourceTrackingService.normalizeSourceName(
+      cleanParams.lead_source || _source,
+      'Manual Entry'
+    );
+    const existingLead = await LeadSourceTrackingService.findExistingLeadByPhone({
+      organizationId: typeof cleanParams.organization_id === 'string' ? cleanParams.organization_id : null,
+      phone: typeof cleanParams.phone === 'string' ? cleanParams.phone : null,
+      mobile: typeof cleanParams.mobile === 'string' ? cleanParams.mobile : null,
+    });
+
+    if (existingLead) {
+      // If an existing lead already exists and is assigned to another user,
+      // agents should not be allowed to create a duplicate lead under their own account.
+      if (
+        existingLead.assigned_to &&
+        existingLead.assigned_to !== userId &&
+        userRole !== 'organization' &&
+        userRole !== 'administrator'
+      ) {
+        throw new Error('Lead already assigned to another agent');
+      }
+      const nextCount = await LeadSourceTrackingService.incrementLeadEnquiryCount(
+        existingLead.id,
+        existingLead.enquiry_count
+      );
+      await LeadSourceTrackingService.incrementSourceTracking(existingLead.id, leadSource);
+
+      const { data: updatedExisting, error: fetchError } = await supabase
+        .from('leads')
+        .select('*')
+        .eq('id', existingLead.id)
+        .single();
+
+      if (fetchError || !updatedExisting) {
+        throw new Error(fetchError?.message || 'Failed to load existing lead');
+      }
+      assertLeadRecord(updatedExisting);
+
+      const hydratedLead = await LeadSourceTrackingService.attachTrackingToLead({
+        ...updatedExisting,
+        enquiry_count: nextCount,
+      });
+      return hydratedLead;
+    }
 
     const insertPayload = {
       ...cleanParams,
       full_name: (cleanParams.full_name as string) || name,
-      lead_source: (cleanParams.lead_source as string) || (_source as string) || null,
+      lead_source: leadSource,
       assigned_to,
+      enquiry_count: 1,
       created_at: new Date().toISOString(),
     };
+
+    // Re-check for existing lead just before insert to avoid race-condition duplicates
+    const recheckExisting = await LeadSourceTrackingService.findExistingLeadByPhone({
+      organizationId: typeof cleanParams.organization_id === 'string' ? cleanParams.organization_id : null,
+      phone: typeof cleanParams.phone === 'string' ? cleanParams.phone : null,
+      mobile: typeof cleanParams.mobile === 'string' ? cleanParams.mobile : null,
+    });
+
+    if (recheckExisting) {
+      // another process created the lead in the meantime — increment enquiry/source tracking and return it
+      const nextCount = await LeadSourceTrackingService.incrementLeadEnquiryCount(
+        recheckExisting.id,
+        recheckExisting.enquiry_count
+      );
+      await LeadSourceTrackingService.incrementSourceTracking(recheckExisting.id, leadSource);
+
+      const { data: updatedExisting, error: fetchError } = await supabase
+        .from('leads')
+        .select('*')
+        .eq('id', recheckExisting.id)
+        .single();
+
+      if (fetchError || !updatedExisting) {
+        throw new Error(fetchError?.message || 'Failed to load existing lead');
+      }
+      assertLeadRecord(updatedExisting);
+
+      return LeadSourceTrackingService.attachTrackingToLead({
+        ...updatedExisting,
+        enquiry_count: nextCount,
+      });
+    }
 
     const { data, error } = await supabase.from('leads').insert(insertPayload).select().single();
 
@@ -295,24 +421,36 @@ export class LeadsService {
       console.error('Supabase createLead error:', error);
       throw new Error(error.message || 'Failed to create lead');
     }
-    
+    assertLeadRecord(data);
+    await LeadSourceTrackingService.createInitialTracking(
+      data.id,
+      leadSource,
+      typeof data.created_at === 'string' ? data.created_at : null
+    );
+
     // Add timeline event
-    await supabase.from('timeline_events').insert({
+    const { error: timelineError } = await supabase.from('timeline_events').insert({
       lead_id: data.id,
       organization_id: data.organization_id,
       agent_id: userId,
-      event_type: 'lead',
-      event_subtype: 'lead_created',
-      metadata: { source: params.source || (params as Record<string, unknown>).lead_source || 'Manual' },
-      is_system: true
+      event_type: 'status_change',
+      event_subtype: 'status_updated',
+      title: 'Lead Created',
+      description: 'Lead created manually',
+      metadata: { source: leadSource },
+      event_date: new Date().toISOString()
     });
 
-    return data;
+    if (timelineError) {
+      console.error('❌ Failed to create timeline event for manual lead:', timelineError);
+    }
+
+    return LeadSourceTrackingService.attachTrackingToLead(data);
   }
 
   static async updateLead(params: UpdateLeadParams) {
-    const { id, updateData, userRole, userId, organizationId } = params;
-    
+    const { id, updateData, userRole, userId, organizationId, assignerPermissions } = params;
+
     // Verify access first
     const existing = await this.getLeadById(id, userRole, userId, organizationId);
 
@@ -327,7 +465,8 @@ export class LeadsService {
         userRole,
         userId,
         organizationId,
-        (existing as { organization_id?: string | null }).organization_id
+        (existing as { organization_id?: string | null }).organization_id,
+        assignerPermissions
       );
     }
 
@@ -352,13 +491,54 @@ export class LeadsService {
       console.error('Supabase updateLead error:', error);
       throw new Error(error.message || 'Failed to update lead');
     }
+
+    // Add timeline events for status or stage changes
+    const oldStatus = (existing as any).status;
+    const newStatus = cleanUpdateData.status;
+
+    if (newStatus && newStatus !== oldStatus) {
+      await supabase.from('timeline_events').insert({
+        lead_id: id,
+        organization_id: (existing as any).organization_id,
+        agent_id: userId,
+        event_type: 'status_change',
+        event_subtype: 'status_updated',
+        title: `Status changed from ${oldStatus || 'Not Contacted'} to ${newStatus}`,
+        description: `Lead status was updated to ${newStatus}`,
+        metadata: {
+          old_status: oldStatus || 'Not Contacted',
+          new_status: newStatus
+        },
+        is_system: true
+      });
+    }
+
+    const oldStage = (existing as any).deal_stage;
+    const newStage = cleanUpdateData.deal_stage;
+
+    if (newStage && newStage !== oldStage) {
+      await supabase.from('timeline_events').insert({
+        lead_id: id,
+        organization_id: (existing as any).organization_id,
+        agent_id: userId,
+        event_type: 'status_change',
+        event_subtype: 'stage_updated',
+        title: `Deal Stage changed from ${oldStage || 'Qualified'} to ${newStage}`,
+        description: `Deal stage was updated to ${newStage}`,
+        metadata: {
+          old_stage: oldStage || 'Qualified',
+          new_stage: newStage
+        },
+        is_system: true
+      });
+    }
+
     return data;
   }
 
   static async deleteLead(id: string, userRole: string, userId: string, organizationId?: string | null) {
-    if (!(userRole === 'administrator' || userRole === 'organization')) {
-      throw new Error('Forbidden');
-    }
+    // Authorization is handled upstream by the authorize('leads', 'delete') middleware
+    // which checks the delete_lead_btn permission.
     await this.getLeadById(id, userRole, userId, organizationId);
     await this.cascadeDeleteLeadIds([id]);
     return { success: true, id };
@@ -378,40 +558,40 @@ export class LeadsService {
     const preparedLeads = leads.map((l, index) => {
       // Validate that lead has name (first_name, last_name, full_name, or name)
       const hasName = l.first_name || l.last_name || l.full_name || l.name;
-      
+
       // Validate that lead has phone (required)
       const hasPhone = l.phone;
-      
+
       if (!hasName) {
         throw new Error(`Row ${index + 1}: Missing name field (first_name, last_name, or full_name required)`);
       }
-      
+
       if (!hasPhone) {
         throw new Error(`Row ${index + 1}: Missing phone number`);
       }
-      
+
       // Build prepared lead with explicit field handling
       const prepared: Record<string, unknown> = {
         // Required fields
         id: l.id,
-        
+
         // Name fields
         first_name: l.first_name || null,
         last_name: l.last_name || null,
         full_name: l.full_name || null,
-        
+
         // Contact fields
         phone: l.phone || null,
         email: l.email || null,
         mobile: l.mobile || null,
-        
+
         // Address fields
         street: l.street || null,
         city: l.city || null,
         state: l.state || null,
         postal_code: l.postal_code || null,
         country: l.country || null,
-        
+
         // Other fields
         title: l.title || null,
         company: l.company || null,
@@ -422,26 +602,26 @@ export class LeadsService {
         web_page: l.web_page || null,
         email_opt_out: l.email_opt_out || null,
         description: l.description || null,
-        
+
         // Status and lead source
         status: l.status || 'Not Contacted',
         lead_source: l.lead_source || 'Excel Import',
-        
+
         // Deal fields
         is_deal: l.is_deal || false,
-        
+
         // Organization and user fields
         organization_id: organizationId,
-        
+
         // Default empty array for plot_ids (required field)
         plot_ids: []
       };
-      
+
       return prepared;
     });
 
     const { data, error } = await supabase.from('leads').insert(preparedLeads).select();
-    
+
     if (error) {
       console.error('❌ Supabase insert error:', {
         code: error.code,
@@ -451,7 +631,7 @@ export class LeadsService {
       });
       throw new Error(`Database insert failed: ${error.message}`);
     }
-    
+
     console.log('✅ Leads inserted successfully:', data?.length);
     return data;
   }
@@ -465,7 +645,7 @@ export class LeadsService {
     } else if (userRole === 'agent') {
       query = query.eq('assigned_to', userId);
     }
-    
+
     const { data, error } = await query;
     if (error) throw error;
 
@@ -481,21 +661,20 @@ export class LeadsService {
   static async convertToSale(leadId: string, saleData: { total_value: number }, userRole: string, userId: string, organizationId?: string | null) {
     // Verify access
     const lead = await this.getLeadById(leadId, userRole, userId, organizationId);
-    
+
     if (lead.is_deal) {
       throw new Error('Lead is already converted to a deal');
     }
 
     // Example logic using a transaction-like process
     const { data: updatedLead, error: leadError } = await supabase.from('leads')
-      .update({ 
-        is_deal: true, 
+      .update({
+        is_deal: true,
         status: 'closed_won',
         deal_value: saleData.total_value,
-        updated_at: new Date().toISOString()
       })
       .eq('id', leadId).select().single();
-      
+
     if (leadError) throw leadError;
 
     // Create sale record

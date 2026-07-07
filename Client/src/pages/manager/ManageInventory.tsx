@@ -1,17 +1,39 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import type { Project, Plot } from '../../types/project'
 import Loader from '../../components/Loader'
+import { usePermissions } from '../../components/layout/permissions-context'
+import { useAuthorizationAccess } from '../../components/layout/authorization-context'
+import { canUserViewUnitsGrid, canUserViewUnitsTable, isPlotHoldOwnedByUser, isPlotSoldOwnedByUser } from '../../utils/unitsAccess'
 
 export default function ManageInventory() {
+    const navigate = useNavigate()
     const { data: profile } = useProfile()
+    const { hasPermission } = usePermissions()
+    const { can } = useAuthorizationAccess()
+    const hasTableView = canUserViewUnitsTable(profile ?? null, hasPermission, can)
+    const hasGridView = canUserViewUnitsGrid(profile ?? null, hasPermission, can)
+    const onlyViewAvailable = hasPermission('view_tooltip_available') &&
+        !hasPermission('view_tooltip_hold') &&
+        !hasPermission('view_tooltip_strong_hold') &&
+        !hasPermission('view_tooltip_sold') &&
+        !hasPermission('view_tooltip_registry') &&
+        !hasPermission('view_tooltip_resell')
     const [projects, setProjects] = useState<Project[]>([])
     const [selectedProject, setSelectedProject] = useState<Project | null>(null)
     const [plots, setPlots] = useState<(Plot & { blocks: { name: string } | null })[]>([])
     const [loading, setLoading] = useState(true)
     const [fetchingPlots, setFetchingPlots] = useState(false)
     const [statusFilter, setStatusFilter] = useState<'available' | 'hold'>('available')
+
+    // If permission restricts to available-only, lock the filter
+    useEffect(() => {
+        if (onlyViewAvailable) {
+            setStatusFilter('available')
+        }
+    }, [onlyViewAvailable])
     const [currentPage, setCurrentPage] = useState(1)
     const itemsPerPage = 10
     const [error, setError] = useState<string | null>(null)
@@ -64,6 +86,12 @@ export default function ManageInventory() {
                     ...project,
                     is_hidden: project.is_hidden ?? undefined
                 }))
+
+                if (!hasTableView && hasGridView && normalizedProjects.length > 0) {
+                    navigate(`/projects/${normalizedProjects[0].id}`, { replace: true })
+                    return
+                }
+
                 setProjects(normalizedProjects)
             } catch (err) {
                 console.error('Error loading manager projects:', err)
@@ -74,12 +102,13 @@ export default function ManageInventory() {
         }
 
         loadManagerProjects()
-    }, [profile?.id])
+    }, [profile?.id, hasTableView, hasGridView, navigate])
 
     const handleProjectClick = async (project: Project) => {
         setSelectedProject(project)
         setFetchingPlots(true)
         try {
+            const statusesToFetch: string[] = onlyViewAvailable ? ['available'] : ['available', 'hold']
             const { data: plotData, error: plotError } = await supabase
                 .from('plots')
                 .select(`
@@ -87,7 +116,7 @@ export default function ManageInventory() {
                     blocks (name)
                 `)
                 .eq('project_id', project.id)
-                .in('status', ['available', 'hold'])
+                .in('status', statusesToFetch)
                 .order('plot_number')
 
             if (plotError) throw plotError
@@ -109,7 +138,19 @@ export default function ManageInventory() {
         return styles[status] || 'bg-gray-50 text-gray-700 border-gray-100'
     }
 
-    const filteredPlots = plots.filter(p => p.status === statusFilter)
+    const filteredPlots = plots.filter(p => {
+        const isSuperUser = profile?.role === 'administrator' || profile?.role === 'organization'
+        if (p.status === 'hold' && !isSuperUser && hasPermission('view_own_held_units')) {
+            if (!isPlotHoldOwnedByUser(p, profile)) return false
+        }
+        if (p.status === 'strong_hold' && !isSuperUser && hasPermission('view_own_strong_held_units')) {
+            if (!isPlotHoldOwnedByUser(p, profile)) return false
+        }
+        if (p.status === 'sold' && !isSuperUser && hasPermission('view_own_booked_units')) {
+            if (!isPlotSoldOwnedByUser(p, profile)) return false
+        }
+        return p.status === statusFilter
+    })
     const totalPages = Math.ceil(filteredPlots.length / itemsPerPage)
     const paginatedPlots = filteredPlots.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
 
@@ -119,6 +160,33 @@ export default function ManageInventory() {
     }
 
     if (loading) return <Loader label="Loading your projects..." />
+
+    if (!hasTableView) {
+        if (hasGridView) {
+            return (
+                <div className="mx-auto w-full max-w-7xl p-6">
+                    <div className="text-center py-12">
+                        <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <i className="fas fa-warehouse text-neutral-400 text-2xl"></i>
+                        </div>
+                        <h2 className="text-2xl font-bold text-neutral-900 mb-2">No Projects Assigned</h2>
+                        <p className="text-neutral-600">You have grid layout access, but there are no projects currently assigned to your team.</p>
+                    </div>
+                </div>
+            )
+        }
+        return (
+            <div className="mx-auto w-full max-w-7xl p-6">
+                <div className="text-center py-12">
+                    <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i className="fas fa-ban text-error text-2xl"></i>
+                    </div>
+                    <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
+                    <p className="text-neutral-600">You do not have permission to view the manage inventory list.</p>
+                </div>
+            </div>
+        )
+    }
 
     if (selectedProject) {
         return (
@@ -152,17 +220,19 @@ export default function ManageInventory() {
                             <i className={`fas fa-circle-check ${statusFilter === 'available' ? 'text-emerald-500' : 'text-neutral-400'}`}></i>
                             AVAILABLE
                         </button>
-                        <button
-                            onClick={() => handleStatusFilterChange('hold')}
-                            className={`px-8 py-3 rounded-xl text-sm font-bold transition-all duration-200 flex items-center gap-2 ${
-                                statusFilter === 'hold'
-                                    ? 'bg-white text-amber-600 shadow-sm border border-neutral-100'
-                                    : 'text-neutral-500 hover:text-neutral-700 hover:bg-neutral-50 cursor-pointer border border-transparent'
-                            }`}
-                        >
-                            <i className={`fas fa-hand-paper ${statusFilter === 'hold' ? 'text-amber-500' : 'text-neutral-400'}`}></i>
-                            HOLD
-                        </button>
+                        {!onlyViewAvailable && (
+                            <button
+                                onClick={() => handleStatusFilterChange('hold')}
+                                className={`px-8 py-3 rounded-xl text-sm font-bold transition-all duration-200 flex items-center gap-2 ${
+                                    statusFilter === 'hold'
+                                        ? 'bg-white text-amber-600 shadow-sm border border-neutral-100'
+                                        : 'text-neutral-500 hover:text-neutral-700 hover:bg-neutral-50 cursor-pointer border border-transparent'
+                                }`}
+                            >
+                                <i className={`fas fa-hand-paper ${statusFilter === 'hold' ? 'text-amber-500' : 'text-neutral-400'}`}></i>
+                                HOLD
+                            </button>
+                        )}
                     </div>
 
                     <div className="bg-white px-6 py-3 rounded-2xl shadow-sm border border-neutral-100 min-w-[140px] relative overflow-hidden hidden md:block w-full sm:w-auto self-start sm:self-auto">

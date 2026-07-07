@@ -1,6 +1,6 @@
 create table public.timeline_events (
   id uuid not null default gen_random_uuid (),
-  lead_id text not null,
+  lead_id text null,
   event_type character varying(50) not null,
   event_subtype character varying(50) not null,
   title character varying(255) not null,
@@ -15,10 +15,10 @@ create table public.timeline_events (
   updated_at timestamp with time zone null default now(),
   agent_id uuid not null,
   organization_id uuid not null,
+  entity_type character varying(30) not null default 'lead'::character varying,
   constraint timeline_events_pkey primary key (id),
-  constraint timeline_events_agent_id_fkey foreign KEY (agent_id) references users (id) on delete CASCADE,
-  constraint timeline_events_lead_id_fkey foreign KEY (lead_id) references leads (id) on delete CASCADE,
   constraint timeline_events_organization_id_fkey foreign KEY (organization_id) references users (id) on delete CASCADE,
+  constraint timeline_events_agent_id_fkey foreign KEY (agent_id) references users (id) on delete CASCADE,
   constraint timeline_events_priority_check check (
     (
       (priority)::text = any (
@@ -52,6 +52,35 @@ create table public.timeline_events (
       )
     )
   ),
+  constraint timeline_events_event_subtype_check check (
+    (
+      (event_subtype)::text = any (
+        array[
+          ('inbound_call'::character varying)::text,
+          ('outbound_call'::character varying)::text,
+          ('email_sent'::character varying)::text,
+          ('email_received'::character varying)::text,
+          ('meeting_scheduled'::character varying)::text,
+          ('meeting_completed'::character varying)::text,
+          ('status_updated'::character varying)::text,
+          ('task_created'::character varying)::text,
+          ('task_completed'::character varying)::text,
+          ('document_uploaded'::character varying)::text,
+          ('lead_assigned'::character varying)::text,
+          ('lead_reassigned'::character varying)::text,
+          ('whatsapp_sent'::character varying)::text,
+          ('whatsapp_received'::character varying)::text,
+          ('lead_created'::character varying)::text,
+          ('stage_updated'::character varying)::text,
+          ('stage_completed'::character varying)::text,
+          ('stage_skipped'::character varying)::text,
+          ('details_updated'::character varying)::text,
+          ('recruitment_completed'::character varying)::text,
+          ('recruitment_rejected'::character varying)::text
+        ]
+      )
+    )
+  ),
   constraint timeline_events_event_type_check check (
     (
       (event_type)::text = any (
@@ -63,29 +92,8 @@ create table public.timeline_events (
             'status_change'::character varying,
             'task'::character varying,
             'document'::character varying,
-            'assignment'::character varying
-          ]
-        )::text[]
-      )
-    )
-  ),
-  constraint timeline_events_event_subtype_check check (
-    (
-      (event_subtype)::text = any (
-        (
-          array[
-            'inbound_call'::character varying,
-            'outbound_call'::character varying,
-            'email_sent'::character varying,
-            'email_received'::character varying,
-            'meeting_scheduled'::character varying,
-            'meeting_completed'::character varying,
-            'status_updated'::character varying,
-            'task_created'::character varying,
-            'task_completed'::character varying,
-            'document_uploaded'::character varying,
-            'lead_assigned'::character varying,
-            'lead_reassigned'::character varying
+            'assignment'::character varying,
+            'whatsapp'::character varying
           ]
         )::text[]
       )
@@ -133,6 +141,10 @@ where
 create index IF not exists idx_timeline_events_metadata_gin on public.timeline_events using gin (metadata) TABLESPACE pg_default
 where
   ((event_type)::text = 'task'::text);
+
+create index IF not exists idx_timeline_events_entity_type on public.timeline_events using btree (entity_type) TABLESPACE pg_default;
+
+create index IF not exists idx_timeline_events_entity_lookup on public.timeline_events using btree (lead_id, entity_type) TABLESPACE pg_default;
 
 create trigger update_timeline_events_updated_at BEFORE
 update on timeline_events for EACH row

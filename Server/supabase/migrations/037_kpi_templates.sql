@@ -1,4 +1,4 @@
-create table public.kpi_templates (
+create table if not exists public.kpi_templates (
   id uuid not null default gen_random_uuid (),
   organization_id uuid not null,
   name text not null,
@@ -23,6 +23,3 @@ create index IF not exists idx_kpi_templates_category on public.kpi_templates us
 where
   (category is not null);
 
-create trigger trg_kpi_templates_touch_updated_at BEFORE
-update on kpi_templates for EACH row
-execute FUNCTION fn_touch_updated_at ();

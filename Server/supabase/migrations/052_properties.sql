@@ -1,4 +1,4 @@
-create table public.properties (
+create table IF not exists public.properties (
   id uuid not null default gen_random_uuid (),
   user_id uuid null,
   title character varying(255) not null,
@@ -69,3 +69,7 @@ create index IF not exists idx_properties_category on public.properties using bt
 create index IF not exists idx_properties_type on public.properties using btree (listing_type) TABLESPACE pg_default;
 
 create index IF not exists idx_properties_price on public.properties using btree (price) TABLESPACE pg_default;
+
+-- Add foreign key constraint to chats table now that properties table exists
+ALTER TABLE public.chats
+  ADD CONSTRAINT chats_property_id_fkey FOREIGN KEY (property_id) REFERENCES public.properties(id) ON DELETE CASCADE;

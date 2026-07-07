@@ -101,12 +101,12 @@ export class ProjectAgentService {
     }
   }
 
-  static async assignAgentsToProject(projectId: string, agentIds: string[], _user: CrmUserProfile): Promise<void> {
+  static async assignAgentsToProject(projectId: string, agentIds: string[], _user: CrmUserProfile, projectName?: string, agentNames?: string[]): Promise<void> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/project-agents/assign-bulk`, {
         method: 'POST',
         headers: getHeaders(),
-        body: JSON.stringify({ projectId, agentIds })
+        body: JSON.stringify({ projectId, agentIds, projectName, agentNames })
       });
       if (!response.ok) {
         const result = await response.json();

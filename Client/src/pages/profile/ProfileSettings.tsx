@@ -100,12 +100,6 @@ export default function ProfileSettings() {
     })
   }, [profile])
 
-  useEffect(() => {
-    if (profile?.role !== 'administrator' && activeTab === 'security') {
-      setActiveTab('profile')
-    }
-  }, [activeTab, profile?.role])
-
   const MAX_PROFILE_IMAGE_BYTES = 250 * 1024
 
   const handleProfileImageChange = async (file?: File) => {
@@ -710,20 +704,18 @@ export default function ProfileSettings() {
                   <i className="fas fa-user mr-3"></i>
                   Profile Information
                 </button>
-                {profile?.role === 'administrator' && (
-                  <button
-                    onClick={() => {
-                      void handleTabChange('security')
-                    }}
-                    className={`w-full flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors duration-200 ${activeTab === 'security'
-                        ? 'bg-primary text-white'
-                        : 'text-neutral-700 hover:bg-neutral-100'
-                      }`}
-                  >
-                    <i className="fas fa-shield-alt mr-3"></i>
-                    Security & Password
-                  </button>
-                )}
+                <button
+                  onClick={() => {
+                    void handleTabChange('security')
+                  }}
+                  className={`w-full flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors duration-200 ${activeTab === 'security'
+                      ? 'bg-primary text-white'
+                      : 'text-neutral-700 hover:bg-neutral-100'
+                    }`}
+                >
+                  <i className="fas fa-shield-alt mr-3"></i>
+                  Security & Password
+                </button>
                 <button
                   onClick={() => {
                     void handleTabChange('preferences')
@@ -928,15 +920,12 @@ export default function ProfileSettings() {
             )}
 
             
-            {activeTab === 'security' && profile?.role === 'administrator' && (
+            {activeTab === 'security' && (
               <div className="p-6">
                 <div className="mb-6">
                   <h2 className="text-xl font-semibold text-neutral-900 mb-2">Security & Password</h2>
                   <p className="text-neutral-600">
-                    {profile?.role === 'administrator'
-                      ? 'Change your password to keep your account secure.'
-                      : 'Password changes are restricted. Contact your administrator for password updates.'
-                    }
+                    Change your password to keep your account secure.
                   </p>
                 </div>
 
@@ -951,11 +940,7 @@ export default function ProfileSettings() {
                       onChange={(e) => setSecurityData({ ...securityData, currentPassword: e.target.value })}
                       minLength={MIN_PASSWORD_LENGTH}
                       maxLength={MAX_PASSWORD_LENGTH}
-                      className={`w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${profile?.role === 'administrator'
-                          ? 'bg-white text-neutral-900'
-                          : 'bg-neutral-50 text-neutral-500'
-                        }`}
-                      disabled={profile?.role !== 'administrator'}
+                      className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white text-neutral-900"
                     />
                   </div>
 
@@ -969,11 +954,7 @@ export default function ProfileSettings() {
                       onChange={(e) => setSecurityData({ ...securityData, newPassword: e.target.value })}
                       minLength={MIN_PASSWORD_LENGTH}
                       maxLength={MAX_PASSWORD_LENGTH}
-                      className={`w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${profile?.role === 'administrator'
-                          ? 'bg-white text-neutral-900'
-                          : 'bg-neutral-50 text-neutral-500'
-                        }`}
-                      disabled={profile?.role !== 'administrator'}
+                      className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white text-neutral-900"
                     />
                     <p className="text-xs text-neutral-500 mt-1">
                       Password must be between {MIN_PASSWORD_LENGTH} and {MAX_PASSWORD_LENGTH} characters.
@@ -995,14 +976,10 @@ export default function ProfileSettings() {
                       }}
                       minLength={MIN_PASSWORD_LENGTH}
                       maxLength={MAX_PASSWORD_LENGTH}
-                      className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${confirmPasswordError
+                      className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white text-neutral-900 ${confirmPasswordError
                           ? 'border-error focus:ring-error'
                           : 'border-neutral-300'
-                        } ${profile?.role === 'administrator'
-                          ? 'bg-white text-neutral-900'
-                          : 'bg-neutral-50 text-neutral-500'
                         }`}
-                      disabled={profile?.role !== 'administrator'}
                     />
                     {confirmPasswordError && (
                       <p className="mt-1 text-xs text-error" role="alert">
@@ -1014,8 +991,8 @@ export default function ProfileSettings() {
                   <div className="flex justify-end pt-6 border-t border-neutral-200">
                     <button
                       type="submit"
-                      disabled={profile?.role !== 'administrator' || saving}
-                      className={`px-6 py-2 rounded-lg transition-colors duration-200 ${profile?.role === 'administrator' && !saving
+                      disabled={saving}
+                      className={`px-6 py-2 rounded-lg transition-colors duration-200 ${!saving
                           ? 'bg-primary text-white hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2'
                           : 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
                         }`}

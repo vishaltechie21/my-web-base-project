@@ -16,6 +16,17 @@ export interface OverdueUnit extends Plot {
   leads: { id: string, full_name: string, deal_stage: string }[]
 }
 
+export interface OverduePriceUnit {
+  id: string
+  plot_number: string
+  status: string
+  price: number | null
+  overdue_price_date: string | null
+  overdue_price: number | null
+  project_name: string
+  block_name: string | null
+}
+
 // Project interface matching database schema
 export interface Project {
   id: string
@@ -76,6 +87,8 @@ export interface Plot {
   sold_date: string | null
   registry_name: string | null
   expected_registry_date: string | null
+  overdue_price_date: string | null
+  overdue_price: number | null
   created_at: string
   updated_at: string
 }
@@ -129,6 +142,8 @@ export interface CreatePlotData {
   sold_date?: string | null
   registry_name?: string | null
   expected_registry_date?: string | null
+  overdue_price_date?: string | null
+  overdue_price?: number | null
 }
 
 export interface UpdatePlotData {
@@ -150,6 +165,8 @@ export interface UpdatePlotData {
   sold_date?: string | null
   registry_name?: string | null
   expected_registry_date?: string | null
+  overdue_price_date?: string | null
+  overdue_price?: number | null
   updated_at?: string
   exclude_lead_id?: string
 }

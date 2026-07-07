@@ -19,9 +19,11 @@ import {
     getSafeZohoFilters,
     removeSingleZohoFilterValue
 } from '../../utils/zohoFilters';
+import { pageAgentsFromCallLogRows } from '../../utils/pageAgentOptions';
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal';
 import { CALL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils';
 import { API_BASE_URL, getAuthHeaders } from '../../api';
+import { getTeamScopeUserIds, hasTeamVisibility } from '../../utils/teamVisibility';
 
 interface CallLog {
     id: string;
@@ -197,12 +199,22 @@ export default function TataTelePage() {
             const organizationId = user?.organization_id || user?.id;
             if (!organizationId) return;
 
-            const { data: callLogsData, error: callLogsError } = await supabase
+            let logsQuery = supabase
                 .from('call_logs')
                 .select('agent_id')
                 .eq('organization_id', organizationId)
                 .eq('calling_platform', 'tata_tele')
                 .not('agent_id', 'is', null);
+
+            if (user?.role !== 'administrator' && user?.role !== 'organization') {
+                if (hasTeamVisibility(user)) {
+                    logsQuery = logsQuery.in('agent_id', getTeamScopeUserIds(user));
+                } else {
+                    logsQuery = logsQuery.eq('agent_id', user?.id || '');
+                }
+            }
+
+            const { data: callLogsData, error: callLogsError } = await logsQuery;
 
             if (callLogsError) {
                 console.error('Error loading agent IDs from calls:', callLogsError);
@@ -261,33 +273,23 @@ export default function TataTelePage() {
                 query = query.eq('call_status', 'missed');
             }
 
-            // Role-based visibility
-            if (user?.role === 'agent') {
-                const variants = user.phone ? buildPhoneVariants(user.phone) : [];
-
-                if (variants.length > 0) {
-                    const orParts: string[] = [];
-                    variants.forEach((v) => {
-                        orParts.push(`caller_number.ilike.%${v}%`);
-                        orParts.push(`called_number.ilike.%${v}%`);
-                    });
-                    orParts.push(`agent_id.eq.${user.id}`);
-                    query = query.or(orParts.join(','));
+            // Role-independent hierarchy-based scoping
+            if (user?.role !== 'administrator' && user?.role !== 'organization') {
+                if (hasTeamVisibility(user)) {
+                    query = query.in('agent_id', getTeamScopeUserIds(user));
                 } else {
-                    query = query.eq('agent_id', user.id);
-                }
-            } else if (user?.role === 'manager') {
-                const { data: teamAgents } = await supabase
-                    .from('users')
-                    .select('id')
-                    .eq('parent_id', user.id)
-                    .eq('role', 'agent');
-
-                const agentIds = (teamAgents || []).map(a => a.id);
-                if (agentIds.length > 0) {
-                    query = query.in('agent_id', agentIds);
-                } else {
-                    query = query.eq('id', 'no-matching-calls-manager-no-agents');
+                    const variants = user?.phone ? buildPhoneVariants(user.phone) : [];
+                    if (variants.length > 0) {
+                        const orParts: string[] = [];
+                        variants.forEach((v) => {
+                            orParts.push(`caller_number.ilike.%${v}%`);
+                            orParts.push(`called_number.ilike.%${v}%`);
+                        });
+                        orParts.push(`agent_id.eq.${user?.id}`);
+                        query = query.or(orParts.join(','));
+                    } else {
+                        query = query.eq('agent_id', user?.id || '');
+                    }
                 }
             }
 
@@ -531,6 +533,11 @@ export default function TataTelePage() {
     // Count active Zoho filters
     const activeZohoFiltersCount = zohoFilters ? countActiveZohoFilters(zohoFilters) : 0;
 
+    const pageAgentOptions = useMemo(
+        () => pageAgentsFromCallLogRows(callLogs),
+        [callLogs]
+    );
+
     // Get detailed active filter information for display
     type FilterKind = 'search' | 'call_type' | 'agent' | 'lead' | 'zoho'
     interface FilterDetail {
@@ -745,6 +752,7 @@ export default function TataTelePage() {
                     isCollapsed={isFilterCollapsed && !isFilterHovered}
                     onClose={() => setShowZohoFilters(false)}
                     hiddenFilterIds={['calling_platform']}
+                    pageAgentOptions={pageAgentOptions}
                 />
             </div>
             <div className="flex-1 overflow-y-auto bg-neutral-50 px-8 py-8 transition-all duration-300">

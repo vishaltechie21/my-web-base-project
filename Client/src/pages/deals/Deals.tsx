@@ -10,6 +10,7 @@ import Swal from 'sweetalert2'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import Tooltip from '../../components/Tooltip'
 import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
+import { pageAgentsFromAssignedRows } from '../../utils/pageAgentOptions'
 import { formatDate } from '../../utils/dateFormat'
 import DealSourceStats from '../../components/DealSourceStats'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
@@ -19,6 +20,28 @@ import { DEAL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
 import TaskWidget from '../../components/TaskWidget'
 import { StatCard } from '../../components/StatCards.tsx'
 import Loader from '../../components/Loader'
+import { useActivityLog } from '../../hooks/useActivityLog'
+
+const REOPEN_DEALS_HIDDEN_FILTER_IDS = [
+  'purpose_of_buying',
+  'interested_in_location',
+  'deal_stage',
+  'deal_value',
+  'company',
+] as const
+
+const sanitizeReopenDealsFilters = (filters: ZohoFilterData | null): ZohoFilterData | null => {
+  if (!filters?.fieldFilters) return filters
+
+  const hidden = new Set<string>(REOPEN_DEALS_HIDDEN_FILTER_IDS)
+  const fieldFilters = filters.fieldFilters.filter((filter) => !hidden.has(filter.id))
+
+  if (fieldFilters.length === filters.fieldFilters.length) {
+    return filters
+  }
+
+  return { ...filters, fieldFilters }
+}
 
 export interface DealRow {
   id: string
@@ -66,8 +89,8 @@ export default function Deals() {
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const { data: profile } = useProfile()
-  const { hasPermission } = usePermissions()
-
+  const { hasPermission, permissions: userPermissions } = usePermissions()
+  const { logActivity } = useActivityLog()
   //Bulk Selection State
   const [selectedDeals, setSelectedDeals] = useState<Set<string>>(new Set())
   const [isSelectionMode, setIsSelectionMode] = useState(false)
@@ -96,6 +119,72 @@ export default function Deals() {
   const [rows, setRows] = useState<DealRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['totalDeals', 'qualified', 'siteVisits', 'quotation', 'negotiation', 'otherDeals'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`deals_metrics_order_${profile.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['totalDeals', 'qualified', 'siteVisits', 'quotation', 'negotiation', 'otherDeals']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading deals metrics card order:', e)
+        }
+      }
+      setCardOrder(['totalDeals', 'qualified', 'siteVisits', 'quotation', 'negotiation', 'otherDeals'])
+    }
+  }, [profile?.role])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`deals_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
 
   // Initialize state from sessionStorage
   const [searchTerm, setSearchTerm] = useState(() => {
@@ -131,7 +220,8 @@ export default function Deals() {
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(() => {
     try {
       const saved = sessionStorage.getItem(`${entityTypeForFilters}-zohoFilters`)
-      return saved ? JSON.parse(saved) : null
+      const parsed = saved ? (JSON.parse(saved) as ZohoFilterData) : null
+      return viewType === 'reopen' ? sanitizeReopenDealsFilters(parsed) : parsed
     } catch { return null }
   })
   const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
@@ -210,6 +300,7 @@ export default function Deals() {
           `${dealsToDelete.length} deal${dealsToDelete.length !== 1 ? 's have' : ' has'} been permanently deleted.`,
           'success'
         )
+        logActivity('bulk_deals_deleted', 'action', { count: dealsToDelete.length, dealIds: dealsToDelete.slice(0, 5) })
       } catch (error: unknown) {
         console.error('Error deleting deals:', error)
         await Swal.fire(
@@ -260,7 +351,8 @@ export default function Deals() {
     setSearchTerm(savedSearch)
     setStageFilter(savedStage)
     setDealSourceFilter(savedSource)
-    setZohoFilters(savedZoho ? JSON.parse(savedZoho) : null)
+    const parsedZoho = savedZoho ? (JSON.parse(savedZoho) as ZohoFilterData) : null
+    setZohoFilters(viewType === 'reopen' ? sanitizeReopenDealsFilters(parsedZoho) : parsedZoho)
   }, [viewType, entityTypeForFilters])
 
   // Get stage filter based on view type
@@ -439,9 +531,16 @@ export default function Deals() {
           leadSourceLower.includes('excel') ||
           leadSourceLower.includes('csv')
         )) ||
-        (dealSourceFilter === 'Tata Tele' && (
+        (dealSourceFilter === 'IVRWale' && (
+          leadSourceLower.includes('ivrwale') ||
+          leadSourceLower.includes('ivrwala') ||
+          leadSourceLower.includes('ivr wale') ||
+          leadSourceLower.includes('ivr wala') ||
           leadSourceLower.includes('inbound') ||
           leadSourceLower.includes('ivr')
+        )) ||
+        (dealSourceFilter === 'CallerDesk' && (
+          leadSourceLower.includes('callerdesk')
         )) ||
         (dealSourceFilter === 'Other' && (
           // Other includes deals that don't match any of the main categories
@@ -451,8 +550,13 @@ export default function Deals() {
           !leadSourceLower.includes('ads') &&
           !leadSourceLower.includes('facebook') &&
           !leadSourceLower.includes('meta') &&
+          !leadSourceLower.includes('ivrwale') &&
+          !leadSourceLower.includes('ivrwala') &&
+          !leadSourceLower.includes('ivr wale') &&
+          !leadSourceLower.includes('ivr wala') &&
           !leadSourceLower.includes('inbound') &&
           !leadSourceLower.includes('ivr') &&
+          !leadSourceLower.includes('callerdesk') &&
           !leadSourceLower.includes('housing.com') &&
           !leadSourceLower.includes('housing') &&
           // Exclude Manual Entry sources
@@ -537,8 +641,15 @@ export default function Deals() {
                     fieldStrLower.includes('upload') ||
                     fieldStrLower.includes('excel') ||
                     fieldStrLower.includes('csv')
-                } else if (sourceValue === 'Tata Tele') {
-                  return fieldStrLower.includes('inbound') || fieldStrLower.includes('ivr')
+                } else if (sourceValue === 'IVRWale') {
+                  return fieldStrLower.includes('ivrwale') ||
+                    fieldStrLower.includes('ivrwala') ||
+                    fieldStrLower.includes('ivr wale') ||
+                    fieldStrLower.includes('ivr wala') ||
+                    fieldStrLower.includes('inbound') ||
+                    fieldStrLower.includes('ivr')
+                } else if (sourceValue === 'CallerDesk') {
+                  return fieldStrLower.includes('callerdesk')
                 } else if (sourceValue === 'Housing' || sourceValue === 'Housing.com') {
                   return fieldStrLower.includes('housing.com') || fieldStrLower.includes('housing')
                 }
@@ -698,7 +809,12 @@ export default function Deals() {
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0
           if (isActive) {
-            rawSubFilters = (f.value as string[]).map(v => String(v))
+            // Use displayValues if available (for mapped IDs like managers/agents)
+            if (f.displayValues && f.displayValues.length > 0) {
+              rawSubFilters = f.displayValues
+            } else {
+              rawSubFilters = (f.value as string[]).map(v => String(v))
+            }
             subFilters = rawSubFilters
           }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
@@ -813,8 +929,9 @@ export default function Deals() {
 
   // Zoho filter handlers
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
-    setZohoFilters(filters)
-    const leadSourceZohoFilter = filters.fieldFilters.find(f => f.id === 'lead_source' && f.type === 'multiselect')
+    const nextFilters = viewType === 'reopen' ? sanitizeReopenDealsFilters(filters) : filters
+    setZohoFilters(nextFilters)
+    const leadSourceZohoFilter = nextFilters?.fieldFilters.find(f => f.id === 'lead_source' && f.type === 'multiselect')
     if (leadSourceZohoFilter && Array.isArray(leadSourceZohoFilter.value)) {
       const values = (leadSourceZohoFilter.value as string[]).map(v => String(v))
       if (values.length === 1) {
@@ -909,6 +1026,7 @@ export default function Deals() {
         timer: 1500,
         showConfirmButton: false
       })
+      logActivity('deals_exported', 'action', { format: exportFormat, count: filteredRows.length })
     } catch (error) {
       console.error('Export failed:', error)
       await Swal.fire({
@@ -926,6 +1044,11 @@ export default function Deals() {
   const startIndex = (currentPage - 1) * itemsPerPage
   const endIndex = startIndex + itemsPerPage
   const paginatedRows = filteredRows.slice(startIndex, endIndex)
+
+  const pageAgentOptions = useMemo(
+    () => pageAgentsFromAssignedRows(paginatedRows),
+    [paginatedRows]
+  )
 
   const handleRowClick = (dealId: string) => {
     navigate(`/deals/profile/${dealId}`, { state: { backTo: `${location.pathname}${location.search}` } })
@@ -1012,7 +1135,7 @@ export default function Deals() {
       >
         <ZohoStyleFilterPanel
           ref={zohoFilterPanelRef}
-          entityType={entityTypeForFilters as 'deals' | 'calls' | 'activities' | 'leads'}
+          entityType={entityTypeForFilters as 'deals' | 'deals-reopen' | 'calls' | 'activities' | 'leads'}
           userRole={profile?.role || 'agent'}
           userId={profile?.id || ''}
           organizationId={profile?.organization_id || undefined}
@@ -1021,6 +1144,11 @@ export default function Deals() {
           activeFilterCount={activeZohoFiltersCount}
           isCollapsed={isFilterCollapsed && !isFilterHovered}
           onClose={() => setShowZohoFilters(false)}
+          userPermissions={userPermissions}
+          pageAgentOptions={pageAgentOptions}
+          hiddenFilterIds={
+            viewType === 'reopen' ? [...REOPEN_DEALS_HIDDEN_FILTER_IDS] : undefined
+          }
         />
       </div>
 
@@ -1103,57 +1231,90 @@ export default function Deals() {
 
           {viewType === 'all' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4 mb-6 grid-center ">
-              <StatCard
-                title="Total Deals"
-                value={totalDealsCount}
-                icon="fas fa-handshake"
-                variant="primary"
-              />
+              {cardOrder.map((key, index) => {
+                const getCardConfig = () => {
+                  switch (key) {
+                    case 'totalDeals':
+                      return {
+                        title: "Total Deals",
+                        value: totalDealsCount,
+                        icon: "fas fa-handshake",
+                        variant: "primary" as const,
+                        onClick: undefined,
+                        isActive: false
+                      }
+                    case 'qualified':
+                      return {
+                        title: "Qualified",
+                        value: qualifiedCount,
+                        icon: "fas fa-check-circle",
+                        variant: "success" as const,
+                        onClick: () => handleStageCardClick('Qualified'),
+                        isActive: stageFilter === 'Qualified'
+                      }
+                    case 'siteVisits':
+                      return {
+                        title: "Site Visits",
+                        value: siteVisitCount,
+                        icon: "fas fa-map-marker-alt",
+                        variant: "info" as const,
+                        onClick: () => handleStageCardClick('Site Visit'),
+                        isActive: stageFilter === 'Site Visit'
+                      }
+                    case 'quotation':
+                      return {
+                        title: "Quotation",
+                        value: quotationCount,
+                        icon: "fas fa-file-invoice",
+                        variant: "warning" as const,
+                        onClick: () => handleStageCardClick('Quotation'),
+                        isActive: stageFilter === 'Quotation'
+                      }
+                    case 'negotiation':
+                      return {
+                        title: "Negotiation",
+                        value: negotiationCount,
+                        icon: "fas fa-handshake",
+                        variant: "success" as const,
+                        onClick: () => handleStageCardClick('Negotiation'),
+                        isActive: stageFilter === 'Negotiation'
+                      }
+                    case 'otherDeals':
+                      return {
+                        title: "Other Deals",
+                        value: otherDealsCount,
+                        icon: "fas fa-ellipsis-h",
+                        variant: "info" as const,
+                        onClick: () => handleStageCardClick('Other'),
+                        isActive: stageFilter === 'Other'
+                      }
+                    default:
+                      return null
+                  }
+                }
 
-              <StatCard
-                title="Qualified"
-                value={qualifiedCount}
-                icon="fas fa-check-circle"
-                onClick={() => handleStageCardClick('Qualified')}
-                isActive={stageFilter === 'Qualified'}
-                variant="success"
-              />
+                const config = getCardConfig()
+                if (!config) return null
 
-              <StatCard
-                title="Site Visits"
-                value={siteVisitCount}
-                icon="fas fa-map-marker-alt"
-                onClick={() => handleStageCardClick('Site Visit')}
-                isActive={stageFilter === 'Site Visit'}
-                variant="info"
-              />
-
-              <StatCard
-                title="Quotation"
-                value={quotationCount}
-                icon="fas fa-file-invoice"
-                onClick={() => handleStageCardClick('Quotation')}
-                isActive={stageFilter === 'Quotation'}
-                variant="warning"
-              />
-
-              <StatCard
-                title="Negotiation"
-                value={negotiationCount}
-                icon="fas fa-handshake"
-                onClick={() => handleStageCardClick('Negotiation')}
-                isActive={stageFilter === 'Negotiation'}
-                variant="success"
-              />
-
-              <StatCard
-                title="Other Deals"
-                value={otherDealsCount}
-                icon="fas fa-ellipsis-h"
-                onClick={() => handleStageCardClick('Other')}
-                isActive={stageFilter === 'Other'}
-                variant="info"
-              />
+                return (
+                  <StatCard
+                    key={key}
+                    title={config.title}
+                    value={config.value}
+                    icon={config.icon}
+                    variant={config.variant}
+                    onClick={config.onClick}
+                    isActive={config.isActive}
+                    draggable={true}
+                    onDragStart={(e) => handleDragStart(e, index)}
+                    onDragOver={(e) => handleDragOver(e, index)}
+                    onDragEnd={handleDragEnd}
+                    onDrop={(e) => handleDrop(e, index)}
+                    isDragging={draggedIndex === index}
+                    isDragOver={dragOverIndex === index}
+                  />
+                )
+              })}
             </div>
           )}
 

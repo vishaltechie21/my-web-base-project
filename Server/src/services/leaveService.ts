@@ -1,4 +1,9 @@
 import { supabase } from "../config/database.js";
+import { HierarchyService } from "../authorization/HierarchyService.js";
+import {
+  excludeHrmsTeamOnlyFromIds,
+  isHrmsTeamOnlyUser,
+} from "../authorization/hrmsTeamOnly.js";
 import type { 
   LeaveType, 
   LeaveRequest, 
@@ -62,11 +67,14 @@ export class LeaveService {
   }): Promise<LeaveRequest> {
     const { data: user } = await supabase
       .from("users")
-      .select("id, name, email, role, date_of_joining, organization_id, preferences")
+      .select("id, name, email, role, date_of_joining, organization_id, preferences, hrms_team_only")
       .eq("id", userId)
       .single();
     
     if (!user) throw new Error("User not found");
+    if (isHrmsTeamOnlyUser(user)) {
+      throw new Error("Personal leave requests are disabled for this account");
+    }
 
     const { data: leaveType } = await supabase
       .from("leave_types")
@@ -263,17 +271,46 @@ export class LeaveService {
     let allowedUserIds: string[] | null = null;
 
     if (filters.managerId) {
-      const { data: members } = await supabase.from("users").select("id").eq("reporting_manager_id", filters.managerId);
-      allowedUserIds = (members || []).map(m => m.id);
-      allowedUserIds.push(filters.managerId);
+      const { data: mgrUser } = await supabase
+        .from("users")
+        .select("organization_id, hrms_team_only")
+        .eq("id", filters.managerId)
+        .single();
+      const orgId = mgrUser?.organization_id || null;
+      let descendants: string[] = [];
+      if (orgId) {
+        descendants = await HierarchyService.getVisibleTeamUserIds(orgId, filters.managerId);
+      } else {
+        const { data: legacyDescendants } = await supabase
+          .from("users")
+          .select("id")
+          .eq("parent_id", filters.managerId);
+        descendants = (legacyDescendants || []).map((u) => u.id);
+      }
+      allowedUserIds = isHrmsTeamOnlyUser(mgrUser)
+        ? [...descendants]
+        : [filters.managerId, ...descendants];
     } else if (filters.hrManagerId) {
-      const { data: members } = await supabase.from("users").select("id").eq("hr_manager_id", filters.hrManagerId);
-      allowedUserIds = (members || []).map(m => m.id);
-      allowedUserIds.push(filters.hrManagerId);
+      const { data: hrUser } = await supabase
+        .from("users")
+        .select("organization_id")
+        .eq("id", filters.hrManagerId)
+        .single();
+      const orgId = hrUser?.organization_id || null;
+      if (orgId) {
+        const { data: members } = await supabase.from("users").select("id").eq("organization_id", orgId);
+        allowedUserIds = (members || []).map(m => m.id);
+      } else {
+        allowedUserIds = [filters.hrManagerId];
+      }
     } else if (filters.organizationId) {
       const { data: members } = await supabase.from("users").select("id").eq("organization_id", filters.organizationId);
       allowedUserIds = (members || []).map(m => m.id);
       allowedUserIds.push(filters.organizationId);
+    }
+
+    if (allowedUserIds) {
+      allowedUserIds = await excludeHrmsTeamOnlyFromIds(allowedUserIds);
     }
 
     if (allowedUserIds) {
@@ -480,9 +517,19 @@ export class LeaveService {
     return []; 
   }
 
-  static async deactivateLeaveType(id: string): Promise<void> {
-    const { error } = await supabase.from("leave_types").update({ is_active: false }).eq("id", id);
-    if (error) throw error;
+  static async deactivateLeaveType(id: string): Promise<'deleted' | 'deactivated'> {
+    // Try to hard delete first
+    const { error: deleteError } = await supabase.from("leave_types").delete().eq("id", id);
+    if (deleteError) {
+      if (deleteError.code === '23503') {
+        // Fallback to deactivating it if there are foreign key references (leave requests)
+        const { error: updateError } = await supabase.from("leave_types").update({ is_active: false }).eq("id", id);
+        if (updateError) throw updateError;
+        return 'deactivated';
+      }
+      throw deleteError;
+    }
+    return 'deleted';
   }
 
   static async updateLeaveType(id: string, data: Partial<LeaveType>): Promise<LeaveType> {

@@ -24,6 +24,72 @@ export default function MyPerformance() {
 
   const isOrganizationOrHr = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'hr' || profile?.role === 'manager'
 
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['kpi', 'employees', 'completion', 'overdue'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`hrms_my_performance_metrics_order_${profile.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['kpi', 'employees', 'completion', 'overdue']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading my performance metrics card order:', e)
+        }
+      }
+      setCardOrder(['kpi', 'employees', 'completion', 'overdue'])
+    }
+  }, [profile?.role])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`hrms_my_performance_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
   useEffect(() => {
     let isMounted = true
 
@@ -364,7 +430,9 @@ export default function MyPerformance() {
               <div className="mr-3 flex h-10 w-10 items-center justify-center rounded-xl bg-primary shadow-lg sm:mr-4 sm:h-12 sm:w-12">
                 <i className="fas fa-chart-line text-white text-xl" />
               </div>
-              <h1 className="text-2xl font-bold text-neutral-800 sm:text-3xl md:text-4xl">My Employees Performance</h1>
+              <h1 className="text-2xl font-bold text-neutral-800 sm:text-3xl md:text-4xl">
+                {['administrator', 'organization', 'hr'].includes(profile?.role || '') ? 'Employees Performance' : 'My Employees Performance'}
+              </h1>
             </div>
 
             <select
@@ -394,59 +462,105 @@ export default function MyPerformance() {
           <>
             {/* Overall Performance Summary Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-              <StatCard
-                title={
-                  <div className="flex items-center gap-1.5">
-                    Overall KPI Score
-                    <InfoTooltip 
-                      content="Key Performance Indicator (KPI).
-                      A score based on task completion and punctuality." 
-                      maxLength={0}
-                    >
-                      <i className="fas fa-info-circle text-neutral-400 group-hover:text-primary transition-colors cursor-help text-xs"></i>
-                    </InfoTooltip>
-                  </div>
+              {cardOrder.map((key, index) => {
+                switch (key) {
+                  case 'kpi':
+                    return (
+                      <StatCard
+                        key={key}
+                        title={
+                          <div className="flex items-center gap-1.5">
+                            Overall KPI Score
+                            <InfoTooltip 
+                              content="Key Performance Indicator (KPI). A score based on task completion and punctuality." 
+                              maxLength={0}
+                            >
+                              <i className="fas fa-info-circle text-neutral-400 group-hover:text-primary transition-colors cursor-help text-xs"></i>
+                            </InfoTooltip>
+                          </div>
+                        }
+                        value={`${overallMetrics.averageKpiScore} / 100`}
+                        icon="fas fa-chart-line"
+                        subtext={
+                          <div className="mt-2 w-full bg-neutral-200 rounded-full h-2">
+                            <div
+                              className="bg-primary h-2 rounded-full transition-all"
+                              style={{ width: `${Math.min(100, Math.max(0, overallMetrics.averageKpiScore))}%` }}
+                            />
+                          </div>
+                        }
+                        variant="primary"
+                        onClick={() => navigate('/hrms/performance/analytics')}
+                        draggable={true}
+                        onDragStart={(e) => handleDragStart(e, index)}
+                        onDragOver={(e) => handleDragOver(e, index)}
+                        onDragEnd={handleDragEnd}
+                        onDrop={(e) => handleDrop(e, index)}
+                        isDragging={draggedIndex === index}
+                        isDragOver={dragOverIndex === index}
+                      />
+                    )
+                  case 'employees':
+                    return (
+                      <StatCard
+                        key={key}
+                        title="Total Employees"
+                        value={overallMetrics.totalEmployees}
+                        icon="fas fa-users"
+                        subtext="Active employees tracked"
+                        variant="success"
+                        onClick={() => navigate('/hrms/employees')}
+                        draggable={true}
+                        onDragStart={(e) => handleDragStart(e, index)}
+                        onDragOver={(e) => handleDragOver(e, index)}
+                        onDragEnd={handleDragEnd}
+                        onDrop={(e) => handleDrop(e, index)}
+                        isDragging={draggedIndex === index}
+                        isDragOver={dragOverIndex === index}
+                      />
+                    )
+                  case 'completion':
+                    return (
+                      <StatCard
+                        key={key}
+                        title="Completion Rate"
+                        value={`${overallMetrics.overallCompletionRate}%`}
+                        icon="fas fa-tasks"
+                        subtext={`${overallMetrics.totalCompletedTasks} / ${overallMetrics.totalTasks} tasks`}
+                        variant="warning"
+                        onClick={() => navigate('/hrms/tasks')}
+                        draggable={true}
+                        onDragStart={(e) => handleDragStart(e, index)}
+                        onDragOver={(e) => handleDragOver(e, index)}
+                        onDragEnd={handleDragEnd}
+                        onDrop={(e) => handleDrop(e, index)}
+                        isDragging={draggedIndex === index}
+                        isDragOver={dragOverIndex === index}
+                      />
+                    )
+                  case 'overdue':
+                    return (
+                      <StatCard
+                        key={key}
+                        title="Overdue Tasks"
+                        value={overallMetrics.totalOverdueTasks}
+                        icon="fas fa-exclamation-triangle"
+                        subtext="Requires attention"
+                        variant="error"
+                        onClick={() => navigate('/hrms/performance')}
+                        draggable={true}
+                        onDragStart={(e) => handleDragStart(e, index)}
+                        onDragOver={(e) => handleDragOver(e, index)}
+                        onDragEnd={handleDragEnd}
+                        onDrop={(e) => handleDrop(e, index)}
+                        isDragging={draggedIndex === index}
+                        isDragOver={dragOverIndex === index}
+                      />
+                    )
+                  default:
+                    return null
                 }
-                value={`${overallMetrics.averageKpiScore} / 100`}
-                icon="fas fa-chart-line"
-                subtext={
-                  <div className="mt-2 w-full bg-neutral-200 rounded-full h-2">
-                    <div
-                      className="bg-primary h-2 rounded-full transition-all"
-                      style={{ width: `${Math.min(100, Math.max(0, overallMetrics.averageKpiScore))}%` }}
-                    />
-                  </div>
-                }
-                variant="primary"
-                onClick={() => navigate('/hrms/performance/analytics')}
-              />
-
-              <StatCard
-                title="Total Employees"
-                value={overallMetrics.totalEmployees}
-                icon="fas fa-users"
-                subtext="Active employees tracked"
-                variant="success"
-                onClick={() => navigate('/hrms/employees')}
-              />
-
-              <StatCard
-                title="Completion Rate"
-                value={`${overallMetrics.overallCompletionRate}%`}
-                icon="fas fa-tasks"
-                subtext={`${overallMetrics.totalCompletedTasks} / ${overallMetrics.totalTasks} tasks`}
-                variant="warning"
-                onClick={() => navigate('/hrms/tasks')}
-              />
-
-              <StatCard
-                title="Overdue Tasks"
-                value={overallMetrics.totalOverdueTasks}
-                icon="fas fa-exclamation-triangle"
-                subtext="Requires attention"
-                variant="error"
-                onClick={() => navigate('/hrms/performance')}
-              />
+              })}
             </div>
 
 

@@ -19,6 +19,7 @@ import {
   getSafeZohoFilters,
   removeSingleZohoFilterValue
 } from '../../utils/zohoFilters';
+import { pageAgentsFromCallLogRows } from '../../utils/pageAgentOptions';
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal';
 import { CALL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils';
 import { API_BASE_URL, getAuthHeaders } from '../../api';
@@ -130,7 +131,7 @@ export default function CompletedCalls() {
   const [callLimit, setCallLimit] = useState(() => getCallsPerPageFromSearchParams(searchParams));
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCallsCount, setTotalCallsCount] = useState(0);
-  const [activePlatformTab, setActivePlatformTab] = useState<'all' | 'tata_tele' | 'callerdesk'>('all');
+  const [activePlatformTab, setActivePlatformTab] = useState<'all' | 'tata_tele' | 'callerdesk'>('callerdesk');
   const [platformStats, setPlatformStats] = useState({
     all: 0,
     tata_tele: 0,
@@ -397,6 +398,11 @@ export default function CompletedCalls() {
 
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters ? countActiveZohoFilters(zohoFilters) : 0;
+
+  const pageAgentOptions = useMemo(
+    () => pageAgentsFromCallLogRows(callLogs),
+    [callLogs]
+  );
   const hasActiveFilters =
     Boolean(filters.searchTerm && filters.searchTerm.trim()) ||
     filters.callType !== 'all' ||
@@ -480,7 +486,12 @@ export default function CompletedCalls() {
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0;
           if (isActive) {
-            rawSubFilters = (f.value as string[]).map(v => String(v))
+            // Use displayValues if available (for mapped IDs like managers/agents)
+            if (f.displayValues && f.displayValues.length > 0) {
+              rawSubFilters = f.displayValues
+            } else {
+              rawSubFilters = (f.value as string[]).map(v => String(v))
+            }
             subFilters = rawSubFilters;
           }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
@@ -630,6 +641,7 @@ export default function CompletedCalls() {
           activeFilterCount={activeZohoFiltersCount}
           isCollapsed={isFilterCollapsed && !isFilterHovered}
           onClose={() => setShowZohoFilters(false)}
+          pageAgentOptions={pageAgentOptions}
         />
       </div>
       <div className="flex-1 overflow-y-auto bg-neutral-50 px-8 py-8 transition-all duration-300">
@@ -800,20 +812,6 @@ export default function CompletedCalls() {
           <div className="mb-4">
             <div className="border-b border-neutral-200">
               <nav className="-mb-px flex space-x-8" aria-label="Tabs">
-                <button
-                  onClick={() => setActivePlatformTab('all')}
-                  className={`${activePlatformTab === 'all'
-                    ? 'border-primary text-primary'
-                    : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
-                    } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
-                >
-                  <i className="fas fa-list mr-2"></i>
-                  Total Completed
-                  <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'all' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
-                    {platformStats.all}
-                  </span>
-                </button>
-
                 <button
                   onClick={() => setActivePlatformTab('callerdesk')}
                   className={`${activePlatformTab === 'callerdesk'

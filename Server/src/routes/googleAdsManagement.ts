@@ -1,31 +1,24 @@
 import { Router } from 'express';
 import { GoogleAdsManagementController } from '../controllers/googleAdsManagementController.js';
 import { extractUserFromHeaders } from '../middleware/auth.js';
+import { authz } from '../authorization/routeAuthorizers.js';
 
 const router = Router();
 
-// Current user's linked Google Ads account (requires session headers)
-router.get(
-  '/account/me',
-  extractUserFromHeaders,
-  GoogleAdsManagementController.getMyGoogleAdsAccount
-);
+router.use(extractUserFromHeaders);
 
-// Sync operations
-router.post('/sync/all', GoogleAdsManagementController.syncAllData);
+router.get('/account/me', authz.integrations.googleAdsView, GoogleAdsManagementController.getMyGoogleAdsAccount);
+router.post('/sync/all', authz.integrations.googleAdsManage, GoogleAdsManagementController.syncAllData);
 
-// Data retrieval routes (from cache)
-router.get('/campaigns/:adAccountId', GoogleAdsManagementController.getCampaigns);
-router.get('/campaigns/:adAccountId/:campaignId', GoogleAdsManagementController.getCampaignById);
-router.get('/ad-groups/:adAccountId', GoogleAdsManagementController.getAdGroups);
-router.get('/ad-groups/:adAccountId/:adGroupId', GoogleAdsManagementController.getAdGroupById);
-router.get('/keywords/:adAccountId', GoogleAdsManagementController.getKeywords);
-router.get('/keywords/:adAccountId/:criterionId', GoogleAdsManagementController.getKeywordById);
-router.get('/ads/:adAccountId', GoogleAdsManagementController.getAds);
-router.get('/ads/:adAccountId/:adId', GoogleAdsManagementController.getAdById);
-router.get('/conversions/:adAccountId', GoogleAdsManagementController.getConversions);
-
-// Report routes
-router.get('/reports/search-terms', GoogleAdsManagementController.getSearchTermsReport);
+router.get('/campaigns/:adAccountId', authz.integrations.googleAdsView, GoogleAdsManagementController.getCampaigns);
+router.get('/campaigns/:adAccountId/:campaignId', authz.integrations.googleAdsView, GoogleAdsManagementController.getCampaignById);
+router.get('/ad-groups/:adAccountId', authz.integrations.googleAdsView, GoogleAdsManagementController.getAdGroups);
+router.get('/ad-groups/:adAccountId/:adGroupId', authz.integrations.googleAdsView, GoogleAdsManagementController.getAdGroupById);
+router.get('/keywords/:adAccountId', authz.integrations.googleAdsView, GoogleAdsManagementController.getKeywords);
+router.get('/keywords/:adAccountId/:criterionId', authz.integrations.googleAdsView, GoogleAdsManagementController.getKeywordById);
+router.get('/ads/:adAccountId', authz.integrations.googleAdsView, GoogleAdsManagementController.getAds);
+router.get('/ads/:adAccountId/:adId', authz.integrations.googleAdsView, GoogleAdsManagementController.getAdById);
+router.get('/conversions/:adAccountId', authz.integrations.googleAdsView, GoogleAdsManagementController.getConversions);
+router.get('/reports/search-terms', authz.integrations.googleAdsView, GoogleAdsManagementController.getSearchTermsReport);
 
 export default router;

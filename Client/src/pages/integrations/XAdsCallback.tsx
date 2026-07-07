@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
-import { xAdsAPI } from '../../lib/x-ads-api';
+import { createXAdsAPI } from '../../lib/x-ads-api';
 
 export default function XAdsCallback() {
   const [searchParams] = useSearchParams();
@@ -31,6 +31,7 @@ export default function XAdsCallback() {
       }
 
       // Exchange code for tokens
+      const xAdsAPI = createXAdsAPI();
       const tokens = await xAdsAPI.exchangeCodeForTokens(code);
 
       // Get X Ads accounts

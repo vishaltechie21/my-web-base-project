@@ -1,4 +1,5 @@
 import { supabase } from '../config/database.js';
+import { HierarchyService } from '../authorization/HierarchyService.js';
 
 const USERS_TABLE = 'users';
 const ATTENDANCE_TABLE = 'attendance';
@@ -203,11 +204,26 @@ export class HrmsDashboardExtrasService {
   }
 
   static async getManagerTeamMembers(managerId: string): Promise<Record<string, unknown>[]> {
+    // Get manager's organizationId
+    const { data: managerRow } = await supabase
+      .from(USERS_TABLE)
+      .select('organization_id')
+      .eq('id', managerId)
+      .single();
+
+    const orgId = managerRow?.organization_id || managerId;
+
+    // Get all descendant IDs recursively
+    const descendants = await HierarchyService.resolveDataScopeUserIds(orgId, managerId);
+
+    if (descendants.length === 0) {
+      return [];
+    }
+
     const { data, error } = await supabase
       .from(USERS_TABLE)
       .select('*')
-      .eq('reporting_manager_id', managerId)
-      .eq('role', 'agent')
+      .in('id', descendants)
       .eq('status', 'active')
       .order('name', { ascending: true });
 

@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import Loader from '../../components/Loader'
@@ -7,10 +7,12 @@ import { AttendanceService } from '../../services/attendanceService'
 import { EmployeeService } from '../../services/employeeService'
 import { BiometricService } from '../../services/biometricService'
 import { ShiftService } from '../../services/shiftService'
-import { UserService } from '../../services/userService'
 import { supabase } from '../../lib/supabase'
 
-import FilterSlidebar, { type ZohoFilterData, type FieldFilter, type ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
+import FilterSlidebar, {
+  type ZohoFilterData,
+  type ZohoStyleFilterPanelHandle,
+} from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import Swal from 'sweetalert2'
 import type { AttendanceRecord, AttendanceSummary, AttendanceStatus, WorkingShift } from '../../types/hrms'
@@ -18,9 +20,19 @@ import type { CrmUserProfile } from '../../types/user'
 import { LeaveRequestService } from '../../services/leaveRequestService'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { getItemsPerPageFromSearchParams } from '../../utils/pagination'
-import { StatCard } from './dashboard/components/StatCard'
+import { hasTeamVisibility } from '../../utils/teamVisibility'
+import {
+  filterHrmsRosterEmployees,
+  hasPersonalHrmsSelfService,
+  isHrmsTeamOnly,
+} from '../../utils/hrmsTeamOnly'
+import { pageAgentsFromUserRows } from '../../utils/pageAgentOptions'
 
-// Import useDebounce hook
+// Sub-components
+import MyAttendanceView from './attendance/MyAttendanceView'
+import AttendanceRecordsTable, { type AttendanceDisplayRecord } from './attendance/AttendanceRecordsTable'
+
+// Debounce hook
 function useDebounce<T>(value: T, delay: number): T {
   const [debouncedValue, setDebouncedValue] = useState<T>(value)
 
@@ -39,149 +51,154 @@ function useDebounce<T>(value: T, delay: number): T {
 
 export default function Attendance() {
   const [searchParams] = useSearchParams()
-  const navigate = useNavigate()
   const { data: profile, loading: profileLoading } = useProfile()
   const { organizationId, loading: organizationLoading } = useHRMSOrganization()
   const { hasPermission } = usePermissions()
   const [employeeShift, setEmployeeShift] = useState<WorkingShift | null>(null)
+  const [activeTab, setActiveTab] = useState<'my' | 'team'>('my')
 
   // Sync Logs State
   const [showSyncModal, setShowSyncModal] = useState(false)
   const [isSyncing, setIsSyncing] = useState(false)
   const [syncRange, setSyncRange] = useState({
     from: new Date().toISOString().split('T')[0],
-    to: new Date().toISOString().split('T')[0]
+    to: new Date().toISOString().split('T')[0],
   })
+
   const [loading, setLoading] = useState(false)
   const hasInitiallyLoadedRef = useRef(false)
   const loadedForProfileOrgRef = useRef<string>('')
   const isLoadingRef = useRef(false)
-  const effectRunCountRef = useRef(0) // Track how many times effect has run
+  const effectRunCountRef = useRef(0)
+
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([])
   const [employees, setEmployees] = useState<CrmUserProfile[]>([])
-  const [totalEmployees, setTotalEmployees] = useState(0)
-  const [todayPresent, setTodayPresent] = useState(0)
-  const [todayAbsent, setTodayAbsent] = useState(0)
-  const [todayOnLeave, setTodayOnLeave] = useState(0)
+  const [_totalEmployees, setTotalEmployees] = useState(0)
+  const [_todayPresent, setTodayPresent] = useState(0)
+  const [_todayAbsent, setTodayAbsent] = useState(0)
+  const [_todayOnLeave, setTodayOnLeave] = useState(0)
   const [todayOnLeaveIds, setTodayOnLeaveIds] = useState<Set<string>>(new Set())
   const [leaveDataLoaded, setLeaveDataLoaded] = useState(false)
-  const [todayLate, setTodayLate] = useState(0)
+  const [_todayLate, setTodayLate] = useState(0)
   const [todayLateIds, setTodayLateIds] = useState<Set<string>>(new Set())
   const [todayAttendance, setTodayAttendance] = useState<AttendanceRecord | null>(null)
+
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['present', 'late', 'leave', 'total', 'absent'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`hrms_attendance_metrics_order_v2_${profile.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['present', 'late', 'leave', 'total', 'absent']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every((key) => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading attendance metrics card order:', e)
+        }
+      }
+      setCardOrder(['present', 'late', 'leave', 'total', 'absent'])
+    }
+  }, [profile?.role])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`hrms_attendance_metrics_order_v2_${profile.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const [selectedMonth, setSelectedMonth] = useState(() => {
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+  })
+
+  const monthOptions = useMemo(() => {
+    return Array.from({ length: 12 }, (_, i) => {
+      const date = new Date()
+      date.setMonth(date.getMonth() - i)
+      const value = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+      const label = date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+      return { value, label }
+    })
+  }, [])
+
+  const selectedMonthLabel = useMemo(() => {
+    const [yearStr, monthStr] = selectedMonth.split('-')
+    const date = new Date(parseInt(yearStr, 10), parseInt(monthStr, 10) - 1, 1)
+    return date.toLocaleString('default', { month: 'long', year: 'numeric' })
+  }, [selectedMonth])
+
   const [attendanceSummary, setAttendanceSummary] = useState<AttendanceSummary | null>(null)
-  const [employeeTodayAttendance, setEmployeeTodayAttendance] = useState<Map<string, AttendanceRecord>>(new Map())
-   const [editingAbsenceRemark, setEditingAbsenceRemark] = useState<string | null>(null)
-  const [editedAbsenceRemark, setEditedAbsenceRemark] = useState<string>('')
-  const [showManualForm, setShowManualForm] = useState(false)
+  const [employeeTodayAttendance, setEmployeeTodayAttendance] = useState<Map<string, AttendanceRecord>>(
+    new Map(),
+  )
   const [isCheckingIn, setIsCheckingIn] = useState(false)
   const [isCheckingOut, setIsCheckingOut] = useState(false)
-  const [manualForm, setManualForm] = useState({
+  const [manualForm] = useState({
     employee_id: '',
     date: new Date().toLocaleDateString('en-CA'),
     check_in_time: new Date().toTimeString().slice(0, 5),
     check_out_time: '',
     status: 'present' as AttendanceStatus,
-    remarks: ''
+    remarks: '',
   })
 
   const [currentPage, setCurrentPage] = useState(1)
   const [itemsPerPage, setItemsPerPage] = useState(() => {
     const fromParams = getItemsPerPageFromSearchParams(searchParams)
-    // For Employees page, default to 50 if not specified (standard is 10)
     return searchParams.has('perPage') ? fromParams : 10
   })
   const [isPaginating, setIsPaginating] = useState(false)
 
-    const handlePageChange = (newPage: number) => {
+  const handlePageChange = (newPage: number) => {
     if (newPage === currentPage) return
-
     setIsPaginating(true)
-
-    // Add a small delay to show loading state and prevent abrupt changes
     setTimeout(() => {
       setCurrentPage(newPage)
       setIsPaginating(false)
     }, 150)
-  }
-// Truncate remarks to 20 characters, show full on hover
-  const truncateRemarks = (text: string | null, maxChars = 20): { display: string; isTruncated: boolean } => {
-    if (!text) return { display: '-', isTruncated: false }
-    if (text.length <= maxChars) return { display: text, isTruncated: false }
-    return { display: text.slice(0, maxChars) + '...', isTruncated: true }
-  }
-
-  const handleAbsenceRemarkEdit = (recordId: string, currentRemark: string | null) => {
-    setEditingAbsenceRemark(recordId)
-    setEditedAbsenceRemark(currentRemark || '')
-  }
-
-  const handleAbsenceRemarkSave = async (userId: string) => {
-    if (!profile) return
-    const record = employeeTodayAttendance.get(userId)
-    if (!record) {
-      console.error('No record found for userId:', userId)
-      return
-    }
-
-    console.log('Saving remark:', editedAbsenceRemark, 'for record:', record.id)
-    try {
-      // Direct supabase update for debugging
-      const { data, error } = await supabase
-        .from('attendance')
-        .update({ remarks: editedAbsenceRemark || null })
-        .eq('id', record.id)
-        .select()
-        .single()
-
-      if (error) {
-        console.error('Direct update error:', error)
-        throw error
-      }
-      console.log('Update result:', data)
-      const updatedRecord = { ...record, remarks: editedAbsenceRemark || null }
-      const newMap = new Map(employeeTodayAttendance)
-      newMap.set(userId, updatedRecord)
-      setEmployeeTodayAttendance(newMap)
-      setAttendanceRecords(prev => prev.map(r => r.id === record.id ? updatedRecord : r))
-    } catch (error) {
-      console.error('Error updating absence remark:', error)
-    }
-    setEditingAbsenceRemark(null)
-  }
-
-  const handleAbsenceRemarkCancel = () => {
-    setEditingAbsenceRemark(null)
-    setEditedAbsenceRemark('')
-  }
-
-  const handleAbsenceRemarkSaveById = async (recordId: string, userId: string) => {
-    if (!profile) return
-    const record = employeeTodayAttendance.get(userId)
-    if (!record) return
-
-    try {
-      // Direct supabase update
-      const { error } = await supabase
-        .from('attendance')
-        .update({ remarks: editedAbsenceRemark || null })
-        .eq('id', recordId)
-        .select()
-        .single()
-
-      if (error) {
-        console.error('Direct update error:', error)
-        throw error
-      }
-      const updatedRecord = { ...record, remarks: editedAbsenceRemark || null }
-      const newMap = new Map(employeeTodayAttendance)
-      newMap.set(userId, updatedRecord)
-      setEmployeeTodayAttendance(newMap)
-      // Also update in attendanceRecords
-      setAttendanceRecords(prev => prev.map(r => r.id === recordId ? updatedRecord : r))
-    } catch (error) {
-      console.error('Error updating absence remark:', error)
-    }
-    setEditingAbsenceRemark(null)
   }
 
   // Filter state
@@ -192,7 +209,9 @@ export default function Attendance() {
   const [currentTime, setCurrentTime] = useState(new Date())
 
   // Status filter state for stat cards
-  const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>(searchParams.get('status') || 'all')
+  const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>(
+    searchParams.get('status') || 'all',
+  )
 
   useEffect(() => {
     const status = searchParams.get('status')
@@ -209,15 +228,41 @@ export default function Attendance() {
   const [showShiftDropdown, setShowShiftDropdown] = useState(false)
   const shiftDropdownRef = useRef<HTMLDivElement>(null)
 
-  // Debounce search term
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
 
-  // Define permission/role-based flags early (before useEffects that use them)
-  // Organizations should only monitor attendance; HR or users with manage_attendance can manage attendance
-  const canManageAttendance = (profile?.role === 'hr') || hasPermission('manage_attendance')
-  const isEmployee = profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'other'
+  // Permission / role flags
+  const canManageAttendance = profile?.role === 'hr' || hasPermission('manage_attendance')
+  const isEmployee =
+    profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'other'
+  const isManagerOrSupervisor = profile?.role === 'manager' || hasTeamVisibility(profile)
+  const isTeamOnlyHrms = isHrmsTeamOnly(profile)
+  const isOrgOrAdmin = profile?.role === 'organization' || profile?.role === 'administrator'
+  const showMyTeamTabs = isManagerOrSupervisor && !isTeamOnlyHrms && !isOrgOrAdmin
 
-  // Clear attendance filters from localStorage on mount so page starts fresh on reload
+  useEffect(() => {
+    if (isTeamOnlyHrms || isOrgOrAdmin) {
+      setActiveTab('team')
+    }
+  }, [isTeamOnlyHrms, isOrgOrAdmin])
+
+  const isEmployeeView = useMemo(() => {
+    if (profile?.role === 'organization' || profile?.role === 'administrator') {
+      return false
+    }
+    if (isTeamOnlyHrms) {
+      return false
+    }
+    // Users with My/Team tabs (managers, grant-based supervisors, HR with team visibility)
+    if (showMyTeamTabs) {
+      return activeTab === 'my'
+    }
+    if (profile?.role === 'hr') {
+      return false
+    }
+    return hasPersonalHrmsSelfService(profile)
+  }, [profile, showMyTeamTabs, activeTab, isTeamOnlyHrms])
+
+  // Clear attendance filters from localStorage on mount
   useEffect(() => {
     localStorage.removeItem('filters-attendance')
   }, [])
@@ -225,76 +270,74 @@ export default function Attendance() {
   // Update current time every minute to refresh checkout countdown
   useEffect(() => {
     if (!todayAttendance || todayAttendance.check_out_time) return
-
     const interval = setInterval(() => {
       setCurrentTime(new Date())
-    }, 60000) // Update every minute
-
+    }, 60000)
     return () => clearInterval(interval)
   }, [todayAttendance])
 
-  // Check if checkout is allowed (4 hours must pass for all roles)
+  // Check if checkout is allowed (4 hours must pass)
   const canCheckOut = useMemo(() => {
     if (!todayAttendance) return false
-    if (todayAttendance.check_out_time) return false // Already checked out
-    if (!todayAttendance.check_in_time) return false // No check-in recorded
-
+    if (todayAttendance.check_out_time) return false
+    if (!todayAttendance.check_in_time) return false
     const checkInTime = new Date(todayAttendance.check_in_time)
     const hoursSinceCheckIn = (currentTime.getTime() - checkInTime.getTime()) / (1000 * 60 * 60)
-
     return hoursSinceCheckIn >= 4
   }, [todayAttendance, currentTime])
 
-  // Calculate time remaining until checkout is allowed (for all roles)
   const timeUntilCheckoutAllowed = useMemo(() => {
     if (!todayAttendance || canCheckOut) return null
     if (todayAttendance.check_out_time) return null
-    if (!todayAttendance.check_in_time) return null // No check-in recorded
-
+    if (!todayAttendance.check_in_time) return null
     const checkInTime = new Date(todayAttendance.check_in_time)
     const hoursSinceCheckIn = (currentTime.getTime() - checkInTime.getTime()) / (1000 * 60 * 60)
     const hoursRemaining = Math.max(0, 4 - hoursSinceCheckIn)
-
     if (hoursRemaining <= 0) return null
-
     const hours = Math.floor(hoursRemaining)
     const minutes = Math.floor((hoursRemaining - hours) * 60)
-
     return { hours, minutes }
   }, [todayAttendance, canCheckOut, currentTime])
 
-// Auto-mark absent if shift ended and user hasn't checked in (and not on leave)
+  // Auto-mark absent if shift ended and user hasn't checked in (and not on leave)
   const shouldAutoMarkAbsent = useMemo(() => {
-    if (!isEmployee) return false
+    if (!isEmployee || isTeamOnlyHrms) return false
     if (!employeeShift) return false
-    if (todayAttendance) return false // Already has attendance record
-    if (!leaveDataLoaded) return false // Wait for leave data to load first
-    if (todayOnLeaveIds.has(profile?.id || '')) return false // Don't mark absent if on leave
+    if (todayAttendance) return false
+    if (!leaveDataLoaded) return false
+    if (todayOnLeaveIds.has(profile?.id || '')) return false
 
     const now = new Date()
     const [endHour, endMinute] = employeeShift.end_time.split(':').map(Number)
     const shiftEndToday = new Date(now)
     shiftEndToday.setHours(endHour, endMinute, 0, 0)
-
-    // Only proceed if current time is past shift end
     return now >= shiftEndToday
-  }, [isEmployee, employeeShift, todayAttendance, todayOnLeaveIds, profile?.id, leaveDataLoaded])
+  }, [isEmployee, isTeamOnlyHrms, employeeShift, todayAttendance, todayOnLeaveIds, profile?.id, leaveDataLoaded])
 
+  // Parse active date range from filters
+  const activeDateRange = useMemo(() => {
+    if (!zohoFilters?.fieldFilters) return null
+    const dateRangeFilter = zohoFilters.fieldFilters.find(f => f.id === 'date_range' && f.active)
+    if (dateRangeFilter && dateRangeFilter.value && typeof dateRangeFilter.value === 'object') {
+      const { from, to } = dateRangeFilter.value as { from?: string; to?: string }
+      if (from || to) {
+        return { from: from || null, to: to || null }
+      }
+    }
+    return null
+  }, [zohoFilters])
+
+  // Main data loading effect
   useEffect(() => {
     effectRunCountRef.current += 1
 
-    // For administrators, wait for organization hook to finish loading
-    // For others, we only need profile
     const needsOrganizationLoading = profile?.role === 'administrator'
 
-    // Early return if still loading required data
     if (profileLoading || (needsOrganizationLoading && organizationLoading)) {
-      // Don't show loader while hooks are loading - they handle their own loading
       setLoading(false)
       return
     }
 
-    // Profile is required
     if (!profile) {
       setLoading(false)
       hasInitiallyLoadedRef.current = true
@@ -303,45 +346,36 @@ export default function Attendance() {
       return
     }
 
-    // Compute effective organization ID inside the effect to avoid dependency issues
     let effectiveOrgId: string | null
 
     if (profile.role === 'administrator') {
-      // For admins, use organizationId (may be null if not selected)
-      // Only proceed if organizationId is actually ready (not undefined)
       if (organizationId === undefined) {
-        // Still waiting for organizationId to load, skip this run
         setLoading(false)
         return
       }
       effectiveOrgId = organizationId || null
     } else {
-      // For non-admins, use profile's organization_id (stable value)
       effectiveOrgId = profile.organization_id || profile.id
     }
 
-    // Create the load key at this point when all data is ready
-    const currentLoadKey = `${profile.id}-${effectiveOrgId || 'none'}`
+    const fromStr = activeDateRange?.from || 'none'
+    const toStr = activeDateRange?.to || 'none'
+    const currentLoadKey = `${profile.id}-${effectiveOrgId || 'none'}-${selectedMonth}-${fromStr}-${toStr}`
 
-    // CRITICAL: Skip if we've already loaded for this exact profile/org combination
-    // This prevents all duplicate loads including StrictMode double renders
     if (loadedForProfileOrgRef.current === currentLoadKey && hasInitiallyLoadedRef.current) {
       setLoading(false)
       isLoadingRef.current = false
       return
     }
 
-    // Prevent multiple simultaneous loads
     if (isLoadingRef.current) {
       setLoading(false)
       return
     }
 
     const loadData = async () => {
-      // Mark as loading to prevent concurrent loads
       isLoadingRef.current = true
 
-      // Only show loading state if this is the initial load
       if (!hasInitiallyLoadedRef.current) {
         setLoading(true)
       }
@@ -351,20 +385,53 @@ export default function Attendance() {
         const employeeService = new EmployeeService(profile)
         let allEmpIds: string[] = []
 
-        // Get today's date
         const today = new Date()
         today.setHours(0, 0, 0, 0)
 
-        // For agents, managers, and other role users, show only their own attendance
-        if (profile.role === 'agent' || profile.role === 'manager' || profile.role === 'other') {
-          // Load only current user as employee
+        const [yearStr, monthStr] = selectedMonth.split('-')
+        const year = parseInt(yearStr, 10)
+        const month = parseInt(monthStr, 10)
+        const monthStart = new Date(year, month - 1, 1)
+        monthStart.setHours(0, 0, 0, 0)
+        const monthEnd = new Date(year, month, 0)
+        monthEnd.setHours(23, 59, 59, 999)
+
+        let startToQuery = monthStart
+        let endToQuery = monthEnd
+
+        if (profile.role === 'organization' || profile.role === 'hr' || profile.role === 'administrator') {
+          // Defaults for Org/HR/Admin bulk history fetch (3 months)
+          startToQuery = new Date()
+          startToQuery.setMonth(startToQuery.getMonth() - 3)
+          startToQuery.setDate(1)
+          startToQuery.setHours(0, 0, 0, 0)
+          
+          endToQuery = new Date()
+          endToQuery.setHours(23, 59, 59, 999)
+        }
+
+        if (activeDateRange) {
+          if (activeDateRange.from) {
+            startToQuery = new Date(activeDateRange.from)
+          } else {
+            startToQuery = new Date(0)
+          }
+          if (activeDateRange.to) {
+            endToQuery = new Date(activeDateRange.to)
+          } else {
+            endToQuery = new Date()
+          }
+          startToQuery.setHours(0, 0, 0, 0)
+          endToQuery.setHours(23, 59, 59, 999)
+        }
+
+        if ((profile.role === 'agent' || profile.role === 'other') && !hasTeamVisibility(profile)) {
+          // Agent-only view
           setEmployees([profile])
           setTotalEmployees(1)
 
-          // Declare todayRecords outside try blocks for scope
           let todayRecords: AttendanceRecord[] = []
 
-          // Load today's attendance for current user
           try {
             todayRecords = await attendanceService.getAttendanceRecords(profile.id, today, today)
             if (todayRecords.length > 0) {
@@ -383,21 +450,17 @@ export default function Attendance() {
             setEmployeeTodayAttendance(new Map())
           }
 
-          // Load current month summary for current user
-          const now = new Date()
-          const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
-          monthStart.setHours(0, 0, 0, 0)
-          const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0)
-          monthEnd.setHours(23, 59, 59, 999)
-
           try {
-            const summary = await attendanceService.getAttendanceSummaryByDateRange(profile.id, monthStart, monthEnd)
+            const summary = await attendanceService.getAttendanceSummaryByDateRange(
+              profile.id,
+              startToQuery,
+              endToQuery,
+            )
             setAttendanceSummary(summary)
           } catch (error) {
             console.error('Error loading attendance summary:', error)
           }
 
-          // Load employee's assigned shift
           try {
             if (profile.shift_id) {
               const shiftService = new ShiftService(profile)
@@ -410,17 +473,16 @@ export default function Attendance() {
             console.error('Error loading employee shift:', error)
           }
 
-          // Load attendance records for the current user (current month)
-          const startDate = new Date(monthStart)
-          const endDate = new Date(monthEnd)
-
           try {
-            const records = await attendanceService.getAttendanceRecords(profile.id, startDate, endDate)
+            const records = await attendanceService.getAttendanceRecords(
+              profile.id,
+              startToQuery,
+              endToQuery,
+            )
             records.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
             setAttendanceRecords(records)
 
-            // Also check if today's record is in the loaded records and update todayAttendance if needed
-            const todayRecordFromHistory = records.find(r => {
+            const todayRecordFromHistory = records.find((r) => {
               const recordDate = new Date(r.date)
               recordDate.setHours(0, 0, 0, 0)
               return recordDate.getTime() === today.getTime()
@@ -433,10 +495,7 @@ export default function Attendance() {
               setEmployeeTodayAttendance(todayAttendanceMap)
             }
 
-            // Set stats for single employee based on loaded todayAttendance
-            // Use the record we already loaded above, or check the records we just loaded
             const currentTodayRecord = todayRecords.length > 0 ? todayRecords[0] : todayRecordFromHistory
-
             if (currentTodayRecord) {
               setTodayPresent(currentTodayRecord.status === 'present' ? 1 : 0)
               setTodayAbsent(currentTodayRecord.status === 'present' ? 0 : 1)
@@ -447,35 +506,70 @@ export default function Attendance() {
           } catch (error) {
             console.error('Error loading attendance records:', error)
             setAttendanceRecords([])
-            // Set default stats if error
-            if (todayRecords.length > 0) {
-              setTodayPresent(todayRecords[0].status === 'present' ? 1 : 0)
-              setTodayAbsent(todayRecords[0].status === 'present' ? 0 : 1)
-            } else {
-              setTodayPresent(0)
-              setTodayAbsent(1)
-            }
+            setTodayPresent(0)
+            setTodayAbsent(1)
           }
-        } else if (profile.role === 'organization') {
-          // For organizations, load all employees in the organization (view-only)
-          const organizationId = profile.organization_id || profile.id
-          const rawEmps = await employeeService.getEmployeesByOrganization(organizationId, {
-            roles: ['manager', 'agent', 'hr', 'other']
-          })
-          const emps = rawEmps.filter(e => !e.status || e.status === 'active')
+        } else if (profile.role === 'manager' || hasTeamVisibility(profile)) {
+          // Manager / Supervisor view
+          const rawEmps = await employeeService.getEmployeesByOrganization(
+            effectiveOrgId as string,
+            { roles: ['manager', 'agent', 'hr', 'other'], for_hrms_roster: true },
+          )
+          const emps = filterHrmsRosterEmployees(
+            rawEmps.filter((e) => !e.status || e.status === 'active'),
+          )
           setEmployees(emps)
           setTotalEmployees(emps.length)
 
-          const empIds = emps.map(e => e.id)
+          const empIds = emps.map((e) => e.id)
           allEmpIds = empIds
 
-          if (empIds.length > 0) {
-            // BULK FETCH: Today's Attendance
+          if (!isTeamOnlyHrms) {
             try {
-              const todayRecords = await attendanceService.getBulkAttendanceRecords(empIds, today, today)
+              const todayRecords = await attendanceService.getAttendanceRecords(profile.id, today, today)
+              setTodayAttendance(todayRecords.length > 0 ? todayRecords[0] : null)
+            } catch (error) {
+              console.error('Error loading today attendance:', error)
+              setTodayAttendance(null)
+            }
 
+            try {
+              const summary = await attendanceService.getAttendanceSummaryByDateRange(
+                profile.id,
+                startToQuery,
+                endToQuery,
+              )
+              setAttendanceSummary(summary)
+            } catch (error) {
+              console.error('Error loading attendance summary:', error)
+            }
+
+            try {
+              if (profile.shift_id) {
+                const shiftService = new ShiftService(profile)
+                const shiftData = await shiftService.getShiftById(profile.shift_id)
+                setEmployeeShift(shiftData)
+              } else {
+                setEmployeeShift(null)
+              }
+            } catch (error) {
+              console.error('Error loading employee shift:', error)
+            }
+          } else {
+            setTodayAttendance(null)
+            setAttendanceSummary(null)
+            setEmployeeShift(null)
+          }
+
+          if (empIds.length > 0) {
+            try {
+              const bulkTodayRecords = await attendanceService.getBulkAttendanceRecords(
+                empIds,
+                today,
+                today,
+              )
               const todayAttendanceMap = new Map<string, AttendanceRecord>()
-              todayRecords.forEach(r => todayAttendanceMap.set(r.user_id, r))
+              bulkTodayRecords.forEach((r) => todayAttendanceMap.set(r.user_id, r))
 
               let presentCount = 0
               let absentCount = 0
@@ -483,11 +577,71 @@ export default function Attendance() {
               for (const emp of emps) {
                 const record = todayAttendanceMap.get(emp.id)
                 if (record) {
-                  if (record.status === 'present' || record.status === 'half_day') {
-                    presentCount++
-                  } else if (record.status === 'absent') {
-                    absentCount++
-                  }
+                  if (record.status === 'present' || record.status === 'half_day') presentCount++
+                  else if (record.status === 'absent') absentCount++
+                } else {
+                  absentCount++
+                }
+              }
+
+              setTodayPresent(presentCount)
+              setTodayAbsent(absentCount)
+              setEmployeeTodayAttendance(todayAttendanceMap)
+
+              if (!isTeamOnlyHrms) {
+                const ownRecord = todayAttendanceMap.get(profile.id)
+                if (ownRecord) setTodayAttendance(ownRecord)
+              }
+            } catch (error) {
+              console.error('Error loading bulk today attendance:', error)
+            }
+
+            try {
+              const allRecords = await attendanceService.getBulkAttendanceRecords(
+                empIds,
+                startToQuery,
+                endToQuery,
+              )
+              allRecords.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+              setAttendanceRecords(allRecords)
+            } catch (error) {
+              console.error('Error loading bulk history attendance:', error)
+              setAttendanceRecords([])
+            }
+          } else {
+            setTodayPresent(0)
+            setTodayAbsent(0)
+            setEmployeeTodayAttendance(new Map())
+            setAttendanceRecords([])
+          }
+        } else if (profile.role === 'organization') {
+          const organizationIdForOrg = profile.organization_id || profile.id
+          const rawEmps = await employeeService.getEmployeesByOrganization(organizationIdForOrg, {
+            roles: ['manager', 'agent', 'hr', 'other'],
+            for_hrms_roster: true,
+          })
+          const emps = filterHrmsRosterEmployees(
+            rawEmps.filter((e) => !e.status || e.status === 'active'),
+          )
+          setEmployees(emps)
+          setTotalEmployees(emps.length)
+
+          const empIds = emps.map((e) => e.id)
+          allEmpIds = empIds
+
+          if (empIds.length > 0) {
+            try {
+              const todayRecords = await attendanceService.getBulkAttendanceRecords(empIds, today, today)
+              const todayAttendanceMap = new Map<string, AttendanceRecord>()
+              todayRecords.forEach((r) => todayAttendanceMap.set(r.user_id, r))
+
+              let presentCount = 0
+              let absentCount = 0
+              for (const emp of emps) {
+                const record = todayAttendanceMap.get(emp.id)
+                if (record) {
+                  if (record.status === 'present' || record.status === 'half_day') presentCount++
+                  else if (record.status === 'absent') absentCount++
                 } else {
                   absentCount++
                 }
@@ -500,16 +654,12 @@ export default function Attendance() {
               console.error('Error loading bulk today attendance:', error)
             }
 
-            // BULK FETCH: History Attendance (Last 3 months)
-            const startDate = new Date()
-            startDate.setMonth(startDate.getMonth() - 3)
-            startDate.setDate(1)
-            startDate.setHours(0, 0, 0, 0)
-            const endDate = new Date()
-            endDate.setHours(23, 59, 59, 999)
-
             try {
-              const allRecords = await attendanceService.getBulkAttendanceRecords(empIds, startDate, endDate)
+              const allRecords = await attendanceService.getBulkAttendanceRecords(
+                empIds,
+                startToQuery,
+                endToQuery,
+              )
               setAttendanceRecords(allRecords)
             } catch (error) {
               console.error('Error loading bulk history attendance:', error)
@@ -522,36 +672,32 @@ export default function Attendance() {
             setAttendanceRecords([])
           }
         } else if (profile.role === 'hr') {
-          // For HR, load employees assigned to this HR manager using the robust EmployeeService
-          const rawEmps = await employeeService.getEmployeesByOrganization(effectiveOrgId as string, {
-            roles: ['manager', 'agent', 'hr', 'other']
-          })
-          const emps = rawEmps.filter(e => !e.status || e.status === 'active')
+          const rawEmps = await employeeService.getEmployeesByOrganization(
+            effectiveOrgId as string,
+            { roles: ['manager', 'agent', 'hr', 'other'], for_hrms_roster: true },
+          )
+          const emps = filterHrmsRosterEmployees(
+            rawEmps.filter((e) => !e.status || e.status === 'active'),
+          )
           setEmployees(emps)
           setTotalEmployees(emps.length)
 
-          const empIds = emps.map(e => e.id)
+          const empIds = emps.map((e) => e.id)
           allEmpIds = empIds
 
           if (empIds.length > 0) {
-            // BULK FETCH: Today's Attendance
             try {
               const todayRecords = await attendanceService.getBulkAttendanceRecords(empIds, today, today)
-
               const todayAttendanceMap = new Map<string, AttendanceRecord>()
-              todayRecords.forEach(r => todayAttendanceMap.set(r.user_id, r))
+              todayRecords.forEach((r) => todayAttendanceMap.set(r.user_id, r))
 
               let presentCount = 0
               let absentCount = 0
-
               for (const emp of emps) {
                 const record = todayAttendanceMap.get(emp.id)
                 if (record) {
-                  if (record.status === 'present' || record.status === 'half_day') {
-                    presentCount++
-                  } else if (record.status === 'absent') {
-                    absentCount++
-                  }
+                  if (record.status === 'present' || record.status === 'half_day') presentCount++
+                  else if (record.status === 'absent') absentCount++
                 } else {
                   absentCount++
                 }
@@ -564,16 +710,12 @@ export default function Attendance() {
               console.error('Error loading bulk today attendance:', error)
             }
 
-            // BULK FETCH: History Attendance
-            const startDate = new Date()
-            startDate.setMonth(startDate.getMonth() - 3)
-            startDate.setDate(1)
-            startDate.setHours(0, 0, 0, 0)
-            const endDate = new Date()
-            endDate.setHours(23, 59, 59, 999)
-
             try {
-              const allRecords = await attendanceService.getBulkAttendanceRecords(empIds, startDate, endDate)
+              const allRecords = await attendanceService.getBulkAttendanceRecords(
+                empIds,
+                startToQuery,
+                endToQuery,
+              )
               setAttendanceRecords(allRecords)
             } catch (error) {
               console.error('Error loading bulk history attendance:', error)
@@ -586,37 +728,37 @@ export default function Attendance() {
             setAttendanceRecords([])
           }
         } else if (profile.role === 'administrator') {
-          // For administrators, use selected organization (from useHRMSOrganization hook)
           if (effectiveOrgId) {
             const rawEmps = await employeeService.getEmployeesByOrganization(effectiveOrgId, {
-              roles: ['manager', 'agent', 'hr', 'other']
+              roles: ['manager', 'agent', 'hr', 'other'],
+              for_hrms_roster: true,
             })
-            const emps = rawEmps.filter(e => !e.status || e.status === 'active')
+            const emps = filterHrmsRosterEmployees(
+              rawEmps.filter((e) => !e.status || e.status === 'active'),
+            )
             setEmployees(emps)
             setTotalEmployees(emps.length)
 
-            const empIds = emps.map(e => e.id)
+            const empIds = emps.map((e) => e.id)
             allEmpIds = empIds
 
             if (empIds.length > 0) {
-              // BULK FETCH: Today's Attendance
               try {
-                const todayRecords = await attendanceService.getBulkAttendanceRecords(empIds, today, today)
-
+                const todayRecords = await attendanceService.getBulkAttendanceRecords(
+                  empIds,
+                  today,
+                  today,
+                )
                 const todayAttendanceMap = new Map<string, AttendanceRecord>()
-                todayRecords.forEach(r => todayAttendanceMap.set(r.user_id, r))
+                todayRecords.forEach((r) => todayAttendanceMap.set(r.user_id, r))
 
                 let presentCount = 0
                 let absentCount = 0
-
                 for (const emp of emps) {
                   const record = todayAttendanceMap.get(emp.id)
                   if (record) {
-                    if (record.status === 'present' || record.status === 'half_day') {
-                      presentCount++
-                    } else if (record.status === 'absent') {
-                      absentCount++
-                    }
+                    if (record.status === 'present' || record.status === 'half_day') presentCount++
+                    else if (record.status === 'absent') absentCount++
                   } else {
                     absentCount++
                   }
@@ -629,16 +771,12 @@ export default function Attendance() {
                 console.error('Error loading bulk today attendance:', error)
               }
 
-              // BULK FETCH: History Attendance
-              const startDate = new Date()
-              startDate.setMonth(startDate.getMonth() - 3)
-              startDate.setDate(1)
-              startDate.setHours(0, 0, 0, 0)
-              const endDate = new Date()
-              endDate.setHours(23, 59, 59, 999)
-
               try {
-                const allRecords = await attendanceService.getBulkAttendanceRecords(empIds, startDate, endDate)
+                const allRecords = await attendanceService.getBulkAttendanceRecords(
+                  empIds,
+                  startToQuery,
+                  endToQuery,
+                )
                 setAttendanceRecords(allRecords)
               } catch (error) {
                 console.error('Error loading bulk history attendance:', error)
@@ -651,12 +789,12 @@ export default function Attendance() {
               setAttendanceRecords([])
             }
           } else {
-            // No organization selected
             setEmployees([])
             setTotalEmployees(0)
           }
         }
 
+        // Load leaves for today
         if (allEmpIds.length > 0) {
           const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
           try {
@@ -664,16 +802,25 @@ export default function Attendance() {
             const result = await leaveRequestService.getLeaveRequests({
               organizationId: effectiveOrgId as string,
               status: 'approved',
-              startDate: todayStr,
-              endDate: todayStr
             })
 
             if (result.success && result.data) {
-              const leaveIds = new Set<string>(
-                result.data
-                  .filter(leave => allEmpIds.includes(leave.user_id))
-                  .map(leave => leave.user_id)
-              )
+              const activeLeaves = result.data.filter((leave) => {
+                if (!allEmpIds.includes(leave.user_id)) return false
+
+                if (leave.is_short_leave) {
+                  return leave.sl_date === todayStr
+                } else {
+                  return (
+                    leave.start_date &&
+                    leave.end_date &&
+                    todayStr >= leave.start_date &&
+                    todayStr <= leave.end_date
+                  )
+                }
+              })
+
+              const leaveIds = new Set<string>(activeLeaves.map((leave) => leave.user_id))
               setTodayOnLeave(leaveIds.size)
               setTodayOnLeaveIds(leaveIds)
               setLeaveDataLoaded(true)
@@ -686,7 +833,6 @@ export default function Attendance() {
           setLeaveDataLoaded(true)
         }
 
-        // Mark as loaded after successful data fetch
         loadedForProfileOrgRef.current = currentLoadKey
         hasInitiallyLoadedRef.current = true
       } catch (error) {
@@ -700,9 +846,9 @@ export default function Attendance() {
     }
 
     loadData()
-  }, [profile, profile?.id, organizationId, profileLoading, organizationLoading])
+  }, [profile, profile?.id, organizationId, profileLoading, organizationLoading, selectedMonth, isTeamOnlyHrms, activeDateRange])
 
-  // Auto-mark absent if shift ended and user hasn't checked in
+  // Auto-mark absent for current employee if shift ended
   useEffect(() => {
     if (!shouldAutoMarkAbsent) return
 
@@ -712,7 +858,6 @@ export default function Attendance() {
         const now = new Date()
         const dateStr = now.toISOString().split('T')[0]
 
-        // Insert directly with 'absent' status since markAttendance inserts as 'present'
         const { data: newRecord, error } = await supabase
           .from('attendance')
           .insert({
@@ -723,7 +868,7 @@ export default function Attendance() {
             attendance_source: 'manual',
             status: 'absent',
             remarks: 'No Reason',
-            break_duration_minutes: 0
+            break_duration_minutes: 0,
           })
           .select()
           .single()
@@ -737,7 +882,7 @@ export default function Attendance() {
         const todayAttendanceMap = new Map<string, AttendanceRecord>()
         todayAttendanceMap.set(profile.id, newRecord)
         setEmployeeTodayAttendance(todayAttendanceMap)
-        setAttendanceRecords(prev => {
+        setAttendanceRecords((prev) => {
           const updated = [newRecord, ...prev]
           updated.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
           return updated
@@ -750,9 +895,9 @@ export default function Attendance() {
     markAsAbsent()
   }, [shouldAutoMarkAbsent, profile])
 
-  // Auto-mark employees as absent if their shift has ended and they haven't checked in (for admin/HR views)
+  // Auto-mark employees absent for admin/HR views
   useEffect(() => {
-    if (profileLoading || !profile || isEmployee) return
+    if (profileLoading || !profile || isEmployeeView) return
     if (!employees || employees.length === 0) return
     if (profile.role === 'administrator' && !organizationId) return
 
@@ -761,15 +906,12 @@ export default function Attendance() {
       const todayStr = now.toISOString().split('T')[0]
 
       for (const emp of employees) {
-        // Skip if employee is on leave today
         if (todayOnLeaveIds.has(emp.id)) continue
 
         if (emp.shift_id) {
-          // Check if employee already has a record for today
           const existingRecord = employeeTodayAttendance.get(emp.id)
-          if (existingRecord) continue // Already has attendance record
+          if (existingRecord) continue
 
-          // Get the shift end time
           try {
             const shiftService = new ShiftService(emp)
             const shift = await shiftService.getShiftById(emp.shift_id)
@@ -779,7 +921,6 @@ export default function Attendance() {
             const shiftEndToday = new Date(now)
             shiftEndToday.setHours(endHour, endMinute, 0, 0)
 
-            // Only auto-mark if current time is past shift end
             if (now >= shiftEndToday) {
               const { data: newRecord, error } = await supabase
                 .from('attendance')
@@ -791,18 +932,18 @@ export default function Attendance() {
                   attendance_source: 'manual',
                   status: 'absent',
                   remarks: 'No Reason',
-                  break_duration_minutes: 0
+                  break_duration_minutes: 0,
                 })
                 .select()
                 .single()
 
               if (!error && newRecord) {
-                setEmployeeTodayAttendance(prev => {
+                setEmployeeTodayAttendance((prev) => {
                   const updated = new Map(prev)
                   updated.set(emp.id, newRecord)
                   return updated
                 })
-                setTodayAbsent(prev => prev + 1)
+                setTodayAbsent((prev) => prev + 1)
               }
             }
           } catch (error) {
@@ -812,14 +953,13 @@ export default function Attendance() {
       }
     }
 
-    // Delay to allow initial data load to complete first
     const timer = setTimeout(autoMarkAbsent, 2000)
     return () => clearTimeout(timer)
-  }, [profile, isEmployee, employees, organizationId, profileLoading, employeeTodayAttendance, todayOnLeaveIds])
+  }, [profile, isEmployeeView, employees, organizationId, profileLoading, employeeTodayAttendance, todayOnLeaveIds])
 
-  // Fetch available shifts for the organization (non-employee roles)
+  // Fetch available shifts for organization (non-employee roles)
   useEffect(() => {
-    if (!profile || isEmployee) return
+    if (!profile || isEmployeeView) return
 
     const effectiveOrgId =
       profile.role === 'administrator'
@@ -833,9 +973,9 @@ export default function Attendance() {
     const shiftService = new ShiftService(profile)
     shiftService
       .getShifts(effectiveOrgId)
-      .then(shifts => setAvailableShifts(shifts))
-      .catch(err => console.error('Error loading shifts for filter:', err))
-  }, [profile, isEmployee, organizationId])
+      .then((shifts) => setAvailableShifts(shifts))
+      .catch((err) => console.error('Error loading shifts for filter:', err))
+  }, [profile, isEmployeeView, organizationId])
 
   // Close shift dropdown on outside click
   useEffect(() => {
@@ -850,13 +990,10 @@ export default function Attendance() {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [showShiftDropdown])
 
-   // Calculate late employees from employeeTodayAttendance
+  // Calculate late employees
   useEffect(() => {
     const lateIds = new Set<string>()
     employeeTodayAttendance.forEach((record, userId) => {
-      // An employee is considered late if:
-      // 1. Their remark explicitly mentions "late" (most accurate)
-      // 2. OR they checked in after 9:30 AM AND don't have an "early" or "on time" remark (fallback)
       const remarks = record.remarks?.toLowerCase() || ''
       const isLateRemark = remarks.includes('late')
       const isEarlyRemark = remarks.includes('early')
@@ -866,10 +1003,10 @@ export default function Attendance() {
         lateIds.add(userId)
       } else if (!isEarlyRemark && !isOnTimeRemark && record.check_in_time) {
         const checkInTime = new Date(record.check_in_time)
-        const today = new Date()
-        const thresholdTime = new Date(today)
-        thresholdTime.setHours(9, 30, 0, 0) // 9:30 AM default threshold
-        
+        const todayNow = new Date()
+        const thresholdTime = new Date(todayNow)
+        thresholdTime.setHours(9, 30, 0, 0)
+
         if (checkInTime > thresholdTime) {
           lateIds.add(userId)
         }
@@ -879,13 +1016,13 @@ export default function Attendance() {
     setTodayLateIds(lateIds)
   }, [employeeTodayAttendance])
 
-  // Sync todayAttendance from attendanceRecords if not set (for employees/managers)
+  // Sync todayAttendance from attendanceRecords if not set
   useEffect(() => {
     if (isEmployee && !todayAttendance && attendanceRecords.length > 0 && profile) {
       const today = new Date()
       today.setHours(0, 0, 0, 0)
 
-      const todayRecord = attendanceRecords.find(r => {
+      const todayRecord = attendanceRecords.find((r) => {
         const recordDate = new Date(r.date)
         recordDate.setHours(0, 0, 0, 0)
         return recordDate.getTime() === today.getTime() && r.user_id === profile.id
@@ -900,150 +1037,233 @@ export default function Attendance() {
     }
   }, [attendanceRecords, isEmployee, profile, todayAttendance])
 
-  // Apply filters and search to employees based on their attendance
-  const filteredEmployees = useMemo(() => {
-    let filtered = [...employees]
+  // Construct unified display records list
+  const displayRecords = useMemo((): AttendanceDisplayRecord[] => {
+    // Parse date range filter if active
+    let activeDateRange: { from: string | null; to: string | null } | null = null
+    if (zohoFilters?.fieldFilters) {
+      const dateRangeFilter = zohoFilters.fieldFilters.find(f => f.id === 'date_range' && f.active)
+      if (dateRangeFilter && dateRangeFilter.value && typeof dateRangeFilter.value === 'object') {
+        const { from, to } = dateRangeFilter.value as { from?: string; to?: string }
+        if (from || to) {
+          activeDateRange = { from: from || null, to: to || null }
+        }
+      }
+    }
 
-    // Apply search filter
+    const todayStr = new Date().toISOString().split('T')[0]
+
+    if (activeDateRange) {
+      // 1. History View: Map over queried attendanceRecords and associate with employee
+      const mapped = attendanceRecords.map((record): AttendanceDisplayRecord | null => {
+        const employee = employees.find((emp) => emp.id === record.user_id)
+        if (!employee) return null
+
+        // Check if late
+        const remarks = record.remarks?.toLowerCase() || ''
+        const isLateRemark = remarks.includes('late')
+        const isEarlyRemark = remarks.includes('early')
+        const isOnTimeRemark = remarks.includes('on time') || remarks.includes('on-time')
+        let isLate = false
+
+        if (isLateRemark) {
+          isLate = true
+        } else if (!isEarlyRemark && !isOnTimeRemark && record.check_in_time) {
+          const checkInTime = new Date(record.check_in_time)
+          const thresholdTime = new Date(checkInTime)
+          thresholdTime.setHours(9, 30, 0, 0)
+          if (checkInTime > thresholdTime) {
+            isLate = true
+          }
+        }
+
+        return {
+          id: record.id,
+          employee,
+          date: record.date,
+          check_in_time: record.check_in_time,
+          check_out_time: record.check_out_time,
+          total_work_hours: record.total_work_hours,
+          status: record.status as AttendanceStatus | 'no_attendance',
+          remarks: record.remarks,
+          attendance_source: record.attendance_source,
+          isLate,
+        }
+      })
+
+      return mapped.filter((r): r is AttendanceDisplayRecord => r !== null)
+    } else {
+      // 2. Default Today View: Map over all employees and get today's status
+      return employees.map((emp) => {
+        const record = employeeTodayAttendance.get(emp.id)
+        const isLeave = todayOnLeaveIds.has(emp.id)
+        const isLate = todayLateIds.has(emp.id)
+
+        return {
+          id: record?.id || `placeholder-${emp.id}`,
+          employee: emp,
+          date: todayStr,
+          check_in_time: record?.check_in_time || null,
+          check_out_time: record?.check_out_time || null,
+          total_work_hours: record?.total_work_hours || null,
+          status: (record?.status || (isLeave ? 'on_leave' : 'no_attendance')) as AttendanceStatus | 'no_attendance',
+          remarks: record?.remarks || null,
+          attendance_source: record?.attendance_source || null,
+          isLate,
+        }
+      })
+    }
+  }, [attendanceRecords, employees, employeeTodayAttendance, todayOnLeaveIds, todayLateIds, zohoFilters])
+
+  // Filter display records based on search, shifts, zoho filters (but NOT selectedStatusFilter)
+  const recordsBeforeStatusFilter = useMemo(() => {
+    let records = [...displayRecords]
+
+    // 1. Search term filter
     if (debouncedSearchTerm) {
       const searchLower = debouncedSearchTerm.toLowerCase()
-      filtered = filtered.filter(emp => {
-        const employeeName = emp?.name?.toLowerCase() || ''
-        const employeeEmail = emp?.email?.toLowerCase() || ''
-        const todayRecord = employeeTodayAttendance.get(emp.id)
-        const status = todayRecord?.status?.toLowerCase() || ''
-        const source = todayRecord?.attendance_source?.toLowerCase() || ''
+      records = records.filter((r) => {
+        const name = r.employee?.name?.toLowerCase() || ''
+        const email = r.employee?.email?.toLowerCase() || ''
+        const status = r.status?.toLowerCase() || ''
+        const source = r.attendance_source?.toLowerCase() || ''
+        const date = r.date || ''
 
-        return employeeName.includes(searchLower) ||
-          employeeEmail.includes(searchLower) ||
+        return (
+          name.includes(searchLower) ||
+          email.includes(searchLower) ||
           status.includes(searchLower) ||
-          source.includes(searchLower)
+          source.includes(searchLower) ||
+          date.includes(searchLower)
+        )
       })
     }
 
-    // Apply status filter from stat cards
-    if (selectedStatusFilter !== 'all') {
-      filtered = filtered.filter(emp => {
-        const todayRecord = employeeTodayAttendance.get(emp.id)
-        if (selectedStatusFilter === 'present') {
-          return todayRecord?.status === 'present' || todayRecord?.status === 'half_day'
-        } else if (selectedStatusFilter === 'on_leave') {
-          return todayOnLeaveIds.has(emp.id) || todayRecord?.status === 'on_leave'
-        } else if (selectedStatusFilter === 'absent') {
-          return (!todayRecord || todayRecord.status === 'absent') && !todayOnLeaveIds.has(emp.id)
-           } else if (selectedStatusFilter === 'late') {
-          return todayLateIds.has(emp.id)
-        }
-        return true
-      })
-    }
-
-    // Apply shift filter
+    // 2. Shift filter from dropdown
     if (selectedShiftIds.length > 0) {
-      filtered = filtered.filter(emp => {
-        const empShiftId = emp.shift_id || null
+      records = records.filter((r) => {
+        const empShiftId = r.employee?.shift_id || null
         if (selectedShiftIds.includes('__unassigned__')) {
-          // Include unassigned AND any selected shift IDs
           if (!empShiftId) return true
-          return selectedShiftIds.filter(id => id !== '__unassigned__').includes(empShiftId)
+          return selectedShiftIds.filter((id) => id !== '__unassigned__').includes(empShiftId)
         }
         return empShiftId ? selectedShiftIds.includes(empShiftId) : false
       })
     }
 
-    // Apply Zoho filters
+    // 3. Zoho Filters from sidebar
     if (zohoFilters && zohoFilters.fieldFilters) {
-      zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
+      zohoFilters.fieldFilters.forEach((filter) => {
         if (!filter.active) return
 
         if (filter.type === 'multiselect' && Array.isArray(filter.value) && filter.value.length > 0) {
           const filterValues = filter.value as string[]
+          
           if (filter.field === 'user_id') {
-            const match = filter.operator === 'include'
-              ? filtered.filter(emp => filterValues.includes(emp.id))
-              : filtered.filter(emp => !filterValues.includes(emp.id))
-            filtered = match
+            records = filter.operator === 'include'
+              ? records.filter((r) => filterValues.includes(r.employee.id))
+              : records.filter((r) => !filterValues.includes(r.employee.id))
           } else if (filter.field === 'status') {
-            const match = filter.operator === 'include'
-              ? filtered.filter(emp => {
-                const todayRecord = employeeTodayAttendance.get(emp.id)
-                const status = todayRecord?.status || 'absent'
-                // Handle both 'absent' and 'no_attendance' as the same for filtering
-                if (status === 'absent' && filterValues.includes('no_attendance')) return true
-                if (!todayRecord && filterValues.includes('no_attendance')) return true
-                return filterValues.includes(status)
-              })
-              : filtered.filter(emp => {
-                const todayRecord = employeeTodayAttendance.get(emp.id)
-                const status = todayRecord?.status || 'absent'
-                // Handle both 'absent' and 'no_attendance' as the same for filtering
-                if (status === 'absent' && filterValues.includes('no_attendance')) return false
-                if (!todayRecord && filterValues.includes('no_attendance')) return false
-                return !filterValues.includes(status)
-              })
-            filtered = match
-          } else if (filter.field === 'attendance_source') {
-            const match = filter.operator === 'include'
-              ? filtered.filter(emp => {
-                const todayRecord = employeeTodayAttendance.get(emp.id)
-                return todayRecord && filterValues.includes(todayRecord.attendance_source)
-              })
-              : filtered.filter(emp => {
-                const todayRecord = employeeTodayAttendance.get(emp.id)
-                return !todayRecord || !filterValues.includes(todayRecord.attendance_source)
-              })
-            filtered = match
+            records = filter.operator === 'include'
+              ? records.filter((r) => {
+                  if (r.status === 'no_attendance' && filterValues.includes('no_attendance')) return true
+                  return filterValues.includes(r.status)
+                })
+              : records.filter((r) => {
+                  if (r.status === 'no_attendance' && filterValues.includes('no_attendance')) return false
+                  return !filterValues.includes(r.status)
+                })
           }
-        } else if (filter.type === 'daterange' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
-          const fromDate = filter.value.from ? new Date(filter.value.from) : null
-          const toDate = filter.value.to ? new Date(filter.value.to) : null
-          const today = new Date()
-          today.setHours(0, 0, 0, 0)
-
-          if (fromDate || toDate) {
-            filtered = filtered.filter((_emp) => {
-              // For date range, we check if employee has attendance in that range
-              // Since we're showing today's attendance, we check if today is in the range
-              if (fromDate && today < fromDate) return false
-              if (toDate && today > toDate) return false
-              return true
-            })
+        }
+        // Local fallback for date_range filter
+        if (filter.id === 'date_range' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
+          const fromDate = filter.value.from ? filter.value.from : null
+          const toDate = filter.value.to ? filter.value.to : null
+          if (fromDate) {
+            records = records.filter((r) => r.date >= fromDate)
+          }
+          if (toDate) {
+            records = records.filter((r) => r.date <= toDate)
           }
         }
       })
     }
 
-    return filtered
-  }, [employees, zohoFilters, debouncedSearchTerm, employeeTodayAttendance, selectedStatusFilter, selectedShiftIds, todayOnLeaveIds, todayLateIds])
+    return records
+  }, [displayRecords, debouncedSearchTerm, selectedShiftIds, zohoFilters])
 
-  // Filter attendance records for employee view based on status zoho filter
-  const filteredAttendanceRecords = useMemo(() => {
-    if (!isEmployee) return attendanceRecords
-    let filtered = [...attendanceRecords]
+  // Apply status filter from cards on top of recordsBeforeStatusFilter to get final display records
+  const filteredDisplayRecords = useMemo(() => {
+    let records = [...recordsBeforeStatusFilter]
 
-    if (zohoFilters?.fieldFilters) {
-      zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
-        if (!filter.active) return
-        if (filter.field === 'status' && filter.type === 'multiselect' && Array.isArray(filter.value) && filter.value.length > 0) {
-          const filterValues = filter.value as string[]
-          filtered = filter.operator === 'include'
-            ? filtered.filter(r => filterValues.includes(r.status))
-            : filtered.filter(r => !filterValues.includes(r.status))
+    if (selectedStatusFilter !== 'all') {
+      records = records.filter((r) => {
+        if (selectedStatusFilter === 'present') {
+          return r.status === 'present' || r.status === 'half_day'
+        } else if (selectedStatusFilter === 'on_leave') {
+          return r.status === 'on_leave'
+        } else if (selectedStatusFilter === 'absent') {
+          return r.status === 'absent' || r.status === 'no_attendance'
+        } else if (selectedStatusFilter === 'late') {
+          return r.isLate
         }
+        return true
       })
     }
 
-    return filtered
-  }, [attendanceRecords, zohoFilters, isEmployee])
+    return records
+  }, [recordsBeforeStatusFilter, selectedStatusFilter])
 
-  // Pagination calculations
-  const totalItems = filteredEmployees.length
+  // Is date range filter active?
+  const isDateRangeActive = useMemo(() => {
+    if (!zohoFilters?.fieldFilters) return false
+    const dateRangeFilter = zohoFilters.fieldFilters.find(f => f.id === 'date_range' && f.active)
+    if (dateRangeFilter && dateRangeFilter.value && typeof dateRangeFilter.value === 'object') {
+      const { from, to } = dateRangeFilter.value as { from?: string; to?: string }
+      return !!(from || to)
+    }
+    return false
+  }, [zohoFilters])
+
+  // Stats computed dynamically based on active filters (excluding selectedStatusFilter)
+  const uniqueEmployeesCount = useMemo(() => {
+    const ids = new Set(recordsBeforeStatusFilter.map((r) => r.employee.id))
+    return ids.size
+  }, [recordsBeforeStatusFilter])
+
+  const presentCount = useMemo(() => {
+    return recordsBeforeStatusFilter.filter((r) => r.status === 'present' || r.status === 'half_day').length
+  }, [recordsBeforeStatusFilter])
+
+  const absentCount = useMemo(() => {
+    return recordsBeforeStatusFilter.filter((r) => r.status === 'absent' || r.status === 'no_attendance').length
+  }, [recordsBeforeStatusFilter])
+
+  const leaveCount = useMemo(() => {
+    return recordsBeforeStatusFilter.filter((r) => r.status === 'on_leave').length
+  }, [recordsBeforeStatusFilter])
+
+  const lateCount = useMemo(() => {
+    return recordsBeforeStatusFilter.filter((r) => r.isLate).length
+  }, [recordsBeforeStatusFilter])
+
+  // Pagination
+  const totalItems = filteredDisplayRecords.length
   const totalPages = Math.ceil(totalItems / itemsPerPage)
   const startIndex = (currentPage - 1) * itemsPerPage
   const endIndex = startIndex + itemsPerPage
-  const paginatedEmployees = filteredEmployees.slice(startIndex, endIndex)
+  const paginatedRecords = filteredDisplayRecords.slice(startIndex, endIndex)
 
-  // Reset to first page when filters change
+  const pageAgentOptions = useMemo(
+    () => pageAgentsFromUserRows(
+      paginatedRecords.map((record) => ({
+        user_id: record.employee.id,
+        user: { name: record.employee.name },
+      }))
+    ),
+    [paginatedRecords]
+  )
+
   useEffect(() => {
     setCurrentPage(1)
   }, [debouncedSearchTerm, zohoFilters, selectedStatusFilter, selectedShiftIds])
@@ -1065,11 +1285,17 @@ export default function Attendance() {
 
   const activeFilterCount = useMemo(() => {
     if (!zohoFilters?.fieldFilters) return 0
-    return zohoFilters.fieldFilters.filter(f => {
+    return zohoFilters.fieldFilters.filter((f) => {
       if (f.type === 'multiselect') {
         return f.active && Array.isArray(f.value) && f.value.length > 0
       }
-      if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+      if (
+        f.type === 'daterange' &&
+        f.value &&
+        typeof f.value === 'object' &&
+        'from' in f.value &&
+        'to' in f.value
+      ) {
         return f.active && (f.value.from || f.value.to)
       }
       return f.active && f.value
@@ -1085,36 +1311,26 @@ export default function Attendance() {
       const attendanceService = new AttendanceService(profile)
       const now = new Date()
 
-      // Compute remark based on assigned shift
-      let autoRemarks: string
+      let autoRemarks: string = ''
       if (employeeShift) {
         autoRemarks = ShiftService.computeShiftRemark(now, employeeShift)
-      } else {
-        // Fallback to hardcoded 9:40 AM if no shift assigned
-        const hours = now.getHours()
-        const minutes = now.getMinutes()
-        const isEarly = hours < 9 || (hours === 9 && minutes < 40)
-        autoRemarks = isEarly ? 'Arrived Early' : 'Arrived Late'
       }
 
       const newRecord = await attendanceService.markAttendance(profile.id, now, 'manual', {
-        remarks: autoRemarks
+        remarks: autoRemarks,
       })
 
-      // Update state immediately without blocking
       setTodayAttendance(newRecord)
       const todayAttendanceMap = new Map<string, AttendanceRecord>()
       todayAttendanceMap.set(profile.id, newRecord)
       setEmployeeTodayAttendance(todayAttendanceMap)
 
-      // Add to attendance records
-      setAttendanceRecords(prev => {
+      setAttendanceRecords((prev) => {
         const updated = [newRecord, ...prev]
         updated.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
         return updated
       })
 
-      // Show non-blocking success notification
       void Swal.fire({
         title: 'Success!',
         text: 'Check-in marked successfully',
@@ -1122,7 +1338,7 @@ export default function Attendance() {
         timer: 2000,
         showConfirmButton: false,
         toast: true,
-        position: 'top-end'
+        position: 'top-end',
       })
     } catch (error) {
       console.error('Check-in error:', error)
@@ -1133,7 +1349,7 @@ export default function Attendance() {
         timer: 3000,
         showConfirmButton: false,
         toast: true,
-        position: 'top-end'
+        position: 'top-end',
       })
     } finally {
       setIsCheckingIn(false)
@@ -1150,26 +1366,21 @@ export default function Attendance() {
       const now = new Date()
 
       await attendanceService.markCheckOut(profile.id, todayAttendance.id, now, {
-        remarks: 'Manual check-out'
+        remarks: 'Manual check-out',
       })
 
-      // Update state immediately without blocking
-      if (todayAttendance) {
-        const updatedRecord = { ...todayAttendance, check_out_time: now.toISOString() }
-        setTodayAttendance(updatedRecord)
-        const todayAttendanceMap = new Map<string, AttendanceRecord>()
-        todayAttendanceMap.set(profile.id, updatedRecord)
-        setEmployeeTodayAttendance(todayAttendanceMap)
+      const updatedRecord = { ...todayAttendance, check_out_time: now.toISOString() }
+      setTodayAttendance(updatedRecord)
+      const todayAttendanceMap = new Map<string, AttendanceRecord>()
+      todayAttendanceMap.set(profile.id, updatedRecord)
+      setEmployeeTodayAttendance(todayAttendanceMap)
 
-        // Update in attendance records
-        setAttendanceRecords(prev => {
-          const updated = prev.map(r => r.id === todayAttendance.id ? updatedRecord : r)
-          updated.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-          return updated
-        })
-      }
+      setAttendanceRecords((prev) => {
+        const updated = prev.map((r) => (r.id === todayAttendance.id ? updatedRecord : r))
+        updated.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+        return updated
+      })
 
-      // Show non-blocking success notification
       void Swal.fire({
         title: 'Success!',
         text: 'Check-out marked successfully',
@@ -1177,193 +1388,29 @@ export default function Attendance() {
         timer: 2000,
         showConfirmButton: false,
         toast: true,
-        position: 'top-end'
+        position: 'top-end',
       })
     } catch (error) {
       await Swal.fire({
         title: 'Error',
         text: error instanceof Error ? error.message : 'Failed to mark check-out',
         icon: 'error',
-        confirmButtonText: 'OK'
+        confirmButtonText: 'OK',
       })
     } finally {
       setIsCheckingOut(false)
     }
   }
 
-  // Manual attendance marking (for HR)
-  const _handleManualAttendance = async () => {
-    if (!profile || !canManageAttendance || !manualForm.employee_id) return
-
-    try {
-      const attendanceService = new AttendanceService(profile)
-      const selectedDate = new Date(manualForm.date)
-      selectedDate.setHours(0, 0, 0, 0)
-
-      const today = new Date()
-      today.setHours(0, 0, 0, 0)
-
-      if (selectedDate > today) {
-        await Swal.fire('Error', 'Cannot mark attendance for future dates', 'error')
-        return
-      }
-
-      const [hours, minutes] = manualForm.check_in_time.split(':').map(Number)
-      const checkInDateTime = new Date(selectedDate)
-      checkInDateTime.setHours(hours, minutes, 0, 0)
-
-      let checkOutDateTime: Date | null = null
-      if (manualForm.check_out_time) {
-        const [outHours, outMinutes] = manualForm.check_out_time.split(':').map(Number)
-        checkOutDateTime = new Date(selectedDate)
-        checkOutDateTime.setHours(outHours, outMinutes, 0, 0)
-
-        if (checkOutDateTime <= checkInDateTime) {
-          await Swal.fire('Error', 'Check-out time must be after check-in time', 'error')
-          return
-        }
-      }
-
-      // Check if attendance already exists for this date
-      const existingRecords = await attendanceService.getAttendanceRecords(
-        manualForm.employee_id,
-        selectedDate,
-        selectedDate
-      )
-
-      if (existingRecords.length > 0) {
-        const record = existingRecords[0]
-
-        // Update existing record status
-        if (record.status !== manualForm.status || (manualForm.remarks && record.remarks !== manualForm.remarks)) {
-          await attendanceService.updateAttendanceStatus(
-            record.id,
-            manualForm.status,
-            manualForm.remarks || undefined
-          )
-        }
-
-        // Prepare updates for times
-        const updates: Record<string, string | number> = {}
-        let needsUpdate = false
-
-        if (record.check_in_time !== checkInDateTime.toISOString()) {
-          updates.check_in_time = checkInDateTime.toISOString()
-          needsUpdate = true
-        }
-
-        if (checkOutDateTime && record.check_out_time !== checkOutDateTime.toISOString()) {
-          updates.check_out_time = checkOutDateTime.toISOString()
-
-          // Recalculate work hours
-          const start = checkInDateTime.getTime() // Use intended start
-          const end = checkOutDateTime.getTime()
-          const diff = end - start
-          const workHours = diff / (1000 * 60 * 60)
-
-          updates.total_work_hours = parseFloat(workHours.toFixed(2))
-          updates.break_duration_minutes = 0
-
-          needsUpdate = true
-        }
-
-        if (needsUpdate) {
-          const attendanceService = new AttendanceService(profile!)
-          await attendanceService.updateAttendance(record.id, updates)
-        }
-        // Determine early/late remarks if none provided
-        let remarks = manualForm.remarks
-        if (!remarks) {
-          // Attempt to fetch the employee's shift to compute accurate remarks
-          const empData = await UserService.getUserById(manualForm.employee_id)
-          
-          if (empData && empData.shift_id) {
-            const shiftService = new ShiftService(profile)
-            const shift = await shiftService.getShiftById(empData.shift_id)
-            if (shift) {
-              remarks = ShiftService.computeShiftRemark(checkInDateTime, shift)
-            }
-          }
-          
-          // Fallback if no shift is assigned
-          if (!remarks) {
-            const hours = checkInDateTime.getHours()
-            const minutes = checkInDateTime.getMinutes()
-            const isEarly = hours < 9 || (hours === 9 && minutes < 40)
-            remarks = isEarly ? 'Arrived Early' : 'Arrived Late'
-          }
-        }
-
-        const createdRecord = await attendanceService.markAttendance(
-          manualForm.employee_id,
-          checkInDateTime,
-          'manual',
-          {
-            remarks: remarks || undefined
-          }
-        )
-
-        // If check out provided, mark it
-        if (checkOutDateTime) {
-          await attendanceService.markCheckOut(
-            manualForm.employee_id,
-            createdRecord.id,
-            checkOutDateTime,
-            { remarks: manualForm.remarks || undefined }
-          )
-        }
-
-        // Update status if not 'present'
-        if (manualForm.status !== 'present') {
-          await attendanceService.updateAttendanceStatus(
-            createdRecord.id,
-            manualForm.status,
-            manualForm.remarks || undefined
-          )
-        }
-      }
-
-      await Swal.fire({
-        title: 'Success!',
-        text: 'Attendance marked successfully',
-        icon: 'success',
-        confirmButtonText: 'OK'
-      })
-
-      setShowManualForm(false)
-      setManualForm({
-        employee_id: '',
-        date: new Date().toLocaleDateString('en-CA'),
-        check_in_time: new Date().toTimeString().slice(0, 5),
-        check_out_time: '',
-        status: 'present',
-        remarks: ''
-      })
-
-      // Reload data to show updated attendance
-      window.location.reload()
-    } catch (error) {
-      console.error('Error marking attendance:', error)
-      await Swal.fire({
-        title: 'Error',
-        text: error instanceof Error ? error.message : 'Failed to mark attendance',
-        icon: 'error',
-        confirmButtonText: 'OK'
-      })
-    }
-  }
-
-  // Handle Sync Logs
+  // Sync Logs handler
   const handleSyncLogs = async () => {
     if (!profile || !organizationId) return
 
     setIsSyncing(true)
     try {
       const biometricService = new BiometricService(profile)
-
-      // Get all devices for the organization
       const devices = await biometricService.getBiometricDevices(organizationId)
-      const activeDevices = devices.filter(d => d.is_active)
+      const activeDevices = devices.filter((d) => d.is_active)
 
       if (activeDevices.length === 0) {
         await Swal.fire('Info', 'No active biometric devices found.', 'info')
@@ -1372,7 +1419,6 @@ export default function Attendance() {
 
       const fromDate = new Date(syncRange.from)
       fromDate.setHours(0, 0, 0, 0)
-
       const toDate = new Date(syncRange.to)
       toDate.setHours(23, 59, 59, 999)
 
@@ -1396,13 +1442,11 @@ export default function Attendance() {
       await Swal.fire({
         title: successCount > 0 ? 'Sync Completed' : 'Sync Failed',
         text: `Successfully synced ${successCount} device(s). Processed ${totalRecords} attendance records. ${failCount > 0 ? `Failed: ${failCount}` : ''}`,
-        icon: successCount > 0 ? 'success' : 'error'
+        icon: successCount > 0 ? 'success' : 'error',
       })
 
       setShowSyncModal(false)
-      // Refresh page to show new data
       window.location.reload()
-
     } catch (error) {
       console.error('Error syncing logs:', error)
       await Swal.fire('Error', 'Failed to start sync process', 'error')
@@ -1411,14 +1455,16 @@ export default function Attendance() {
     }
   }
 
-  // Show loader during hooks loading OR during initial data fetch
-  // Don't show if we've already loaded data
+  // Loading guard
   const needsOrganizationLoading = profile?.role === 'administrator'
   const isHooksLoading = profileLoading || (needsOrganizationLoading && organizationLoading)
   const shouldShowLoader = isHooksLoading || (loading && !hasInitiallyLoadedRef.current)
 
   const currentHour = currentTime.getHours()
   const isWithinMarkingHours = currentHour >= 9 && currentHour < 20
+
+  // Unused reference to keep manualForm accessible in component scope for future use
+  void manualForm
 
   if (shouldShowLoader) {
     return <Loader />
@@ -1435,16 +1481,20 @@ export default function Attendance() {
               entityType="attendance"
               userRole={profile?.role || 'agent'}
               userId={profile?.id || ''}
-              organizationId={profile?.role === 'administrator' ? (organizationId || undefined) : profile?.organization_id || undefined}
+              organizationId={
+                profile?.role === 'administrator'
+                  ? organizationId || undefined
+                  : profile?.organization_id || undefined
+              }
               onApplyFilters={handleApplyFilters}
               onClearFilters={handleClearFilters}
               activeFilterCount={activeFilterCount}
               isCollapsed={false}
               onClose={() => setShowFilters(false)}
+              pageAgentOptions={pageAgentOptions}
             />
           </div>
         )}
-
 
         <div className="flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-7xl p-6">
@@ -1456,8 +1506,12 @@ export default function Attendance() {
                     <i className="fas fa-calendar-check text-white text-xl"></i>
                   </div>
                   <div>
-                    <h1 className="text-4xl font-bold text-neutral-800 mb-2">Attendance Management</h1>
-                    <p className="text-neutral-600 text-lg">Track and manage employee attendance</p>
+                    <h1 className="text-4xl font-bold text-neutral-800 mb-2">
+                      Attendance Management
+                    </h1>
+                    <p className="text-neutral-600 text-lg">
+                      Track and manage employee attendance
+                    </p>
                   </div>
                 </div>
 
@@ -1484,108 +1538,6 @@ export default function Attendance() {
                       <i className="fas fa-sync-alt mr-2 text-primary"></i>
                       Sync Logs
                     </button>
-                  )}
-
-                  {/* Shift Filter Dropdown */}
-                  {!isEmployee && availableShifts.length > 0 && (
-                    <div className="relative" ref={shiftDropdownRef}>
-                      <button
-                        onClick={() => setShowShiftDropdown(prev => !prev)}
-                        className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 border-2 ${selectedShiftIds.length > 0
-                            ? 'bg-primary/10 text-primary border-primary'
-                            : 'bg-white text-primary border-primary hover:border-primary hover:text-primary'
-                          }`}
-                      >
-                        <i className="fas fa-business-time mr-2"></i>
-                        Shifts
-                        {selectedShiftIds.length > 0 && (
-                          <span className="ml-2 bg-primary text-white text-xs px-2 py-0.5 rounded-full font-bold">
-                            {selectedShiftIds.length}
-                          </span>
-                        )}
-                        <i className={`fas fa-chevron-down ml-2 text-xs transition-transform duration-200 ${showShiftDropdown ? 'rotate-180' : ''}`}></i>
-                      </button>
-
-                      {showShiftDropdown && (
-                        <div className="absolute right-0 top-full mt-2 w-64 bg-white border border-neutral-200 rounded-xl shadow-xl z-50 overflow-hidden">
-                          {/* Dropdown Header */}
-                          <div className="flex items-center justify-between px-4 py-3 border-b border-neutral-100 bg-neutral-50">
-                            <span className="text-sm font-semibold text-neutral-700">Filter by Shift</span>
-                            {selectedShiftIds.length > 0 && (
-                              <button
-                                onClick={() => setSelectedShiftIds([])}
-                                className="text-xs text-error hover:text-error/80 font-medium transition-colors"
-                              >
-                                Clear all
-                              </button>
-                            )}
-                          </div>
-
-                          {/* Shift Options */}
-                          <div className="max-h-60 overflow-y-auto py-1">
-                            {/* Unassigned option */}
-                            <label
-                              className="flex items-center gap-3 px-4 py-2.5 hover:bg-primary/5 cursor-pointer transition-colors"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={selectedShiftIds.includes('__unassigned__')}
-                                onChange={() => {
-                                  setSelectedShiftIds(prev =>
-                                    prev.includes('__unassigned__')
-                                      ? prev.filter(id => id !== '__unassigned__')
-                                      : [...prev, '__unassigned__']
-                                  )
-                                }}
-                                className="w-4 h-4 rounded border-neutral-300 text-primary focus:ring-primary/50 cursor-pointer"
-                              />
-                              <div className="flex items-center gap-2">
-                                <span className="w-2 h-2 bg-neutral-400 rounded-full"></span>
-                                <span className="text-sm text-neutral-600 italic">Unassigned</span>
-                              </div>
-                            </label>
-
-                            {availableShifts.map(shift => (
-                              <label
-                                key={shift.id}
-                                className="flex items-center gap-3 px-4 py-2.5 hover:bg-primary/5 cursor-pointer transition-colors"
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={selectedShiftIds.includes(shift.id)}
-                                  onChange={() => {
-                                    setSelectedShiftIds(prev =>
-                                      prev.includes(shift.id)
-                                        ? prev.filter(id => id !== shift.id)
-                                        : [...prev, shift.id]
-                                    )
-                                  }}
-                                  className="w-4 h-4 rounded border-neutral-300 text-primary focus:ring-primary/50 cursor-pointer"
-                                />
-                                <div className="flex flex-col">
-                                  <span className="text-sm font-medium text-neutral-800">{shift.shift_name}</span>
-                                  <span className="text-xs text-neutral-500">
-                                    {(() => {
-                                      const [h, m] = shift.start_time.split(':')
-                                      const hr = parseInt(h ?? '0', 10)
-                                      const ampm = hr >= 12 ? 'PM' : 'AM'
-                                      const dh = hr === 0 ? 12 : hr > 12 ? hr - 12 : hr
-                                      return `${dh}:${m ?? '00'} ${ampm}`
-                                    })()} – {(() => {
-                                      const [h, m] = shift.end_time.split(':')
-                                      const hr = parseInt(h ?? '0', 10)
-                                      const ampm = hr >= 12 ? 'PM' : 'AM'
-                                      const dh = hr === 0 ? 12 : hr > 12 ? hr - 12 : hr
-                                      return `${dh}:${m ?? '00'} ${ampm}`
-                                    })()}
-                                  </span>
-                                </div>
-                              </label>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
                   )}
 
                   {/* Filter Toggle Button */}
@@ -1621,6 +1573,34 @@ export default function Attendance() {
               </div>
             </div>
 
+            {/* Tab Switcher for Manager/Supervisor */}
+            {showMyTeamTabs && (
+              <div className="flex gap-2 p-1 bg-neutral-100 rounded-xl mb-6 w-fit border border-neutral-200">
+                <button
+                  onClick={() => setActiveTab('my')}
+                  className={`px-4 py-2 text-sm font-semibold rounded-lg transition-all flex items-center ${
+                    activeTab === 'my'
+                      ? 'bg-primary text-white shadow-sm font-bold'
+                      : 'text-neutral-600 hover:text-neutral-800'
+                  }`}
+                >
+                  <i className="fas fa-user mr-2"></i>
+                  My Attendance
+                </button>
+                <button
+                  onClick={() => setActiveTab('team')}
+                  className={`px-4 py-2 text-sm font-semibold rounded-lg transition-all flex items-center ${
+                    activeTab === 'team'
+                      ? 'bg-primary text-white shadow-sm font-bold'
+                      : 'text-neutral-600 hover:text-neutral-800'
+                  }`}
+                >
+                  <i className="fas fa-users mr-2"></i>
+                  Team Attendance
+                </button>
+              </div>
+            )}
+
             {/* Active Filters Indicator */}
             {activeFilterCount > 0 && (
               <ActiveFiltersIndicator
@@ -1630,839 +1610,76 @@ export default function Attendance() {
                 filtersVisible={showFilters}
               />
             )}
-            {/* Employee Check-in/Check-out Widget - Only for Employees/Managers */}
-            {isEmployee && (
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
-                <div className="w-full flex justify-between">
-                  <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
-                    <i className="fas fa-clock w-5 h-5 mr-2 text-neutral-600"></i>
-                    Today's Attendance
-                  </h2>
-                  {/* Assigned Shift Info (read-only) */}
-                  {employeeShift && (
-                    <div className="flex items-center justify-between gap-6 mb-3 border px-4 py-2 rounded-lg">
-                      <div className="flex items-center">
-                        <i className="fas fa-business-time text-primary mr-2"></i>
-                        <span className="text-sm font-semibold text-neutral-800">{employeeShift.shift_name}</span>
-                      </div>
-                      <div className="flex items-center gap-4 text-sm text-neutral-600">
-                        <span>
-                          <i className="fas fa-clock mr-1"></i>
-                          {(() => {
-                            const [h, m] = employeeShift.start_time.split(':')
-                            const hr = parseInt(h ?? '0', 10)
-                            const ampm = hr >= 12 ? 'PM' : 'AM'
-                            const dh = hr === 0 ? 12 : hr > 12 ? hr - 12 : hr
-                            return `${dh}:${m ?? '00'} ${ampm}`
-                          })()} - {(() => {
-                            const [h, m] = employeeShift.end_time.split(':')
-                            const hr = parseInt(h ?? '0', 10)
-                            const ampm = hr >= 12 ? 'PM' : 'AM'
-                            const dh = hr === 0 ? 12 : hr > 12 ? hr - 12 : hr
-                            return `${dh}:${m ?? '00'} ${ampm}`
-                          })()}
-                        </span>
-                        <span className="text-warning font-medium">
-                          <i className="fas fa-hourglass-half mr-1"></i>
-                          Grace: {employeeShift.grace_minutes} min
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {/* Check-in/Check-out Status */}
-                  <div className="mt-6">
-                    {todayAttendance ? (
-                      <div className="space-y-3">
-                        <div className={`flex items-center justify-between px-4 py-2 rounded-lg border ${todayAttendance.check_in_time ? 'bg-success/10 border-success/20' : 'bg-warning/10 border-warning/20'}`}>
-                          <div>
-                            <p className="text-sm text-neutral-600">Check-in Time</p>
-                            {todayAttendance.check_in_time ? (
-                              <p className="text-xl font-bold text-success">
-                                {new Date(todayAttendance.check_in_time).toLocaleTimeString()}
-                              </p>
-                            ) : (
-                              <p className="text-xl font-bold text-warning">Not checked in</p>
-                            )}
-                          </div>
-                          <i className={`fas ${todayAttendance.check_in_time ? 'fa-check-circle text-success' : 'fa-exclamation-circle text-warning'} text-2xl`}></i>
-                        </div>
-                        {todayAttendance.check_out_time ? (
-                          <div className="flex items-center justify-between px-4 py-2 bg-primary/10 rounded-lg border border-primary/20">
-                            <div>
-                              <p className="text-sm text-neutral-600">Check-out Time</p>
-                              <p className="text-xl font-bold text-primary">
-                                {new Date(todayAttendance.check_out_time).toLocaleTimeString()}
-                              </p>
-                            </div>
-                            <i className="fas fa-sign-out-alt text-primary text-2xl"></i>
-                          </div>
-                        ) : (
-                          <div className="space-y-3">
-                            <button
-                              onClick={handleCheckOut}
-                              disabled={isCheckingOut || todayAttendance.check_out_time !== null || !canCheckOut}
-                              className="w-full px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors font-semibold text-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                              <i className="fas fa-sign-out-alt mr-2"></i>
-                              {isCheckingOut ? 'Checking Out...' : 'Check Out'}
-                            </button>
-                            {!canCheckOut && timeUntilCheckoutAllowed && (
-                              <div className="px-4 py-2 bg-warning/10 rounded-lg border border-warning/20">
-                                <p className="text-sm text-warning font-medium text-center">
-                                  <i className="fas fa-clock mr-2"></i>
-                                  Check-out will be available in {timeUntilCheckoutAllowed.hours}h {timeUntilCheckoutAllowed.minutes}m
-                                </p>
-                              </div>
-                            )}
-                          </div>
-                        )}
-                        {todayAttendance.total_work_hours && (
-                          <div className="px-4 py-2 bg-info/10 rounded-lg border border-info/20">
-                            <p className="text-sm text-neutral-600">Total Work Hours</p>
-                            <p className="text-xl font-bold text-info">
-                              {todayAttendance.total_work_hours.toFixed(1)} hours
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        <button
-                          onClick={handleCheckIn}
-                          disabled={isCheckingIn || todayAttendance !== null || !isWithinMarkingHours}
-                          title={!isWithinMarkingHours ? 'Check-in is only allowed between 9 AM and 8 PM' : 'Check In'}
-                          className="w-full px-6 py-4 bg-success text-white rounded-lg hover:bg-success/90 transition-colors font-semibold text-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          <i className="fas fa-sign-in-alt mr-2"></i>
-                          {isCheckingIn ? 'Checking In...' : 'Check In'}
-                        </button>
-                        <div className="px-4 py-2 bg-neutral-50 rounded-lg border border-neutral-200">
-                          <p className="text-sm text-neutral-600 text-center">Check out will be available after check-in</p>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Current Month Summary */}
-                  {attendanceSummary && (
-                    <div>
-                      <p className="text-xs text-neutral-500 mb-2 font-medium">{new Date().toLocaleString('default', { month: 'long', year: 'numeric' })} Summary</p>
-                      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4.5">
-                        {/* Present */}
-                        <div className="p-4 bg-white rounded-lg border flex justify-between items-center gap-3">
-                          <div className="w-10 h-10 bg-success rounded-md flex items-center justify-center flex-shrink-0">
-                            <i className="fas fa-check-circle text-white text-lg"></i>
-                          </div>
-                          <div className='text-right'>
-                            <p className="text-xs text-neutral-500">Present Days</p>
-                            <p className="text-xl font-bold text-success">{attendanceSummary.present_days}</p>
-                          </div>
-                        </div>
-                        {/* Absent */}
-                        <div className="p-4 bg-white rounded-lg border flex justify-between items-center gap-3">
-                          <div className="w-10 h-10 bg-error rounded-md flex items-center justify-center flex-shrink-0">
-                            <i className="fas fa-times-circle text-white text-lg"></i>
-                          </div>
-                          <div className='text-right'>
-                            <p className="text-xs text-neutral-500">Absent Days</p>
-                            <p className="text-xl font-bold text-error">{attendanceSummary.absent_days}</p>
-                          </div>
-                        </div>
-                        {/* On Leave */}
-                        <div className="p-4 bg-white rounded-lg border flex justify-between items-center gap-3">
-                          <div className="w-10 h-10 bg-warning rounded-md flex items-center justify-center flex-shrink-0">
-                            <i className="fas fa-calendar-minus text-white text-lg"></i>
-                          </div>
-                          <div className='text-right'>
-                            <p className="text-xs text-neutral-500">On Leave</p>
-                            <p className="text-xl font-bold text-warning">{attendanceSummary.on_leave_days}</p>
-                          </div>
-                        </div>
-                        {/* Total Hours */}
-                        <div className="p-4 bg-white rounded-lg border flex justify-between items-center gap-3">
-                          <div className="w-10 h-10 bg-primary rounded-md flex items-center justify-center flex-shrink-0">
-                            <i className="fas fa-hourglass-half text-white text-lg"></i>
-                          </div>
-                          <div className='text-right'>
-                            <p className="text-xs text-neutral-500">Total Hours</p>
-                            <p className="text-xl font-bold text-primary">
-                              {(() => {
-                                const penaltyHrs = employeeShift
-                                  ? ShiftService.calculateLatePenalty(attendanceSummary.late_days, employeeShift)
-                                  : 0
-                                const effective = Math.max(0, attendanceSummary.total_work_hours - penaltyHrs)
-                                return effective.toFixed(1)
-                              })()}h
-                              {employeeShift && attendanceSummary.late_days >= 3 && (
-                                <span className="text-xs text-error font-normal ml-1">
-                                  (-{ShiftService.calculateLatePenalty(attendanceSummary.late_days, employeeShift).toFixed(1)}h)
-                                </span>
-                              )}
-                            </p>
-                          </div>
-                        </div>
-                        {/* Arrived Late */}
-                        <div className="p-4 bg-white rounded-lg border flex justify-between items-center gap-3">
-                          <div className="w-10 h-10 bg-error rounded-md flex items-center justify-center flex-shrink-0">
-                            <i className="fas fa-arrow-down text-white text-lg"></i>
-                          </div>
-                          <div className='text-right'>
-                            <p className="text-xs text-neutral-500">Arrived Late</p>
-                            <p className="text-xl font-bold text-error">{attendanceSummary.late_days}</p>
-                          </div>
-                        </div>
-                        {/* Penalty Hours */}
-                        <div className="p-4 bg-white rounded-lg border flex justify-between items-center gap-3">
-                          <div className="w-10 h-10 bg-error rounded-md flex items-center justify-center flex-shrink-0">
-                            <i className="fas fa-exclamation-circle text-white text-lg"></i>
-                          </div>
-                          <div className='text-right'>
-                            <p className="text-xs text-neutral-500">Penalty Hours</p>
-                            <p className="text-xl font-bold text-error">
-                              {employeeShift
-                                ? ShiftService.calculateLatePenalty(attendanceSummary.late_days, employeeShift).toFixed(1)
-                                : '0'}h
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Summary Cards */}
-            {!isEmployee && (
-              <div className="grid grid-cols-1 md:grid-cols-5 gap-6 mb-6">
-                <StatCard
-                  title="Total Employees"
-                  value={totalEmployees}
-                  icon="fas fa-users"
-                  variant="primary"
-                  onClick={() => setSelectedStatusFilter('all')}
-                />
-                <StatCard
-                  title="Today Present"
-                  value={todayPresent}
-                  icon="fas fa-check-circle"
-                  variant="success"
-                  onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'present' ? 'all' : 'present')}
-                  isActive={selectedStatusFilter === 'present'}
-                />
-                <StatCard
-                  title="Today Absent"
-                  value={todayAbsent}
-                  icon="fas fa-times-circle"
-                  variant="error"
-                  onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'absent' ? 'all' : 'absent')}
-                  isActive={selectedStatusFilter === 'absent'}
-                />
-                <StatCard
-                  title="On Leave Today"
-                  value={todayOnLeave}
-                  icon="fas fa-times-circle"
-                  variant="warning"
-                  onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'on_leave' ? 'all' : 'on_leave')}
-                  isActive={selectedStatusFilter === 'on_leave'}
-                />
-                 <StatCard
-                  title="Today Late"
-                  value={todayLate}
-                  icon="fas fa-clock"
-                  variant="error"
-                  onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'late' ? 'all' : 'late')}
-                  isActive={selectedStatusFilter === 'late'}
-                />
-              </div>
-            )}
-
-            {/* Attendance Records Table */}
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-semibold text-neutral-900">
-                  {isEmployee ? 'My Attendance History' : 'Attendance Records'}
-                </h2>
-                {isEmployee ? (
-                  attendanceRecords.length > 0 && (
-                    <p className="text-sm text-neutral-600">
-                      Showing {filteredAttendanceRecords.length}{filteredAttendanceRecords.length !== attendanceRecords.length ? ` of ${attendanceRecords.length}` : ''} record{filteredAttendanceRecords.length !== 1 ? 's' : ''}
-                    </p>
-                  )
-                ) : employees.length > 0 && (
-                  <div className='flex items-center space-x-3'>
-                    <p className="text-sm text-neutral-600">
-                      Showing {filteredEmployees.length} of {employees.length} employee{employees.length !== 1 ? 's' : ''}
-                    </p>
-                    <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
-                <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
-                  <i className="fas fa-list-ul text-primary"></i>
-                  Show:
-                </label>
-                <select
-                  value={itemsPerPage}
-                  onChange={(e) => {
-                    setItemsPerPage(Number(e.target.value))
-                  }}
-                  disabled={isPaginating}
-                  className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <option value={10}>10 items</option>
-                  <option value={20}>20 items</option>
-                  <option value={50}>50 items</option>
-                  <option value={100}>100 items</option>
-                </select>
-              </div>
-                  </div>
+            {/* Personal View (Employee / Manager "My" tab) */}
+            {isEmployeeView && (
+              <MyAttendanceView
+                todayAttendance={todayAttendance}
+                attendanceRecords={attendanceRecords.filter(
+                  (r) => r.user_id === profile?.id,
                 )}
-              </div>
-              
-              {/* Show different views based on role */}
-              {isEmployee ? (
-                // For employees/managers: Show their own attendance history
-                attendanceRecords.length === 0 ? (
-                  <div className="text-center py-12">
-                    <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                      <i className="fas fa-calendar-check text-neutral-400 text-2xl"></i>
-                    </div>
-                    <p className="text-neutral-600 text-lg mb-2">No attendance records found</p>
-                    <p className="text-sm text-neutral-500">
-                      Your attendance records will appear here once marked by you or your organization
-                    </p>
-                  </div>
-                ) : (
-                  <div
-                    className="overflow-x-auto -mx-6 px-6"
-                    style={{
-                      WebkitOverflowScrolling: 'touch',
-                      scrollbarWidth: 'thin'
-                    }}
-                    onTouchStart={(e) => {
-                      const target = e.currentTarget
-                      const startX = e.touches[0].clientX
-                      const scrollLeft = target.scrollLeft
+                attendanceSummary={attendanceSummary}
+                employeeShift={employeeShift}
+                selectedMonth={selectedMonth}
+                selectedMonthLabel={selectedMonthLabel}
+                monthOptions={monthOptions}
+                isCheckingIn={isCheckingIn}
+                isCheckingOut={isCheckingOut}
+                canCheckOut={canCheckOut}
+                timeUntilCheckoutAllowed={timeUntilCheckoutAllowed}
+                isWithinMarkingHours={isWithinMarkingHours}
+                canViewPreviousMonth={hasPermission('view_previous_month_attendance')}
+                canManageAttendance={canManageAttendance}
+                zohoFilters={zohoFilters}
+                onCheckIn={handleCheckIn}
+                onCheckOut={handleCheckOut}
+                onMonthChange={setSelectedMonth}
+              />
+            )}
 
-                      const onTouchMove = (moveEvent: TouchEvent) => {
-                        const x = moveEvent.touches[0].clientX
-                        const walk = (startX - x) * 2
-                        target.scrollLeft = scrollLeft + walk
-                      }
-
-                      const onTouchEnd = () => {
-                        document.removeEventListener('touchmove', onTouchMove)
-                        document.removeEventListener('touchend', onTouchEnd)
-                      }
-
-                      document.addEventListener('touchmove', onTouchMove, { passive: false })
-                      document.addEventListener('touchend', onTouchEnd)
-                    }}
-                  >
-                    <table className="w-full min-w-[800px]">
-                      <thead>
-                        <tr className="border-b-2 border-neutral-300 bg-neutral-50">
-                          <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Date</th>
-                          <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Check In</th>
-                          <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Check Out</th>
-                          <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Work Hours</th>
-                          <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Status</th>
-                          <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Remarks</th>
-                          <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Source</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredAttendanceRecords.length === 0 ? (
-                          <tr>
-                            <td colSpan={7} className="py-12 text-center">
-                              <div className="w-12 h-12 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                                <i className="fas fa-filter text-neutral-400 text-lg"></i>
-                              </div>
-                              <p className="text-neutral-500 text-sm">No records match the selected filter</p>
-                            </td>
-                          </tr>
-                        ) : filteredAttendanceRecords.map((record, index) => {
-                          const recordDate = new Date(record.date)
-                          const isToday = recordDate.toDateString() === new Date().toDateString()
-
-                          return (
-                            <tr
-                              key={record.id}
-                              className={`border-b border-neutral-200 hover:bg-neutral-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-neutral-50/50'
-                                } ${isToday ? 'bg-primary/5' : ''}`}
-                            >
-                              <td className="py-4 px-5 whitespace-nowrap">
-                                <div>
-                                  <div className="font-medium text-neutral-900 text-sm">
-                                    {recordDate.toLocaleDateString('en-US', {
-                                      weekday: 'short',
-                                      month: 'short',
-                                      day: 'numeric',
-                                      year: 'numeric'
-                                    })}
-                                  </div>
-                                  {isToday && (
-                                    <span className="text-xs text-primary font-medium">Today</span>
-                                  )}
-                                </div>
-                              </td>
-                              <td className="py-4 px-5 whitespace-nowrap">
-                                {record.check_in_time ? (
-                                  <span className="font-semibold text-neutral-900 text-sm">
-                                    {new Date(record.check_in_time).toLocaleTimeString('en-US', {
-                                      hour: '2-digit',
-                                      minute: '2-digit',
-                                      hour12: true
-                                    })}
-                                  </span>
-                                ) : (
-                                  <span className="text-warning italic text-sm">Not checked in</span>
-                                )}
-                              </td>
-                              <td className="py-4 px-5 whitespace-nowrap">
-                                {record.check_out_time ? (
-                                  <span className="font-semibold text-neutral-900 text-sm">
-                                    {new Date(record.check_out_time).toLocaleTimeString('en-US', {
-                                      hour: '2-digit',
-                                      minute: '2-digit',
-                                      hour12: true
-                                    })}
-                                  </span>
-                                ) : canManageAttendance ? (
-                                  <span className="text-neutral-400 italic text-sm">Not checked out</span>
-                                ) : (
-                                  <span className="text-neutral-400 italic text-sm">Not checked out</span>
-                                )}
-                              </td>
-                              <td className="py-4 px-5 whitespace-nowrap">
-                                {record.total_work_hours ? (
-                                  <span className="font-bold text-primary text-sm">
-                                    {record.total_work_hours.toFixed(1)}h
-                                  </span>
-                                ) : (
-                                  <span className="text-neutral-400 text-sm">-</span>
-                                )}
-                              </td>
-                              <td className="py-4 px-5 capitalize whitespace-nowrap">
-                                <span className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-block ${record.status === 'present' ? 'bg-success/10 text-success' :
-                                  record.status === 'absent' ? 'bg-error/10 text-error' :
-                                    record.status === 'on_leave' ? 'bg-warning/10 text-warning' :
-                                      'bg-info/10 text-info'
-                                  }`}>
-                                  {record.status.replace('_', ' ')}
-                                </span>
-                              </td>
-                              <td className="py-4 px-5 whitespace-nowrap">
-                                 {isEmployee && record.status === 'absent' && !todayOnLeaveIds.has(record.user_id) ? (
-                                  editingAbsenceRemark === record.id ? (
-                                    <div className="flex items-center space-x-1">
-                                      <input
-                                        type="text"
-                                        value={editedAbsenceRemark}
-                                        onChange={(e) => setEditedAbsenceRemark(e.target.value)}
-                                        placeholder="Enter reason for absence"
-                                        className="w-24 px-2 py-1 text-xs border border-neutral-300 rounded focus:outline-none focus:ring-1 focus:ring-primary"
-                                        onKeyDown={(e) => {
-                                          if (e.key === 'Enter') handleAbsenceRemarkSaveById(record.id, record.user_id)
-                                          if (e.key === 'Escape') handleAbsenceRemarkCancel()
-                                        }}
-                                      />
-                                      <button
-                                        onClick={() => handleAbsenceRemarkSaveById(record.id, record.user_id)}
-                                        className="text-success hover:text-success/80"
-                                        title="Save"
-                                      >
-                                        <i className="fas fa-check text-xs"></i>
-                                      </button>
-                                      <button
-                                        onClick={handleAbsenceRemarkCancel}
-                                        className="text-neutral-400 hover:text-neutral-600"
-                                        title="Cancel"
-                                      >
-                                        <i className="fas fa-times text-xs"></i>
-                                      </button>
-                                    </div>
-                                  ) : (
-                                    <div className="flex items-center">
-                                      <span
-                                        className={`text-xs font-medium px-2 py-1 rounded-lg ${record.remarks?.includes('Early') ? 'bg-green-600/10 text-success' :
-                                          record.remarks?.includes('Late') ? 'bg-red-600/10 text-error' :
-                                            record.remarks?.includes('On Time') ? 'bg-blue-600/10 text-blue-600' :
-                                              'text-neutral-600'
-                                          }`}
-                                        title={record.remarks || ''}
-                                      >
-                                        {truncateRemarks(record.remarks).display}
-                                      </span>
-                                      <button
-                                        onClick={(e) => {
-                                          e.stopPropagation()
-                                          handleAbsenceRemarkEdit(record.id, record.remarks || null)
-                                        }}
-                                        className="ml-1 text-neutral-400 hover:text-primary"
-                                        title="Edit remark"
-                                      >
-                                        <i className="fas fa-edit text-xs"></i>
-                                      </button>
-                                    </div>
-                                  )
-                                ) : (
-                                  <span
-                                        className={`text-xs font-medium px-2 py-1 rounded-lg ${record.remarks?.includes('Early') ? 'bg-green-600/10 text-success' :
-                                          record.remarks?.includes('Late') ? 'bg-red-600/10 text-error' :
-                                            record.remarks?.includes('On Time') ? 'bg-blue-600/10 text-blue-600' :
-                                              'text-neutral-600'
-                                          }`}
-                                        title={record.remarks || ''}
-                                      >
-                                        {truncateRemarks(record.remarks).display}
-                                      </span>
-                                )}
-
-                              </td>
-                              <td className="py-4 px-5 whitespace-nowrap">
-                                <div className="flex items-center">
-                                  <i className={`fas ${record.attendance_source === 'biometric' ? 'fa-fingerprint' :
-                                    record.attendance_source === 'mobile_app' ? 'fa-mobile-alt' :
-                                      'fa-edit'
-                                    } text-neutral-500 mr-2 text-sm`}></i>
-                                  <span className="text-xs text-neutral-600 capitalize">
-                                    {record.attendance_source.replace('_', ' ')}
-                                  </span>
-                                </div>
-                              </td>
-                            </tr>
-                          )
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )
-              ) : filteredEmployees.length === 0 ? (
-                <div className="text-center py-12">
-                  <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <i className="fas fa-users text-neutral-400 text-2xl"></i>
-                  </div>
-                  <p className="text-neutral-600 text-lg mb-2">No employees found</p>
-                  {employees.length > 0 && (
-                    <p className="text-sm text-neutral-500">
-                      Try adjusting your filters or search terms
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <div
-                  className="overflow-x-auto -mx-6 px-6"
-                  style={{
-                    WebkitOverflowScrolling: 'touch',
-                    scrollbarWidth: 'thin'
-                  }}
-                  onTouchStart={(e) => {
-                    const target = e.currentTarget
-                    const startX = e.touches[0].clientX
-                    const scrollLeft = target.scrollLeft
-
-                    const onTouchMove = (moveEvent: TouchEvent) => {
-                      const x = moveEvent.touches[0].clientX
-                      const walk = (startX - x) * 2
-                      target.scrollLeft = scrollLeft + walk
-                    }
-
-                    const onTouchEnd = () => {
-                      document.removeEventListener('touchmove', onTouchMove)
-                      document.removeEventListener('touchend', onTouchEnd)
-                    }
-
-                    document.addEventListener('touchmove', onTouchMove, { passive: false })
-                    document.addEventListener('touchend', onTouchEnd)
-                  }}
-                >
-                  <table className="w-full min-w-[900px]">
-                    <thead>
-                      <tr className="border-b-2 border-neutral-300 bg-neutral-50">
-                        <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Employee</th>
-                        <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Date</th>
-                        <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Check In</th>
-                        <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Check Out</th>
-                        <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Work Hours</th>
-                        <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Status</th>
-                        <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Remarks</th>
-                        <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Source</th>
-
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {paginatedEmployees.map((employee, index) => {
-                        const todayRecord = employeeTodayAttendance.get(employee.id)
-                        const today = new Date()
-                        today.setHours(0, 0, 0, 0)
-
-                        const rowBgColor = todayRecord ? 'bg-success/5' : (index % 2 === 0 ? 'bg-white' : 'bg-neutral-50/50')
-
-                        return (
-                          <tr
-                            key={employee.id}
-                            onClick={() => navigate(`/hrms/attendance/employee/${employee.id}`)}
-                            className={`border-b border-neutral-200 hover:bg-primary/5 transition-colors cursor-pointer ${rowBgColor}`}
-                          >
-                            <td className="py-4 px-5">
-                              <div className="flex items-center min-w-[180px]">
-                                {employee?.profile_image ? (
-                                  <img
-                                    src={employee.profile_image}
-                                    alt={employee.name}
-                                    className="w-10 h-10 rounded-full mr-3 object-cover flex-shrink-0"
-                                    onError={(e) => {
-                                      const target = e.target as HTMLImageElement
-                                      target.style.display = 'none'
-                                    }}
-                                  />
-                                ) : (
-                                  <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center mr-3 flex-shrink-0">
-                                    <i className="fas fa-user text-primary text-sm"></i>
-                                  </div>
-                                )}
-                                <div className="min-w-0">
-                                  <span className="font-semibold text-neutral-900 block truncate">{employee?.name || 'Unknown'}</span>
-                                  {employee?.employee_id && (
-                                    <span className="text-xs text-primary truncate block font-medium">ID: {employee.employee_id}</span>
-                                  )}
-                                  {employee?.email && (
-                                    <span className="text-xs text-neutral-500 truncate block">{employee.email}</span>
-                                  )}
-                                </div>
-                              </div>
-                            </td>
-                            <td className="py-4 px-5 whitespace-nowrap">
-                              <div>
-                                <div className="font-medium text-neutral-900 text-sm">
-                                  {today.toLocaleDateString('en-US', {
-                                    weekday: 'short',
-                                    month: 'short',
-                                    day: 'numeric',
-                                    year: 'numeric'
-                                  })}
-                                </div>
-                                <span className="text-xs text-primary font-medium">Today</span>
-                              </div>
-                            </td>
-                            <td className="py-4 px-5 whitespace-nowrap">
-                              {todayRecord?.check_in_time ? (
-                                <span className="font-semibold text-neutral-900 text-sm">
-                                  {new Date(todayRecord.check_in_time).toLocaleTimeString('en-US', {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                    hour12: true
-                                  })}
-                                </span>
-                              ) : (
-                                <span className="text-neutral-400 italic text-sm">Not checked in</span>
-                              )}
-                            </td>
-                            <td className="py-4 px-5 whitespace-nowrap">
-                              {todayRecord?.check_out_time ? (
-                                <span className="font-semibold text-neutral-900 text-sm">
-                                  {new Date(todayRecord.check_out_time).toLocaleTimeString('en-US', {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                    hour12: true
-                                  })}
-                                </span>
-                              ) : (
-                                <span className="text-neutral-400 italic text-sm">Not checked out</span>
-                              )}
-                            </td>
-                            <td className="py-4 px-5 whitespace-nowrap">
-                              {todayRecord?.total_work_hours ? (
-                                <span className="font-bold text-primary text-sm">
-                                  {todayRecord.total_work_hours.toFixed(1)}h
-                                </span>
-                              ) : (
-                                <span className="text-neutral-400 text-sm">-</span>
-                              )}
-                            </td>
-                            <td className="py-4 px-5 capitalize whitespace-nowrap">
-                              {todayRecord ? (
-                                <span className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-block ${todayRecord.status === 'present' ? 'bg-success/10 text-success' :
-                                  todayRecord.status === 'absent' ? 'bg-error/10 text-error' :
-                                    todayRecord.status === 'on_leave' ? 'bg-warning/10 text-warning' :
-                                      'bg-info/10 text-info'
-                                  }`}>
-                                  {todayRecord.status.replace('_', ' ')}
-                                </span>
-                              ) : (
-                                <span className="px-3 py-1.5 rounded-md text-xs font-semibold bg-neutral-100 text-neutral-500 inline-block">
-                                  No attendance
-                                </span>
-                              )}
-                            </td>
-                            <td className="py-4 px-5 whitespace-nowrap">
-                               {todayRecord && todayRecord.status === 'absent' && !todayOnLeaveIds.has(employee.id) ? (
-                                editingAbsenceRemark === todayRecord.id ? (
-                                  <div className="flex items-center space-x-1">
-                                    <input
-                                      type="text"
-                                      value={editedAbsenceRemark}
-                                      onChange={(e) => setEditedAbsenceRemark(e.target.value)}
-                                      placeholder="Enter reason for absence"
-                                      className="w-24 px-2 py-1 text-xs border border-neutral-300 rounded focus:outline-none focus:ring-1 focus:ring-primary"
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter') handleAbsenceRemarkSave(employee.id)
-                                        if (e.key === 'Escape') handleAbsenceRemarkCancel()
-                                      }}
-                                    />
-                                    <button
-                                      onClick={() => handleAbsenceRemarkSave(employee.id)}
-                                      className="text-success hover:text-success/80"
-                                      title="Save"
-                                    >
-                                      <i className="fas fa-check text-xs"></i>
-                                    </button>
-                                    <button
-                                      onClick={handleAbsenceRemarkCancel}
-                                      className="text-neutral-400 hover:text-neutral-600"
-                                      title="Cancel"
-                                    >
-                                      <i className="fas fa-times text-xs"></i>
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <div className="flex items-center">
-                                    <span
-                                        className={`text-xs font-medium px-2 py-1 rounded-lg ${todayRecord?.remarks?.includes('Early') ? 'bg-green-600/10 text-success' :
-                                          todayRecord?.remarks?.includes('Late') ? 'bg-red-600/10 text-error' :
-                                            todayRecord?.remarks?.includes('On Time') ? 'bg-blue-600/10 text-blue-600' :
-                                              'text-neutral-600'
-                                          }`}
-                                        title={todayRecord?.remarks || ''}
-                                      >
-                                        {truncateRemarks(todayRecord?.remarks || null).display}
-                                      </span>
-                                    </div>
-                                  )
-                                ) : todayRecord?.status === 'absent' && !todayOnLeaveIds.has(employee.id) ? (
-                                  <div className="flex items-center">
-                                    <span className={`text-xs font-medium px-2 py-1 rounded-lg ${todayRecord?.remarks?.includes('Early') ? 'bg-green-600/10 text-success' :
-                                      todayRecord?.remarks?.includes('Late') ? 'bg-red-600/10 text-error' :
-                                      todayRecord?.remarks?.includes('On Time') ? 'bg-blue-600/10 text-blue-600' :
-                                        'text-neutral-600'
-                                    }`}
-                                    title={todayRecord?.remarks || ''}
-                                    >
-                                      {truncateRemarks(todayRecord?.remarks || null).display}
-                                    </span>
-                                    <button
-                                      onClick={(e) => {
-                                        e.stopPropagation()
-                                        handleAbsenceRemarkEdit(todayRecord.id, todayRecord.remarks || null)
-                                      }}
-                                      className="ml-1 text-neutral-400 hover:text-primary"
-                                      title="Edit remark"
-                                    >
-                                      <i className="fas fa-edit text-xs"></i>
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <span className={`text-xs font-medium px-2 py-1 rounded-lg ${todayRecord?.remarks?.includes('Early') ? 'bg-green-600/10 text-success' :
-                                    todayRecord?.remarks?.includes('Late') ? 'bg-red-600/10 text-error' :
-                                    todayRecord?.remarks?.includes('On Time') ? 'bg-blue-600/10 text-blue-600' :
-                                      'text-neutral-600'
-                                  }`}
-                                  title={todayRecord?.remarks || ''}
-                                >
-                                  {truncateRemarks(todayRecord?.remarks || null).display}
-                                </span>
-                                )}
-                              
-                            </td>
-                            <td className="py-4 px-5 whitespace-nowrap">
-                              {todayRecord ? (
-                                <div className="flex items-center">
-                                  <i className={`fas ${todayRecord.attendance_source === 'biometric' ? 'fa-fingerprint' :
-                                    todayRecord.attendance_source === 'mobile_app' ? 'fa-mobile-alt' :
-                                      'fa-edit'
-                                    } text-neutral-500 mr-2 text-sm`}></i>
-                                  <span className="text-xs text-neutral-600 capitalize">
-                                    {todayRecord.attendance_source.replace('_', ' ')}
-                                  </span>
-                                </div>
-                              ) : (
-                                <span className="text-sm text-neutral-400">-</span>
-                              )}
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              {/* Pagination Controls */}
-              {totalItems > 0 && !isEmployee && (
-                <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
-                      <button
-                        onClick={() => handlePageChange(1)}
-                        disabled={currentPage === 1 || isPaginating}
-                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                      >
-                        <i className="fas fa-angle-double-left mr-1"></i>
-                        First
-                      </button>
-                      <button
-                        onClick={() => handlePageChange(Math.max(currentPage - 1, 1))}
-                        disabled={currentPage === 1 || isPaginating}
-                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                      >
-                        <i className="fas fa-angle-left mr-1"></i>
-                        Previous
-                      </button>
-                    </div>
-
-                    <div className="flex items-center space-x-2">
-                      <span className="text-sm text-neutral-600">
-                        Page {currentPage} of {totalPages}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center space-x-2">
-                      <button
-                        onClick={() => handlePageChange(Math.min(currentPage + 1, totalPages))}
-                        disabled={currentPage === totalPages || isPaginating}
-                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                      >
-                        Next
-                        <i className="fas fa-angle-right ml-1"></i>
-                      </button>
-                      <button
-                        onClick={() => handlePageChange(totalPages)}
-                        disabled={currentPage === totalPages || isPaginating}
-                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                      >
-                        Last
-                        <i className="fas fa-angle-double-right ml-1"></i>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
+            {/* Team / HR / Org View */}
+            {!isEmployeeView && (
+              <AttendanceRecordsTable
+                paginatedRecords={paginatedRecords}
+                filteredRecords={filteredDisplayRecords}
+                totalRecordsCount={totalItems}
+                isDateRangeActive={isDateRangeActive}
+                totalEmployees={uniqueEmployeesCount}
+                todayPresent={presentCount}
+                todayAbsent={absentCount}
+                todayOnLeave={leaveCount}
+                todayLate={lateCount}
+                cardOrder={cardOrder}
+                draggedIndex={draggedIndex}
+                dragOverIndex={dragOverIndex}
+                onDragStart={handleDragStart}
+                onDragOver={handleDragOver}
+                onDragEnd={handleDragEnd}
+                onDrop={handleDrop}
+                selectedStatusFilter={selectedStatusFilter}
+                onStatusFilterChange={setSelectedStatusFilter}
+                itemsPerPage={itemsPerPage}
+                isPaginating={isPaginating}
+                onItemsPerPageChange={setItemsPerPage}
+                availableShifts={availableShifts}
+                selectedShiftIds={selectedShiftIds}
+                showShiftDropdown={showShiftDropdown}
+                shiftDropdownRef={shiftDropdownRef}
+                onShiftFilterToggle={() => setShowShiftDropdown((prev) => !prev)}
+                onShiftSelect={(shiftId) =>
+                  setSelectedShiftIds((prev) =>
+                    prev.includes(shiftId) ? prev.filter((id) => id !== shiftId) : [...prev, shiftId],
+                  )
+                }
+                onShiftClear={() => setSelectedShiftIds([])}
+                currentPage={currentPage}
+                totalPages={totalPages}
+                totalItems={totalItems}
+                onPageChange={handlePageChange}
+              />
+            )}
           </div>
         </div>
-
-        {/* Manual Attendance Form Modal */}
-        {
-          showManualForm && (
-            // ... (existing modal content)
-            // NO CHANGES TO EXISTING MODAL
-            <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-              {/* ... existing content ... */}
-              {/* I cannot reproduce the whole content easily, so I should target the END of the showManualForm block */}
-            </div>
-          )
-        }
 
         {/* Sync Logs Modal */}
         {showSyncModal && (
@@ -2485,9 +1702,7 @@ export default function Attendance() {
 
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-1">
-                    From Date
-                  </label>
+                  <label className="block text-sm font-medium text-neutral-700 mb-1">From Date</label>
                   <input
                     type="date"
                     value={syncRange.from}
@@ -2499,9 +1714,7 @@ export default function Attendance() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-1">
-                    To Date
-                  </label>
+                  <label className="block text-sm font-medium text-neutral-700 mb-1">To Date</label>
                   <input
                     type="date"
                     value={syncRange.to}
@@ -2538,6 +1751,5 @@ export default function Attendance() {
         )}
       </div>
     </div>
-  );
-};
-
+  )
+}

@@ -10,6 +10,8 @@ import type { Database } from '../../types/db'
 import type { CrmUserProfile } from '../../types/user'
 import type { ReopenRequest } from '../../components/ReopenDealModal'
 import LeadProfileClickToCall from '../../components/LeadProfileClickToCall'
+import { usePermissions } from '../../components/layout/permissions-context'
+import { isAssignedLeadOwner } from '../../utils/crmAccess'
 
 /**
  * Lead profile header that encapsulates navigation, primary actions, and status management.
@@ -36,6 +38,25 @@ export default function LeadProfileHeader({
     canAssignLead,
     canEditLead
 }: LeadProfileHeaderProps) {
+    const { hasPermission } = usePermissions()
+
+
+    const getStatusChangeTooltip = () => {
+        if (canEditLeadStatus) return undefined
+        if (!profile) return 'You are not logged in'
+        if (!hasPermission('edit_lead_status')) {
+            return 'You do not have permission to update lead status'
+        }
+        if (!canEditLead) {
+            return 'You do not have permission to edit leads'
+        }
+        const isOwnerOrAdmin = profile.role === 'administrator' || profile.role === 'organization' || lead.assigned_to === profile.id
+        if (!isOwnerOrAdmin) {
+            return 'You can only update status for leads assigned to you'
+        }
+        return 'You do not have permission to update lead status'
+    }
+
     const handleBackClick = () => {
         if (shouldBlockTopAction()) {
             return
@@ -213,7 +234,11 @@ export default function LeadProfileHeader({
             ? organizationStatuses
             : OrganizationLeadStatusService.LEGACY_STATUSES
 
-        return statusList.map((statusName) => (
+        const allowed = (profile?.lead_statuses && profile.lead_statuses.length > 0)
+            ? statusList.filter(statusName => profile.lead_statuses!.includes(statusName) || statusName === lead.status)
+            : statusList
+
+        return allowed.map((statusName) => (
             <option key={statusName} value={statusName}>
                 {statusName}
             </option>
@@ -228,90 +253,86 @@ export default function LeadProfileHeader({
     const shouldShowNameTooltip = displayName.length > 15
 
     return (
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-600 via-emerald-500 to-teal-500 p-8 mb-8 shadow-2xl border border-emerald-400/20">
-            {/* Decorative Elements */}
-            <div className="absolute inset-0 opacity-10" style={{ backgroundImage: 'radial-gradient(circle at 20% 50%, white 1px, transparent 1px), radial-gradient(circle at 80% 20%, white 1px, transparent 1px)', backgroundSize: '40px 40px' }}></div>
-            <div className="absolute top-0 right-0 w-80 h-80 bg-white/5 rounded-full -translate-y-40 translate-x-40 blur-3xl"></div>
-            <div className="absolute bottom-0 left-1/4 w-64 h-64 bg-teal-400/10 rounded-full translate-y-32 blur-3xl"></div>
+        <div className="mb-8">
+            <div className="flex items-start justify-between">
+                <div className="flex items-start">
+                    <button
+                        onClick={handleBackClick}
+                        className={`mr-4 mt-1 p-2 rounded-lg transition-colors duration-200 ${areTopActionsTemporarilyDisabled ? 'text-neutral-400 cursor-not-allowed' : 'text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 cursor-pointer'}`}
+                        aria-disabled={areTopActionsTemporarilyDisabled}
+                    >
+                        <i className="fas fa-arrow-left text-xl"></i>
+                    </button>
 
-            <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
-                <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 text-center sm:text-left">
-                    {/* Back Button & Profile Image */}
-                    <div className="flex items-center gap-4">
-                        <button
-                            onClick={handleBackClick}
-                            className={`p-3 rounded-2xl transition-all duration-300 ${areTopActionsTemporarilyDisabled ? 'bg-white/10 text-white/40 cursor-not-allowed' : 'bg-white/20 hover:bg-white/30 text-white shadow-lg border border-white/20 cursor-pointer hover:-translate-x-1'}`}
-                            aria-disabled={areTopActionsTemporarilyDisabled}
-                        >
-                            <i className="fas fa-arrow-left text-lg"></i>
-                        </button>
-                        
-                        <div className="relative group">
-                            <div className="w-24 h-24 bg-white/20 backdrop-blur-md rounded-3xl flex items-center justify-center shadow-2xl border border-white/30 transition-transform duration-500 group-hover:scale-105">
-                                <span className="text-white text-4xl font-black tracking-tighter">
-                                    {(displayName || '?')[0].toUpperCase()}
-                                </span>
+                    <div>
+                        <div className="flex items-center mb-2">
+                            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg flex-shrink-0">
+                                <i className={`fas ${lead.is_deal ? 'fa-handshake' : 'fa-user-circle'} text-white text-xl`}></i>
                             </div>
-                            <div className="absolute -bottom-1 -right-1 w-8 h-8 bg-white rounded-xl flex items-center justify-center shadow-lg border-2 border-emerald-500">
-                                <i className={`fas ${lead.is_deal ? 'fa-handshake text-emerald-600' : 'fa-user text-emerald-600'} text-xs`}></i>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Lead Info */}
-                    <div className="flex-1">
-                        <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-2">
-                            <h1 className="text-4xl font-extrabold text-white tracking-tight leading-tight">
+                            <h1 className="text-4xl font-bold text-neutral-800">
                                 {shouldShowNameTooltip ? (
-                                    <Tooltip content={displayName} maxLength={25}>
-                                        <span className="cursor-help line-clamp-1">{displayName}</span>
+                                    <Tooltip content={displayName} maxLength={15}>
+                                        <div className="cursor-help inline-block">
+                                            <PretextContent 
+                                                text={displayName} 
+                                                font='bold 36px "Inter", ui-sans-serif, system-ui, sans-serif'
+                                                lineHeight={48}
+                                            />
+                                        </div>
                                     </Tooltip>
-                                ) : displayName}
+                                ) : (
+                                    <PretextContent 
+                                        text={displayName} 
+                                        font='bold 36px "Inter", ui-sans-serif, system-ui, sans-serif'
+                                        lineHeight={48}
+                                    />
+                                )}
                             </h1>
-                            <div className="flex items-center gap-2">
-                                {!lead.is_deal && (
-                                    <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border-2 backdrop-blur-md shadow-sm ${getStatusColor(lead.status).replace('bg-', 'bg-white/').replace('text-', 'text-').replace('border-', 'border-white/')}`}>
-                                        <i className={`fas ${getStatusIcon(lead.status)} mr-2 text-[10px]`}></i>
-                                        {lead.status || 'Not Contacted'}
-                                    </span>
-                                )}
-                                {lead.is_deal && lead.deal_stage && (
-                                    <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-white/20 text-white border-2 border-white/30 backdrop-blur-md">
-                                        <i className="fas fa-chart-line mr-2 text-[10px]"></i>
-                                        {lead.deal_stage}
-                                    </span>
-                                )}
-                            </div>
                         </div>
-                        
-                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-4 text-emerald-50 font-medium">
-                            {lead.email && (
-                                <div className="flex items-center gap-2 text-sm bg-white/10 px-3 py-1 rounded-lg border border-white/10">
-                                    <i className="fas fa-envelope text-emerald-200"></i>
-                                    {lead.email}
-                                </div>
-                            )}
-                            {(lead.phone || lead.mobile) && (
-                                <div className="flex items-center gap-2 text-sm bg-white/10 px-3 py-1 rounded-lg border border-white/10">
-                                    <i className="fas fa-phone text-emerald-200"></i>
-                                    {lead.phone || lead.mobile}
-                                </div>
-                            )}
-                            {lead.lead_source && (
-                                <div className="flex items-center gap-2 text-sm bg-white/10 px-3 py-1 rounded-lg border border-white/10">
-                                    <i className="fas fa-bullhorn text-emerald-200"></i>
-                                    {lead.lead_source}
-                                </div>
-                            )}
-                        </div>
+                        <p className="text-neutral-600 text-lg">
+                            {lead.is_deal ? 'Deal Details & Information' : 'Lead Details & Information'}
+                        </p>
                     </div>
                 </div>
 
-                {/* Primary Actions Group */}
-                <div className="flex flex-wrap items-center justify-center gap-3">
-                    {/* Communication Actions */}
-                    <div className="flex items-center gap-2 bg-white/10 p-1.5 rounded-2xl border border-white/20 backdrop-blur-sm shadow-inner">
-                        {profile?.role === 'agent' && (
+                <div className="flex items-center gap-2 flex-wrap">
+                    {isDealClosedLost && (
+                        <>
+                            {profile?.role === 'organization' ? (
+                                <button
+                                    onClick={handleOrganizationReopenClick}
+                                    className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                    aria-disabled={areTopActionsTemporarilyDisabled}
+                                >
+                                    <i className="fas fa-redo"></i>
+                                    Reopen Deal
+                                </button>
+                            ) : isAssignedLeadOwner(profile, lead.assigned_to) ? (
+                                latestReopenRequest ? (
+                                    <button
+                                        onClick={handleAgentManagerReopenClick}
+                                        className="whitespace-nowrap px-4 py-2 bg-warning text-white rounded-lg hover:bg-warning-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer"
+                                        title="View your pending reopen request"
+                                    >
+                                        <i className="fas fa-clock"></i>
+                                        Requested
+                                    </button>
+                                ) : (
+                                    <button
+                                        onClick={handleAgentManagerReopenClick}
+                                        className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                        aria-disabled={areTopActionsTemporarilyDisabled}
+                                    >
+                                        <i className="fas fa-paper-plane"></i>
+                                        Request to Reopen
+                                    </button>
+                                )
+                            ) : null}
+                        </>
+                    )}
+
+                    {hasPermission('available_for_calls') && (
+                        <>
                             <LeadProfileClickToCall
                                 leadId={lead.id}
                                 phoneNumber={lead.phone || lead.mobile || ''}
@@ -324,77 +345,95 @@ export default function LeadProfileHeader({
                                 } : undefined}
                                 disabled={areTopActionsTemporarilyDisabled}
                             />
-                        )}
+                        </>
+                    )}
 
+                    <button
+                        data-top-action-button="whatsapp"
+                        onClick={handleWhatsappClick}
+                        disabled={areTopActionsTemporarilyDisabled}
+                        aria-disabled={areTopActionsTemporarilyDisabled}
+                        className={`w-10 h-10 rounded-full font-medium text-sm flex items-center justify-center transition-all duration-200 shadow-lg ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed bg-neutral-300 text-neutral-500 shadow-none' : 'bg-success text-white hover:bg-success-dark cursor-pointer hover:shadow-xl hover:scale-105'}`}
+                        title="WhatsApp"
+                    >
+                        <i className="fab fa-whatsapp text-lg"></i>
+                    </button>
+
+                    <button
+                        data-top-action-button="email"
+                        onClick={handleEmailClick}
+                        disabled={areTopActionsTemporarilyDisabled}
+                        aria-disabled={areTopActionsTemporarilyDisabled}
+                        className={`w-10 h-10 rounded-full font-medium text-sm flex items-center justify-center transition-all duration-200 shadow-lg ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed bg-neutral-300 text-neutral-500 shadow-none' : 'bg-info text-white hover:bg-info-dark cursor-pointer hover:shadow-xl hover:scale-105'}`}
+                        title="Send Email"
+                    >
+                        <i className="fas fa-envelope text-lg"></i>
+                    </button>
+
+                    {canEditLead && isAssignedLeadOwner(profile, lead.assigned_to) && !lead.is_deal && lead.status === 'Contacted' && (
                         <button
-                            onClick={handleWhatsappClick}
+                            data-top-action-button="convert"
+                            onClick={handleConvertClick}
                             disabled={areTopActionsTemporarilyDisabled}
-                            className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all duration-300 shadow-lg ${areTopActionsTemporarilyDisabled ? 'bg-white/10 text-white/20 cursor-not-allowed' : 'bg-success text-white hover:bg-success-dark hover:-translate-y-1 hover:shadow-success/40'}`}
-                            title="WhatsApp"
+                            aria-disabled={areTopActionsTemporarilyDisabled}
+                            className={`whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-success-dark cursor-pointer'}`}
                         >
-                            <i className="fab fa-whatsapp text-xl"></i>
+                            <i className="fas fa-exchange-alt"></i>
+                            Convert to Deal
                         </button>
+                    )}
 
+                    {canAssignLead && !assignedUser && profile?.role !== 'administrator' && !isDealClosed && (
                         <button
-                            onClick={handleEmailClick}
-                            disabled={areTopActionsTemporarilyDisabled}
-                            className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all duration-300 shadow-lg ${areTopActionsTemporarilyDisabled ? 'bg-white/10 text-white/20 cursor-not-allowed' : 'bg-info text-white hover:bg-info-dark hover:-translate-y-1 hover:shadow-info/40'}`}
-                            title="Send Email"
+                            data-top-action-button="assign"
+                            onClick={handleAssignClick}
+                            className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+                            aria-disabled={areTopActionsTemporarilyDisabled}
                         >
-                            <i className="fas fa-envelope text-xl"></i>
+                            <i className="fas fa-user-plus"></i>
+                            Assign Agent
                         </button>
-                    </div>
+                    )}
 
-                    {/* Management Actions */}
-                    <div className="flex items-center gap-3">
-                        {isDealClosedLost && (
-                            <button
-                                onClick={profile?.role === 'organization' ? handleOrganizationReopenClick : handleAgentManagerReopenClick}
-                                className="h-11 px-6 bg-white text-emerald-600 rounded-2xl font-bold shadow-xl hover:bg-emerald-50 transition-all duration-300 flex items-center gap-2 border border-white"
+                    {!lead.is_deal && (
+                        <div 
+                            className={`relative inline-block ${(areTopActionsTemporarilyDisabled || !canEditLeadStatus) ? 'cursor-not-allowed opacity-60' : ''}`}
+                            title={getStatusChangeTooltip()}
+                        >
+                            <select
+                                value={lead.status || 'Not Contacted'}
+                                onChange={handleStatusChange}
+                                className={`appearance-none pl-10 pr-10 py-2 rounded-lg text-sm font-semibold border-2 focus:outline-none focus:ring-2 focus:ring-primary hover:shadow-md transition-all duration-200 ${getStatusColor(lead.status)} ${(areTopActionsTemporarilyDisabled || !canEditLeadStatus) ? 'pointer-events-none' : 'cursor-pointer'}`}
+                                style={{
+                                    backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
+                                    backgroundPosition: 'right 0.5rem center',
+                                    backgroundRepeat: 'no-repeat',
+                                    backgroundSize: '1.2em 1.2em'
+                                }}
+                                disabled={!canEditLeadStatus || areTopActionsTemporarilyDisabled}
+                                aria-disabled={!canEditLeadStatus || areTopActionsTemporarilyDisabled}
                             >
-                                <i className="fas fa-undo-alt"></i>
-                                {latestReopenRequest ? 'Reopen Requested' : 'Reopen Deal'}
-                            </button>
-                        )}
-
-                        {canEditLead && profile?.role === 'agent' && lead.assigned_to === profile.id && !lead.is_deal && lead.status === 'Contacted' && (
-                            <button
-                                onClick={handleConvertClick}
-                                disabled={areTopActionsTemporarilyDisabled}
-                                className="h-11 px-6 bg-white text-emerald-600 rounded-2xl font-bold shadow-xl hover:bg-emerald-50 transition-all duration-300 flex items-center gap-2 border border-white"
-                            >
-                                <i className="fas fa-rocket"></i>
-                                Convert to Deal
-                            </button>
-                        )}
-
-                        {!lead.is_deal && (
-                            <div className="relative">
-                                <select
-                                    value={lead.status || 'Not Contacted'}
-                                    onChange={handleStatusChange}
-                                    className={`appearance-none h-11 pl-10 pr-10 rounded-2xl text-sm font-bold border-2 transition-all duration-300 shadow-lg ${getStatusColor(lead.status).replace('bg-', 'bg-white/').replace('text-', 'text-').replace('border-', 'border-white/')} ${(areTopActionsTemporarilyDisabled || !canEditLeadStatus) ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:scale-105'}`}
-                                    disabled={!canEditLeadStatus || areTopActionsTemporarilyDisabled}
-                                >
-                                    {statusOptions}
-                                </select>
-                                <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-white">
-                                    <i className={`fas ${getStatusIcon(lead.status)} text-sm`}></i>
-                                </div>
+                                {statusOptions}
+                            </select>
+                            <div className="absolute left-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
+                                <i className={`fas ${getStatusIcon(lead.status)} text-sm`}></i>
                             </div>
-                        )}
+                        </div>
+                    )}
 
-                        {(profile?.role === 'administrator' || profile?.role === 'organization') && (
-                            <button
-                                onClick={handleDeleteClick}
-                                disabled={areTopActionsTemporarilyDisabled}
-                                className="w-11 h-11 bg-white/10 hover:bg-red-500 text-white rounded-xl flex items-center justify-center transition-all duration-300 border border-white/20"
-                                title="Delete Lead"
-                            >
-                                <i className="fas fa-trash-alt"></i>
-                            </button>
-                        )}
-                    </div>
+                    {hasPermission('delete_lead_btn') && (
+                        <button
+                            data-top-action-button="delete"
+                            onClick={handleDeleteClick}
+                            disabled={areTopActionsTemporarilyDisabled}
+                            aria-disabled={areTopActionsTemporarilyDisabled}
+                            className={`whitespace-nowrap px-4 py-2 bg-error text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-error-dark cursor-pointer'}`}
+                            title="Delete Lead"
+                        >
+                            <i className="fas fa-trash-alt"></i>
+                            Delete
+                        </button>
+                    )}
                 </div>
             </div>
         </div>

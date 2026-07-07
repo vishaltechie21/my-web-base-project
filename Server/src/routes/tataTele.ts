@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { TataTeleController } from '../controllers/tataTeleController.js';
+import { extractUserFromHeaders } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -10,7 +11,7 @@ router.post('/webhook/tata-tele/test', TataTeleController.testWebhook);
 
 // Tata Tele API routes
 router.post('/api/tata-tele/initiate-call', TataTeleController.initiateCall);
-router.get('/api/tata-tele/call-logs/:organizationToken', TataTeleController.getCallLogs);
+router.get('/api/tata-tele/call-logs/:organizationToken', extractUserFromHeaders, TataTeleController.getCallLogs);
 router.put('/api/tata-tele/call-outcome/:callId', TataTeleController.updateCallOutcome);
 router.get('/api/tata-tele/available-agents/:organizationToken', TataTeleController.getAvailableAgents);
 router.put('/api/tata-tele/agent-availability/:organizationToken', TataTeleController.updateAgentAvailability);

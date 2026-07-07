@@ -2,10 +2,12 @@ import { useState, useEffect, useMemo } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { DocumentService } from '../../services/documentService'
 import { EmployeeService } from '../../services/employeeService'
+import { useActivityLog } from '../../hooks/useActivityLog'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
+import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
 import { validateInputLength, sanitizeTitleInput, validateTitleInput, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers'
 import { format, parseISO } from 'date-fns'
@@ -13,14 +15,19 @@ import { StatCard } from './dashboard/components/StatCard'
 
 export default function EmployeeDocuments() {
   const { data: profile } = useProfile()
+  const { logActivity, flushLogs } = useActivityLog()
   const [loading, setLoading] = useState(true)
   const [documents, setDocuments] = useState<HRMSDocument[]>([])
+  const [employees, setEmployees] = useState<CrmUserProfile[]>([])
   const [showUploadForm, setShowUploadForm] = useState(false)
+  const [isUploading, setIsUploading] = useState(false)
   const [uploadForm, setUploadForm] = useState({
+    employee_id: '',
     document_type: '' as DocumentType,
     title: '',
     file: null as File | null,
-    expiry_date: ''
+    expiry_date: '',
+    is_confidential: false
   })
   const [titleError, setTitleError] = useState<string | null>(null)
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
@@ -52,45 +59,45 @@ export default function EmployeeDocuments() {
       setLoading(true)
       try {
         const documentService = new DocumentService(profile)
+        const employeeService = new EmployeeService(profile)
+
+        // Load employees if organization or admin
+        if (profile.role === 'organization' || profile.role === 'administrator') {
+          const orgId = profile.organization_id || profile.id
+          if (orgId) {
+            const loadedEmployees = await employeeService.getEmployeesByOrganization(orgId, {
+              roles: ['manager', 'agent', 'hr', 'organization', 'other']
+            })
+            setEmployees(loadedEmployees)
+          }
+        }
 
         // Determine which documents to load based on role
-        let userIds: string[] = []
-
-        if (profile.role === 'manager') {
+        let docs: HRMSDocument[] = []
+        if (profile.role === 'organization') {
+          const orgId = profile.organization_id || profile.id
+          docs = await documentService.getDocuments(undefined, undefined, orgId)
+        } else if (profile.role === 'administrator') {
+          docs = await documentService.getDocuments()
+        } else if (profile.role === 'manager') {
           // Manager can see their team's documents and their own
           try {
-            const employeeService = new EmployeeService(profile)
             const teamData = await employeeService.getEmployeesByOrganization(profile.organization_id || profile.id, {
               reporting_manager_id: profile.id,
               roles: ['agent']
             })
-            
             const teamMemberIds = teamData.map(m => m.id)
-            userIds = [profile.id, ...teamMemberIds]
+            const userIds = [profile.id, ...teamMemberIds]
+            docs = await documentService.getDocuments(userIds)
           } catch (teamError) {
             console.error('Error loading team member IDs:', teamError)
-            userIds = [profile.id]
+            docs = await documentService.getDocuments(profile.id)
           }
         } else {
           // Agent and other roles can only see their own documents
-          userIds = [profile.id]
+          docs = await documentService.getDocuments(profile.id)
         }
-
-        // Load documents
-        if (userIds.length > 0) {
-          try {
-            // For agents/other roles, pass single userId (not array) to match permission check
-            const docs = profile.role === 'agent' || profile.role === 'other'
-              ? await documentService.getDocuments(profile.id)
-              : await documentService.getDocuments(userIds)
-            setDocuments(docs)
-          } catch (error) {
-            console.error('Error loading documents:', error)
-            setDocuments([])
-          }
-        } else {
-          setDocuments([])
-        }
+        setDocuments(docs)
       } catch (error) {
         console.error('Error loading documents:', error)
       } finally {
@@ -252,8 +259,9 @@ export default function EmployeeDocuments() {
   const handleUpload = async () => {
     if (!profile || !uploadForm.file) return
     try {
+      setIsUploading(true)
       const documentService = new DocumentService(profile)
-      const targetUserId = profile.id // Employees upload for themselves
+      const targetUserId = uploadForm.employee_id || profile.id // Default to self if no employee_id selected
 
       await documentService.uploadDocument(
         targetUserId,
@@ -261,6 +269,7 @@ export default function EmployeeDocuments() {
         uploadForm.document_type,
         {
           title: uploadForm.title,
+          is_confidential: uploadForm.is_confidential,
           expiry_date: uploadForm.expiry_date || undefined
         }
       )
@@ -272,12 +281,21 @@ export default function EmployeeDocuments() {
         confirmButtonText: 'OK'
       })
 
+      // Log activity before reload so it appears in reports
+      logActivity('document_uploaded', 'action', {
+        document_type: uploadForm.document_type,
+        title: uploadForm.title || uploadForm.file?.name
+      })
+      await flushLogs()
+
       setShowUploadForm(false)
       setUploadForm({
+        employee_id: '',
         document_type: '' as DocumentType,
         title: '',
         file: null,
-        expiry_date: ''
+        expiry_date: '',
+        is_confidential: false
       })
       setHasUnsavedChanges(false)
       // Reload data
@@ -290,6 +308,8 @@ export default function EmployeeDocuments() {
         icon: 'error',
         confirmButtonText: 'OK'
       })
+    } finally {
+      setIsUploading(false)
     }
   }
 
@@ -297,10 +317,12 @@ export default function EmployeeDocuments() {
     if (!hasUnsavedChanges) {
       setShowUploadForm(false)
       setUploadForm({
+        employee_id: '',
         document_type: '' as DocumentType,
         title: '',
         file: null,
-        expiry_date: ''
+        expiry_date: '',
+        is_confidential: false
       })
       setTitleError(null)
       return
@@ -318,10 +340,12 @@ export default function EmployeeDocuments() {
     if (result.isConfirmed) {
       setShowUploadForm(false)
       setUploadForm({
+        employee_id: '',
         document_type: '' as DocumentType,
         title: '',
         file: null,
-        expiry_date: ''
+        expiry_date: '',
+        is_confidential: false
       })
       setTitleError(null)
       setHasUnsavedChanges(false)
@@ -330,8 +354,59 @@ export default function EmployeeDocuments() {
     }
   }
 
+  const handleDelete = async (documentId: string) => {
+    if (!profile) return
+
+    const result = await Swal.fire({
+      title: 'Delete Document?',
+      text: 'This action cannot be undone',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, delete it',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: '#ef4444'
+    })
+
+    if (!result.isConfirmed) return
+
+    try {
+      const documentService = new DocumentService(profile)
+      await documentService.deleteDocument(documentId)
+
+      // Log activity before reload so it appears in reports
+      const deletedDoc = documents.find(d => d.id === documentId)
+      logActivity('document_deleted', 'action', {
+        document_id: documentId,
+        title: deletedDoc?.title || 'Unknown',
+        document_type: deletedDoc?.document_type || 'unknown'
+      })
+      await flushLogs()
+
+      await Swal.fire({
+        title: 'Deleted!',
+        text: 'Document has been deleted',
+        icon: 'success',
+        confirmButtonText: 'OK'
+      })
+
+      // Reload data
+      window.location.reload()
+    } catch (error) {
+      console.error('Error deleting document:', error)
+      await Swal.fire({
+        title: 'Delete Failed',
+        text: error instanceof Error ? error.message : 'Failed to delete document',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
+
   // Determine if user can upload
-  const canUpload = profile?.role === 'manager' || profile?.role === 'agent' || profile?.role === 'other'
+  const canUpload = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'agent' || profile?.role === 'other'
+
+  // Determine if user can delete
+  const canDelete = profile?.role === 'administrator' || profile?.role === 'organization'
 
   if (loading) {
     return <Loader />
@@ -369,8 +444,12 @@ export default function EmployeeDocuments() {
                   <i className="fas fa-file text-white text-xl"></i>
                 </div>
                 <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">My Documents</h1>
-                  <p className="text-neutral-600 text-lg">View and download your documents</p>
+                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">
+                    {profile?.role === 'organization' || profile?.role === 'administrator' ? 'Organization Documents' : 'My Documents'}
+                  </h1>
+                  <p className="text-neutral-600 text-lg">
+                    {profile?.role === 'organization' || profile?.role === 'administrator' ? 'View and manage organization documents' : 'View and download your documents'}
+                  </p>
                 </div>
               </div>
 
@@ -527,7 +606,7 @@ export default function EmployeeDocuments() {
                 <table className="w-full">
                   <thead>
                     <tr className="border-b border-neutral-200">
-                      {profile?.role === 'manager' && (
+                      {(profile?.role === 'manager' || profile?.role === 'organization' || profile?.role === 'administrator') && (
                         <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">Employee</th>
                       )}
                       <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">Document</th>
@@ -547,7 +626,7 @@ export default function EmployeeDocuments() {
 
                       return (
                         <tr key={doc.id} className="border-b border-neutral-100 hover:bg-neutral-50 transition-colors">
-                          {profile?.role === 'manager' && (
+                          {(profile?.role === 'manager' || profile?.role === 'organization' || profile?.role === 'administrator') && (
                             <td className="py-3 px-4">
                               <div className="flex flex-col">
                                 <span className="font-medium text-neutral-900">{employeeName}</span>
@@ -588,7 +667,7 @@ export default function EmployeeDocuments() {
                               {(doc.mime_type.startsWith('image/') || doc.mime_type === 'application/pdf') && (
                                 <button
                                   onClick={() => handlePreview(doc)}
-                                  className="w-10 h-10 flex items-center justify-center rounded-full bg-primary/10 text-primary hover:bg-primary hover:!text-white transition-all shadow-sm"
+                                  className="w-10 h-10 flex items-center justify-center rounded-full bg-primary/10 text-primary hover:text-primary-dark transition-all shadow-sm"
                                   title="View document"
                                 >
                                   <i className="fas fa-eye text-sm"></i>
@@ -596,11 +675,20 @@ export default function EmployeeDocuments() {
                               )}
                               <button
                                 onClick={() => handleDownload(doc.id)}
-                                className="w-10 h-10 flex items-center justify-center rounded-full bg-success/10 text-success hover:bg-success hover:!text-white transition-all shadow-sm"
+                                className="w-10 h-10 flex items-center justify-center rounded-full bg-success/10 text-success hover:text-success-dark transition-all shadow-sm"
                                 title="Download document"
                               >
                                 <i className="fas fa-download text-sm"></i>
                               </button>
+                              {canDelete && (
+                                <button
+                                  onClick={() => handleDelete(doc.id)}
+                                  className="w-10 h-10 flex items-center justify-center rounded-full bg-error/10 text-error hover:text-error-dark transition-all shadow-sm"
+                                  title="Delete document"
+                                >
+                                  <i className="fas fa-trash text-sm"></i>
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -639,7 +727,31 @@ export default function EmployeeDocuments() {
                 <i className="fas fa-times text-lg"></i>
               </button>
             </div>
-            <div className="space-y-4">
+             <div className="space-y-4">
+              {(profile?.role === 'organization' || profile?.role === 'administrator') && (
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-2">Employee <span className="text-error">*</span></label>
+                  <select
+                    value={uploadForm.employee_id}
+                    onChange={(e) => {
+                      setUploadForm({ ...uploadForm, employee_id: e.target.value })
+                      if (!hasUnsavedChanges) {
+                        setHasUnsavedChanges(true)
+                      }
+                    }}
+                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-white text-neutral-800"
+                    required
+                  >
+                    <option value="">Select employee</option>
+                    {employees.map((emp) => (
+                      <option key={emp.id} value={emp.id}>
+                        {emp.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">Document Type <span className="text-error">*</span></label>
                 <select
@@ -720,6 +832,26 @@ export default function EmployeeDocuments() {
                 )}
               </div>
 
+              {(profile?.role === 'organization' || profile?.role === 'administrator') && (
+                <div className="flex items-center">
+                  <input
+                    type="checkbox"
+                    id="is_confidential"
+                    checked={uploadForm.is_confidential}
+                    onChange={(e) => {
+                      setUploadForm({ ...uploadForm, is_confidential: e.target.checked })
+                      if (!hasUnsavedChanges) {
+                        setHasUnsavedChanges(true)
+                      }
+                    }}
+                    className="mr-2 rounded text-primary focus:ring-primary"
+                  />
+                  <label htmlFor="is_confidential" className="text-sm font-medium text-neutral-700 select-none">
+                    Mark as confidential
+                  </label>
+                </div>
+              )}
+
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">Expiry Date (Optional)</label>
                 <input
@@ -747,10 +879,24 @@ export default function EmployeeDocuments() {
                 </button>
                 <button
                   onClick={handleUpload}
-                  disabled={!uploadForm.file || !uploadForm.document_type || !uploadForm.title || !!titleError}
-                  className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
+                  disabled={
+                    isUploading ||
+                    !uploadForm.file || 
+                    !uploadForm.document_type || 
+                    !uploadForm.title || 
+                    !!titleError ||
+                    ((profile?.role === 'organization' || profile?.role === 'administrator') && !uploadForm.employee_id)
+                  }
+                  className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
                 >
-                  Upload
+                  {isUploading ? (
+                    <>
+                      <i className="fas fa-spinner fa-spin mr-2"></i>
+                      Uploading...
+                    </>
+                  ) : (
+                    'Upload'
+                  )}
                 </button>
               </div>
             </div>

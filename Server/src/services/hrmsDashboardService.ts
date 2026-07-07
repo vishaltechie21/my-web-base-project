@@ -1,4 +1,5 @@
 import { supabase } from '../config/database.js';
+import { HierarchyService } from '../authorization/HierarchyService.js';
 
 type AttendanceStatus = 'present' | 'absent' | 'half_day' | 'on_leave';
 type OnboardingStatus = 'pending' | 'in_progress' | 'completed';
@@ -34,6 +35,7 @@ interface ManagerStats {
   pendingTeamLeaveRequests: number;
   upcomingAppraisals: number;
   totalTasks: number;
+  birthdaysThisMonth: number;
 }
 
 interface AttendanceSnapshot {
@@ -189,19 +191,22 @@ export class HrmsDashboardService {
   }
 
   private static async getManagerTeamIds(managerId: string): Promise<string[]> {
-    // Get all team members first, then filter by active status (including NULL as active)
-    const { data, error } = await supabase
+    // Get manager's organization_id first
+    const { data: managerRow, error: managerError } = await supabase
       .from(USERS_TABLE)
-      .select('id, status')
-      .eq('reporting_manager_id', managerId)
-      .eq('role', 'agent');
+      .select('organization_id')
+      .eq('id', managerId)
+      .single();
 
-    if (error) {
-      throw new Error(error.message || 'Failed to load team members');
+    if (managerError || !managerRow) {
+      console.error('Error fetching manager organization_id for team ids:', managerError);
+      return [];
     }
 
-    // Return all team members regardless of status
-    return (data ?? []).map((row) => row.id as string);
+    const orgId = managerRow.organization_id || managerId;
+
+    // Return all transitive descendants from the hierarchy
+    return await HierarchyService.getVisibleTeamUserIds(orgId, managerId);
   }
 
   private static async countPresentToday(userIds: string[]): Promise<number> {
@@ -443,12 +448,14 @@ export class HrmsDashboardService {
       pendingTeamLeaveRequests,
       upcomingAppraisals,
       totalTasks,
+      birthdaysThisMonth,
     ] = await Promise.all([
       this.countPresentToday(teamMemberIds),
       this.countEmployeesOnLeave(teamMemberIds),
       this.countPendingLeaveRequests(teamMemberIds),
       this.countUpcomingAppraisals(teamMemberIds),
       this.countManagerTasks(teamMemberIds, managerId),
+      this.countBirthdaysThisMonth(teamMemberIds),
     ]);
 
     return {
@@ -458,20 +465,13 @@ export class HrmsDashboardService {
       pendingTeamLeaveRequests,
       upcomingAppraisals,
       totalTasks,
+      birthdaysThisMonth,
     };
   }
 
   private static async countManagerTasks(teamMemberIds: string[], managerId: string): Promise<number> {
-    // Count tasks assigned to manager, team members, or created by manager
-    // Get team members using both reporting_manager_id and parent_id
-    const { data: allTeamMembers } = await supabase
-      .from(USERS_TABLE)
-      .select('id')
-      .or(`reporting_manager_id.eq.${managerId},parent_id.eq.${managerId}`)
-      .eq('role', 'agent');
-
-    const allTeamMemberIds = (allTeamMembers || []).map((m: { id: string }) => m.id);
-    const allIds = [managerId, ...allTeamMemberIds];
+    // Count tasks assigned to manager or team members (both direct and indirect reports)
+    const allIds = [managerId, ...teamMemberIds];
 
     // Combine unique task IDs (avoid double counting)
     const taskIds = new Set<string>();

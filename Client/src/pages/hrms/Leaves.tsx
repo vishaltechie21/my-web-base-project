@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useState, useEffect, useMemo, useRef, type DragEvent } from 'react'
+import { useSearchParams, useNavigate } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { LeaveService } from '../../services/leaveService'
 import { EmployeeService } from '../../services/employeeService'
@@ -13,30 +13,107 @@ import Loader from '../../components/Loader'
 import { validateInputLength } from '../../utils/inputSanitizers'
 import { format, eachDayOfInterval, parseISO } from 'date-fns'
 import { StatCard } from './dashboard/components/StatCard'
+import { hasTeamVisibility } from '../../utils/teamVisibility'
+import { filterHrmsRosterEmployees, isHrmsTeamOnly } from '../../utils/hrmsTeamOnly'
+import { hasPermissionSync } from '../../utils/permissions'
 import { LeaveRequestsTab, LeaveBalanceTab, TodayLeavesTab, LeaveCalendarTab, LeaveTypesTab, MonthLeavesTab } from './leaves/LeaveTabs'
+import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 
 export default function Leaves() {
   const { data: profile } = useProfile()
+  const navigate = useNavigate()
+  const isTeamOnlyHrms = isHrmsTeamOnly(profile)
+  const { organizationId } = useHRMSOrganization()
   const [searchParams, setSearchParams] = useSearchParams()
   const isHr = profile?.role === 'hr'
   const isHrControlMode = isHr && searchParams.get('mode') === 'control'
   const isHrSelfMode = isHr && !isHrControlMode
-  const canApproveRequests =
-    profile?.role === 'organization' ||
-    profile?.role === 'manager' ||
-    (profile?.role === 'hr' && isHrControlMode)
+  const canApproveRequests = hasPermissionSync(profile, 'accept_leave_request')
   const canManageLeaveTypes =
     profile?.role === 'administrator' ||
     profile?.role === 'organization' ||
     (profile?.role === 'hr' && isHrControlMode)
   const canRequestOwnLeave =
-    profile?.role === 'agent' ||
-    profile?.role === 'manager' ||
-    profile?.role === 'other' ||
-    (profile?.role === 'hr' && !isHrControlMode)
+    !isTeamOnlyHrms &&
+    (profile?.role === 'agent' ||
+      profile?.role === 'manager' ||
+      profile?.role === 'other' ||
+      (profile?.role === 'hr' && !isHrControlMode))
+
+  useEffect(() => {
+    if (isTeamOnlyHrms && profile) {
+      navigate('/hrms/leaves/team', { replace: true })
+    }
+  }, [isTeamOnlyHrms, profile, navigate])
   const [loading, setLoading] = useState(true)
   const tabFromUrl = searchParams.get('tab') as 'requests' | 'calendar' | 'balance' | 'types' | null;
   const [activeTab, setActiveTab] = useState<'requests' | 'calendar' | 'balance' | 'types'>(tabFromUrl || 'requests');
+
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['pendingRequests', 'monthLeaves', 'approvedRequests', 'todayLeaves'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`hrms_leaves_page_metrics_order_${profile.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['pendingRequests', 'monthLeaves', 'approvedRequests', 'todayLeaves']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading leaves page metrics card order:', e)
+        }
+      }
+      setCardOrder(['pendingRequests', 'monthLeaves', 'approvedRequests', 'todayLeaves'])
+    }
+  }, [profile?.role])
+
+  const handleDragStart = (e: DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`hrms_leaves_page_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
 
   // Sub-view inside the combined "All Leaves" tab — controlled by stat cards
   type RequestSubView = 'allLeaves' | 'pendingRequests' | 'approvedRequests' | 'rejectedRequests' | 'monthLeaves' | 'todayLeaves';
@@ -188,6 +265,13 @@ export default function Leaves() {
     }))
   }, [leaveBalances, leaveTypes, profile, currentYear, filteredTeamMemberId])
 
+  const isSelfLeaveView = useMemo(() => {
+    if (!profile) return true
+    if (profile.role === 'organization' || profile.role === 'administrator') return false
+    if (profile.role === 'hr' && isHrControlMode) return false
+    return !filteredTeamMemberId
+  }, [profile, filteredTeamMemberId, isHrControlMode])
+
   useEffect(() => {
     // Check for teamMemberId in URL params
     if (isHrSelfMode) {
@@ -205,10 +289,11 @@ export default function Leaves() {
     }
   }, [searchParams, isHrSelfMode])
 
-  // Fetch employees for filtering (for managers, organizations, and HR)
+  // Fetch employees for filtering (for managers, organizations, HR, and administrator)
   useEffect(() => {
     const loadEmployees = async () => {
-      if (!profile || (profile.role !== 'manager' && profile.role !== 'organization' && profile.role !== 'hr')) {
+      const isManagerOrSupervisor = profile?.role === 'manager' || hasTeamVisibility(profile)
+      if (!profile || (!isManagerOrSupervisor && profile.role !== 'organization' && profile.role !== 'hr' && profile.role !== 'administrator')) {
         return
       }
 
@@ -216,27 +301,31 @@ export default function Leaves() {
         return
       }
 
+      const targetOrgId = profile.role === 'administrator' ? organizationId : (profile.organization_id || profile.id)
+      if (!targetOrgId) return
+
       setLoadingEmployees(true)
       try {
         const employeeService = new EmployeeService(profile)
-        const organizationId = profile.organization_id || profile.id
 
-        if (profile.role === 'organization') {
+        if (profile.role === 'organization' || profile.role === 'administrator') {
           // Organization sees all employees
-          const orgEmployees = await employeeService.getEmployeesByOrganization(organizationId, {
-            roles: ['manager', 'agent', 'hr', 'other']
+          const orgEmployees = await employeeService.getEmployeesByOrganization(targetOrgId, {
+            roles: ['manager', 'agent', 'hr', 'other'],
+            for_hrms_roster: true,
           })
-          setEmployees(orgEmployees)
-        } else if (profile.role === 'manager') {
-          const teamData = await employeeService.getEmployeesByOrganization(organizationId, {
-            reporting_manager_id: profile.id
+          setEmployees(filterHrmsRosterEmployees(orgEmployees))
+        } else if (isManagerOrSupervisor) {
+          const teamData = await employeeService.getEmployeesByOrganization(targetOrgId, {
+            for_hrms_roster: true,
           })
-          setEmployees([profile, ...teamData])
+          setEmployees(filterHrmsRosterEmployees(teamData))
         } else if (profile.role === 'hr') {
-          const hrTeam = await employeeService.getEmployeesByOrganization(organizationId, {
-            hr_manager_id: profile.id
+          const hrTeam = await employeeService.getEmployeesByOrganization(targetOrgId, {
+            hr_manager_id: profile.id,
+            for_hrms_roster: true,
           })
-          setEmployees([profile, ...hrTeam])
+          setEmployees(filterHrmsRosterEmployees([profile, ...hrTeam]))
         }
       } catch (error) {
         console.error('Error loading employees for leave management:', error)
@@ -246,7 +335,7 @@ export default function Leaves() {
     }
 
     void loadEmployees()
-  }, [profile, isHrControlMode])
+  }, [profile, isHrControlMode, organizationId])
 
   useEffect(() => {
     if (!profile) return
@@ -261,9 +350,9 @@ export default function Leaves() {
       setLoading(true)
       try {
         const leaveService = new LeaveService(profile)
-        const organizationId = profile.role === 'administrator' ? null : profile.organization_id || profile.id
+        const targetOrgId = profile.role === 'administrator' ? organizationId : profile.organization_id || profile.id
 
-        if (organizationId) {
+        if (targetOrgId) {
           // Load all types (including inactive) for organization admins, only active for others
           const includeInactive =
             profile.role === 'organization' ||
@@ -272,10 +361,10 @@ export default function Leaves() {
           let types: LeaveType[]
           if (includeInactive) {
             const policyService = new LeavePolicyService(profile)
-            const response = await policyService.getLeaveTypesByOrg(organizationId, true)
+            const response = await policyService.getLeaveTypesByOrg(targetOrgId, true)
             types = response.success && response.data ? response.data : []
           } else {
-            types = await leaveService.getLeaveTypes(organizationId)
+            types = await leaveService.getLeaveTypes(targetOrgId)
           }
           setLeaveTypes(types)
 
@@ -287,11 +376,11 @@ export default function Leaves() {
           } = {}
 
           // If filtering by specific team member, use userId filter
-          if (filteredTeamMemberId && (profile.role === 'manager' || (profile.role === 'hr' && isHrControlMode) || profile.role === 'organization')) {
+          if (filteredTeamMemberId && (profile.role === 'manager' || hasTeamVisibility(profile) || (profile.role === 'hr' && isHrControlMode) || profile.role === 'organization' || profile.role === 'administrator')) {
             requestFilters.userId = filteredTeamMemberId
-          } else if (profile.role === 'agent' || profile.role === 'other') {
+          } else if (isSelfLeaveView) {
             requestFilters.userId = profile.id
-          } else if (profile.role === 'manager') {
+          } else if (profile.role === 'manager' || hasTeamVisibility(profile)) {
             requestFilters.managerId = profile.id
           } else if (profile.role === 'hr') {
             if (isHrControlMode) {
@@ -299,8 +388,8 @@ export default function Leaves() {
             } else {
               requestFilters.userId = profile.id
             }
-          } else if (organizationId) {
-            requestFilters.organizationId = organizationId
+          } else if (targetOrgId) {
+            requestFilters.organizationId = targetOrgId
           }
 
           const requests = await leaveService.getLeaveRequests(requestFilters)
@@ -308,28 +397,28 @@ export default function Leaves() {
 
           // Load leave balances
           // For organizations without a filtered team member, we skip to avoid creating balances for the org account
-          const isOrganizationOwnBalance = profile.role === 'organization' && !filteredTeamMemberId;
+          const isOrganizationOwnBalance = (profile.role === 'organization' || profile.role === 'administrator') && !filteredTeamMemberId;
 
           if (!isOrganizationOwnBalance) {
             const balanceService = new LeaveBalanceService(profile)
             const targetUserId = filteredTeamMemberId ?? profile.id
 
             // Initialize/Update balances (backend handles adding missing types)
-            if (organizationId) {
+            if (targetOrgId) {
               await balanceService.initializeLeaveBalanceForEmployee(
                 targetUserId,
-                organizationId,
+                targetOrgId,
                 currentYear
               )
             }
 
             let balanceResponse = await balanceService.calculateLeaveBalance(targetUserId, currentYear)
             if (balanceResponse.success && balanceResponse.data) {
-              if (balanceResponse.data.length === 0 && organizationId) {
+              if (balanceResponse.data.length === 0 && targetOrgId) {
                 // No balances exist, initialize them now
                 const initResponse = await balanceService.initializeLeaveBalanceForEmployee(
                   targetUserId,
-                  organizationId,
+                  targetOrgId,
                   currentYear
                 )
 
@@ -352,12 +441,12 @@ export default function Leaves() {
                 const missingTypes = activeLeaveTypes.filter((lt) => !balanceTypeIds.has(lt.id))
 
                 // If there are new leave types without balances, initialize them via backend API
-                if (missingTypes.length > 0 && organizationId) {
+                if (missingTypes.length > 0 && targetOrgId) {
                   // Use the backend API to create balances for missing leave types
                   // The backend service handles this securely (server-side supabase call)
                   const initResponse = await balanceService.initializeLeaveBalanceForEmployee(
                     targetUserId,
-                    organizationId,
+                    targetOrgId,
                     currentYear
                   )
 
@@ -392,7 +481,7 @@ export default function Leaves() {
     }
 
     loadData()
-  }, [currentYear, profile, filteredTeamMemberId, refreshKey, isHrControlMode])
+  }, [currentYear, profile, filteredTeamMemberId, refreshKey, isHrControlMode, organizationId, isSelfLeaveView])
 
   const resetRequestForm = () => {
     setRequestForm(initialRequestForm)
@@ -525,10 +614,10 @@ export default function Leaves() {
   }
 
   const handleApproveLeave = async (requestId: string) => {
-    if (!profile || (profile.role !== 'organization' && profile.role !== 'manager' && !(profile.role === 'hr' && isHrControlMode))) {
+    if (!profile || (profile.role !== 'organization' && profile.role !== 'administrator' && profile.role !== 'manager' && !hasTeamVisibility(profile) && !(profile.role === 'hr' && isHrControlMode))) {
       await Swal.fire({
         title: 'Permission Denied',
-        text: 'Only organization, manager, and HR (Leave Control) accounts can approve leave requests.',
+        text: 'Only organization, administrator, manager, and HR (Leave Control) accounts can approve leave requests.',
         icon: 'error',
         confirmButtonText: 'OK'
       })
@@ -553,10 +642,10 @@ export default function Leaves() {
   }
 
   const handleRejectLeave = async (requestId: string) => {
-    if (!profile || (profile.role !== 'organization' && profile.role !== 'manager' && !(profile.role === 'hr' && isHrControlMode))) {
+    if (!profile || (profile.role !== 'organization' && profile.role !== 'administrator' && profile.role !== 'manager' && !hasTeamVisibility(profile) && !(profile.role === 'hr' && isHrControlMode))) {
       await Swal.fire({
         title: 'Permission Denied',
-        text: 'Only organization, manager, and HR (Leave Control) accounts can reject leave requests.',
+        text: 'Only organization, administrator, manager, and HR (Leave Control) accounts can reject leave requests.',
         icon: 'error',
         confirmButtonText: 'OK'
       })
@@ -590,8 +679,6 @@ export default function Leaves() {
       alert('Failed to reject leave')
     }
   }
-
-  const isSelfLeaveView = profile?.role === 'agent' || profile?.role === 'other' || isHrSelfMode
 
   const monthlyStats = useMemo(() => {
     const stats = Array(12).fill(0).map((_, i) => ({
@@ -664,12 +751,12 @@ export default function Leaves() {
           </div>
           <div>
             <h1 className="text-4xl font-bold text-neutral-800 mb-2">
-              {isSelfLeaveView || (profile?.role === 'manager' && !filteredTeamMemberId) ? "My Leaves" : "Leave Management"}
+              {isSelfLeaveView ? "My Leaves" : "Leave Management"}
             </h1>
             <p className="text-neutral-600 text-lg">
               {filteredTeamMemberId
                 ? 'Viewing team member leaves'
-                : isHrSelfMode
+                : isSelfLeaveView
                   ? 'Check your leave balance and apply leave'
                   : 'Manage leave requests and balances'}
             </p>
@@ -677,7 +764,7 @@ export default function Leaves() {
         </div>
 
         <div className="flex items-center space-x-4">
-          {(profile?.role === 'organization' || isHrControlMode) && (
+          {(profile?.role === 'organization' || profile?.role === 'administrator' || isHrControlMode || profile?.role === 'manager' || hasTeamVisibility(profile)) && (
             <div className="flex items-center space-x-2">
               <div className="relative" ref={searchContainerRef}>
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -718,7 +805,7 @@ export default function Leaves() {
                   onFocus={() => {
                     if (employeeSearchQuery.length > 0) setShowSearchDropdown(true)
                   }}
-                  className="pl-10 pr-4 py-2 border border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm w-[250px] lg:w-[300px]"
+                  className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm w-[250px] lg:w-[300px]"
                 />
                 {showSearchDropdown && (
                   <div className="absolute z-10 w-full mt-1 bg-white border border-neutral-200 rounded-lg shadow-lg max-h-80 overflow-y-auto">
@@ -803,166 +890,208 @@ export default function Leaves() {
       </div>
 
       {/* Summary Cards for all relevant roles */}
-      {(profile?.role === 'administrator' || profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization') && (
+      {(profile?.role === 'administrator' || profile?.role === 'agent' || profile?.role === 'manager' || hasTeamVisibility(profile) || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization') && (
         <>
-          
           <div className="mb-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {/* Pending Leave Requests */}
-            <StatCard
-              title="Pending Requests"
-              value={leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'pending').length}
-              icon="fas fa-clock"
-              subtext={isSelfLeaveView ? 'Your pending requests' : 'Team pending requests'}
-              variant="warning"
-              isActive={activeTab === 'requests' && requestSubView === 'pendingRequests'}
-              onClick={() => {
-                // Toggle: clicking active card resets to default
-                if (activeTab === 'requests' && requestSubView === 'pendingRequests') {
-                  setSearchParams(prev => {
-                    const sp = new URLSearchParams(prev);
-                    sp.set('tab', 'requests');
-                    sp.delete('status');
-                    return sp;
-                  }, { replace: true });
-                  setRequestSubView('allLeaves');
-                  lastRequestSubViewRef.current = 'allLeaves';
-                  lastStatusFilterRef.current = null;
-                } else {
-                  setSearchParams(prev => {
-                    const sp = new URLSearchParams(prev);
-                    sp.set('tab', 'requests');
-                    sp.set('status', 'pending');
-                    return sp;
-                  }, { replace: true });
-                  setActiveTab('requests');
-                  setRequestSubView('pendingRequests');
-                  lastRequestSubViewRef.current = 'pendingRequests';
-                  lastStatusFilterRef.current = 'pending';
-                }
-              }}
-            />
-
-            {/* Leaves This Month */}
-            <StatCard
-              title="Leaves This Month"
-              value={currentMonthLeaves}
-              icon="fas fa-calendar-day"
-              subtext={`Approved days in ${format(new Date(), 'MMMM')}`}
-              variant="primary"
-              isActive={activeTab === 'requests' && requestSubView === 'monthLeaves'}
-              onClick={() => {
-                if (activeTab === 'requests' && requestSubView === 'monthLeaves') {
-                  setSearchParams(prev => {
-                    const sp = new URLSearchParams(prev);
-                    sp.set('tab', 'requests');
-                    sp.delete('status');
-                    return sp;
-                  }, { replace: true });
-                  setRequestSubView('allLeaves');
-                  lastRequestSubViewRef.current = 'allLeaves';
-                  lastStatusFilterRef.current = null;
-                } else {
-                  setSearchParams(prev => {
-                    const sp = new URLSearchParams(prev);
-                    sp.set('tab', 'monthLeaves');
-                    sp.delete('status');
-                    return sp;
-                  }, { replace: true });
-                  setActiveTab('requests');
-                  setRequestSubView('monthLeaves');
-                  lastRequestSubViewRef.current = 'monthLeaves';
-                  lastStatusFilterRef.current = null;
-                }
-              }}
-            />
-
-            {/* Approved Leaves */}
-            <StatCard
-              title="Approved"
-              value={leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'approved').length}
-              icon="fas fa-check-circle"
-              subtext={isSelfLeaveView ? 'Your approved leaves' : 'Team approved leaves'}
-              variant="success"
-              isActive={activeTab === 'requests' && requestSubView === 'approvedRequests'}
-              onClick={() => {
-                if (activeTab === 'requests' && requestSubView === 'approvedRequests') {
-                  setSearchParams(prev => {
-                    const sp = new URLSearchParams(prev);
-                    sp.set('tab', 'requests');
-                    sp.delete('status');
-                    return sp;
-                  }, { replace: true });
-                  setRequestSubView('allLeaves');
-                  lastRequestSubViewRef.current = 'allLeaves';
-                  lastStatusFilterRef.current = null;
-                } else {
-                  setSearchParams(prev => {
-                    const sp = new URLSearchParams(prev);
-                    sp.set('tab', 'requests');
-                    sp.set('status', 'approved');
-                    return sp;
-                  }, { replace: true });
-                  setActiveTab('requests');
-                  setRequestSubView('approvedRequests');
-                  lastRequestSubViewRef.current = 'approvedRequests';
-                  lastStatusFilterRef.current = 'approved';
-                }
-              }}
-            />
-
-            {/* Today's Leave / Used Days */}
-            <StatCard
-              title={(profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) ? 'Today\'s Leaves' : 'My Used Days'}
-              value={(profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) ? totalEmployeesOnLeaveToday : totalUsedDays}
-              icon="fas fa-calendar-times"
-              subtext={(profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) ? 'Total employees on leave today' : 'Total days used this year'}
-              variant="info"
-              isActive={activeTab === 'requests' && requestSubView === 'todayLeaves' || activeTab == 'balance'}
-              onClick={() => {
-                if (profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) {
-                  if (activeTab === 'requests' && requestSubView === 'todayLeaves') {
-                    setSearchParams(prev => {
-                      const sp = new URLSearchParams(prev);
-                      sp.set('tab', 'requests');
-                      sp.delete('status');
-                      return sp;
-                    }, { replace: true });
-                    setRequestSubView('allLeaves');
-                    lastRequestSubViewRef.current = 'allLeaves';
-                    lastStatusFilterRef.current = null;
-                  } else {
-                    setSearchParams(prev => {
-                      const sp = new URLSearchParams(prev);
-                      sp.set('tab', 'todayLeaves');
-                      sp.delete('status');
-                      return sp;
-                    }, { replace: true });
-                    setActiveTab('requests');
-                    setRequestSubView('todayLeaves');
-                    lastRequestSubViewRef.current = 'todayLeaves';
-                    lastStatusFilterRef.current = null;
-                  }
-                } else {
-                  setSearchParams(prev => {
-                    const sp = new URLSearchParams(prev);
-                    sp.set('tab', 'balance');
-                    return sp;
-                  }, { replace: true });
-                  setActiveTab('balance');
-                  if (activeTab == 'balance') {
-                    setSearchParams(prev => {
-                      const sp = new URLSearchParams(prev);
-                      sp.set('tab', 'requests');
-                      sp.delete('status');
-                      return sp;
-                    }, { replace: true });
-                    setRequestSubView('allLeaves');
-                    lastRequestSubViewRef.current = 'allLeaves';
-                    lastStatusFilterRef.current = null;
-                  }
-                }
-              }}
-            />
+            {cardOrder.map((key, index) => {
+              switch (key) {
+                case 'pendingRequests':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Pending Requests"
+                      value={leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'pending').length}
+                      icon="fas fa-clock"
+                      subtext={isSelfLeaveView ? 'Your pending requests' : 'Team pending requests'}
+                      variant="warning"
+                      isActive={activeTab === 'requests' && requestSubView === 'pendingRequests'}
+                      draggable={true}
+                      onDragStart={(e: DragEvent) => handleDragStart(e, index)}
+                      onDragOver={(e: DragEvent) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e: DragEvent) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                      onClick={() => {
+                        // Toggle: clicking active card resets to default
+                        if (activeTab === 'requests' && requestSubView === 'pendingRequests') {
+                          setSearchParams(prev => {
+                            const sp = new URLSearchParams(prev);
+                            sp.set('tab', 'requests');
+                            sp.delete('status');
+                            return sp;
+                          }, { replace: true });
+                          setRequestSubView('allLeaves');
+                          lastRequestSubViewRef.current = 'allLeaves';
+                          lastStatusFilterRef.current = null;
+                        } else {
+                          setSearchParams(prev => {
+                            const sp = new URLSearchParams(prev);
+                            sp.set('tab', 'requests');
+                            sp.set('status', 'pending');
+                            return sp;
+                          }, { replace: true });
+                          setActiveTab('requests');
+                          setRequestSubView('pendingRequests');
+                          lastRequestSubViewRef.current = 'pendingRequests';
+                          lastStatusFilterRef.current = 'pending';
+                        }
+                      }}
+                    />
+                  )
+                case 'monthLeaves':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Leaves This Month"
+                      value={currentMonthLeaves}
+                      icon="fas fa-calendar-day"
+                      subtext={`Approved days in ${format(new Date(), 'MMMM')}`}
+                      variant="primary"
+                      isActive={activeTab === 'requests' && requestSubView === 'monthLeaves'}
+                      draggable={true}
+                      onDragStart={(e: DragEvent) => handleDragStart(e, index)}
+                      onDragOver={(e: DragEvent) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e: DragEvent) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                      onClick={() => {
+                        if (activeTab === 'requests' && requestSubView === 'monthLeaves') {
+                          setSearchParams(prev => {
+                            const sp = new URLSearchParams(prev);
+                            sp.set('tab', 'requests');
+                            sp.delete('status');
+                            return sp;
+                          }, { replace: true });
+                          setRequestSubView('allLeaves');
+                          lastRequestSubViewRef.current = 'allLeaves';
+                          lastStatusFilterRef.current = null;
+                        } else {
+                          setSearchParams(prev => {
+                            const sp = new URLSearchParams(prev);
+                            sp.set('tab', 'monthLeaves');
+                            sp.delete('status');
+                            return sp;
+                          }, { replace: true });
+                          setActiveTab('requests');
+                          setRequestSubView('monthLeaves');
+                          lastRequestSubViewRef.current = 'monthLeaves';
+                          lastStatusFilterRef.current = null;
+                        }
+                      }}
+                    />
+                  )
+                case 'approvedRequests':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Approved"
+                      value={leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'approved').length}
+                      icon="fas fa-check-circle"
+                      subtext={isSelfLeaveView ? 'Your approved leaves' : 'Team approved leaves'}
+                      variant="success"
+                      isActive={activeTab === 'requests' && requestSubView === 'approvedRequests'}
+                      draggable={true}
+                      onDragStart={(e: DragEvent) => handleDragStart(e, index)}
+                      onDragOver={(e: DragEvent) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e: DragEvent) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                      onClick={() => {
+                        if (activeTab === 'requests' && requestSubView === 'approvedRequests') {
+                          setSearchParams(prev => {
+                            const sp = new URLSearchParams(prev);
+                            sp.set('tab', 'requests');
+                            sp.delete('status');
+                            return sp;
+                          }, { replace: true });
+                          setRequestSubView('allLeaves');
+                          lastRequestSubViewRef.current = 'allLeaves';
+                          lastStatusFilterRef.current = null;
+                        } else {
+                          setSearchParams(prev => {
+                            const sp = new URLSearchParams(prev);
+                            sp.set('tab', 'requests');
+                            sp.set('status', 'approved');
+                            return sp;
+                          }, { replace: true });
+                          setActiveTab('requests');
+                          setRequestSubView('approvedRequests');
+                          lastRequestSubViewRef.current = 'approvedRequests';
+                          lastStatusFilterRef.current = 'approved';
+                        }
+                      }}
+                    />
+                  )
+                case 'todayLeaves':
+                  return (
+                    <StatCard
+                      key={key}
+                      title={(profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) ? 'Today\'s Leaves' : 'My Used Days'}
+                      value={(profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) ? totalEmployeesOnLeaveToday : totalUsedDays}
+                      icon="fas fa-calendar-times"
+                      subtext={(profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) ? 'Total employees on leave today' : 'Total days used this year'}
+                      variant="info"
+                      isActive={activeTab === 'requests' && requestSubView === 'todayLeaves' || activeTab == 'balance'}
+                      draggable={true}
+                      onDragStart={(e: DragEvent) => handleDragStart(e, index)}
+                      onDragOver={(e: DragEvent) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e: DragEvent) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                      onClick={() => {
+                        if (profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) {
+                          if (activeTab === 'requests' && requestSubView === 'todayLeaves') {
+                            setSearchParams(prev => {
+                              const sp = new URLSearchParams(prev);
+                              sp.set('tab', 'requests');
+                              sp.delete('status');
+                              return sp;
+                            }, { replace: true });
+                            setRequestSubView('allLeaves');
+                            lastRequestSubViewRef.current = 'allLeaves';
+                            lastStatusFilterRef.current = null;
+                          } else {
+                            setSearchParams(prev => {
+                              const sp = new URLSearchParams(prev);
+                              sp.set('tab', 'todayLeaves');
+                              sp.delete('status');
+                              return sp;
+                            }, { replace: true });
+                            setActiveTab('requests');
+                            setRequestSubView('todayLeaves');
+                            lastRequestSubViewRef.current = 'todayLeaves';
+                            lastStatusFilterRef.current = null;
+                          }
+                        } else {
+                          setSearchParams(prev => {
+                            const sp = new URLSearchParams(prev);
+                            sp.set('tab', 'balance');
+                            return sp;
+                          }, { replace: true });
+                          setActiveTab('balance');
+                          if (activeTab == 'balance') {
+                            setSearchParams(prev => {
+                              const sp = new URLSearchParams(prev);
+                              sp.set('tab', 'requests');
+                              sp.delete('status');
+                              return sp;
+                            }, { replace: true });
+                            setRequestSubView('allLeaves');
+                            lastRequestSubViewRef.current = 'allLeaves';
+                            lastStatusFilterRef.current = null;
+                          }
+                        }
+                      }}
+                    />
+                  )
+                default:
+                  return null
+              }
+            })}
           </div>
         </>
       )}
@@ -972,8 +1101,8 @@ export default function Leaves() {
         <div className="flex space-x-1">
           {[
             { id: 'requests', label: requestsTabLabel, icon: 'fas fa-list' },
-            // Show Leave Balance tab for everyone (including organizations)
-            ...(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization' ? [{ id: 'balance', label: 'Leave Balance', icon: 'fas fa-chart-pie' }] : []),
+            // Show Leave Balance tab for everyone (including organizations and administrators)
+            ...(profile?.role === 'agent' || profile?.role === 'manager' || hasTeamVisibility(profile) || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization' || profile?.role === 'administrator' ? [{ id: 'balance', label: 'Leave Balance', icon: 'fas fa-chart-pie' }] : []),
             { id: 'calendar', label: 'Calendar', icon: 'fas fa-calendar' },
             ...(canManageLeaveTypes ? [{ id: 'types', label: 'Leave Types', icon: 'fas fa-cog' }] : []),
           ].map((tab) => (
@@ -1071,7 +1200,7 @@ export default function Leaves() {
             loadingGlobalEmployees={loadingEmployees}
           />
         )}
-        {activeTab === 'balance' && (profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization') && (
+        {activeTab === 'balance' && (profile?.role === 'agent' || profile?.role === 'manager' || hasTeamVisibility(profile) || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization' || profile?.role === 'administrator') && (
           <LeaveBalanceTab balances={displayBalances} year={currentYear} />
         )}
         {activeTab === 'calendar' && (
@@ -1094,6 +1223,7 @@ export default function Leaves() {
             }}
             globalEmployees={employees}
             loadingGlobalEmployees={loadingEmployees}
+            hideLocalFilters={true}
           />
         )}
         {activeTab === 'types' && (
@@ -1102,21 +1232,21 @@ export default function Leaves() {
             profile={profile}
             onReload={async () => {
               if (!profile) return
-              const organizationId = profile.role === 'administrator' ? null : profile.organization_id || profile.id
-              if (organizationId) {
+              const targetOrgId = profile.role === 'administrator' ? organizationId : profile.organization_id || profile.id
+              if (targetOrgId) {
                 const includeInactive =
                   profile.role === 'organization' ||
                   profile.role === 'administrator' ||
                   (profile.role === 'hr' && isHrControlMode)
                 if (includeInactive) {
                   const policyService = new LeavePolicyService(profile)
-                  const response = await policyService.getLeaveTypesByOrg(organizationId, true)
+                  const response = await policyService.getLeaveTypesByOrg(targetOrgId, true)
                   if (response.success && response.data) {
                     setLeaveTypes(response.data)
                   }
                 } else {
                   const leaveService = new LeaveService(profile)
-                  const types = await leaveService.getLeaveTypes(organizationId)
+                  const types = await leaveService.getLeaveTypes(targetOrgId)
                   setLeaveTypes(types)
                 }
               }

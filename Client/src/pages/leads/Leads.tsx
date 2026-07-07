@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
+import { StatCard } from '../../components/StatCards'
 import { useNavigate, useSearchParams, useParams, useLocation } from 'react-router-dom'
 import type { Database } from '../../types/db'
 import Swal from 'sweetalert2'
@@ -6,12 +7,14 @@ import { useProfile } from '../../hooks/useProfile'
 import { sendLeadAssignmentNotifications } from '../../utils/notifications'
 import { createAutoTimelineEvent } from '../../utils/timelineUtils'
 import LeadSourceStats from '../../components/LeadSourceStats'
+import { useActivityLog } from '../../hooks/useActivityLog'
 import { FilterUtils } from '../../utils/filterUtils'
 import type { FilterGroup } from '../../types/filter'
 import { useDebounce } from '../../hooks/useDebounce'
 import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
+import { pageAgentsFromAssignedRows } from '../../utils/pageAgentOptions'
 import { API_BASE_URL } from '../../api'
 import {
   bulkAssignLeadsApi,
@@ -34,12 +37,20 @@ import TaskWidget from '../../components/TaskWidget'
 import { CustomSelect } from '../../components/ui/CustomSelect'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { useFeatures } from '../../hooks/useFeatures'
-import { canUserViewLeads, canUserViewLeadProfile, canUserAssignLead, canUserExportLeads } from '../../utils/crmAccess'
+import {
+  canUserViewLeads,
+  canUserViewLeadProfile,
+  canUserAssignLead,
+  canUserExportLeads,
+  canUserFilterLeadsByAgent,
+} from '../../utils/crmAccess'
 
 const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
 const LEADS_ITEMS_PER_PAGE_STORAGE_KEY = 'leads-items-per-page'
 
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
+  lead_source_tracking?: Database['public']['Tables']['lead_source_tracking']['Row'][]
+  total_enquiries?: number
   organization?: { name: string; email: string } | null;
   assigned_user?: { name: string; email: string } | null;
 }
@@ -50,8 +61,9 @@ export default function Leads() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { agentId } = useParams<{ agentId?: string }>()
   const { data: profile, loading: profileLoading } = useProfile()
-  const { hasPermission } = usePermissions()
+  const { hasPermission, permissions: userPermissions } = usePermissions()
   const { hasFeature } = useFeatures()
+  const { logActivity } = useActivityLog()
   
   const isReadOnly = hasPermission('access_leads_readonly') && !hasPermission('access_leads')
   const [rows, setRows] = useState<LeadRow[]>([])
@@ -100,6 +112,82 @@ export default function Leads() {
   })
   const [isPaginating, setIsPaginating] = useState(false)
 
+  // Card layout states
+  const [cardOrder, setCardOrder] = useState<string[]>(['total', 'contacted', 'notContacted', 'other'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`leads_card_order_${profile.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['total', 'contacted', 'notContacted', 'other']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+            }
+          }
+        } catch (e) {
+          console.error('Error loading leads card order:', e)
+        }
+      }
+    }
+  }, [profile?.role])
+
+  // HTML5 Drag and Drop event handlers for metric cards
+  const handleCardDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleCardDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleCardDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`leads_card_order_${profile.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleCardDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleResetCardLayout = () => {
+    const defaultOrder = ['total', 'contacted', 'notContacted', 'other']
+    setCardOrder(defaultOrder)
+    if (profile?.role) {
+      localStorage.removeItem(`leads_card_order_${profile.role}`)
+    }
+  }
+
+  const isCardOrderCustom = JSON.stringify(cardOrder) !== JSON.stringify(['total', 'contacted', 'notContacted', 'other'])
+
+
   // Advanced filtering state
   const [advancedFilters, setAdvancedFilters] = useState<FilterGroup>({
     id: 'default',
@@ -134,10 +222,36 @@ export default function Leads() {
     return text.substring(0, maxLength) + '...';
   };
 
+  const getLeadSourceEntries = (row: LeadRow) => {
+    const tracking = Array.isArray(row.lead_source_tracking)
+      ? row.lead_source_tracking.filter((entry) => entry?.source_name)
+      : []
+
+    if (tracking.length > 0) {
+      return tracking
+    }
+
+    if (row.lead_source) {
+      return [
+        {
+          id: 0,
+          lead_id: row.id,
+          source_name: row.lead_source,
+          source_count: row.total_enquiries ?? row.enquiry_count ?? 1,
+          created_at: row.created_at,
+          updated_at: row.created_at,
+        },
+      ]
+    }
+
+    return []
+  }
+
   // Check if user has permission to view leads using the centralized utility
   const canViewLeads = canUserViewLeads(profile, hasPermission, hasFeature)
-  const canAssignLeads = canUserAssignLead(profile, hasPermission)
-  const canExportLeads = canUserExportLeads(profile, hasPermission)
+  const canAssignLeads = canUserAssignLead(profile, hasPermission, hasFeature)
+  const canFilterByAgent = canUserFilterLeadsByAgent(profile, hasPermission, hasFeature)
+  const canExportLeads = canUserExportLeads(profile, hasPermission, hasFeature)
 
   // Track whether we've already applied URL-based filters to avoid re-running effects
   const hasAppliedUrlFilters = useRef(false)
@@ -185,17 +299,23 @@ export default function Leads() {
   useEffect(() => {
     let isMounted = true
       ; (async () => {
-        // Only fetch leads if user has permission
-        if (!canViewLeads) {
-          setLoading(false)
+        if (profileLoading) {
           return
         }
 
-        setLoading(true)
+        if (!canViewLeads) {
+          if (isMounted) {
+            setLoading(false)
+          }
+          return
+        }
 
-        // Check if we're viewing a specific agent's leads
-        if (agentId && (profile?.role === 'organization' || profile?.role === 'manager')) {
-          try {
+        if (isMounted) {
+          setLoading(true)
+        }
+
+        try {
+          if (agentId && (profile?.role === 'organization' || profile?.role === 'manager')) {
             const agentData = await fetchAgentForLeadsView(agentId)
             if (!agentData) {
               if (isMounted) {
@@ -212,17 +332,11 @@ export default function Leads() {
             if (!isMounted) return
             setRows(allLeads as LeadRow[])
             setError(null)
-          } catch (e) {
-            if (!isMounted) return
-            setError(e instanceof Error ? e.message : String(e))
-            setRows([])
-          }
-        } else {
-          if (isMounted) {
-            setViewMode('all')
-            setSelectedAgent(null)
-          }
-          try {
+          } else {
+            if (isMounted) {
+              setViewMode('all')
+              setSelectedAgent(null)
+            }
             const { leads: allLeads, organizations: orgData } = await fetchLeadsPageList(null)
             if (!isMounted) return
             setRows(allLeads as LeadRow[])
@@ -230,17 +344,19 @@ export default function Leads() {
             if (profile?.role === 'administrator' && orgData?.length) {
               setOrganizations(orgData)
             }
-          } catch (e) {
-            if (!isMounted) return
-            setError(e instanceof Error ? e.message : String(e))
-            setRows([])
+          }
+        } catch (e) {
+          if (!isMounted) return
+          setError(e instanceof Error ? e.message : String(e))
+          setRows([])
+        } finally {
+          if (isMounted) {
+            setLoading(false)
           }
         }
-
-        setLoading(false)
       })()
     return () => { isMounted = false }
-  }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role, agentId])
+  }, [canViewLeads, profileLoading, profile?.id, profile?.organization_id, profile?.role, agentId])
 
   // Fetch assignable users (organizations/administrators can assign agents; managers can assign their agents)
   useEffect(() => {
@@ -252,12 +368,7 @@ export default function Leads() {
 
       setLoadingUsers(true)
       try {
-        if (
-          profile.role !== 'organization' &&
-          profile.role !== 'manager' &&
-          profile.role !== 'channel_partner' &&
-          profile.role !== 'administrator'
-        ) {
+        if (!canAssignLeads) {
           setAssignableUsers([])
           setLoadingUsers(false)
           return
@@ -273,7 +384,7 @@ export default function Leads() {
     }
 
     fetchAssignableUsers()
-  }, [profile, profile?.id, profile?.role])
+  }, [profile, profile?.id, canAssignLeads])
 
   // Fetch total leads count (excluding deals)
   useEffect(() => {
@@ -286,7 +397,7 @@ export default function Leads() {
 
         try {
           const count = await fetchLeadsTotalCount(
-            agentId && (profile.role === 'organization' || profile.role === 'manager') ? agentId : null
+            agentId && canFilterByAgent ? agentId : null
           )
           if (!isMounted) return
           setTotalLeadsCount(count)
@@ -298,7 +409,7 @@ export default function Leads() {
         }
       })()
     return () => { isMounted = false }
-  }, [canViewLeads, profile, profile?.id, profile?.organization_id, profile?.role, agentId])
+  }, [canViewLeads, profile, profile?.id, profile?.organization_id, canFilterByAgent, agentId])
 
   // Fetch status counts using count queries (not limited to 1000)
   useEffect(() => {
@@ -313,7 +424,7 @@ export default function Leads() {
 
         try {
           const counts = await fetchLeadsStatusCounts(
-            agentId && (profile.role === 'organization' || profile.role === 'manager') ? agentId : null
+            agentId && canFilterByAgent ? agentId : null
           )
           if (!isMounted) return
           setNotContactedCount(counts.notContacted)
@@ -329,7 +440,7 @@ export default function Leads() {
         }
       })()
     return () => { isMounted = false }
-  }, [canViewLeads, profile, profile?.id, profile?.organization_id, profile?.role, agentId])
+  }, [canViewLeads, profile, profile?.id, profile?.organization_id, canFilterByAgent, agentId])
 
   // Fetch filtered count using count query when filters are active (not limited to 1000)
   useEffect(() => {
@@ -350,7 +461,7 @@ export default function Leads() {
 
         try {
           const count = await fetchLeadsFilteredCount({
-            agentId: agentId && (profile.role === 'organization' || profile.role === 'manager') ? agentId : null,
+            agentId: agentId && canFilterByAgent ? agentId : null,
             statusFilter: statusFilter === 'all' ? '' : statusFilter,
             organizationFilter,
             leadSourceFilter
@@ -365,7 +476,7 @@ export default function Leads() {
         }
       })()
     return () => { isMounted = false }
-  }, [canViewLeads, profile, profile?.id, profile?.organization_id, profile?.role, agentId, debouncedSearchTerm, statusFilter, organizationFilter, leadSourceFilter, advancedFilters.conditions.length])
+  }, [canViewLeads, profile, profile?.id, profile?.organization_id, canFilterByAgent, agentId, debouncedSearchTerm, statusFilter, organizationFilter, leadSourceFilter, advancedFilters.conditions.length])
 
   useEffect(() => {
     try {
@@ -585,12 +696,19 @@ export default function Leads() {
           leadSourceLower.includes('excel') ||
           leadSourceLower.includes('csv')
         )) ||
-        (leadSourceFilter === 'Tata Tele' && (
-          (leadSourceLower.includes('inbound') || leadSourceLower.includes('ivr')) &&
-          !leadSourceLower.includes('callerdesk') &&
-          (!row.description || !row.description.toLowerCase().includes('callerdesk'))
+        (leadSourceFilter === 'IVRWale' && (
+          !row.id.startsWith('cd_') &&
+          !row.full_name?.toLowerCase().includes('caller desk') &&
+          (
+            leadSourceLower.includes('ivrwale') ||
+            leadSourceLower.includes('ivrwala') ||
+            leadSourceLower.includes('ivr wale') ||
+            leadSourceLower.includes('ivr wala')
+          )
         )) ||
         (leadSourceFilter === 'CallerDesk' && (
+          row.id.startsWith('cd_') ||
+          row.full_name?.toLowerCase().includes('caller desk') ||
           leadSourceLower.includes('callerdesk') ||
           (row.description && row.description.toLowerCase().includes('callerdesk'))
         )) ||
@@ -607,8 +725,10 @@ export default function Leads() {
           !leadSourceLower.includes('ads') &&
           !leadSourceLower.includes('facebook') &&
           !leadSourceLower.includes('meta') &&
-          !leadSourceLower.includes('inbound') &&
-          !leadSourceLower.includes('ivr') &&
+          !leadSourceLower.includes('ivrwale') &&
+          !leadSourceLower.includes('ivrwala') &&
+          !leadSourceLower.includes('ivr wale') &&
+          !leadSourceLower.includes('ivr wala') &&
           !leadSourceLower.includes('housing.com') &&
           !leadSourceLower.includes('housing') &&
           // Exclude Manual Entry sources
@@ -726,16 +846,21 @@ export default function Leads() {
                 } else if (sourceValue === 'Excel Import') {
                   const fieldStr = String(fieldValue).toLowerCase()
                   return fieldStr.includes('import') || fieldStr.includes('upload') || fieldStr.includes('excel')
-                } else if (sourceValue === 'Tata Tele') {
+                } else if (sourceValue === 'IVRWale') {
                   const fieldStr = String(fieldValue).toLowerCase()
-                  const descStr = String(row.description || '').toLowerCase()
-                  return (fieldStr.includes('inbound') || fieldStr.includes('ivr')) &&
-                    !fieldStr.includes('callerdesk') && !descStr.includes('callerdesk')
+                  return !row.id.startsWith('cd_') &&
+                    !row.full_name?.toLowerCase().includes('caller desk') &&
+                    (fieldStr.includes('ivrwale') ||
+                     fieldStr.includes('ivrwala') ||
+                     fieldStr.includes('ivr wale') ||
+                     fieldStr.includes('ivr wala'))
                 } else if (sourceValue === 'CallerDesk') {
                   const fieldStr = String(fieldValue).toLowerCase()
                   // Check description for CallerDesk string as well since lead_source might be generic 'Inbound Call'
                   const descStr = String(row.description || '').toLowerCase()
-                  return fieldStr.includes('callerdesk') || descStr.includes('callerdesk')
+                  return row.id.startsWith('cd_') ||
+                    row.full_name?.toLowerCase().includes('caller desk') ||
+                    fieldStr.includes('callerdesk') || descStr.includes('callerdesk')
                 } else if (sourceValue === 'Housing' || sourceValue === 'Housing.com') {
                   const fieldStr = String(fieldValue).toLowerCase()
                   return fieldStr.includes('housing.com') || fieldStr.includes('housing')
@@ -926,6 +1051,7 @@ export default function Leads() {
         timer: 1500,
         showConfirmButton: false
       })
+      logActivity('leads_exported', 'action', { format: exportFormat, count: dataset.length })
     } catch (error) {
       console.error('Export failed:', error)
       await Swal.fire({
@@ -970,6 +1096,11 @@ export default function Leads() {
   const startIndex = (currentPage - 1) * itemsPerPage
   const endIndex = startIndex + itemsPerPage
   const paginatedRows = filteredRows.slice(startIndex, endIndex)
+
+  const pageAgentOptions = useMemo(
+    () => pageAgentsFromAssignedRows(paginatedRows),
+    [paginatedRows]
+  )
 
   // Reset to first page when filters change
   useEffect(() => {
@@ -1256,6 +1387,16 @@ export default function Leads() {
             field: 'assigned_to'
           }
         })
+
+        // Log activity for Audit Trail
+        if (typeof logActivity === 'function') {
+          logActivity('lead_assigned', 'action', {
+            lead_id: leadId,
+            lead_name: assigningLead.full_name || `${assigningLead.first_name || ''} ${assigningLead.last_name || ''}`.trim(),
+            assigned_to: userId,
+            assigned_to_name: assignedAgentName
+          })
+        }
       } catch (timelineError) {
         console.error('Error recording assignment timeline event:', timelineError)
       }
@@ -1410,6 +1551,11 @@ export default function Leads() {
         timer: 1800,
         showConfirmButton: false
       })
+      logActivity('bulk_leads_assigned', 'action', {
+        count: leadIds.length,
+        assignedTo: userName,
+        assignedToId: userId
+      })
     } catch (error) {
       console.error('Bulk assign failed:', error)
       await Swal.fire({
@@ -1478,12 +1624,25 @@ export default function Leads() {
         const leadsToDelete = Array.from(selectedLeads)
         const deletedCount = leadsToDelete.length
 
+        // Capture lead names before deleting them from state
+        const deletedLeadNames = rows
+          .filter(row => selectedLeads.has(row.id))
+          .map(row => (row.full_name || `${row.first_name || ''} ${row.last_name || ''}`.trim() || 'Unknown Lead'))
+
         await bulkDeleteLeadsApi(leadsToDelete)
 
         // Update local state by removing deleted leads
         setRows(prevRows => prevRows.filter(row => !selectedLeads.has(row.id)))
         setSelectedLeads(new Set())
         setTotalLeadsCount(prev => Math.max(0, prev - deletedCount))
+
+        // Log activity for Audit Trail
+        if (typeof logActivity === 'function') {
+          logActivity('bulk_leads_deleted', 'action', {
+            count: deletedCount,
+            deleted_leads: deletedLeadNames
+          })
+        }
 
         await Swal.fire(
           'Deleted!',
@@ -1655,7 +1814,12 @@ export default function Leads() {
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0
           if (isActive) {
-            rawSubFilters = (f.value as string[]).map(v => String(v))
+            // Use displayValues if available (for mapped IDs like managers/agents)
+            if (f.displayValues && f.displayValues.length > 0) {
+              rawSubFilters = f.displayValues
+            } else {
+              rawSubFilters = (f.value as string[]).map(v => String(v))
+            }
             subFilters = rawSubFilters.map(v => (f.id === 'lead_source' ? normalizeLeadSourceLabel(v) : v))
           }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
@@ -1798,6 +1962,8 @@ export default function Leads() {
           onClearFilters={handleClearZohoFilters}
           activeFilterCount={activeZohoFiltersCount}
           onClose={() => setShowZohoFilters(false)}
+          userPermissions={userPermissions}
+          pageAgentOptions={pageAgentOptions}
         />
       </div>
 
@@ -1922,41 +2088,103 @@ export default function Leads() {
                 </div>
               </div>
 
-              {/* Premium Stat Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
-                {[
-                  { title: profile?.role === 'manager' ? 'Agent Leads' : 'Total Leads', value: totalLeadsCount, icon: 'fa-chart-bar', color: 'from-emerald-500 to-teal-500', lightColor: 'bg-emerald-50', textColor: 'text-emerald-600', onClick: undefined, isActive: false },
-                  { title: 'Contacted Leads', value: contactedCount, icon: 'fa-phone-volume', color: 'from-blue-500 to-indigo-500', lightColor: 'bg-blue-50', textColor: 'text-blue-600', onClick: () => setStatusFilter(prev => prev === 'Contacted' ? 'all' : 'Contacted'), isActive: statusFilter === 'Contacted' },
-                  { title: 'Non Contacted', value: notContactedCount, icon: 'fa-user-clock', color: 'from-amber-500 to-orange-500', lightColor: 'bg-amber-50', textColor: 'text-amber-600', onClick: () => setStatusFilter(prev => prev === 'Not Contacted' ? 'all' : 'Not Contacted'), isActive: statusFilter === 'Not Contacted' },
-                  { title: 'Other Leads', value: otherLeadCount, icon: 'fa-layer-group', color: 'from-purple-500 to-pink-500', lightColor: 'bg-purple-50', textColor: 'text-purple-600', onClick: () => setStatusFilter(prev => prev === 'Other' ? 'all' : 'Other'), isActive: statusFilter === 'Other' },
-                ].map((card) => (
-                  <div
-                    key={card.title}
-                    onClick={card.onClick}
-                    className={`group relative overflow-hidden bg-white rounded-2xl p-6 shadow-sm border transition-all duration-300 ${
-                      card.onClick ? 'cursor-pointer hover:shadow-lg hover:-translate-y-0.5' : ''
-                    } ${
-                      card.isActive ? 'ring-2 ring-emerald-500 shadow-lg border-emerald-200' : 'border-neutral-100 hover:border-emerald-200'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <p className="text-sm font-medium text-neutral-500 mb-1">{card.title}</p>
-                        <p className="text-3xl font-bold text-neutral-900">{card.value.toLocaleString()}</p>
-                        {card.isActive && <span className="inline-flex items-center gap-1 mt-2 text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full"><i className="fas fa-filter text-[10px]"></i> Active Filter</span>}
+              {/* Stats Cards - Show for all roles including administrators */}
+              {(() => {
+                const cardConfigs: Record<string, {
+                  title: string;
+                  value: number;
+                  icon: string;
+                  onClick?: () => void;
+                  isActive?: boolean;
+                  variant: string;
+                }> = {
+                  total: {
+                    title: profile?.role === 'organization' || profile?.role === 'administrator' ? 'Total Leads' :
+                           profile?.role === 'manager' ? 'Agent Leads' :
+                           'Total Leads',
+                    value: totalLeadsCount,
+                    icon: "fas fa-chart-bar",
+                    variant: "primary"
+                  },
+                  contacted: {
+                    title: "Contacted Leads",
+                    value: contactedCount,
+                    icon: "fas fa-phone",
+                    onClick: () => setStatusFilter(prev => prev === 'Contacted' ? 'all' : 'Contacted'),
+                    isActive: statusFilter === 'Contacted',
+                    variant: "success"
+                  },
+                  notContacted: {
+                    title: "Non Contacted Leads",
+                    value: notContactedCount,
+                    icon: "fas fa-user-clock",
+                    onClick: () => setStatusFilter(prev => prev === 'Not Contacted' ? 'all' : 'Not Contacted'),
+                    isActive: statusFilter === 'Not Contacted',
+                    variant: "error"
+                  },
+                  other: {
+                    title: "Other Lead",
+                    value: otherLeadCount,
+                    icon: "fas fa-ellipsis-h",
+                    onClick: () => setStatusFilter(prev => prev === 'Other' ? 'all' : 'Other'),
+                    isActive: statusFilter === 'Other',
+                    variant: "info"
+                  }
+                };
+
+                return (
+                  <>
+                    <div className="flex items-center justify-between mt-10 mb-4">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-neutral-500 uppercase tracking-wider">Metrics Overview</span>
+                        <span className="text-xs text-neutral-400 font-medium">(Drag to reorder cards)</span>
                       </div>
-                      <div className={`w-12 h-12 bg-gradient-to-br ${card.color} rounded-xl flex items-center justify-center shadow-md group-hover:scale-110 transition-transform duration-300`}>
-                        <i className={`fas ${card.icon} text-white text-lg`}></i>
-                      </div>
+                      {isCardOrderCustom && (
+                        <button
+                          onClick={handleResetCardLayout}
+                          className="px-3 py-1.5 rounded-lg border border-primary/20 bg-primary/5 hover:bg-primary/10 text-primary text-xs font-semibold shadow-sm flex items-center gap-1.5 transition-all duration-200 cursor-pointer"
+                          title="Restore original metric card order"
+                        >
+                          <i className="fas fa-undo text-[10px]"></i>
+                          Reset Layout
+                        </button>
+                      )}
                     </div>
-                    <div className={`absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r ${card.color} opacity-0 group-hover:opacity-100 transition-opacity duration-300`}></div>
-                  </div>
-                ))}
-              </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
+                      {cardOrder.map((cardId, index) => {
+                        const config = cardConfigs[cardId];
+                        if (!config) return null;
+                        return (
+                          <StatCard
+                            key={cardId}
+                            title={config.title}
+                            value={config.value}
+                            icon={config.icon}
+                            onClick={config.onClick}
+                            isActive={config.isActive}
+                            variant={config.variant}
+                            draggable={true}
+                            onDragStart={(e) => handleCardDragStart(e, index)}
+                            onDragOver={(e) => handleCardDragOver(e, index)}
+                            onDragEnd={handleCardDragEnd}
+                            onDrop={(e) => handleCardDrop(e, index)}
+                            isDragging={draggedIndex === index}
+                            isDragOver={dragOverIndex === index}
+                          />
+                        );
+                      })}
+                    </div>
+                  </>
+                );
+              })()}
 
               <div className="mb-8">
                 <LeadSourceStats
-                  organizationId={profile?.organization_id || undefined}
+                  organizationId={
+                    profile?.role === 'organization'
+                      ? profile?.id
+                      : profile?.organization_id || undefined
+                  }
                   agentId={viewMode === 'agent' ? selectedAgent?.id : undefined}
                   userRole={profile?.role}
                   onCardClick={handleCardClick}
@@ -1967,27 +2195,31 @@ export default function Leads() {
 
 
               {shouldShowFilterBar && (
-                <div className="bg-emerald-50 border-l-8 border-emerald-500 shadow-lg rounded-2xl p-5 mb-8 animate-in fade-in-0 slide-in-from-top-2 duration-300 ring-2 ring-emerald-500/10 hover:ring-emerald-500/20 transition-all duration-300">
-                  <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div className="backdrop-blur-md bg-gradient-to-r from-primary/[0.04] via-primary/[0.08] to-primary/[0.04] border border-primary/20 shadow-lg rounded-xl p-5 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300 hover:shadow-xl hover:border-primary/30 transition-all duration-300 relative overflow-hidden">
+                  {/* Subtle decorative glowing background circles */}
+                  <div className="absolute -right-10 -bottom-10 w-32 h-32 rounded-full bg-primary/5 blur-2xl pointer-events-none"></div>
+                  <div className="absolute -left-10 -top-10 w-32 h-32 rounded-full bg-info/5 blur-2xl pointer-events-none"></div>
+                  
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 relative z-10">
                     <div className="flex-1">
-                      <div className="flex items-center mb-3">
-                        <div className="w-12 h-12 bg-emerald-500 rounded-xl flex items-center justify-center mr-4 shadow-md">
-                          <i className="fas fa-filter text-white text-lg"></i>
+                      <div className="flex items-center mb-2">
+                        <div className="w-10 h-10 bg-primary/10 border border-primary/20 text-primary rounded-xl flex items-center justify-center mr-3 shadow-inner">
+                          <i className="fas fa-filter text-base animate-pulse"></i>
                         </div>
                         <div className="flex-1">
-                          <span className="text-emerald-700 font-bold text-lg block">
+                          <span className="text-primary font-bold text-base block mb-0.5 tracking-tight">
                             Active Filters{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                           </span>
-                          <span className="text-emerald-600 font-medium text-sm">
+                          <span className="text-neutral-600 font-medium text-sm">
                             {leadSourceSummary ? (
                               <>
-                                Showing {displayCountCapped} leads from <span className="font-bold">{leadSourceSummary}</span> source
+                                Showing <span className="text-primary font-bold">{displayCountCapped}</span> leads from <span className="font-semibold text-neutral-800 bg-primary/10 px-2 py-0.5 rounded-md">{leadSourceSummary}</span> source (30 Days)
                                 {displayCountCapped !== totalLeadsCount && (
-                                  <> (filtered from {totalLeadsCount} total leads)</>
+                                  <span className="text-neutral-500 font-normal"> (filtered from {totalLeadsCount} total leads)</span>
                                 )}
                               </>
                             ) : (
-                              <>Showing {displayCountCapped} of {totalLeadsCount} leads matches</>
+                              <>Showing <span className="text-primary font-bold">{displayCountCapped}</span> of <span className="font-semibold text-neutral-800">{totalLeadsCount}</span> leads</>
                             )}
                           </span>
                         </div>
@@ -1995,14 +2227,14 @@ export default function Leads() {
 
 
                       {activeFilterDetails.length > 0 && (
-                        <div className="ml-11 mt-2 space-y-2">
+                        <div className="ml-13 mt-2 space-y-2">
                           {activeFilterDetails.map((filter) => (
-                            <div key={filter.key} className="bg-white/60 rounded-md p-2 border border-primary/20">
-                              <div className="flex items-start gap-2">
-                                <span className="text-primary font-semibold text-xs flex-shrink-0">
+                            <div key={filter.key} className="bg-white/40 backdrop-blur-sm rounded-lg p-2.5 border border-primary/10 flex items-start sm:items-center gap-3">
+                              <div className="flex flex-wrap items-center gap-2 flex-1">
+                                <span className="text-neutral-700 font-semibold text-xs flex-shrink-0">
                                   {filter.name}
                                   {filter.operator && (
-                                    <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${filter.operator === 'include'
+                                    <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${filter.operator === 'include'
                                       ? 'bg-success/20 text-success-dark'
                                       : 'bg-error/20 text-error-dark'
                                       }`}>
@@ -2015,7 +2247,7 @@ export default function Leads() {
                                     {filter.subFilters.map((subFilter, subIndex) => (
                                       <span
                                         key={subIndex}
-                                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
+                                        className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white border border-primary/20 text-primary text-xs font-semibold shadow-sm hover:border-primary/30 transition-all duration-200"
                                       >
                                         {subFilter}
                                         <button
@@ -2025,10 +2257,10 @@ export default function Leads() {
                                             e.stopPropagation()
                                             handleRemoveSingleFilter(filter, filter.rawSubFilters?.[subIndex] ?? subFilter)
                                           }}
-                                          className="ml-1.5 text-primary/80 hover:text-primary transition-colors duration-200 cursor-pointer"
+                                          className="ml-1.5 text-primary/60 hover:text-primary transition-colors duration-200 cursor-pointer"
                                           aria-label={`Remove ${filter.name} filter`}
                                         >
-                                          <i className="fas fa-times text-[10px]"></i>
+                                          <i className="fas fa-times-circle text-[10px]"></i>
                                         </button>
                                       </span>
                                     ))}
@@ -2040,16 +2272,18 @@ export default function Leads() {
                         </div>
                       )}
                     </div>
-                    <div className="flex items-center space-x-2 sm:ml-4">
+                    
+                    <div className="flex flex-wrap items-center gap-3 sm:ml-4 flex-shrink-0">
                       {canExportLeads && (
                         <button
                           onClick={() => handleExportFilteredResults('csv')}
-                          className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
+                          className="inline-flex items-center px-3 py-2 text-sm font-semibold rounded-lg text-info hover:text-info-dark hover:bg-info/5 border border-transparent hover:border-info/20 transition-all duration-200 cursor-pointer"
                         >
-                          <i className="fas fa-download mr-1"></i>
-                          Export Results
+                          <i className="fas fa-download mr-1.5"></i>
+                          Export
                         </button>
                       )}
+                      
                       <button
                         data-filter-toggle="true"
                         onMouseDown={(e) => e.stopPropagation()}
@@ -2058,16 +2292,17 @@ export default function Leads() {
                           e.stopPropagation();
                           setShowZohoFilters(true);
                         }}
-                        className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
+                        className="inline-flex items-center px-3.5 py-2 text-sm font-semibold rounded-lg bg-primary text-white hover:bg-primary-dark transition-all duration-200 shadow-md hover:shadow-lg hover:-translate-y-0.5 cursor-pointer"
                       >
-                        <i className="fas fa-edit mr-1" data-filter-toggle="true"></i>
+                        <i className="fas fa-edit mr-1.5" data-filter-toggle="true"></i>
                         <span data-filter-toggle="true">Edit Filters</span>
                       </button>
+                      
                       <button
                         onClick={handleClearAdvancedFilters}
-                        className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
+                        className="inline-flex items-center px-3.5 py-2 text-sm font-semibold rounded-lg bg-error/15 hover:bg-error/25 text-error-dark border border-error/20 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer shadow-sm"
                       >
-                        <i className="fas fa-times mr-1"></i>
+                        <i className="fas fa-times mr-1.5"></i>
                         Clear Filters
                       </button>
                     </div>
@@ -2079,8 +2314,8 @@ export default function Leads() {
 
 
 
-            {selectedLeads.size > 0 && (profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'other') && (
-              <div className="mb-8">
+            {selectedLeads.size > 0 && canAssignLeads && (
+              <div className="mb-6">
                 <div
                   className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl px-6 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 shadow-xl border border-emerald-500/30"
                 >
@@ -2109,7 +2344,7 @@ export default function Leads() {
                     </button>
 
 
-                    {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'other') && (
+                    {canAssignLeads && (
                       <button
                         onClick={handleOpenBulkAssignModal}
                         disabled={!canBulkAssign || !canAssignLeads}
@@ -2121,7 +2356,7 @@ export default function Leads() {
                     )}
 
 
-                    {!isReadOnly && (profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+                    {!isReadOnly && hasPermission('delete_lead_btn') && (
                       <button
                         onClick={handleBulkDelete}
                         className="inline-flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-all duration-200 shadow-sm hover:shadow-md">
@@ -2185,7 +2420,7 @@ export default function Leads() {
                         </div>
 
                         <div className='flex flex-row items-center '>
-                          {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'other') && (
+                          {(canAssignLeads || hasPermission('delete_lead_btn')) && (
                             <div className="relative flex items-center mr-3">
                               <div className="relative">
                                 <button
@@ -2402,8 +2637,49 @@ export default function Leads() {
                                   <span className="truncate">{row.lead_source ?? '—'}</span>
                                 </span>
                               </td>
-                              <td className="px-4 py-4 whitespace-nowrap">
-                                <span className="inline-flex items-center gap-1 bg-blue-50 text-blue-600 border border-blue-100 px-2.5 py-1 rounded-lg text-xs font-semibold" title={row.subsource ?? '-'} style={{maxWidth:'180px'}}>
+                              <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">{row.phone ?? '-'}</td>
+                              <td className="px-3 py-4 whitespace-nowrap">
+                                {(() => {
+                                  const sourceEntries = getLeadSourceEntries(row)
+                                  const totalEnquiries = row.total_enquiries ?? row.enquiry_count ?? 1
+
+                                  return (
+                                    <div className="max-w-[220px]">
+                                      <div className="flex flex-wrap gap-1">
+                                        {sourceEntries.length === 0 ? (
+                                          <span className="bg-primary/10 text-primary px-2 py-1 rounded-full text-xs font-semibold inline-block">
+                                            -
+                                          </span>
+                                        ) : (
+                                          sourceEntries.slice(0, 2).map((entry) => (
+                                            <span
+                                              key={`${row.id}-${entry.source_name}`}
+                                              className="bg-primary/10 text-primary px-2 py-1 rounded-full text-xs font-semibold inline-block"
+                                              title={`${entry.source_name} (${entry.source_count})`}
+                                            >
+                                              {truncateText(`${entry.source_name} (${entry.source_count})`, 22)}
+                                            </span>
+                                          ))
+                                        )}
+                                        {sourceEntries.length > 2 && (
+                                          <span className="bg-neutral-100 text-neutral-600 px-2 py-1 rounded-full text-xs font-semibold inline-block">
+                                            +{sourceEntries.length - 2} more
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="mt-1 text-[11px] font-medium text-neutral-500">
+                                        Total: {totalEnquiries}
+                                      </div>
+                                    </div>
+                                  )
+                                })()}
+                              </td>
+                              <td className="px-3 py-4 whitespace-nowrap">
+                                <span
+                                  className="inline-flex items-center gap-1 bg-info-light text-info-dark px-2 py-1 rounded-full text-xs font-semibold truncate "
+                                  title={row.subsource ?? '-'}
+                                  style={{ maxWidth: '180px' }}
+                                >
                                   <i className="fas fa-tag text-[10px]"></i>
                                   <span className="truncate">{row.subsource ?? '—'}</span>
                                 </span>
@@ -2446,7 +2722,7 @@ export default function Leads() {
                               )}
                               <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500 text-center min-w-[200px]">
                                 <div className="flex items-center justify-center space-x-3">
-                                  {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator' || profile?.role === 'other') && (
+                                  {canAssignLeads && (
                                     <div className="flex flex-col items-center space-y-3">
                                       {row.assigned_user ? (
                                         <>
@@ -2679,6 +2955,7 @@ function AssignLeadModal({
                   }))
                 ]}
                 className="w-full"
+                listMaxHeightClass="max-h-[210px]"
               />
             )}
           </div>
@@ -2788,6 +3065,7 @@ function BulkAssignModal({
                   }))
                 ]}
                 className="w-full"
+                listMaxHeightClass="max-h-[210px]"
               />
             )}
           </div>

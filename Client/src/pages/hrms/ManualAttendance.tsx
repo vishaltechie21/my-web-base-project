@@ -6,6 +6,7 @@ import { LeaveService } from '../../services/leaveService'
 import { LeaveBalanceService } from '../../services/leaveBalanceService'
 import type { AttendanceStatus, LeaveType, LeaveBalance } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
+import { hasPermissionSync } from '../../utils/permissions'
 import Swal from 'sweetalert2'
 
 interface ManualFormState {
@@ -36,14 +37,15 @@ export default function ManualAttendance() {
     remarks: ''
   }))
 
-  const isHr = profile?.role === 'hr' || (profile?.role === 'other' && profile?.profile_type?.toLowerCase().includes('hr'))
+  const hasManualAttendancePerm = profile?.role === 'administrator' ||
+                                  profile?.role === 'organization' ||
+                                  hasPermissionSync(profile, 'manage_manual_attendance')
   const [employeeSearch, setEmployeeSearch] = useState('')
 
   useEffect(() => {
     const loadEmployees = async () => {
       if (!profile) return
-      const canAccess = isHr || profile?.role === 'organization' || profile?.role === 'administrator'
-      if (!canAccess) {
+      if (!hasManualAttendancePerm) {
         setError('You do not have permission to access manual attendance.')
         setLoading(false)
         return
@@ -77,12 +79,12 @@ export default function ManualAttendance() {
     }
 
     void loadEmployees()
-  }, [profile, isHr, form.employee_id])
+  }, [profile, hasManualAttendancePerm, form.employee_id])
 
   // Check if attendance already exists for the selected employee and date
   useEffect(() => {
     const checkExistingAttendance = async () => {
-      if (!profile || !isHr || !form.employee_id || !form.date) {
+      if (!profile || !hasManualAttendancePerm || !form.employee_id || !form.date) {
         setAttendanceMarked(false)
         return
       }
@@ -115,11 +117,11 @@ export default function ManualAttendance() {
     }
 
     void checkExistingAttendance()
-  }, [profile, isHr, form.employee_id, form.date, form.action_type, form.form_mode])
+  }, [profile, hasManualAttendancePerm, form.employee_id, form.date, form.action_type, form.form_mode])
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!profile || !isHr || !form.employee_id) return
+    if (!profile || !hasManualAttendancePerm || !form.employee_id) return
 
     const attendanceService = new AttendanceService(profile)
     const leaveService = new LeaveService(profile)
@@ -314,7 +316,7 @@ export default function ManualAttendance() {
     return null
   }
 
-  if (!isHr) {
+  if (!hasManualAttendancePerm) {
     return (
       <div className="mx-auto w-full max-w-7xl p-6">
         <div className="text-center py-12">
@@ -322,7 +324,7 @@ export default function ManualAttendance() {
             <i className="fas fa-ban text-error text-2xl"></i>
           </div>
           <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
-          <p className="text-neutral-600">Only HR users can access manual attendance.</p>
+          <p className="text-neutral-600">You do not have permission to access manual attendance.</p>
         </div>
       </div>
     )
@@ -544,13 +546,44 @@ export default function ManualAttendance() {
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Remarks
                 </label>
-                <textarea
-                  value={form.remarks}
-                  onChange={(e) => setForm({ ...form, remarks: e.target.value })}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                  rows={3}
-                  placeholder="Optional remarks..."
-                />
+                {form.form_mode === 'attendance' || form.status === 'present' ? (
+                  <div className="flex flex-col space-y-2">
+                    <select
+                      value={['Arrived Early', 'Arrived On Time', 'Arrived Late'].includes(form.remarks) ? form.remarks : (form.remarks ? 'Custom Remark' : '')}
+                      onChange={(e) => {
+                        if (e.target.value !== 'Custom Remark') {
+                          setForm({ ...form, remarks: e.target.value })
+                        } else {
+                          setForm({ ...form, remarks: '' })
+                        }
+                      }}
+                      className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                    >
+                      <option value="">Automatic (Based on Shift)</option>
+                      <option value="Arrived Early">Arrived Early</option>
+                      <option value="Arrived On Time">Arrived On Time</option>
+                      <option value="Arrived Late">Arrived Late</option>
+                      <option value="Custom Remark">Custom Remark</option>
+                    </select>
+                    {!['Arrived Early', 'Arrived On Time', 'Arrived Late'].includes(form.remarks) && (
+                      <textarea
+                        value={form.remarks}
+                        onChange={(e) => setForm({ ...form, remarks: e.target.value })}
+                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                        rows={2}
+                        placeholder="Custom remarks..."
+                      />
+                    )}
+                  </div>
+                ) : (
+                  <textarea
+                    value={form.remarks}
+                    onChange={(e) => setForm({ ...form, remarks: e.target.value })}
+                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                    rows={3}
+                    placeholder="Optional remarks..."
+                  />
+                )}
               </div>
 
               {attendanceMarked && (

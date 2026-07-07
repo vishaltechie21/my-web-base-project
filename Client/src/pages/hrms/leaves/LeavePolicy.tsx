@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useProfile } from '../../../hooks/useProfile'
 import { LeavePolicyService } from '../../../services/leavePolicyService'
-import { RoleGuard } from '../../../components/layout/RoleGuard'
 import type { LeaveType } from '../../../types/hrms'
 import Swal from 'sweetalert2'
 import Loader from '../../../components/Loader'
@@ -217,7 +216,6 @@ export default function LeavePolicy() {
   }
 
   return (
-    <RoleGuard allowedRoles={['organization', 'administrator', 'hr']}>
       <div className="mx-auto w-full max-w-7xl p-6">
         
         <div className="mb-8 flex items-center justify-between">
@@ -488,7 +486,6 @@ export default function LeavePolicy() {
           </div>
         )}
       </div>
-    </RoleGuard>
   )
 }
 

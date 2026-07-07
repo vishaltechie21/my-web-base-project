@@ -26,6 +26,72 @@ export default function OffboardingDashboard() {
   const [filterStatus, setFilterStatus] = useState<OnboardingStatus | 'all'>('all')
   const [searchTerm, setSearchTerm] = useState('')
 
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['total', 'pending', 'in_progress', 'completed'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`hrms_offboarding_metrics_order_${profile.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['total', 'pending', 'in_progress', 'completed']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading offboarding metrics card order:', e)
+        }
+      }
+      setCardOrder(['total', 'pending', 'in_progress', 'completed'])
+    }
+  }, [profile?.role])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`hrms_offboarding_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
   const [isFilterCollapsed] = useState(false)
@@ -286,40 +352,87 @@ export default function OffboardingDashboard() {
 
 
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4 mb-8">
-            <StatCard
-              title="All Offboardings"
-              value={stats.total}
-              icon="fas fa-users"
-              onClick={() => setFilterStatus('all')}
-              variant="primary"
-            />
-
-            <StatCard
-              title="Pending"
-              value={stats.pending}
-              icon="fas fa-hourglass-start"
-              onClick={() => setFilterStatus('pending')}
-              isActive={filterStatus === 'pending'}
-              variant="info"
-            />
-
-            <StatCard
-              title="In Progress"
-              value={stats.in_progress}
-              icon="fas fa-spinner"
-              onClick={() => setFilterStatus('in_progress')}
-              isActive={filterStatus === 'in_progress'}
-              variant="warning"
-            />
-
-            <StatCard
-              title="Completed"
-              value={stats.completed}
-              icon="fas fa-check-circle"
-              onClick={() => setFilterStatus('completed')}
-              isActive={filterStatus === 'completed'}
-              variant="success"
-            />
+            {cardOrder.map((key, index) => {
+              switch (key) {
+                case 'total':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="All Offboardings"
+                      value={stats.total}
+                      icon="fas fa-users"
+                      onClick={() => setFilterStatus('all')}
+                      variant="primary"
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                case 'pending':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Pending"
+                      value={stats.pending}
+                      icon="fas fa-hourglass-start"
+                      onClick={() => setFilterStatus('pending')}
+                      isActive={filterStatus === 'pending'}
+                      variant="info"
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                case 'in_progress':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="In Progress"
+                      value={stats.in_progress}
+                      icon="fas fa-spinner"
+                      onClick={() => setFilterStatus('in_progress')}
+                      isActive={filterStatus === 'in_progress'}
+                      variant="warning"
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                case 'completed':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Completed"
+                      value={stats.completed}
+                      icon="fas fa-check-circle"
+                      onClick={() => setFilterStatus('completed')}
+                      isActive={filterStatus === 'completed'}
+                      variant="success"
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                default:
+                  return null
+              }
+            })}
           </div>
 
 

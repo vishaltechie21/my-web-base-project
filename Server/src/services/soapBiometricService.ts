@@ -2,6 +2,7 @@ import axios from 'axios';
 import { parseStringPromise } from 'xml2js';
 import { supabase } from '../config/database.js';
 import cron from 'node-cron';
+import { AttendanceService } from './attendanceService.js';
 
 export interface BiometricDevice {
     id: string;
@@ -39,7 +40,7 @@ export class SoapBiometricService {
     private static readonly DEFAULT_SOAP_ACTION = 'http://tempuri.org/GetTransactionsLog';
 
     public static startScheduler() {
-        console.log('Initializing Biometric Sync Scheduler...');
+        // console.log('Initializing Biometric Sync Scheduler...');
         
         // 1. Scheduled Sync: 9:30 AM IST (Daily)
         cron.schedule('30 9 * * *', () => {
@@ -273,7 +274,7 @@ export class SoapBiometricService {
                         .delete()
                         .in('user_id', userIds)
                         .in('date', uniqueDates)
-                        .eq('attendance_source', 'biometric');
+                        .or('attendance_source.eq.biometric,status.eq.absent');
                 }
 
                 // 5. Process attendance summaries (Daily records)
@@ -702,13 +703,14 @@ export class SoapBiometricService {
             attendance_source: string | null;
             check_in_time: string | null;
             check_out_time: string | null;
+            status: string | null;
         }
 
         const existingAttendanceMap = new Map<string, ExistingAttendance>();
         if (userIdsSet.size > 0 && uniqueDatesSet.size > 0) {
             const { data: allExisting } = await supabase
                 .from('attendance')
-                .select('id, user_id, date, attendance_source, check_in_time, check_out_time')
+                .select('id, user_id, date, attendance_source, check_in_time, check_out_time, status')
                 .in('user_id', Array.from(userIdsSet))
                 .in('date', Array.from(uniqueDatesSet));
             if (allExisting) {
@@ -745,8 +747,8 @@ export class SoapBiometricService {
             const shiftInfo = userData.shift_id ? shiftMap.get(userData.shift_id) : null;
             const existing = existingAttendanceMap.get(`${userId}|${dateStr}`);
 
-            // Skip if manually entered/non-biometric record already exists
-            if (existing && existing.attendance_source !== 'biometric' && existing.attendance_source !== null) {
+            // Skip if manually entered/non-biometric record already exists, unless it is an 'absent' record (which we should overwrite with actual punches)
+            if (existing && existing.attendance_source !== 'biometric' && existing.attendance_source !== null && existing.status !== 'absent') {
                 if (report) report.push({ employee_id: empId, date: dateStr, user_found: true, user_id: userId, action: 'skip', reason: `Source is ${existing.attendance_source}` });
                 continue;
             }
@@ -767,24 +769,21 @@ export class SoapBiometricService {
 
             let finalCheckIn: Date | null = earliestPunch;
             let finalCheckOut: Date | null = null;
-            let remarks = 'Arrived On Time';
+            let remarks = '';
 
             if (isAfterMidpoint && !hasExistingCheckIn) {
                 finalCheckIn = null;
                 finalCheckOut = punches[punches.length - 1] || earliestPunch;
-                remarks = 'Biometric check-out only';
+                remarks = ''; // Midpoint logic often indicates a check-out only scenario
             } else {
                 const FOUR_HOURS = 4 * 60 * 60 * 1000;
                 const checkOuts = punches.filter(p => p.getTime() >= (earliestPunch.getTime() + FOUR_HOURS));
                 finalCheckOut = checkOuts.length > 0 ? (checkOuts[checkOuts.length - 1] ?? null) : null;
 
-                if (shiftInfo) {
-                    const sP = shiftInfo.start_time.split(':');
-                    const sT = new Date(earliestPunch); sT.setHours(parseInt(sP[0] || '0'), parseInt(sP[1] || '0'), 0, 0);
-                    const gE = new Date(sT.getTime() + shiftInfo.grace_minutes * 60000);
-                    remarks = finalCheckIn < sT ? 'Arrived Early' : (finalCheckIn <= gE ? 'Arrived On Time' : 'Arrived Late');
+                if (shiftInfo && earliestPunch) {
+                    remarks = AttendanceService.calculateAttendanceRemark(earliestPunch, shiftInfo);
                 } else {
-                    remarks = (earliestPunch.getHours() < 9 || (earliestPunch.getHours() === 9 && earliestPunch.getMinutes() < 40)) ? 'Arrived Early' : 'Arrived Late';
+                    remarks = '';
                 }
             }
 

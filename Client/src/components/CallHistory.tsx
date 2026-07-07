@@ -3,9 +3,27 @@ import type { MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../hooks/useProfile';
 import { tataTeleAPI } from '../lib/tata-tele-api';
-import type { TataTeleCallLog } from '../lib/tata-tele-api';
 import { formatDateTime } from '../utils/timeFormat';
 import Loader from './Loader';
+import { CallLogService, type CallLog } from '../services/callLogService';
+
+type CallStatus = 'initiated' | 'ringing' | 'answered' | 'completed' | 'failed' | 'busy' | 'no_answer' | 'missed';
+type CallOutcome = 'interested' | 'not_interested' | 'callback_requested' | 'wrong_number' | 'no_response' | 'other' | null;
+
+const toCallStatus = (status: string): CallStatus => {
+  const knownStatuses: CallStatus[] = ['initiated', 'ringing', 'answered', 'completed', 'failed', 'busy', 'no_answer', 'missed'];
+  return knownStatuses.includes(status as CallStatus) ? status as CallStatus : 'initiated';
+};
+
+const toCallOutcome = (outcome: string | null): CallOutcome => {
+  const knownOutcomes: Exclude<CallOutcome, null>[] = ['interested', 'not_interested', 'callback_requested', 'wrong_number', 'no_response', 'other'];
+  return outcome && knownOutcomes.includes(outcome as Exclude<CallOutcome, null>) ? outcome as CallOutcome : null;
+};
+
+/** Strips a phone string to digits only for comparison. */
+const normalizePhoneNumber = (phone: string | null | undefined): string => {
+  return (phone || '').replace(/\D/g, '');
+};
 
 interface CallHistoryProps {
   leadId: string;
@@ -14,9 +32,9 @@ interface CallHistoryProps {
   className?: string;
 }
 
-export default function CallHistory({ leadId, leadPhone, leadMobile, className = '' }: CallHistoryProps) {
-  const { data: user, loading: profileLoading } = useProfile();
-  const [callLogs, setCallLogs] = useState<TataTeleCallLog[]>([]);
+export default function CallHistory({ leadId, className = '' }: CallHistoryProps) {
+  const { loading: profileLoading } = useProfile();
+  const [callLogs, setCallLogs] = useState<CallLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [playingRecordingId, setPlayingRecordingId] = useState<string | null>(null);
@@ -27,104 +45,50 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
     setPlayingRecordingId(playingRecordingId === callId ? null : callId);
   };
 
-  const normalizePhoneNumber = useCallback((phone: string | null | undefined): string => {
-    if (!phone) return '';
-    // Remove all non-digit characters and take last 10 digits to handle 0/91 prefixes
-    const clean = phone.replace(/\D/g, '');
-    return clean.slice(-10);
-  }, []);
-
   const loadCallHistory = useCallback(async () => {
-    // Use organization_token, callerdesk_token, or inherited token for agents
-    const orgToken =
-      user?.organization_token ||
-      (user as unknown as { callerdesk_token?: string })?.callerdesk_token ||
-      (user as unknown as { organization_token_inherited?: string })?.organization_token_inherited;
-
-    if (!orgToken) {
-      setLoading(false);
-      return;
-    }
-
     try {
       setLoading(true);
       setError(null);
 
-      const logs = await tataTeleAPI.getCallLogs(orgToken, 500);
+      // Fetch calls strictly matching this leadId
+      const result = await CallLogService.listCallLogs({ leadId });
 
-      // Normalize lead phone numbers
-      const normalizedLeadPhone = normalizePhoneNumber(leadPhone);
-      const normalizedLeadMobile = normalizePhoneNumber(leadMobile);
+      // Secondary guard: strictly filter by lead_id === leadId
+      const leadCalls = (result.data || []).filter(call => call.lead_id === leadId);
 
-      // Filter calls that match this lead
-      const leadCalls = logs.filter(call => {
-        // First check: if call is linked by lead_id
-        if (call.lead_id === leadId) {
-          return true;
-        }
-
-        // Second check: if call phone numbers match lead phone numbers
-        if (normalizedLeadPhone || normalizedLeadMobile) {
-          const callCaller = normalizePhoneNumber(call.caller_number);
-          const callCalled = normalizePhoneNumber(call.called_number);
-
-          // Check if any of the phone numbers match
-          const matchesPhone = normalizedLeadPhone && (
-            callCaller.includes(normalizedLeadPhone) ||
-            normalizedLeadPhone.includes(callCaller) ||
-            callCalled.includes(normalizedLeadPhone) ||
-            normalizedLeadPhone.includes(callCalled)
-          );
-
-          const matchesMobile = normalizedLeadMobile && (
-            callCaller.includes(normalizedLeadMobile) ||
-            normalizedLeadMobile.includes(callCaller) ||
-            callCalled.includes(normalizedLeadMobile) ||
-            normalizedLeadMobile.includes(callCalled)
-          );
-
-          return matchesPhone || matchesMobile;
-        }
-
-        return false;
+      // Filter out call logs with invalid or matching caller/called numbers
+      const validCalls = leadCalls.filter(call => {
+        const callerClean = normalizePhoneNumber(call.caller_number);
+        const calledClean = normalizePhoneNumber(call.called_number);
+        // Both must be valid 10+ digit numbers and different from each other
+        return callerClean.length >= 10 && calledClean.length >= 10 && callerClean !== calledClean;
       });
 
-      setCallLogs(leadCalls);
+      setCallLogs(validCalls);
     } catch (err) {
       console.error('Error loading call history:', err);
       setError('Failed to load call history');
     } finally {
       setLoading(false);
     }
-  }, [leadId, leadPhone, leadMobile, normalizePhoneNumber, user]);
+  }, [leadId]);
 
   useEffect(() => {
-    // Wait for profile to finish loading
     if (profileLoading) {
       return;
     }
+    loadCallHistory();
+  }, [profileLoading, loadCallHistory]);
 
-    const orgToken =
-      user?.organization_token ||
-      (user as unknown as { callerdesk_token?: string })?.callerdesk_token ||
-      (user as unknown as { organization_token_inherited?: string })?.organization_token_inherited;
-    if (orgToken) {
-      loadCallHistory();
-    } else {
-      // If no organization token, stop loading and show no data
-      setLoading(false);
-    }
-  }, [profileLoading, user, loadCallHistory]);
-
-  const handleViewCallDetails = (call: TataTeleCallLog) => {
+  const handleViewCallDetails = (call: CallLog) => {
     navigate(`/calls/${call.id}`);
   };
 
-  const handleCardClick = (call: TataTeleCallLog) => {
+  const handleCardClick = (call: CallLog) => {
     handleViewCallDetails(call);
   };
 
-  const getCallStatusIcon = (status: TataTeleCallLog['call_status']) => {
+  const getCallStatusIcon = (status: string) => {
     switch (status) {
       case 'completed':
         return 'fas fa-check-circle text-success';
@@ -147,7 +111,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
     }
   };
 
-  const getCallTypeIcon = (type: TataTeleCallLog['call_type']) => {
+  const getCallTypeIcon = (type: string) => {
     return type === 'inbound' ? 'fas fa-phone-volume' : 'fas fa-phone';
   };
 
@@ -205,7 +169,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
                   </div>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${tataTeleAPI.getCallStatusColor(call.call_status)}`}>
+                  <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${tataTeleAPI.getCallStatusColor(toCallStatus(call.call_status))}`}>
                     <i className={`${getCallStatusIcon(call.call_status)} mr-1`}></i>
                     {call.call_status}
                   </span>
@@ -215,12 +179,12 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
               <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm mt-2">
                 <div className="flex items-center">
                   <span className="text-neutral-500">Duration:</span>
-                  <span className="ml-1 font-medium">{tataTeleAPI.formatCallDuration(call.call_duration)}</span>
+                  <span className="ml-1 font-medium">{tataTeleAPI.formatCallDuration(call.call_duration ?? 0)}</span>
                 </div>
                 <div className="flex items-center">
                   <span className="text-neutral-500">Phone:</span>
                   <span className="ml-1 font-medium truncate max-w-[120px]">
-                    {call.call_type === 'inbound' ? call.caller_number : call.called_number}
+                    {call.caller_number || 'Unknown'}
                   </span>
                 </div>
               </div>
@@ -228,7 +192,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
               {call.call_outcome && (
                 <div className="mt-2 flex items-center">
                   <span className="text-neutral-500 text-sm">Outcome:</span>
-                  <span className={`ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${tataTeleAPI.getCallOutcomeColor(call.call_outcome)}`}>
+                  <span className={`ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${tataTeleAPI.getCallOutcomeColor(toCallOutcome(call.call_outcome))}`}>
                     {call.call_outcome}
                   </span>
                 </div>

@@ -41,6 +41,7 @@ export default function Documents() {
   const [selectedEmployee, setSelectedEmployee] = useState<string | null>(null)
   const [employees, setEmployees] = useState<CrmUserProfile[]>([])
   const [showUploadForm, setShowUploadForm] = useState(false)
+  const [isUploading, setIsUploading] = useState(false)
   const [uploadForm, setUploadForm] = useState({
     employee_id: '',
     document_type: '' as DocumentType,
@@ -290,6 +291,7 @@ export default function Documents() {
   const handleUpload = async () => {
     if (!profile || !uploadForm.file) return
     try {
+      setIsUploading(true)
       const documentService = new DocumentService(profile)
       const targetUserId = uploadForm.employee_id || profile.id
 
@@ -330,6 +332,8 @@ export default function Documents() {
         icon: 'error',
         confirmButtonText: 'OK'
       })
+    } finally {
+      setIsUploading(false)
     }
   }
 
@@ -949,10 +953,17 @@ export default function Documents() {
                 </button>
                 <button
                   onClick={handleUpload}
-                  disabled={!uploadForm.file || !uploadForm.document_type || !uploadForm.title || !!titleError}
-                  className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
+                  disabled={isUploading || !uploadForm.file || !uploadForm.document_type || !uploadForm.title || !!titleError}
+                  className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
                 >
-                  Upload
+                  {isUploading ? (
+                    <>
+                      <i className="fas fa-spinner fa-spin mr-2"></i>
+                      Uploading...
+                    </>
+                  ) : (
+                    'Upload'
+                  )}
                 </button>
               </div>
             </div>

@@ -40,10 +40,13 @@ import UnitReleaseRequestModal from '../../components/UnitReleaseRequestModal'
 import { unitReleaseRequestService } from '../../services/unitReleaseRequestService'
 import { ProjectService } from '../../services/projectService'
 import type { PlotHoldCleanupInput } from '../../types/project'
+import { notifyLeadDelete, notifyDealStageChange } from '../../utils/notifications'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
 import { validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_COMPANY_LENGTH, MAX_ADDRESS_LENGTH, MAX_GENERAL_TEXT_LENGTH, MAX_TITLE_LENGTH, sanitizeTitleInput } from '../../utils/inputSanitizers'
-import { canUserAssignLead, canUserEditLead } from '../../utils/crmAccess'
+import { canUserAssignLead, canUserEditLead, canUserEditLeadStatus, hasTeamWideLeadProfileAccess } from '../../utils/crmAccess'
 import { usePermissions } from '../../components/layout/permissions-context'
+import { useActivityLog } from '../../hooks/useActivityLog'
+import { hasPermissionSync } from '../../utils/permissions'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ content, className = "", maxLength = 20, children }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -115,7 +118,7 @@ const Tooltip = ({ content, className = "", maxLength = 20, children }: { childr
             </div>
             {isVisible && shouldShowTooltip && typeof window !== 'undefined' && createPortal(
                 <div
-                    className="fixed px-3 py-2 bg-neutral-800 text-white text-sm rounded-lg shadow-lg z-[9999] max-w-md break-words whitespace-normal pointer-events-none"
+                    className="fixed px-3 py-2 bg-neutral-800 text-white text-sm rounded-lg shadow-lg z-9999 max-w-md wrap-break-word whitespace-normal pointer-events-none"
                     style={{
                         top: `${tooltipPosition.top}px`,
                         left: `${tooltipPosition.left}px`,
@@ -132,13 +135,18 @@ const Tooltip = ({ content, className = "", maxLength = 20, children }: { childr
     )
 }
 
-type LeadRow = Database['public']['Tables']['leads']['Row']
+type LeadRow = Database['public']['Tables']['leads']['Row'] & {
+    lead_source_tracking?: Database['public']['Tables']['lead_source_tracking']['Row'][]
+    total_enquiries?: number
+}
+
+type BaseLeadRow = Database['public']['Tables']['leads']['Row']
 
 const LETTERS_ONLY_REGEX = /^[A-Za-z\s]+$/
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const POSTAL_CODE_REGEX = /^\d{6}$/
-const ALPHA_ONLY_FIELDS = new Set<keyof LeadRow>(['first_name', 'last_name', 'city', 'state', 'country'])
-const VALIDATED_FIELD_ORDER: Array<keyof LeadRow> = [
+const ALPHA_ONLY_FIELDS = new Set<keyof BaseLeadRow>(['first_name', 'last_name', 'city', 'state', 'country'])
+const VALIDATED_FIELD_ORDER: Array<keyof BaseLeadRow> = [
     'first_name',
     'last_name',
     'email',
@@ -164,7 +172,7 @@ const sanitizePostalInput = (value: string) => value.replace(/\D/g, '').slice(0,
 const sanitizeAlphaNumericInput = (value: string) => value.replace(/[^A-Za-z0-9\s,./#-]/g, '')
 const sanitizeFaxInput = (value: string) => value.replace(/\D/g, '').slice(0, 15)
 
-const validateLeadField = (fieldName: keyof LeadRow, rawValue: unknown): string | null => {
+const validateLeadField = (fieldName: keyof BaseLeadRow, rawValue: unknown): string | null => {
     if (!VALIDATED_FIELD_ORDER.includes(fieldName)) {
         return null
     }
@@ -222,6 +230,7 @@ export default function LeadProfile() {
     const { data: profile } = useProfile()
     const { hasPermission } = usePermissions()
     const { hasFeature } = useFeatures()
+    const { logActivity } = useActivityLog()
     const { setIsFormActive, setFormType, setHasUserInteracted } = useFormContext()
     const [lead, setLead] = useState<LeadRow | null>(null)
     const [assignedUser, setAssignedUser] = useState<Database['public']['Tables']['users']['Row'] | null>(null)
@@ -230,13 +239,13 @@ export default function LeadProfile() {
     const [isEditing, setIsEditing] = useState(false)
     const [formData, setFormData] = useState<Partial<LeadRow>>()
     const [originalFormData, setOriginalFormData] = useState<Partial<LeadRow>>()
-    const [formErrors, setFormErrors] = useState<Partial<Record<keyof LeadRow, string>>>()
+    const [formErrors, setFormErrors] = useState<Partial<Record<keyof BaseLeadRow, string>>>()
     const [activeTab, setActiveTab] = useState<'overview' | 'timeline'>('overview')
     // State for individually editing fields
-    const [editingFields, setEditingFields] = useState<Set<keyof LeadRow>>(new Set())
-    const [individualFieldValues, setIndividualFieldValues] = useState<Partial<Record<keyof LeadRow, string | null>>>()
-    const [originalFieldValues, setOriginalFieldValues] = useState<Partial<Record<keyof LeadRow, string>>>()
-    const activeEditingFieldRef = useRef<keyof LeadRow | null>(null)
+    const [editingFields, setEditingFields] = useState<Set<keyof BaseLeadRow>>(new Set())
+    const [individualFieldValues, setIndividualFieldValues] = useState<Partial<Record<keyof BaseLeadRow, string | null>>>()
+    const [originalFieldValues, setOriginalFieldValues] = useState<Partial<Record<keyof BaseLeadRow, string>>>()
+    const activeEditingFieldRef = useRef<keyof BaseLeadRow | null>(null)
     const [showCallModal, setShowCallModal] = useState(false)
     const [isTimelineNoteEditing, setIsTimelineNoteEditing] = useState(false)
     const [activeTimelineEventId, setActiveTimelineEventId] = useState<string | null>(null)
@@ -253,7 +262,7 @@ export default function LeadProfile() {
     const isGlobalEditing = isEditing
     const areTopActionsTemporarilyDisabled = isInlineFieldEditing || isGlobalEditing || isTimelineNoteEditing
 
-    const hasInventoryFeature = hasFeature('inventory_management')
+    const hasInventoryFeature = hasFeature('units')
 
     // Track editing fields count - use size directly which changes when Set is modified
     const editingFieldsCount = editingFields.size
@@ -376,10 +385,10 @@ export default function LeadProfile() {
     }, [])
 
     // Permission-based access controls
-    const canAssignLead = useMemo(() => canUserAssignLead(profile || null, hasPermission), [profile, hasPermission])
-    const canEditLead = useMemo(() => canUserEditLead(profile || null, hasPermission), [profile, hasPermission])
+    const canAssignLead = useMemo(() => canUserAssignLead(profile || null, hasPermission, hasFeature), [profile, hasPermission, hasFeature])
+    const canEditLead = useMemo(() => canUserEditLead(profile || null, hasPermission, hasFeature), [profile, hasPermission, hasFeature])
 
-    const canEditLeadStatus = profile?.role === 'agent' && canEditLead
+    const canEditLeadStatus = hasPermissionSync(profile || null, 'edit_lead_status') && canEditLead && canUserEditLeadStatus(profile || null, lead?.assigned_to)
     const hasSiteVisitData = Boolean(
         lead?.date ||
         lead?.time ||
@@ -831,7 +840,7 @@ export default function LeadProfile() {
             return
         }
 
-        if (profile.role !== 'agent') {
+        if (hasTeamWideLeadProfileAccess(profile.role)) {
             return
         }
 
@@ -851,8 +860,8 @@ export default function LeadProfile() {
         hasShownAssignmentWarningRef.current = true
 
         const message = lead.assigned_to
-            ? 'This lead is assigned to another agent. You do not have permission to view or convert it.'
-            : 'This lead is currently unassigned. Leads must be assigned before agents can access or convert them.'
+            ? 'This lead is assigned to another user. You do not have permission to view or convert it.'
+            : 'This lead is currently unassigned. Leads must be assigned before you can access or convert them.'
 
         void Swal.fire({
             title: 'Access Restricted',
@@ -960,8 +969,8 @@ export default function LeadProfile() {
     // Track if there are unsaved changes (memoized)
     const unsavedChanges = hasUnsavedChanges()
     const navigateRef = useRef(navigate)
-    const handleIndividualFieldSaveRef = useRef<((fieldName: keyof LeadRow) => Promise<void>) | null>(null)
-    const handleCancelIndividualEditRef = useRef<((fieldName: keyof LeadRow) => void) | null>(null)
+    const handleIndividualFieldSaveRef = useRef<((fieldName: keyof BaseLeadRow) => Promise<void>) | null>(null)
+    const handleCancelIndividualEditRef = useRef<((fieldName: keyof BaseLeadRow) => void) | null>(null)
     const handleSaveLeadRef = useRef<(() => Promise<void>) | null>(null)
     const handleCancelEditRef = useRef<(() => void) | null>(null)
     const bypassInterceptorRef = useRef(false)
@@ -976,7 +985,7 @@ export default function LeadProfile() {
     }, [navigate])
 
     // Check if current editing field has unsaved changes
-    const hasUnsavedIndividualFieldChanges = useCallback((fieldName: keyof LeadRow): boolean => {
+    const hasUnsavedIndividualFieldChanges = useCallback((fieldName: keyof BaseLeadRow): boolean => {
         if (!lead || !editingFields.has(fieldName)) return false
 
         const currentValue = individualFieldValues?.[fieldName]?.trim() || ''
@@ -986,7 +995,7 @@ export default function LeadProfile() {
         return String(currentValue) !== String(originalValue)
     }, [lead, editingFields, individualFieldValues, originalFieldValues])
 
-    const editingFieldWithChanges = React.useMemo<keyof LeadRow | null>(() => {
+    const editingFieldWithChanges = React.useMemo<keyof BaseLeadRow | null>(() => {
         if (editingFields.size === 0) return null
         for (const field of editingFields) {
             if (hasUnsavedIndividualFieldChanges(field)) {
@@ -1487,7 +1496,7 @@ export default function LeadProfile() {
     }, [editingFields, individualFieldValues, hasUnsavedIndividualFieldChanges, isEditing])
 
     // Handle individual field edit start
-    const handleStartIndividualEdit = (fieldName: keyof LeadRow) => {
+    const handleStartIndividualEdit = (fieldName: keyof BaseLeadRow) => {
         if (!lead || isEditing) return // Don't allow individual edits when global edit is active
         if (fieldName === 'phone') return // Phone field is always non-editable
         if (editingFields.size > 0 && !editingFields.has(fieldName)) {
@@ -1531,7 +1540,7 @@ export default function LeadProfile() {
     }
 
     // Handle individual field edit cancel
-    const handleCancelIndividualEdit = useCallback((fieldName: keyof LeadRow) => {
+    const handleCancelIndividualEdit = useCallback((fieldName: keyof BaseLeadRow) => {
         setEditingFields(prev => {
             const newSet = new Set(prev)
             newSet.delete(fieldName)
@@ -1560,7 +1569,7 @@ export default function LeadProfile() {
     }, [handleCancelIndividualEdit])
 
     // Handle individual field save
-    const handleIndividualFieldSave = useCallback(async (fieldName: keyof LeadRow) => {
+    const handleIndividualFieldSave = useCallback(async (fieldName: keyof BaseLeadRow) => {
         if (!lead || !individualFieldValues) return
 
         let newValueRaw = individualFieldValues[fieldName]
@@ -1652,6 +1661,12 @@ export default function LeadProfile() {
                 timer: 2000,
                 showConfirmButton: false
             })
+            logActivity('lead_field_updated', 'action', {
+                leadId: lead.id,
+                leadName: lead.full_name || lead.first_name || 'Unknown',
+                field: fieldName,
+                newValue: newValue || ''
+            })
         } catch (error) {
             console.error('Error updating field:', error)
             await Swal.fire({
@@ -1660,7 +1675,7 @@ export default function LeadProfile() {
                 icon: 'error'
             })
         }
-    }, [lead, individualFieldValues, handleCancelIndividualEdit])
+    }, [lead, individualFieldValues, handleCancelIndividualEdit, logActivity])
 
     // Update function refs
     useEffect(() => {
@@ -1673,8 +1688,33 @@ export default function LeadProfile() {
         }
         if (!lead) return
 
-        if (newStage === 'Negotiation' && hasInventoryFeature) {
+        if (newStage === 'Negotiation') {
             setShowNegotiationModal(true)
+            return
+        }
+
+        if (newStage === 'Quotation') {
+            setShowQuotationModal(true)
+            return
+        }
+
+        if (newStage === 'Site Visit') {
+            setShowSiteVisitModal(true)
+            return
+        }
+
+        if (newStage === 'Qualified') {
+            setShowQualifiedModal(true)
+            return
+        }
+
+        if (newStage === 'Closed Won') {
+            setShowClosedWonModal(true)
+            return
+        }
+
+        if (newStage === 'Closed Lost') {
+            setShowClosedLostModal(true)
             return
         }
 
@@ -1695,6 +1735,20 @@ export default function LeadProfile() {
 
             const updated = (await updateLeadApi(lead.id, { deal_stage: newStage })) as LeadRow
             setLead(updated)
+
+            // Trigger deal stage change notification
+            if (profile) {
+                notifyDealStageChange({
+                    leadId: lead.id,
+                    leadName: lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown',
+                    oldStage: oldStage,
+                    newStage: newStage,
+                    agentId: lead.assigned_to || '',
+                    organizationId: lead.organization_id || profile.organization_id || '',
+                    updatedById: profile.id,
+                    updatedByName: profile.name || profile.full_name || 'Team Member'
+                }).catch(err => console.error('Error sending deal stage change notification:', err))
+            }
 
             const userName = profile?.name?.trim() || 'Unknown User'
 
@@ -1720,6 +1774,12 @@ export default function LeadProfile() {
                 timer: 2000,
                 showConfirmButton: false
             })
+            logActivity('deal_stage_changed', 'action', {
+                leadId: lead.id,
+                leadName: lead.full_name,
+                oldStage,
+                newStage
+            })
         } catch (error) {
             console.error('Error updating deal stage:', error)
             await Swal.fire({
@@ -1732,8 +1792,7 @@ export default function LeadProfile() {
 
     useEffect(() => {
         const fetchAssignableUsers = async () => {
-            // Only organizations, administrators, and managers can reassign
-            if (!profile || (profile.role !== 'organization' && profile.role !== 'manager' && profile.role !== 'administrator')) {
+            if (!profile || !canAssignLead) {
                 setAssignableUsers([])
                 return
             }
@@ -1758,7 +1817,7 @@ export default function LeadProfile() {
         }
 
         fetchAssignableUsers()
-    }, [profile?.id, profile?.role, profile, lead?.organization_id])
+    }, [profile?.id, profile?.role, profile, lead?.organization_id, canAssignLead])
 
     // Handle deal/lead reassignment
     const handleReassign = async (newAgentId: string, newAgentName: string) => {
@@ -1819,6 +1878,13 @@ export default function LeadProfile() {
                 icon: 'success',
                 timer: 2000,
                 showConfirmButton: false
+            })
+            logActivity(isInitialAssignment ? 'lead_assigned' : 'lead_reassigned', 'action', {
+                leadId: lead.id,
+                leadName: lead.full_name || lead.first_name || 'Unknown',
+                oldAgent: oldAgentName,
+                newAgent: newAgentName,
+                type: lead.is_deal ? 'deal' : 'lead'
             })
         } catch (error) {
             console.error('Error reassigning:', error)
@@ -2000,6 +2066,10 @@ export default function LeadProfile() {
                 timer: 2000,
                 showConfirmButton: false
             })
+            logActivity('lead_updated', 'action', {
+                leadId: lead.id,
+                leadName: lead.full_name || lead.first_name || 'Unknown'
+            })
         } catch (error) {
             console.error('Error updating lead:', error)
             await Swal.fire({
@@ -2017,7 +2087,7 @@ export default function LeadProfile() {
     })
 
     // Helper function to render editable field
-    const renderEditableField = (label: string, value: string | null | undefined, fieldName: keyof LeadRow, type: 'text' | 'email' | 'tel' | 'date' = 'text') => {
+    const renderEditableField = (label: string, value: string | null | undefined, fieldName: keyof BaseLeadRow, type: 'text' | 'email' | 'tel' | 'date' = 'text') => {
         if (!isEditing || !canEditLead) return (
             <div className="bg-neutral-50 rounded-lg p-3 border border-neutral-200">
                 <h3 className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1">{label}</h3>
@@ -2078,7 +2148,7 @@ export default function LeadProfile() {
             return inputValue
         }
 
-        const validateField = (fieldName: keyof LeadRow, value: string): string | null => {
+        const validateField = (fieldName: keyof BaseLeadRow, value: string): string | null => {
             const trimmedValue = value.trim()
 
             // Validate on blur/change for real-time feedback
@@ -2415,7 +2485,7 @@ export default function LeadProfile() {
                     {!isEditing && (
                         <button
                             onClick={() => handleStartIndividualEdit(fieldName)}
-                            className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 px-2 py-1.5 text-neutral-600 hover:text-primary rounded hover:bg-neutral-100 flex-shrink-0 cursor-pointer"
+                            className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 px-2 py-1.5 text-neutral-600 hover:text-primary rounded hover:bg-neutral-100 shrink-0 cursor-pointer"
                             title="Edit"
                         >
                             <i className="fas fa-edit text-sm"></i>
@@ -2462,7 +2532,7 @@ export default function LeadProfile() {
     const renderEditableCard = (
         label: string,
         value: string | null | undefined,
-        fieldName: keyof LeadRow,
+        fieldName: keyof BaseLeadRow,
         icon: string,
         colorType: 'primary' | 'success' | 'info' | 'warning' | 'error',
         type: 'text' | 'email' | 'tel' | 'date' = 'text'
@@ -2589,8 +2659,8 @@ export default function LeadProfile() {
         return (
             <div className="mx-auto w-full max-w-7xl">
                 <div className="p-12 text-center">
-                    <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-                        <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
+                    <div className="inline-flex items-center justify-center w-16 h-16 bg-emerald-50 rounded-full mb-4">
+                        <i className="fas fa-spinner fa-spin text-emerald-600 text-2xl"></i>
                     </div>
                     <p className="text-neutral-600 text-lg">Loading lead details...</p>
                 </div>
@@ -2615,7 +2685,7 @@ export default function LeadProfile() {
     }
 
     const handleDeleteLead = async () => {
-        if (!lead || !profile || (profile.role !== 'administrator' && profile.role !== 'organization')) return
+        if (!lead || !profile || !hasPermission('delete_lead_btn')) return
         // demo
 
         const result = await Swal.fire({
@@ -2631,6 +2701,20 @@ export default function LeadProfile() {
         if (result.isConfirmed) {
             try {
                 await deleteLeadApi(lead.id)
+                logActivity('lead_deleted', 'action', {
+                    leadId: lead.id,
+                    leadName: lead.full_name || lead.first_name || 'Unknown'
+                })
+
+                // Trigger deletion notification
+                notifyLeadDelete({
+                    leadId: lead.id,
+                    leadName: lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown',
+                    agentId: lead.assigned_to || '',
+                    organizationId: lead.organization_id || profile.organization_id || '',
+                    deletedById: profile.id,
+                    deletedByName: profile.name || profile.full_name || 'Team Member'
+                }).catch(err => console.error('Error sending lead delete notification:', err))
 
                 await Swal.fire(
                     'Deleted!',
@@ -2687,9 +2771,9 @@ export default function LeadProfile() {
                 onShowClosedWonModal={setShowClosedWonModal}
                 onShowClosedLostModal={setShowClosedLostModal}
                 onShowSiteVisitModal={setShowSiteVisitModal}
-                onShowNegotiationModal={hasInventoryFeature ? setShowNegotiationModal : undefined}
+                onShowNegotiationModal={setShowNegotiationModal}
                 onShowQualifiedModal={setShowQualifiedModal}
-                onShowQuotationModal={hasInventoryFeature ? setShowQuotationModal : undefined}
+                onShowQuotationModal={setShowQuotationModal}
                 onStageChange={handleStageChange}
             />
 
@@ -2832,7 +2916,6 @@ export default function LeadProfile() {
                 setShowQualifiedModal={setShowQualifiedModal}
                 showQuotationModal={showQuotationModal}
                 setShowQuotationModal={setShowQuotationModal}
-                hasInventoryFeature={hasInventoryFeature}
                 showStatusChangeModal={showStatusChangeModal}
                 setShowStatusChangeModal={setShowStatusChangeModal}
                 pendingStatusChange={pendingStatusChange}

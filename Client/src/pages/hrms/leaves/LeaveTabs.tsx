@@ -566,6 +566,20 @@ export function TodayLeavesTab({
   )
 }
 
+const getInitials = (name?: string | null) => {
+  if (!name) return '??'
+  const parts = name.trim().split(/\s+/)
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[1][0]).toUpperCase()
+  }
+  return name.slice(0, 2).toUpperCase()
+}
+
+const getFirstName = (name?: string | null) => {
+  if (!name) return ''
+  return name.trim().split(/\s+/)[0]
+}
+
 export function LeaveCalendarTab({
   leaveRequests,
   leaveTypes,
@@ -577,7 +591,9 @@ export function LeaveCalendarTab({
   onGlobalEmployeeChange,
   globalEmployees,
   loadingGlobalEmployees,
-  canManageHolidays
+  canManageHolidays,
+  hideLocalFilters = false,
+  filterDate = null
 }: {
   leaveRequests: LeaveRequest[]
   leaveTypes: LeaveType[]
@@ -590,9 +606,13 @@ export function LeaveCalendarTab({
   globalEmployees?: CrmUserProfile[]
   loadingGlobalEmployees?: boolean
   canManageHolidays?: boolean
+  hideLocalFilters?: boolean
+  filterDate?: Date | null
 }) {
   const [viewMode, setViewMode] = useState<'month' | 'week'>('month')
   const [currentDate, setCurrentDate] = useState(new Date())
+  const [showMonthYearModal, setShowMonthYearModal] = useState(false)
+  const [tempYear, setTempYear] = useState(new Date().getFullYear())
   const [selectedEmployee, setSelectedEmployee] = useState<string | 'all'>(globalSelectedEmployee || 'all')
   const [statusFilter, setStatusFilter] = useState<LeaveRequestStatus | 'all'>('all')
   const [leaveTypeFilter, setLeaveTypeFilter] = useState<string | 'all'>('all')
@@ -633,6 +653,13 @@ export function LeaveCalendarTab({
   useEffect(() => {
     setSelectedEmployee(globalSelectedEmployee || 'all')
   }, [globalSelectedEmployee])
+
+  // Sync currentDate with filterDate when filterDate changes
+  useEffect(() => {
+    if (filterDate && !isNaN(filterDate.getTime())) {
+      setCurrentDate(filterDate)
+    }
+  }, [filterDate])
 
   // Fetch holidays
   useEffect(() => {
@@ -677,6 +704,9 @@ export function LeaveCalendarTab({
 
   // Filter leave requests based on filters
   const filteredLeaves = useMemo(() => {
+    if (hideLocalFilters) {
+      return leaveRequests
+    }
     let filtered = [...leaveRequests]
 
     // Filter by employee
@@ -702,7 +732,7 @@ export function LeaveCalendarTab({
     }
 
     return filtered
-  }, [leaveRequests, selectedEmployee, statusFilter, leaveTypeFilter, profile])
+  }, [leaveRequests, selectedEmployee, statusFilter, leaveTypeFilter, profile, hideLocalFilters])
 
   // Transform leaves to calendar events
   const calendarEvents = useMemo(() => {
@@ -765,6 +795,16 @@ export function LeaveCalendarTab({
     setCurrentDate(new Date())
   }
 
+  const handleOpenMonthYearModal = () => {
+    setTempYear(currentDate.getFullYear())
+    setShowMonthYearModal(true)
+  }
+
+  const handleSelectMonth = (monthIndex: number) => {
+    setCurrentDate(new Date(tempYear, monthIndex, 1))
+    setShowMonthYearModal(false)
+  }
+
   // Handle leave click
   const handleLeaveClick = (leave: LeaveRequest) => {
     setSelectedLeave(leave)
@@ -775,15 +815,15 @@ export function LeaveCalendarTab({
   const getStatusColor = (status: LeaveRequestStatus) => {
     switch (status) {
       case 'approved':
-        return 'bg-success-light border-success text-success'
+        return 'border-success bg-success-light text-success-dark'
       case 'pending':
-        return 'bg-warning-light border-warning text-warning'
+        return 'border-warning bg-warning-light text-warning-dark'
       case 'rejected':
-        return 'bg-error-light border-error text-error'
+        return 'border-error bg-error-light text-error-dark'
       case 'cancelled':
-        return 'bg-neutral-100 border-neutral-400 text-neutral-600'
+        return 'border-neutral-400 bg-neutral-100 text-neutral-600'
       default:
-        return 'bg-neutral-200 border-neutral-300 text-neutral-700'
+        return 'border-neutral-400 bg-neutral-100 text-neutral-600'
     }
   }
 
@@ -844,96 +884,100 @@ export function LeaveCalendarTab({
       </div>
 
       {/* Filters */}
-      <div className="mb-6 space-y-4">
-        {/* Employee Filter (for managers/orgs) */}
-        {(profile?.role === 'manager' || profile?.role === 'organization' || profile?.role === 'hr') && (
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Employee
-            </label>
-            <select
-              value={selectedEmployee}
-              onChange={(e) => {
-                const val = e.target.value
-                setSelectedEmployee(val)
-                onGlobalEmployeeChange?.(val === 'all' ? null : val)
-              }}
-              className="px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary shadow-sm"
-              disabled={loadingGlobalEmployees}
-            >
-              <option value="all">All Employees</option>
-              {(globalEmployees || []).map(emp => (
-                <option key={emp.id} value={emp.id}>
-                  {emp.name} ({emp.role})
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+      {!hideLocalFilters && (
+        <div className="mb-6 space-y-4">
+          {/* Employee Filter (for managers/orgs) */}
+          {(profile?.role === 'manager' || profile?.role === 'organization' || profile?.role === 'hr') && (
+            <div>
+              <label className="block text-sm font-medium text-neutral-700 mb-2">
+                Employee
+              </label>
+              <select
+                value={selectedEmployee}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setSelectedEmployee(val)
+                  onGlobalEmployeeChange?.(val === 'all' ? null : val)
+                }}
+                className="px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary shadow-sm"
+                disabled={loadingGlobalEmployees}
+              >
+                <option value="all">All Employees</option>
+                {(globalEmployees || []).map(emp => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.name} ({emp.role})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
-        {/* Status and Leave Type Filters */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Status Filter */}
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Status
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {(['all', 'pending', 'approved', 'rejected', 'cancelled'] as const).map(status => (
-                <button
-                  key={status}
-                  onClick={() => setStatusFilter(status)}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${statusFilter === status
-                    ? 'bg-primary text-white'
-                    : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
-                    }`}
-                >
-                  {status === 'all' ? 'All' : status.charAt(0).toUpperCase() + status.slice(1)}
-                </button>
-              ))}
+          {/* Status and Leave Type Filters */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Status Filter */}
+            <div>
+              <label className="block text-sm font-medium text-neutral-700 mb-2">
+                Status
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {(['all', 'pending', 'approved', 'rejected', 'cancelled'] as const).map(status => (
+                  <button
+                    key={status}
+                    onClick={() => setStatusFilter(status)}
+                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${statusFilter === status
+                      ? 'bg-primary text-white'
+                      : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                      }`}
+                  >
+                    {status === 'all' ? 'All' : status.charAt(0).toUpperCase() + status.slice(1)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Leave Type Filter */}
+            <div>
+              <label className="block text-sm font-medium text-neutral-700 mb-2">
+                Leave Type
+              </label>
+              <select
+                value={leaveTypeFilter}
+                onChange={(e) => setLeaveTypeFilter(e.target.value)}
+                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              >
+                <option value="all">All Leave Types</option>
+                {leaveTypes.map(type => (
+                  <option key={type.id} value={type.id}>
+                    {type.name}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
-
-          {/* Leave Type Filter */}
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Leave Type
-            </label>
-            <select
-              value={leaveTypeFilter}
-              onChange={(e) => setLeaveTypeFilter(e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-            >
-              <option value="all">All Leave Types</option>
-              {leaveTypes.map(type => (
-                <option key={type.id} value={type.id}>
-                  {type.name}
-                </option>
-              ))}
-            </select>
-          </div>
         </div>
-      </div>
+      )}
 
       {/* Statistics */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-        <div className="bg-white p-4 rounded-lg border">
-          <p className="text-sm text-neutral-600 mb-1">Total Leaves</p>
-          <p className="text-2xl font-bold text-neutral-900">{stats.total}</p>
+      {!hideLocalFilters && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+          <div className="bg-white p-4 rounded-lg border">
+            <p className="text-sm text-neutral-600 mb-1">Total Leaves</p>
+            <p className="text-2xl font-bold text-neutral-900">{stats.total}</p>
+          </div>
+          <div className="bg-warning/10 p-4 rounded-lg border border-warning/20">
+            <p className="text-sm text-neutral-600 mb-1">Pending</p>
+            <p className="text-2xl font-bold text-warning">{stats.pending}</p>
+          </div>
+          <div className="bg-success/10 p-4 rounded-lg border border-success/20">
+            <p className="text-sm text-neutral-600 mb-1">Approved</p>
+            <p className="text-2xl font-bold text-success">{stats.approved}</p>
+          </div>
+          <div className="bg-error/10 p-4 rounded-lg border border-error/20">
+            <p className="text-sm text-neutral-600 mb-1">Rejected</p>
+            <p className="text-2xl font-bold text-error">{stats.rejected}</p>
+          </div>
         </div>
-        <div className="bg-warning/10 p-4 rounded-lg border border-warning/20">
-          <p className="text-sm text-neutral-600 mb-1">Pending</p>
-          <p className="text-2xl font-bold text-warning">{stats.pending}</p>
-        </div>
-        <div className="bg-success/10 p-4 rounded-lg border border-success/20">
-          <p className="text-sm text-neutral-600 mb-1">Approved</p>
-          <p className="text-2xl font-bold text-success">{stats.approved}</p>
-        </div>
-        <div className="bg-error/10 p-4 rounded-lg border border-error/20">
-          <p className="text-sm text-neutral-600 mb-1">Rejected</p>
-          <p className="text-2xl font-bold text-error">{stats.rejected}</p>
-        </div>
-      </div>
+      )}
 
       {/* Calendar */}
       <div className="bg-white rounded-lg border border-neutral-200 overflow-hidden">
@@ -946,9 +990,14 @@ export function LeaveCalendarTab({
             <i className="fas fa-chevron-left text-neutral-600"></i>
           </button>
           <div className="flex items-center gap-4">
-            <h3 className="text-lg font-semibold text-neutral-900">
+            <button
+              onClick={handleOpenMonthYearModal}
+              className="text-lg font-bold text-neutral-800 hover:bg-neutral-100 hover:text-primary px-3 py-1.5 rounded-lg transition-colors flex items-center gap-2 cursor-pointer border-none"
+              title="Click to select month and year"
+            >
               {format(currentDate, 'MMMM yyyy')}
-            </h3>
+              <i className="fas fa-caret-down text-neutral-500 text-xs"></i>
+            </button>
             <button
               onClick={handleToday}
               className="px-3 py-1.5 bg-neutral-100 hover:bg-neutral-200 rounded-lg text-sm font-medium text-neutral-700 transition-colors"
@@ -985,25 +1034,34 @@ export function LeaveCalendarTab({
               const isToday = isSameDay(day, new Date())
               const dayEvents = getEventsForDate(day)
               const dayHolidays = getHolidaysForDate(day)
+              const isWeekend = day.getDay() === 0 || day.getDay() === 6
 
               return (
                 <div
                   key={index}
-                  className={`min-h-[100px] border border-neutral-200 rounded-lg p-2 ${!isCurrentMonth ? 'bg-neutral-50 opacity-50' : 'bg-white'
-                    } ${isToday ? 'ring-2 ring-primary' : ''} ${dayHolidays.length > 0 ? 'bg-purple-50/30' : ''
-                    }`}
+                  className={`min-h-[120px] border border-neutral-200 p-2 flex flex-col justify-between transition-colors ${
+                    !isCurrentMonth
+                      ? 'bg-neutral-50/30 opacity-40'
+                      : isWeekend
+                      ? 'bg-neutral-50/60'
+                      : 'bg-white'
+                  }`}
                 >
-                  <div
-                    className={`text-sm font-medium mb-1 ${isToday
-                      ? 'text-primary'
-                      : isCurrentMonth
-                        ? 'text-neutral-900'
-                        : 'text-neutral-400'
-                      }`}
-                  >
-                    {format(day, 'd')}
+                  {/* Date label top-left */}
+                  <div className="flex items-start justify-start">
+                    {isToday ? (
+                      <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary text-white font-bold text-xs shadow-sm">
+                        {format(day, 'd')}
+                      </span>
+                    ) : (
+                      <span className={`text-xs font-semibold ${isCurrentMonth ? 'text-neutral-700' : 'text-neutral-400'}`}>
+                        {format(day, 'd')}
+                      </span>
+                    )}
                   </div>
-                  <div className="space-y-1">
+
+                  {/* Stacked leave chips */}
+                  <div className="flex-1 flex flex-col gap-1 overflow-hidden mt-2 justify-end">
                     {/* Show holidays first */}
                     {dayHolidays.map((holiday, holidayIndex) => (
                       <div
@@ -1012,42 +1070,49 @@ export function LeaveCalendarTab({
                           setSelectedHoliday(holiday)
                           setShowHolidayModal(true)
                         }}
-                        className="text-xs p-1.5 rounded border cursor-pointer hover:opacity-80 transition-opacity truncate bg-purple-100 border-purple-300 text-purple-800"
+                        className="flex items-center gap-1.5 px-2 py-1 text-[10px] font-semibold rounded-none truncate select-none shadow-sm border-l-4 cursor-pointer hover:opacity-85 transition-opacity"
+                        style={{
+                          borderLeftColor: 'var(--color-chart-purple)',
+                          backgroundColor: 'color-mix(in srgb, var(--color-chart-purple) 8%, transparent)',
+                          color: 'var(--color-chart-purple)',
+                        }}
                         title={`Holiday: ${holiday.name}${holiday.description ? ` - ${holiday.description}` : ''}`}
                       >
-                        <div className="font-medium truncate flex items-center">
-                          <i className="fas fa-star mr-1 text-[10px]"></i>
-                          {holiday.name}
+                        <div className="w-4 h-4 rounded-full flex items-center justify-center text-[8px] font-extrabold bg-white text-neutral-600 border border-neutral-200 flex-shrink-0">
+                          H
                         </div>
+                        <span className="truncate">{holiday.name}</span>
                       </div>
                     ))}
 
                     {/* Show leave events */}
-                    {dayEvents.slice(0, dayHolidays.length > 0 ? 2 : 3).map((event, eventIndex) => {
+                    {dayEvents.slice(0, dayHolidays.length > 0 ? 1 : 2).map((event, eventIndex) => {
                       const leave = event.leave
+                      const empName = leave.user?.name || 'Employee'
+                      const status = (leave.status || '').toLowerCase()
+                      const initials = getInitials(empName)
+                      const firstName = getFirstName(empName)
+
+                       const borderClass = 'border-l-4 ' + getStatusColor(status as LeaveRequestStatus)
+
                       return (
                         <div
                           key={`${leave.id}-${eventIndex}`}
                           onClick={() => handleLeaveClick(leave)}
-                          className={`text-xs p-1.5 rounded border cursor-pointer hover:opacity-80 transition-opacity truncate ${getStatusColor(leave.status)}`}
-                          title={`${leave.user?.name || 'Employee'}: ${leave.leave_type?.name || 'Leave'} (${leave.status})`}
+                          className={`flex items-center gap-1.5 px-2 py-1 text-[10px] font-semibold rounded-none truncate select-none shadow-sm cursor-pointer hover:opacity-85 transition-opacity ${borderClass}`}
+                          title={`${empName}: ${leave.leave_type?.name || 'Leave'} (${leave.status})`}
                         >
-                          <div className="font-medium truncate">
-                            {profile?.role === 'agent' || profile?.role === 'other'
-                              ? leave.leave_type?.name || 'Leave'
-                              : leave.user?.name || 'Employee'}
+                          <div className="w-4 h-4 rounded-full flex items-center justify-center text-[8px] font-extrabold bg-white text-neutral-600 border border-neutral-200 flex-shrink-0">
+                            {initials}
                           </div>
-                          {event.isStart && (
-                            <div className="text-[10px] opacity-75 truncate">
-                              {leave.leave_type?.name || 'Leave'}
-                            </div>
-                          )}
+                          <span className="truncate">{firstName}</span>
                         </div>
                       )
                     })}
-                    {dayEvents.length + dayHolidays.length > (dayHolidays.length > 0 ? 3 : 4) && (
-                      <div className="text-xs text-neutral-500 font-medium px-1">
-                        +{dayEvents.length + dayHolidays.length - (dayHolidays.length > 0 ? 3 : 4)} more
+                    
+                    {dayEvents.length + dayHolidays.length > (dayHolidays.length > 0 ? 2 : 2) && (
+                      <div className="text-[9px] text-neutral-400 font-bold px-1 select-none">
+                        +{dayEvents.length + dayHolidays.length - (dayHolidays.length > 0 ? 2 : 2)} more
                       </div>
                     )}
                   </div>
@@ -1059,27 +1124,27 @@ export function LeaveCalendarTab({
       </div>
 
       {/* Legend */}
-      <div className="mt-6 flex flex-wrap gap-4 items-center">
-        <span className="text-sm font-medium text-neutral-700">Legend:</span>
+      <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-neutral-500 px-6 py-4 border-t border-neutral-200 bg-neutral-50/50 mt-6 rounded-b-xl">
+        <span className="text-neutral-600 font-bold">Legend:</span>
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 bg-purple-100 border border-purple-300 rounded"></div>
-          <span className="text-sm text-neutral-600">Holiday</span>
+          <div className="w-3.5 h-3.5 border-l-4 rounded-none shadow-sm" style={{ borderLeftColor: 'var(--color-chart-purple)', backgroundColor: 'color-mix(in srgb, var(--color-chart-purple) 10%, transparent)' }}></div>
+          <span>Holiday</span>
         </div>
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 bg-success-light border border-success rounded"></div>
-          <span className="text-sm text-neutral-600">Approved</span>
+          <div className="w-3.5 h-3.5 border-l-4 border-success bg-success-light rounded-none shadow-sm"></div>
+          <span>Approved</span>
         </div>
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 bg-warning-light border border-warning rounded"></div>
-          <span className="text-sm text-neutral-600">Pending</span>
+          <div className="w-3.5 h-3.5 border-l-4 border-warning bg-warning-light rounded-none shadow-sm"></div>
+          <span>Pending</span>
         </div>
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 bg-error-light border border-error rounded"></div>
-          <span className="text-sm text-neutral-600">Rejected</span>
+          <div className="w-3.5 h-3.5 border-l-4 border-error bg-error-light rounded-none shadow-sm"></div>
+          <span>Rejected</span>
         </div>
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 bg-neutral-100 border border-neutral-400 rounded"></div>
-          <span className="text-sm text-neutral-600">Cancelled</span>
+          <div className="w-3.5 h-3.5 border-l-4 border-neutral-400 bg-neutral-100 rounded-none shadow-sm"></div>
+          <span>Cancelled</span>
         </div>
       </div>
 
@@ -1198,6 +1263,88 @@ export function LeaveCalendarTab({
             }
           }}
         />
+      )}
+
+      {/* Month & Year Selection Modal */}
+      {showMonthYearModal && (
+        <div className="fixed inset-0 bg-neutral-900/50 backdrop-blur-sm z-50 flex items-center justify-center">
+          <div className="bg-white rounded-xl shadow-2xl border border-neutral-200 p-6 w-[360px] max-w-full transform scale-100 transition-all duration-300">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between mb-6 pb-3 border-b border-neutral-100">
+              <h3 className="text-lg font-bold text-neutral-800 flex items-center">
+                <i className="fas fa-calendar-alt text-primary mr-2"></i>
+                Select Month & Year
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowMonthYearModal(false)}
+                className="p-1.5 text-neutral-400 hover:text-neutral-600 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer"
+              >
+                <i className="fas fa-times"></i>
+              </button>
+            </div>
+
+            {/* Year Selector */}
+            <div className="flex items-center justify-between bg-neutral-50 p-2.5 rounded-lg border border-neutral-200 mb-6">
+              <button
+                type="button"
+                onClick={() => setTempYear(prev => prev - 1)}
+                className="w-8 h-8 flex items-center justify-center bg-white rounded-md border border-neutral-200 hover:bg-neutral-100 transition-colors text-neutral-600 shadow-sm cursor-pointer animate-none"
+              >
+                <i className="fas fa-chevron-left text-sm"></i>
+              </button>
+              
+              <div className="flex items-center gap-2">
+                <span className="text-xl font-extrabold text-neutral-800 min-w-[60px] text-center select-none">
+                  {tempYear}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setTempYear(prev => prev + 1)}
+                className="w-8 h-8 flex items-center justify-center bg-white rounded-md border border-neutral-200 hover:bg-neutral-100 transition-colors text-neutral-600 shadow-sm cursor-pointer animate-none"
+              >
+                <i className="fas fa-chevron-right text-sm"></i>
+              </button>
+            </div>
+
+            {/* Months Grid */}
+            <div className="grid grid-cols-3 gap-2 mb-6">
+              {[
+                'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+                'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+              ].map((monthAbbr, idx) => {
+                const isSelected = tempYear === currentDate.getFullYear() && idx === currentDate.getMonth()
+                return (
+                  <button
+                    key={monthAbbr}
+                    type="button"
+                    onClick={() => handleSelectMonth(idx)}
+                    className={`py-2 px-3 rounded-lg text-sm font-semibold transition-all duration-200 cursor-pointer text-center border ${
+                      isSelected
+                        ? 'bg-primary text-white border-primary shadow-md hover:bg-primary/95'
+                        : 'bg-white hover:bg-neutral-50 hover:border-neutral-300 text-neutral-700 border-neutral-200'
+                    }`}
+                  >
+                    {monthAbbr}
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* Footer buttons */}
+            <div className="flex justify-end gap-2 pt-3 border-t border-neutral-100">
+              <button
+                type="button"
+                onClick={() => setShowMonthYearModal(false)}
+                className="px-4 py-2 border border-neutral-300 rounded-lg text-sm font-semibold text-neutral-700 bg-white hover:bg-neutral-50 hover:text-neutral-800 transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

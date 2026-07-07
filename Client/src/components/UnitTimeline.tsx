@@ -3,18 +3,36 @@ import { unitTimelineService, type UnitTimelineEventWithCreator, type UnitTimeli
 import type { Json } from '../types/db'
 import { formatDate } from '../utils/dateFormat'
 import { UI_TERMINOLOGY } from '../constants/terminology'
+import { useProfile } from '../hooks/useProfile'
+import { usePermissions } from './layout/permissions-context'
+import Swal from 'sweetalert2'
 
 interface UnitTimelineProps {
   plotId: string
   plotNumber?: string
   className?: string
   hideHeader?: boolean
+  plotStatus?: string
 }
 
-export default function UnitTimeline({ plotId, plotNumber, className = '', hideHeader = false }: UnitTimelineProps) {
+import type { OrganizationPermission } from '../types/user'
+
+export default function UnitTimeline({ plotId, plotNumber, className = '', hideHeader = false, plotStatus }: UnitTimelineProps) {
   const [events, setEvents] = useState<UnitTimelineEventWithCreator[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  
+  const { data: profile } = useProfile()
+  const { hasPermission } = usePermissions()
+
+  const canManageTimeline = (() => {
+    if (profile?.role === 'administrator' || profile?.role === 'organization') return true;
+
+    const statusSuffix = plotStatus === 'empty' || !plotStatus ? 'available' : plotStatus;
+    const permKey = `edit_timeline_${statusSuffix}` as OrganizationPermission;
+
+    return hasPermission(permKey);
+  })();
 
   // Format hold information (could be JSON array string, array of strings, or single string)
   const formatHoldBy = (holdBy: unknown): string => {
@@ -102,6 +120,197 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
 
     void loadEvents()
   }, [plotId])
+
+  const handleDeleteEvent = async (event: UnitTimelineEventWithCreator) => {
+    const result = await Swal.fire({
+      title: 'Are you sure?',
+      text: 'Do you want to delete this timeline event? This action cannot be undone.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, delete it',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: 'var(--color-error)'
+    })
+
+    if (result.isConfirmed) {
+      try {
+        await unitTimelineService.deleteUnitTimelineEvent(event.id)
+        setEvents(prev => prev.filter(e => e.id !== event.id))
+        void Swal.fire({
+          title: 'Deleted!',
+          text: 'Timeline event has been deleted.',
+          icon: 'success',
+          timer: 1500,
+          showConfirmButton: false
+        })
+      } catch (err) {
+        void Swal.fire('Error', 'Failed to delete: ' + (err instanceof Error ? err.message : 'Unknown error'), 'error')
+      }
+    }
+  }
+
+  const handleEditEvent = (event: UnitTimelineEventWithCreator) => {
+    const newMetadata = event.metadata ? { ...(event.metadata as Record<string, unknown>) } : {}
+    
+    let htmlContent = `
+      <div class="space-y-4">
+        <div class="mb-4 text-left">
+          <label class="block text-sm font-semibold text-neutral-700 mb-1">Event Title</label>
+          <input id="swal-title" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" value="${event.title || ''}">
+        </div>
+        <div class="mb-4 text-left">
+          <label class="block text-sm font-semibold text-neutral-700 mb-1">Description</label>
+          <textarea id="swal-description" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" rows="3">${event.description || ''}</textarea>
+        </div>
+    `
+
+    if (newMetadata.previous_status !== undefined) {
+      htmlContent += `
+        <div class="mb-4 text-left">
+          <label class="block text-sm font-semibold text-neutral-700 mb-1">Previous Status</label>
+          <input id="swal-prev-status" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" value="${newMetadata.previous_status}">
+        </div>
+      `
+    }
+
+    if (newMetadata.new_status !== undefined) {
+      htmlContent += `
+        <div class="mb-4 text-left">
+          <label class="block text-sm font-semibold text-neutral-700 mb-1">New Status</label>
+          <input id="swal-new-status" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" value="${newMetadata.new_status}">
+        </div>
+      `
+    }
+
+    if (newMetadata.sold_to !== undefined) {
+      htmlContent += `
+        <div class="mb-4 text-left">
+          <label class="block text-sm font-semibold text-neutral-700 mb-1">${UI_TERMINOLOGY.SOLD_TO}</label>
+          <input id="swal-sold-to" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" value="${newMetadata.sold_to}">
+        </div>
+      `
+    }
+
+    if (newMetadata.sold_by !== undefined) {
+      htmlContent += `
+        <div class="mb-4 text-left">
+          <label class="block text-sm font-semibold text-neutral-700 mb-1">${UI_TERMINOLOGY.SOLD_BY}</label>
+          <input id="swal-sold-by" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" value="${newMetadata.sold_by}">
+        </div>
+      `
+    }
+
+    if (newMetadata.expected_registry_date !== undefined) {
+      htmlContent += `
+        <div class="mb-4 text-left">
+          <label class="block text-sm font-semibold text-neutral-700 mb-1">Expected Registry Date</label>
+          <input type="date" id="swal-expected-registry-date" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" value="${newMetadata.expected_registry_date || ''}">
+        </div>
+      `
+    }
+
+    if (newMetadata.registry_date !== undefined) {
+      htmlContent += `
+        <div class="mb-4 text-left">
+          <label class="block text-sm font-semibold text-neutral-700 mb-1">Registry Date</label>
+          <input type="date" id="swal-registry-date" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" value="${newMetadata.registry_date || ''}">
+        </div>
+      `
+    }
+
+    if (newMetadata.sold_date !== undefined) {
+      htmlContent += `
+        <div class="mb-4 text-left">
+          <label class="block text-sm font-semibold text-neutral-700 mb-1">${UI_TERMINOLOGY.SOLD_DATE}</label>
+          <input type="date" id="swal-sold-date" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" value="${newMetadata.sold_date || ''}">
+        </div>
+      `
+    }
+
+    if (newMetadata.registry_name !== undefined) {
+      htmlContent += `
+        <div class="mb-4 text-left">
+          <label class="block text-sm font-semibold text-neutral-700 mb-1">Registry Name</label>
+          <input id="swal-registry-name" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" value="${newMetadata.registry_name}">
+        </div>
+      `
+    }
+
+    htmlContent += '</div>'
+
+    void Swal.fire({
+      title: 'Edit Event Details',
+      html: htmlContent,
+      showCancelButton: true,
+      confirmButtonText: 'Save Changes',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: 'var(--color-primary)',
+      focusConfirm: false,
+      preConfirm: () => {
+        const title = (document.getElementById('swal-title') as HTMLInputElement).value
+        const description = (document.getElementById('swal-description') as HTMLTextAreaElement).value
+
+        const updatedMetadata = { ...newMetadata }
+
+        if (updatedMetadata.previous_status !== undefined) {
+          const el = document.getElementById('swal-prev-status') as HTMLInputElement | null
+          if (el) updatedMetadata.previous_status = el.value
+        }
+        if (updatedMetadata.new_status !== undefined) {
+          const el = document.getElementById('swal-new-status') as HTMLInputElement | null
+          if (el) updatedMetadata.new_status = el.value
+        }
+        if (updatedMetadata.sold_to !== undefined) {
+          const el = document.getElementById('swal-sold-to') as HTMLInputElement | null
+          if (el) updatedMetadata.sold_to = el.value
+        }
+        if (updatedMetadata.sold_by !== undefined) {
+          const el = document.getElementById('swal-sold-by') as HTMLInputElement | null
+          if (el) updatedMetadata.sold_by = el.value
+        }
+        if (updatedMetadata.expected_registry_date !== undefined) {
+          const el = document.getElementById('swal-expected-registry-date') as HTMLInputElement | null
+          if (el) updatedMetadata.expected_registry_date = el.value
+        }
+        if (updatedMetadata.registry_date !== undefined) {
+          const el = document.getElementById('swal-registry-date') as HTMLInputElement | null
+          if (el) updatedMetadata.registry_date = el.value
+        }
+        if (updatedMetadata.sold_date !== undefined) {
+          const el = document.getElementById('swal-sold-date') as HTMLInputElement | null
+          if (el) updatedMetadata.sold_date = el.value
+        }
+        if (updatedMetadata.registry_name !== undefined) {
+          const el = document.getElementById('swal-registry-name') as HTMLInputElement | null
+          if (el) updatedMetadata.registry_name = el.value
+        }
+
+        return { title, description, metadata: updatedMetadata }
+      }
+    }).then(async (result) => {
+      if (result.isConfirmed && result.value) {
+        const { title, description, metadata } = result.value
+        try {
+          const updates: UnitTimelineEventUpdate = {
+            title,
+            description,
+            metadata: metadata as Json
+          }
+          await unitTimelineService.updateUnitTimelineEvent(event.id, updates)
+          setEvents(prev => prev.map(e => e.id === event.id ? { ...e, ...updates } as UnitTimelineEventWithCreator : e))
+          void Swal.fire({
+            title: 'Success',
+            text: 'Timeline event updated successfully',
+            icon: 'success',
+            timer: 1500,
+            showConfirmButton: false
+          })
+        } catch (err) {
+          void Swal.fire('Error', 'Failed to update: ' + (err instanceof Error ? err.message : 'Unknown error'), 'error')
+        }
+      }
+    })
+  }
 
   const getEventIcon = (eventType: string) => {
     switch (eventType) {
@@ -374,86 +583,82 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
       })
     }
 
+    // Add any other fields from metadata that aren't specifically handled above
+    const handledKeys = [
+      'previous_status', 'new_status', 'hold_by', 'previous_hold_by', 
+      'hold_valid_till', 'price_change', 'previous_price', 'new_price',
+      'previous_sold_to', 'previous_sold_by', 'sold_to', 'sold_by',
+      'reason', 'expected_registry_date', 'registry_date', 'sold_date',
+      'registry_name', 'decision_notes', 'lead_name', 'audit_log'
+    ]
+
+    const addMetadataItems = (data: Record<string, unknown>) => {
+      Object.entries(data).forEach(([key, value]) => {
+        // If it's a nested 'changes' object (from old event logic), process its contents
+        if (key === 'changes' && typeof value === 'object' && value !== null) {
+          addMetadataItems(value as Record<string, unknown>)
+          return
+        }
+
+        if (!handledKeys.includes(key) && value !== null && value !== undefined && value !== '') {
+          // If this key is a previous_* and the new value exists, skip it here because we handle it when we process the new value
+          if (key.startsWith('previous_')) {
+            const baseKey = key.replace('previous_', '')
+            if (data[baseKey] !== undefined && !handledKeys.includes(baseKey)) {
+              return // Skip, handled when baseKey is processed
+            }
+          }
+
+          // Format the key to be more readable (e.g., plot_number -> Plot Number)
+          const label = key.split('_')
+            .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+            .join(' ')
+
+          let displayValue = ''
+          if (typeof value === 'string' && (value.includes('T') && !isNaN(Date.parse(value)))) {
+            displayValue = new Date(value).toLocaleDateString()
+          } else if (typeof value === 'object') {
+            displayValue = JSON.stringify(value)
+          } else {
+            displayValue = String(value)
+          }
+
+          // Check if there is a previous value
+          const previousKey = `previous_${key}`
+          if (data[previousKey] !== undefined && !handledKeys.includes(previousKey)) {
+             let prevDisplayValue = ''
+             const prevValue = data[previousKey]
+             if (typeof prevValue === 'string' && (prevValue.includes('T') && !isNaN(Date.parse(prevValue)))) {
+               prevDisplayValue = new Date(prevValue).toLocaleDateString()
+             } else if (typeof prevValue === 'object') {
+               prevDisplayValue = JSON.stringify(prevValue)
+             } else {
+               prevDisplayValue = String(prevValue)
+             }
+             
+             displayValue = `${prevDisplayValue} → ${displayValue}`
+          }
+
+          items.push({
+            label,
+            value: displayValue
+          })
+        }
+      })
+    }
+
+    addMetadataItems(metadata)
+
     if (items.length === 0) return null
 
     return (
       <div className="mt-3 pt-3 border-t border-neutral-200">
         <div className="flex items-center justify-between mb-2">
           <h5 className="text-xs font-bold text-neutral-400 uppercase tracking-wider">Details</h5>
-          {UI_TERMINOLOGY.SHOW_TIMELINE_ACTIONS && (
+          {canManageTimeline && (
             <button
-              onClick={() => {
-                const newMetadata = { ...(event.metadata as Record<string, unknown>) }
-                let changed = false
-
-                if (newMetadata.previous_status !== undefined) {
-                  const val = prompt('Edit Previous Status:', String(newMetadata.previous_status))
-                  if (val !== null && val !== String(newMetadata.previous_status)) {
-                    newMetadata.previous_status = val
-                    changed = true
-                  }
-                }
-                if (newMetadata.new_status !== undefined) {
-                  const val = prompt('Edit New Status:', String(newMetadata.new_status))
-                  if (val !== null && val !== String(newMetadata.new_status)) {
-                    newMetadata.new_status = val
-                    changed = true
-                  }
-                }
-
-                if (newMetadata.sold_to !== undefined) {
-                  const val = prompt(`Edit ${UI_TERMINOLOGY.SOLD_TO}:`, String(newMetadata.sold_to))
-                  if (val !== null && val !== String(newMetadata.sold_to)) {
-                    newMetadata.sold_to = val
-                    changed = true
-                  }
-                }
-                if (newMetadata.sold_by !== undefined) {
-                  const val = prompt(`Edit ${UI_TERMINOLOGY.SOLD_BY}:`, String(newMetadata.sold_by))
-                  if (val !== null && val !== String(newMetadata.sold_by)) {
-                    newMetadata.sold_by = val
-                    changed = true
-                  }
-                }
-                if (newMetadata.expected_registry_date !== undefined) {
-                  const val = prompt('Edit Expected Registry Date (YYYY-MM-DD):', String(newMetadata.expected_registry_date))
-                  if (val !== null && val !== String(newMetadata.expected_registry_date)) {
-                    newMetadata.expected_registry_date = val
-                    changed = true
-                  }
-                }
-                if (newMetadata.registry_date !== undefined) {
-                  const val = prompt('Edit Registry Date (YYYY-MM-DD):', String(newMetadata.registry_date))
-                  if (val !== null && val !== String(newMetadata.registry_date)) {
-                    newMetadata.registry_date = val
-                    changed = true
-                  }
-                }
-                if (newMetadata.sold_date !== undefined) {
-                  const val = prompt(`Edit ${UI_TERMINOLOGY.SOLD_DATE} (YYYY-MM-DD):`, String(newMetadata.sold_date))
-                  if (val !== null && val !== String(newMetadata.sold_date)) {
-                    newMetadata.sold_date = val
-                    changed = true
-                  }
-                }
-                if (newMetadata.registry_name !== undefined) {
-                  const val = prompt('Edit Registry Name:', String(newMetadata.registry_name))
-                  if (val !== null && val !== String(newMetadata.registry_name)) {
-                    newMetadata.registry_name = val
-                    changed = true
-                  }
-                }
-
-                if (changed) {
-                  const updates: UnitTimelineEventUpdate = { metadata: newMetadata as Json }
-                  void unitTimelineService.updateUnitTimelineEvent(event.id, updates)
-                    .then(() => {
-                      setEvents(prev => prev.map(e => e.id === event.id ? { ...e, metadata: newMetadata as Json } as UnitTimelineEventWithCreator : e))
-                    })
-                    .catch(err => alert('Failed to update details: ' + (err instanceof Error ? err.message : 'Unknown error')))
-                }
-              }}
-              className="text-xs text-primary hover:text-primary-dark font-medium flex items-center gap-1"
+              onClick={() => handleEditEvent(event)}
+              className="text-xs text-primary hover:text-primary-dark font-medium flex items-center gap-1 cursor-pointer"
             >
               <i className="fas fa-edit"></i>
               Edit Details
@@ -564,93 +769,40 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
                       <div className="text-right text-sm text-neutral-500 shrink-0">
                         <div>{formatRelativeDate(event.event_date || event.created_at || '')}</div>
                         <div className="text-xs mt-1">{formatDate(event.event_date || event.created_at || '')}</div>
-                        {UI_TERMINOLOGY.SHOW_TIMELINE_ACTIONS && (
-                          <div className="mt-2 flex items-center justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const newTitle = prompt('Edit Event Title:', event.title)
-                                if (newTitle === null) return
-
-                                const newDescription = prompt('Edit Event Description:', event.description || '')
-                                if (newDescription === null) return
-
-                                if (newTitle !== event.title || newDescription !== event.description) {
-                                  const updates: UnitTimelineEventUpdate = {
-                                    title: newTitle,
-                                    description: newDescription
-                                  }
-
-                                  // If metadata exists, allow editing common fields
-                                  const newMetadata = event.metadata ? { ...(event.metadata as Record<string, unknown>) } : null
-                                  if (newMetadata) {
-                                    if (newMetadata.sold_to !== undefined) {
-                                      const val = prompt(`Edit ${UI_TERMINOLOGY.SOLD_TO}:`, String(newMetadata.sold_to))
-                                      if (val !== null) newMetadata.sold_to = val
-                                    }
-                                    if (newMetadata.sold_by !== undefined) {
-                                      const val = prompt(`Edit ${UI_TERMINOLOGY.SOLD_BY}:`, String(newMetadata.sold_by))
-                                      if (val !== null) newMetadata.sold_by = val
-                                    }
-                                    if (newMetadata.expected_registry_date !== undefined) {
-                                      const val = prompt('Edit Expected Registry Date (YYYY-MM-DD):', String(newMetadata.expected_registry_date))
-                                      if (val !== null) newMetadata.expected_registry_date = val
-                                    }
-                                    if (newMetadata.registry_date !== undefined) {
-                                      const val = prompt('Edit Registry Date (YYYY-MM-DD):', String(newMetadata.registry_date))
-                                      if (val !== null) newMetadata.registry_date = val
-                                    }
-                                    if (newMetadata.sold_date !== undefined) {
-                                      const val = prompt(`Edit ${UI_TERMINOLOGY.SOLD_DATE} (YYYY-MM-DD):`, String(newMetadata.sold_date))
-                                      if (val !== null) newMetadata.sold_date = val
-                                    }
-                                    if (newMetadata.registry_name !== undefined) {
-                                      const val = prompt('Edit Registry Name:', String(newMetadata.registry_name))
-                                      if (val !== null) newMetadata.registry_name = val
-                                    }
-                                    updates.metadata = newMetadata as Json
-                                  }
-
-                                  void unitTimelineService.updateUnitTimelineEvent(event.id, updates)
-                                    .then(() => {
-                                      setEvents(prev => prev.map(e => e.id === event.id ? { ...e, ...updates } as UnitTimelineEventWithCreator : e))
-                                    })
-                                    .catch(err => alert('Failed to update: ' + (err instanceof Error ? err.message : 'Unknown error')))
-                                }
-                              }}
-                              className="p-1.5 text-neutral-400 hover:text-primary transition-colors duration-200"
-                              title="Edit event"
-                            >
-                              <i className="fas fa-edit text-xs"></i>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (confirm('Are you sure you want to delete this timeline event?')) {
-                                  void unitTimelineService.deleteUnitTimelineEvent(event.id)
-                                    .then(() => {
-                                      setEvents(prev => prev.filter(e => e.id !== event.id))
-                                    })
-                                    .catch(err => alert('Failed to delete: ' + (err instanceof Error ? err.message : 'Unknown error')))
-                                }
-                              }}
-                              className="p-1.5 text-neutral-400 hover:text-error transition-colors duration-200"
-                              title="Delete event"
-                            >
-                              <i className="fas fa-trash-alt text-xs"></i>
-                            </button>
-                          </div>
-                        )}
                       </div>
                     </div>
 
-                    
-                    {event.creator && (
-                      <div className="flex items-center gap-2 text-sm text-neutral-600 mb-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm text-neutral-600 mb-2 mt-2">
+                      <div className="flex items-center gap-2">
                         <i className="fas fa-user text-xs"></i>
-                        <span>By {event.creator.name}</span>
+                        <span>
+                          By {event.creator?.name || 'System'}
+                        </span>
                       </div>
-                    )}
+                      {canManageTimeline && (
+                        <div className="flex items-center gap-3 text-neutral-400">
+                          <button
+                            type="button"
+                            onClick={() => handleEditEvent(event)}
+                            className="hover:text-primary transition-colors flex items-center gap-1.5 cursor-pointer"
+                            title="Edit Event"
+                          >
+                            <i className="fas fa-edit text-xs"></i>
+                            <span className='cursor-pointer'>Edit</span>
+                          </button>
+                          <span className="text-neutral-200">|</span>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteEvent(event)}
+                            className="hover:text-error transition-colors flex items-center gap-1.5 cursor-pointer"
+                            title="Delete Event"
+                          >
+                            <i className="fas fa-trash-alt text-xs"></i>
+                            <span className='cursor-pointer'>Delete</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
 
                     
                     {renderEventMetadata(event)}

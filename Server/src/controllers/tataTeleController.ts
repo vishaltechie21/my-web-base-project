@@ -11,6 +11,8 @@ import {
   CallRoutingRequest,
   CallRoutingResponse
 } from '../types/tataTele.js';
+import { CustomRequest } from '../middleware/auth.js';
+import { HierarchyService } from '../authorization/HierarchyService.js';
 
 export class TataTeleController {
 
@@ -149,7 +151,7 @@ export class TataTeleController {
   /**
    * Get call logs for an organization
    */
-  static async getCallLogs(req: Request, res: Response): Promise<void> {
+  static async getCallLogs(req: CustomRequest, res: Response): Promise<void> {
     try {
       const { organizationToken } = req.params;
       const { limit = 50 } = req.query;
@@ -168,12 +170,41 @@ export class TataTeleController {
         return;
       }
 
-      const callLogs = await TataTeleService.getCallLogs(organization.id, Number(limit));
+      let query = supabase
+        .from('call_logs')
+        .select(`
+          *,
+          leads!left(id, full_name, phone, email),
+          users!call_logs_agent_id_fkey(id, name, phone)
+        `)
+        .eq('organization_id', organization.id)
+        .order('created_at', { ascending: false })
+        .limit(Number(limit));
+
+      const userId = req.userId;
+      const userRole = req.userRole;
+
+      if (userId && userRole && userRole !== 'administrator' && userRole !== 'organization') {
+        const orgId = organization.id || null;
+        const descendants = await HierarchyService.resolveDataScopeUserIds(orgId, userId);
+
+        if (descendants.length > 0) {
+          query = query.in('agent_id', [userId, ...descendants]);
+        } else {
+          query = query.eq('agent_id', userId);
+        }
+      }
+
+      const { data: callLogs, error: queryError } = await query;
+
+      if (queryError) {
+        throw queryError;
+      }
 
       res.status(200).json({
         success: true,
-        data: callLogs,
-        count: callLogs.length
+        data: callLogs || [],
+        count: (callLogs || []).length
       });
 
     } catch (error) {

@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "13.0.5"
+    PostgrestVersion: "14.5"
   }
   public: {
     Tables: {
@@ -192,112 +192,51 @@ export type Database = {
       }
       appraisals: {
         Row: {
-          ai_overall_score: number | null
-          ai_strengths: string[] | null
-          ai_suggested_increment_max: number | null
-          ai_suggested_increment_min: number | null
-          ai_weaknesses: string[] | null
           appraisal_period: string
-          approved_at: string | null
-          approved_by: string | null
-          attendance_score: number | null
           created_at: string
-          culture_score: number | null
           employee_comments: string | null
           end_date: string
-          hr_bonus_amount: number | null
-          hr_increment_percentage: number | null
-          hr_promotion_toggle: boolean | null
-          hr_rating: number | null
-          hr_remarks: string | null
           id: string
-          is_final_approved: boolean | null
           manager_comments: string | null
           overall_rating: number | null
-          performance_score: number | null
           reviewed_at: string | null
           reviewer_id: string
-          salary_after: number | null
-          salary_before: number | null
           start_date: string
           status: Database["public"]["Enums"]["appraisal_status"]
           updated_at: string
           user_id: string
         }
         Insert: {
-          ai_overall_score?: number | null
-          ai_strengths?: string[] | null
-          ai_suggested_increment_max?: number | null
-          ai_suggested_increment_min?: number | null
-          ai_weaknesses?: string[] | null
           appraisal_period: string
-          approved_at?: string | null
-          approved_by?: string | null
-          attendance_score?: number | null
           created_at?: string
-          culture_score?: number | null
           employee_comments?: string | null
           end_date: string
-          hr_bonus_amount?: number | null
-          hr_increment_percentage?: number | null
-          hr_promotion_toggle?: boolean | null
-          hr_rating?: number | null
-          hr_remarks?: string | null
           id?: string
-          is_final_approved?: boolean | null
           manager_comments?: string | null
           overall_rating?: number | null
-          performance_score?: number | null
           reviewed_at?: string | null
           reviewer_id: string
-          salary_after?: number | null
-          salary_before?: number | null
           start_date: string
           status?: Database["public"]["Enums"]["appraisal_status"]
           updated_at?: string
           user_id: string
         }
         Update: {
-          ai_overall_score?: number | null
-          ai_strengths?: string[] | null
-          ai_suggested_increment_max?: number | null
-          ai_suggested_increment_min?: number | null
-          ai_weaknesses?: string[] | null
           appraisal_period?: string
-          approved_at?: string | null
-          approved_by?: string | null
-          attendance_score?: number | null
           created_at?: string
-          culture_score?: number | null
           employee_comments?: string | null
           end_date?: string
-          hr_bonus_amount?: number | null
-          hr_increment_percentage?: number | null
-          hr_promotion_toggle?: boolean | null
-          hr_rating?: number | null
-          hr_remarks?: string | null
           id?: string
-          is_final_approved?: boolean | null
           manager_comments?: string | null
           overall_rating?: number | null
-          performance_score?: number | null
           reviewed_at?: string | null
           reviewer_id?: string
-          salary_after?: number | null
-          salary_before?: number | null
           start_date?: string
           status?: Database["public"]["Enums"]["appraisal_status"]
           updated_at?: string
           user_id?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "appraisals_approved_by_fkey"
-            columns: ["approved_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "appraisals_reviewer_id_fkey"
             columns: ["reviewer_id"]
@@ -359,6 +298,7 @@ export type Database = {
       assignment_rules: {
         Row: {
           assignment_method: string
+          assignment_target: string
           created_at: string
           description: string | null
           id: string
@@ -371,6 +311,7 @@ export type Database = {
         }
         Insert: {
           assignment_method?: string
+          assignment_target?: string
           created_at?: string
           description?: string | null
           id?: string
@@ -383,6 +324,7 @@ export type Database = {
         }
         Update: {
           assignment_method?: string
+          assignment_target?: string
           created_at?: string
           description?: string | null
           id?: string
@@ -740,6 +682,59 @@ export type Database = {
           },
         ]
       }
+      calling_platforms: {
+        Row: {
+          api_token: string | null
+          created_at: string
+          did_number: string | null
+          id: string
+          organization_id: string
+          platform_name: string
+          provider: string
+          status: string
+          updated_at: string
+          virtual_number: string | null
+          webhook_secret: string
+          webhook_url: string | null
+        }
+        Insert: {
+          api_token?: string | null
+          created_at?: string
+          did_number?: string | null
+          id?: string
+          organization_id: string
+          platform_name: string
+          provider: string
+          status?: string
+          updated_at?: string
+          virtual_number?: string | null
+          webhook_secret: string
+          webhook_url?: string | null
+        }
+        Update: {
+          api_token?: string | null
+          created_at?: string
+          did_number?: string | null
+          id?: string
+          organization_id?: string
+          platform_name?: string
+          provider?: string
+          status?: string
+          updated_at?: string
+          virtual_number?: string | null
+          webhook_secret?: string
+          webhook_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calling_platforms_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       chats: {
         Row: {
           buyer_id: string | null
@@ -787,11 +782,9 @@ export type Database = {
           created_at: string | null
           email: string
           full_name: string
-          google_id: string | null
           gst_number: string | null
           id: string
           is_approved: boolean | null
-          onboarding_status: string | null
           pan_number: string | null
           password_hash: string
           phone: string
@@ -812,11 +805,9 @@ export type Database = {
           created_at?: string | null
           email: string
           full_name: string
-          google_id?: string | null
           gst_number?: string | null
           id: string
           is_approved?: boolean | null
-          onboarding_status?: string | null
           pan_number?: string | null
           password_hash: string
           phone: string
@@ -837,11 +828,9 @@ export type Database = {
           created_at?: string | null
           email?: string
           full_name?: string
-          google_id?: string | null
           gst_number?: string | null
           id?: string
           is_approved?: boolean | null
-          onboarding_status?: string | null
           pan_number?: string | null
           password_hash?: string
           phone?: string
@@ -891,6 +880,47 @@ export type Database = {
           updated_at?: string | null
         }
         Relationships: []
+      }
+      designations: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          is_active: boolean
+          name: string
+          organization_id: string
+          slug: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          organization_id: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          organization_id?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "designations_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       employee_kpis: {
         Row: {
@@ -1201,7 +1231,7 @@ export type Database = {
           is_anonymous?: boolean | null
           messages?: Json | null
           metadata?: Json | null
-          organization_id?: string
+          organization_id: string
           priority?: Database["public"]["Enums"]["feedback_priority"]
           rating?: number | null
           recipient_id?: string | null
@@ -1663,6 +1693,71 @@ export type Database = {
           },
         ]
       }
+      hierarchy_visibility_grants: {
+        Row: {
+          anchor_id: string
+          created_at: string
+          granted_by: string | null
+          id: string
+          include_subtree: boolean
+          notes: string | null
+          organization_id: string
+          updated_at: string
+          viewer_id: string
+        }
+        Insert: {
+          anchor_id: string
+          created_at?: string
+          granted_by?: string | null
+          id?: string
+          include_subtree?: boolean
+          notes?: string | null
+          organization_id: string
+          updated_at?: string
+          viewer_id: string
+        }
+        Update: {
+          anchor_id?: string
+          created_at?: string
+          granted_by?: string | null
+          id?: string
+          include_subtree?: boolean
+          notes?: string | null
+          organization_id?: string
+          updated_at?: string
+          viewer_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hierarchy_visibility_grants_anchor_id_fkey"
+            columns: ["anchor_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hierarchy_visibility_grants_granted_by_fkey"
+            columns: ["granted_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hierarchy_visibility_grants_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hierarchy_visibility_grants_viewer_id_fkey"
+            columns: ["viewer_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       holidays: {
         Row: {
           created_at: string
@@ -1945,6 +2040,78 @@ export type Database = {
           },
         ]
       }
+      job_applications: {
+        Row: {
+          assigned_hr_id: string | null
+          candidate_email: string
+          candidate_name: string
+          candidate_phone: string | null
+          candidate_resume_url: string | null
+          created_at: string
+          id: string
+          notes: string | null
+          organization_id: string
+          position_applied: string | null
+          rejection_reason: string | null
+          shortlisted_at: string | null
+          source: string
+          status: string
+          updated_at: string
+          web_page: string | null
+        }
+        Insert: {
+          assigned_hr_id?: string | null
+          candidate_email: string
+          candidate_name: string
+          candidate_phone?: string | null
+          candidate_resume_url?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          organization_id: string
+          position_applied?: string | null
+          rejection_reason?: string | null
+          shortlisted_at?: string | null
+          source?: string
+          status?: string
+          updated_at?: string
+          web_page?: string | null
+        }
+        Update: {
+          assigned_hr_id?: string | null
+          candidate_email?: string
+          candidate_name?: string
+          candidate_phone?: string | null
+          candidate_resume_url?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          organization_id?: string
+          position_applied?: string | null
+          rejection_reason?: string | null
+          shortlisted_at?: string | null
+          source?: string
+          status?: string
+          updated_at?: string
+          web_page?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_applications_assigned_hr_id_fkey"
+            columns: ["assigned_hr_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "job_applications_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       kpi_templates: {
         Row: {
           category: string | null
@@ -1992,6 +2159,41 @@ export type Database = {
           },
         ]
       }
+      lead_source_tracking: {
+        Row: {
+          created_at: string
+          id: number
+          lead_id: string
+          source_count: number
+          source_name: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: number
+          lead_id: string
+          source_count?: number
+          source_name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          lead_id?: string
+          source_count?: number
+          source_name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_source_tracking_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       leads: {
         Row: {
           activity_time: string | null
@@ -2022,6 +2224,7 @@ export type Database = {
           description: string | null
           email: string | null
           email_opt_out: boolean | null
+          enquiry_count: number
           fax: string | null
           first_name: string | null
           form_data: Json | null
@@ -2059,6 +2262,7 @@ export type Database = {
           time: string | null
           title: string | null
           twitter: string | null
+          updated_at: string | null
           web_page: string | null
           website: string | null
         }
@@ -2091,6 +2295,7 @@ export type Database = {
           description?: string | null
           email?: string | null
           email_opt_out?: boolean | null
+          enquiry_count?: number
           fax?: string | null
           first_name?: string | null
           form_data?: Json | null
@@ -2128,6 +2333,7 @@ export type Database = {
           time?: string | null
           title?: string | null
           twitter?: string | null
+          updated_at?: string | null
           web_page?: string | null
           website?: string | null
         }
@@ -2160,6 +2366,7 @@ export type Database = {
           description?: string | null
           email?: string | null
           email_opt_out?: boolean | null
+          enquiry_count?: number
           fax?: string | null
           first_name?: string | null
           form_data?: Json | null
@@ -2197,6 +2404,7 @@ export type Database = {
           time?: string | null
           title?: string | null
           twitter?: string | null
+          updated_at?: string | null
           web_page?: string | null
           website?: string | null
         }
@@ -2291,7 +2499,7 @@ export type Database = {
           id: string
           is_short_leave: boolean
           leave_type_id: string
-          reason: string
+          reason: string | null
           rejection_reason: string | null
           sl_date: string | null
           sl_hours: number | null
@@ -2310,7 +2518,7 @@ export type Database = {
           id?: string
           is_short_leave?: boolean
           leave_type_id: string
-          reason: string
+          reason?: string | null
           rejection_reason?: string | null
           sl_date?: string | null
           sl_hours?: number | null
@@ -2329,7 +2537,7 @@ export type Database = {
           id?: string
           is_short_leave?: boolean
           leave_type_id?: string
-          reason?: string
+          reason?: string | null
           rejection_reason?: string | null
           sl_date?: string | null
           sl_hours?: number | null
@@ -2370,7 +2578,7 @@ export type Database = {
           created_at: string
           id: string
           is_active: boolean
-          is_encashable: boolean | null
+          is_encashable: boolean
           is_short_leave: boolean
           max_carry_forward_days: number | null
           max_days_per_month: number | null
@@ -2379,8 +2587,8 @@ export type Database = {
           max_leaves_per_month: number | null
           name: string
           organization_id: string
-          probation_eligible: boolean | null
-          probation_months_required: number | null
+          probation_eligible: boolean
+          probation_months_required: number
           requires_approval: boolean
           updated_at: string
         }
@@ -2389,7 +2597,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_active?: boolean
-          is_encashable?: boolean | null
+          is_encashable?: boolean
           is_short_leave?: boolean
           max_carry_forward_days?: number | null
           max_days_per_month?: number | null
@@ -2398,8 +2606,8 @@ export type Database = {
           max_leaves_per_month?: number | null
           name: string
           organization_id: string
-          probation_eligible?: boolean | null
-          probation_months_required?: number | null
+          probation_eligible?: boolean
+          probation_months_required?: number
           requires_approval?: boolean
           updated_at?: string
         }
@@ -2408,7 +2616,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_active?: boolean
-          is_encashable?: boolean | null
+          is_encashable?: boolean
           is_short_leave?: boolean
           max_carry_forward_days?: number | null
           max_days_per_month?: number | null
@@ -2417,8 +2625,8 @@ export type Database = {
           max_leaves_per_month?: number | null
           name?: string
           organization_id?: string
-          probation_eligible?: boolean | null
-          probation_months_required?: number | null
+          probation_eligible?: boolean
+          probation_months_required?: number
           requires_approval?: boolean
           updated_at?: string
         }
@@ -2591,6 +2799,44 @@ export type Database = {
           },
         ]
       }
+      migration_parity_reports: {
+        Row: {
+          created_at: string
+          failed_users: number
+          id: string
+          mismatches: Json
+          organization_id: string | null
+          passed_users: number
+          total_users: number
+        }
+        Insert: {
+          created_at?: string
+          failed_users?: number
+          id?: string
+          mismatches?: Json
+          organization_id?: string | null
+          passed_users?: number
+          total_users?: number
+        }
+        Update: {
+          created_at?: string
+          failed_users?: number
+          id?: string
+          mismatches?: Json
+          organization_id?: string | null
+          passed_users?: number
+          total_users?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "migration_parity_reports_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notices: {
         Row: {
           author_id: string
@@ -2671,7 +2917,7 @@ export type Database = {
           send_at: string | null
           sent_at: string | null
           title: string
-          type: string
+          type: Database["public"]["Enums"]["crm_notification_type"]
           user_id: string
         }
         Insert: {
@@ -2690,7 +2936,7 @@ export type Database = {
           send_at?: string | null
           sent_at?: string | null
           title: string
-          type: string
+          type: Database["public"]["Enums"]["crm_notification_type"]
           user_id: string
         }
         Update: {
@@ -2709,7 +2955,7 @@ export type Database = {
           send_at?: string | null
           sent_at?: string | null
           title?: string
-          type?: string
+          type?: Database["public"]["Enums"]["crm_notification_type"]
           user_id?: string
         }
         Relationships: [
@@ -2859,6 +3105,50 @@ export type Database = {
           {
             foreignKeyName: "organization_tata_tele_config_organization_id_fkey"
             columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organizations: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          organization_token: string | null
+          owner_user_id: string | null
+          settings: Json
+          slug: string
+          status: Database["public"]["Enums"]["crm_user_status"]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id: string
+          name: string
+          organization_token?: string | null
+          owner_user_id?: string | null
+          settings?: Json
+          slug: string
+          status?: Database["public"]["Enums"]["crm_user_status"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          organization_token?: string | null
+          owner_user_id?: string | null
+          settings?: Json
+          slug?: string
+          status?: Database["public"]["Enums"]["crm_user_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organizations_owner_user_id_fkey"
+            columns: ["owner_user_id"]
             isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
@@ -3140,54 +3430,6 @@ export type Database = {
           },
         ]
       }
-      peer_ratings: {
-        Row: {
-          comments: string | null
-          created_at: string
-          id: string
-          period: string
-          rater_id: string
-          rating: number
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          comments?: string | null
-          created_at?: string
-          id?: string
-          period: string
-          rater_id: string
-          rating: number
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          comments?: string | null
-          created_at?: string
-          id?: string
-          period?: string
-          rater_id?: string
-          rating?: number
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "peer_ratings_rater_id_fkey"
-            columns: ["rater_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "peer_ratings_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       plots: {
         Row: {
           block_id: string | null
@@ -3200,6 +3442,8 @@ export type Database = {
           hold_valid_till: string | null
           id: string
           length: number | null
+          overdue_price: number | null
+          overdue_price_date: string | null
           plot_number: string
           plot_size: string | null
           price: number | null
@@ -3226,6 +3470,8 @@ export type Database = {
           hold_valid_till?: string | null
           id?: string
           length?: number | null
+          overdue_price?: number | null
+          overdue_price_date?: string | null
           plot_number: string
           plot_size?: string | null
           price?: number | null
@@ -3252,6 +3498,8 @@ export type Database = {
           hold_valid_till?: string | null
           id?: string
           length?: number | null
+          overdue_price?: number | null
+          overdue_price_date?: string | null
           plot_number?: string
           plot_size?: string | null
           price?: number | null
@@ -3680,6 +3928,216 @@ export type Database = {
           },
         ]
       }
+      recruitment_applications: {
+        Row: {
+          assigned_hr_id: string | null
+          completed_at: string | null
+          created_at: string
+          current_stage_id: string | null
+          date_of_joining: string | null
+          id: string
+          job_application_id: string
+          notes: string | null
+          organization_id: string
+          rejection_reason: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          assigned_hr_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          current_stage_id?: string | null
+          date_of_joining?: string | null
+          id?: string
+          job_application_id: string
+          notes?: string | null
+          organization_id: string
+          rejection_reason?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_hr_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          current_stage_id?: string | null
+          date_of_joining?: string | null
+          id?: string
+          job_application_id?: string
+          notes?: string | null
+          organization_id?: string
+          rejection_reason?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recruitment_applications_assigned_hr_id_fkey"
+            columns: ["assigned_hr_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recruitment_applications_current_stage_id_fkey"
+            columns: ["current_stage_id"]
+            isOneToOne: false
+            referencedRelation: "recruitment_stage_configs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recruitment_applications_job_app_fkey"
+            columns: ["job_application_id"]
+            isOneToOne: true
+            referencedRelation: "job_applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recruitment_applications_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recruitment_stage_configs: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          is_mandatory: boolean
+          organization_id: string
+          stage_name: string
+          stage_order: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          is_mandatory?: boolean
+          organization_id: string
+          stage_name: string
+          stage_order: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          is_mandatory?: boolean
+          organization_id?: string
+          stage_name?: string
+          stage_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recruitment_stage_configs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recruitment_stage_progress: {
+        Row: {
+          completed_at: string | null
+          completed_by: string | null
+          created_at: string
+          id: string
+          notes: string | null
+          recruitment_application_id: string
+          stage_id: string
+          status: string
+        }
+        Insert: {
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          recruitment_application_id: string
+          stage_id: string
+          status?: string
+        }
+        Update: {
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          recruitment_application_id?: string
+          stage_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recruitment_stage_progress_app_fkey"
+            columns: ["recruitment_application_id"]
+            isOneToOne: false
+            referencedRelation: "recruitment_applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recruitment_stage_progress_completed_by_fkey"
+            columns: ["completed_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recruitment_stage_progress_stage_fkey"
+            columns: ["stage_id"]
+            isOneToOne: false
+            referencedRelation: "recruitment_stage_configs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reporting_closure: {
+        Row: {
+          ancestor_id: string
+          depth: number
+          descendant_id: string
+          organization_id: string
+        }
+        Insert: {
+          ancestor_id: string
+          depth?: number
+          descendant_id: string
+          organization_id: string
+        }
+        Update: {
+          ancestor_id?: string
+          depth?: number
+          descendant_id?: string
+          organization_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reporting_closure_ancestor_id_fkey"
+            columns: ["ancestor_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reporting_closure_descendant_id_fkey"
+            columns: ["descendant_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reporting_closure_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sale_items: {
         Row: {
           created_at: string
@@ -3828,18 +4286,143 @@ export type Database = {
         }
         Relationships: []
       }
+      support_ticket_messages: {
+        Row: {
+          attachments: Json | null
+          created_at: string | null
+          id: string
+          is_internal: boolean | null
+          message: string
+          ticket_id: string
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          attachments?: Json | null
+          created_at?: string | null
+          id?: string
+          is_internal?: boolean | null
+          message: string
+          ticket_id: string
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          attachments?: Json | null
+          created_at?: string | null
+          id?: string
+          is_internal?: boolean | null
+          message?: string
+          ticket_id?: string
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_ticket_messages_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "support_tickets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "support_ticket_messages_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      support_tickets: {
+        Row: {
+          assigned_to: string
+          attachments: Json | null
+          closed_at: string | null
+          created_at: string | null
+          created_by: string
+          description: string | null
+          id: string
+          organization_id: string | null
+          priority: Database["public"]["Enums"]["ticket_priority"] | null
+          resolved_at: string | null
+          status: Database["public"]["Enums"]["ticket_status"] | null
+          subject: string
+          tags: string[] | null
+          ticket_number: string
+          updated_at: string | null
+        }
+        Insert: {
+          assigned_to: string
+          attachments?: Json | null
+          closed_at?: string | null
+          created_at?: string | null
+          created_by: string
+          description?: string | null
+          id?: string
+          organization_id?: string | null
+          priority?: Database["public"]["Enums"]["ticket_priority"] | null
+          resolved_at?: string | null
+          status?: Database["public"]["Enums"]["ticket_status"] | null
+          subject: string
+          tags?: string[] | null
+          ticket_number: string
+          updated_at?: string | null
+        }
+        Update: {
+          assigned_to?: string
+          attachments?: Json | null
+          closed_at?: string | null
+          created_at?: string | null
+          created_by?: string
+          description?: string | null
+          id?: string
+          organization_id?: string | null
+          priority?: Database["public"]["Enums"]["ticket_priority"] | null
+          resolved_at?: string | null
+          status?: Database["public"]["Enums"]["ticket_status"] | null
+          subject?: string
+          tags?: string[] | null
+          ticket_number?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_tickets_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "support_tickets_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "support_tickets_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       timeline_events: {
         Row: {
           agent_id: string
           created_at: string | null
           description: string | null
           duration: number | null
+          entity_type: string
           event_date: string | null
           event_subtype: string
           event_type: string
           id: string
           is_private: boolean | null
-          lead_id: string
+          lead_id: string | null
           metadata: Json | null
           organization_id: string
           outcome: string | null
@@ -3852,12 +4435,13 @@ export type Database = {
           created_at?: string | null
           description?: string | null
           duration?: number | null
+          entity_type?: string
           event_date?: string | null
           event_subtype: string
           event_type: string
           id?: string
           is_private?: boolean | null
-          lead_id: string
+          lead_id?: string | null
           metadata?: Json | null
           organization_id: string
           outcome?: string | null
@@ -3870,12 +4454,13 @@ export type Database = {
           created_at?: string | null
           description?: string | null
           duration?: number | null
+          entity_type?: string
           event_date?: string | null
           event_subtype?: string
           event_type?: string
           id?: string
           is_private?: boolean | null
-          lead_id?: string
+          lead_id?: string | null
           metadata?: Json | null
           organization_id?: string
           outcome?: string | null
@@ -4137,6 +4722,122 @@ export type Database = {
           },
         ]
       }
+      user_activity_logs: {
+        Row: {
+          activity_name: string
+          activity_type: string
+          created_at: string | null
+          details: Json | null
+          id: string
+          ip_address: string | null
+          session_id: string | null
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          activity_name: string
+          activity_type: string
+          created_at?: string | null
+          details?: Json | null
+          id?: string
+          ip_address?: string | null
+          session_id?: string | null
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          activity_name?: string
+          activity_type?: string
+          created_at?: string | null
+          details?: Json | null
+          id?: string
+          ip_address?: string | null
+          session_id?: string | null
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_activity_logs_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "user_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_activity_logs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_sessions: {
+        Row: {
+          active_duration: number | null
+          browser: string | null
+          created_at: string | null
+          device: string | null
+          id: string
+          ip_address: string | null
+          is_active: boolean | null
+          last_activity_at: string | null
+          location_city: string | null
+          location_country: string | null
+          login_at: string | null
+          logout_at: string | null
+          os: string | null
+          session_token: string | null
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          active_duration?: number | null
+          browser?: string | null
+          created_at?: string | null
+          device?: string | null
+          id?: string
+          ip_address?: string | null
+          is_active?: boolean | null
+          last_activity_at?: string | null
+          location_city?: string | null
+          location_country?: string | null
+          login_at?: string | null
+          logout_at?: string | null
+          os?: string | null
+          session_token?: string | null
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          active_duration?: number | null
+          browser?: string | null
+          created_at?: string | null
+          device?: string | null
+          id?: string
+          ip_address?: string | null
+          is_active?: boolean | null
+          last_activity_at?: string | null
+          location_city?: string | null
+          location_country?: string | null
+          login_at?: string | null
+          logout_at?: string | null
+          os?: string | null
+          session_token?: string | null
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_sessions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_subscriptions: {
         Row: {
           auto_renew: boolean | null
@@ -4190,6 +4891,7 @@ export type Database = {
       users: {
         Row: {
           aadhaar_number: string | null
+          account_class: Database["public"]["Enums"]["account_class"]
           address: string | null
           agent_type: string | null
           auth_provider: string | null
@@ -4207,6 +4909,7 @@ export type Database = {
           deduction_per_late: number | null
           department: string | null
           designation: string | null
+          designation_id: string | null
           device_type: string | null
           email: string
           email_verified: boolean | null
@@ -4215,8 +4918,8 @@ export type Database = {
           emergency_contact_relation: string | null
           employee_id: string | null
           employment_status:
-            | Database["public"]["Enums"]["employment_status"]
-            | null
+          | Database["public"]["Enums"]["employment_status"]
+          | null
           employment_type: Database["public"]["Enums"]["employment_type"] | null
           esi_amount: number | null
           esi_enabled: boolean | null
@@ -4237,10 +4940,11 @@ export type Database = {
           last_seen: string | null
           last_token_refresh: string | null
           lead_statuses: string[] | null
+          manager_id: string | null
           name: string
           onboarding_status:
-            | Database["public"]["Enums"]["onboarding_status"]
-            | null
+          | Database["public"]["Enums"]["onboarding_status"]
+          | null
           organization_id: string | null
           organization_token: string | null
           overtime_rate: number | null
@@ -4268,6 +4972,7 @@ export type Database = {
           source: string | null
           state: string | null
           status: Database["public"]["Enums"]["crm_user_status"]
+          system_role: Database["public"]["Enums"]["system_role"] | null
           tata_extension: string | null
           temp_password: string | null
           token_active: boolean | null
@@ -4277,6 +4982,7 @@ export type Database = {
         }
         Insert: {
           aadhaar_number?: string | null
+          account_class?: Database["public"]["Enums"]["account_class"]
           address?: string | null
           agent_type?: string | null
           auth_provider?: string | null
@@ -4294,6 +5000,7 @@ export type Database = {
           deduction_per_late?: number | null
           department?: string | null
           designation?: string | null
+          designation_id?: string | null
           device_type?: string | null
           email: string
           email_verified?: boolean | null
@@ -4302,11 +5009,11 @@ export type Database = {
           emergency_contact_relation?: string | null
           employee_id?: string | null
           employment_status?:
-            | Database["public"]["Enums"]["employment_status"]
-            | null
+          | Database["public"]["Enums"]["employment_status"]
+          | null
           employment_type?:
-            | Database["public"]["Enums"]["employment_type"]
-            | null
+          | Database["public"]["Enums"]["employment_type"]
+          | null
           esi_amount?: number | null
           esi_enabled?: boolean | null
           expo_push_token?: string | null
@@ -4326,10 +5033,11 @@ export type Database = {
           last_seen?: string | null
           last_token_refresh?: string | null
           lead_statuses?: string[] | null
+          manager_id?: string | null
           name: string
           onboarding_status?:
-            | Database["public"]["Enums"]["onboarding_status"]
-            | null
+          | Database["public"]["Enums"]["onboarding_status"]
+          | null
           organization_id?: string | null
           organization_token?: string | null
           overtime_rate?: number | null
@@ -4357,6 +5065,7 @@ export type Database = {
           source?: string | null
           state?: string | null
           status?: Database["public"]["Enums"]["crm_user_status"]
+          system_role?: Database["public"]["Enums"]["system_role"] | null
           tata_extension?: string | null
           temp_password?: string | null
           token_active?: boolean | null
@@ -4366,6 +5075,7 @@ export type Database = {
         }
         Update: {
           aadhaar_number?: string | null
+          account_class?: Database["public"]["Enums"]["account_class"]
           address?: string | null
           agent_type?: string | null
           auth_provider?: string | null
@@ -4383,6 +5093,7 @@ export type Database = {
           deduction_per_late?: number | null
           department?: string | null
           designation?: string | null
+          designation_id?: string | null
           device_type?: string | null
           email?: string
           email_verified?: boolean | null
@@ -4391,11 +5102,11 @@ export type Database = {
           emergency_contact_relation?: string | null
           employee_id?: string | null
           employment_status?:
-            | Database["public"]["Enums"]["employment_status"]
-            | null
+          | Database["public"]["Enums"]["employment_status"]
+          | null
           employment_type?:
-            | Database["public"]["Enums"]["employment_type"]
-            | null
+          | Database["public"]["Enums"]["employment_type"]
+          | null
           esi_amount?: number | null
           esi_enabled?: boolean | null
           expo_push_token?: string | null
@@ -4415,10 +5126,11 @@ export type Database = {
           last_seen?: string | null
           last_token_refresh?: string | null
           lead_statuses?: string[] | null
+          manager_id?: string | null
           name?: string
           onboarding_status?:
-            | Database["public"]["Enums"]["onboarding_status"]
-            | null
+          | Database["public"]["Enums"]["onboarding_status"]
+          | null
           organization_id?: string | null
           organization_token?: string | null
           overtime_rate?: number | null
@@ -4446,6 +5158,7 @@ export type Database = {
           source?: string | null
           state?: string | null
           status?: Database["public"]["Enums"]["crm_user_status"]
+          system_role?: Database["public"]["Enums"]["system_role"] | null
           tata_extension?: string | null
           temp_password?: string | null
           token_active?: boolean | null
@@ -4455,8 +5168,22 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "users_designation_id_fkey"
+            columns: ["designation_id"]
+            isOneToOne: false
+            referencedRelation: "designations"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "users_hr_manager_id_fkey"
             columns: ["hr_manager_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "users_manager_id_fkey"
+            columns: ["manager_id"]
             isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
@@ -4506,6 +5233,7 @@ export type Database = {
           organization_id: string
           organization_token: string
           rule_id: string | null
+          source_type: string
           updated_at: string
           website_name: string
           website_url: string
@@ -4517,6 +5245,7 @@ export type Database = {
           organization_id: string
           organization_token: string
           rule_id?: string | null
+          source_type?: string
           updated_at?: string
           website_name: string
           website_url: string
@@ -4528,6 +5257,7 @@ export type Database = {
           organization_id?: string
           organization_token?: string
           rule_id?: string | null
+          source_type?: string
           updated_at?: string
           website_name?: string
           website_url?: string
@@ -4776,64 +5506,36 @@ export type Database = {
       }
     }
     Views: {
-      last_messages: {
-        Row: {
-          chat_id: string | null
-          content: string | null
-          created_at: string | null
-          id: string | null
-          is_read: boolean | null
-          sender_id: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "messages_chat_id_fkey"
-            columns: ["chat_id"]
-            isOneToOne: false
-            referencedRelation: "chats"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      unread_message_counts: {
-        Row: {
-          chat_id: string | null
-          sender_id: string | null
-          unread_count: number | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "messages_chat_id_fkey"
-            columns: ["chat_id"]
-            isOneToOne: false
-            referencedRelation: "chats"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
+      [_ in never]: never
     }
     Functions: {
-      get_user_fcm_tokens: {
-        Args: { p_user_id: string }
-        Returns: {
-          device_type: string
-          fcm_token: string
-        }[]
-      }
+      [_ in never]: never
     }
     Enums: {
+      account_class: "internal" | "channel_partner" | "independent_agent"
       appraisal_feedback_type: "strength" | "improvement_area" | "goal"
       appraisal_status: "draft" | "in_progress" | "completed" | "cancelled"
       attendance_source: "biometric" | "manual" | "mobile_app"
-      attendance_status: "present" | "absent" | "half_day" | "on_leave"
+      attendance_status:
+      | "present"
+      | "absent"
+      | "half_day"
+      | "on_leave"
+      | "short_leave"
       biometric_sync_status: "success" | "failed" | "partial"
       biometric_sync_type: "attendance" | "users" | "full"
+      broadcast_status:
+      | "pending"
+      | "processing"
+      | "completed"
+      | "failed"
+      | "cancelled"
       crm_lead_priority: "Normal" | "High" | "Urgent"
       crm_notification_delivery_status:
-        | "pending"
-        | "sent"
-        | "failed"
-        | "delivered"
+      | "pending"
+      | "sent"
+      | "failed"
+      | "delivered"
       crm_notification_priority: "low" | "normal" | "high" | "urgent"
       crm_notification_type:
         | "lead_assigned"
@@ -4846,66 +5548,79 @@ export type Database = {
         | "integration_sync"
         | "task_reminder"
         | "message"
+        | "deal_created"
+        | "feedback_message"
+        | "task_assigned"
+        | "unit_booked"
+        | "unit_registered"
       crm_role:
         | "administrator"
+        | "organization"
+        | "hr"
+        | "channel_partner"
+        | "independent_agent"
+        | "manager"
+        | "other"
         | "super_admin"
         | "sub_admin"
         | "user"
-        | "organization"
-        | "manager"
         | "agent"
-        | "hr"
-        | "other"
-        | "channel_partner"
-        | "independent_agent"
-      crm_user_status: "active" | "inactive" | "suspended"
-      employment_status: "active" | "on_leave" | "terminated" | "resigned"
+      crm_user_status: "active" | "inactive" | "suspended" | "pending"
+      employment_status: "active" | "inactive" | "terminated" | "resigned"
       employment_type: "full_time" | "part_time" | "contract" | "intern"
       feedback_priority: "low" | "medium" | "high"
       feedback_recipient_type: "hr" | "manager" | "organization" | "individual"
       feedback_status: "new" | "in_progress" | "waiting" | "resolved" | "closed"
       feedback_type: "complaint" | "suggestion" | "appreciation" | "issue"
       hrms_document_type:
-        | "offer_letter"
-        | "id_proof"
-        | "address_proof"
-        | "experience_certificate"
-        | "salary_slip"
-        | "policy"
-        | "other"
+      | "offer_letter"
+      | "id_proof"
+      | "address_proof"
+      | "experience_certificate"
+      | "salary_slip"
+      | "policy"
+      | "other"
       hrms_task_priority: "low" | "normal" | "high" | "urgent"
       hrms_task_status:
-        | "pending"
-        | "in_progress"
-        | "completed"
-        | "overdue"
-        | "cancelled"
+      | "pending"
+      | "in_progress"
+      | "completed"
+      | "overdue"
+      | "cancelled"
       kpi_status: "on_track" | "at_risk" | "below_target"
       leave_request_status: "pending" | "approved" | "rejected" | "cancelled"
-      onboarding_status: "pending" | "in_progress" | "completed" | "rejected"
+      onboarding_status: "pending" | "in_progress" | "completed"
       payroll_sync_status: "success" | "failed" | "partial"
       payroll_sync_type: "salary" | "incentive" | "attendance" | "full"
       plot_status:
-        | "available"
-        | "sold"
-        | "hold"
-        | "strong_hold"
-        | "registry"
-        | "resell"
+      | "available"
+      | "sold"
+      | "hold"
+      | "strong_hold"
+      | "registry"
+      | "resell"
       profile_type:
-        | "site_manager"
-        | "engineer"
-        | "accountant"
-        | "receptionist"
-        | "it"
-        | "trainer"
+      | "site_manager"
+      | "engineer"
+      | "accountant"
+      | "receptionist"
+      | "it"
+      | "trainer"
+      system_role: "administrator" | "organization" | "user"
       task_status: "open" | "closed"
       task_type: "call" | "meeting" | "email"
-      unit_release_request_status:
-        | "requested"
-        | "approved"
-        | "rejected"
+      ticket_priority: "low" | "medium" | "high" | "urgent"
+      ticket_status:
+        | "pending"
+        | "in_progress"
+        | "resolved"
+        | "closed"
         | "cancelled"
+      unit_release_request_status:
+      | "requested"
+      | "approved"
+      | "rejected"
+      | "cancelled"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -4919,126 +5634,140 @@ type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
 
 export type Tables<
   DefaultSchemaTableNameOrOptions extends
-    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
-    | { schema: keyof DatabaseWithoutInternals },
+  | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  | { schema: keyof DatabaseWithoutInternals },
   TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
-        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+  ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+    DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+  : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
   ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
-      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+    DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
       Row: infer R
     }
-    ? R
-    : never
+  ? R
+  : never
   : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])
-    ? (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
-        Row: infer R
-      }
-      ? R
-      : never
-    : never
+    DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] &
+    DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+  ? R
+  : never
+  : never
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
+  | keyof DefaultSchema["Tables"]
+  | { schema: keyof DatabaseWithoutInternals },
   TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+  ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+  : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-      Insert: infer I
-    }
-    ? I
-    : never
+    Insert: infer I
+  }
+  ? I
+  : never
   : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-        Insert: infer I
-      }
-      ? I
-      : never
-    : never
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+    Insert: infer I
+  }
+  ? I
+  : never
+  : never
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
+  | keyof DefaultSchema["Tables"]
+  | { schema: keyof DatabaseWithoutInternals },
   TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+  ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+  : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-      Update: infer U
-    }
-    ? U
-    : never
+    Update: infer U
+  }
+  ? U
+  : never
   : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-        Update: infer U
-      }
-      ? U
-      : never
-    : never
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+    Update: infer U
+  }
+  ? U
+  : never
+  : never
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
-    | keyof DefaultSchema["Enums"]
-    | { schema: keyof DatabaseWithoutInternals },
+  | keyof DefaultSchema["Enums"]
+  | { schema: keyof DatabaseWithoutInternals },
   EnumName extends DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+  ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+  : never = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
   ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
-    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
-    : never
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
 
 export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
-    | keyof DefaultSchema["CompositeTypes"]
-    | { schema: keyof DatabaseWithoutInternals },
+  | keyof DefaultSchema["CompositeTypes"]
+  | { schema: keyof DatabaseWithoutInternals },
   CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+  ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+  : never = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
   ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
-    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
-    : never
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
 
 export const Constants = {
   public: {
     Enums: {
+      account_class: ["internal", "channel_partner", "independent_agent"],
       appraisal_feedback_type: ["strength", "improvement_area", "goal"],
       appraisal_status: ["draft", "in_progress", "completed", "cancelled"],
       attendance_source: ["biometric", "manual", "mobile_app"],
-      attendance_status: ["present", "absent", "half_day", "on_leave"],
+      attendance_status: [
+        "present",
+        "absent",
+        "half_day",
+        "on_leave",
+        "short_leave",
+      ],
       biometric_sync_status: ["success", "failed", "partial"],
       biometric_sync_type: ["attendance", "users", "full"],
+      broadcast_status: [
+        "pending",
+        "processing",
+        "completed",
+        "failed",
+        "cancelled",
+      ],
       crm_lead_priority: ["Normal", "High", "Urgent"],
       crm_notification_delivery_status: [
         "pending",
@@ -5058,22 +5787,27 @@ export const Constants = {
         "integration_sync",
         "task_reminder",
         "message",
+        "deal_created",
+        "feedback_message",
+        "task_assigned",
+        "unit_booked",
+        "unit_registered",
       ],
       crm_role: [
         "administrator",
+        "organization",
+        "hr",
+        "channel_partner",
+        "independent_agent",
+        "manager",
+        "other",
         "super_admin",
         "sub_admin",
         "user",
-        "organization",
-        "manager",
         "agent",
-        "hr",
-        "other",
-        "channel_partner",
-        "independent_agent",
       ],
-      crm_user_status: ["active", "inactive", "suspended"],
-      employment_status: ["active", "on_leave", "terminated", "resigned"],
+      crm_user_status: ["active", "inactive", "suspended", "pending"],
+      employment_status: ["active", "inactive", "terminated", "resigned"],
       employment_type: ["full_time", "part_time", "contract", "intern"],
       feedback_priority: ["low", "medium", "high"],
       feedback_recipient_type: ["hr", "manager", "organization", "individual"],
@@ -5098,7 +5832,7 @@ export const Constants = {
       ],
       kpi_status: ["on_track", "at_risk", "below_target"],
       leave_request_status: ["pending", "approved", "rejected", "cancelled"],
-      onboarding_status: ["pending", "in_progress", "completed", "rejected"],
+      onboarding_status: ["pending", "in_progress", "completed"],
       payroll_sync_status: ["success", "failed", "partial"],
       payroll_sync_type: ["salary", "incentive", "attendance", "full"],
       plot_status: [
@@ -5117,8 +5851,17 @@ export const Constants = {
         "it",
         "trainer",
       ],
+      system_role: ["administrator", "organization", "user"],
       task_status: ["open", "closed"],
       task_type: ["call", "meeting", "email"],
+      ticket_priority: ["low", "medium", "high", "urgent"],
+      ticket_status: [
+        "pending",
+        "in_progress",
+        "resolved",
+        "closed",
+        "cancelled",
+      ],
       unit_release_request_status: [
         "requested",
         "approved",

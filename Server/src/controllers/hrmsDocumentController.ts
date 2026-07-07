@@ -1,5 +1,8 @@
 import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
+import type { CustomRequest } from '../middleware/auth.js';
+import { getRequestAuthContext } from '../authorization/requestAuthContext.js';
+import { resolveDocumentQueryFilters } from '../authorization/hrmsScopeAuthorization.js';
 
 export class HrmsDocumentController {
   /**
@@ -7,7 +10,20 @@ export class HrmsDocumentController {
    */
   static async createDocument(req: Request, res: Response): Promise<void> {
     try {
-      const { user_id, document_type, title, file_path, file_name, file_size, mime_type, uploaded_by, is_confidential, expiry_date, metadata } = req.body;
+      const ctx = await getRequestAuthContext(req as CustomRequest);
+      if (!ctx) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+
+      let { user_id } = req.body;
+      const { document_type, title, file_path, file_name, file_size, mime_type, uploaded_by, is_confidential, expiry_date, metadata } = req.body;
+
+      const hasManagePermission = ctx.permissions.includes('manage_documents') || ctx.legacyRole === 'administrator' || ctx.legacyRole === 'organization';
+
+      if (!hasManagePermission) {
+        user_id = ctx.userId;
+      }
 
       const { data, error } = await supabase
         .from('hrms_documents')
@@ -40,46 +56,50 @@ export class HrmsDocumentController {
    */
   static async getDocuments(req: Request, res: Response): Promise<void> {
     try {
-      const { userId, documentType, organizationId } = req.query;
+      const ctx = await getRequestAuthContext(req as CustomRequest);
+      if (!ctx) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+
+      const { userId, documentType, organizationId, managerId } = req.query;
+
+      const scope = await resolveDocumentQueryFilters(ctx, {
+        ...(userId !== undefined ? { userId: userId as string | string[] } : {}),
+        ...(documentType !== undefined ? { documentType: documentType as string } : {}),
+        ...(organizationId !== undefined ? { organizationId: organizationId as string } : {}),
+        ...(managerId !== undefined ? { managerId: managerId as string } : {}),
+      });
 
       let query = supabase
         .from('hrms_documents')
         .select(`
           *,
           uploaded_by_user:users!hrms_documents_uploaded_by_fkey (id, name),
-          user:users!hrms_documents_user_id_fkey (id, name, email, organization_id)
+          user:users!hrms_documents_user_id_fkey!inner (id, name, email, organization_id, reporting_manager_id)
         `);
       
-      if (organizationId) {
-        // Filter by organization via the joined users table
-        query = query.eq('user.organization_id', organizationId);
-      } else if (userId) {
-        if (Array.isArray(userId)) {
-          const validIds = userId.filter(id => 
-            id && 
-            typeof id === 'string' && 
-            id !== '[object Object]' && 
-            !id.includes('[object') &&
-            id.length > 30
-          );
-          
-          if (validIds.length === 0) {
-            res.json({ success: true, data: [] });
-            return;
-          }
-          query = query.in('user_id', validIds);
+      if (scope.organizationId) {
+        query = query.eq('user.organization_id', scope.organizationId);
+        if (scope.userIds && scope.userIds.length === 1) {
+          query = query.eq('user_id', scope.userIds[0]);
+        } else if (scope.userIds && scope.userIds.length > 1) {
+          query = query.in('user_id', scope.userIds);
+        }
+      } else if (scope.userIds) {
+        if (scope.userIds.length === 0) {
+          res.json({ success: true, data: [] });
+          return;
+        }
+        if (scope.userIds.length === 1) {
+          query = query.eq('user_id', scope.userIds[0]);
         } else {
-          const userIdStr = String(userId);
-          if (userIdStr === '[object Object]' || userIdStr.includes('[object') || userIdStr.length <= 30) {
-            res.json({ success: true, data: [] });
-            return;
-          }
-          query = query.eq('user_id', userIdStr);
+          query = query.in('user_id', scope.userIds);
         }
       }
 
-      if (documentType) {
-        query = query.eq('document_type', documentType);
+      if (scope.documentType) {
+        query = query.eq('document_type', scope.documentType);
       }
 
       const { data, error } = await query.order('created_at', { ascending: false });

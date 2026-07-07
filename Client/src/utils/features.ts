@@ -5,7 +5,7 @@ import { SessionContextApi } from '../services/sessionContextService'
 const ADMIN_BLOCKED_FEATURES: CRMFeature[] = ['calling']
 
 // Feature descriptions for UI
-export const FEATURE_DESCRIPTIONS: Record<CRMFeature, string> = {
+export const FEATURE_DESCRIPTIONS: Partial<Record<CRMFeature, string>> = {
   leads: 'Manage and track all leads in your organization',
   deals: 'Track deals from lead to conversion',
   calling: 'Make and receive calls, view call history',
@@ -14,10 +14,22 @@ export const FEATURE_DESCRIPTIONS: Record<CRMFeature, string> = {
   analytics: 'View reports and performance analytics',
   team_management: 'Manage managers and agents in your team',
   assignment_rules: 'Configure automated lead assignment rules',
-  inventory_management: 'Manage real estate projects and plot inventory',
+  units: 'Manage real estate projects and plot inventory',
   hrms: 'Complete HRMS with employee management, attendance, leaves, performance, and payroll',
-  organizations_management: 'Create and manage organizations under administrator (Administrator-only)',
-  live_messages: 'Real-time WhatsApp messages for all leads'
+  personal_hrms: 'Employee self-service HRMS – view personal attendance, leaves, performance, and tasks',
+  support_tickets: 'Create and manage support tickets for customer issues',
+  live_messages: 'Real-time WhatsApp messages for all leads',
+  hrms_employees: 'Manage employees, schedules, and profile status',
+  hrms_attendance: 'Attendance records monitor and schedules',
+  hrms_leaves: 'Manage leave requests and leave balances',
+  hrms_performance: 'Track employee performance, KPIs, and goals',
+  hrms_appraisal: 'Appraisal center for salary hikes and promotions',
+  hrms_documents: 'Manage team documents and employee files',
+  hrms_tasks: 'HRMS tasks assignment and workflows',
+  hrms_recruitment: 'Manage recruitment pipelines and job applications',
+  hrms_onboarding: 'Manage onboarding & offboarding processes',
+  hrms_departments: 'Manage departments and organizational structure',
+  hrms_payroll: 'Manage payroll configurations, payroll records, and generation'
 }
 
 // Feature icons for UI
@@ -30,15 +42,110 @@ export const FEATURE_ICONS: Record<CRMFeature, string> = {
   analytics: 'fas fa-chart-line',
   team_management: 'fas fa-users-cog',
   assignment_rules: 'fas fa-sitemap',
-  inventory_management: 'fas fa-warehouse',
+  units: 'fas fa-warehouse',
   hrms: 'fas fa-user-tie',
+  personal_hrms: 'fas fa-user-clock',
   organizations_management: 'fas fa-building',
-  live_messages: 'fab fa-whatsapp'
+  support_tickets: 'fas fa-headset',
+  live_messages: 'fab fa-whatsapp',
+  hrms_employees: 'fas fa-id-card',
+  hrms_attendance: 'fas fa-calendar-check',
+  hrms_leaves: 'fas fa-calendar-times',
+  hrms_performance: 'fas fa-chart-line',
+  hrms_appraisal: 'fas fa-award',
+  hrms_documents: 'fas fa-folder-open',
+  hrms_tasks: 'fas fa-list-check',
+  hrms_recruitment: 'fas fa-user-tie',
+  hrms_onboarding: 'fas fa-user-plus',
+  hrms_departments: 'fas fa-sitemap',
+  hrms_payroll: 'fas fa-calculator'
 }
+
+export const CRM_FEATURES: CRMFeature[] = [
+  'leads',
+  'deals',
+  'calling',
+  'tasks',
+  'integrations',
+  'analytics',
+  'team_management',
+  'assignment_rules',
+  'units',
+  'support_tickets'
+]
+
+export const HRMS_FEATURES: CRMFeature[] = [
+  'hrms',
+  'personal_hrms',
+  'hrms_employees',
+  'hrms_attendance',
+  'hrms_leaves',
+  'hrms_performance',
+  'hrms_appraisal',
+  'hrms_documents',
+  'hrms_tasks',
+  'hrms_recruitment',
+  'hrms_onboarding',
+  'hrms_departments',
+  'hrms_payroll'
+]
 
 // Cache for organization features to avoid repeated DB calls
 const organizationFeaturesCache = new Map<string, { features: CRMFeature[], timestamp: number }>()
 const CACHE_DURATION = 5 * 60 * 1000 // 5 minutes
+
+/** Self-service HRMS pages granted by personal_hrms (not full admin HRMS). */
+const PERSONAL_HRMS_FEATURES: CRMFeature[] = [
+  'hrms_attendance',
+  'hrms_leaves',
+  'hrms_performance',
+  'hrms_tasks',
+]
+
+function orgAllowsHrmsEntitlement(featuresList: CRMFeature[]): boolean {
+  return (
+    featuresList.includes('personal_hrms') ||
+    featuresList.includes('hrms') ||
+    featuresList.some((f) => f.startsWith('hrms_'))
+  )
+}
+
+// Helper to check features with backward compatibility mapping
+export function checkFeatureMatching(featuresList: CRMFeature[], targetFeature: CRMFeature): boolean {
+  if (featuresList.includes(targetFeature)) {
+    return true
+  }
+  // Legacy org rows may still store inventory_management while the UI uses units.
+  if (
+    (targetFeature === 'units' && featuresList.some((f) => (f as string) === 'inventory_management')) ||
+    ((targetFeature as string) === 'inventory_management' && featuresList.includes('units'))
+  ) {
+    return true
+  }
+  // personal_hrms may be granted when the org has any HRMS entitlement
+  if (targetFeature === 'personal_hrms' && orgAllowsHrmsEntitlement(featuresList)) {
+    return true
+  }
+  // personal_hrms users get self-service HRMS sub-modules only (not master hrms)
+  if (featuresList.includes('personal_hrms')) {
+    if (
+      targetFeature === 'hrms' ||
+      targetFeature === 'hrms_employees' ||
+      PERSONAL_HRMS_FEATURES.includes(targetFeature)
+    ) {
+      return true
+    }
+  }
+  // If user has master 'hrms' feature, they have access to all hrms sub-features
+  if (targetFeature.startsWith('hrms_') && featuresList.includes('hrms')) {
+    return true
+  }
+  // If user is checking for master 'hrms' feature, they have access if they have any hrms sub-feature
+  if (targetFeature === 'hrms' && (featuresList.includes('hrms') || featuresList.some(f => f.startsWith('hrms_')))) {
+    return true
+  }
+  return false
+}
 
 // Get organization features from database with caching
 async function getOrganizationFeatures(organizationId: string | null): Promise<CRMFeature[]> {
@@ -68,6 +175,15 @@ async function getOrganizationFeatures(organizationId: string | null): Promise<C
   }
 }
 
+// Read cached org features for sync permission resolution (empty if cache miss).
+export function getCachedOrganizationFeatures(organizationId: string): CRMFeature[] {
+  const cached = organizationFeaturesCache.get(organizationId)
+  if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
+    return cached.features
+  }
+  return []
+}
+
 // Clear cache for a specific organization
 export function clearOrganizationFeaturesCache(organizationId: string) {
   organizationFeaturesCache.delete(organizationId)
@@ -86,25 +202,33 @@ export async function hasFeature(user: CrmUserProfile | null, feature: CRMFeatur
   if (user.role === 'administrator') {
     // If administrator has specific features set in DB, use those
     if (user.features && user.features.length > 0) {
-      return user.features.includes(feature)
+      const validatedFeatures = validateFeatures(user.features as string[])
+      return checkFeatureMatching(validatedFeatures, feature)
     }
     // Legacy behavior: if no features set, give all features except blocked ones
     return !ADMIN_BLOCKED_FEATURES.includes(feature)
   }
 
   if (user.role === 'hr') {
-    return feature === 'hrms'
+    return feature === 'hrms' || HRMS_FEATURES.includes(feature)
   }
 
   // Organizations get features from their own record
   if (user.role === 'organization') {
-    return user.features?.includes(feature) ?? false
+    // Organizations always have support_tickets feature by default
+    if (feature === 'support_tickets') return true
+    if (!user.features) return false
+    const validatedFeatures = validateFeatures(user.features as string[])
+    return checkFeatureMatching(validatedFeatures, feature)
   }
 
-  // Managers, Agents, and Other roles inherit features from their organization
   if (['manager', 'agent', 'other'].includes(user.role)) {
+    if (Array.isArray(user.features) && user.features.length > 0) {
+      const userFeatures = validateFeatures(user.features as string[])
+      return checkFeatureMatching(userFeatures, feature)
+    }
     const orgFeatures = await getOrganizationFeatures(user.organization_id)
-    return orgFeatures.includes(feature)
+    return checkFeatureMatching(orgFeatures, feature)
   }
 
   return false
@@ -119,32 +243,40 @@ export function hasFeatureSync(user: CrmUserProfile | null, feature: CRMFeature,
   if (user.role === 'administrator') {
     // If administrator has specific features set in DB, use those
     if (user.features && user.features.length > 0) {
-      return user.features.includes(feature)
+      const validatedFeatures = validateFeatures(user.features as string[])
+      return checkFeatureMatching(validatedFeatures, feature)
     }
     // Legacy behavior: if no features set, give all features except blocked ones
     return !ADMIN_BLOCKED_FEATURES.includes(feature)
   }
 
   if (user.role === 'hr') {
-    return feature === 'hrms'
+    return feature === 'hrms' || HRMS_FEATURES.includes(feature)
   }
 
   // Organizations check their own features
   if (user.role === 'organization') {
-    return user.features?.includes(feature) ?? false
+    // Organizations always have support_tickets feature by default
+    if (feature === 'support_tickets') return true
+    if (!user.features) return false
+    const validatedFeatures = validateFeatures(user.features as string[])
+    return checkFeatureMatching(validatedFeatures, feature)
   }
 
-  // For managers/agents/other, use provided org features or check cache
   if (['manager', 'agent', 'other'].includes(user.role)) {
-    if (orgFeatures) {
-      return orgFeatures.includes(feature)
+    if (Array.isArray(user.features) && user.features.length > 0) {
+      const userFeatures = validateFeatures(user.features as string[])
+      return checkFeatureMatching(userFeatures, feature)
     }
 
-    // Check cache
+    if (orgFeatures) {
+      return checkFeatureMatching(orgFeatures, feature)
+    }
+
     if (user.organization_id) {
       const cached = organizationFeaturesCache.get(user.organization_id)
       if (cached) {
-        return cached.features.includes(feature)
+        return checkFeatureMatching(cached.features, feature)
       }
     }
 
@@ -158,28 +290,46 @@ export function hasFeatureSync(user: CrmUserProfile | null, feature: CRMFeature,
 export async function getUserFeatures(user: CrmUserProfile | null): Promise<CRMFeature[]> {
   if (!user) return []
 
+  const resolveFeatures = (rawFeatures: CRMFeature[]): CRMFeature[] => {
+    let resolved = [...rawFeatures]
+    if (rawFeatures.includes('hrms')) {
+      resolved = Array.from(new Set([...resolved, ...HRMS_FEATURES]))
+    } else if (rawFeatures.some(f => f.startsWith('hrms_'))) {
+      resolved = Array.from(new Set([...resolved, 'hrms']))
+    }
+    return resolved
+  }
+
   // Administrator: check features from their profile if set, otherwise use all features (except blocked ones)
   if (user.role === 'administrator') {
     // If administrator has specific features set in DB, use those
     if (user.features && user.features.length > 0) {
-      return user.features
+      return resolveFeatures(validateFeatures(user.features as string[]))
     }
     // Legacy behavior: if no features set, give all features except blocked ones
-    return getAvailableFeatures().filter(feature => !ADMIN_BLOCKED_FEATURES.includes(feature))
+    return resolveFeatures(getAvailableFeatures().filter(feature => !ADMIN_BLOCKED_FEATURES.includes(feature)))
   }
 
   if (user.role === 'hr') {
-    return ['hrms']
+    return ['hrms', ...HRMS_FEATURES]
   }
 
   // Organizations get features from their own record
   if (user.role === 'organization') {
-    return user.features || []
+    const orgFeatures = validateFeatures((user.features || []) as string[])
+    // Organizations always have support_tickets feature by default
+    if (!orgFeatures.includes('support_tickets')) {
+      orgFeatures.push('support_tickets')
+    }
+    return resolveFeatures(orgFeatures)
   }
 
-  // Managers, Agents, and Other roles inherit features from their organization
   if (['manager', 'agent', 'other'].includes(user.role)) {
-    return await getOrganizationFeatures(user.organization_id)
+    if (Array.isArray(user.features) && user.features.length > 0) {
+      return resolveFeatures(validateFeatures(user.features as string[]))
+    }
+    const orgFeatures = await getOrganizationFeatures(user.organization_id)
+    return resolveFeatures(orgFeatures)
   }
 
   return []
@@ -196,9 +346,22 @@ export function getAvailableFeatures(): CRMFeature[] {
     'analytics',
     'team_management',
     'assignment_rules',
-    'inventory_management',
+    'units',
+    'support_tickets',
     'hrms',
-    'organizations_management'
+    'personal_hrms',
+    'organizations_management',
+    'hrms_employees',
+    'hrms_attendance',
+    'hrms_leaves',
+    'hrms_performance',
+    'hrms_appraisal',
+    'hrms_documents',
+    'hrms_tasks',
+    'hrms_recruitment',
+    'hrms_onboarding',
+    'hrms_departments',
+    'hrms_payroll'
   ]
 }
 
@@ -207,9 +370,16 @@ export function validateFeatures(features: string[]): CRMFeature[] {
   const validFeatures: CRMFeature[] = []
   const availableFeatures = getAvailableFeatures()
 
-  for (const feature of features) {
+  for (let feature of features) {
+    // Backward compatibility: map old feature name to new one
+    if (feature === 'inventory_management') {
+      feature = 'units'
+    }
+
     if (availableFeatures.includes(feature as CRMFeature)) {
-      validFeatures.push(feature as CRMFeature)
+      if (!validFeatures.includes(feature as CRMFeature)) {
+        validFeatures.push(feature as CRMFeature)
+      }
     }
   }
 

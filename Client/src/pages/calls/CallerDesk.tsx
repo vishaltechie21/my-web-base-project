@@ -19,9 +19,11 @@ import {
     getSafeZohoFilters,
     removeSingleZohoFilterValue
 } from '../../utils/zohoFilters';
+import { pageAgentsFromCallLogRows } from '../../utils/pageAgentOptions';
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal';
 import { CALL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils';
 import { API_BASE_URL, getAuthHeaders } from '../../api';
+import { getTeamScopeUserIds, hasTeamVisibility } from '../../utils/teamVisibility';
 
 interface CallLog {
     id: string;
@@ -62,7 +64,7 @@ interface CallFilters {
 export default function CallerDeskPage() {
     const { data: user, loading: profileLoading } = useProfile();
     const { isAuthenticated, loading: authLoading } = useAuth();
-    const { hasPermission } = usePermissions();
+    const { hasPermission, permissions: userPermissions } = usePermissions();
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     const [callLogs, setCallLogs] = useState<CallLog[]>([]);
@@ -197,12 +199,22 @@ export default function CallerDeskPage() {
             const organizationId = user?.organization_id || user?.id;
             if (!organizationId) return;
 
-            const { data: callLogsData, error: callLogsError } = await supabase
+            let logsQuery = supabase
                 .from('call_logs')
                 .select('agent_id')
                 .eq('organization_id', organizationId)
                 .eq('calling_platform', 'callerdesk')
                 .not('agent_id', 'is', null);
+
+            if (user?.role !== 'administrator' && user?.role !== 'organization') {
+                if (hasTeamVisibility(user)) {
+                    logsQuery = logsQuery.in('agent_id', getTeamScopeUserIds(user));
+                } else {
+                    logsQuery = logsQuery.eq('agent_id', user?.id || '');
+                }
+            }
+
+            const { data: callLogsData, error: callLogsError } = await logsQuery;
 
             if (callLogsError) {
                 console.error('Error loading agent IDs from calls:', callLogsError);
@@ -261,33 +273,23 @@ export default function CallerDeskPage() {
                 query = query.eq('call_status', 'missed');
             }
 
-            // Role-based visibility
-            if (user?.role === 'agent') {
-                const variants = user.phone ? buildPhoneVariants(user.phone) : [];
-
-                if (variants.length > 0) {
-                    const orParts: string[] = [];
-                    variants.forEach((v) => {
-                        orParts.push(`caller_number.ilike.%${v}%`);
-                        orParts.push(`called_number.ilike.%${v}%`);
-                    });
-                    orParts.push(`agent_id.eq.${user.id}`);
-                    query = query.or(orParts.join(','));
+            // Role-independent hierarchy-based scoping
+            if (user?.role !== 'administrator' && user?.role !== 'organization') {
+                if (hasTeamVisibility(user)) {
+                    query = query.in('agent_id', getTeamScopeUserIds(user));
                 } else {
-                    query = query.eq('agent_id', user.id);
-                }
-            } else if (user?.role === 'manager') {
-                const { data: teamAgents } = await supabase
-                    .from('users')
-                    .select('id')
-                    .eq('parent_id', user.id)
-                    .eq('role', 'agent');
-
-                const agentIds = (teamAgents || []).map(a => a.id);
-                if (agentIds.length > 0) {
-                    query = query.in('agent_id', agentIds);
-                } else {
-                    query = query.eq('id', 'no-matching-calls-manager-no-agents');
+                    const variants = user?.phone ? buildPhoneVariants(user.phone) : [];
+                    if (variants.length > 0) {
+                        const orParts: string[] = [];
+                        variants.forEach((v) => {
+                            orParts.push(`caller_number.ilike.%${v}%`);
+                            orParts.push(`called_number.ilike.%${v}%`);
+                        });
+                        orParts.push(`agent_id.eq.${user?.id}`);
+                        query = query.or(orParts.join(','));
+                    } else {
+                        query = query.eq('agent_id', user?.id || '');
+                    }
                 }
             }
 
@@ -365,12 +367,24 @@ export default function CallerDeskPage() {
 
             if (error) throw error;
 
-            setCallLogs((data || []).map(call => ({
+            const rawLogs = data || [];
+            type CallData = { agent_id?: string; webhook_metadata?: { Status?: string; status?: string }; caller_number?: string; called_number?: string; smartflo_call_id?: string; call_type?: string; [key: string]: unknown };
+            const validLogs = rawLogs.filter((call: CallData) => {
+                if (!call.agent_id) return false;
+                const wm = call.webhook_metadata;
+                if (wm) {
+                    if (!wm.Status && !wm.status) return false;
+                }
+                if (call.caller_number === '0' || call.called_number === '0') return false;
+                return true;
+            });
+
+            setCallLogs(validLogs.map((call: CallData) => ({
                 ...call,
                 caller_number: call.caller_number || '',
                 smartflo_call_id: call.smartflo_call_id || '',
-                call_type: call.call_type === 'outbound' ? 'outbound' : 'inbound'
-            })));
+                call_type: (call.call_type === 'outbound' ? 'outbound' : 'inbound') as 'inbound' | 'outbound'
+            } as unknown as CallLog)));
             setTotalCallsCount(count || 0);
         } catch (err) {
             console.error('Error loading Caller Desk calls:', err);
@@ -531,6 +545,11 @@ export default function CallerDeskPage() {
     // Count active Zoho filters
     const activeZohoFiltersCount = zohoFilters ? countActiveZohoFilters(zohoFilters) : 0;
 
+    const pageAgentOptions = useMemo(
+        () => pageAgentsFromCallLogRows(callLogs),
+        [callLogs]
+    );
+
     // Get detailed active filter information for display
     type FilterKind = 'search' | 'call_type' | 'agent' | 'lead' | 'zoho'
     interface FilterDetail {
@@ -596,7 +615,12 @@ export default function CallerDeskPage() {
                 if (f.type === 'multiselect') {
                     isActive = Array.isArray(f.value) && f.value.length > 0;
                     if (isActive) {
-                        rawSubFilters = (f.value as string[]).map(v => String(v));
+                        // Use displayValues if available (for mapped IDs like managers/agents)
+                        if (f.displayValues && f.displayValues.length > 0) {
+                            rawSubFilters = f.displayValues;
+                        } else {
+                            rawSubFilters = (f.value as string[]).map(v => String(v));
+                        }
                         subFilters = rawSubFilters;
                     }
                 } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
@@ -745,6 +769,8 @@ export default function CallerDeskPage() {
                     isCollapsed={isFilterCollapsed && !isFilterHovered}
                     onClose={() => setShowZohoFilters(false)}
                     hiddenFilterIds={['calling_platform']}
+                    userPermissions={userPermissions}
+                    pageAgentOptions={pageAgentOptions}
                 />
             </div>
             <div className="flex-1 overflow-y-auto bg-neutral-50 px-8 py-8 transition-all duration-300">
@@ -1086,10 +1112,10 @@ export default function CallerDeskPage() {
                                                                     <i className="fas fa-phone text-primary-500 mr-4 text-base"></i>
                                                                     <div>
                                                                         <div className="text-sm font-bold text-neutral-900 leading-tight">
-                                                                            {call.caller_number}
+                                                                            {call.caller_number} <span className="font-normal text-xs text-neutral-500">{call.call_type === 'outbound' ? '(Agent)' : '(Lead)'}</span>
                                                                         </div>
                                                                         <div className="text-xs text-neutral-400 mt-0.5 font-medium">
-                                                                            — {call.called_number}
+                                                                            — {call.called_number} <span className="font-normal text-xs">{call.call_type === 'outbound' ? '(Lead)' : '(Agent)'}</span>
                                                                         </div>
                                                                     </div>
                                                                 </div>

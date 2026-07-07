@@ -1,5 +1,5 @@
 import type { FormEvent, ChangeEvent } from 'react'
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../../components/layout/auth-context'
 import { UserService } from '../../services/userService'
@@ -7,7 +7,7 @@ import { validatePasswordLength, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from
 import { motion, AnimatePresence } from 'framer-motion'
 
 export default function Login() {
-  const { signInWithPassword } = useAuth()
+  const { signInWithPassword, isAuthenticated, loading: authLoading } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -20,6 +20,12 @@ export default function Login() {
   const [passwordError, setPasswordError] = useState<string | null>(null)
   const [rememberMe, setRememberMe] = useState(false)
   const passwordInputRef = useRef<HTMLInputElement | null>(null)
+
+  useEffect(() => {
+    if (!authLoading && isAuthenticated) {
+      navigate('/', { replace: true })
+    }
+  }, [authLoading, isAuthenticated, navigate])
 
   function handleEmailChange(e: ChangeEvent<HTMLInputElement>) {
     setEmail(e.target.value.toLowerCase())

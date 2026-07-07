@@ -1,7 +1,21 @@
 import { Request, Response } from 'express';
+import OpenAI from 'openai';
 import { whatsappService } from '../services/whatsappService.js';
 import { supabase } from '../config/database.js';
 import { CustomRequest } from '../middleware/auth.js';
+
+const openAiApiKey = process.env.OPEN_AI_API_KEY || process.env.OPENAI_API_KEY || '';
+const openai = openAiApiKey ? new OpenAI({ apiKey: openAiApiKey }) : null;
+
+const MAXPINE_AI_CONTEXT = `
+Maxpine Group official context:
+- Website: https://www.maxpinegroup.in/
+- Maxpine Group is a real estate company with 20+ years of experience.
+- Focus: premium residential plots, commercial properties, farmhouses, and modern living/investment options near Noida International Airport / Jewar Airport.
+- Key project references: Maxpine, Anugrah Homes, Brij Vrinda, The Club Farm, Skyline Aero Homes.
+- Positioning: plots near Jewar Airport / Noida International Airport, Yamuna Expressway connectivity, customer-first service, site visits, brochures, pricing/payment-plan assistance.
+- Avoid inventing exact prices, approvals, discounts, or legal claims unless the user has supplied them in the conversation.
+`;
 
 export class WhatsAppController {
 
@@ -272,6 +286,71 @@ export class WhatsAppController {
       res.status(500).json({
         success: false,
         error: error instanceof Error ? error.message : 'Failed to send WhatsApp template message'
+      });
+    }
+  }
+
+  async generateAiAssistantReply(req: Request, res: Response): Promise<void> {
+    try {
+      const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+      const history = Array.isArray(req.body?.history) ? req.body.history : [];
+
+      if (!message) {
+        res.status(400).json({
+          success: false,
+          error: 'Message is required'
+        });
+        return;
+      }
+
+      if (!openai) {
+        res.status(500).json({
+          success: false,
+          error: 'OpenAI API key not configured. Set OPEN_AI_API_KEY or OPENAI_API_KEY in the backend environment.'
+        });
+        return;
+      }
+
+      const recentHistory = history
+        .filter((item: { sender?: string; message?: string }) => (
+          (item.sender === 'customer' || item.sender === 'bot') &&
+          typeof item.message === 'string' &&
+          item.message.trim().length > 0
+        ))
+        .slice(-8)
+        .map((item: { sender: string; message: string }) => ({
+          role: item.sender === 'customer' ? 'user' as const : 'assistant' as const,
+          content: item.message.slice(0, 1200)
+        }));
+
+      const completion = await openai.chat.completions.create({
+        model: process.env.WHATSAPP_AI_MODEL || 'gpt-4o-mini',
+        temperature: 0.45,
+        max_tokens: 260,
+        messages: [
+          {
+            role: 'system',
+            content: `${MAXPINE_AI_CONTEXT}
+You are Maxpine CRM Bot on WhatsApp. Reply warmly in concise Hinglish or English matching the customer's language. Help with project details, investment/location questions, brochures, price-list requests, and site-visit booking. Ask for name, phone number, preferred project, and preferred visit date only when relevant. Keep responses WhatsApp-friendly and under 120 words.`
+          },
+          ...recentHistory,
+          { role: 'user', content: message }
+        ]
+      });
+
+      const reply = completion.choices[0]?.message?.content?.trim();
+
+      res.json({
+        success: true,
+        data: {
+          reply: reply || 'Namaste! Maxpine Group mein aapka swagat hai. Aap plots, farmhouses, pricing, projects ya site visit ke baare mein pooch sakte hain.'
+        }
+      });
+    } catch (error: unknown) {
+      console.error('Error generating WhatsApp AI assistant reply:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to generate AI assistant reply'
       });
     }
   }

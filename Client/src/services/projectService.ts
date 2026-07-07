@@ -14,6 +14,7 @@ import type {
   CreateBlockData,
   UpdateBlockData,
   OverdueUnit,
+  OverduePriceUnit,
   PlotHoldCleanupInput
 } from '../types/project'
 
@@ -54,6 +55,7 @@ export class ProjectService {
   static async getProjects(_user: CrmUserProfile, includeHidden = false): Promise<Project[]> {
     try {
       const url = new URL(`${API_BASE_URL}/api/projects`)
+      // const url = new URL(`/api/projects`)
       if (includeHidden) url.searchParams.append('includeHidden', 'true')
 
       const response = await fetch(url.toString(), {
@@ -77,6 +79,7 @@ export class ProjectService {
   static async getProjectsForOrganizationId(organizationId: string, includeHidden = false): Promise<Project[]> {
     try {
       const url = new URL(`${API_BASE_URL}/api/projects`)
+      // const url = new URL(`/api/projects`)
       url.searchParams.append('organizationId', organizationId)
       if (includeHidden) url.searchParams.append('includeHidden', 'true')
 
@@ -131,6 +134,26 @@ export class ProjectService {
       return await response.json()
     } catch (error) {
       console.error('Error in getOverdueUnits:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Get overdue price units (admin only) - booked units past their overdue price date
+   */
+  static async getOverduePriceUnits(_user: CrmUserProfile): Promise<OverduePriceUnit[]> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/projects/overdue-price-units`, {
+        headers: this.getHeaders()
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch overdue price units')
+      }
+
+      return await response.json()
+    } catch (error) {
+      console.error('Error in getOverduePriceUnits:', error)
       throw error
     }
   }

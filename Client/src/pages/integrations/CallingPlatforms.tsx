@@ -12,11 +12,26 @@ interface CallingPlatformConfig {
   created_at: string;
 }
 
+interface IvrWaleConfig {
+  id: string;
+  organization_id: string;
+  platform_name: string;
+  provider: string;
+  api_token: string;
+  did_number: string;
+  virtual_number: string;
+  webhook_url: string;
+  webhook_secret: string;
+  status: string;
+  created_at: string;
+}
+
 export default function CallingPlatforms() {
   const { data: user, loading: profileLoading } = useProfile();
   const navigate = useNavigate();
   const [tataTeleConfig, setTataTeleConfig] = useState<CallingPlatformConfig | null>(null);
   const [callerDeskConfig, setCallerDeskConfig] = useState<CallingPlatformConfig | null>(null);
+  const [ivrWaleConfig, setIvrWaleConfig] = useState<IvrWaleConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -71,6 +86,21 @@ export default function CallingPlatforms() {
           created_at: callerData.created_at || ''
         } : null);
 
+        // Load IVRWale Config
+        const { data: ivrWaleData, error: ivrWaleError } = await supabase
+          .from('calling_platforms')
+          .select('*')
+          .eq('organization_id', organizationId)
+          .eq('provider', 'ivrwale')
+          .maybeSingle();
+
+        if (ivrWaleError && ivrWaleError.code !== 'PGRST116') {
+             if (ivrWaleError.code !== 'PGRST205') {
+                 console.error('Error loading IVRWale config:', ivrWaleError);
+             }
+        }
+        setIvrWaleConfig(ivrWaleData || null);
+
       } catch (err) {
         console.error('Error loading configurations:', err);
         setError(err instanceof Error ? err.message : 'Failed to load configurations');
@@ -90,6 +120,10 @@ export default function CallingPlatforms() {
 
   const handleCallerDeskConfig = () => {
     navigate('/integrations/caller-desk');
+  };
+
+  const handleIvrWaleConfig = () => {
+    navigate('/integrations/ivr-wale');
   };
 
   if (profileLoading || loading) {
@@ -251,42 +285,60 @@ export default function CallingPlatforms() {
             )}
           </div>
 
-          
-          <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-6 shadow-sm">
+          <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
-              <div className="w-16 h-16 bg-neutral-300 rounded-xl flex items-center justify-center mr-4">
-                <i className="fas fa-server text-neutral-500 text-2xl"></i>
+              <div className="w-16 h-16 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                <i className="fas fa-phone-alt text-white text-2xl"></i>
               </div>
               <div className="flex-1">
-                <h3 className="text-xl font-semibold text-neutral-600 mb-1">Generic VoIP</h3>
-                <p className="text-neutral-500 text-sm">
-                  Standard VoIP calling solution
+                <h3 className="text-xl font-semibold text-neutral-900 mb-1">IVRWale</h3>
+                <p className="text-neutral-600 text-sm">
+                  Inbound calling and IVR routing
                 </p>
               </div>
             </div>
 
             <div className="space-y-3 mb-6">
               <div className="flex items-center">
-                <i className="fas fa-clock text-neutral-400 mr-2"></i>
-                <span className="text-sm text-neutral-500">HD voice quality</span>
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Inbound DID Routing</span>
               </div>
               <div className="flex items-center">
-                <i className="fas fa-clock text-neutral-400 mr-2"></i>
-                <span className="text-sm text-neutral-500">Conference calling</span>
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Automatic Lead Creation</span>
               </div>
               <div className="flex items-center">
-                <i className="fas fa-clock text-neutral-400 mr-2"></i>
-                <span className="text-sm text-neutral-500">Call recording</span>
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Call Recording Support</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Fallback API Sync</span>
               </div>
             </div>
 
             <button
-              disabled
-              className="w-full bg-neutral-300 text-neutral-500 px-4 py-3 rounded-lg cursor-not-allowed font-medium flex items-center justify-center"
+              onClick={handleIvrWaleConfig}
+              className="w-full bg-primary text-white px-4 py-3 rounded-lg hover:bg-primary-dark transition-colors duration-200 font-medium flex items-center justify-center"
             >
-              <i className="fas fa-clock mr-2"></i>
-              Coming Soon
+              <i className="fas fa-cog mr-2"></i>
+              {ivrWaleConfig ? 'Manage IVRWale' : 'Configure IVRWale'}
             </button>
+
+            {ivrWaleConfig && (
+              <div className="mt-4 p-3 bg-success/10 border border-success/20 rounded-lg">
+                <div className="flex items-center text-success text-sm">
+                  <i className="fas fa-check-circle mr-2"></i>
+                  <span className="font-medium">Connected</span>
+                </div>
+                <div className="text-xs text-neutral-600 mt-1">
+                  DID: {ivrWaleConfig.did_number || 'Not Configured'}
+                </div>
+                <div className="text-xs text-neutral-600">
+                  Status: {ivrWaleConfig.status || 'Active'}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -380,6 +432,53 @@ export default function CallingPlatforms() {
                   <label className="block text-sm font-medium text-neutral-700 mb-1">Created At</label>
                   <p className="text-sm text-neutral-900 bg-neutral-50 px-3 py-2 rounded">
                     {new Date(callerDeskConfig.created_at).toLocaleDateString()}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {ivrWaleConfig && (
+          <div>
+            <h2 className="text-2xl font-semibold text-neutral-900 mb-6">IVRWale Configuration</h2>
+            
+            <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center">
+                  <div className="w-12 h-12 bg-primary rounded-lg flex items-center justify-center mr-4">
+                    <i className="fas fa-phone-alt text-white"></i>
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-semibold text-neutral-900">{ivrWaleConfig.platform_name || 'IVRWale'}</h3>
+                    <p className="text-sm text-neutral-600">DID Number: {ivrWaleConfig.did_number || 'Not Set'}</p>
+                  </div>
+                </div>
+                <div className="flex items-center">
+                  <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${
+                    ivrWaleConfig.status === 'Active' 
+                      ? 'bg-success/10 text-success border border-success/20' 
+                      : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
+                  }`}>
+                    <span className={`w-2 h-2 rounded-full mr-2 ${
+                      ivrWaleConfig.status === 'Active' ? 'bg-success' : 'bg-neutral-400'
+                    }`}></span>
+                    {ivrWaleConfig.status}
+                  </span>
+                </div>
+              </div>
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-1">Virtual Number</label>
+                  <p className="text-sm text-neutral-900 bg-neutral-50 px-3 py-2 rounded">
+                    {ivrWaleConfig.virtual_number || 'Not Set'}
+                  </p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-1">Webhook URL</label>
+                  <p className="text-sm text-neutral-900 bg-neutral-50 px-3 py-2 rounded break-all select-all font-mono">
+                    {ivrWaleConfig.webhook_url || 'Not Generated'}
                   </p>
                 </div>
               </div>

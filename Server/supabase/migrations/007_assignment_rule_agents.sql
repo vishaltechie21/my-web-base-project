@@ -1,4 +1,4 @@
-create table public.assignment_rule_agents (
+create table if not exists public.assignment_rule_agents (
   id uuid not null default gen_random_uuid (),
   rule_id uuid not null,
   agent_id uuid not null,

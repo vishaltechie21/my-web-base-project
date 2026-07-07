@@ -1,5 +1,7 @@
 export type AssignmentMethod = 'round_robin' | 'load_based' | 'performance_based' | 'location_based';
 
+export type AssignmentTarget = 'lead' | 'job_application';
+
 // Assignment rule interface
 export interface AssignmentRule {
   id: string;
@@ -7,8 +9,9 @@ export interface AssignmentRule {
   description: string;
   is_default: boolean;
   is_active: boolean;
-  assignment_method: AssignmentMethod; // New field added
-  project_id?: string | null; // Reference to project (nullable for backward compatibility)
+  assignment_method: AssignmentMethod;
+  assignment_target?: AssignmentTarget;
+  project_id?: string | null;
   assignment_rule_agents: Array<{
     id: string;
     agent_id: string;
@@ -61,14 +64,24 @@ export interface Manager {
   agents?: Agent[];
 }
 
+import type { CrmRole } from './user';
+
 // Agent interface (for manager-agent relationships)
 export interface Agent {
   id: string;
   name: string;
   email: string;
-  role: 'agent' | 'independent_agent' | 'channel_partner';
+  role: CrmRole;
   status: string;
   parent_id?: string | null; // Manager ID
+}
+
+export interface RecruitmentHrUser {
+  id: string;
+  name: string;
+  email: string;
+  role: 'hr';
+  status: string;
 }
 
 // Manager selection interface for UI

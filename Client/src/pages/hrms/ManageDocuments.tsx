@@ -3,7 +3,9 @@ import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import { DocumentService } from '../../services/documentService'
 import { EmployeeService } from '../../services/employeeService'
+import { useActivityLog } from '../../hooks/useActivityLog'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter, type ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
+import { pageAgentsFromUserRows } from '../../utils/pageAgentOptions'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
@@ -32,6 +34,7 @@ function useDebounce<T>(value: T, delay: number): T {
 export default function ManageDocuments() {
     const { data: profile, loading: profileLoading } = useProfile()
     const { organizationId, loading: organizationLoading } = useHRMSOrganization()
+    const { logActivity, flushLogs } = useActivityLog()
     const [loading, setLoading] = useState(false)
     const hasInitiallyLoadedRef = useRef(false)
     const loadedForProfileOrgRef = useRef<string>('')
@@ -40,6 +43,7 @@ export default function ManageDocuments() {
     const [selectedEmployee, setSelectedEmployee] = useState<string | null>(null)
     const [employees, setEmployees] = useState<CrmUserProfile[]>([])
     const [showUploadForm, setShowUploadForm] = useState(false)
+    const [isUploading, setIsUploading] = useState(false)
     const [uploadForm, setUploadForm] = useState({
         employee_id: '',
         document_type: '' as DocumentType,
@@ -62,6 +66,72 @@ export default function ManageDocuments() {
     // Pagination state
     const [currentPage, setCurrentPage] = useState(1)
     const [itemsPerPage, setItemsPerPage] = useState(10)
+
+    // Drag and drop states for metrics cards
+    const [cardOrder, setCardOrder] = useState<string[]>(['total', 'offer_letter', 'id_proof', 'policy', 'other'])
+    const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+    const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+    // Load card order from localStorage or default on user role load
+    useEffect(() => {
+        if (profile?.role) {
+            const savedOrder = localStorage.getItem(`hrms_manage_documents_metrics_order_${profile.role}`)
+            if (savedOrder) {
+                try {
+                    const parsed = JSON.parse(savedOrder)
+                    const defaultOrder = ['total', 'offer_letter', 'id_proof', 'policy', 'other']
+                    if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+                        const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+                        if (hasSameKeys) {
+                            setCardOrder(parsed)
+                            return
+                        }
+                    }
+                } catch (e) {
+                    console.error('Error loading manage documents metrics card order:', e)
+                }
+            }
+            setCardOrder(['total', 'offer_letter', 'id_proof', 'policy', 'other'])
+        }
+    }, [profile?.role])
+
+    const handleDragStart = (e: React.DragEvent, index: number) => {
+        setDraggedIndex(index)
+        e.dataTransfer.effectAllowed = 'move'
+        e.dataTransfer.setData('text/plain', index.toString())
+    }
+
+    const handleDragOver = (e: React.DragEvent, index: number) => {
+        e.preventDefault()
+        if (draggedIndex === null || draggedIndex === index) return
+        if (dragOverIndex !== index) {
+            setDragOverIndex(index)
+        }
+    }
+
+    const handleDrop = (e: React.DragEvent, index: number) => {
+        e.preventDefault()
+        if (draggedIndex === null) return
+
+        const newOrder = [...cardOrder]
+        const draggedKey = newOrder[draggedIndex]
+        
+        newOrder.splice(draggedIndex, 1)
+        newOrder.splice(index, 0, draggedKey)
+
+        setCardOrder(newOrder)
+        if (profile?.role) {
+            localStorage.setItem(`hrms_manage_documents_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+        }
+
+        setDraggedIndex(null)
+        setDragOverIndex(null)
+    }
+
+    const handleDragEnd = () => {
+        setDraggedIndex(null)
+        setDragOverIndex(null)
+    }
 
     // Debounce search term
     const debouncedSearchTerm = useDebounce(searchTerm, 300)
@@ -269,6 +339,11 @@ export default function ManageDocuments() {
         return filteredDocuments.slice(startIndex, startIndex + itemsPerPage)
     }, [filteredDocuments, currentPage, itemsPerPage])
 
+    const pageAgentOptions = useMemo(
+        () => pageAgentsFromUserRows(paginatedDocuments),
+        [paginatedDocuments]
+    )
+
     // Reset pagination when filters change
     useEffect(() => {
         setCurrentPage(1)
@@ -305,6 +380,7 @@ export default function ManageDocuments() {
     const handleUpload = async () => {
         if (!profile || !uploadForm.file) return
         try {
+            setIsUploading(true)
             const documentService = new DocumentService(profile)
             if (employees.length > 0 && !uploadForm.employee_id) {
                 await Swal.fire({
@@ -335,6 +411,14 @@ export default function ManageDocuments() {
                 confirmButtonText: 'OK'
             })
 
+            // Log activity before reload so it appears in reports
+            logActivity('document_uploaded', 'action', {
+                document_type: uploadForm.document_type,
+                title: uploadForm.title || uploadForm.file?.name,
+                employee_id: targetUserId
+            })
+            await flushLogs()
+
             setShowUploadForm(false)
             setUploadForm({
                 employee_id: '',
@@ -354,6 +438,8 @@ export default function ManageDocuments() {
                 icon: 'error',
                 confirmButtonText: 'OK'
             })
+        } finally {
+            setIsUploading(false)
         }
     }
 
@@ -428,6 +514,15 @@ export default function ManageDocuments() {
             const documentService = new DocumentService(profile)
             await documentService.deleteDocument(documentId)
 
+            // Log activity before reload so it appears in reports
+            const deletedDoc = documents.find(d => d.id === documentId)
+            logActivity('document_deleted', 'action', {
+                document_id: documentId,
+                title: deletedDoc?.title || 'Unknown',
+                document_type: deletedDoc?.document_type || 'unknown'
+            })
+            await flushLogs()
+
             await Swal.fire({
                 title: 'Deleted!',
                 text: 'Document has been deleted',
@@ -490,6 +585,7 @@ export default function ManageDocuments() {
                         activeFilterCount={activeFilterCount}
                         isCollapsed={false}
                         onClose={() => setShowFilters(false)}
+                        pageAgentOptions={pageAgentOptions}
                     />
                 </div>
             )}
@@ -581,49 +677,106 @@ export default function ManageDocuments() {
                     {/* Stat Cards */}
                     {/* Stat Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-            <StatCard
-              title="Total Documents"
-              value={documentCounts.total}
-              icon="fas fa-file"
-              onClick={() => setSelectedDocTypeFilter('all')}
-              variant="primary"
-            />
-
-            <StatCard
-              title="Offer Letters"
-              value={documentCounts.offer_letter}
-              icon="fas fa-file-contract"
-              onClick={() => setSelectedDocTypeFilter('offer_letter')}
-              isActive={selectedDocTypeFilter === 'offer_letter'}
-              variant="info"
-            />
-
-            <StatCard
-              title="ID Proofs"
-              value={documentCounts.id_proof}
-              icon="fas fa-id-card"
-              onClick={() => setSelectedDocTypeFilter('id_proof')}
-              isActive={selectedDocTypeFilter === 'id_proof'}
-              variant="success"
-            />
-
-            <StatCard
-              title="Policies"
-              value={documentCounts.policy}
-              icon="fas fa-file-alt"
-              onClick={() => setSelectedDocTypeFilter('policy')}
-              isActive={selectedDocTypeFilter === 'policy'}
-              variant="primary"
-            />
-
-            <StatCard
-              title="Others"
-              value={documentCounts.other}
-              icon="fas fa-folder"
-              onClick={() => setSelectedDocTypeFilter('other')}
-              isActive={selectedDocTypeFilter === 'other'}
-              variant="warning"
-            />
+            {cardOrder.map((key, index) => {
+              switch (key) {
+                case 'total':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Total Documents"
+                      value={documentCounts.total}
+                      icon="fas fa-file"
+                      onClick={() => setSelectedDocTypeFilter('all')}
+                      variant="primary"
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                case 'offer_letter':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Offer Letters"
+                      value={documentCounts.offer_letter}
+                      icon="fas fa-file-contract"
+                      onClick={() => setSelectedDocTypeFilter('offer_letter')}
+                      isActive={selectedDocTypeFilter === 'offer_letter'}
+                      variant="info"
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                case 'id_proof':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="ID Proofs"
+                      value={documentCounts.id_proof}
+                      icon="fas fa-id-card"
+                      onClick={() => setSelectedDocTypeFilter('id_proof')}
+                      isActive={selectedDocTypeFilter === 'id_proof'}
+                      variant="success"
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                case 'policy':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Policies"
+                      value={documentCounts.policy}
+                      icon="fas fa-file-alt"
+                      onClick={() => setSelectedDocTypeFilter('policy')}
+                      isActive={selectedDocTypeFilter === 'policy'}
+                      variant="primary"
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                case 'other':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Others"
+                      value={documentCounts.other}
+                      icon="fas fa-folder"
+                      onClick={() => setSelectedDocTypeFilter('other')}
+                      isActive={selectedDocTypeFilter === 'other'}
+                      variant="warning"
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                default:
+                  return null
+              }
+            })}
           </div>
 
 
@@ -723,21 +876,21 @@ export default function ManageDocuments() {
                                                         <div className="flex items-center gap-3">
                                                             <button
                                                                 onClick={() => handlePreview(doc)}
-                                                                className="w-9 h-9 flex items-center justify-center rounded-full bg-primary/10 text-primary hover:bg-neutral-200 cursor-pointer transition-all shadow-sm"
+                                                                className="w-9 h-9 flex items-center justify-center rounded-full bg-primary/10 text-primary hover:text-primary-dark cursor-pointer transition-all shadow-sm"
                                                                 title="View document"
                                                             >
                                                                 <i className="fas fa-eye text-sm"></i>
                                                             </button>
                                                             <button
                                                                 onClick={() => handleDownload(doc.id)}
-                                                                className="w-9 h-9 flex items-center justify-center rounded-full bg-success/10 text-success hover:bg-neutral-200 cursor-pointer transition-all shadow-sm"
+                                                                className="w-9 h-9 flex items-center justify-center rounded-full bg-success/10 text-success hover:text-success-dark cursor-pointer transition-all shadow-sm"
                                                                 title="Download document"
                                                             >
                                                                 <i className="fas fa-download text-sm"></i>
                                                             </button>
                                                             <button
                                                                 onClick={() => handleDelete(doc.id)}
-                                                                className="w-9 h-9 flex items-center justify-center rounded-full bg-error/10 text-error hover:bg-neutral-200 cursor-pointer transition-all shadow-sm"
+                                                                className="w-9 h-9 flex items-center justify-center rounded-full bg-error/10 text-error hover:text-error-dark cursor-pointer transition-all shadow-sm"
                                                                 title="Delete document"
                                                             >
                                                                 <i className="fas fa-trash text-sm"></i>
@@ -912,10 +1065,17 @@ export default function ManageDocuments() {
                                 <button
                                     type="button"
                                     onClick={handleUpload}
-                                    disabled={!uploadForm.file || !uploadForm.document_type || !uploadForm.title || !!titleError || (employees.length > 0 && !uploadForm.employee_id)}
-                                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    disabled={isUploading || !uploadForm.file || !uploadForm.document_type || !uploadForm.title || !!titleError || (employees.length > 0 && !uploadForm.employee_id)}
+                                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
                                 >
-                                    Upload
+                                    {isUploading ? (
+                                        <>
+                                            <i className="fas fa-spinner fa-spin mr-2"></i>
+                                            Uploading...
+                                        </>
+                                    ) : (
+                                        'Upload'
+                                    )}
                                 </button>
                             </div>
                         </div>

@@ -1,38 +1,31 @@
 import { Navigate, useLocation } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
-import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
+import { useFeatures } from '../../hooks/useFeatures'
+import { usePermissions } from './permissions-context'
+import { useAuthorizationAccess } from './authorization-context'
+import { hasRolePrefix, toCanonicalPath } from '../../utils/canonicalRoutes'
+import { resolveHomeRoute } from '../../utils/resolveHomeRoute'
 
 /**
- * Component that redirects old routes to new role-based routes
+ * Phase 3: redirects role-prefixed bookmark URLs to the canonical route tree.
+ * Unknown paths fall back to the permission-first home route.
  */
 export function RoleBasedRedirect() {
   const { data: profile } = useProfile()
   const location = useLocation()
-  
-  // If path already starts with a role prefix, don't redirect (avoid infinite loops)
-  const pathname = location.pathname
-  if (pathname.startsWith('/agent/') || 
-      pathname.startsWith('/manager/') || 
-      pathname.startsWith('/channel-partner/') ||
-      pathname.startsWith('/organization/') || 
-      pathname.startsWith('/superadmin/')) {
-    // Already a role-based route, redirect to dashboard instead
-    const dashboardRoute = getRoleBasedRoute('/dashboard', profile?.role)
-    return <Navigate to={dashboardRoute} replace />
-  }
-  
-  // Get the old path and redirect to role-based path
-  const newPath = getRoleBasedRoute(location.pathname, profile?.role)
-  
-  // Preserve query parameters
-  const search = location.search
-  
-  // Prevent infinite loops: if new path is same as current, redirect to dashboard
-  if (newPath === pathname) {
-    const dashboardRoute = getRoleBasedRoute('/dashboard', profile?.role)
-    return <Navigate to={dashboardRoute} replace />
-  }
-  
-  return <Navigate to={`${newPath}${search}`} replace />
-}
+  const { hasPermission } = usePermissions()
+  const { hasFeature } = useFeatures()
+  const { can } = useAuthorizationAccess()
 
+  const fullPath = `${location.pathname}${location.search}`
+
+  if (hasRolePrefix(location.pathname)) {
+    const canonical = toCanonicalPath(fullPath, profile?.role)
+    if (canonical !== fullPath) {
+      return <Navigate to={canonical} replace />
+    }
+  }
+
+  const home = resolveHomeRoute(profile ?? null, hasPermission, hasFeature, can)
+  return <Navigate to={home} replace />
+}

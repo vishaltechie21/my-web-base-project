@@ -7,7 +7,7 @@ import type { Database } from '../types/db';
 import { tataTeleAPI, type InitiateCallRequest as TataTeleInitiateCallRequest, type InitiateCallResponse, type TataTeleAgent } from './tata-tele-api';
 import { callerdeskAPI, type InitiateCallRequest as CallerDeskInitiateCallRequest, type CallerDeskAgent } from './callerdesk-api';
 
-export type CallingPlatform = 'tata_tele' | 'callerdesk' | null;
+export type CallingPlatform = 'tata_tele' | 'callerdesk' | 'ivrwale' | null;
 
 export interface UnifiedCallLog {
   id: string;

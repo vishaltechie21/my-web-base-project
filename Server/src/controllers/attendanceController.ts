@@ -2,6 +2,10 @@
 import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
 import { AttendanceService } from '../services/attendanceService.js';
+import {
+  assertPersonalHrmsSelfAccess,
+  excludeHrmsTeamOnlyFromIds,
+} from '../authorization/hrmsTeamOnly.js';
 
 function getRequestContext(req: Request): { userId: string | null; userRole: string | null } {
   const typed = req as any;
@@ -26,6 +30,11 @@ export class AttendanceController {
       const targetUserId = req.query.userId as string || userId;
       if (userRole === 'agent' && targetUserId !== userId) {
         res.status(403).json({ success: false, error: 'Permission denied' });
+        return;
+      }
+      const personalAccess = await assertPersonalHrmsSelfAccess(targetUserId, userId);
+      if (!personalAccess.allowed) {
+        res.status(403).json({ success: false, error: personalAccess.message });
         return;
       }
       const startDate = req.query.startDate as string;
@@ -56,8 +65,9 @@ export class AttendanceController {
       }
 
       const userIds = userIdsQuery.split(',').map(id => id.trim()).filter(Boolean);
+      const rosterUserIds = await excludeHrmsTeamOnlyFromIds(userIds);
       
-      if (userRole === 'agent' && (userIds.length > 1 || userIds[0] !== userId)) {
+      if (userRole === 'agent' && (rosterUserIds.length > 1 || rosterUserIds[0] !== userId)) {
         res.status(403).json({ success: false, error: 'Permission denied' });
         return;
       }
@@ -65,7 +75,7 @@ export class AttendanceController {
       const startDate = req.query.startDate as string;
       const endDate = req.query.endDate as string;
       
-      const data = await AttendanceService.getBulkAttendanceRecords(userIds, startDate, endDate);
+      const data = await AttendanceService.getBulkAttendanceRecords(rosterUserIds, startDate, endDate);
       res.json({ success: true, data });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
@@ -84,6 +94,11 @@ export class AttendanceController {
         return;
       }
       const targetUserId = req.body.userId || userId;
+      const personalAccess = await assertPersonalHrmsSelfAccess(targetUserId, userId);
+      if (!personalAccess.allowed) {
+        res.status(403).json({ success: false, error: personalAccess.message });
+        return;
+      }
       const data = await AttendanceService.markAttendance(targetUserId, req.body);
       res.status(201).json({ success: true, data });
     } catch (error) {
@@ -113,11 +128,12 @@ export class AttendanceController {
       }
 
       const userIds = userIdsQuery.split(',').map(id => id.trim()).filter(Boolean);
+      const rosterUserIds = await excludeHrmsTeamOnlyFromIds(userIds);
       
       const results: Record<string, any> = {};
       
       // Fetch summaries for each user in the list
-      await Promise.all(userIds.map(async (uid) => {
+      await Promise.all(rosterUserIds.map(async (uid) => {
         const parts = startDate.split('-').map(Number);
         const y = parts[0];
         const m = parts[1];
@@ -145,8 +161,13 @@ export class AttendanceController {
         res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
       }
-      const { attendanceId, checkOutTime, options } = req.body;
       const targetUserId = req.body.userId || userId;
+      const personalAccess = await assertPersonalHrmsSelfAccess(targetUserId, userId);
+      if (!personalAccess.allowed) {
+        res.status(403).json({ success: false, error: personalAccess.message });
+        return;
+      }
+      const { attendanceId, checkOutTime, options } = req.body;
       const data = await AttendanceService.markCheckOut(targetUserId, attendanceId, checkOutTime, options);
       res.json({ success: true, data });
     } catch (error) {
@@ -166,6 +187,11 @@ export class AttendanceController {
         return;
       }
       const targetUserId = req.query.userId as string || userId;
+      const personalAccess = await assertPersonalHrmsSelfAccess(targetUserId, userId);
+      if (!personalAccess.allowed) {
+        res.status(403).json({ success: false, error: personalAccess.message });
+        return;
+      }
       const month = parseInt(req.query.month as string) || new Date().getMonth() + 1;
       const year = parseInt(req.query.year as string) || new Date().getFullYear();
       const data = await AttendanceService.getAttendanceSummary(targetUserId, month, year);

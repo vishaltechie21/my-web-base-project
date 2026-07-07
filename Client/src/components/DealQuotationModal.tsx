@@ -15,6 +15,9 @@ import { useProfile } from '../hooks/useProfile'
 import { NumberInput } from './NumberInput'
 import { UnitSelectionList } from './UnitSelectionList'
 import { useFeatures } from '../hooks/useFeatures'
+import { usePermissions } from '../components/layout/permissions-context'
+import { useAuthorizationAccess } from '../components/layout/authorization-context'
+import { canSelectProjectInDealStage } from '../utils/unitsAccess'
 import { formatDate } from '../utils/dateFormat'
 import { validateNotesInput, sanitizeNotesInput } from '../utils/inputSanitizers'
 import type { Project, ProjectWithPlots, Plot, HoldEntry } from '../types/project'
@@ -56,7 +59,9 @@ export default function DealQuotationModal({
 }: DealQuotationModalProps) {
   const { data: profile } = useProfile()
   const { hasFeature } = useFeatures()
-  const hasInventoryFeature = hasFeature('inventory_management')
+  const { hasPermission } = usePermissions()
+  const { can } = useAuthorizationAccess()
+  const hasInventoryFeature = canSelectProjectInDealStage(profile ?? null, hasPermission, hasFeature, can)
   const [projects, setProjects] = useState<Project[]>([])
   const [selectedProjectId, setSelectedProjectId] = useState<string>('')
   const [projectDetails, setProjectDetails] = useState<ProjectWithPlots | null>(null)

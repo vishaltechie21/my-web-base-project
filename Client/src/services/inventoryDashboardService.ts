@@ -38,6 +38,7 @@ export interface InventoryDashboardData {
   actionTrends: InventoryActionData[]
   statusDistribution: StatusDistribution[]
   recentActions: RecentAction[]
+  assignedProjectCount?: number
 }
 
 export interface UnitDetail {
@@ -85,9 +86,9 @@ class InventoryDashboardService {
     const organizationId = this.user.organization_id || ''
     return {
       ...authHeaders,
-      'x-user-id': this.user.id,
-      'x-user-role': this.user.role,
-      'x-organization-id': organizationId
+      'X-User-Id': this.user.id,
+      'X-User-Role': this.user.role,
+      'X-Organization-Id': organizationId
     }
   }
 

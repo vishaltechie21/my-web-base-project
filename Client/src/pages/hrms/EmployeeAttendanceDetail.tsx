@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
+import { usePermissions } from '../../components/layout/permissions-context'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import Loader from '../../components/Loader'
 import { AttendanceService } from '../../services/attendanceService'
@@ -41,6 +42,7 @@ import { toast } from 'react-toastify'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'
 import type { CrmUserProfile } from '../../types/user'
+import { getAuthHeaders } from '../../api'
 import { LeaveRequestService } from '../../services/leaveRequestService'
 import { StatCard } from './dashboard/components/StatCard'
 
@@ -66,13 +68,20 @@ interface AttendanceRow {
   record: AttendanceRecord
 }
 
-type TableRow = AttendanceRow | HolidayRow | LeaveRow
+/** A virtual row for a working day with no record (no punch, no leave, no holiday) */
+interface AbsentRow {
+  type: 'absent_nopunch'
+  date: string  // YYYY-MM-DD
+}
+
+type TableRow = AttendanceRow | HolidayRow | LeaveRow | AbsentRow
 
 export default function EmployeeAttendanceDetail() {
   const { employeeId } = useParams<{ employeeId: string }>()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { data: profile, loading: profileLoading } = useProfile()
+  const { hasPermission } = usePermissions()
   const { organizationId, loading: organizationLoading } = useHRMSOrganization()
 
   const [loading, setLoading] = useState(true)
@@ -113,7 +122,9 @@ export default function EmployeeAttendanceDetail() {
   const canView =
     profile?.role === 'administrator' ||
     profile?.role === 'organization' ||
-    profile?.role === 'hr'
+    profile?.role === 'hr' ||
+    hasPermission('manage_attendance') ||
+    profile?.id === employeeId
 
   useEffect(() => {
     if (!profile || !employeeId || !organizationId) return
@@ -144,6 +155,36 @@ export default function EmployeeAttendanceDetail() {
       }
     } catch (error) {
       console.error('Error loading payroll data:', error)
+    }
+  }
+
+  const [editingRemarkId, setEditingRemarkId] = useState<string | null>(null)
+  const [editedRemark, setEditedRemark] = useState('')
+
+  const handleRemarkEdit = (id: string, currentRemark: string | null) => {
+    setEditingRemarkId(id)
+    setEditedRemark(currentRemark || '')
+  }
+
+  const handleRemarkCancel = () => {
+    setEditingRemarkId(null)
+    setEditedRemark('')
+  }
+
+  const handleRemarkSave = async (recordId: string, _status: string) => {
+    if (!profile) return
+    try {
+      const attendanceService = new AttendanceService(profile)
+      await attendanceService.updateAttendance(recordId, { remarks: editedRemark || null })
+      
+      setRecords(records.map(r => 
+        r.id === recordId ? { ...r, remarks: editedRemark || null } : r
+      ))
+      toast.success('Remark updated successfully')
+      handleRemarkCancel()
+    } catch (error) {
+      console.error('Error saving remark:', error)
+      toast.error('Failed to update remark')
     }
   }
 
@@ -308,7 +349,7 @@ export default function EmployeeAttendanceDetail() {
           formValues.checkInDate,
           'manual',
           {
-            remarks: formValues.remark || 'Manual entry',
+            remarks: formValues.remark || undefined,
           }
         )
 
@@ -317,7 +358,7 @@ export default function EmployeeAttendanceDetail() {
             employeeId,
             createdRecord.id,
             formValues.checkOutDate,
-            { remarks: formValues.remark || 'Manual entry' }
+            { remarks: formValues.remark || undefined }
           )
         }
 
@@ -327,7 +368,7 @@ export default function EmployeeAttendanceDetail() {
         await attendanceService.updateAttendanceStatus(
           createdRecord.id,
           'present',
-          formValues.remark || 'Manual entry'
+          formValues.remark || undefined
         )
 
         // 3. Refresh payroll if it exists
@@ -507,62 +548,53 @@ export default function EmployeeAttendanceDetail() {
 
     setIsSyncing(true)
     try {
-      // 0. Optimization: Check if we already have biometric records for this month
-      // We skip sync for past months if data already exists to save resources
-      const hasBiometricData = records.some(r => r.attendance_source === 'biometric')
-      const now = new Date()
-      const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-      const isCurrentMonth = selectedMonth === currentMonthStr
+      // 1. Calculate Month Range for Sync
+      const [yearStr, monthStr] = selectedMonth.split('-')
+      const year = parseInt(yearStr ?? '2026', 10)
+      const month = parseInt(monthStr ?? '1', 10)
+      
+      const startDate = new Date(year, month - 1, 1)
+      startDate.setHours(0, 0, 0, 0)
+      const endDate = new Date(year, month, 0)
+      endDate.setHours(23, 59, 59, 999)
 
-      if (hasBiometricData && !isCurrentMonth) {
-        toast.info('Attendance records already loaded for this month.', { autoClose: 2000 })
+      // 2. Get Biometric Device ID
+      if (!organizationId) {
+        toast.error('Organization ID not found')
+        setIsSyncing(false)
+        return
+      }
+      const biometricServiceInstance = new BiometricService(profile!)
+      const devices = await biometricServiceInstance.getBiometricDevices(organizationId)
+      const activeDevice = devices.find((d: { id: string; is_active: boolean }) => d.is_active)
+
+      if (!activeDevice) {
+        toast.warn('No active biometric device found for automated sync')
       } else {
-        // 1. Calculate Month Range for Sync
-        const [yearStr, monthStr] = selectedMonth.split('-')
-        const year = parseInt(yearStr ?? '2026', 10)
-        const month = parseInt(monthStr ?? '1', 10)
+        toast.info(`Fetching latest logs for ${monthOptions.find(o => o.value === selectedMonth)?.label}...`, { autoClose: 2000 })
         
-        const startDate = new Date(year, month - 1, 1)
-        startDate.setHours(0, 0, 0, 0)
-        const endDate = new Date(year, month, 0)
-        endDate.setHours(23, 59, 59, 999)
-
-        // 2. Get Biometric Device ID
-        if (!organizationId) {
-          toast.error('Organization ID not found')
-          setIsSyncing(false)
-          return
-        }
-        const biometricServiceInstance = new BiometricService(profile!)
-        const devices = await biometricServiceInstance.getBiometricDevices(organizationId)
-        const activeDevice = devices.find((d: { id: string; is_active: boolean }) => d.is_active)
-
-        if (!activeDevice) {
-          toast.warn('No active biometric device found for automated sync')
-        } else {
-          toast.info(`Fetching latest logs for ${monthOptions.find(o => o.value === selectedMonth)?.label}...`, { autoClose: 2000 })
-          
-          const syncResult = await biometricServiceInstance.syncBiometricDataRange(
-            activeDevice.id, 
-            startDate, 
-            endDate
-          )
-          
-          if (syncResult.success) {
-            if (syncResult.records > 0) {
-              toast.success(`Success! Imported ${syncResult.records} new/updated records.`)
-              // Refresh main table data
-              await loadData()
-            } else {
-              toast.success('Attendance for this month is already up to date.')
-            }
+        const syncResult = await biometricServiceInstance.syncBiometricDataRange(
+          activeDevice.id, 
+          startDate, 
+          endDate
+        )
+        
+        if (syncResult.success) {
+          if (syncResult.records > 0) {
+            toast.success(`Success! Imported ${syncResult.records} new/updated records.`)
+            // Refresh main table data
+            await loadData()
+          } else {
+            toast.success('Attendance for this month is already up to date.')
           }
         }
       }
 
       // 4. Fetch the Analysis Report (Same as before but now data is fresh)
       // Note: We use 'both' for the report to show current/previous context if needed
-      const response = await fetch(`${API_BASE_URL}/api/attendance/${employee.employee_id}?range=both`)
+      const response = await fetch(`${API_BASE_URL}/api/attendance/${employee.employee_id}?range=both`, {
+        headers: getAuthHeaders()
+      })
       const result = await response.json()
       
       if (result.success) {
@@ -600,7 +632,8 @@ export default function EmployeeAttendanceDetail() {
   const canAssignShift =
     profile?.role === 'administrator' ||
     profile?.role === 'organization' ||
-    profile?.role === 'hr'
+    profile?.role === 'hr' ||
+    hasPermission('manage_attendance')
 
   const handleAssignShift = async (shiftId: string) => {
     if (!profile || !employeeId || !shiftId) return
@@ -729,6 +762,49 @@ export default function EmployeeAttendanceDetail() {
       }
     }
 
+    // Build a set of all dates already accounted for (attendance + holiday + leave)
+    const leaveDateSet = new Set<string>()
+    for (const leave of leaveRequests) {
+      if (leave.is_short_leave && leave.sl_date) {
+        leaveDateSet.add(leave.sl_date)
+        continue
+      }
+      const leaveStart = new Date(leave.start_date + 'T00:00:00')
+      const leaveEnd = new Date(leave.end_date + 'T00:00:00')
+      const rangeStart = leaveStart < new Date(year, month - 1, 1) ? new Date(year, month - 1, 1) : leaveStart
+      const rangeEnd = leaveEnd > new Date(year, month, 0) ? new Date(year, month, 0) : leaveEnd
+      const cur = new Date(rangeStart)
+      while (cur <= rangeEnd) {
+        const ds = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`
+        leaveDateSet.add(ds)
+        cur.setDate(cur.getDate() + 1)
+      }
+    }
+
+    // Add virtual absent rows for every past working day with no record
+    const daysInMonthForAbsent = new Date(year, month, 0).getDate()
+    const todayForAbsent = new Date()
+    todayForAbsent.setHours(0, 0, 0, 0)
+    // Get holiday days set (from working day plan if available)
+    const planHolidayDays = workingDayPlan
+      ? WorkingDayPlanService.getHolidayDays(workingDayPlan)
+      : []
+    for (let day = 1; day <= daysInMonthForAbsent; day++) {
+      const d = new Date(year, month - 1, day)
+      // Only past days (strictly before today, excluding today)
+      if (d >= todayForAbsent) break
+      const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+      const dayOfWeek = d.getDay() as WeekDay
+      // Skip if already has attendance record, is a holiday, or is a leave day
+      if (
+        attendanceDateSet.has(dateStr) ||
+        holidayDateSet.has(dateStr) ||
+        leaveDateSet.has(dateStr) ||
+        planHolidayDays.includes(dayOfWeek)
+      ) continue
+      rows.push({ type: 'absent_nopunch', date: dateStr })
+    }
+
     // Sort all rows by date descending
     rows.sort((a, b) => {
       const dateA = a.type === 'attendance' ? a.record.date : a.date
@@ -786,7 +862,10 @@ export default function EmployeeAttendanceDetail() {
     return tableRows.filter(row => {
       if (activeFilter === 'leave') return row.type === 'leave'
       if (activeFilter === 'present') return row.type === 'attendance' && row.record.status === 'present'
-      if (activeFilter === 'absent') return row.type === 'attendance' && row.record.status === 'absent'
+      if (activeFilter === 'absent') return (
+        (row.type === 'attendance' && row.record.status === 'absent') ||
+        row.type === 'absent_nopunch'
+      )
       if (activeFilter === 'late') return row.type === 'attendance' && row.record.remarks?.includes('Late')
       return false
     })
@@ -1061,6 +1140,43 @@ export default function EmployeeAttendanceDetail() {
                         )
                       }
 
+                      if (row.type === 'absent_nopunch') {
+                        const absentDate = new Date(row.date + 'T00:00:00')
+                        return (
+                          <tr
+                            key={`absent-nopunch-${row.date}`}
+                            className="border-b border-neutral-200 bg-error/5 hover:bg-error/10 transition-colors"
+                          >
+                            <td className="py-4 px-5 whitespace-nowrap">
+                              <div className="font-medium text-neutral-900 text-sm">
+                                {absentDate.toLocaleDateString('en-US', {
+                                  weekday: 'short',
+                                  month: 'short',
+                                  day: 'numeric',
+                                  year: 'numeric'
+                                })}
+                              </div>
+                            </td>
+                            <td className="py-4 px-5">
+                              <span className="text-error italic text-sm">Not checked in</span>
+                            </td>
+                            <td className="py-4 px-5"></td>
+                            <td className="py-4 px-5">
+                              <span className="text-neutral-400 text-sm">-</span>
+                            </td>
+                            <td className="py-4 px-5 whitespace-nowrap">
+                              <span className="px-3 py-1.5 rounded-md text-xs font-semibold inline-block bg-error/10 text-error">
+                                Absent
+                              </span>
+                            </td>
+                            <td className="py-4 px-5">
+                              <span className="text-xs text-neutral-400 italic">No Punch</span>
+                            </td>
+                            <td className="py-4 px-5"></td>
+                          </tr>
+                        )
+                      }
+
                       if (row.type === 'leave') {
                         const leaveDate = new Date(row.date + 'T00:00:00')
                         return (
@@ -1159,13 +1275,86 @@ export default function EmployeeAttendanceDetail() {
                             </span>
                           </td>
                           <td className="py-4 px-5 whitespace-nowrap">
-                            <span className={`text-xs font-medium px-2 py-1 rounded-lg ${record.remarks?.includes('Early') ? 'bg-green-600/10 text-success' :
-                                record.remarks?.includes('Late') ? 'bg-red-600/10 text-error' :
-                                  record.remarks?.includes('On Time') ? 'bg-blue-600/10 text-blue-600' :
-                                    'text-neutral-600'
-                              }`}>
-                              {record.remarks || '-'}
-                            </span>
+                            {editingRemarkId === record.id ? (
+                                    <div className="flex flex-col space-y-1">
+                                      {record.status === 'present' ? (
+                                        <div className="flex items-center space-x-1">
+                                          <select
+                                            value={['Arrived Early', 'Arrived On Time', 'Arrived Late'].includes(editedRemark) ? editedRemark : 'Custom Remark'}
+                                            onChange={(e) => {
+                                              if (e.target.value !== 'Custom Remark') {
+                                                setEditedRemark(e.target.value)
+                                              } else {
+                                                setEditedRemark('')
+                                              }
+                                            }}
+                                            className="w-32 px-2 py-1 text-xs border border-neutral-300 rounded focus:outline-none focus:ring-1 focus:ring-primary"
+                                          >
+                                            <option value="">Automatic</option>
+                                            <option value="Arrived Early">Arrived Early</option>
+                                            <option value="Arrived On Time">Arrived On Time</option>
+                                            <option value="Arrived Late">Arrived Late</option>
+                                            <option value="Custom Remark">Custom Remark</option>
+                                          </select>
+                                          <button onClick={() => handleRemarkSave(record.id, record.status)} className="text-success hover:text-success/80" title="Save"><i className="fas fa-check text-xs"></i></button>
+                                          <button onClick={handleRemarkCancel} className="text-neutral-400 hover:text-neutral-600" title="Cancel"><i className="fas fa-times text-xs"></i></button>
+                                        </div>
+                                      ) : (
+                                        <div className="flex items-center space-x-1">
+                                          <input
+                                            type="text"
+                                            value={editedRemark}
+                                            onChange={(e) => setEditedRemark(e.target.value)}
+                                            placeholder="Enter reason for absence"
+                                            className="w-24 px-2 py-1 text-xs border border-neutral-300 rounded focus:outline-none focus:ring-1 focus:ring-primary"
+                                            onKeyDown={(e) => {
+                                              if (e.key === 'Enter') handleRemarkSave(record.id, record.status)
+                                              if (e.key === 'Escape') handleRemarkCancel()
+                                            }}
+                                          />
+                                          <button onClick={() => handleRemarkSave(record.id, record.status)} className="text-success hover:text-success/80" title="Save"><i className="fas fa-check text-xs"></i></button>
+                                          <button onClick={handleRemarkCancel} className="text-neutral-400 hover:text-neutral-600" title="Cancel"><i className="fas fa-times text-xs"></i></button>
+                                        </div>
+                                      )}
+                                      {record.status === 'present' && !['Arrived Early', 'Arrived On Time', 'Arrived Late'].includes(editedRemark) && (
+                                        <div className="flex items-center space-x-1">
+                                          <input
+                                            type="text"
+                                            value={editedRemark}
+                                            onChange={(e) => setEditedRemark(e.target.value)}
+                                            placeholder="Custom remark"
+                                            className="w-32 px-2 py-1 text-xs border border-neutral-300 rounded focus:outline-none focus:ring-1 focus:ring-primary"
+                                            onKeyDown={(e) => {
+                                              if (e.key === 'Enter') handleRemarkSave(record.id, record.status)
+                                              if (e.key === 'Escape') handleRemarkCancel()
+                                            }}
+                                          />
+                                        </div>
+                                      )}
+                                    </div>
+                            ) : (
+                              <div className="flex items-center">
+                                <span className={`text-xs font-medium px-2 py-1 rounded-lg ${record.remarks?.includes('Early') ? 'bg-green-600/10 text-success' :
+                                    record.remarks?.includes('Late') ? 'bg-red-600/10 text-error' :
+                                      record.remarks?.includes('On Time') ? 'bg-blue-600/10 text-blue-600' :
+                                        'text-neutral-600'
+                                  }`}>
+                                  {record.remarks || '-'}
+                                </span>
+                                {(profile?.role === 'hr' || profile?.role === 'organization') && (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      handleRemarkEdit(record.id, record.remarks || null)
+                                    }}
+                                    className="ml-1 text-neutral-400 hover:text-primary"
+                                    title="Edit remark"
+                                  >
+                                    <i className="fas fa-edit text-xs"></i>
+                                  </button>
+                                )}
+                              </div>
+                            )}
                           </td>
                           <td className="py-4 px-5 whitespace-nowrap">
                             <div className="flex items-center">

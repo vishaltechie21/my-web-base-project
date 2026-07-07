@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useProfile } from '../hooks/useProfile';
@@ -22,9 +22,11 @@ import {
   getSafeZohoFilters,
   removeSingleZohoFilterValue
 } from '../utils/zohoFilters';
+import { pageAgentsFromCallLogRows } from '../utils/pageAgentOptions';
 import TaskWidget from './TaskWidget';
 import StatCard from './StatCards';
 import { CallLogService } from '../services/callLogService';
+import { fetchVisibleTeamUsers, hasTeamVisibility } from '../utils/teamVisibility';
 
 interface CallManagementProps {
   organizationToken?: string;
@@ -92,7 +94,7 @@ interface CallLogQueryResult {
 export default function CallManagement({ organizationToken }: CallManagementProps) {
   const { data: user, loading: profileLoading } = useProfile();
   const { isAuthenticated, loading: authLoading } = useAuth();
-  const { hasPermission } = usePermissions();
+  const { hasPermission, permissions: userPermissions } = usePermissions();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams()
@@ -102,6 +104,72 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const [loading, setLoading] = useState(true);
   const [tableLoading, setTableLoading] = useState(false);
   const initialLoadDone = useRef(false);
+
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['total-calls', 'other-calls', 'missed-calls', 'available-agents']);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (user?.role) {
+      const savedOrder = localStorage.getItem(`call_history_metrics_order_${user.role}`);
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder);
+          const defaultOrder = ['total-calls', 'other-calls', 'missed-calls', 'available-agents'];
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key));
+            if (hasSameKeys) {
+              setCardOrder(parsed);
+              return;
+            }
+          }
+        } catch (e) {
+          console.error('Error loading call history metrics card order:', e);
+        }
+      }
+      setCardOrder(['total-calls', 'other-calls', 'missed-calls', 'available-agents']);
+    }
+  }, [user?.role]);
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', index.toString());
+  };
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    if (draggedIndex === null || draggedIndex === index) return;
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    if (draggedIndex === null) return;
+
+    const newOrder = [...cardOrder];
+    const draggedKey = newOrder[draggedIndex];
+    
+    newOrder.splice(draggedIndex, 1);
+    newOrder.splice(index, 0, draggedKey);
+
+    setCardOrder(newOrder);
+    if (user?.role) {
+      localStorage.setItem(`call_history_metrics_order_${user.role}`, JSON.stringify(newOrder));
+    }
+
+    setDraggedIndex(null);
+    setDragOverIndex(null);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null);
+    setDragOverIndex(null);
+  };
 
   const [error, setError] = useState<string | null>(null);
   const [selectedCall, setSelectedCall] = useState<TataTeleCallLog | null>(null);
@@ -258,7 +326,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const [activePlatformTab, setActivePlatformTab] = useState<'all' | 'tata_tele' | 'callerdesk'>(() => {
     const platformParam = searchParams.get('platform');
     if (platformParam === 'tata_tele' || platformParam === 'callerdesk') return platformParam;
-    return 'all';
+    return 'callerdesk';
   });
 
   // Zoho-style filter state
@@ -299,7 +367,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     if (platformParam === 'tata_tele' || platformParam === 'callerdesk') {
       setActivePlatformTab(platformParam);
     } else if (!platformParam) {
-      setActivePlatformTab('all');
+      setActivePlatformTab('callerdesk');
     }
   }, [searchParams]);
 
@@ -332,7 +400,41 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         .eq('organization_id', organizationId);
 
       // Apply role-based filtering
-      if (user?.role === 'agent') {
+      if (user?.role !== 'organization' && user?.role !== 'administrator') {
+        if (hasTeamVisibility(user) && user) {
+          const teamAgents = await fetchVisibleTeamUsers(user, 'id, phone');
+          const viewer = user;
+
+          if (teamAgents.length > 0) {
+            const agentIds = teamAgents.map((a) => a.id);
+            const orParts: string[] = [];
+
+            agentIds.forEach((agentId) => {
+              orParts.push(`agent_id.eq.${agentId}`);
+            });
+            orParts.push(`agent_id.eq.${viewer.id}`);
+
+            teamAgents.forEach((agent) => {
+              const variants = buildPhoneVariants(agent.phone);
+              variants.forEach((v) => {
+                orParts.push(`caller_number.ilike.%${v}%`);
+                orParts.push(`called_number.ilike.%${v}%`);
+              });
+            });
+
+            const selfVariants = buildPhoneVariants(viewer.phone);
+            selfVariants.forEach((v) => {
+              orParts.push(`caller_number.ilike.%${v}%`);
+              orParts.push(`called_number.ilike.%${v}%`);
+            });
+
+            if (orParts.length > 0) {
+              query = query.or(orParts.join(','));
+            }
+          } else {
+            query = query.eq('id', 'no-matching-calls-team-empty');
+          }
+        } else if (user?.role === 'agent') {
         // Agent: Show only calls where their phone number (in any common format)
         // matches caller_number or called_number, OR agent_id matches.
         const variants = buildPhoneVariants(user.phone);
@@ -349,38 +451,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           // If no phone, only show calls where agent_id matches
           query = query.eq('agent_id', user.id);
         }
-      } else if (user?.role === 'manager') {
-        // Manager: Show calls from agents under this manager
-        const { data: teamAgents } = await supabase
-          .from('users')
-          .select('id, phone')
-          .eq('parent_id', user.id)
-          .eq('role', 'agent');
-
-        if (teamAgents && teamAgents.length > 0) {
-          const agentIds = teamAgents.map(a => a.id as string);
-          const orParts: string[] = [];
-
-          // Match by agent_id for any team agent
-          agentIds.forEach(agentId => {
-            orParts.push(`agent_id.eq.${agentId}`);
-          });
-
-          // Also match by each agent's phone variants in caller/called numbers
-          teamAgents.forEach(agent => {
-            const variants = buildPhoneVariants((agent as { phone?: string | null }).phone);
-            variants.forEach(v => {
-              orParts.push(`caller_number.ilike.%${v}%`);
-              orParts.push(`called_number.ilike.%${v}%`);
-            });
-          });
-
-          if (orParts.length > 0) {
-            query = query.or(orParts.join(','));
-          }
-        } else {
-          // No agents under this manager, return empty result
-          query = query.eq('id', 'no-matching-calls-manager-no-agents');
         }
       }
       // Organization role: See all calls (no additional filter needed)
@@ -556,11 +626,25 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         throw error;
       }
 
-      setCallLogs(((data || []) as unknown as CallLogQueryResult[]).map(call => ({
+      const rawLogs = (data || []) as unknown as CallLogQueryResult[];
+      const validLogs = rawLogs.filter(call => {
+        if (call.calling_platform === 'callerdesk') {
+          if (!call.agent_id) return false;
+          
+          const wm = call.webhook_metadata as Record<string, unknown> | null;
+          if (wm) {
+            if (!wm.Status && !wm.status) return false;
+          }
+          if (call.caller_number === '0' || call.called_number === '0') return false;
+        }
+        return true;
+      });
+
+      const formattedLogs = validLogs.map(call => ({
         ...call,
         caller_number: call.caller_number || '',
         smartflo_call_id: call.smartflo_call_id || '',
-        call_type: call.call_type === 'outbound' ? 'outbound' : 'inbound',
+        call_type: (call.call_type === 'outbound' ? 'outbound' : 'inbound') as 'inbound' | 'outbound',
         call_status: (call.call_status || 'initiated') as TataTeleCallLog['call_status'],
         call_duration: call.call_duration || 0,
         call_start_time: call.call_start_time || null,
@@ -573,7 +657,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         users: call.users || undefined,
         leads: call.leads || undefined,
         notes: call.notes || null,
-      })));
+      }));
+      setCallLogs(formattedLogs);
       setTotalCallsCount(count || 0);
 
       // Load available agents
@@ -612,17 +697,12 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       let managerAgentIds: string[] = [];
       const managerPhoneVariants: string[] = [];
 
-      if (user?.role === 'manager') {
-        const { data: teamAgents } = await supabase
-          .from('users')
-          .select('id, phone')
-          .eq('parent_id', user.id)
-          .eq('role', 'agent');
-
-        if (teamAgents && teamAgents.length > 0) {
-          managerAgentIds = teamAgents.map(a => a.id as string);
-          teamAgents.forEach(agent => {
-            const variants = buildPhoneVariants((agent as { phone?: string | null }).phone);
+      if (hasTeamVisibility(user)) {
+        const teamAgents = await fetchVisibleTeamUsers(user, 'id, phone');
+        if (teamAgents.length > 0) {
+          managerAgentIds = teamAgents.map((a) => a.id);
+          teamAgents.forEach((agent) => {
+            const variants = buildPhoneVariants(agent.phone);
             managerPhoneVariants.push(...variants);
           });
         }
@@ -644,7 +724,32 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           .eq('organization_id', organizationId);
 
         // Apply role-based filtering (same as loadCallDataFromDatabase)
-        if (user?.role === 'agent') {
+        if (hasTeamVisibility(user) && user) {
+          const viewer = user;
+          const orParts: string[] = [];
+
+          managerAgentIds.forEach(agentId => {
+            orParts.push(`agent_id.eq.${agentId}`);
+          });
+          orParts.push(`agent_id.eq.${viewer.id}`);
+
+          managerPhoneVariants.forEach(v => {
+            orParts.push(`caller_number.ilike.%${v}%`);
+            orParts.push(`called_number.ilike.%${v}%`);
+          });
+
+          const selfVariants = buildPhoneVariants(viewer.phone);
+          selfVariants.forEach((v) => {
+            orParts.push(`caller_number.ilike.%${v}%`);
+            orParts.push(`called_number.ilike.%${v}%`);
+          });
+
+          if (orParts.length > 0) {
+            query = query.or(orParts.join(','));
+          } else {
+            query = query.eq('id', 'no-matching-calls-team-empty');
+          }
+        } else if (user?.role === 'agent') {
           const variants = buildPhoneVariants(user.phone);
 
           if (variants.length > 0) {
@@ -658,26 +763,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           } else {
             // If no phone, only show calls where agent_id matches
             query = query.eq('agent_id', user.id);
-          }
-        } else if (user?.role === 'manager') {
-          const orParts: string[] = [];
-
-          // Match by agent_id for any team agent
-          managerAgentIds.forEach(agentId => {
-            orParts.push(`agent_id.eq.${agentId}`);
-          });
-
-          // Also match by each agent's phone variants in caller/called numbers
-          managerPhoneVariants.forEach(v => {
-            orParts.push(`caller_number.ilike.%${v}%`);
-            orParts.push(`called_number.ilike.%${v}%`);
-          });
-
-          if (orParts.length > 0) {
-            query = query.or(orParts.join(','));
-          } else {
-            // No agents under this manager, return empty result
-            query = query.eq('id', 'no-matching-calls-manager-no-agents');
           }
         }
         // Organization role: See all calls (no additional filter needed)
@@ -1074,6 +1159,11 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters ? countActiveZohoFilters(zohoFilters) : 0;
+
+  const pageAgentOptions = useMemo(
+    () => pageAgentsFromCallLogRows(callLogs),
+    [callLogs]
+  );
   const hasActiveFilters =
     Boolean(filters.searchTerm && filters.searchTerm.trim()) ||
     filters.callType !== 'all' ||
@@ -1164,15 +1254,21 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0;
           if (isActive) {
-            rawSubFilters = (f.value as string[]).map(v => String(v))
-            // Map agent IDs to names for agent filters
-            if (f.id === 'agent_id' || f.id === 'assigned_to') {
-              subFilters = rawSubFilters.map(id => {
-                const agent = allAgents.find(a => a.id === id);
-                return agent ? agent.name : id;
-              });
-            } else {
+            // Use displayValues if available (for mapped IDs like managers/agents)
+            if (f.displayValues && f.displayValues.length > 0) {
+              rawSubFilters = f.displayValues;
               subFilters = rawSubFilters;
+            } else {
+              rawSubFilters = (f.value as string[]).map(v => String(v))
+              // Map agent IDs to names for agent filters
+              if (f.id === 'agent_id' || f.id === 'assigned_to') {
+                subFilters = rawSubFilters.map(id => {
+                  const agent = allAgents.find(a => a.id === id);
+                  return agent ? agent.name : id;
+                });
+              } else {
+                subFilters = rawSubFilters;
+              }
             }
           }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
@@ -1345,6 +1441,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           activeFilterCount={activeZohoFiltersCount}
           isCollapsed={isFilterCollapsed && !isFilterHovered}
           onClose={handleCloseZohoFilters}
+          userPermissions={userPermissions}
+          pageAgentOptions={pageAgentOptions}
         />
       </div>
 
@@ -1508,20 +1606,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             <div className="border-b border-neutral-200">
               <nav className="-mb-px flex space-x-8" aria-label="Tabs">
                 <button
-                  onClick={() => setActivePlatformTab('all')}
-                  className={`${activePlatformTab === 'all'
-                    ? 'border-primary text-primary'
-                    : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
-                    } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
-                >
-                  <i className="fas fa-list-ul mr-2"></i>
-                  All Calls
-                  <span className={`ml-2 py-0.5 px-1.5 rounded text-xs font-semibold ${activePlatformTab === 'all' ? 'text-primary' : 'text-neutral-400'}`}>
-                    {stats.allTimeTotalCalls}
-                  </span>
-                </button>
-
-                <button
                   onClick={() => setActivePlatformTab('callerdesk')}
                   className={`${activePlatformTab === 'callerdesk'
                     ? 'border-primary text-primary'
@@ -1540,84 +1624,131 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           <div
             className="flex overflow-x-auto pb-4 gap-6 mb-8 scrollbar-hide snap-x snap-mandatory"
           >
-            <div className="flex-shrink-0 w-[calc(100%-48px)] sm:w-[calc(50%-12px)] lg:w-[calc(25%-18px)] snap-start">
-              <StatCard
-                title="Total Calls"
-                value={stats.totalCalls.toString()}
-                icon="fas fa-phone"
-                color="primary"
-                isActive={activeCard === 'total-calls'}
-                onClick={() => {
-                  setActiveCard('total-calls');
-                  setShowAvailableAgents(false);
-                  handleFilterChange('callStatus', 'all');
-                  if (zohoFilters?.fieldFilters.some(f => f.id === 'calling_platform')) {
-                    const newZohoFilters = { ...zohoFilters };
-                    newZohoFilters.fieldFilters = newZohoFilters.fieldFilters.filter(f => f.id !== 'calling_platform');
-                    handleApplyZohoFilters(newZohoFilters);
-                  }
-                }}
-              />
-            </div>
-
-            <div className="flex-shrink-0 w-[calc(100%-48px)] sm:w-[calc(50%-12px)] lg:w-[calc(25%-18px)] snap-start">
-              <StatCard
-                title="Other Calls"
-                value={stats.otherCalls.toString()}
-                icon="fas fa-play-circle"
-                color="warning"
-                isActive={activeCard === 'other-calls'}
-                onClick={() => {
-                  setActiveCard('other-calls');
-                  setShowAvailableAgents(false);
-                  handleFilterChange('callStatus', 'other');
-                }}
-              />
-            </div>
-
-            <div className="flex-shrink-0 w-[calc(100%-48px)] sm:w-[calc(50%-12px)] lg:w-[calc(25%-18px)] snap-start">
-              <StatCard
-                title="Missed Calls"
-                value={stats.missedCalls.toString()}
-                icon="fas fa-times-circle"
-                color="error"
-                isActive={activeCard === 'missed-calls'}
-                onClick={() => {
-                  setActiveCard('missed-calls');
-                  setShowAvailableAgents(false);
-                  handleFilterChange('callStatus', 'missed');
-                }}
-              />
-            </div>
-
-            {user?.role !== 'agent' && (
-              <div className="flex-shrink-0 w-[calc(100%-48px)] sm:w-[calc(50%-12px)] lg:w-[calc(25%-18px)] snap-start">
-                <StatCard
-                  title="Available Agents"
-                  value={stats.availableAgents.toString()}
-                  icon="fas fa-users"
-                  color="info"
-                  isActive={activeCard === 'available-agents'}
-                  onClick={() => {
-                    setActiveCard('available-agents');
-                    const nextShow = !showAvailableAgents;
-                    setShowAvailableAgents(nextShow);
-                    if (nextShow) {
-                      handleClearZohoFilters();
-                      setFilters(prev => ({
-                        ...prev,
-                        callType: 'all',
-                        callStatus: 'all',
-                        agentId: '',
-                        leadId: '',
-                        searchTerm: ''
-                      }));
-                      setCurrentPage(1);
-                    }
-                  }}
-                />
-              </div>
-            )}
+            {cardOrder
+              .filter(key => key !== 'available-agents' || user?.role !== 'agent')
+              .map((key, index) => {
+                let cardContent = null;
+                switch (key) {
+                  case 'total-calls':
+                    cardContent = (
+                      <StatCard
+                        title="Total Calls"
+                        value={stats.totalCalls.toString()}
+                        icon="fas fa-phone"
+                        color="primary"
+                        isActive={activeCard === 'total-calls'}
+                        onClick={() => {
+                          setActiveCard('total-calls');
+                          setShowAvailableAgents(false);
+                          handleFilterChange('callStatus', 'all');
+                          if (zohoFilters?.fieldFilters.some(f => f.id === 'calling_platform')) {
+                            const newZohoFilters = { ...zohoFilters };
+                            newZohoFilters.fieldFilters = newZohoFilters.fieldFilters.filter(f => f.id !== 'calling_platform');
+                            handleApplyZohoFilters(newZohoFilters);
+                          }
+                        }}
+                        draggable={true}
+                        onDragStart={(e) => handleDragStart(e, index)}
+                        onDragOver={(e) => handleDragOver(e, index)}
+                        onDragEnd={handleDragEnd}
+                        onDrop={(e) => handleDrop(e, index)}
+                        isDragging={draggedIndex === index}
+                        isDragOver={dragOverIndex === index}
+                      />
+                    );
+                    break;
+                  case 'other-calls':
+                    cardContent = (
+                      <StatCard
+                        title="Other Calls"
+                        value={stats.otherCalls.toString()}
+                        icon="fas fa-play-circle"
+                        color="warning"
+                        isActive={activeCard === 'other-calls'}
+                        onClick={() => {
+                          setActiveCard('other-calls');
+                          setShowAvailableAgents(false);
+                          handleFilterChange('callStatus', 'other');
+                        }}
+                        draggable={true}
+                        onDragStart={(e) => handleDragStart(e, index)}
+                        onDragOver={(e) => handleDragOver(e, index)}
+                        onDragEnd={handleDragEnd}
+                        onDrop={(e) => handleDrop(e, index)}
+                        isDragging={draggedIndex === index}
+                        isDragOver={dragOverIndex === index}
+                      />
+                    );
+                    break;
+                  case 'missed-calls':
+                    cardContent = (
+                      <StatCard
+                        title="Missed Calls"
+                        value={stats.missedCalls.toString()}
+                        icon="fas fa-times-circle"
+                        color="error"
+                        isActive={activeCard === 'missed-calls'}
+                        onClick={() => {
+                          setActiveCard('missed-calls');
+                          setShowAvailableAgents(false);
+                          handleFilterChange('callStatus', 'missed');
+                        }}
+                        draggable={true}
+                        onDragStart={(e) => handleDragStart(e, index)}
+                        onDragOver={(e) => handleDragOver(e, index)}
+                        onDragEnd={handleDragEnd}
+                        onDrop={(e) => handleDrop(e, index)}
+                        isDragging={draggedIndex === index}
+                        isDragOver={dragOverIndex === index}
+                      />
+                    );
+                    break;
+                  case 'available-agents':
+                    cardContent = (
+                      <StatCard
+                        title="Available Agents"
+                        value={stats.availableAgents.toString()}
+                        icon="fas fa-users"
+                        color="info"
+                        isActive={activeCard === 'available-agents'}
+                        onClick={() => {
+                          setActiveCard('available-agents');
+                          const nextShow = !showAvailableAgents;
+                          setShowAvailableAgents(nextShow);
+                          if (nextShow) {
+                            handleClearZohoFilters();
+                            setFilters(prev => ({
+                              ...prev,
+                              callType: 'all',
+                              callStatus: 'all',
+                              agentId: '',
+                              leadId: '',
+                              searchTerm: ''
+                            }));
+                            setCurrentPage(1);
+                          }
+                        }}
+                        draggable={true}
+                        onDragStart={(e) => handleDragStart(e, index)}
+                        onDragOver={(e) => handleDragOver(e, index)}
+                        onDragEnd={handleDragEnd}
+                        onDrop={(e) => handleDrop(e, index)}
+                        isDragging={draggedIndex === index}
+                        isDragOver={dragOverIndex === index}
+                      />
+                    );
+                    break;
+                }
+                if (!cardContent) return null;
+                return (
+                  <div
+                    key={key}
+                    className="flex-shrink-0 w-[calc(100%-48px)] sm:w-[calc(50%-12px)] lg:w-[calc(25%-18px)] snap-start"
+                  >
+                    {cardContent}
+                  </div>
+                );
+              })}
           </div>
 
 
@@ -1879,10 +2010,10 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                                     <i className="fas fa-phone text-primary-500 mr-4 text-base"></i>
                                     <div>
                                       <div className="text-sm font-bold text-neutral-900 leading-tight">
-                                        {call.caller_number}
+                                        {call.caller_number} <span className="font-normal text-xs text-neutral-500">{call.call_type === 'outbound' ? '(Agent)' : '(Lead)'}</span>
                                       </div>
                                       <div className="text-xs text-neutral-400 mt-0.5 font-medium">
-                                        — {call.called_number}
+                                        — {call.called_number} <span className="font-normal text-xs">{call.call_type === 'outbound' ? '(Lead)' : '(Agent)'}</span>
                                       </div>
                                     </div>
                                   </div>

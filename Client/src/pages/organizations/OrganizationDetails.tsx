@@ -573,15 +573,10 @@ export default function OrganizationDetails() {
         }
       })
 
-      // Delete the manager
-      const { error: managerError } = await supabase
-        .from('users')
-        .delete()
-        .eq('id', manager.id)
-
-      if (managerError) {
-        console.error('Error deleting manager:', managerError)
-        throw new Error(`Failed to delete manager: ${managerError.message}`)
+      // Delete the manager via backend API
+      const result = await UserService.deleteUser(manager.id)
+      if (result.error) {
+        throw new Error(result.error)
       }
 
       // Success message
@@ -780,15 +775,10 @@ export default function OrganizationDetails() {
         }
       })
 
-      // Delete the agent
-      const { error } = await supabase
-        .from('users')
-        .delete()
-        .eq('id', agent.id)
-
-      if (error) {
-        console.error('Error deleting agent:', error)
-        throw new Error(`Failed to delete agent: ${error.message}`)
+      // Delete the agent via backend API
+      const result = await UserService.deleteUser(agent.id)
+      if (result.error) {
+        throw new Error(result.error)
       }
 
       await Swal.fire({
@@ -829,7 +819,7 @@ export default function OrganizationDetails() {
           .from('users')
           .select('*')
           .eq('parent_id', selectedManagerForLeadReassign)
-          .eq('role', 'agent')
+          .contains('permissions', ['assign_lead'])
           .eq('status', 'active')
 
         if (error) throw error
@@ -888,10 +878,6 @@ export default function OrganizationDetails() {
       const leadsToReassign = agentLeadsToReassign.filter(lead =>
         !(lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost'))
       )
-
-      if (leadsToReassign.length === 0) {
-        throw new Error('No assignable leads/deals found. Closed deals (Closed Won or Closed Lost) cannot be reassigned.')
-      }
 
       const closedDealsCount = agentLeadsToReassign.length - leadsToReassign.length
       if (closedDealsCount > 0) {
@@ -972,7 +958,7 @@ export default function OrganizationDetails() {
     setShowEditManagerModal(true)
   }
 
-  const handleUpdateManager = async (managerData: { name: string; email: string; status: 'active' | 'inactive' | 'suspended' }) => {
+  const handleUpdateManager = async (managerData: { name: string; email: string; status: CrmUserProfile['status'] }) => {
     if (!selectedManagerForEdit) return
 
     try {
@@ -1016,7 +1002,7 @@ export default function OrganizationDetails() {
     setShowEditAgentModal(true)
   }
 
-  const handleUpdateAgent = async (agentData: { name: string; email: string; status: 'active' | 'inactive' | 'suspended'; phone?: string; is_available_for_calls?: boolean, preferences?: Record<string, unknown>, callerdesk_member_id?: string | null, callerdesk_extension?: string | null }) => {
+  const handleUpdateAgent = async (agentData: { name: string; email: string; status: CrmUserProfile['status']; phone?: string; is_available_for_calls?: boolean, preferences?: Record<string, unknown>, callerdesk_member_id?: string | null, callerdesk_extension?: string | null }) => {
     if (!selectedAgentForEdit) return
 
     try {
@@ -1550,12 +1536,12 @@ function EditManagerModal({
 }: {
   manager: CrmUserProfile
   onClose: () => void
-  onUpdate: (data: { name: string; email: string; status: 'active' | 'inactive' | 'suspended' }) => void
+  onUpdate: (data: { name: string; email: string; status: CrmUserProfile['status'] }) => void
 }) {
   const [formData, setFormData] = useState<{
     name: string;
     email: string;
-    status: 'active' | 'inactive' | 'suspended';
+    status: CrmUserProfile['status'];
   }>({
     name: manager.name,
     email: manager.email,
@@ -1709,7 +1695,7 @@ function EditAgentModal({
 }: {
   agent: CrmUserProfile
   onClose: () => void
-  onUpdate: (data: { name: string; email: string; status: 'active' | 'inactive' | 'suspended'; phone?: string; is_available_for_calls?: boolean; preferences?: Record<string, unknown>; callerdesk_member_id?: string | null; callerdesk_extension?: string | null }) => void
+  onUpdate: (data: { name: string; email: string; status: CrmUserProfile['status']; phone?: string; is_available_for_calls?: boolean; preferences?: Record<string, unknown>; callerdesk_member_id?: string | null; callerdesk_extension?: string | null }) => void
 }) {
   const isAiAgent = agent.agent_type === 'ai' || agent.profile_type === 'ai_agent'
   const existingPrefs = (agent.preferences as Record<string, unknown> | null) || null
@@ -1720,7 +1706,7 @@ function EditAgentModal({
   const [formData, setFormData] = useState<{
     name: string;
     email: string;
-    status: 'active' | 'inactive' | 'suspended';
+    status: CrmUserProfile['status'];
     phone: string;
     is_available_for_calls: boolean;
     is_available_for_callerdesk: boolean;
@@ -1927,7 +1913,7 @@ function EditAgentModal({
             </div>
           </div>
 
-          <div>
+          {/* <div>
             <label className="flex items-center space-x-2">
               <input
                 type="checkbox"
@@ -1943,7 +1929,7 @@ function EditAgentModal({
             <p className="text-xs text-neutral-500 mt-1">
               Enable this agent to receive calls via Tata Tele Services
             </p>
-          </div>
+          </div> */}
 
           <div>
             <label className="flex items-center space-x-2">

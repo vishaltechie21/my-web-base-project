@@ -1,52 +1,60 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import type { ReactNode } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import type { CRMFeature } from '../../types/user'
-import { hasFeatureSync, getUserFeatures } from '../../utils/features'
+import { hasFeatureSync, getUserFeatures, checkFeatureMatching, validateFeatures } from '../../utils/features'
 import { FeatureContext } from './FeatureContext'
+import { useAuthorization } from './authorization-context'
+import { isEnforcedAuthMode } from '../../services/authorizationService'
 
 export function FeatureProvider({ children }: { children: ReactNode }) {
   const { data: user, loading } = useProfile()
+  const { bundle, isLoading: authLoading } = useAuthorization()
   const [features, setFeatures] = useState<CRMFeature[]>([])
   const [featuresLoading, setFeaturesLoading] = useState(true)
 
-  // Load features when user changes
+  const useServerBundle = bundle !== null && isEnforcedAuthMode(bundle.auth_mode)
+
+  const loadFeatures = useCallback(async () => {
+    if (!user) {
+      setFeatures([])
+      setFeaturesLoading(false)
+      return
+    }
+
+    if (useServerBundle && bundle) {
+      setFeatures(bundle.features)
+      setFeaturesLoading(false)
+      return
+    }
+
+    setFeaturesLoading(true)
+    try {
+      const userFeatures = await getUserFeatures(user)
+      setFeatures(userFeatures)
+    } catch (error) {
+      console.error('Error loading features:', error)
+      setFeatures([])
+    } finally {
+      setFeaturesLoading(false)
+    }
+  }, [user, useServerBundle, bundle])
+
   useEffect(() => {
-    let mounted = true
-
-    async function loadFeatures() {
-      if (!user) {
-        setFeatures([])
-        setFeaturesLoading(false)
-        return
-      }
-
-      setFeaturesLoading(true)
-      try {
-        const userFeatures = await getUserFeatures(user)
-        if (mounted) {
-          setFeatures(userFeatures)
-        }
-      } catch (error) {
-        console.error('Error loading features:', error)
-        if (mounted) {
-          setFeatures([])
-        }
-      } finally {
-        if (mounted) {
-          setFeaturesLoading(false)
-        }
-      }
-    }
-
-    loadFeatures()
-
-    return () => {
-      mounted = false
-    }
-  }, [user])
+    void loadFeatures()
+  }, [loadFeatures])
 
   const checkFeature = (feature: CRMFeature): boolean => {
+    if (user?.features && Array.isArray(user.features) && user.features.length > 0) {
+      const fromProfile = checkFeatureMatching(
+        validateFeatures(user.features as string[]),
+        feature
+      )
+      if (fromProfile) return true
+    }
+    if (useServerBundle && bundle) {
+      return checkFeatureMatching(bundle.features, feature)
+    }
     return hasFeatureSync(user, feature, features)
   }
 
@@ -56,7 +64,7 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
         user,
         features,
         hasFeature: checkFeature,
-        isLoading: loading || featuresLoading
+        isLoading: loading || authLoading || featuresLoading
       }}
     >
       {children}

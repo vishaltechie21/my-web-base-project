@@ -4,12 +4,21 @@ import { RuleManagementService } from '../../services/ruleManagementService';
 import { ProjectService } from '../../services/projectService';
 import { ProjectAgentService } from '../../services/projectAgentService';
 import { useProfile } from '../../hooks/useProfile';
-import type { AssignmentRule, AssignmentMethod, Manager, Agent, AssignmentAlgorithmOption } from '../../types/assignment';
+import type {
+  AssignmentRule,
+  AssignmentMethod,
+  AssignmentTarget,
+  Manager,
+  Agent,
+  AssignmentAlgorithmOption,
+  RecruitmentHrUser,
+} from '../../types/assignment';
 import type { Project } from '../../types/project';
 import Swal from 'sweetalert2';
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
 import { useFormContext } from '../../hooks/useFormContext';
+import { getLeadManagementListRoute } from '../../utils/roleBasedRoutes';
 import { validateInputLength, MAX_GENERAL_TEXT_LENGTH, MAX_NAME_LENGTH, sanitizeAlphabeticInput, validateNameInput
 } from '../../utils/inputSanitizers';
 
@@ -22,8 +31,12 @@ export default function CreateAssignmentRule() {
     rule_name: '',
     description: '',
     assignment_method: 'round_robin' as AssignmentMethod,
+    assignment_target: 'lead' as AssignmentTarget,
     project_id: '' as string | null
   });
+  const [availableHrUsers, setAvailableHrUsers] = useState<RecruitmentHrUser[]>([]);
+  const [selectedHrUsers, setSelectedHrUsers] = useState<string[]>([]);
+  const [hrUsersLoading, setHrUsersLoading] = useState(false);
   const [availableManagers, setAvailableManagers] = useState<Manager[]>([]);
   const [selectedManagers, setSelectedManagers] = useState<string[]>([]);
   const [availableIndividualAgents, setAvailableIndividualAgents] = useState<Agent[]>([]);
@@ -47,6 +60,11 @@ export default function CreateAssignmentRule() {
   const [ruleErrors, setRuleErrors] = useState<{ rule_name?: string; description?: string }>({});
   const [, setProtectedAgentIds] = useState<Set<string>>(new Set());
   const [lockedAgentIds, setLockedAgentIds] = useState<Set<string>>(new Set()); // Agents that were saved with THIS rule and are permanently locked
+
+  const leadManagementListPath = useMemo(
+    () => getLeadManagementListRoute(profile?.role),
+    [profile?.role]
+  );
 
   const navigateWithGuardRelease = useCallback(
     (target: To | number, options?: NavigateOptions) => {
@@ -79,20 +97,24 @@ export default function CreateAssignmentRule() {
     // Default values that shouldn't trigger form active state
     const defaultValues = {
       assignment_method: 'round_robin',
+      assignment_target: 'lead' as AssignmentTarget,
       project_id: ''
     };
 
     const hasFormData = formData.rule_name.trim().length > 0 ||
       formData.description.trim().length > 0 ||
       (formData.assignment_method !== defaultValues.assignment_method) ||
+      (formData.assignment_target !== defaultValues.assignment_target) ||
       (formData.project_id !== defaultValues.project_id && formData.project_id !== null);
 
-    const hasSelections = selectedManagers.length > 0 ||
+    const hasSelections =
+      selectedManagers.length > 0 ||
       selectedIndividualAgents.length > 0 ||
+      selectedHrUsers.length > 0 ||
       excludedAgents.length > 0;
 
     return hasFormData || hasSelections;
-  }, [formData, selectedManagers, selectedIndividualAgents, excludedAgents]);
+  }, [formData, selectedManagers, selectedIndividualAgents, selectedHrUsers, excludedAgents]);
 
   // Update form active state based on user interaction
   useEffect(() => {
@@ -125,10 +147,12 @@ export default function CreateAssignmentRule() {
         rule_name: '',
         description: '',
         assignment_method: 'round_robin',
+        assignment_target: 'lead',
         project_id: ''
       });
       setSelectedManagers([]);
       setSelectedIndividualAgents([]);
+      setSelectedHrUsers([]);
       setExcludedAgents([]);
       setRuleErrors({});
       setIsFormActive(false);
@@ -137,7 +161,7 @@ export default function CreateAssignmentRule() {
 
       // Always navigate to lead management page (same behavior for browser back and page back button)
       // This ensures browser back discard goes to lead management, not just one step back
-      navigateWithGuardRelease('/lead-management', options);
+      navigateWithGuardRelease(leadManagementListPath, options);
       // Return true to signal that navigation was handled, so guard doesn't call window.history.back()
       return true;
     },
@@ -160,7 +184,7 @@ export default function CreateAssignmentRule() {
           icon: 'error',
           confirmButtonText: 'OK'
         });
-        navigateWithGuardRelease('/lead-management');
+        navigateWithGuardRelease(leadManagementListPath);
       }
     } catch (error) {
       console.error('Error loading rule:', error);
@@ -170,11 +194,11 @@ export default function CreateAssignmentRule() {
         icon: 'error',
         confirmButtonText: 'OK'
       });
-      navigateWithGuardRelease('/lead-management');
+      navigateWithGuardRelease(leadManagementListPath);
     } finally {
       setRuleLoading(false);
     }
-  }, [ruleId, profile?.organization_id, navigateWithGuardRelease]);
+  }, [ruleId, profile?.organization_id, navigateWithGuardRelease, leadManagementListPath]);
 
   const fetchManagers = useCallback(async () => {
     if (!profile?.organization_id) return;
@@ -186,9 +210,9 @@ export default function CreateAssignmentRule() {
       const typedManagers = managers.map(m => ({
         ...m,
         role: 'manager' as const,
-        agents: m.agents?.filter(a => a.role === 'agent' || a.role === 'independent_agent' || a.role === 'channel_partner').map(a => ({ 
+        agents: m.agents?.map(a => ({ 
           ...a, 
-          role: a.role as 'agent' | 'independent_agent' | 'channel_partner',
+          role: a.role as Agent['role'],
           parent_id: a.parent_id ?? undefined
         })) || []
       }));
@@ -209,9 +233,9 @@ export default function CreateAssignmentRule() {
         selectedManagers
       );
       // Filter to ensure only agents
-      const agentOnlyList = individualAgents.filter(a => a.role === 'agent' || a.role === 'independent_agent' || a.role === 'channel_partner').map(a => ({ 
+      const agentOnlyList = individualAgents.map(a => ({ 
         ...a, 
-        role: a.role as 'agent' | 'independent_agent' | 'channel_partner',
+        role: a.role as Agent['role'],
         parent_id: a.parent_id ?? undefined
       }));
       setAvailableIndividualAgents(agentOnlyList);
@@ -247,15 +271,36 @@ export default function CreateAssignmentRule() {
       loadProjects();
     }
     // Load available algorithms
-    setAvailableAlgorithms(RuleManagementService.getAvailableAlgorithms());
-  }, [profile?.organization_id, fetchManagers, loadProjects]);
+    setAvailableAlgorithms(RuleManagementService.getAvailableAlgorithms(formData.assignment_target));
+  }, [profile?.organization_id, fetchManagers, loadProjects, formData.assignment_target]);
+
+  const fetchHrRecruiters = useCallback(async () => {
+    if (!profile?.organization_id) return;
+    try {
+      setHrUsersLoading(true);
+      const hrUsers = await RuleManagementService.getAvailableHrRecruiters(profile.organization_id);
+      setAvailableHrUsers(hrUsers);
+    } catch (error) {
+      console.error('Error loading HR recruiters:', error);
+    } finally {
+      setHrUsersLoading(false);
+    }
+  }, [profile?.organization_id]);
+
+  useEffect(() => {
+    if (formData.assignment_target === 'job_application' && profile?.organization_id) {
+      fetchHrRecruiters();
+    }
+  }, [formData.assignment_target, profile?.organization_id, fetchHrRecruiters]);
 
   useEffect(() => {
     if (rule) {
+      const target = rule.assignment_target === 'job_application' ? 'job_application' : 'lead';
       setFormData({
         rule_name: rule.rule_name,
         description: rule.description || '',
         assignment_method: rule.assignment_method || 'round_robin',
+        assignment_target: target,
         project_id: rule.project_id || ''
       });
 
@@ -266,8 +311,15 @@ export default function CreateAssignmentRule() {
       // For now, we'll treat all agents as individual agents in edit mode
       // This is a limitation we can improve later with better data structure
       const agentIds = rule.assignment_rule_agents.map(agent => agent.agent_id);
-      setSelectedIndividualAgents(agentIds);
-      setSelectedManagers([]); // Reset managers for edit mode
+      if (target === 'job_application') {
+        setSelectedHrUsers(agentIds);
+        setSelectedIndividualAgents([]);
+        setSelectedManagers([]);
+      } else {
+        setSelectedIndividualAgents(agentIds);
+        setSelectedHrUsers([]);
+        setSelectedManagers([]);
+      }
 
       // Lock all agents that were previously saved with this rule
       setLockedAgentIds(new Set(agentIds));
@@ -351,6 +403,13 @@ export default function CreateAssignmentRule() {
   const calculateAgentCounts = useCallback(async () => {
     if (!profile?.organization_id) return;
 
+    if (formData.assignment_target === 'job_application') {
+      setTotalAgentCount(selectedHrUsers.length);
+      setAgentsFromManagers([]);
+      setAllSelectedAgents([]);
+      return;
+    }
+
     try {
       // Get all agents under selected managers
       const agentsFromManagersList = await Promise.all(
@@ -360,15 +419,14 @@ export default function CreateAssignmentRule() {
         })
       );
       const flatAgentsFromManagers = agentsFromManagersList.flat()
-        .filter(a => a.role === 'agent' || a.role === 'independent_agent' || a.role === 'channel_partner')
-        .map(a => ({ ...a, role: a.role as 'agent' | 'independent_agent' | 'channel_partner', parent_id: a.parent_id ?? undefined }));
+        .map(a => ({ ...a, role: a.role as Agent['role'], parent_id: a.parent_id ?? undefined }));
       setAgentsFromManagers(flatAgentsFromManagers);
 
       // Get individual selected agents details
       const allAgents = await RuleManagementService.getAvailableAgents(profile.organization_id);
       const selectedIndividualAgentsList = allAgents
-        .filter(agent => selectedIndividualAgents.includes(agent.id) && (agent.role === 'agent' || agent.role === 'independent_agent' || agent.role === 'channel_partner'))
-        .map(a => ({ ...a, role: a.role as 'agent' | 'independent_agent' | 'channel_partner', parent_id: a.parent_id ?? undefined }));
+        .filter(agent => selectedIndividualAgents.includes(agent.id))
+        .map(a => ({ ...a, role: a.role as Agent['role'], parent_id: a.parent_id ?? undefined }));
 
       // Combine all selected agents (from managers + individual)
       const allSelected = [...flatAgentsFromManagers, ...selectedIndividualAgentsList];
@@ -402,7 +460,14 @@ export default function CreateAssignmentRule() {
       setAgentsFromManagers([]);
       setAllSelectedAgents([]);
     }
-  }, [profile?.organization_id, selectedManagers, selectedIndividualAgents, excludedAgents]);
+  }, [
+    profile?.organization_id,
+    selectedManagers,
+    selectedIndividualAgents,
+    excludedAgents,
+    formData.assignment_target,
+    selectedHrUsers,
+  ]);
 
   // Update agent counts when selections change
   useEffect(() => {
@@ -434,7 +499,25 @@ export default function CreateAssignmentRule() {
       setFormData(prev => ({ ...prev, description: val }));
       return;
     }
+    if (field === 'assignment_target') {
+      const target = value as AssignmentTarget;
+      setFormData((prev) => ({ ...prev, assignment_target: target }));
+      setAvailableAlgorithms(RuleManagementService.getAvailableAlgorithms(target));
+      if (!rule) {
+        setSelectedManagers([]);
+        setSelectedIndividualAgents([]);
+        setSelectedHrUsers([]);
+        setExcludedAgents([]);
+      }
+      return;
+    }
     setFormData(prev => ({ ...prev, [field]: value }));
+  };
+
+  const handleHrToggle = (hrId: string) => {
+    setSelectedHrUsers((prev) =>
+      prev.includes(hrId) ? prev.filter((id) => id !== hrId) : [...prev, hrId]
+    );
   };
 
   const handleManagerToggle = async (managerId: string) => {
@@ -534,19 +617,26 @@ export default function CreateAssignmentRule() {
       return;
     }
 
-    // Calculate final agent IDs to validate (exclude excluded agents)
-    const expandedAgentIds = await RuleManagementService.expandManagerSelections(
-      profile!.organization_id!,
-      selectedManagers,
-      selectedIndividualAgents
-    );
-    const finalAgentIds = expandedAgentIds.filter(id => !excludedAgents.includes(id));
+    const isRecruitmentRule = formData.assignment_target === 'job_application';
 
-    // Validation: Check if at least one agent is selected (for both create and edit)
+    const expandedAgentIds = isRecruitmentRule
+      ? selectedHrUsers
+      : (
+          await RuleManagementService.expandManagerSelections(
+            profile!.organization_id!,
+            selectedManagers,
+            selectedIndividualAgents
+          )
+        ).filter((id) => !excludedAgents.includes(id));
+
+    const finalAgentIds = expandedAgentIds;
+
     if (finalAgentIds.length === 0) {
       await Swal.fire({
         title: 'Validation Error',
-        text: 'Please select at least one manager or individual agent. At least one agent must be assigned to the rule.',
+        text: isRecruitmentRule
+          ? 'Please select at least one HR user with recruitment permission.'
+          : 'Please select at least one manager or individual agent. At least one agent must be assigned to the rule.',
         icon: 'error',
         confirmButtonText: 'OK'
       });
@@ -563,7 +653,8 @@ export default function CreateAssignmentRule() {
           rule_name: formData.rule_name.trim(),
           description: formData.description,
           assignment_method: formData.assignment_method,
-          project_id: formData.project_id || null
+          assignment_target: formData.assignment_target,
+          project_id: isRecruitmentRule ? null : formData.project_id || null
         });
 
         // Only update agents if there are changes in selection
@@ -626,7 +717,9 @@ export default function CreateAssignmentRule() {
           selectedManagers,
           selectedIndividualAgents,
           formData.assignment_method,
-          formData.project_id || null
+          isRecruitmentRule ? null : formData.project_id || null,
+          formData.assignment_target,
+          selectedHrUsers
         );
 
         // Lock all saved agents after successful save
@@ -650,7 +743,7 @@ export default function CreateAssignmentRule() {
         pendingNavigationRef.current = null;
         navigateWithGuardRelease(pendingNavigation.to, pendingNavigation.options);
       } else {
-        navigateWithGuardRelease('/lead-management');
+        navigateWithGuardRelease(leadManagementListPath);
       }
     } catch (error) {
       await Swal.fire({
@@ -666,7 +759,7 @@ export default function CreateAssignmentRule() {
   };
 
   const handleCancel = () => {
-    void attemptNavigation('/lead-management');
+    void attemptNavigation(leadManagementListPath);
   };
 
   if (ruleLoading) {
@@ -683,7 +776,9 @@ export default function CreateAssignmentRule() {
     );
   }
 
-  const standardAgents = availableIndividualAgents.filter(agent => agent.role === 'agent');
+  const standardAgents = availableIndividualAgents.filter(
+    agent => agent.role !== 'independent_agent' && agent.role !== 'channel_partner'
+  );
   const independentAgents = availableIndividualAgents.filter(agent => agent.role === 'independent_agent');
   const channelPartnerAgents = availableIndividualAgents.filter(agent => agent.role === 'channel_partner');
 
@@ -694,7 +789,7 @@ export default function CreateAssignmentRule() {
         <div className="flex items-center mb-2">
           {/* button for the back navigation */}
           <button
-            onClick={() => void attemptNavigation('/lead-management')}
+            onClick={() => void attemptNavigation(leadManagementListPath)}
             className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
           >
             <i className="fas fa-arrow-left text-xl"></i>
@@ -767,7 +862,34 @@ export default function CreateAssignmentRule() {
                 )}
               </div>
 
-              
+              <div>
+                <label htmlFor="assignment_target" className="block text-sm font-semibold text-neutral-900 mb-2">
+                  Rule Target *
+                </label>
+                <select
+                  id="assignment_target"
+                  value={formData.assignment_target}
+                  onChange={(e) => handleInputChange('assignment_target', e.target.value)}
+                  disabled={!!rule}
+                  className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200 disabled:bg-neutral-100"
+                  required
+                >
+                  <option value="lead">CRM Leads (sales agents)</option>
+                  <option value="job_application">Job Applications (HR recruitment)</option>
+                </select>
+                <p className="mt-2 text-xs text-neutral-500">
+                  {formData.assignment_target === 'job_application'
+                    ? 'Assigns career-page applications to HR users with recruitment permission.'
+                    : 'Assigns inbound leads to sales agents, managers, and channel partners.'}
+                </p>
+                {rule && (
+                  <p className="mt-1 text-xs text-warning">
+                    Rule target cannot be changed after creation.
+                  </p>
+                )}
+              </div>
+
+              {formData.assignment_target === 'lead' && (
               <div>
                 <label htmlFor="project_id" className="block text-sm font-semibold text-neutral-900 mb-2">
                   Project <span className="text-neutral-500 font-normal">(Optional)</span>
@@ -811,8 +933,8 @@ export default function CreateAssignmentRule() {
                   </div>
                 )}
               </div>
+              )}
 
-              
               <div>
                 <label htmlFor="assignment_method" className="block text-sm font-semibold text-neutral-900 mb-2">
                   Assignment Algorithm *
@@ -847,7 +969,51 @@ export default function CreateAssignmentRule() {
                 </div>
               </div>
 
-              
+              {formData.assignment_target === 'job_application' && (
+              <div>
+                <label className="block text-sm font-semibold text-neutral-900 mb-2">
+                  Select HR Recruiters *
+                </label>
+                {hrUsersLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary-200 border-t-primary"></div>
+                    <span className="ml-3 text-sm text-neutral-600">Loading HR users...</span>
+                  </div>
+                ) : (
+                  <div className="border border-neutral-300 rounded-lg bg-neutral-50 p-4 max-h-48 overflow-y-auto">
+                    {availableHrUsers.length === 0 ? (
+                      <p className="text-center text-neutral-500 py-4 text-sm">
+                        No active HR users with recruitment permission found
+                      </p>
+                    ) : (
+                      <div className="space-y-3">
+                        {availableHrUsers.map((hr) => (
+                          <label
+                            key={hr.id}
+                            className="flex items-center space-x-3 p-3 hover:bg-white rounded-lg cursor-pointer transition-colors"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selectedHrUsers.includes(hr.id)}
+                              onChange={() => handleHrToggle(hr.id)}
+                              className="h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded flex-shrink-0"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium text-neutral-900 truncate">{hr.name}</p>
+                              <p className="text-xs text-neutral-500 truncate">{hr.email}</p>
+                            </div>
+                            <span className="text-xs bg-info-light text-info px-2 py-1 rounded">HR</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+              )}
+
+              {formData.assignment_target === 'lead' && (
+              <>
               <div>
                 <label className="block text-sm font-semibold text-neutral-900 mb-2">
                   Select Managers *
@@ -1143,6 +1309,8 @@ export default function CreateAssignmentRule() {
                   </div>
                 </div>
               )}
+              </>
+              )}
 
               
               <div className="bg-primary-50 p-4 rounded-lg border border-primary-200">
@@ -1150,16 +1318,27 @@ export default function CreateAssignmentRule() {
                   <div>
                     <h4 className="text-sm font-medium text-primary-900">Selection Summary</h4>
                     <div className="mt-1 text-xs text-primary-700">
-                      <p>Managers: {selectedManagers.length}</p>
-                      <p>Individual Agents: {selectedIndividualAgents.length}</p>
-                      <p className="font-medium">Total Agents: {totalAgentCount}</p>
+                      {formData.assignment_target === 'job_application' ? (
+                        <>
+                          <p>HR Recruiters: {selectedHrUsers.length}</p>
+                          <p className="font-medium">Total Assignees: {totalAgentCount}</p>
+                        </>
+                      ) : (
+                        <>
+                          <p>Managers: {selectedManagers.length}</p>
+                          <p>Individual Agents: {selectedIndividualAgents.length}</p>
+                          <p className="font-medium">Total Agents: {totalAgentCount}</p>
+                        </>
+                      )}
                     </div>
                   </div>
                   <div className="text-right">
                     <div className="text-lg font-bold text-primary-900">
                       {totalAgentCount}
                     </div>
-                    <div className="text-xs text-primary-600">Total Agents</div>
+                    <div className="text-xs text-primary-600">
+                      {formData.assignment_target === 'job_application' ? 'Total HR' : 'Total Agents'}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1177,8 +1356,20 @@ export default function CreateAssignmentRule() {
                       Assignment Method
                     </h3>
                     <div className="mt-1 text-xs sm:text-sm text-primary-dark">
-                      <p>Selected agents will receive leads using the {formData.assignment_method === 'round_robin' ? 'round-robin' : formData.assignment_method} algorithm</p>
-                      <p>Managers and individual agents are combined for assignment</p>
+                      <p>
+                        Selected members will receive{' '}
+                        {formData.assignment_target === 'job_application'
+                          ? 'job applications'
+                          : 'leads'}{' '}
+                        using the{' '}
+                        {formData.assignment_method === 'round_robin'
+                          ? 'round-robin'
+                          : formData.assignment_method}{' '}
+                        algorithm
+                      </p>
+                      {formData.assignment_target === 'lead' && (
+                        <p>Managers and individual agents are combined for assignment</p>
+                      )}
                     </div>
                   </div>
                 </div>

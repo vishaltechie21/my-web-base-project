@@ -1,4 +1,5 @@
 import { supabase } from '../config/database.js';
+import { HierarchyService } from '../authorization/HierarchyService.js';
 import {
   Project,
   ProjectWithPlots,
@@ -176,6 +177,108 @@ export class ProjectsService {
   }
 
   /**
+   * Project IDs visible to a scoped user (self + reporting descendants).
+   * Returns null for administrator/organization (no assignment filter).
+   */
+  /** Projects this user is personally assigned to (project_agents row). */
+  static async getDirectAssignedProjectIds(userId: string): Promise<string[]> {
+    const { data: assignments, error } = await supabase
+      .from('project_agents')
+      .select('project_id')
+      .eq('agent_id', userId)
+      .eq('is_active', true);
+
+    if (error) throw error;
+    return [...new Set((assignments || []).map((row) => String(row.project_id)))];
+  }
+
+  /**
+   * Team-scoped project IDs (self + visible team) — used for inventory oversight,
+   * not for the user's own project picker / projects list.
+   */
+  static async getAssignedProjectIdsForScopedUser(
+    organizationId: string | null | undefined,
+    userId: string,
+    userRole: string
+  ): Promise<string[] | null> {
+    if (userRole === 'administrator' || userRole === 'organization') {
+      return null;
+    }
+
+    const descendants = await HierarchyService.resolveDataScopeUserIds(organizationId, userId);
+
+    const allowedUserIds = [userId, ...descendants];
+    const { data: assignments, error: assignmentsError } = await supabase
+      .from('project_agents')
+      .select('project_id')
+      .in('agent_id', allowedUserIds)
+      .eq('is_active', true);
+
+    if (assignmentsError) throw assignmentsError;
+    return [...new Set((assignments || []).map((row) => String(row.project_id)))];
+  }
+
+  /**
+   * Helper function to check if a user has access to a project
+   */
+  static async checkUserHasProjectAccess(userId: string, projectId: string): Promise<boolean> {
+    const { data: user, error } = await supabase
+      .from('users')
+      .select('role, organization_id')
+      .eq('id', userId)
+      .single();
+
+    if (error || !user) return false;
+
+    if (user.role === 'administrator' || user.role === 'organization') {
+      return true;
+    }
+
+    const assignedProjectIds = await this.getAssignedProjectIdsForScopedUser(
+      user.organization_id,
+      userId,
+      user.role
+    );
+
+    return assignedProjectIds !== null && assignedProjectIds.includes(projectId);
+  }
+
+  /**
+   * Scoped users may only modify plots in projects assigned to them (or their team).
+   */
+  private static async assertUserCanModifyPlot(
+    projectId: string,
+    plotOrganizationId: string,
+    organizationId: string | null,
+    userRole: string,
+    userId: string
+  ): Promise<void> {
+    if (userRole === 'administrator') {
+      return;
+    }
+
+    if (userRole === 'organization') {
+      if (plotOrganizationId !== userId) {
+        throw new Error('Access denied');
+      }
+      return;
+    }
+
+    if (organizationId && plotOrganizationId !== organizationId) {
+      throw new Error('Access denied');
+    }
+
+    const assignedProjectIds = await this.getAssignedProjectIdsForScopedUser(
+      organizationId,
+      userId,
+      userRole
+    );
+    if (assignedProjectIds !== null && !assignedProjectIds.includes(projectId)) {
+      throw new Error('Project not found or access denied');
+    }
+  }
+
+  /**
    * Get all projects for an organization
    */
   static async getLeadsProjects(organizationId: string, userRole: string, userId: string, includeHidden = false, projectOrganizationId?: string) {
@@ -191,18 +294,10 @@ export class ProjectsService {
       query = query.or('is_hidden.is.null,is_hidden.eq.false');
     }
 
-    // Agent-specific logic
-    if (userRole === 'agent') {
-      const { data: assignments, error: assignmentsError } = await supabase
-        .from('project_agents')
-        .select('project_id')
-        .eq('agent_id', userId)
-        .eq('is_active', true);
-
-      if (assignmentsError) throw assignmentsError;
-      const projectIds = (assignments || []).map(a => a.project_id);
-      if (projectIds.length === 0) return [];
-      query = query.in('id', projectIds);
+    if (userRole !== 'administrator' && userRole !== 'organization') {
+      const directProjectIds = await this.getDirectAssignedProjectIds(userId);
+      if (directProjectIds.length === 0) return [];
+      query = query.in('id', directProjectIds);
     }
 
     const { data, error } = await query.order('created_at', { ascending: false });
@@ -213,7 +308,17 @@ export class ProjectsService {
   /**
    * Get a single project with plots and blocks
    */
-  static async getProject(projectId: string, organizationId: string | null, userRole: string) {
+  static async getProject(projectId: string, organizationId: string | null, userRole: string, userId?: string) {
+    if (userRole !== 'administrator' && userRole !== 'organization') {
+      if (!userId) {
+        throw new Error('Unauthorized');
+      }
+      const directProjectIds = await this.getDirectAssignedProjectIds(userId);
+      if (!directProjectIds.includes(projectId)) {
+        throw new Error('Project not found or access denied');
+      }
+    }
+
     let projectQuery = supabase.from('projects').select('*').eq('id', projectId);
 
     if (userRole !== 'administrator' && organizationId) {
@@ -403,7 +508,7 @@ export class ProjectsService {
       let hasMore = true;
 
       while (hasMore) {
-        let query = supabase.from('plots').select('id, grid_row, grid_col').eq('project_id', projectId);
+        let query = supabase.from('plots').select('id, grid_row, grid_col, plot_number').eq('project_id', projectId);
         if (blockId) {
           query = query.eq('block_id', blockId);
         } else {
@@ -425,7 +530,7 @@ export class ProjectsService {
       }
     } else {
       // Use single query for smaller datasets
-      let query = supabase.from('plots').select('id, grid_row, grid_col').eq('project_id', projectId);
+      let query = supabase.from('plots').select('id, grid_row, grid_col, plot_number').eq('project_id', projectId);
       if (blockId) {
         query = query.eq('block_id', blockId);
       } else {
@@ -440,8 +545,20 @@ export class ProjectsService {
     if (!plots || plots.length === 0) return;
 
     plots.sort((a, b) => {
-      if (a.grid_row === b.grid_row) return a.grid_col - b.grid_col;
-      return a.grid_row - b.grid_row;
+      const cleanA = String(a.plot_number || '').trim();
+      const cleanB = String(b.plot_number || '').trim();
+      const numA = parseInt(cleanA);
+      const numB = parseInt(cleanB);
+      const isNumA = !isNaN(numA);
+      const isNumB = !isNaN(numB);
+
+      if (isNumA && isNumB) {
+        if (numA !== numB) return numA - numB;
+        return cleanA.localeCompare(cleanB, undefined, { numeric: true, sensitivity: 'base' });
+      }
+      if (isNumA) return -1;
+      if (isNumB) return 1;
+      return cleanA.localeCompare(cleanB, undefined, { numeric: true, sensitivity: 'base' });
     });
 
     // 3. Update positions
@@ -469,9 +586,31 @@ export class ProjectsService {
    * @param requesterName - Optional: The name of the requester (for timeline event)
    * @param leadId - REQUIRED: The lead ID to release hold for. Only removes that specific lead's hold entry
    */
-  static async releaseUnitFromHold(plotId: string, userId: string, requesterName?: string, leadId?: string) {
-    const { data: plot } = await supabase.from('plots').select('*').eq('id', plotId).single();
+  static async releaseUnitFromHold(
+    plotId: string,
+    userId: string,
+    requesterName?: string,
+    leadId?: string,
+    userRole?: string,
+    organizationId?: string | null
+  ) {
+    const { data: plot } = await supabase
+      .from('plots')
+      .select('*, projects(id, organization_id)')
+      .eq('id', plotId)
+      .single();
     if (!plot || (plot.status !== 'hold' && plot.status !== 'strong_hold')) return;
+
+    const project = (Array.isArray(plot.projects) ? (plot.projects as any)[0] : (plot.projects as any)) || {};
+    if (userRole) {
+      await this.assertUserCanModifyPlot(
+        plot.project_id as string,
+        project.organization_id as string,
+        organizationId ?? null,
+        userRole,
+        userId
+      );
+    }
 
     // ✅ CRITICAL: leadId is REQUIRED to release hold
     if (!leadId) {
@@ -531,7 +670,7 @@ export class ProjectsService {
       .eq('id', plotId)
       .single();
 
-    const organizationId = (plotWithProject?.projects as any)?.organization_id;
+    const plotOrgId = (plotWithProject?.projects as any)?.organization_id;
 
     await supabase.from('unit_timeline_events').insert({
       plot_id: plotId,
@@ -539,7 +678,7 @@ export class ProjectsService {
       title: 'Hold Released',
       description: `Hold released by ${requesterName || 'System'} for lead ${leadId}`,
       created_by: userId,
-      organization_id: organizationId,
+      organization_id: plotOrgId,
       event_date: new Date().toISOString()
     });
   }
@@ -619,6 +758,40 @@ export class ProjectsService {
     const { data, error } = await query;
     if (error) throw error;
     return data as any as OverdueUnit[];
+  }
+
+  /**
+   * Get overdue price units — booked units where overdue_price_date has passed
+   */
+  static async getOverduePriceUnits(organizationId: string | null, userRole: string) {
+    const now = new Date().toISOString();
+    let query = supabase.from('plots')
+      .select('id, plot_number, status, price, overdue_price_date, overdue_price, projects(id, name), blocks(id, name)')
+      .eq('status', 'sold')
+      .not('overdue_price_date', 'is', null)
+      .lt('overdue_price_date', now);
+
+    if (userRole !== 'administrator' && organizationId) {
+      // Filter by projects belonging to the organization
+      const { data: orgProjects } = await supabase.from('projects').select('id').eq('organization_id', organizationId);
+      const orgProjectIds = (orgProjects || []).map(p => p.id);
+      if (orgProjectIds.length === 0) return [];
+      query = query.in('project_id', orgProjectIds);
+    }
+
+    const { data, error } = await query;
+    if (error) throw error;
+
+    return (data || []).map((plot: Record<string, unknown>) => ({
+      id: plot.id as string,
+      plot_number: plot.plot_number as string,
+      status: plot.status as string,
+      price: plot.price as number | null,
+      overdue_price_date: plot.overdue_price_date as string | null,
+      overdue_price: plot.overdue_price as number | null,
+      project_name: ((plot.projects as Record<string, unknown> | null)?.name as string) || '',
+      block_name: ((plot.blocks as Record<string, unknown> | null)?.name as string) || null
+    }));
   }
 
   /**
@@ -878,18 +1051,34 @@ export class ProjectsService {
 
     if (error) throw error
 
+    // Reorder grids of this project/block so that they are sorted in ascending order of plot_number
+    try {
+      await this.reorderGrids(projectId, plot.block_id || null);
+    } catch (reorderError) {
+      console.error('Failed to automatically reorder grids on creation:', reorderError);
+    }
+
+    // Fetch the updated plot data (which now has the correct reordered grid_row and grid_col)
+    const { data: updatedPlot } = await supabase
+      .from('plots')
+      .select('*')
+      .eq('id', plot.id)
+      .single();
+
+    const finalPlot = updatedPlot || plot;
+
     // Create unit_created timeline event
     await supabase.from('unit_timeline_events').insert({
-      plot_id: plot.id,
+      plot_id: finalPlot.id,
       event_type: 'unit_created',
       title: 'Unit Created',
-      description: `Unit ${plot.plot_number} was created`,
+      description: `Unit ${finalPlot.plot_number} was created`,
       created_by: userId || null,
       organization_id: project.organization_id,
       event_date: new Date().toISOString()
     });
 
-    return plot as Plot
+    return finalPlot as Plot
   }
 
   /**
@@ -906,6 +1095,14 @@ export class ProjectsService {
     if (!isAdministrator && organizationId && project.organization_id !== organizationId) {
       throw new Error('Access denied');
     }
+
+    await this.assertUserCanModifyPlot(
+      plot.project_id as string,
+      project.organization_id as string,
+      organizationId,
+      userRole,
+      userId
+    );
 
     const previousStatus = plot.status;
     const previousHoldBy = plot.hold_by;
@@ -971,8 +1168,27 @@ export class ProjectsService {
     }
 
     // Perform the update
-    const { data: plotData, error: updateError } = await supabase.from('plots').update(updatePayload).eq('id', plotId).select().single();
-    if (updateError || !plotData) throw new Error('Failed to update plot: ' + updateError?.message);
+    const { data: rawPlotData, error: updateError } = await supabase.from('plots').update(updatePayload).eq('id', plotId).select().single();
+    if (updateError || !rawPlotData) throw new Error('Failed to update plot: ' + updateError?.message);
+
+    // Reorder grids if plot_number or block_id changed
+    const plotNumberChanged = data.plot_number !== undefined && data.plot_number !== plot.plot_number;
+    const blockIdChanged = data.block_id !== undefined && data.block_id !== plot.block_id;
+
+    if (plotNumberChanged || blockIdChanged) {
+      try {
+        await this.reorderGrids(plot.project_id, rawPlotData.block_id || null);
+        if (blockIdChanged) {
+          await this.reorderGrids(plot.project_id, plot.block_id || null);
+        }
+      } catch (reorderError) {
+        console.error('Failed to automatically reorder grids on update:', reorderError);
+      }
+    }
+
+    // Fetch the final plot data with updated grid positions
+    const { data: finalPlot } = await supabase.from('plots').select('*').eq('id', plotId).single();
+    const plotData = finalPlot || rawPlotData;
 
     // Cascading lead updates if unit became exclusive
     const isSoldOrRegistryStatus = (data.status === 'sold' || data.status === 'registry') && previousStatus !== 'sold' && previousStatus !== 'registry';
@@ -1025,16 +1241,20 @@ export class ProjectsService {
           });
 
           if (loser.agent_id) {
-            await supabase.from('notification').insert({
-              user_id: loser.agent_id,
-              title: `Unit ${plotData.plot_number} ${isStrongHoldStatus ? 'on Strong Hold' : 'Sold'}`,
-              body: `You have lost the hold on unit ${plotData.plot_number} for your lead. Deal stage updated to Side Visit.`,
-              type: 'system',
-              priority: 'high',
-              lead_id: loser.lead_id,
-              organization_id: project.organization_id,
-              created_at: new Date().toISOString()
-            });
+            const hasAccess = await ProjectsService.checkUserHasProjectAccess(loser.agent_id, plotData.project_id);
+            if (hasAccess) {
+              await supabase.from('notification').insert({
+                user_id: loser.agent_id,
+                title: `Unit ${plotData.plot_number} ${isStrongHoldStatus ? 'on Strong Hold' : 'Sold'}`,
+                body: `You have lost the hold on unit ${plotData.plot_number} for your lead. Deal stage updated to Side Visit.`,
+                type: 'unit_status_changed',
+                priority: 'high',
+                lead_id: loser.lead_id,
+                organization_id: project.organization_id,
+                created_at: new Date().toISOString(),
+                metadata: { project_id: plotData.project_id }
+              });
+            }
           }
         }
       }
@@ -1043,28 +1263,48 @@ export class ProjectsService {
       if (isStrongHoldStatus && winningLeadId) {
         const { data: winnerLead } = await supabase.from('leads').select('assigned_to').eq('id', winningLeadId).single();
         if (winnerLead?.assigned_to) {
-          await supabase.from('notification').insert({
-            user_id: winnerLead.assigned_to,
-            title: `Strong Hold Successful: Unit ${plotData.plot_number}`,
-            body: `Unit ${plotData.plot_number} successfully placed on Strong Hold for your lead.`,
-            type: 'system',
-            priority: 'normal',
-            lead_id: winningLeadId,
-            organization_id: project.organization_id,
-            created_at: new Date().toISOString()
-          });
+          const hasAccess = await ProjectsService.checkUserHasProjectAccess(winnerLead.assigned_to, plotData.project_id);
+          if (hasAccess) {
+            await supabase.from('notification').insert({
+              user_id: winnerLead.assigned_to,
+              title: `Strong Hold Successful: Unit ${plotData.plot_number}`,
+              body: `Unit ${plotData.plot_number} successfully placed on Strong Hold for your lead.`,
+              type: 'unit_status_changed',
+              priority: 'normal',
+              lead_id: winningLeadId,
+              organization_id: project.organization_id,
+              created_at: new Date().toISOString(),
+              metadata: { project_id: plotData.project_id }
+            });
+          }
         }
       }
     }
 
+    const formatStatusName = (status: string | undefined): string => {
+      if (!status) return '';
+      const map: Record<string, string> = {
+        available: 'available',
+        sold: 'booked',
+        hold: 'hold',
+        strong_hold: 'strong hold',
+        registry: 'sold',
+        resell: 'resell'
+      };
+      return map[status] || status;
+    };
+
     // Create timeline events for status changes
-    if (data.status && data.status !== previousStatus) {
+    const isStatusChanged = data.status && data.status !== previousStatus;
+    const isPriceChanged = data.price !== undefined && data.price !== previousPrice;
+
+    if (isStatusChanged) {
       // Status change timeline event
       await supabase.from('unit_timeline_events').insert({
         plot_id: plotId,
         event_type: 'status_change',
         title: 'Status Changed',
-        description: `Unit status changed from ${previousStatus} to ${data.status}`,
+        description: `Unit status changed from ${formatStatusName(previousStatus)} to ${formatStatusName(data.status)}`,
         metadata: {
           previous_status: previousStatus,
           new_status: data.status,
@@ -1089,8 +1329,8 @@ export class ProjectsService {
         await supabase.from('unit_timeline_events').insert({
           plot_id: plotId,
           event_type: 'sold',
-          title: 'Unit Sold',
-          description: `Unit ${plotData.plot_number} has been sold${data.sold_to ? ` to ${data.sold_to}` : ''}`,
+          title: 'Unit Booked',
+          description: `Unit ${plotData.plot_number} has been booked${data.sold_to ? ` to ${data.sold_to}` : ''}`,
           metadata: {
             sold_to: data.sold_to,
             sold_by: data.sold_by,
@@ -1139,18 +1379,46 @@ export class ProjectsService {
       });
     }
 
-    // Unit timeline event for general details update (only if not a status or price change)
-    if (!data.status && data.price === undefined) {
-      await supabase.from('unit_timeline_events').insert({
-        plot_id: plotId,
-        event_type: 'details_updated',
-        title: 'Unit Updated',
-        description: `Plot ${plotData.plot_number} details updated`,
-        metadata: { changes: data },
-        created_by: userId,
-        organization_id: project.organization_id,
-        event_date: new Date().toISOString()
+    // Unit timeline event for general details update (if no status/price change occurred)
+    if (!isStatusChanged && !isPriceChanged) {
+      // Check if there are other changes (excluding status, price, and technical fields)
+      const { status: _s, price: _p, updated_at: _u, ...otherFields } = data as any;
+      
+      // Filter to only include fields that actually changed
+      const actualChanges: Record<string, any> = {};
+      Object.entries(otherFields).forEach(([key, value]) => {
+        const oldValue = (plot as any)[key];
+        
+        // Skip technical fields and null/empty string mismatches
+        if (oldValue === value || (oldValue === null && value === '') || (oldValue === '' && value === null)) {
+          return;
+        }
+
+        // Special handling for date strings (ignore time part if it's a date-only field)
+        if (typeof value === 'string' && typeof oldValue === 'string') {
+          const vDate = value.split('T')[0];
+          const oDate = oldValue.split('T')[0];
+          if (vDate && oDate && vDate === oDate && /^\d{4}-\d{2}-\d{2}$/.test(vDate)) {
+            return;
+          }
+        }
+
+        actualChanges[`previous_${key}`] = oldValue === '' || oldValue === null || oldValue === undefined ? 'None' : oldValue;
+        actualChanges[key] = value === '' || value === null || value === undefined ? 'None' : value;
       });
+
+      if (Object.keys(actualChanges).length > 0) {
+        await supabase.from('unit_timeline_events').insert({
+          plot_id: plotId,
+          event_type: 'details_updated',
+          title: 'Unit Updated',
+          description: `Plot ${plotData.plot_number} details updated`,
+          metadata: { ...actualChanges },
+          created_by: userId,
+          organization_id: project.organization_id,
+          event_date: new Date().toISOString()
+        });
+      }
     }
 
     return plotData as Plot;
@@ -1160,7 +1428,7 @@ export class ProjectsService {
    * Delete a plot
    */
   static async deletePlot(plotId: string, organizationId: string | null, userRole: string) {
-    const { data: plot } = await supabase.from('plots').select('project_id').eq('id', plotId).single()
+    const { data: plot } = await supabase.from('plots').select('project_id, block_id').eq('id', plotId).single()
     if (!plot) throw new Error('Plot not found')
 
     let checkQuery = supabase.from('projects').select('id').eq('id', plot.project_id)
@@ -1172,6 +1440,14 @@ export class ProjectsService {
 
     const { error } = await supabase.from('plots').delete().eq('id', plotId)
     if (error) throw error
+
+    // Reorder grids of this project/block so that they are compacted and sorted in ascending order of plot_number
+    try {
+      await this.reorderGrids(plot.project_id, plot.block_id || null);
+    } catch (reorderError) {
+      console.error('Failed to automatically reorder grids on deletion:', reorderError);
+    }
+
     return { success: true }
   }
 
@@ -1202,8 +1478,17 @@ export class ProjectsService {
   /**
    * Reassign plot to block
    */
-  static async reassignPlotToBlock(plotId: string, blockId: string | null, gridRow: number, gridCol: number, organizationId: string | null, userRole: string, userId: string) {
-    const { data: plot } = await supabase.from('plots').select('project_id').eq('id', plotId).single();
+  static async reassignPlotToBlock(
+    plotId: string,
+    blockId: string | null,
+    gridRow: number,
+    gridCol: number,
+    organizationId: string | null,
+    userRole: string,
+    userId: string,
+    skipReorder = false
+  ) {
+    const { data: plot } = await supabase.from('plots').select('project_id, block_id').eq('id', plotId).single();
     if (!plot) throw new Error('Plot not found');
 
     let checkQuery = supabase.from('projects').select('id').eq('id', plot.project_id);
@@ -1227,18 +1512,67 @@ export class ProjectsService {
       .single();
 
     if (error) throw error;
-    return updatedPlot as Plot;
+
+    if (!skipReorder) {
+      try {
+        await this.reorderGrids(plot.project_id, blockId);
+        if (plot.block_id !== blockId) {
+          await this.reorderGrids(plot.project_id, plot.block_id);
+        }
+      } catch (reorderError) {
+        console.error('Failed to automatically reorder grids on reassignment:', reorderError);
+      }
+    }
+
+    const { data: finalPlot } = await supabase.from('plots').select('*').eq('id', plotId).single();
+    return (finalPlot || updatedPlot) as Plot;
   }
 
   /**
    * Bulk reassign plots
    */
-  static async bulkReassignPlotsToBlocks(reassignments: Array<{ plotId: string, blockId: string | null, newGridRow: number, newGridCol: number }>, organizationId: string | null, userRole: string, userId: string) {
+  static async bulkReassignPlotsToBlocks(
+    reassignments: Array<{ plotId: string, blockId: string | null, newGridRow: number, newGridCol: number }>,
+    organizationId: string | null,
+    userRole: string,
+    userId: string
+  ) {
     const results = [];
+    const affectedBlocks = new Set<string | null>();
+    let projectId: string | null = null;
+
     for (const r of reassignments) {
-      const updated = await this.reassignPlotToBlock(r.plotId, r.blockId, r.newGridRow, r.newGridCol, organizationId, userRole, userId);
+      const { data: plot } = await supabase.from('plots').select('project_id, block_id').eq('id', r.plotId).single();
+      if (plot) {
+        projectId = plot.project_id;
+        affectedBlocks.add(plot.block_id || null);
+      }
+      affectedBlocks.add(r.blockId || null);
+
+      const updated = await this.reassignPlotToBlock(
+        r.plotId,
+        r.blockId,
+        r.newGridRow,
+        r.newGridCol,
+        organizationId,
+        userRole,
+        userId,
+        true // skipReorder
+      );
       results.push(updated);
     }
+
+    // Run reorderGrids exactly once for each unique block ID that was affected
+    if (projectId) {
+      for (const blockId of affectedBlocks) {
+        try {
+          await this.reorderGrids(projectId, blockId);
+        } catch (reorderError) {
+          console.error(`Failed to automatically reorder grids for block ${blockId} after bulk reassignment:`, reorderError);
+        }
+      }
+    }
+
     return results;
   }
 

@@ -30,12 +30,14 @@ import {
 import { calculateGridDimensions } from '../../utils/gridCalculations'
 import { getBackNavigationUrl } from '../../utils/navigation'
 import { useProjectAgents } from '../../hooks/useProjectAgents'
+import { usePermissions } from '../../components/layout/permissions-context'
 
 export default function EditProject() {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
   const [searchParams] = useSearchParams()
   const { data: profile, loading: profileLoading } = useProfile()
+  const { hasPermission } = usePermissions()
   const { attemptNavigation } = useNavigationGuard('Please save or cancel the project before navigating away.')
   const [project, setProject] = useState<ProjectWithPlots | null>(null)
   const [formData, setFormData] = useState<UpdateProjectData>({
@@ -86,6 +88,10 @@ export default function EditProject() {
   const [showDistributionModal, setShowDistributionModal] = useState(false)
 
   const hasBlocks = blocks.length > 0
+  const showAllAssignableUsers = useMemo(
+    () => profile?.role === 'administrator' || profile?.role === 'organization' || hasPermission('access_all_org_agents_booked_by'),
+    [profile, hasPermission]
+  )
 
   // Use extracted hook for agent management
   const {
@@ -96,7 +102,7 @@ export default function EditProject() {
     loadingAgents,
     lockedAgentIds,
     lockAgents
-  } = useProjectAgents(id, profile)
+  } = useProjectAgents(id, profile, project?.organization_id, showAllAssignableUsers)
   const [agentSearch, setAgentSearch] = useState('')
 
   // Helper function to get back navigation URL with organization parameter preserved
@@ -156,10 +162,15 @@ export default function EditProject() {
   }, [id, profile, navigate, backNavigationUrl])
 
   useEffect(() => {
-    if (profile && profile.role !== 'organization') {
-      navigate(backNavigationUrl)
+    if (!profileLoading && profile) {
+      const isAllowed = profile.role === 'organization' || 
+                        profile.role === 'administrator' || 
+                        profile.permissions?.includes('can_edit_projects');
+      if (!isAllowed) {
+        navigate(backNavigationUrl)
+      }
     }
-  }, [profile, navigate, backNavigationUrl])
+  }, [profile, profileLoading, navigate, backNavigationUrl])
 
   useEffect(() => {
     if (id && profile && !profileLoading) {
@@ -905,7 +916,17 @@ export default function EditProject() {
       // Save agent assignments
       if (id) {
         try {
-          await ProjectAgentService.assignAgentsToProject(id, assignedAgentIds, profile)
+          const agentNames = availableAgents
+            .filter(a => assignedAgentIds.includes(a.id))
+            .map(a => a.name);
+
+          await ProjectAgentService.assignAgentsToProject(
+            id, 
+            assignedAgentIds, 
+            profile, 
+            formData.name || project?.name, 
+            agentNames
+          )
 
           // Lock all saved agents after successful save
           lockAgents(assignedAgentIds)
@@ -2127,17 +2148,17 @@ export default function EditProject() {
                 <div className="mb-4">
                   <h3 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
                     <i className="fas fa-users text-primary mr-3"></i>
-                    Assigned Agents
+                    Assigned Members
                   </h3>
                   <p className="text-sm text-neutral-600 ml-8">
-                    Select agents who can view and select this project in deal stages. Agents can also be assigned via assignment rules.
+                    Select team members who can view and select this project in deal stages. Members can also be assigned via assignment rules.
                   </p>
                 </div>
 
                 {loadingAgents ? (
                   <div className="flex items-center justify-center py-8">
                     <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary-200 border-t-primary"></div>
-                    <span className="ml-3 text-sm text-neutral-600">Loading agents...</span>
+                    <span className="ml-3 text-sm text-neutral-600">Loading members...</span>
                   </div>
                 ) : (
                   <>
@@ -2180,7 +2201,7 @@ export default function EditProject() {
                         type="text"
                         value={agentSearch}
                         onChange={(e) => setAgentSearch(e.target.value)}
-                        placeholder="Search agents by name or email..."
+                        placeholder="Search members by name or email..."
                         className="w-full pl-8 pr-4 py-2 text-sm rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
                       />
                       {agentSearch && (
@@ -2199,7 +2220,7 @@ export default function EditProject() {
                         agent.email.toLowerCase().includes(agentSearch.toLowerCase())
                       ).length === 0 ? (
                         <p className="text-center text-neutral-500 py-4 text-sm">
-                          {agentSearch ? `No agents found for "${agentSearch}"` : 'No agents available in your organization'}
+                          {agentSearch ? `No members found for "${agentSearch}"` : 'No members available in your organization'}
                         </p>
                       ) : (
                         <div className="space-y-3">
@@ -2267,15 +2288,15 @@ export default function EditProject() {
                       <div>
                         <h4 className="text-sm font-medium text-primary-900">Assignment Summary</h4>
                         <div className="mt-1 text-xs text-primary-700">
-                          <p className="font-medium">{assignedAgentIds.length} agent{assignedAgentIds.length !== 1 ? 's' : ''} assigned to this project</p>
-                          <p className="mt-1">These agents will be able to see and select this project in deal stages.</p>
+                          <p className="font-medium">{assignedAgentIds.length} member{assignedAgentIds.length !== 1 ? 's' : ''} assigned to this project</p>
+                          <p className="mt-1">These members will be able to see and select this project in deal stages.</p>
                         </div>
                       </div>
                       <div className="text-right">
                         <div className="text-lg font-bold text-primary-900">
                           {assignedAgentIds.length}
                         </div>
-                        <div className="text-xs text-primary-600">Agents</div>
+                        <div className="text-xs text-primary-600">Members</div>
                       </div>
                     </div>
                   </div>
@@ -2346,4 +2367,3 @@ export default function EditProject() {
     </div >
   )
 }
-

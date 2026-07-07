@@ -9,12 +9,16 @@ import {
 import { useProfile } from "../../hooks/useProfile";
 import { usePermissions } from "../../components/layout/permissions-context";
 import { TaskService } from "../../services/taskService";
+import type {
+  TaskTypeCounts,
+} from "../../services/taskService";
 import TaskDetailsModal from "../../components/TaskDetailsModal";
 import CreateTaskModal from "../../components/CreateTaskModal";
 import { useDebounce } from "../../hooks/useDebounce";
 import { useFilterClearGuard } from "../../hooks/useUnsavedChangesPrompt";
 import Swal from "sweetalert2";
 import ZohoStyleFilterPanel from "../../components/filters/FilterSlidebar";
+import { pageAgentsFromTaskRows } from "../../utils/pageAgentOptions";
 import { StatCard } from "../../components/StatCards";
 import type {
   TaskWithDetails,
@@ -29,19 +33,46 @@ import type {
 import { formatDate } from "../../utils/dateFormat";
 import { removeSingleZohoFilterValue } from "../../utils/zohoFilters";
 import { FieldSelectionModal } from "../../components/modals/FieldSelectionModal";
+import { CustomSelect } from "../../components/ui/CustomSelect";
+import {
+  DEFAULT_ITEMS_PER_PAGE,
+  getItemsPerPageFromSearchParams,
+  withItemsPerPageInSearchParams,
+} from "../../utils/pagination";
 
 import { ACTIVITY_EXPORT_FIELDS, ExportUtils } from "../../utils/exportUtils";
+import { useActivityLog } from '../../hooks/useActivityLog';
+
+const ACTIVITIES_ITEMS_PER_PAGE_STORAGE_KEY = "activities-items-per-page";
+
+const DEFAULT_TASK_SORT = {
+  sortBy: "created_at" as const,
+  sortOrder: "desc" as const,
+};
+
+const sortTasksByNewest = (tasks: TaskWithDetails[]): TaskWithDetails[] =>
+  [...tasks].sort(
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  );
+
+const filterTabToTaskType = (tab: string): TaskType | undefined => {
+  if (tab === "calls") return "call";
+  if (tab === "emails") return "email";
+  if (tab === "meetings") return "meeting";
+  return undefined;
+};
 
 export default function Activities() {
   const { data: user } = useProfile();
-  const { hasPermission } = usePermissions();
+  const { hasPermission, permissions: userPermissions } = usePermissions();
   const navigate = useNavigate();
   const location = useLocation();
+  const { logActivity } = useActivityLog();
   const { taskId, taskType } = useParams<{
     taskId?: string;
     taskType?: string;
   }>();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   // Determine task status based on route (supports role-based prefixes like /agent, /manager, /organization, /superadmin)
   const isClosedTasksPage = useMemo(() => {
     const path = location.pathname;
@@ -69,9 +100,26 @@ export default function Activities() {
   }, [isClosedTasksPage]);
 
   const [tasks, setTasks] = useState<TaskWithDetails[]>([]);
+  const [totalTasksCount, setTotalTasksCount] = useState(0);
+  const [serverCounts, setServerCounts] = useState<TaskTypeCounts | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(() => {
+    try {
+      const stored = localStorage.getItem(ACTIVITIES_ITEMS_PER_PAGE_STORAGE_KEY);
+      if (stored) {
+        const parsed = Number(stored);
+        if ([5, 10, 20, 50, 100].includes(parsed)) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return DEFAULT_ITEMS_PER_PAGE;
+  });
   const [loading, setLoading] = useState(true);
   const [tableLoading, setTableLoading] = useState(false);
+  const [isPaginating, setIsPaginating] = useState(false);
   const initialLoadDone = useRef(false);
+  const listQueryKeyRef = useRef("");
 
   // Initialize filter from sessionStorage
   const [filter, setFilter] = useState<string>(() => {
@@ -85,6 +133,72 @@ export default function Activities() {
   );
   const [taskLoading, setTaskLoading] = useState(false);
   const [showZohoFilters, setShowZohoFilters] = useState(false);
+
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['all', 'calls', 'emails', 'meetings'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (user?.role) {
+      const savedOrder = localStorage.getItem(`tasks_metrics_order_${user.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['all', 'calls', 'emails', 'meetings']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading tasks metrics card order:', e)
+        }
+      }
+      setCardOrder(['all', 'calls', 'emails', 'meetings'])
+    }
+  }, [user?.role])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (user?.role) {
+      localStorage.setItem(`tasks_metrics_order_${user.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
 
   // Initialize searchInput from sessionStorage
   const [searchInput, setSearchInput] = useState(() => {
@@ -262,7 +376,7 @@ export default function Activities() {
 
     try {
       setTaskLoading(true);
-      const taskData = await TaskService.getTasksForUser(
+      const allTasks = await TaskService.getTasksForUser(
         user.id,
         user.role,
         user.organization_id || user.id,
@@ -270,7 +384,7 @@ export default function Activities() {
         undefined
       );
 
-      const task = taskData.find((t) => t.id === id);
+      const task = allTasks.find((t) => t.id === id);
       if (task) {
         setSelectedTask(task);
       } else {
@@ -296,33 +410,120 @@ export default function Activities() {
   const loadTasks = useCallback(async () => {
     if (!user) return;
 
+    const hasZohoFilters = Boolean(
+      zohoFilters?.fieldFilters?.some((f: FieldFilter) => {
+        if (f.type === "multiselect") {
+          return Array.isArray(f.value) && f.value.length > 0;
+        }
+        if (
+          f.type === "daterange" &&
+          f.value &&
+          typeof f.value === "object" &&
+          "from" in f.value &&
+          "to" in f.value
+        ) {
+          return Boolean(f.value.from || f.value.to);
+        }
+        if (f.type === "number") {
+          return typeof f.value === "number" && f.value > 0;
+        }
+        return Boolean(f.value);
+      })
+    );
+
+    const taskTypeParam = filterTabToTaskType(filter);
+    const { sortBy, sortOrder } = DEFAULT_TASK_SORT;
+    const useServerPagination = !hasZohoFilters;
+    const listQueryKey = `${debouncedSearchTerm}|${filter}|${taskStatus}|${itemsPerPage}|${hasZohoFilters}`;
+    let pageToFetch = currentPage;
+
+    if (listQueryKeyRef.current !== listQueryKey) {
+      listQueryKeyRef.current = listQueryKey;
+      pageToFetch = 1;
+      if (currentPage !== 1) {
+        setCurrentPage(1);
+        return;
+      }
+    }
+
     try {
-      // Only show full-page loader on initial load, not on filter/tab changes
       if (!initialLoadDone.current) {
         setLoading(true);
       } else {
         setTableLoading(true);
+        setIsPaginating(true);
       }
 
-      // Fetch all tasks for this status to support counts in cards
-      const taskData = leadId
-        ? await TaskService.getTasksForLead(leadId, taskStatus)
-        : await TaskService.getTasksForUser(
+      if (leadId) {
+        if (useServerPagination) {
+          const result = await TaskService.getTasksForLeadPaginated(leadId, {
+            status: taskStatus,
+            taskType: taskTypeParam,
+            page: pageToFetch,
+            limit: itemsPerPage,
+            sortBy,
+            sortOrder,
+            search: debouncedSearchTerm,
+          });
+          setTasks(result.data);
+          setTotalTasksCount(result.total);
+          setServerCounts(result.counts);
+        } else {
+          const result = await TaskService.getTasksForLead(leadId, taskStatus);
+          setTasks(result);
+          setTotalTasksCount(result.length);
+          setServerCounts(null);
+        }
+        return;
+      }
+
+      if (useServerPagination) {
+        const result = await TaskService.getTasksForUserPaginated(
           user.id,
           user.role,
           user.organization_id || user.id,
-          taskStatus // Filter by open or closed based on route
+          {
+            status: taskStatus,
+            taskType: taskTypeParam,
+            page: pageToFetch,
+            limit: itemsPerPage,
+            sortBy,
+            sortOrder,
+            search: debouncedSearchTerm,
+          }
         );
-
-      setTasks(taskData);
+        setTasks(result.data);
+        setTotalTasksCount(result.total);
+        setServerCounts(result.counts);
+      } else {
+        const result = await TaskService.getTasksForUser(
+          user.id,
+          user.role,
+          user.organization_id || user.id,
+          taskStatus
+        );
+        setTasks(result);
+        setTotalTasksCount(result.length);
+        setServerCounts(null);
+      }
     } catch (error) {
       console.error("Error loading tasks:", error);
     } finally {
       setLoading(false);
       setTableLoading(false);
+      setIsPaginating(false);
       initialLoadDone.current = true;
     }
-  }, [user, leadId, taskStatus]);
+  }, [
+    user,
+    leadId,
+    taskStatus,
+    filter,
+    currentPage,
+    itemsPerPage,
+    debouncedSearchTerm,
+    zohoFilters,
+  ]);
 
   useEffect(() => {
     if (user) {
@@ -332,9 +533,35 @@ export default function Activities() {
         loadTasks();
       }
     }
-  }, [user, filter, taskStatus, taskId, isCreateTaskPage, leadId, loadTask, loadTasks]);
+  }, [
+    user,
+    filter,
+    taskStatus,
+    taskId,
+    isCreateTaskPage,
+    leadId,
+    loadTask,
+    loadTasks,
+    currentPage,
+    itemsPerPage,
+    debouncedSearchTerm,
+    zohoFilters,
+  ]);
+
+  useEffect(() => {
+    const perPageFromUrl = getItemsPerPageFromSearchParams(searchParams);
+    if (perPageFromUrl !== itemsPerPage) {
+      setItemsPerPage(perPageFromUrl);
+    }
+  }, [searchParams, itemsPerPage]);
+
+  const handlePageChange = (page: number) => {
+    if (page === currentPage) return;
+    setCurrentPage(page);
+  };
 
   const handleTaskClick = (task: TaskWithDetails) => {
+    logActivity('task_viewed', 'action', { taskId: task.id, taskType: task.task_metadata?.task_type, subject: task.task_metadata?.task_subject });
     if (leadId) {
       navigate(`/activities/${task.id}?leadId=${leadId}`);
     } else {
@@ -343,6 +570,7 @@ export default function Activities() {
   };
 
   const handleTaskUpdated = () => {
+    logActivity('task_updated', 'action', { taskId });
     if (taskId) {
       // Reload the task
       loadTask(taskId);
@@ -358,6 +586,7 @@ export default function Activities() {
   };
 
   const handleTaskCreated = () => {
+    logActivity('task_created', 'action', { leadId });
     if (leadId) {
       navigate(`/leads/profile/${leadId}`);
     } else {
@@ -366,8 +595,35 @@ export default function Activities() {
     }
   };
 
-  // Filter tasks based on search and Zoho filters
+  // Filter tasks based on search and Zoho filters (client-side when Zoho filters are active)
+  const activeZohoFiltersCount =
+    zohoFilters && zohoFilters.fieldFilters
+      ? zohoFilters.fieldFilters.filter((f: FieldFilter) => {
+        if (f.type === "multiselect") {
+          return Array.isArray(f.value) && f.value.length > 0;
+        }
+        if (
+          f.type === "daterange" &&
+          f.value &&
+          typeof f.value === "object" &&
+          "from" in f.value &&
+          "to" in f.value
+        ) {
+          return f.value.from || f.value.to;
+        }
+        if (f.type === "number") {
+          return typeof f.value === "number" && f.value > 0;
+        }
+        return f.value;
+      }).length
+      : 0;
+  const useClientFiltering = activeZohoFiltersCount > 0;
+
   const filteredTasks = useMemo(() => {
+    if (!useClientFiltering) {
+      return tasks;
+    }
+
     let result = [...tasks];
 
     // Filter by task type tab
@@ -514,40 +770,36 @@ export default function Activities() {
     }
 
     return result;
-  }, [tasks, filter, debouncedSearchTerm, zohoFilters]);
+  }, [tasks, filter, debouncedSearchTerm, zohoFilters, useClientFiltering]);
+
+  const totalItems = useClientFiltering ? filteredTasks.length : totalTasksCount;
+  const totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
+
+  const displayTasks = useMemo(() => {
+    if (!useClientFiltering) {
+      return filteredTasks;
+    }
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    return filteredTasks.slice(startIndex, startIndex + itemsPerPage);
+  }, [filteredTasks, useClientFiltering, currentPage, itemsPerPage]);
+
+  const pageAgentOptions = useMemo(
+    () => pageAgentsFromTaskRows(displayTasks),
+    [displayTasks]
+  );
 
   // Task volume counts for cards
   const counts = useMemo(() => {
+    if (serverCounts) {
+      return serverCounts;
+    }
     return {
       all: tasks.length,
       calls: tasks.filter((t) => t.task_metadata.task_type === "call").length,
       emails: tasks.filter((t) => t.task_metadata.task_type === "email").length,
       meetings: tasks.filter((t) => t.task_metadata.task_type === "meeting").length,
     };
-  }, [tasks]);
-
-  // Count active Zoho filters
-  const activeZohoFiltersCount =
-    zohoFilters && zohoFilters.fieldFilters
-      ? zohoFilters.fieldFilters.filter((f: FieldFilter) => {
-        if (f.type === "multiselect") {
-          return Array.isArray(f.value) && f.value.length > 0;
-        }
-        if (
-          f.type === "daterange" &&
-          f.value &&
-          typeof f.value === "object" &&
-          "from" in f.value &&
-          "to" in f.value
-        ) {
-          return f.value.from || f.value.to;
-        }
-        if (f.type === "number") {
-          return typeof f.value === "number" && f.value > 0;
-        }
-        return f.value;
-      }).length
-      : 0;
+  }, [serverCounts, tasks]);
   const hasActiveFilters =
     Boolean(debouncedSearchTerm && debouncedSearchTerm.trim()) ||
     filter !== "all" ||
@@ -750,7 +1002,46 @@ export default function Activities() {
 
   const handlePerformExport = async (selectedFields: string[]) => {
     try {
-      if (filteredTasks.length === 0) {
+      let exportRows = filteredTasks;
+
+      if (!useClientFiltering && user) {
+        const taskTypeParam = filterTabToTaskType(filter);
+        exportRows = leadId
+          ? await TaskService.getTasksForLead(leadId, taskStatus, taskTypeParam)
+          : await TaskService.getTasksForUser(
+              user.id,
+              user.role,
+              user.organization_id || user.id,
+              taskStatus,
+              taskTypeParam
+            );
+
+        if (debouncedSearchTerm.trim()) {
+          const searchLower = debouncedSearchTerm.toLowerCase().trim();
+          exportRows = exportRows.filter((task) => {
+            const subjectMatch = task.task_metadata.task_subject
+              ?.toLowerCase()
+              .includes(searchLower);
+            const descriptionMatch = task.description
+              ?.toLowerCase()
+              .includes(searchLower);
+            const leadNameMatch = task.lead_name
+              ?.toLowerCase()
+              .includes(searchLower);
+            const creatorNameMatch = task.creator_name
+              ?.toLowerCase()
+              .includes(searchLower);
+
+            return (
+              subjectMatch || descriptionMatch || leadNameMatch || creatorNameMatch
+            );
+          });
+        }
+      }
+
+      exportRows = sortTasksByNewest(exportRows);
+
+      if (exportRows.length === 0) {
         await Swal.fire({
           title: "No Results",
           text: "There are no activities matching the current filters to export.",
@@ -761,7 +1052,7 @@ export default function Activities() {
       }
 
       const filename = `activities_${new Date().toISOString().split("T")[0]}`;
-      await ExportUtils.exportData(filteredTasks, ACTIVITY_EXPORT_FIELDS, selectedFields, exportFormat, filename);
+      await ExportUtils.exportData(exportRows, ACTIVITY_EXPORT_FIELDS, selectedFields, exportFormat, filename);
 
       await Swal.fire({
         title: "Export Successful",
@@ -906,10 +1197,6 @@ export default function Activities() {
       );
     }
 
-    // Get task type display info
-    const taskTypeDisplay =
-      selectedTask.task_metadata.task_type.charAt(0).toUpperCase() +
-      selectedTask.task_metadata.task_type.slice(1);
     const taskTypeIcon = getTaskTypeIcon(selectedTask.task_metadata.task_type);
 
     // Render TaskDetailsModal as page with proper header (with modified onClose to navigate)
@@ -917,7 +1204,7 @@ export default function Activities() {
       <div className="mx-auto w-full max-w-7xl">
         
         <div className="mb-8">
-          <div className="flex items-center mb-2">
+          <div className="flex items-center">
             <button
               onClick={() => {
                 void handleBackWithGuard();
@@ -938,7 +1225,6 @@ export default function Activities() {
               {selectedTask.task_metadata.task_subject}
             </h1>
           </div>
-          <p className="text-neutral-600 text-lg">{taskTypeDisplay} Task</p>
         </div>
 
         
@@ -972,7 +1258,7 @@ export default function Activities() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex w-full min-h-0 overflow-x-hidden">
       
       <div
         className={`flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-2xl rounded-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? (isFilterCollapsed && !isFilterHovered ? "w-20 mr-5 opacity-100" : "w-80 mr-5 opacity-100") : "w-0 mr-0 opacity-0"}`}
@@ -996,11 +1282,13 @@ export default function Activities() {
           activeFilterCount={activeZohoFiltersCount}
           isCollapsed={isFilterCollapsed && !isFilterHovered}
           onClose={() => setShowZohoFilters(false)}
+          userPermissions={userPermissions}
+          pageAgentOptions={pageAgentOptions}
         />
       </div>
 
       
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 min-w-0">
         <div className="mx-auto w-full max-w-7xl p-6">
           <div className="bg-white rounded-lg shadow-sm border border-neutral-200">
             <div className="p-6 border-b border-neutral-200">
@@ -1096,7 +1384,8 @@ export default function Activities() {
                             `: ${activeFilterNames.join(", ")}`}
                         </span>
                         <span className="text-primary font-semibold text-sm">
-                          Showing {filteredTasks.length} of {tasks.length} {filter !== "all" ? activeFilterNames.join(", ") : "total"} tasks (30 Days)
+                          Showing {displayTasks.length} of {totalItems.toLocaleString()}{" "}
+                          {filter !== "all" ? activeFilterNames.join(", ") : "matching"} tasks
                         </span>
                       </div>
                     </div>
@@ -1190,27 +1479,107 @@ export default function Activities() {
             {/* Filter Cards */}
             <div className="px-6 py-6 border-b border-neutral-100 bg-neutral-50/30">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {[
-                  { key: "all", label: "All Tasks", icon: "fas fa-tasks", variant: "primary" },
-                  { key: "calls", label: "Calls", icon: "fas fa-phone", variant: "info" },
-                  { key: "emails", label: "Emails", icon: "fas fa-envelope", variant: "warning" },
-                  {
-                    key: "meetings",
-                    label: "Meetings",
-                    icon: "fas fa-calendar-alt",
-                    variant: "success",
-                  },
-                ].map((tab) => (
-                  <StatCard
-                    key={tab.key}
-                    title={tab.label}
-                    value={counts[tab.key as keyof typeof counts].toLocaleString()}
-                    icon={tab.icon}
-                    variant={tab.variant}
-                    onClick={() => setFilter(tab.key)}
-                    isActive={filter === tab.key}
-                  />
-                ))}
+                {cardOrder.map((key, index) => {
+                  const getTabConfig = () => {
+                    switch (key) {
+                      case "all":
+                        return { label: "All Tasks", icon: "fas fa-tasks", variant: "primary" as const }
+                      case "calls":
+                        return { label: "Calls", icon: "fas fa-phone", variant: "info" as const }
+                      case "emails":
+                        return { label: "Emails", icon: "fas fa-envelope", variant: "warning" as const }
+                      case "meetings":
+                        return { label: "Meetings", icon: "fas fa-calendar-alt", variant: "success" as const }
+                      default:
+                        return null
+                    }
+                  }
+
+                  const tab = getTabConfig()
+                  if (!tab) return null
+
+                  return (
+                    <StatCard
+                      key={key}
+                      title={tab.label}
+                      value={counts[key as keyof typeof counts].toLocaleString()}
+                      icon={tab.icon}
+                      variant={tab.variant}
+                      onClick={() => setFilter(key)}
+                      isActive={filter === key}
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                })}
+              </div>
+            </div>
+
+            <div className="px-6 py-4 border-b border-neutral-100 bg-white">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <p className="text-sm text-neutral-600">
+                  {totalItems > 0 ? (
+                    <>
+                      Showing{" "}
+                      <span className="font-semibold text-neutral-900">
+                        {((currentPage - 1) * itemsPerPage + 1).toLocaleString()}
+                        –
+                        {Math.min(currentPage * itemsPerPage, totalItems).toLocaleString()}
+                      </span>{" "}
+                      of{" "}
+                      <span className="font-semibold text-neutral-900">
+                        {totalItems.toLocaleString()}
+                      </span>{" "}
+                      tasks
+                    </>
+                  ) : (
+                    "No tasks to display"
+                  )}
+                </p>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
+                  <div className="flex items-center gap-2">
+                    <label className="text-sm font-semibold text-neutral-700 whitespace-nowrap">
+                      <i className="fas fa-layer-group text-neutral-500 mr-1"></i>
+                      Show:
+                    </label>
+                    <CustomSelect
+                      value={itemsPerPage}
+                      onChange={(val) => {
+                        const nextValue = Number(val);
+                        setItemsPerPage(nextValue);
+                        try {
+                          localStorage.setItem(
+                            ACTIVITIES_ITEMS_PER_PAGE_STORAGE_KEY,
+                            String(nextValue)
+                          );
+                        } catch {
+                          // ignore
+                        }
+                        const nextSearchParams = withItemsPerPageInSearchParams(
+                          searchParams,
+                          nextValue
+                        );
+                        if (nextSearchParams.toString() !== searchParams.toString()) {
+                          setSearchParams(nextSearchParams, { replace: true });
+                        }
+                      }}
+                      disabled={tableLoading || isPaginating}
+                      options={[
+                        { value: 5, label: "5 items" },
+                        { value: 10, label: "10 items" },
+                        { value: 20, label: "20 items" },
+                        { value: 50, label: "50 items" },
+                        { value: 100, label: "100 items" },
+                      ]}
+                      className="w-32"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -1224,7 +1593,7 @@ export default function Activities() {
                   </div>
                 </div>
               )}
-              {filteredTasks.length === 0 ? (
+              {displayTasks.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12 text-center">
                   <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mb-4">
                     <i className="fas fa-tasks text-neutral-400 text-2xl"></i>
@@ -1233,7 +1602,7 @@ export default function Activities() {
                     No tasks found
                   </h3>
                   <p className="text-neutral-600">
-                    {tasks.length === 0
+                    {totalItems === 0 && !hasActiveFilters
                       ? "Tasks will appear here once they are created."
                       : debouncedSearchTerm.trim() || activeZohoFiltersCount > 0
                         ? "No tasks match your search or filter criteria. Try adjusting your search terms or filters."
@@ -1244,7 +1613,7 @@ export default function Activities() {
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {filteredTasks.map((task) => (
+                  {displayTasks.map((task) => (
                     <div
                       key={task.id}
                       className={`p-4 border-l-4 bg-neutral-50 rounded-r-lg hover:bg-neutral-100 transition-colors cursor-pointer ${getTaskTypeColor(
@@ -1348,6 +1717,54 @@ export default function Activities() {
                       </div>
                     </div>
                   ))}
+                </div>
+              )}
+
+              {totalItems > 0 && (
+                <div className="mt-6 pt-4 border-t border-neutral-200">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-center space-x-2">
+                      <button
+                        onClick={() => handlePageChange(1)}
+                        disabled={currentPage === 1 || tableLoading || isPaginating}
+                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <i className="fas fa-angle-double-left mr-1"></i>
+                        First
+                      </button>
+                      <button
+                        onClick={() => handlePageChange(Math.max(currentPage - 1, 1))}
+                        disabled={currentPage === 1 || tableLoading || isPaginating}
+                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <i className="fas fa-angle-left mr-1"></i>
+                        Previous
+                      </button>
+                    </div>
+
+                    <span className="text-sm text-neutral-600 text-center">
+                      Page {currentPage} of {totalPages}
+                    </span>
+
+                    <div className="flex items-center space-x-2 sm:justify-end">
+                      <button
+                        onClick={() => handlePageChange(Math.min(currentPage + 1, totalPages))}
+                        disabled={currentPage === totalPages || tableLoading || isPaginating}
+                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        Next
+                        <i className="fas fa-angle-right ml-1"></i>
+                      </button>
+                      <button
+                        onClick={() => handlePageChange(totalPages)}
+                        disabled={currentPage === totalPages || tableLoading || isPaginating}
+                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        Last
+                        <i className="fas fa-angle-double-right ml-1"></i>
+                      </button>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>

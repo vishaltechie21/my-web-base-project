@@ -13,11 +13,16 @@ import { SaleService } from '../services/saleService'
 import { QuotationService } from '../services/quotationService'
 import { NumberInput } from './NumberInput'
 import { useFeatures } from '../hooks/useFeatures'
+import { usePermissions } from '../components/layout/permissions-context'
+import { useAuthorizationAccess } from '../components/layout/authorization-context'
+import { canSelectProjectInDealStage } from '../utils/unitsAccess'
 import { useProfile } from '../hooks/useProfile'
 import type { HoldEntry } from '../types/project'
+import { hasPermissionSync } from '../utils/permissions'
 import { DEAL_VALUE_DIGIT_LIMIT, formatDealValueInput, isDealValueWithinLimit } from '../utils/dealValue'
 import Loader from './Loader'
 import { API_BASE_URL } from '../api'
+import { useActivityLog } from '../hooks/useActivityLog'
 import { UI_TERMINOLOGY } from '../constants/terminology'
 import OtpVerificationModal from './OtpVerificationModal'
 import { notifyDealWon } from '../utils/notifications'
@@ -93,8 +98,11 @@ export default function DealClosedWonModal({
   currentDealValue
 }: DealClosedWonModalProps) {
   const { hasFeature } = useFeatures()
-  const hasInventoryFeature = hasFeature('inventory_management')
   const { data: profile } = useProfile()
+  const { hasPermission } = usePermissions()
+  const { can } = useAuthorizationAccess()
+  const hasInventoryFeature = canSelectProjectInDealStage(profile ?? null, hasPermission, hasFeature, can)
+  const { logActivity } = useActivityLog()
   const [amount, setAmount] = useState('')
   const [unitSoldPrices, setUnitSoldPrices] = useState<Map<string, string>>(new Map()) // Map<unitId, price>
   const [unitSoldPriceErrors, setUnitSoldPriceErrors] = useState<Map<string, string>>(new Map()) // Map<unitId, error message>
@@ -289,7 +297,8 @@ export default function DealClosedWonModal({
           return
         }
 
-        const data = await fetchAssignableUsersForLeads(organizationScopeId)
+        const hasAllOrgAgentsPerm = profile?.role === 'organization' || hasPermissionSync(profile, 'access_all_org_agents_booked_by')
+        const data = await fetchAssignableUsersForLeads(organizationScopeId, hasAllOrgAgentsPerm)
 
         const uniqueNames = new Set<string>()
         if (profile.name) {
@@ -404,7 +413,7 @@ export default function DealClosedWonModal({
               unitNumber: plot.plot_number || 'N/A',
               projectName,
               sectionName,
-              holdBy: typeof plot.hold_by === 'string' ? plot.hold_by : undefined,
+              holdBy: typeof plot.hold_by === 'string' ? plot.hold_by : (plot.hold_by ? JSON.stringify(plot.hold_by) : undefined),
               status: plot.status || 'available'
             })
           }
@@ -715,7 +724,7 @@ export default function DealClosedWonModal({
     if (hasInventoryFeature && !isAlphaOnly(soldTo.trim())) {
       Swal.fire({
         title: 'Letters Only',
-        text: 'Sold To should contain letters only.',
+        text: `${UI_TERMINOLOGY.SOLD_TO} should contain letters only.`,
         icon: 'warning',
         didOpen: bringSwalToFront
       })
@@ -735,7 +744,7 @@ export default function DealClosedWonModal({
     if (hasInventoryFeature && !isAlphaOnly(soldBy.trim())) {
       Swal.fire({
         title: 'Letters Only',
-        text: 'Sold By should contain letters only.',
+        text: `${UI_TERMINOLOGY.SOLD_BY} should contain letters only.`,
         icon: 'warning',
         didOpen: bringSwalToFront
       })
@@ -769,6 +778,16 @@ export default function DealClosedWonModal({
 
   const handleSave = async () => {
     if (!validateForm()) return
+
+    if (hasInventoryFeature && selectedSoldUnitIds.size > 0 && !hasPermissionSync(profile, 'change_unit_status_via_deal_stages')) {
+      await Swal.fire({
+        title: 'Permission Denied',
+        text: 'You do not have permission to change unit status via deal stages.',
+        icon: 'error',
+        didOpen: bringSwalToFront
+      })
+      return
+    }
 
     // Trigger OTP for marking as Sold
     try {
@@ -1125,6 +1144,7 @@ export default function DealClosedWonModal({
       // Close modal first, then show success message
       onClose()
       onSuccess()
+      logActivity('deal_won', 'action', { leadId, amount: Number(amount) })
 
       // Use setTimeout to ensure modal is fully closed and removed from DOM before showing SweetAlert
       setTimeout(async () => {

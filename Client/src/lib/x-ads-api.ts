@@ -317,4 +317,6 @@ class XAdsAPI {
   }
 }
 
-export const xAdsAPI = new XAdsAPI();
+export function createXAdsAPI() {
+  return new XAdsAPI();
+}

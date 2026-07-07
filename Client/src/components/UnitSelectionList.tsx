@@ -100,13 +100,13 @@ export function UnitSelectionList({
       if (holdByStr.trim().startsWith('[')) {
         const holds = JSON.parse(holdByStr) as Array<string | HoldEntry>
         if (Array.isArray(holds)) {
-          return holds.map((h) => typeof h === 'string' ? h : h.name).join(', ')
+          return holds.map((h) => typeof h === 'string' ? h.trim() : ((h as HoldEntry).name || '').trim()).join(', ')
         }
       }
-      return holdByStr
+      return holdByStr.trim()
     } catch (error) {
       console.error('Error parsing hold_by:', error)
-      return String(holdBy)
+      return String(holdBy).trim()
     }
   }
 
@@ -216,7 +216,7 @@ export function UnitSelectionList({
       (currentHoldByName && (() => {
         if (!unit.hold_by) return false
         if (Array.isArray(unit.hold_by)) {
-          return unit.hold_by.map(s => s.toLowerCase()).includes(currentHoldByName.trim().toLowerCase())
+          return unit.hold_by.map(s => typeof s === 'string' ? s.toLowerCase() : ((s as HoldEntry).name || '').toLowerCase()).includes(currentHoldByName.trim().toLowerCase())
         }
         return unit.hold_by.split(',').map(s => s.trim().toLowerCase()).includes(currentHoldByName.trim().toLowerCase())
       })())

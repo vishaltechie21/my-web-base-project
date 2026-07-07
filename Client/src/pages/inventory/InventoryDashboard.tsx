@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { useNavigate } from 'react-router-dom'
 import { inventoryDashboardService, type InventoryDashboardData } from '../../services/inventoryDashboardService'
+import type { OrganizationPermission } from '../../types/user'
+import { usePermissions } from '../../components/layout/permissions-context'
+import { canViewInventoryDashboardMetric } from '../../utils/unitsAccess'
 import {
     XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
     PieChart, Pie, Cell, AreaChart, Area
@@ -13,6 +16,7 @@ import { StatCard } from '../../components/StatCards'
 
 export default function InventoryDashboard() {
     const { data: profile } = useProfile()
+    const { hasPermission } = usePermissions()
     const navigate = useNavigate()
     const [data, setData] = useState<InventoryDashboardData | null>(null)
     const [loading, setLoading] = useState(true)
@@ -21,6 +25,72 @@ export default function InventoryDashboard() {
         const saved = localStorage.getItem('inventory_time_range');
         return saved !== null ? Number(saved) : 0;
     })
+
+    // Drag and drop states for metrics cards
+    const [cardOrder, setCardOrder] = useState<string[]>(['availableUnits', 'bookedUnits', 'holdUnits', 'strongHoldUnits', 'soldUnits'])
+    const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+    const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+    // Load card order from localStorage or default on user role load
+    useEffect(() => {
+        if (profile?.role) {
+            const savedOrder = localStorage.getItem(`inventory_metrics_order_${profile.role}`)
+            if (savedOrder) {
+                try {
+                    const parsed = JSON.parse(savedOrder)
+                    const defaultOrder = ['availableUnits', 'bookedUnits', 'holdUnits', 'strongHoldUnits', 'soldUnits']
+                    if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+                        const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+                        if (hasSameKeys) {
+                            setCardOrder(parsed)
+                            return
+                        }
+                    }
+                } catch (e) {
+                    console.error('Error loading inventory metrics card order:', e)
+                }
+            }
+            setCardOrder(['availableUnits', 'bookedUnits', 'holdUnits', 'strongHoldUnits', 'soldUnits'])
+        }
+    }, [profile?.role])
+
+    const handleDragStart = (e: React.DragEvent, index: number) => {
+        setDraggedIndex(index)
+        e.dataTransfer.effectAllowed = 'move'
+        e.dataTransfer.setData('text/plain', index.toString())
+    }
+
+    const handleDragOver = (e: React.DragEvent, index: number) => {
+        e.preventDefault()
+        if (draggedIndex === null || draggedIndex === index) return
+        if (dragOverIndex !== index) {
+            setDragOverIndex(index)
+        }
+    }
+
+    const handleDrop = (e: React.DragEvent, index: number) => {
+        e.preventDefault()
+        if (draggedIndex === null) return
+
+        const newOrder = [...cardOrder]
+        const draggedKey = newOrder[draggedIndex]
+        
+        newOrder.splice(draggedIndex, 1)
+        newOrder.splice(index, 0, draggedKey)
+
+        setCardOrder(newOrder)
+        if (profile?.role) {
+            localStorage.setItem(`inventory_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+        }
+
+        setDraggedIndex(null)
+        setDragOverIndex(null)
+    }
+
+    const handleDragEnd = () => {
+        setDraggedIndex(null)
+        setDragOverIndex(null)
+    }
 
     useEffect(() => {
         localStorage.setItem('inventory_time_range', timeRange.toString());
@@ -68,6 +138,23 @@ export default function InventoryDashboard() {
     if (!data) return null
 
     const { metrics, actionTrends, statusDistribution, recentActions } = data
+    const canShowMetric = (
+        viewPerm: OrganizationPermission,
+        editUnitPerm: OrganizationPermission,
+        editTimelinePerm: OrganizationPermission
+    ) => canViewInventoryDashboardMetric(hasPermission, viewPerm, editUnitPerm, editTimelinePerm)
+
+    const filteredStatusDistribution = (statusDistribution || []).filter(status => {
+        let key = status.name.toLowerCase().replace(/\s+/g, '_');
+        if (key === 'booked') key = 'sold';
+        if (key === 'registered') key = 'registry';
+        
+        const viewPerm = `view_tooltip_${key}` as OrganizationPermission;
+        const editUnitPerm = `edit_unit_${key}` as OrganizationPermission;
+        const editTimelinePerm = `edit_timeline_${key}` as OrganizationPermission;
+        
+        return canShowMetric(viewPerm, editUnitPerm, editTimelinePerm);
+    });
     const hasTrendActivity = actionTrends.some(point =>
         point.booked > 0 || point.held > 0 || point.released > 0
     )
@@ -97,40 +184,92 @@ export default function InventoryDashboard() {
                 </div>
             </div>
 
+            {data.assignedProjectCount === 0 &&
+                profile?.role !== 'organization' &&
+                profile?.role !== 'administrator' && (
+                <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                    <i className="fas fa-info-circle mr-2" aria-hidden></i>
+                    No projects are assigned to your account yet. Ask your organization admin to assign projects under Edit User → Units → Assign Projects, then refresh this page.
+                </div>
+            )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 mb-8">
-                {Object.entries(metrics)
-                    .filter(([key]) => key !== 'totalUnits')
-                    .map(([key, metric], index) => {
-                        const timeLabel = timeRange === 0 ? 'Today' :
-                            timeRange === 7 ? '7 Days' :
-                                timeRange === 15 ? '15 Days' :
-                                    timeRange === 30 ? '30 Days' :
-                                        timeRange === 90 ? '90 Days' : 'Period';
-                        const displayLabel = metric.label.replace('Total', timeLabel);
+            {(() => {
+                const visibleCardsCount = [
+                    canShowMetric('view_tooltip_available', 'edit_unit_available', 'edit_timeline_available'),
+                    canShowMetric('view_tooltip_hold', 'edit_unit_hold', 'edit_timeline_hold'),
+                    canShowMetric('view_tooltip_strong_hold', 'edit_unit_strong_hold', 'edit_timeline_strong_hold'),
+                    canShowMetric('view_tooltip_sold', 'edit_unit_sold', 'edit_timeline_sold'),
+                    canShowMetric('view_tooltip_registry', 'edit_unit_registry', 'edit_timeline_registry')
+                ].filter(Boolean).length
 
-                        return (
-                            <StatCard
-                                key={key}
-                                title={displayLabel}
-                                value={
-                                    <div className="flex flex-col">
-                                        <h3 className="text-2xl font-bold">{metric.periodValue?.toLocaleString() ?? 0}</h3>
-                                        <div className="flex items-center gap-1.5 mt-1">
-                                            <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-tight">Total:</span>
-                                            <span className="text-xs font-black text-primary bg-primary/5 px-2 py-0.5 rounded-md border border-primary/10">
-                                                {metric.value.toLocaleString()}
-                                            </span>
-                                        </div>
-                                    </div>
+                const gridColsClass = 
+                    visibleCardsCount === 1 ? 'grid-cols-1 max-w-sm mx-auto' :
+                    visibleCardsCount === 2 ? 'grid-cols-1 sm:grid-cols-2 max-w-2xl mx-auto' :
+                    visibleCardsCount === 3 ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' :
+                    visibleCardsCount === 4 ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' :
+                    'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5'
+
+                return (
+                    <div className={`grid ${gridColsClass} gap-6 mb-8`}>
+                        {cardOrder.map((key, index) => {
+                            const metric = metrics[key as keyof typeof metrics];
+                            if (!metric) return null;
+
+                            if (key === 'availableUnits' && !canShowMetric('view_tooltip_available', 'edit_unit_available', 'edit_timeline_available')) return null;
+                            if (key === 'holdUnits' && !canShowMetric('view_tooltip_hold', 'edit_unit_hold', 'edit_timeline_hold')) return null;
+                            if (key === 'strongHoldUnits' && !canShowMetric('view_tooltip_strong_hold', 'edit_unit_strong_hold', 'edit_timeline_strong_hold')) return null;
+                            if (key === 'bookedUnits' && !canShowMetric('view_tooltip_sold', 'edit_unit_sold', 'edit_timeline_sold')) return null;
+                            if (key === 'soldUnits' && !canShowMetric('view_tooltip_registry', 'edit_unit_registry', 'edit_timeline_registry')) return null;
+
+                            const timeLabel = timeRange === 0 ? 'Today' :
+                                timeRange === 7 ? '7 Days' :
+                                    timeRange === 15 ? '15 Days' :
+                                        timeRange === 30 ? '30 Days' :
+                                            timeRange === 90 ? '90 Days' : 'Period';
+                            const displayLabel = metric.label.replace('Total', timeLabel);
+
+                            const getColor = () => {
+                                switch (key) {
+                                    case 'availableUnits': return 'success';
+                                    case 'bookedUnits': return 'info';
+                                    case 'holdUnits': return 'warning';
+                                    case 'strongHoldUnits': return 'primary';
+                                    case 'soldUnits': return 'error';
+                                    default: return 'primary';
                                 }
-                                color={index === 0 ? 'success' : index === 1 ? 'info' : index === 2 ? 'warning' : index === 3 ? 'primary' : 'error'}
-                                onClick={() => navigate(`/inventory/details?status=${key}&days=${timeRange}`)}
-                                subtext={metric.trend !== 0 ? `${metric.trend > 0 ? '+' : ''}${metric.trend}% Trend` : undefined}
-                            />
-                        )
-                    })}
-            </div>
+                            }
+
+                            return (
+                                <StatCard
+                                    key={key}
+                                    title={displayLabel}
+                                    value={
+                                        <div className="flex flex-col">
+                                            <h3 className="text-2xl font-bold">{metric.periodValue?.toLocaleString() ?? 0}</h3>
+                                            <div className="flex items-center gap-1.5 mt-1">
+                                                <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-tight">Total:</span>
+                                                <span className="text-xs font-black text-primary bg-primary/5 px-2 py-0.5 rounded-md border border-primary/10">
+                                                    {metric.value.toLocaleString()}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    }
+                                    color={getColor()}
+                                    onClick={() => navigate(`/inventory/details?status=${key}&days=${timeRange}`)}
+                                    subtext={metric.trend !== 0 ? `${metric.trend > 0 ? '+' : ''}${metric.trend}% Trend` : undefined}
+                                    draggable={true}
+                                    onDragStart={(e) => handleDragStart(e, index)}
+                                    onDragOver={(e) => handleDragOver(e, index)}
+                                    onDragEnd={handleDragEnd}
+                                    onDrop={(e) => handleDrop(e, index)}
+                                    isDragging={draggedIndex === index}
+                                    isDragOver={dragOverIndex === index}
+                                />
+                            )
+                        })}
+                    </div>
+                )
+            })()}
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
@@ -210,7 +349,7 @@ export default function InventoryDashboard() {
                         <ResponsiveContainer width="100%" height="100%">
                             <PieChart>
                                 <Pie
-                                    data={statusDistribution}
+                                    data={filteredStatusDistribution}
                                     cx="50%"
                                     cy="50%"
                                     innerRadius={80}
@@ -218,7 +357,7 @@ export default function InventoryDashboard() {
                                     paddingAngle={8}
                                     dataKey="value"
                                 >
-                                    {statusDistribution.map((entry, index) => (
+                                    {filteredStatusDistribution.map((entry, index) => (
                                         <Cell key={`cell-${index}`} fill={entry.color} />
                                     ))}
                                 </Pie>
@@ -229,7 +368,7 @@ export default function InventoryDashboard() {
                         </ResponsiveContainer>
                     </div>
                     <div className="grid grid-cols-2 gap-4 mt-6">
-                        {statusDistribution.map((status) => (
+                        {filteredStatusDistribution.map((status) => (
                             <div key={status.name} className="flex items-center gap-2">
                                 <div className="w-3 h-3 rounded-full" style={{ backgroundColor: status.color }}></div>
                                 <div className="flex flex-col">

@@ -1,4 +1,9 @@
 import type { PublicSchemaEnums } from './enums'
+import type {
+  LeadSourceTrackingInsert,
+  LeadSourceTrackingRow,
+  LeadSourceTrackingUpdate,
+} from './tables/lead-source-tracking'
 import type { LeadInsert, LeadRow, LeadUpdate } from './tables/leads'
 import type { UserInsert, UserRow, UserUpdate } from './tables/users'
 import type {
@@ -41,6 +46,12 @@ import type {
 type EmptyRel = []
 
 type CorePublicTables = {
+  lead_source_tracking: {
+    Row: LeadSourceTrackingRow
+    Insert: LeadSourceTrackingInsert
+    Update: LeadSourceTrackingUpdate
+    Relationships: EmptyRel
+  }
   leads: {
     Row: LeadRow
     Insert: LeadInsert

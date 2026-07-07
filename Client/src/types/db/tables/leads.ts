@@ -30,6 +30,7 @@ export type LeadRow = {
   description: string | null
   email: string | null
   email_opt_out: boolean | null
+  enquiry_count: number
   fax: string | null
   first_name: string | null
   form_data: Json | null
@@ -100,6 +101,7 @@ export type LeadInsert = {
   description?: string | null
   email?: string | null
   email_opt_out?: boolean | null
+  enquiry_count?: number
   fax?: string | null
   first_name?: string | null
   form_data?: Json | null
@@ -170,6 +172,7 @@ export type LeadUpdate = {
   description?: string | null
   email?: string | null
   email_opt_out?: boolean | null
+  enquiry_count?: number
   fax?: string | null
   first_name?: string | null
   form_data?: Json | null

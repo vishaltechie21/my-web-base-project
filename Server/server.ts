@@ -12,6 +12,7 @@ const debugLog = (...args: unknown[]): void => {
   }
 };
 import { KeepAliveService } from './src/services/keepAliveService.js';
+import { SessionExpiryService } from './src/services/sessionExpiryService.js';
 import googleAdsRoutes from './src/routes/googleAds.js';
 import googleAdsManagementRoutes from './src/routes/googleAdsManagement.js';
 import googleAdsOptimizationRoutes from './src/routes/googleAdsOptimization.js';
@@ -32,8 +33,17 @@ import emailRoutes from './src/routes/email.js';
 import tataTeleRoutes from './src/routes/tataTele.js';
 import aiCallingRoutes from './src/routes/aiCalling.js';
 import callerdeskRoutes from './src/routes/callerdesk.js';
+import ivrWaleRoutes from './src/routes/ivrwale.js';
 import { sipService } from './src/services/sipService.js';
 import { aiCallingService } from './src/services/aiCallingService.js';
+import { ActivityLogController } from './src/controllers/activityLogController.js';
+import { AnalyticsService } from './src/services/AnalyticsService.js';
+import { loadAuthContext } from './src/authorization/authContextLoader.js';
+import {
+  canViewPerformanceReports,
+  assertPerformanceReportUserInScope,
+} from './src/authorization/sessionScopeAuthorization.js';
+import { ControllerAuthError } from './src/authorization/controllerAuthorization.js';
 import { CallerDeskService } from './src/services/callerdeskService.js';
 import { supabase } from './src/config/database.js';
 import { FacebookLeadsService } from './src/services/facebookLeadsService.js';
@@ -68,11 +78,14 @@ import projectsRoutes from './src/routes/projects.js';
 import leavesRoutes from './src/routes/leaves.js';
 import attendanceRoutes from './src/routes/attendance.js';
 import authRoutes from './src/routes/auth.js';
+import authV2Routes from './src/routes/authV2.js';
+import migrationAdminRoutes from './src/routes/migrationAdmin.js';
 import dealsBoardRoutes from './src/routes/dealsBoard.js';
 import timelineRoutes from './src/routes/timeline.js';
 import quotationsRoutes from './src/routes/quotations.js';
 import crmSalesRoutes from './src/routes/crmSales.js';
 import dealInventoryReadRoutes from './src/routes/dealInventoryRead.js';
+import callingReadRoutes from './src/routes/callingRead.js';
 import unitReleaseRequestRoutes from './src/routes/unitReleaseRequest.js';
 import unitTimelineRoutes from './src/routes/unitTimeline.js';
 import hrmsDocumentRoutes from './src/routes/hrmsDocument.js';
@@ -85,6 +98,7 @@ import plotRoutes from './src/routes/plots.js';
 import callLogRoutes from './src/routes/callLogs.js';
 import paymentRoutes from './src/routes/payments.js';
 import { initializeSubscriptionJobs } from './src/jobs/subscriptionJobs.js';
+import { initializeIvrWaleSyncJob } from './src/jobs/ivrwaleSyncJob.js';
 import { NotificationSocketService } from './src/services/notificationSocketService.js';
 import workingDayPlanRoutes from './src/routes/workingDayPlan.js';
 import workingShiftRoutes from './src/routes/workingShift.js';
@@ -93,11 +107,16 @@ import taskRoutes from './src/routes/task.js';
 import userNotificationRoutes from './src/routes/userNotifications.js';
 import projectAgentRoutes from './src/routes/projectAgents.js';
 import managerRoutes from './src/routes/manager.js';
+import jobApplicationRoutes from './src/routes/jobApplication.js';
+import recruitmentRoutes from './src/routes/recruitment.js';
+import sessionManagementRoutes from './src/routes/sessionManagement.js';
+import supportTicketRoutes from './src/routes/supportTicket.js';
 
 
 
 
 const app = express();
+app.set('trust proxy', true);
 const server = http.createServer(app);
 aiCallingService.initializeVobizStreamServer(server);
 
@@ -131,8 +150,24 @@ io.on('connection', (socket: Socket) => {
 
   if (userId && typeof userId === 'string') {
     socket.join(`user:${userId}`);
-    console.log(`🔌 [Socket] User ${userId} joined room user:${userId}`);
   }
+
+  // ✅ OPTIMIZED: Support Ticket Real-time Handlers
+  socket.on('support-ticket:join', (ticketId: string) => {
+    socket.join(`ticket:${ticketId}`);
+    console.log(`🎫 [Socket] User ${userId} joined ticket room: ${ticketId}`);
+  });
+
+  socket.on('support-ticket:leave', (ticketId: string) => {
+    socket.leave(`ticket:${ticketId}`);
+    console.log(`🎫 [Socket] User ${userId} left ticket room: ${ticketId}`);
+  });
+
+  socket.on('support-ticket:message-sent', (data: { ticketId: string; message: any }) => {
+    console.log(`📨 [Socket] Broadcasting new message to ticket:${data.ticketId}`);
+    // Broadcast to all users in the ticket room EXCEPT the sender
+    socket.to(`ticket:${data.ticketId}`).emit('support-ticket:new-message', data.message);
+  });
 
   socket.on('disconnect', () => {
     if (userId) {
@@ -149,10 +184,7 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'x-organization-id', 'x-user-role', 'x-user-id', 'Accept']
 }));
 
-// Global logger to track incoming requests
 app.use((req, res, next) => {
-  const url = req.url.split('?')[0];
-  console.log(`[Server] Incoming ${req.method} request to: ${url}`);
   next();
 });
 
@@ -343,13 +375,14 @@ const handleCallerDeskWebhook = async (req: express.Request, res: express.Respon
 
       let direction: 'inbound' | 'outbound' = 'outbound';
       const rawDirection = (payload.Direction || '').toUpperCase();
-      if (rawDirection.includes('INBOUND')) direction = 'inbound';
+      if (rawDirection.includes('INBOUND') || rawDirection === 'IVR') direction = 'inbound';
       else if (rawDirection.includes('OBD') || rawDirection.includes('OUTBOUND') || rawDirection === 'WEBOBD') direction = 'outbound';
 
       let status = (payload.Status || '').toLowerCase();
       if (status === 'answer') status = 'answered';
 
       payload = {
+        ...payload,
         call_id: payload.CallSid || payload.call_id,
         from_number: payload.SourceNumber || payload.from_number || '',
         to_number: payload.DestinationNumber || payload.to_number || '',
@@ -361,7 +394,6 @@ const handleCallerDeskWebhook = async (req: express.Request, res: express.Respon
         direction: direction,
         recording_url: payload.CallRecordingUrl || payload.recording_url,
         event_type: 'call_report',
-        ...payload
       };
     }
 
@@ -416,6 +448,8 @@ app.use('/api/hrms/dashboard', hrmsDashboardRoutes);
 app.use('/api/performance', performanceRoutes);
 app.use('/api/onboarding', onboardingRoutes);
 app.use('/api/offboarding', offboardingRoutes);
+app.use('/api/job-applications', jobApplicationRoutes);
+app.use('/api/recruitment', recruitmentRoutes);
 app.use('/api/admin/analytics', adminAnalyticsRoutes);
 app.use('/api/appraisal', appraisalRoutes);
 app.use('/api/housing', housingRoutes);
@@ -429,6 +463,7 @@ app.use('/api/timeline', timelineRoutes);
 app.use('/api/quotations', quotationsRoutes);
 app.use('/api/crm-sales', crmSalesRoutes);
 app.use('/api/deal-inventory', dealInventoryReadRoutes);
+app.use('/api/calling', callingReadRoutes);
 app.use('/api/unit-release-requests', unitReleaseRequestRoutes);
 app.use('/api/filter-options', filterOptionsRoutes);
 app.use('/api/organization-lead-statuses', organizationLeadStatusRoutes);
@@ -439,12 +474,16 @@ app.use('/api/projects', projectsRoutes);
 app.use('/api/leaves', leavesRoutes);
 app.use('/api/attendance', attendanceRoutes);
 app.use('/api/auth', authRoutes);
+app.use('/api/v2/auth', authV2Routes);
+app.use('/api/v2/admin/migration', migrationAdminRoutes);
+app.use('/api/session-management', sessionManagementRoutes);
 app.use('/api/payments', paymentRoutes);
 
 // Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
 app.use('/api/ai-calling', aiCallingRoutes);
 app.use('/', tataTeleRoutes);
 app.use('/', callerdeskRoutes);
+app.use('/', ivrWaleRoutes);
 app.use('/', payrollRoutes);
 app.use('/', biometricRoutes);
 app.use('/', hrmsDocumentRoutes);
@@ -459,6 +498,7 @@ app.use('/api/notifications', userNotificationRoutes);
 app.use('/api/project-agents', projectAgentRoutes);
 app.use('/api/manager', managerRoutes);
 app.use('/api/call-logs', callLogRoutes);
+app.use('/api/support-tickets', supportTicketRoutes);
 
 // WhatsApp Integration Webhook (Tokenized)
 // This matches the format: /api/integrations/whatsapp/webhook/:token
@@ -820,7 +860,7 @@ server.listen(SERVER_CONFIG.PORT, () => {
   console.log(`🚀 Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
   console.log(`� Server Version: ${new Date().toISOString()} (CallerDesk Content-Type Fix Applied)`);
   console.log(`�📊 Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
- 
+
 
   // Set Socket.IO instance for quotation expiry service
   QuotationExpiryService.setSocketIO(io);
@@ -859,6 +899,9 @@ server.listen(SERVER_CONFIG.PORT, () => {
   // Start quotation expiry scheduled check
   QuotationExpiryService.startScheduledCheck();
 
+  // Start session expiry service (auto-logout after 1 hour of inactivity)
+  SessionExpiryService.start();
+
   // Start Google Ads hourly sync job
   import('./src/jobs/googleAdsSyncJob.js').then(({ initializeGoogleAdsSyncJob }) => {
     initializeGoogleAdsSyncJob();
@@ -880,6 +923,9 @@ server.listen(SERVER_CONFIG.PORT, () => {
 
   // Initialize Subscription SaaS Jobs
   initializeSubscriptionJobs();
+
+  // Initialize IVRWale Fallback Sync Jobs
+  initializeIvrWaleSyncJob();
 });
 
 // Initialize Facebook Services
@@ -1020,6 +1066,156 @@ io.on('connection', async (socket: Socket) => {
     }
   });
 
+  // ─── Activity Logging via WebSocket ───
+  // WRITE: Log a single activity or a batch
+  socket.on('log-activity', async (data: any) => {
+    try {
+      const userId = socket.handshake.query.userId || socket.handshake.auth.userId;
+      if (!userId) return;
+
+      const userAgent = socket.handshake.headers['user-agent'] || '';
+      const ipAddress = socket.handshake.address || 'Unknown';
+
+      // Handle Batch
+      if (data.batch && Array.isArray(data.activities)) {
+        const logsToInsert = data.activities.map((activity: any) => ({
+          user_id: userId,
+          session_id: data.session_id || null,
+          activity_type: activity.activity_type || 'action',
+          activity_name: activity.activity_name,
+          details: activity.details || {},
+          ip_address: ipAddress,
+          user_agent: userAgent,
+          created_at: activity.timestamp || new Date().toISOString()
+        }));
+        await supabase.from('user_activity_logs').insert(logsToInsert);
+        return;
+      }
+
+      // Handle Single
+      const { activity_type, activity_name, details, timestamp } = data;
+      if (!activity_type || !activity_name) return;
+
+      await supabase.from('user_activity_logs').insert({
+        user_id: userId,
+        session_id: data.session_id || null,
+        activity_type,
+        activity_name,
+        details: details || {},
+        ip_address: ipAddress,
+        user_agent: userAgent,
+        created_at: timestamp || new Date().toISOString()
+      });
+    } catch (error) {
+      console.error('❌ [Socket] Error logging activity:', error);
+    }
+  });
+
+  // READ: Fetch activity logs (admin only - enforced by client-side route guards)
+  socket.on('get-activity-logs', async (params: any, callback: Function) => {
+    try {
+      const userId = socket.handshake.query.userId || socket.handshake.auth.userId;
+      if (!userId) { callback?.({ success: false, error: 'Not authenticated' }); return; }
+
+      const { user_id, session_id, limit = 50, offset = 0 } = params || {};
+
+      let query = supabase
+        .from('user_activity_logs')
+        .select(`*, profiles:user_id ( id, name, email, role )`, { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .range(Number(offset), Number(offset) + Number(limit) - 1);
+
+      if (user_id) query = query.eq('user_id', user_id);
+      if (session_id) query = query.eq('session_id', session_id);
+
+      const { data, error, count } = await query;
+
+      if (error) {
+        callback?.({ success: false, error: 'Failed to fetch activity logs' });
+        return;
+      }
+
+      callback?.({ success: true, data: data || [], total: count });
+    } catch (error) {
+      console.error('❌ [Socket] Error fetching activity logs:', error);
+      callback?.({ success: false, error: 'Internal server error' });
+    }
+  });
+
+  // READ: Fetch activity logs for a specific session
+  socket.on('get-session-activity-logs', async (params: any, callback: Function) => {
+    try {
+      const userId = socket.handshake.query.userId || socket.handshake.auth.userId;
+      if (!userId) { callback?.({ success: false, error: 'Not authenticated' }); return; }
+
+      const { sessionId } = params || {};
+      if (!sessionId) { callback?.({ success: false, error: 'Session ID required' }); return; }
+
+      const { data, error } = await supabase
+        .from('user_activity_logs')
+        .select(`*, profiles:user_id ( id, name, email, role )`)
+        .eq('session_id', sessionId)
+        .order('created_at', { ascending: true });
+
+      if (error) {
+        callback?.({ success: false, error: 'Failed to fetch session activity logs' });
+        return;
+      }
+
+      callback?.({ success: true, data: data || [] });
+    } catch (error) {
+      console.error('❌ [Socket] Error fetching session activity logs:', error);
+      callback?.({ success: false, error: 'Internal server error' });
+    }
+  });
+
+  // ANALYTICS: Generate performance and activity reports
+  socket.on('get-performance-report', async (params: any, callback: Function) => {
+    try {
+      const userId = socket.handshake.query.userId || socket.handshake.auth.userId;
+      if (!userId) { callback?.({ success: false, error: 'Not authenticated' }); return; }
+
+      const ctx = await loadAuthContext(String(userId));
+      if (!ctx) { callback?.({ success: false, error: 'Not authenticated' }); return; }
+
+      if (!(await canViewPerformanceReports(ctx))) {
+        callback?.({ success: false, error: 'Forbidden: Insufficient permissions' });
+        return;
+      }
+
+      const { targetUserId, startDate, endDate } = params || {};
+      if (!startDate || !endDate) { callback?.({ success: false, error: 'Start and End dates required' }); return; }
+
+      const resolvedTargetUserId = targetUserId || String(userId);
+      try {
+        await assertPerformanceReportUserInScope(ctx, resolvedTargetUserId);
+      } catch (scopeError) {
+        const message =
+          scopeError instanceof ControllerAuthError
+            ? scopeError.message
+            : 'Forbidden: Insufficient permissions';
+        callback?.({ success: false, error: message });
+        return;
+      }
+
+      const report = await AnalyticsService.generatePerformanceReport({
+        userId: resolvedTargetUserId,
+        startDate,
+        endDate
+      });
+
+      if (!report) {
+        callback?.({ success: false, error: 'No activity data found for the selected period' });
+        return;
+      }
+
+      callback?.({ success: true, data: report });
+    } catch (error) {
+      console.error('❌ [Socket] Error generating performance report:', error);
+      callback?.({ success: false, error: 'Internal server error' });
+    }
+  });
+
   socket.on('disconnect', (reason: string) => {
   });
 });
@@ -1032,6 +1228,7 @@ io.on('connection_error', (err: Error) => {
 process.on('SIGTERM', () => {
   sipService.unregister();
   KeepAliveService.stop();
+  SessionExpiryService.stop();
   server.close(() => {
     console.log('Server closed');
     process.exit(0);
@@ -1041,6 +1238,7 @@ process.on('SIGTERM', () => {
 process.on('SIGINT', () => {
   sipService.unregister();
   KeepAliveService.stop();
+  SessionExpiryService.stop();
   server.close(() => {
     console.log('Server closed');
     process.exit(0);
@@ -1063,5 +1261,4 @@ process.on('uncaughtException', (err) => {
 
 process.on('unhandledRejection', (reason) => {
   console.error('Unhandled Rejection:', reason);
-
 });

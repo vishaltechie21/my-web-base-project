@@ -5,6 +5,9 @@ import { timelineService } from '../services/timelineService'
 import { ProjectService } from '../services/projectService'
 import { useProfile } from '../hooks/useProfile'
 import { useFeatures } from '../hooks/useFeatures'
+import { usePermissions } from '../components/layout/permissions-context'
+import { useAuthorizationAccess } from '../components/layout/authorization-context'
+import { canSelectProjectInDealStage } from '../utils/unitsAccess'
 import { formatDate } from '../utils/dateFormat'
 import type { Project } from '../types/project'
 
@@ -35,13 +38,13 @@ interface DealSiteVisitModalProps {
 // Generate all 24-hour time slots (30-minute intervals)
 const generateTimeSlots = (): string[] => {
   const slots: string[] = []
-  
+
   // Generate times from 12:00 AM to 11:30 PM
   for (let hour = 0; hour < 24; hour++) {
     for (let minute = 0; minute < 60; minute += 30) {
       let displayHour = hour
       let meridiem = 'AM'
-      
+
       if (hour === 0) {
         displayHour = 12
         meridiem = 'AM'
@@ -54,12 +57,12 @@ const generateTimeSlots = (): string[] => {
       } else {
         meridiem = 'AM'
       }
-      
+
       const timeString = `${displayHour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')} ${meridiem}`
       slots.push(timeString)
     }
   }
-  
+
   return slots
 }
 
@@ -75,20 +78,6 @@ const getTodayIsoDate = () => {
   return `${now.getFullYear()}-${padNumber(now.getMonth() + 1)}-${padNumber(now.getDate())}`
 }
 
-const convertTimeSlotToMinutes = (slot: string): number => {
-  const [time, meridiem] = slot.split(' ')
-  const [rawHours, rawMinutes] = time.split(':').map(Number)
-  let hours = rawHours
-
-  if (meridiem === 'PM' && hours !== 12) {
-    hours += 12
-  } else if (meridiem === 'AM' && hours === 12) {
-    hours = 0
-  }
-
-  return hours * 60 + rawMinutes
-}
-
 export default function DealSiteVisitModal({
   isOpen,
   onClose,
@@ -98,7 +87,9 @@ export default function DealSiteVisitModal({
 }: DealSiteVisitModalProps) {
   const { data: profile } = useProfile()
   const { hasFeature } = useFeatures()
-  const hasInventoryFeature = hasFeature('inventory_management')
+  const { hasPermission } = usePermissions()
+  const { can } = useAuthorizationAccess()
+  const showProjectPicker = canSelectProjectInDealStage(profile ?? null, hasPermission, hasFeature, can)
   const [projects, setProjects] = useState<Project[]>([])
   const [selectedProjectId, setSelectedProjectId] = useState<string>('')
   const [projectNameInput, setProjectNameInput] = useState('')
@@ -117,12 +108,12 @@ export default function DealSiteVisitModal({
     setPreferredTime(currentSiteVisitData?.time || '')
     setNumberOfVisitors(currentSiteVisitData?.number_of_visitor?.toString() || '1')
 
-    if (!hasInventoryFeature) {
+    if (!showProjectPicker) {
       setProjectNameInput(currentSiteVisitData?.project_interested || '')
     }
   }, [
     isOpen,
-    hasInventoryFeature,
+    showProjectPicker,
     currentSiteVisitData?.date,
     currentSiteVisitData?.time,
     currentSiteVisitData?.number_of_visitor,
@@ -130,68 +121,56 @@ export default function DealSiteVisitModal({
   ])
 
   useEffect(() => {
-    if (isOpen && profile && hasInventoryFeature) {
+    if (isOpen && profile && showProjectPicker) {
       let isMounted = true
       setLoadingProjects(true)
 
-      ;(async () => {
-        try {
-          const fetchedProjects = await ProjectService.getProjects(profile)
-          if (!isMounted) return
-          setProjects(fetchedProjects)
+        ; (async () => {
+          try {
+            const fetchedProjects = await ProjectService.getProjects(profile)
+            if (!isMounted) return
+            setProjects(fetchedProjects)
 
-          if (currentSiteVisitData?.project_interested) {
-            const project = fetchedProjects.find(p => p.name === currentSiteVisitData.project_interested)
-            if (project) {
-              setSelectedProjectId(project.id)
+            if (currentSiteVisitData?.project_interested) {
+              const project = fetchedProjects.find(p => p.name === currentSiteVisitData.project_interested)
+              if (project) {
+                setSelectedProjectId(project.id)
+              }
+            } else if (fetchedProjects.length === 1) {
+              setSelectedProjectId(fetchedProjects[0].id)
             }
-          } else if (fetchedProjects.length === 1) {
-            setSelectedProjectId(fetchedProjects[0].id)
+          } catch (error) {
+            console.error('Error loading projects:', error)
+            if (isMounted) {
+              await Swal.fire({
+                title: 'Error',
+                text: error instanceof Error ? error.message : 'Failed to load projects',
+                icon: 'error',
+                didOpen: bringSwalToFront
+              })
+            }
+          } finally {
+            if (isMounted) {
+              setLoadingProjects(false)
+            }
           }
-        } catch (error) {
-          console.error('Error loading projects:', error)
-          if (isMounted) {
-            await Swal.fire({
-              title: 'Error',
-              text: error instanceof Error ? error.message : 'Failed to load projects',
-              icon: 'error',
-              didOpen: bringSwalToFront
-            })
-          }
-        } finally {
-          if (isMounted) {
-            setLoadingProjects(false)
-          }
-        }
-      })()
+        })()
 
       return () => {
         isMounted = false
       }
-    } else if (isOpen && !hasInventoryFeature) {
+    } else if (isOpen && !showProjectPicker) {
       setProjects([])
       setSelectedProjectId('')
       setLoadingProjects(false)
     }
-  }, [isOpen, profile, hasInventoryFeature, currentSiteVisitData?.project_interested])
+  }, [isOpen, profile, showProjectPicker, currentSiteVisitData?.project_interested])
 
   const todayIsoDate = getTodayIsoDate()
 
   const availableTimeSlots = useMemo(() => {
-    if (!preferredDate) {
-      return TIME_SLOTS
-    }
-
-    if (preferredDate !== todayIsoDate) {
-      return TIME_SLOTS
-    }
-
-    const now = new Date()
-    const currentMinutes = now.getHours() * 60 + now.getMinutes()
-
-    const filteredSlots = TIME_SLOTS.filter(slot => convertTimeSlotToMinutes(slot) > currentMinutes)
-    return filteredSlots.length > 0 ? filteredSlots : []
-  }, [preferredDate, todayIsoDate])
+    return TIME_SLOTS
+  }, [])
 
   useEffect(() => {
     if (preferredTime && !availableTimeSlots.includes(preferredTime)) {
@@ -200,7 +179,7 @@ export default function DealSiteVisitModal({
   }, [preferredTime, availableTimeSlots])
 
   useEffect(() => {
-    if (!hasInventoryFeature) {
+    if (!showProjectPicker) {
       return
     }
     if (isOpen && currentSiteVisitData?.project_interested && projects.length > 0) {
@@ -210,23 +189,13 @@ export default function DealSiteVisitModal({
         setSelectedProjectId(project.id)
       }
     }
-  }, [isOpen, currentSiteVisitData?.project_interested, projects, hasInventoryFeature])
+  }, [isOpen, currentSiteVisitData?.project_interested, projects, showProjectPicker])
 
   const handleSave = async () => {
     if (!preferredDate) {
       await Swal.fire({
         title: 'Invalid Date!',
         text: 'Please select a preferred date for the site visit.',
-        icon: 'warning',
-        didOpen: bringSwalToFront
-      })
-      return
-    }
-
-    if (preferredDate < todayIsoDate) {
-      await Swal.fire({
-        title: 'Past Date Not Allowed',
-        text: 'You cannot schedule a site visit in the past. Please choose today or a future date.',
         icon: 'warning',
         didOpen: bringSwalToFront
       })
@@ -256,7 +225,7 @@ export default function DealSiteVisitModal({
     }
 
     let siteVisitProjectName = ''
-    if (hasInventoryFeature) {
+    if (showProjectPicker) {
       if (!selectedProjectId) {
         await Swal.fire({
           title: 'Project Required!',
@@ -306,7 +275,7 @@ export default function DealSiteVisitModal({
       const formattedDate = preferredDate.includes('-') ? preferredDate :
         new Date(preferredDate).toISOString().split('T')[0]
 
-      if (hasInventoryFeature) {
+      if (showProjectPicker) {
         const selectedProject = projects.find(p => p.id === selectedProjectId)
         if (!selectedProject) {
           throw new Error('Selected project not found')
@@ -461,15 +430,13 @@ export default function DealSiteVisitModal({
 
   if (!isOpen) return null
 
-    // Get today's date in YYYY-MM-DD format for min attribute
-  const today = todayIsoDate
   const trimmedProjectName = projectNameInput.trim()
   const isCustomProjectNameValid = ALPHABET_REGEX.test(trimmedProjectName)
-  const isProjectSelectionValid = hasInventoryFeature ? Boolean(selectedProjectId) : isCustomProjectNameValid
+  const isProjectSelectionValid = showProjectPicker ? Boolean(selectedProjectId) : isCustomProjectNameValid
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      
+
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -480,9 +447,9 @@ export default function DealSiteVisitModal({
         aria-hidden="true"
       />
 
-      
+
       <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-2xl mx-4 border border-neutral-200">
-        
+
         <div className="flex items-center justify-between p-6 border-b border-neutral-200">
           <h2 className="text-2xl font-semibold text-neutral-800">Schedule Site Visit</h2>
           <button
@@ -493,11 +460,11 @@ export default function DealSiteVisitModal({
           </button>
         </div>
 
-        
+
         <div className="p-6 space-y-6">
-          
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            
+
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 <i className="fas fa-calendar mr-2 text-primary"></i>
@@ -508,14 +475,13 @@ export default function DealSiteVisitModal({
                   type="date"
                   value={preferredDate}
                   onChange={(e) => setPreferredDate(e.target.value)}
-                  min={today}
                   className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
                 />
               </div>
               <p className="mt-1 text-xs text-neutral-500">Select the preferred date</p>
             </div>
 
-            
+
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 <i className="fas fa-clock mr-2 text-info"></i>
@@ -553,14 +519,14 @@ export default function DealSiteVisitModal({
               </p>
             </div>
 
-            
+
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 <i className="fas fa-building mr-2 text-success"></i>
                 Select Project <span className="text-error">*</span>
               </label>
               <div className="relative">
-                {hasInventoryFeature ? (
+                {showProjectPicker ? (
                   loadingProjects ? (
                     <div className="w-full px-4 py-2 border-2 border-neutral-200 rounded-lg bg-neutral-50 flex items-center justify-center">
                       <i className="fas fa-spinner fa-spin mr-2 text-primary"></i>
@@ -578,7 +544,9 @@ export default function DealSiteVisitModal({
                         backgroundSize: '1.2em 1.2em'
                       }}
                     >
-                      <option value="">Select a project</option>
+                      <option value="">
+                        {projects.length === 0 ? 'No projects assigned to you' : 'Select a project'}
+                      </option>
                       {projects.map((project) => (
                         <option key={project.id} value={project.id}>
                           {project.name}
@@ -597,13 +565,13 @@ export default function DealSiteVisitModal({
                 )}
               </div>
               <p className="mt-1 text-xs text-neutral-500">
-                {hasInventoryFeature
+                {showProjectPicker
                   ? 'Select or change the project to visit'
                   : 'Enter the project or property name (must include letters)'}
               </p>
             </div>
 
-            
+
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 <i className="fas fa-users mr-2 text-warning"></i>
@@ -632,7 +600,7 @@ export default function DealSiteVisitModal({
             </div>
           </div>
 
-          
+
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               Stage
@@ -649,7 +617,7 @@ export default function DealSiteVisitModal({
           </div>
         </div>
 
-        
+
         <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
           <button
             onClick={handleCancel}
@@ -665,7 +633,7 @@ export default function DealSiteVisitModal({
               !preferredDate ||
               !preferredTime ||
               !isProjectSelectionValid ||
-              (hasInventoryFeature && loadingProjects)
+              (showProjectPicker && loadingProjects)
             }
             className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center cursor-pointer"
           >

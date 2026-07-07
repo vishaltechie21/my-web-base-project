@@ -2,15 +2,20 @@ import type { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { useFeatures } from "../../hooks/useFeatures";
 import { usePermissions } from "./permissions-context";
+import { useAuthorizationAccess } from "./authorization-context";
 import {
   canUserViewCallHistory,
   canUserViewCallerDesk,
+  canUserViewIvrWale,
+  canUserViewLiveCalls,
 } from "../../utils/crmAccess";
+import { useProfile } from "../../hooks/useProfile";
+import { resolveDashboardRoute } from "../../utils/resolveHomeRoute";
 import Loader from "../Loader";
 
 interface CRMCallGuardProps {
   children: ReactNode;
-  type: "history" | "caller-desk";
+  type: "history" | "caller-desk" | "ivrwale" | "live";
   redirectTo?: string;
 }
 
@@ -22,29 +27,32 @@ interface CRMCallGuardProps {
 export function CRMCallGuard({
   children,
   type,
-  redirectTo = "/dashboard",
+  redirectTo,
 }: CRMCallGuardProps) {
+  const { data: profile } = useProfile();
   const { hasFeature, isLoading: featuresLoading } = useFeatures();
-  const {
-    hasPermission,
-    isLoading: permissionsLoading,
-    user,
-  } = usePermissions();
+  const { hasPermission, isLoading: permissionsLoading, user } = usePermissions();
+  const { can } = useAuthorizationAccess();
+  const resolvedRedirect =
+    redirectTo ?? resolveDashboardRoute(profile ?? null, hasPermission, hasFeature, can);
 
   if (featuresLoading || permissionsLoading) {
     return <Loader label="Verifying Call access..." fullScreen />;
   }
 
-  // Use the centralized utility to check access
   let hasAccess = false;
   if (type === "history") {
     hasAccess = canUserViewCallHistory(user, hasPermission, hasFeature);
   } else if (type === "caller-desk") {
     hasAccess = canUserViewCallerDesk(user, hasPermission, hasFeature);
+  } else if (type === "ivrwale") {
+    hasAccess = canUserViewIvrWale(user, hasPermission, hasFeature);
+  } else if (type === "live") {
+    hasAccess = canUserViewLiveCalls(user, hasPermission, hasFeature);
   }
 
   if (!hasAccess) {
-    return <Navigate to={redirectTo} replace />;
+    return <Navigate to={resolvedRedirect} replace />;
   }
 
   return <>{children}</>;
