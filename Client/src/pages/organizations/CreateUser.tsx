@@ -99,6 +99,10 @@ const ROLE_DEFAULT_PERMISSIONS: Record<'hr' | 'manager' | 'agent' | 'other', Org
     'available_for_calls',
     'edit_deal_stages',
     'edit_lead_status',
+    'access_ad_platforms',
+    'access_calling_platforms',
+    'access_website_integrations',
+    'access_webhook_integrations'
   ],
   agent: [
     'access_leads',
@@ -118,7 +122,11 @@ const ROLE_DEFAULT_PERMISSIONS: Record<'hr' | 'manager' | 'agent' | 'other', Org
     'module_access_tasks',
     'available_for_calls',
     'edit_deal_stages',
-    'edit_lead_status'
+    'edit_lead_status',
+    'access_ad_platforms',
+    'access_calling_platforms',
+    'access_website_integrations',
+    'access_webhook_integrations'
   ],
   other: []
 }
@@ -647,6 +655,42 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
       toggle: (perms, checked) => checked
         ? Array.from(new Set([...perms, 'access_google_ads' as OrganizationPermission]))
         : perms.filter((p) => p !== 'access_google_ads')
+    },
+    {
+      id: 'ad_platforms_page',
+      label: 'Ad Platforms',
+      icon: 'fas fa-rectangle-ad',
+      checked: (perms) => perms.includes('access_ad_platforms'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'access_ad_platforms' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'access_ad_platforms')
+    },
+    {
+      id: 'calling_platforms_page',
+      label: 'Calling Platforms',
+      icon: 'fas fa-phone-volume',
+      checked: (perms) => perms.includes('access_calling_platforms'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'access_calling_platforms' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'access_calling_platforms')
+    },
+    {
+      id: 'website_integrations_page',
+      label: 'Website Integrations',
+      icon: 'fas fa-globe',
+      checked: (perms) => perms.includes('access_website_integrations'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'access_website_integrations' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'access_website_integrations')
+    },
+    {
+      id: 'webhook_integrations_page',
+      label: 'Webhook Integrations',
+      icon: 'fas fa-circle-nodes',
+      checked: (perms) => perms.includes('access_webhook_integrations'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'access_webhook_integrations' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'access_webhook_integrations')
     }
   ],
   support_tickets: [
@@ -1742,8 +1786,8 @@ export default function CreateUser() {
           onPermissionsChange={setSelectedPermissions}
           activeTab={activeFeatureTab}
           onTabChange={setActiveFeatureTab}
-          allowedFeatures={profile?.role !== 'administrator' ? profile?.features : undefined}
-          allowedPermissions={profile?.role !== 'administrator' ? profile?.permissions : undefined}
+          allowedFeatures={(profile?.role !== 'administrator' && profile?.features) ? profile.features : undefined}
+          allowedPermissions={(profile?.role !== 'administrator' && profile?.permissions) ? profile.permissions : undefined}
           renderLeadsExtra={renderLeadsExtra}
           renderUnitsExtra={renderUnitsExtra}
         />

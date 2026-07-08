@@ -41,7 +41,7 @@ export default function FeaturePermissionsPanel({
   const [expandedFeatures, setExpandedFeatures] = useState<CRMFeature[]>([])
   const [isAddUserSubOpen, setIsAddUserSubOpen] = useState(false)
 
-  const hrmsFeatureList = HRMS_FEATURES.filter((f) => f !== 'hrms' && f !== 'personal_hrms')
+  const hrmsFeatureList: CRMFeature[] = HRMS_FEATURES.filter((f) => f !== 'hrms' && f !== 'personal_hrms')
   const baseFeatures = activeTab === 'crm' ? CRM_FEATURES : hrmsFeatureList
   const activeFeatures = baseFeatures.filter((f) => {
     if (!allowedFeatures) return true

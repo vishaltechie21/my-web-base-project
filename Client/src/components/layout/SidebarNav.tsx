@@ -427,6 +427,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
   const [activeCategory, setActiveCategory] = useState<string>(() => {
     const path = location.pathname;
     if (path.includes('/dashboard')) return 'dashboard';
+    if (path.includes('/organizations')) return 'org';
     if (path.includes('/leads')) return 'leads';
     if (path.includes('/deals')) return 'deals';
     if (path.includes('/calls') || path.includes('/live-messages')) return 'calls';
@@ -461,6 +462,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
   useEffect(() => {
     const path = location.pathname;
     if (path.includes('/dashboard')) setActiveCategory('dashboard');
+    else if (path.includes('/organizations')) setActiveCategory('org');
     else if (path.includes('/leads')) setActiveCategory('leads');
     else if (path.includes('/deals')) setActiveCategory('deals');
     else if (path.includes('/calls') || path.includes('/live-messages')) setActiveCategory('calls');
@@ -508,7 +510,11 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
     setIsResizingSecondary(true);
   };
 
-  const CATEGORY_DEFINITIONS = [
+  const CATEGORY_DEFINITIONS = profile?.role === 'administrator' ? [
+    { id: 'dashboard', label: 'Dashboard', icon: 'fas fa-chart-pie' },
+    { id: 'org', label: 'Organizations', icon: 'fas fa-building' },
+    { id: 'tools', label: 'Tools & Support', icon: 'fas fa-tools' },
+  ] : [
     { id: 'dashboard', label: 'Dashboard', icon: 'fas fa-chart-pie' },
     { id: 'leads', label: 'Leads', icon: 'fas fa-users' },
     { id: 'deals', label: 'Deals', icon: 'fas fa-handshake' },
@@ -1472,6 +1478,12 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
           {activeCategory === 'dashboard' && (
             <div className="space-y-1">
               <NavItem to={getRoleBasedRoute('/dashboard', profile?.role)} icon={<i className="fas fa-chart-pie" />} label="Dashboard" onClick={onNavigate} collapsed={false} iconColorClass="text-primary" {...guardProps} />
+            </div>
+          )}
+
+          {activeCategory === 'org' && showOrgSection && (
+            <div className="space-y-1">
+              <NavItem to={getRoleBasedRoute('/organizations', profile?.role)} icon={<i className="fas fa-building text-xs" />} label="My Organizations" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
             </div>
           )}
 

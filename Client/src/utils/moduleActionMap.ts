@@ -137,6 +137,10 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, OrganizationPermission | Or
 
   'integrations.whatsapp': 'access_whatsapp',
   'integrations.google_ads': 'access_google_ads',
+  'integrations.ad_platforms': 'access_ad_platforms',
+  'integrations.calling_platforms': 'access_calling_platforms',
+  'integrations.website_integrations': 'access_website_integrations',
+  'integrations.webhook_integrations': 'access_webhook_integrations',
 
   'support_tickets.module': 'module_access_support_tickets',
   'support_tickets.view': 'access_support_tickets',

@@ -80,6 +80,10 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
     'available_for_calls',
     'edit_deal_stages',
     'edit_lead_status',
+    'access_ad_platforms',
+    'access_calling_platforms',
+    'access_website_integrations',
+    'access_webhook_integrations',
   ],
   agent: [
     'access_leads',
@@ -100,6 +104,10 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {
     'available_for_calls',
     'edit_deal_stages',
     'edit_lead_status',
+    'access_ad_platforms',
+    'access_calling_platforms',
+    'access_website_integrations',
+    'access_webhook_integrations',
   ],
   other: [],
 };

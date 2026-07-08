@@ -622,37 +622,7 @@ export default function Dashboard() {
 
 
       {showSystemAnalytics && (
-        <div className={`grid grid-cols-1 gap-6 mb-8 ${isOrganizationUser && showMissedCalls ? 'lg:grid-cols-2' : 'lg:grid-cols-3'}`}>
-
-          <div className={`h-full min-w-0${
-            isOrganizationUser && !showMissedCalls
-              ? ' lg:col-span-3'
-              : !isOrganizationUser
-                ? ' lg:col-span-2'
-                : ''
-          }`}>
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col min-w-0">
-              <div className="mb-6">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                    </svg>
-                    System Analytics
-                  </h2>
-                  <SystemAnalyticsControls
-                    dateRange={dateRange}
-                    onDateRangeChange={setDateRange}
-                    loading={analyticsLoading}
-                  />
-                </div>
-              </div>
-              <div className="flex-1 min-w-0">
-                <SystemAnalyticsChart data={analyticsData} loading={analyticsLoading} />
-              </div>
-            </div>
-          </div>
-
+        <>
           {/* KPI Stats Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-6 mb-8">
             <StatCard
@@ -705,39 +675,70 @@ export default function Dashboard() {
             />
           </div>
 
-          {isOrganizationUser && showMissedCalls ? (
-            <div className="h-full min-w-0">
-              <MissedCallNotifications showAll />
-            </div>
-          ) : !isOrganizationUser ? (
-          <div className="h-full">
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
-              <div className="mb-6">
-                <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                  <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                  </svg>
-                  Quick Actions
-                </h2>
-              </div>
-              <div className="h-[350px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={analyticsData}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                    <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{fill: '#94a3b8', fontSize: 12}} dy={10} />
-                    <YAxis axisLine={false} tickLine={false} tick={{fill: '#94a3b8', fontSize: 12}} dx={-10} />
-                    <Tooltip 
-                      contentStyle={{borderRadius: '16px', border: 'none', boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1)'}}
-                      itemStyle={{fontWeight: 'bold'}}
+          <div className={`grid grid-cols-1 gap-6 mb-8 ${isOrganizationUser && showMissedCalls ? 'lg:grid-cols-2' : 'lg:grid-cols-3'}`}>
+            <div className={`h-full min-w-0${
+              isOrganizationUser && !showMissedCalls
+                ? ' lg:col-span-3'
+                : !isOrganizationUser
+                  ? ' lg:col-span-2'
+                  : ''
+            }`}>
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col min-w-0">
+                <div className="mb-6">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                      <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                      </svg>
+                      System Analytics
+                    </h2>
+                    <SystemAnalyticsControls
+                      dateRange={dateRange}
+                      onDateRangeChange={setDateRange}
+                      loading={analyticsLoading}
                     />
-                    <Line type="monotone" dataKey="totalLeads" stroke="#10b981" strokeWidth={4} dot={{r: 6, fill: '#10b981', strokeWidth: 3, stroke: '#fff'}} activeDot={{r: 8}} />
-                  </LineChart>
-                </ResponsiveContainer>
+                  </div>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <SystemAnalyticsChart data={analyticsData} loading={analyticsLoading} />
+                </div>
               </div>
             </div>
+
+            {isOrganizationUser && showMissedCalls ? (
+              <div className="h-full min-w-0">
+                <MissedCallNotifications showAll />
+              </div>
+            ) : !isOrganizationUser ? (
+              <div className="h-full">
+                <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
+                  <div className="mb-6">
+                    <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                      <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                      </svg>
+                      Quick Actions
+                    </h2>
+                  </div>
+                  <div className="h-[350px] w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={analyticsData}>
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                        <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{fill: '#94a3b8', fontSize: 12}} dy={10} />
+                        <YAxis axisLine={false} tickLine={false} tick={{fill: '#94a3b8', fontSize: 12}} dx={-10} />
+                        <Tooltip 
+                          contentStyle={{borderRadius: '16px', border: 'none', boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1)'}}
+                          itemStyle={{fontWeight: 'bold'}}
+                        />
+                        <Line type="monotone" dataKey="totalLeads" stroke="#10b981" strokeWidth={4} dot={{r: 6, fill: '#10b981', strokeWidth: 3, stroke: '#fff'}} activeDot={{r: 8}} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              </div>
+            ) : null}
           </div>
-          ) : null}
-        </div>
+        </>
       )}
 
       {!showSystemAnalytics && (showPipelineOverview || showMissedCalls) && (
