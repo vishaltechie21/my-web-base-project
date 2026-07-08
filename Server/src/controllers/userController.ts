@@ -14,6 +14,7 @@ import { shouldEnforceNewAuthorization } from '../authorization/authMode.js';
 import { ProjectAgentController } from './projectAgentController.js';
 import { userCanReceiveLeadTransfers } from '../authorization/leadAuthorization.js';
 import { canAssignHrmsTeamOnly } from '../authorization/hrmsTeamOnly.js';
+import { stripPermissionsForFeatures } from '../authorization/roleEntitlementDefaults.js';
 
 interface CreateOrganizationRequest {
   name: string;
@@ -224,12 +225,14 @@ export class UserController {
       // Hash password on backend
       const passwordHash = hashPassword(plainPassword);
 
+      const sanitizedPermissions = stripPermissionsForFeatures(permissions || [], features || []);
+
       const organizationAuthFields = await UserProvisioningService.buildUserInsertFields(
         {
           userId: organizationId,
           legacyRole: 'organization',
           organizationId,
-          permissions: permissions || [],
+          permissions: sanitizedPermissions,
           features: features || [],
           designationName: designation ?? null,
         },

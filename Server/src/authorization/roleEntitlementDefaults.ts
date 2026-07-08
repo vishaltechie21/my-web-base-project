@@ -315,7 +315,7 @@ function capByOrg(items: string[], orgItems: string[]): string[] {
   return items.map((item) => normalizeFeatureToken(item)).filter((item) => hasFeatureMatch(orgSet, item));
 }
 
-function stripPermissionsForFeatures(permissions: string[], features: string[]): string[] {
+export function stripPermissionsForFeatures(permissions: string[], features: string[]): string[] {
   const featureSet = new Set(features);
   return permissions.filter((permission) => {
     const requiredFeature = PERMISSION_TO_FEATURE[permission];

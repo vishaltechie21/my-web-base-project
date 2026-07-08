@@ -149,7 +149,9 @@ export function getSidebarAccess(
       canAccessFeatureModule('assignment_rules', hasFeature, hasPermission),
     hasIntegrationsFeature:
       hasFeature('integrations') &&
-      canAccessFeatureModule('integrations', hasFeature, hasPermission),
+      (role === 'organization' ||
+        role === 'administrator' ||
+        canAccessFeatureModule('integrations', hasFeature, hasPermission)),
     hasInventoryManagementFeature,
     hasLiveMessagesFeature: hasFeature('live_messages'),
     // All users can access support tickets page to see their own tickets
