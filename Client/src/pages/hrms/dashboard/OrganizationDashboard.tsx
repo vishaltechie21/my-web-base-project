@@ -36,7 +36,7 @@ export default function OrganizationDashboard() {
   const [cardOrder, setCardOrder] = useState<string[]>([
     'totalEmployees', 'presentToday', 'onLeave', 'pendingLeaveRequests',
     'upcomingAppraisals', 'activeOnboardings', 'activeOffboardings',
-    'birthdaysThisMonth', 'contractsExpiring'
+    'birthdaysThisMonth'
   ])
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
@@ -51,7 +51,7 @@ export default function OrganizationDashboard() {
           const defaultOrder = [
             'totalEmployees', 'presentToday', 'onLeave', 'pendingLeaveRequests',
             'upcomingAppraisals', 'activeOnboardings', 'activeOffboardings',
-            'birthdaysThisMonth', 'contractsExpiring'
+            'birthdaysThisMonth'
           ]
           if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
             const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
@@ -67,7 +67,7 @@ export default function OrganizationDashboard() {
       setCardOrder([
         'totalEmployees', 'presentToday', 'onLeave', 'pendingLeaveRequests',
         'upcomingAppraisals', 'activeOnboardings', 'activeOffboardings',
-        'birthdaysThisMonth', 'contractsExpiring'
+        'birthdaysThisMonth'
       ])
     }
   }, [profile?.role])
@@ -290,7 +290,7 @@ export default function OrganizationDashboard() {
           </span>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
           {cardOrder.map((key, index) => {
             switch (key) {
               case 'totalEmployees':
