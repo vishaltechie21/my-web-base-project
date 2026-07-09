@@ -34,9 +34,9 @@ export function normalizeUrl(url: string): string {
  * @returns True if URLs match
  * 
  * Examples:
- * - "maxpinegroup.in/contact-us" matches "www.maxpinegroup.in/contact-us" → true
- * - "maxpinegroup.in" matches "www.maxpinegroup.in/contact-us" → true (domain match)
- * - "maxpinegroup.in" matches "othersite.com" → false
+ * - "vishraygroup.in/contact-us" matches "www.vishraygroup.in/contact-us" → true
+ * - "vishraygroup.in" matches "www.vishraygroup.in/contact-us" → true (domain match)
+ * - "vishraygroup.in" matches "othersite.com" → false
  */
 export function urlsMatch(url1: string, url2: string): boolean {
   const normalized1 = normalizeUrl(url1);
@@ -62,7 +62,7 @@ export function urlsMatch(url1: string, url2: string): boolean {
  * @param url - The URL
  * @returns Domain name
  * 
- * Example: "https://www.maxpinegroup.in/contact-us" → "maxpinegroup.in"
+ * Example: "https://www.vishraygroup.in/contact-us" → "vishraygroup.in"
  */
 export function extractDomain(url: string): string {
   if (!url) return '';
