@@ -203,8 +203,8 @@ function buildRealtimeIntroPrompt(agentName: string, leadData: unknown): string 
   const leadRecord = leadData && typeof leadData === 'object' ? leadData as Record<string, unknown> : {};
   const resolvedLeadName = String(leadRecord.full_name || leadRecord.name || leadRecord.first_name || '').trim();
   return resolvedLeadName
-    ? `Start the call with a short, natural introduction in Hindi or Hinglish. In the first response, clearly say that you are ${agentName} from MaxPine Group, that you are calling regarding the lead's property enquiry or requirement, and then politely ask if you are speaking with ${resolvedLeadName} ji. Use feminine phrasing. After that, pause and wait for the lead's response.`
-    : `Start the call with a short, natural introduction in Hindi or Hinglish. In the first response, clearly say that you are ${agentName} from MaxPine Group and that you are calling regarding the lead's property enquiry or requirement. Then politely confirm you are speaking with the lead. Use feminine phrasing. After that, pause and wait for the lead's response.`;
+    ? `Start the call with a short, natural introduction in Hindi or Hinglish. In the first response, clearly say that you are ${agentName} from Vishray Group, that you are calling regarding the lead's property enquiry or requirement, and then politely ask if you are speaking with ${resolvedLeadName} ji. Use feminine phrasing. After that, pause and wait for the lead's response.`
+    : `Start the call with a short, natural introduction in Hindi or Hinglish. In the first response, clearly say that you are ${agentName} from Vishray Group and that you are calling regarding the lead's property enquiry or requirement. Then politely confirm you are speaking with the lead. Use feminine phrasing. After that, pause and wait for the lead's response.`;
 }
 
 async function finalizeRealtimeCall(callKey: string, context: AiCallContext | undefined): Promise<void> {

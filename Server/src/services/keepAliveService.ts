@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 export class KeepAliveService {
-  private static readonly RENDER_URL = process.env.RENDER_URL || 'https://maxpine-crm-es6v.onrender.com';
+  private static readonly RENDER_URL = process.env.RENDER_URL || 'https://vishray-crm-es6v.onrender.com';
   private static readonly KEEP_ALIVE_INTERVAL = 14 * 60 * 1000; // 14 minutes (less than 15min timeout)
   private static intervalId: NodeJS.Timeout | null = null;
 

@@ -52,7 +52,7 @@ export class EmailService {
       to: message.to,
       from: {
         email: this.fromEmail,
-        name: this.fromName || 'Maxpine CRM'
+        name: this.fromName || 'Vishray CRM'
       },
       subject: message.subject,
       text: message.text || (message.html ? generateTextFromHtml(message.html) : ''),

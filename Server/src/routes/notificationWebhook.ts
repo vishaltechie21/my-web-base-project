@@ -220,7 +220,7 @@ function getTemplateNameFromType(type: string): string {
  * Get email subject based on notification type
  */
 function getEmailSubject(notification: { title?: string; type?: string }): string {
-  const baseSubject = notification.title || 'Maxpine CRM Notification';
+  const baseSubject = notification.title || 'Vishray CRM Notification';
   
   switch (notification.type) {
     case 'lead_assigned':
@@ -244,11 +244,11 @@ function getEmailSubject(notification: { title?: string; type?: string }): strin
     case 'system_alert':
       return `System Alert: ${baseSubject}`;
     case 'organization_welcome':
-      return `Welcome to Maxpine CRM - ${baseSubject}`;
+      return `Welcome to Vishray CRM - ${baseSubject}`;
     case 'message':
       return baseSubject;
     default:
-      return `Maxpine CRM: ${baseSubject}`;
+      return `Vishray CRM: ${baseSubject}`;
   }
 }
 

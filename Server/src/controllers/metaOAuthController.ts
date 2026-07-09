@@ -22,7 +22,7 @@ export class MetaOAuthController {
 
     // Ensure the redirect URI is constructed correctly
     private static getRedirectUri(): string {
-        const baseUrl = process.env.BASE_URL || 'https://crm.maxpinetechnology.com';
+        const baseUrl = process.env.BASE_URL || 'https://crm.vishraytechnology.com';
         // Remove trailing slash if exists
         const cleanBaseUrl = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
         return `${cleanBaseUrl}/api/facebook-leads/oauth/callback`;
