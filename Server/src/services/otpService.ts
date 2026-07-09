@@ -213,7 +213,7 @@ export class OtpService {
             else if (action === 'strong_hold') actionLabel = 'Strong Hold';
 
             const unitInfo = unitDetails ? ` for ${unitDetails}` : '';
-            const smsMessage = `Your Maxpine CRM OTP for ${actionLabel}${unitInfo} is: ${otpCode}. Requested by ${user.name}. Valid for 15 minutes.`;
+            const smsMessage = `Your Vishray CRM OTP for ${actionLabel}${unitInfo} is: ${otpCode}. Requested by ${user.name}. Valid for 15 minutes.`;
 
             // Fire and forget SMS to not block the flow
             Promise.all(recipientPhones.map(phone => twilioService.sendSms(phone, smsMessage)))
@@ -232,7 +232,7 @@ export class OtpService {
         const unitText = unitDetails ? `\n\nUnit Details: ${unitDetails}` : '';
         const unitHtml = unitDetails ? `<p style="margin-top: 1rem; padding: 10px; background-color: #f3f4f6; border-radius: 6px; border-left: 4px solid #4F46E5;"><strong>Unit Details:</strong> ${unitDetails}</p>` : '';
 
-        const message = `Hello ${user.name},\n\nYour OTP for ${actionLabel} verification is: ${otpCode}${unitText}\n\nRequested by: ${user.name}\n\nThis OTP will expire in 15 minutes.\n\nRegards,\nMaxpine CRM Team`;
+        const message = `Hello ${user.name},\n\nYour OTP for ${actionLabel} verification is: ${otpCode}${unitText}\n\nRequested by: ${user.name}\n\nThis OTP will expire in 15 minutes.\n\nRegards,\nVishray CRM Team`;
 
         try {
             await emailService.sendEmail({
@@ -252,7 +252,7 @@ export class OtpService {
                         ${unitHtml}
                         <p style="color: #6b7280; font-size: 14px; margin-top: 24px;">This OTP is valid for 15 minutes and should not be shared with anyone.</p>
                         <div style="margin-top: 32px; padding-top: 20px; border-top: 1px solid #e5e7eb;">
-                            <p style="margin: 0; color: #9ca3af; font-size: 12px; text-align: center;">Regards,<br>Maxpine CRM Team</p>
+                            <p style="margin: 0; color: #9ca3af; font-size: 12px; text-align: center;">Regards,<br>Vishray CRM Team</p>
                         </div>
                        </div>`
             });
