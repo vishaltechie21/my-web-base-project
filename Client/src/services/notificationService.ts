@@ -109,7 +109,7 @@ export class NotificationService {
     return this.createNotification({
       user_id: userId,
       title: 'Test Notification',
-      body: 'This is a test push notification from Maxpine CRM',
+      body: 'This is a test push notification from Vishray CRM',
       type: 'message',
       priority: 'normal',
       channels: ['in_app', 'push', 'email'],

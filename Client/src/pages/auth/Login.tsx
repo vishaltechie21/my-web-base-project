@@ -83,7 +83,7 @@ export default function Login() {
           <div className="w-10 h-10 bg-emerald-500 rounded-xl flex items-center justify-center shadow-lg shadow-emerald-200">
             <i className="fas fa-rocket text-white"></i>
           </div>
-          <span className="text-xl font-bold text-neutral-900 tracking-tight">Maxpine CRM</span>
+          <span className="text-xl font-bold text-neutral-900 tracking-tight">Vishray CRM</span>
         </div>
 
         <motion.div 
@@ -98,13 +98,13 @@ export default function Login() {
               <i className="fas fa-rocket text-white text-xl"></i>
             </div>
             <div className="flex flex-col">
-              <span className="text-2xl font-bold text-neutral-900 leading-none tracking-tight">Maxpine CRM</span>
+              <span className="text-2xl font-bold text-neutral-900 leading-none tracking-tight">Vishray CRM</span>
               <span className="text-[10px] text-emerald-600 font-bold uppercase tracking-[0.2em] mt-1 whitespace-nowrap">Enterprise Edition</span>
             </div>
           </div>
 
           <div className="mb-10">
-            <h1 className="text-4xl font-bold text-neutral-900 mb-3 tracking-tight">Sign in to Maxpine CRM</h1>
+            <h1 className="text-4xl font-bold text-neutral-900 mb-3 tracking-tight">Sign in to Vishray CRM</h1>
             <p className="text-neutral-500 text-lg">Enter your details to access your workspace.</p>
           </div>
 
@@ -241,7 +241,7 @@ export default function Login() {
               <div className="w-1.5 h-1.5 rounded-full bg-neutral-200"></div>
               <Link to="/support" className="text-neutral-400 hover:text-neutral-900 transition-colors font-medium">Support</Link>
             </div>
-            <p className="text-[12px] text-neutral-300 font-medium">© 2025 Maxpine Technologies. All rights reserved.</p>
+            <p className="text-[12px] text-neutral-300 font-medium">© 2025 Vishray Technology Product. All rights reserved.</p>
           </div>
         </motion.div>
       </div>

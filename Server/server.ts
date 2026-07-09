@@ -226,7 +226,7 @@ app.use((req, res, next) => {
 app.get('/health', (req, res) => {
   res.json({
     status: 'healthy',
-    service: 'Maxpine CRM Backend',
+    service: 'Vishray CRM Backend',
     timestamp: new Date().toISOString(),
     uptime: process.uptime()
   });
@@ -857,7 +857,7 @@ app.use((err: unknown, req: express.Request, res: express.Response, _next: expre
 server.listen(SERVER_CONFIG.PORT, () => {
   const INTEGRATION_KEY = process.env.CALLERDESK_INTEGRATION_KEY || '249785e1feb2e24ce12d58d46cb63a608dda';
 
-  console.log(`🚀 Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
+  console.log(`🚀 Vishray CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
   console.log(`� Server Version: ${new Date().toISOString()} (CallerDesk Content-Type Fix Applied)`);
   console.log(`�📊 Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
 
@@ -977,7 +977,7 @@ io.on('connection', async (socket: Socket) => {
 
   // Send initial connection confirmation
   socket.emit('connected', {
-    message: 'Connected to Maxpine CRM Socket.IO server',
+    message: 'Connected to Vishray CRM Socket.IO server',
     clientId: socket.id,
     timestamp: new Date().toISOString(),
     serverInfo: {

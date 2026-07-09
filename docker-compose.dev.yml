@@ -1,5 +1,5 @@
 # Docker Compose for Dev Deployment on Digital Ocean VPS
-# Usage: docker-compose -p maxpine-dev -f docker-compose.dev.yml up -d --build
+# Usage: docker-compose -p vishray-dev -f docker-compose.dev.yml up -d --build
 
 services:
   web:
@@ -26,22 +26,22 @@ services:
         VITE_FIREBASE_STORAGE_BUCKET: ${VITE_FIREBASE_STORAGE_BUCKET}
         VITE_FIREBASE_MESSAGING_SENDER_ID: ${VITE_FIREBASE_MESSAGING_SENDER_ID}
         VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID}
-    image: maxpine-crm-web-dev:latest
-    container_name: maxpine-crm-web-dev
+    image: vishray-crm-web-dev:latest
+    container_name: vishray-crm-web-dev
     ports:
       - "8081:80"
     restart: unless-stopped
     depends_on:
       - api
     networks:
-      - maxpine-network-dev
+      - vishray-network-dev
 
   api:
     build:
       context: .
       dockerfile: Server/Dockerfile
-    image: maxpine-crm-backend-dev:latest
-    container_name: maxpine-crm-backend-dev
+    image: vishray-crm-backend-dev:latest
+    container_name: vishray-crm-backend-dev
     expose:
       - "3001"
     restart: unless-stopped
@@ -64,7 +64,7 @@ services:
       FIREBASE_PRIVATE_KEY: ${FIREBASE_PRIVATE_KEY:-${VITE_FIREBASE_PRIVATE_KEY:-}}
       FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL:-${VITE_FIREBASE_CLIENT_EMAIL:-}}
     networks:
-      - maxpine-network-dev
+      - vishray-network-dev
 networks:
-  maxpine-network-dev:
+  vishray-network-dev:
     driver: bridge

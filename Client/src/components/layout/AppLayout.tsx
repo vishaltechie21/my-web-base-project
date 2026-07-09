@@ -502,7 +502,7 @@ export default function AppLayout() {
                       </div>
                     )
                   ) : (
-                    <img src="/logo.png" alt="Maxpine CRM" className="w-12 h-12 object-contain" />
+                    <img src="/logo.png" alt="Vishray CRM" className="w-12 h-12 object-contain" />
                   )}
                   <span className="text-primary font-bold">{sidebarBrand}</span>
                 </div>

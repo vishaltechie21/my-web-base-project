@@ -14,7 +14,7 @@ export class FeedbackService {
   constructor(private user: CrmUserProfile, private organizationId?: string | null) {
     const isLocalhost = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
     this.baseUrl = import.meta.env.VITE_API_BASE_URL || 
-      (isLocalhost ? 'http://127.0.0.1:3002' : (import.meta.env.VITE_APP_URL || 'https://crm.maxpinetechnology.com'));
+      (isLocalhost ? 'http://127.0.0.1:3002' : (import.meta.env.VITE_APP_URL || 'https://crm.vishraytechnology.com'));
   }
 
   private async getHeaders() {

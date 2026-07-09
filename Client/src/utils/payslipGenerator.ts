@@ -58,7 +58,7 @@ export const generatePayslipPDF = async (data: PayslipData) => {
   // Header
   doc.setFontSize(14);
   doc.setFont('helvetica', 'bold');
-  doc.text('Maxpine Realtech India Pvt. Ltd.', 105, 15, { align: 'center' });
+  doc.text('Vishray Technology Product Pvt. Ltd.', 105, 15, { align: 'center' });
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
   doc.text('H-174, Ground Floor, Sector- 63, Noida- 201301', 105, 20, { align: 'center' });

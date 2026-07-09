@@ -301,7 +301,7 @@ export default function GlobalBirthdayBanner({
 
                 <div className="crm-birthday-profile-section">
                   <div className="crm-birthday-logo-inline">
-                    <img src="/logo.png" alt="Maxpine Logo" className="crm-birthday-logo-small" />
+                    <img src="/logo.png" alt="Vishray Logo" className="crm-birthday-logo-small" />
                   </div>
                   <div className="crm-birthday-celebrant-photo">
                     <img 

@@ -1,6 +1,6 @@
 /**
  * theme.ts
- * Centralized design token reference for the Maxpine CRM.
+ * Centralized design token reference for the Vishray CRM.
  * All values reference CSS custom properties defined in index.css.
  * Import `theme` wherever you need a color in JS (inline styles, chart configs).
  * For Tailwind class names, use the corresponding utility class (e.g. `text-primary`).

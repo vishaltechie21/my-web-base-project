@@ -1424,7 +1424,7 @@ export default function HRMSSidebarNav({
             window.location.href = '/hrms';
           }}
         >
-          <img src="/logo.png" alt="Maxpine Logo" className="h-10 w-10 object-contain shadow-sm rounded-lg" />
+          <img src="/logo.png" alt="Vishray Logo" className="h-10 w-10 object-contain shadow-sm rounded-lg" />
         </div>
 
         {/* Category Icons list */}

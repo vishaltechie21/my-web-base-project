@@ -1,4 +1,4 @@
-// HRMS TypeScript types for Maxpine CRM
+// HRMS TypeScript types for Vishray CRM
 
 // Employee Profile Extensions
 export interface EmployeeProfile {

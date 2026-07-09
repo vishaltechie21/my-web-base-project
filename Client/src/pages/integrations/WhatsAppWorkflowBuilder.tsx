@@ -144,11 +144,11 @@ export default function WhatsAppWorkflowBuilder() {
         },
         {
           id: '2', name: 'welcome_message', category: 'UTILITY', status: 'APPROVED', language: 'en', components: [
-            { type: 'BODY', text: 'Welcome to Maxpine CRM! How can we help you today?' },
+            { type: 'BODY', text: 'Welcome to Vishray CRM! How can we help you today?' },
             {
               type: 'BUTTONS', buttons: [
                 { type: 'PHONE_NUMBER', text: 'Call Support', phone_number: '+1234567890' },
-                { type: 'URL', text: 'Visit Website', url: 'https://maxpine.com' }
+                { type: 'URL', text: 'Visit Website', url: 'https://vishray.com' }
               ]
             }
           ]
@@ -461,7 +461,7 @@ export default function WhatsAppWorkflowBuilder() {
                     <i className="fas fa-user text-neutral-400"></i>
                   </div>
                   <div className="flex-1">
-                    <div className="text-white text-sm font-medium leading-tight">Maxpine CRM</div>
+                    <div className="text-white text-sm font-medium leading-tight">Vishray CRM</div>
                     <div className="text-white/70 text-[10px]">online</div>
                   </div>
                 </div>
