@@ -5,6 +5,7 @@ import { useAuth } from '../../components/layout/auth-context'
 import { UserService } from '../../services/userService'
 import { validatePasswordLength, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 import { motion, AnimatePresence } from 'framer-motion'
+import VLogoLoader from '../../components/VLogoLoader'
 
 export default function Login() {
   const { signInWithPassword, isAuthenticated, loading: authLoading } = useAuth()
@@ -80,9 +81,7 @@ export default function Login() {
         
         {/* Mobile Header */}
         <div className="lg:hidden absolute top-8 left-8 flex items-center gap-2">
-          <div className="w-10 h-10 bg-emerald-500 rounded-xl flex items-center justify-center shadow-lg shadow-emerald-200">
-            <i className="fas fa-rocket text-white"></i>
-          </div>
+          <VLogoLoader size="sm" animate={false} />
           <span className="text-xl font-bold text-neutral-900 tracking-tight">Vishray CRM</span>
         </div>
 
@@ -94,9 +93,7 @@ export default function Login() {
         >
           {/* Logo */}
           <div className="hidden lg:flex items-center gap-3 mb-12">
-            <div className="w-12 h-12 bg-emerald-500 rounded-2xl flex items-center justify-center shadow-xl shadow-emerald-100 transform -rotate-6">
-              <i className="fas fa-rocket text-white text-xl"></i>
-            </div>
+            <VLogoLoader size="xl" animate={true} />
             <div className="flex flex-col">
               <span className="text-2xl font-bold text-neutral-900 leading-none tracking-tight">Vishray CRM</span>
               <span className="text-[10px] text-emerald-600 font-bold uppercase tracking-[0.2em] mt-1 whitespace-nowrap">Enterprise Edition</span>

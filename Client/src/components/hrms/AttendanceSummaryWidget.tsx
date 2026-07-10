@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService } from '../../services/hrmsDashboardService'
-import Loader from '../../components/Loader'
 
 export interface AttendanceSummaryData {
   presentToday: number
@@ -20,13 +19,19 @@ export interface AttendanceSummaryData {
 
 interface AttendanceSummaryWidgetProps {
   organizationId?: string | null
-  userIds?: string[] // Optional: filter by specific user IDs (for HR/Manager roles)
+  userIds?: string[]
 }
 
-export default function AttendanceSummaryWidget({
-  organizationId,
-  userIds
-}: AttendanceSummaryWidgetProps) {
+function MiniBar({ value, max, color }: { value: number; max: number; color: string }) {
+  const pct = max > 0 ? Math.min((value / max) * 100, 100) : 0
+  return (
+    <div className="w-full h-1 bg-neutral-100 rounded-full overflow-hidden">
+      <div className={`h-full rounded-full transition-all duration-500 ${color}`} style={{ width: `${pct}%` }} />
+    </div>
+  )
+}
+
+export default function AttendanceSummaryWidget({ organizationId, userIds }: AttendanceSummaryWidgetProps) {
   const navigate = useNavigate()
   const [attendance, setAttendance] = useState<AttendanceSummaryData | null>(null)
   const [loading, setLoading] = useState(true)
@@ -34,191 +39,196 @@ export default function AttendanceSummaryWidget({
 
   useEffect(() => {
     let isMounted = true
-
-    const loadAttendance = async () => {
+    const load = async () => {
       try {
         setLoading(true)
         setError(null)
         const data = await HrmsDashboardService.getAttendanceSummary(organizationId, userIds)
-        if (isMounted) {
-          setAttendance(data)
-        }
+        if (isMounted) setAttendance(data)
       } catch (err) {
-        console.error('Error loading attendance summary:', err)
-        if (isMounted) {
-          setError(err instanceof Error ? err.message : 'Failed to load attendance data')
-        }
+        if (isMounted) setError(err instanceof Error ? err.message : 'Failed to load')
       } finally {
-        if (isMounted) {
-          setLoading(false)
-        }
+        if (isMounted) setLoading(false)
       }
     }
-
-    loadAttendance()
-
-    return () => {
-      isMounted = false
-    }
+    load()
+    return () => { isMounted = false }
   }, [organizationId, userIds])
 
-  if (loading) {
-    return (
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-        <div className="mb-6">
-          <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-            <i className="fas fa-calendar-check w-5 h-5 mr-2 text-neutral-600" />
-            Attendance Summary
-          </h2>
-        </div>
-        <Loader embedded label="Calculating summary..." />
-      </div>
-    )
-  }
+  /* ── shell ── */
+  const shell = (children: React.ReactNode) => (
+    <div className="bg-white rounded-2xl border border-neutral-100 shadow-sm overflow-hidden">
+      {children}
+    </div>
+  )
 
-  if (error) {
-    return (
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-        <div className="mb-6">
-          <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-            <i className="fas fa-calendar-check w-5 h-5 mr-2 text-neutral-600" />
-            Attendance Summary
-          </h2>
-        </div>
-        <div className="text-center py-8">
-          <p className="text-error text-sm">{error}</p>
-        </div>
-      </div>
-    )
-  }
+  if (loading) return shell(
+    <div className="p-5 flex items-center justify-center gap-3 min-h-[120px]">
+      <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      <span className="text-xs text-neutral-400 font-medium">Loading attendance…</span>
+    </div>
+  )
 
-  if (!attendance) {
-    return null
-  }
+  if (error) return shell(
+    <div className="p-5 flex items-center gap-2 text-error text-xs">
+      <i className="fas fa-circle-exclamation" />
+      {error}
+    </div>
+  )
 
-  return (
-    <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-      <div className="mb-6 flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-          <i className="fas fa-calendar-check w-5 h-5 mr-2 text-neutral-600" />
-          Attendance Summary
-        </h2>
+  if (!attendance) return null
+
+  const pct = attendance.attendancePercentage
+  const rateColor =
+    pct >= 90 ? 'bg-[var(--color-success)]' :
+    pct >= 75 ? 'bg-[var(--color-info)]' :
+    pct >= 60 ? 'bg-[var(--color-warning)]' :
+                'bg-[var(--color-error)]'
+
+  const rateText =
+    pct >= 90 ? 'text-[var(--color-success)]' :
+    pct >= 75 ? 'text-[var(--color-info)]' :
+    pct >= 60 ? 'text-[var(--color-warning)]' :
+                'text-[var(--color-error)]'
+
+  const trend = attendance.last7DaysTrend.slice(-7)
+  const trendMax = Math.max(...trend.map(d => d.present + d.absent + d.onLeave), 1)
+
+  return shell(
+    <>
+      {/* ── Header ── */}
+      <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-neutral-50">
+        <div className="flex items-center gap-2">
+          <span className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center">
+            <i className="fas fa-calendar-check text-primary text-xs" />
+          </span>
+          <span className="text-sm font-semibold text-neutral-800">Attendance Summary</span>
+        </div>
         <button
           onClick={() => navigate('/hrms/attendance')}
-          className="text-sm text-primary hover:text-primary/80 font-medium"
+          className="text-[11px] text-primary hover:text-primary-dark font-semibold flex items-center gap-1 transition-colors"
         >
-          View All
+          View All <i className="fas fa-arrow-right text-[9px]" />
         </button>
       </div>
 
-      
-      <div className="grid grid-cols-3 gap-4 mb-6">
-        <div className="bg-white p-4 rounded-lg border text-center">
-          <div className="text-2xl font-bold text-success mb-1">{attendance.presentToday}</div>
-          <div className="text-xs text-neutral-600">Present</div>
-        </div>
-        <div className="bg-white p-4 rounded-lg border text-center">
-          <div className="text-2xl font-bold text-error mb-1">{attendance.absentToday}</div>
-          <div className="text-xs text-neutral-600">Absent</div>
-        </div>
-        <div className="bg-white p-4 rounded-lg border text-center">
-          <div className="text-2xl font-bold text-warning mb-1">{attendance.onLeaveToday}</div>
-          <div className="text-xs text-neutral-600">On Leave</div>
-        </div>
-      </div>
+      <div className="px-5 py-4 space-y-4">
 
-      
-      <div className="mb-6">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-medium text-neutral-700">Attendance Rate</span>
-          <span className="text-lg font-bold text-neutral-900">
-            {attendance.attendancePercentage.toFixed(1)}%
-          </span>
-        </div>
-        <div className="w-full bg-neutral-200 rounded-full h-3">
-          <div
-            className={`h-3 rounded-full ${
-              attendance.attendancePercentage >= 90
-                ? 'bg-success'
-                : attendance.attendancePercentage >= 75
-                ? 'bg-info'
-                : attendance.attendancePercentage >= 60
-                ? 'bg-warning'
-                : 'bg-error'
-            }`}
-            style={{ width: `${Math.min(attendance.attendancePercentage, 100)}%` }}
-          />
-        </div>
-        <p className="text-xs text-neutral-500 mt-1">
-          {attendance.presentToday} of {attendance.totalEmployees} employees present today
-        </p>
-      </div>
-
-      
-      {attendance.lateArrivals > 0 && (
-        <div className="mb-6 bg-warning/10 border border-warning/20 p-3 rounded-lg">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center">
-              <i className="fas fa-clock text-warning mr-2" />
-              <span className="text-sm font-medium text-neutral-700">Late Arrivals</span>
+        {/* ── Today stat pills ── */}
+        <div className="grid grid-cols-3 gap-2">
+          {/* Present */}
+          <div className="rounded-xl bg-[var(--color-status-approved-bg)] px-3 py-2.5 flex flex-col gap-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-semibold text-[var(--color-status-approved-text)] uppercase tracking-wide">Present</span>
+              <i className="fas fa-user-check text-[var(--color-status-approved-text)] text-[10px]" />
             </div>
-            <span className="text-lg font-bold text-warning">{attendance.lateArrivals}</span>
+            <span className="text-xl font-bold text-[var(--color-status-approved-text)] leading-none">
+              {attendance.presentToday}
+            </span>
+          </div>
+
+          {/* Absent */}
+          <div className="rounded-xl bg-[var(--color-status-rejected-bg)] px-3 py-2.5 flex flex-col gap-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-semibold text-[var(--color-status-rejected-text)] uppercase tracking-wide">Absent</span>
+              <i className="fas fa-user-xmark text-[var(--color-status-rejected-text)] text-[10px]" />
+            </div>
+            <span className="text-xl font-bold text-[var(--color-status-rejected-text)] leading-none">
+              {attendance.absentToday}
+            </span>
+          </div>
+
+          {/* On Leave */}
+          <div className="rounded-xl bg-[var(--color-status-pending-bg)] px-3 py-2.5 flex flex-col gap-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-semibold text-[var(--color-status-pending-text)] uppercase tracking-wide">On Leave</span>
+              <i className="fas fa-umbrella-beach text-[var(--color-status-pending-text)] text-[10px]" />
+            </div>
+            <span className="text-xl font-bold text-[var(--color-status-pending-text)] leading-none">
+              {attendance.onLeaveToday}
+            </span>
           </div>
         </div>
-      )}
 
-      
-      {attendance.last7DaysTrend.length > 0 && (
-        <div>
-          <h3 className="text-sm font-medium text-neutral-700 mb-3">Last 7 Days Trend</h3>
-          <div className="space-y-2">
-            {attendance.last7DaysTrend.slice(-7).map((day) => {
-              const dayTotal = day.present + day.absent + day.onLeave
-              const dayPercentage = dayTotal > 0 ? (day.present / dayTotal) * 100 : 0
+        {/* ── Attendance rate bar ── */}
+        <div className="bg-neutral-50 rounded-xl px-3 py-2.5">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-medium text-neutral-500">Today's Rate</span>
+            <span className={`text-sm font-bold ${rateText}`}>{pct.toFixed(1)}%</span>
+          </div>
+          <div className="w-full h-2 bg-neutral-200 rounded-full overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-700 ${rateColor}`}
+              style={{ width: `${Math.min(pct, 100)}%` }}
+            />
+          </div>
+          <p className="text-[10px] text-neutral-400 mt-1.5">
+            {attendance.presentToday} of {attendance.totalEmployees} employees present
+          </p>
+        </div>
 
-              return (
-                <div key={day.date} className="bg-white p-3 rounded-lg border">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-medium text-neutral-700">
-                      {new Date(day.date).toLocaleDateString('en-US', {
-                        weekday: 'short',
-                        month: 'short',
-                        day: 'numeric'
-                      })}
-                    </span>
-                    <span className="text-xs font-semibold text-neutral-900">
-                      {dayPercentage.toFixed(0)}%
+        {/* ── Late arrivals pill (only if > 0) ── */}
+        {attendance.lateArrivals > 0 && (
+          <div className="flex items-center justify-between bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
+            <div className="flex items-center gap-2">
+              <i className="fas fa-clock text-amber-500 text-xs" />
+              <span className="text-[11px] font-medium text-amber-700">Late arrivals today</span>
+            </div>
+            <span className="text-sm font-bold text-amber-600">{attendance.lateArrivals}</span>
+          </div>
+        )}
+
+        {/* ── Last 7 days trend — compact bar chart ── */}
+        {trend.length > 0 && (
+          <div>
+            <p className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wide mb-2">7-Day Trend</p>
+            <div className="grid grid-cols-7 gap-1 items-end">
+              {trend.map((day) => {
+                const dayTotal = day.present + day.absent + day.onLeave
+                const dayPct = dayTotal > 0 ? (day.present / dayTotal) * 100 : 0
+                const barColor =
+                  dayPct >= 90 ? 'bg-[var(--color-success)]' :
+                  dayPct >= 75 ? 'bg-[var(--color-info)]' :
+                  dayPct >= 60 ? 'bg-[var(--color-warning)]' :
+                                  'bg-[var(--color-error)]'
+                const label = new Date(day.date).toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 2)
+                const barHeight = trendMax > 0 ? Math.max((dayTotal / trendMax) * 48, 6) : 6
+
+                return (
+                  <div key={day.date} className="flex flex-col items-center gap-1 group relative">
+                    {/* tooltip */}
+                    <div className="absolute bottom-full mb-1.5 left-1/2 -translate-x-1/2 hidden group-hover:flex flex-col items-center z-10 pointer-events-none">
+                      <div className="bg-neutral-800 text-white text-[10px] rounded-lg px-2 py-1.5 whitespace-nowrap shadow-lg">
+                        <div className="font-semibold mb-0.5">
+                          {new Date(day.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                        </div>
+                        <div className="flex flex-col gap-0.5">
+                          <span className="text-green-300">✓ {day.present} present</span>
+                          <span className="text-red-300">✗ {day.absent} absent</span>
+                          <span className="text-amber-300">◷ {day.onLeave} on leave</span>
+                        </div>
+                      </div>
+                      <div className="w-1.5 h-1.5 bg-neutral-800 rotate-45 -mt-0.5" />
+                    </div>
+
+                    {/* bar */}
+                    <div
+                      className={`w-full rounded-t-md transition-all duration-500 ${barColor} opacity-80 group-hover:opacity-100`}
+                      style={{ height: `${barHeight}px` }}
+                    />
+
+                    {/* day label */}
+                    <span className="text-[9px] font-medium text-neutral-400 group-hover:text-neutral-600 transition-colors">
+                      {label}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="text-success">
-                      <i className="fas fa-check-circle mr-1" />
-                      {day.present}
-                    </span>
-                    <span className="text-error">
-                      <i className="fas fa-times-circle mr-1" />
-                      {day.absent}
-                    </span>
-                    <span className="text-warning">
-                      <i className="fas fa-calendar-minus mr-1" />
-                      {day.onLeave}
-                    </span>
-                  </div>
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {attendance.totalEmployees === 0 && (
-        <div className="text-center py-8">
-          <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <i className="fas fa-calendar-check text-neutral-400 text-2xl" />
-          </div>
-          <p className="text-neutral-600 text-sm">No attendance data available</p>
-        </div>
-      )}
-    </div>
+      </div>
+    </>
   )
 }

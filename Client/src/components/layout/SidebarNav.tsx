@@ -74,13 +74,13 @@ function NavItem({
         `flex items-center ${collapsed ? 'h-14 w-14 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} ${collapsed ? 'rounded-full' : 'rounded-xl'} ${collapsed ? 'py-0' : 'py-3'} text-sm transition-all duration-200 cursor-pointer border focus:outline-none ${isActive
           ? activeItemClass
           : 'bg-transparent text-neutral-700 hover:bg-neutral-50 hover:text-primary border-transparent'
-        }`
+        } group`
       }
       title={label}
       aria-disabled={disabled}
       aria-current={isActive ? 'page' : undefined}
     >
-      <span className={`transition-colors duration-200 ${collapsed ? 'text-lg w-10 h-10 p-6 flex items-center shadow-sm justify-center border border-neutral-100 rounded-full bg-white' : 'p-0 text-lg'} ${isActive ? activeIconClass : resolvedIconColor}`} aria-hidden>{icon}</span>
+      <span className={`transition-colors duration-200 ${collapsed ? 'text-lg w-10 h-10 p-6 flex items-center shadow-sm justify-center border border-neutral-100 group-hover:border-primary group-hover:ring-1 group-hover:ring-primary group-hover:shadow-[0_4px_12px_rgba(32,174,155,0.15)] rounded-full bg-white' : 'p-0 text-lg'} ${isActive ? activeIconClass : resolvedIconColor}`} aria-hidden>{icon}</span>
       {!collapsed && <span className="font-medium">{label}</span>}
     </NavLink>
   )
@@ -125,14 +125,14 @@ function SectionHeader({
   return (
     <button
       type="button"
-      className={`flex ${collapsed ? 'w-14' : 'w-full'} items-center ${collapsed ? 'justify-center h-14' : 'justify-between'} ${collapsed ? 'rounded-full px-0 py-0' : 'rounded-xl px-4 py-3'} bg-transparent text-left text-sm text-neutral-700 transition-all duration-200 cursor-pointer hover:bg-neutral-50 hover:text-primary focus:outline-none`}
+      className={`flex ${collapsed ? 'w-14' : 'w-full'} items-center ${collapsed ? 'justify-center h-14' : 'justify-between'} ${collapsed ? 'rounded-full px-0 py-0' : 'rounded-xl px-4 py-3'} bg-transparent text-left text-sm text-neutral-700 transition-all duration-200 cursor-pointer hover:bg-neutral-50 hover:text-primary hover:border-primary/20 hover:shadow-[0_0_15px_rgba(32,174,155,0.05)] border border-transparent focus:outline-none group`}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       aria-expanded={isOpen}
       title={title}
     >
       <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
-        <span className={`transition-colors duration-200 ${collapsed ? 'text-lg p-6 w-10 h-10 flex items-center justify-center border shadow-sm border-neutral-100 rounded-full bg-white' : 'p-0 text-lg'} ${isOpen ? 'text-primary' : iconColorClass}`} aria-hidden>{icon}</span>
+        <span className={`transition-colors duration-200 ${collapsed ? 'text-lg p-6 w-10 h-10 flex items-center justify-center border shadow-sm border-neutral-100 group-hover:border-primary group-hover:ring-1 group-hover:ring-primary group-hover:shadow-[0_4px_12px_rgba(32,174,155,0.15)] rounded-full bg-white' : 'p-0 text-lg'} ${isOpen ? 'text-primary' : iconColorClass}`} aria-hidden>{icon}</span>
         {!collapsed && <span className="font-medium">{title}</span>}
       </span>
       {!collapsed && (
@@ -146,7 +146,7 @@ function SectionHeader({
 
 const CollapsedDropdown = ({ children, className = 'w-64' }: { children: React.ReactNode; className?: string }) => {
   return (
-    <div className={`absolute left-full top-0 ml-3 ${className} bg-white border border-neutral-100 rounded-2xl shadow-xl z-[90]`}>
+    <div className={`absolute left-full top-0 ml-3 ${className} bg-white border border-neutral-100 hover:border-primary hover:ring-1 hover:ring-primary hover:shadow-[0_10px_30px_rgba(32,174,155,0.15)] transition-all duration-200 rounded-2xl shadow-xl z-[90]`}>
       <div className="p-4 space-y-3">
         {children}
       </div>

@@ -1119,6 +1119,12 @@ input[type="number"] {
   left: 65.6px;
 }
 
+/* --- V Logo Loader Animations --- */
+@keyframes v-logo-pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.6; }
+}
+
 @keyframes premium-loader {
 
   0%,

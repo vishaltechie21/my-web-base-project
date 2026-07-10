@@ -6,6 +6,7 @@ import type { Notice } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import { format } from 'date-fns'
 import './GlobalBirthdayBanner.css'
+import VLogoLoader from '../VLogoLoader'
 
 interface GlobalBirthdayBannerProps {
   profile: CrmUserProfile
@@ -301,7 +302,7 @@ export default function GlobalBirthdayBanner({
 
                 <div className="crm-birthday-profile-section">
                   <div className="crm-birthday-logo-inline">
-                    <img src="/logo.png" alt="Vishray Logo" className="crm-birthday-logo-small" />
+                    <VLogoLoader size="xs" animate={false} />
                   </div>
                   <div className="crm-birthday-celebrant-photo">
                     <img 

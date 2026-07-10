@@ -20,10 +20,12 @@ import { useAuthorizationAccess } from './authorization-context'
 import { canAccessCrmModule, canAccessHrmsModule, resolveCrmEntryRoute } from '../../utils/resolveHomeRoute'
 import GlobalBirthdayBanner from './GlobalBirthdayBanner'
 import { ActivityTracker } from './ActivityTracker'
+import VLogoLoader from '../VLogoLoader'
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false)
+  const [addNewOpen, setAddNewOpen] = useState(false)
   
   const [autoSidebarMode, setAutoSidebarMode] = useState(true)
   const [userData, setUserData] = useState<{
@@ -502,7 +504,7 @@ export default function AppLayout() {
                       </div>
                     )
                   ) : (
-                    <img src="/logo.png" alt="Vishray CRM" className="w-12 h-12 object-contain" />
+                    <VLogoLoader size="sm" animate={false} />
                   )}
                   <span className="text-primary font-bold">{sidebarBrand}</span>
                 </div>
@@ -563,12 +565,14 @@ export default function AppLayout() {
                       Welcome back, {displayName}
                     </span>
                     {profile && (
-                      <span className="hidden xl:inline-flex items-center rounded-full border border-white/20 bg-white/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
+                      <span className="inline-flex items-center rounded-full border border-white/20 bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
                         {profile.designation || formatRoleLabel(normalizeRole(profile.role))}
                       </span>
                     )}
                   </div>
-                  <span className="truncate text-xs text-teal-50/80">{pageHint}</span>
+                  <span className="truncate text-xs text-teal-50/80">
+                    {location.pathname === '/dashboard' ? "Here's what's happening with your business today." : pageHint}
+                  </span>
                 </div>
               </div>
             </div>
@@ -647,6 +651,50 @@ export default function AppLayout() {
                       </button>
                     )}
                   </div>
+              )}
+              {location.pathname === '/dashboard' && (
+                <div className="flex items-center gap-2 relative">
+                  <button
+                    onClick={() => setAddNewOpen(!addNewOpen)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs font-bold text-[#20AE9B] hover:bg-neutral-50 transition-all duration-200 cursor-pointer shadow-sm"
+                  >
+                    <i className="fas fa-plus text-[10px]"></i>
+                    <span>Add New</span>
+                    <i className="fas fa-chevron-down text-[10px] opacity-70"></i>
+                  </button>
+                  {addNewOpen && (
+                    <div className="absolute top-full mt-2 right-0 w-48 rounded-xl bg-white text-neutral-800 shadow-xl border border-neutral-100 py-1.5 z-[100] animate-fadeIn">
+                      <button
+                        onClick={async () => {
+                          setAddNewOpen(false)
+                          await attemptNavigation('/leads')
+                        }}
+                        className="w-full text-left px-4 py-2 text-xs font-semibold hover:bg-neutral-50 transition-colors duration-150 flex items-center gap-2"
+                      >
+                        <i className="fas fa-user-plus text-neutral-400 w-4"></i>
+                        Add New Lead
+                      </button>
+                      <button
+                        onClick={async () => {
+                          setAddNewOpen(false)
+                          await attemptNavigation('/activities')
+                        }}
+                        className="w-full text-left px-4 py-2 text-xs font-semibold hover:bg-neutral-50 transition-colors duration-150 flex items-center gap-2"
+                      >
+                        <i className="fas fa-tasks text-neutral-400 w-4"></i>
+                        Create Task
+                      </button>
+                    </div>
+                  )}
+                  <button 
+                    onClick={async () => {
+                      await attemptNavigation('/leads')
+                    }}
+                    className="h-9 w-9 flex items-center justify-center rounded-lg hover:bg-white/10 text-white transition-all duration-200 cursor-pointer"
+                  >
+                    <i className="fas fa-search text-sm"></i>
+                  </button>
+                </div>
               )}
               <NotificationCentre />
               <ProfileDropdown userData={dropdownData} avatarImage={displayImage} formatRoleLabel={formatRoleLabel} />
