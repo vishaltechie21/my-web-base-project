@@ -1412,7 +1412,7 @@ export default function HRMSSidebarNav({
     >
       {/* Primary Sidebar - Narrow Icon Bar */}
       <aside
-        className="h-full flex flex-col border-r border-neutral-200 z-50 bg-neutral-50/80"
+        className="h-full flex flex-col border-r border-primary-100/40 z-50 bg-gradient-to-b from-primary-50/90 to-primary-100/50"
         style={{
           width: '80px'
         }}
@@ -1500,7 +1500,7 @@ export default function HRMSSidebarNav({
 
       {/* Secondary Sidebar - Detail panel */}
       <aside
-        className={`h-full flex flex-col bg-white border-r border-neutral-200 transition-all duration-300 relative overflow-visible ${
+        className={`h-full flex flex-col bg-gradient-to-b from-white via-primary-50/10 to-primary-50/30 border-r border-primary-100/30 transition-all duration-300 relative overflow-visible ${
           secondarySidebarOpen ? 'opacity-100 z-40' : 'opacity-0 pointer-events-none -z-10'
         }`}
         style={{ width: secondarySidebarOpen ? secondarySidebarWidth : 0 }}
@@ -1511,7 +1511,7 @@ export default function HRMSSidebarNav({
         }}
       >
         {/* Brand header */}
-        <div className="h-20 flex flex-col justify-center px-6 border-b border-neutral-100/80 bg-gradient-to-br from-[#20AE9B]/10 to-white/50 shrink-0">
+        <div className="h-20 flex flex-col justify-center px-6 border-b border-primary-100/30 bg-gradient-to-br from-primary-50/30 to-white/50 shrink-0">
           <span className="text-neutral-900 font-bold text-xl leading-none tracking-tight">HRMSHUB</span>
           <span className="text-primary text-[10px] uppercase font-bold tracking-widest mt-0.5">Management Portal</span>
         </div>

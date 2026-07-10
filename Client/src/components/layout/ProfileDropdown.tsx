@@ -103,7 +103,7 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
         
         <button
           onClick={() => setIsOpen(!isOpen)}
-          className="flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-2 text-sm font-medium text-white shadow-sm hover:bg-white/20 hover:border-white/30 focus:outline-none focus:ring-2 focus:ring-white/20 transition-all duration-200 cursor-pointer"
+          className="flex items-center gap-2 rounded-full border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 hover:border-neutral-300 px-3 py-1.5 text-sm font-medium text-neutral-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all duration-200 cursor-pointer"
           aria-label="Profile menu"
         >
           <Avatar
@@ -112,10 +112,10 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
             size="sm"
           />
           <div className="hidden sm:block text-left">
-            <div className="text-sm font-semibold text-white">{userData?.name || 'User'}</div>
-            <div className="text-xs text-white/70">{userData?.designation || formatRoleLabel(userData?.role ?? null)}</div>
+            <div className="text-xs font-bold text-neutral-800 leading-none mb-0.5">{userData?.name || 'User'}</div>
+            <div className="text-[10px] text-neutral-400 font-semibold leading-none">{userData?.designation || formatRoleLabel(userData?.role ?? null)}</div>
           </div>
-          <i className={`fa-solid fa-chevron-down text-white/80 text-xs transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} aria-hidden></i>
+          <i className={`fa-solid fa-chevron-down text-neutral-400 text-[10px] ml-1 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} aria-hidden></i>
         </button>
 
         

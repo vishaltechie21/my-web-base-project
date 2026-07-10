@@ -529,174 +529,167 @@ export default function AppLayout() {
 
         
         <main className="flex-1 flex flex-col min-h-0 overflow-hidden min-w-0">
-          <header className="relative z-50 flex h-20 shrink-0 w-full items-center justify-between gap-3 bg-[#20AE9B] px-3 shadow-[0_2px_4px_rgba(0,0,0,0.08)] lg:px-6 text-white rounded-br-[24px]">
+          <header className="relative z-50 flex h-16 shrink-0 w-full items-center justify-between gap-3 bg-gradient-to-r from-primary-50/30 via-white to-primary-50/20 border-b border-primary-100/40 shadow-sm px-3 lg:px-5">
+
+            {/* ── Left: hamburger + logo/user info ── */}
             <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-              {/* Mobile menu button */}
+
+              {/* Mobile hamburger */}
               <button
                 aria-label="Open sidebar"
-                className="rounded-xl border border-transparent p-2.5 text-white transition-all duration-200 hover:bg-white/10 hover:shadow-sm lg:hidden cursor-pointer disabled:opacity-40"
+                className="rounded-xl p-2 text-neutral-500 hover:bg-neutral-100 transition-colors lg:hidden cursor-pointer disabled:opacity-40"
                 onClick={() => setSidebarOpen(true)}
                 disabled={shouldDisableNavigation}
               >
-                <i className="fa-solid fa-bars text-lg" aria-hidden></i>
+                <i className="fa-solid fa-bars text-base" aria-hidden />
               </button>
-              {/* Desktop expand button — shown in navbar when sidebar is collapsed in manual mode */}
+
+              {/* Desktop sidebar expand (manual mode) */}
               {!isSidebarExpanded && !autoSidebarMode && (
                 <button
                   onClick={handleManualSidebarOpen}
                   title="Open sidebar"
                   aria-label="Open sidebar"
-                  className="hidden lg:inline-flex items-center justify-center h-8 w-8 rounded-lg border border-white/30 bg-white/10 text-white hover:bg-white/20 hover:border-white/50 transition-all duration-200 cursor-pointer disabled:opacity-40 shrink-0 lg:-ml-3"
+                  className="hidden lg:inline-flex items-center justify-center h-8 w-8 rounded-lg border border-neutral-200 text-neutral-500 hover:bg-neutral-50 hover:border-primary/30 hover:text-primary transition-all cursor-pointer disabled:opacity-40 shrink-0"
                   disabled={shouldDisableNavigation}
                 >
                   <i className="fas fa-chevron-right text-xs" />
                 </button>
               )}
-              <div className="hidden min-w-0 lg:flex items-center gap-3">
-                <div className="relative">
-                  <span className="absolute -inset-0.5 rounded-2xl bg-white/10 opacity-80 blur-sm" aria-hidden />
-                  <span className="relative flex rounded-2xl bg-white p-0.5 shadow-sm ring-1 ring-white/10">
-                    <Avatar name={displayName} imageSrc={displayImage} size="sm" />
-                  </span>
+
+              {/* Page Breadcrumb / Navigation Info */}
+              <div className="hidden lg:flex flex-col justify-center min-w-0">
+                <div className="flex items-center gap-2 text-[10px] font-bold text-neutral-400 uppercase tracking-widest leading-none">
+                  <span>{isHRMSModule ? 'HRMS' : 'CRM'}</span>
+                  <i className="fa-solid fa-chevron-right text-[8px] opacity-60" />
+                  <span className="text-primary font-bold">{pageHint}</span>
                 </div>
-                <div className="min-w-0 flex flex-col justify-center">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-sm font-semibold tracking-tight text-white">
-                      Welcome back, {displayName}
-                    </span>
-                    {profile && (
-                      <span className="inline-flex items-center rounded-full border border-white/20 bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
-                        {profile.designation || formatRoleLabel(normalizeRole(profile.role))}
-                      </span>
-                    )}
-                  </div>
-                  <span className="truncate text-xs text-teal-50/80">
-                    {location.pathname === '/dashboard' ? "Here's what's happening with your business today." : pageHint}
-                  </span>
-                </div>
+                <span className="truncate text-[11px] text-neutral-400 font-medium mt-1 leading-none">
+                  {location.pathname === '/dashboard'
+                    ? `Welcome back, ${displayName}! Here's what's happening today.`
+                    : `Viewing ${pageHint.toLowerCase()} section`}
+                </span>
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-              
-              
+
+            {/* ── Right: module toggle + actions + notifications + profile ── */}
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+
+              {/* Module toggle */}
               {showModuleToggle && (
-                  <div className="flex items-center gap-2 border-r border-white/20 pr-3 mr-2">
-                    <button
-                      onClick={async () => {
-                        const target = resolveCrmEntryRoute(
-                          profile ?? null,
-                          hasPermission,
-                          hasFeature,
-                          can
-                        )
-                        const ok = await attemptNavigation(target)
-                        if (ok) setActiveModule('crm')
-                      }}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer sm:text-sm ${activeModule === 'crm'
-                        ? 'bg-white text-[#20AE9B] shadow-sm border border-transparent'
-                        : 'text-white border border-white/60 hover:text-white hover:bg-white/10'
-                        }`}
-                      title="Switch to CRM"
-                    >
-                      <i className="fas fa-briefcase text-xs opacity-90 sm:text-sm"></i>
-                      <span className="hidden sm:inline">CRM</span>
-                    </button>
-                    {profile?.role === 'administrator' && selectedOrgForHRMS ? (
-                      <div className="flex items-center gap-0.5">
-                        <button
-                          onClick={async () => {
-                            const ok = await attemptNavigation('/hrms')
-                            if (ok) setActiveModule('hrms')
-                          }}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer sm:text-sm ${activeModule === 'hrms'
-                            ? 'bg-white text-[#20AE9B] shadow-sm border border-transparent'
-                            : 'text-white border border-white/60 hover:text-white hover:bg-white/10'
-                            }`}
-                          title={`HRMS - ${selectedOrgForHRMS.name}`}
-                        >
-                          <i className="fas fa-user-tie text-xs opacity-90 sm:text-sm"></i>
-                          <span className="hidden sm:inline">HRMS</span>
-                        </button>
-                        {availableOrgsCount > 1 && (
-                          <button
-                            onClick={async () => await handleSelectOrganizationForHRMS()}
-                            className={`inline-flex h-8 w-8 items-center justify-center rounded-full text-xs font-medium transition-all duration-200 cursor-pointer ${activeModule === 'hrms'
-                              ? 'bg-white/20 text-white hover:bg-white/30'
-                              : 'text-white/80 hover:bg-white/10'
-                              }`}
-                            title="Change Organization"
-                          >
-                            <i className="fas fa-exchange-alt text-sm"></i>
-                          </button>
-                        )}
-                      </div>
-                    ) : (
+                <div className="flex items-center gap-0.5 bg-neutral-50 rounded-xl p-0.5 border border-neutral-200/60 mr-1 animate-fade-in">
+                  {/* CRM tab */}
+                  <button
+                    onClick={async () => {
+                      const target = resolveCrmEntryRoute(profile ?? null, hasPermission, hasFeature, can)
+                      const ok = await attemptNavigation(target)
+                      if (ok) setActiveModule('crm')
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all cursor-pointer ${
+                      activeModule === 'crm'
+                        ? 'bg-white text-primary shadow-sm border border-primary/10'
+                        : 'text-neutral-500 hover:text-neutral-700'
+                    }`}
+                    title="Switch to CRM"
+                  >
+                    <i className="fas fa-briefcase text-[10px]" />
+                    <span className="hidden sm:inline">CRM</span>
+                  </button>
+
+                  {/* HRMS tab */}
+                  {profile?.role === 'administrator' && selectedOrgForHRMS ? (
+                    <div className="flex items-center gap-0.5">
                       <button
                         onClick={async () => {
-                          if (profile?.role === 'administrator') {
-                            await handleSelectOrganizationForHRMS()
-                            return
-                          }
                           const ok = await attemptNavigation('/hrms')
                           if (ok) setActiveModule('hrms')
                         }}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer sm:text-sm ${activeModule === 'hrms'
-                          ? 'bg-white text-[#20AE9B] shadow-sm border border-transparent'
-                          : 'text-white border border-white/60 hover:text-white hover:bg-white/10'
-                          }`}
-                        title="Switch to HRMS"
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all cursor-pointer ${
+                          activeModule === 'hrms'
+                            ? 'bg-white text-primary shadow-sm border border-primary/10'
+                            : 'text-neutral-500 hover:text-neutral-700'
+                        }`}
+                        title={`HRMS — ${selectedOrgForHRMS.name}`}
                       >
-                        <i className="fas fa-user-tie text-xs opacity-90 sm:text-sm"></i>
+                        <i className="fas fa-user-tie text-[10px]" />
                         <span className="hidden sm:inline">HRMS</span>
                       </button>
-                    )}
-                  </div>
+                      {availableOrgsCount > 1 && (
+                        <button
+                          onClick={async () => await handleSelectOrganizationForHRMS()}
+                          className="h-6 w-6 flex items-center justify-center rounded-lg text-neutral-400 hover:bg-white hover:text-primary transition-all cursor-pointer"
+                          title="Change Organisation"
+                        >
+                          <i className="fas fa-exchange-alt text-[10px]" />
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <button
+                      onClick={async () => {
+                        if (profile?.role === 'administrator') { await handleSelectOrganizationForHRMS(); return }
+                        const ok = await attemptNavigation('/hrms')
+                        if (ok) setActiveModule('hrms')
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all cursor-pointer ${
+                        activeModule === 'hrms'
+                          ? 'bg-white text-primary shadow-sm border border-primary/10'
+                          : 'text-neutral-500 hover:text-neutral-700'
+                      }`}
+                      title="Switch to HRMS"
+                    >
+                      <i className="fas fa-user-tie text-[10px]" />
+                      <span className="hidden sm:inline">HRMS</span>
+                    </button>
+                  )}
+                </div>
               )}
+
+              {/* Add New (dashboard only) */}
               {location.pathname === '/dashboard' && (
-                <div className="flex items-center gap-2 relative">
+                <div className="relative">
                   <button
                     onClick={() => setAddNewOpen(!addNewOpen)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs font-bold text-[#20AE9B] hover:bg-neutral-50 transition-all duration-200 cursor-pointer shadow-sm"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-white hover:bg-primary-dark transition-colors shadow-sm cursor-pointer"
                   >
-                    <i className="fas fa-plus text-[10px]"></i>
-                    <span>Add New</span>
-                    <i className="fas fa-chevron-down text-[10px] opacity-70"></i>
+                    <i className="fas fa-plus text-[10px]" />
+                    <span className="hidden sm:inline">Add New</span>
+                    <i className="fas fa-chevron-down text-[9px] opacity-70" />
                   </button>
                   {addNewOpen && (
-                    <div className="absolute top-full mt-2 right-0 w-48 rounded-xl bg-white text-neutral-800 shadow-xl border border-neutral-100 py-1.5 z-[100] animate-fadeIn">
+                    <div className="absolute top-full mt-2 right-0 w-44 rounded-xl bg-white text-neutral-800 shadow-xl border border-neutral-100 py-1.5 z-[100]">
                       <button
-                        onClick={async () => {
-                          setAddNewOpen(false)
-                          await attemptNavigation('/leads')
-                        }}
-                        className="w-full text-left px-4 py-2 text-xs font-semibold hover:bg-neutral-50 transition-colors duration-150 flex items-center gap-2"
+                        onClick={async () => { setAddNewOpen(false); await attemptNavigation('/leads') }}
+                        className="w-full text-left px-4 py-2 text-xs font-semibold hover:bg-neutral-50 transition-colors flex items-center gap-2"
                       >
-                        <i className="fas fa-user-plus text-neutral-400 w-4"></i>
+                        <i className="fas fa-user-plus text-neutral-400 w-4" />
                         Add New Lead
                       </button>
                       <button
-                        onClick={async () => {
-                          setAddNewOpen(false)
-                          await attemptNavigation('/activities')
-                        }}
-                        className="w-full text-left px-4 py-2 text-xs font-semibold hover:bg-neutral-50 transition-colors duration-150 flex items-center gap-2"
+                        onClick={async () => { setAddNewOpen(false); await attemptNavigation('/activities') }}
+                        className="w-full text-left px-4 py-2 text-xs font-semibold hover:bg-neutral-50 transition-colors flex items-center gap-2"
                       >
-                        <i className="fas fa-tasks text-neutral-400 w-4"></i>
+                        <i className="fas fa-tasks text-neutral-400 w-4" />
                         Create Task
                       </button>
                     </div>
                   )}
-                  <button 
-                    onClick={async () => {
-                      await attemptNavigation('/leads')
-                    }}
-                    className="h-9 w-9 flex items-center justify-center rounded-lg hover:bg-white/10 text-white transition-all duration-200 cursor-pointer"
-                  >
-                    <i className="fas fa-search text-sm"></i>
-                  </button>
                 </div>
               )}
+
+              {/* Search */}
+              <button
+                onClick={async () => { await attemptNavigation('/leads') }}
+                className="h-8 w-8 flex items-center justify-center rounded-full border border-neutral-200/80 text-neutral-500 hover:bg-neutral-50 hover:text-primary hover:border-primary/30 hover:shadow-[0_0_12px_rgba(32,174,155,0.08)] transition-all duration-200 cursor-pointer"
+                title="Search leads"
+              >
+                <i className="fas fa-search text-[11px]" />
+              </button>
+
+              {/* Notifications */}
               <NotificationCentre />
+
+              {/* Profile */}
               <ProfileDropdown userData={dropdownData} avatarImage={displayImage} formatRoleLabel={formatRoleLabel} />
             </div>
           </header>
