@@ -118,8 +118,6 @@ function PipelineChart({ data, loading, userRole }: {
     { key: 'lostLead',           name: 'Lost',                 color: '#8b5cf6' },
   ]
   const orgSeries = [
-    ...(userRole !== 'manager' ? [{ key: 'managers',   name: 'Managers',     color: '#ef4444' }] : []),
-    { key: 'agents',             name: 'Agents',               color: '#f59e0b' },
     { key: 'totalLeads',         name: 'Total Leads',          color: '#8b5cf6' },
   ]
   const series = userRole === 'agent' ? agentSeries : orgSeries
@@ -225,7 +223,7 @@ export default function PipelineOverviewSection({
   showPipelineOverview,
 }: PipelineOverviewSectionProps) {
   return (
-    <div className={`grid grid-cols-1 gap-4 ${showPipelineOverview && showMissedCalls ? 'lg:grid-cols-3' : ''}`}>
+    <div className={`grid grid-cols-1 gap-4 items-start ${showPipelineOverview && showMissedCalls ? 'lg:grid-cols-3' : ''}`}>
       {/* Pipeline chart */}
       {showPipelineOverview && (
         <div className={`${showMissedCalls ? 'lg:col-span-2' : ''} bg-white rounded-2xl border border-neutral-100 shadow-sm overflow-hidden`}>
@@ -244,8 +242,8 @@ export default function PipelineOverviewSection({
             />
           </div>
 
-          {/* Chart — reduced height */}
-          <div className="px-4 pt-3 pb-4" style={{ height: 280 }}>
+          {/* Chart — aligned height */}
+          <div className="px-4 pt-3 pb-4" style={{ height: 300 }}>
             <PipelineChart
               data={pipelineAnalyticsData}
               loading={pipelineLoading}

@@ -19,6 +19,7 @@ import {
 import { theme } from '../../theme'
 import Loader from '../../components/Loader'
 import VLogoLoader from '../../components/VLogoLoader'
+import StatCard from '../../components/StatCards'
 
 // Sub-components
 import WelcomeBanner from './components/WelcomeBanner'
@@ -51,46 +52,7 @@ function CountUp({ value, duration = 800 }: { value: number; duration?: number }
   return <>{count.toLocaleString()}</>
 }
 
-const VARIANT_STYLES: Record<string, { ring: string; iconBg: string; iconText: string; valueTxt: string }> = {
-  primary: { ring: 'ring-primary/20',  iconBg: 'bg-primary/10',  iconText: 'text-primary',       valueTxt: 'text-primary' },
-  success: { ring: 'ring-emerald-200', iconBg: 'bg-emerald-50',  iconText: 'text-emerald-600',   valueTxt: 'text-emerald-700' },
-  warning: { ring: 'ring-amber-200',   iconBg: 'bg-amber-50',    iconText: 'text-amber-500',     valueTxt: 'text-amber-600' },
-  error:   { ring: 'ring-rose-200',    iconBg: 'bg-rose-50',     iconText: 'text-rose-500',      valueTxt: 'text-rose-600' },
-  info:    { ring: 'ring-sky-200',     iconBg: 'bg-sky-50',      iconText: 'text-sky-500',       valueTxt: 'text-sky-600' },
-}
 
-interface KpiCardProps {
-  title: string
-  value: React.ReactNode
-  icon: string
-  trend?: number
-  variant?: string
-  onClick?: () => void
-}
-
-function KpiCard({ title, value, icon, trend, variant = 'primary', onClick }: KpiCardProps) {
-  const s = VARIANT_STYLES[variant] ?? VARIANT_STYLES.primary
-  return (
-    <button
-      onClick={onClick}
-      className={`group w-full text-left bg-white rounded-2xl border border-neutral-100 shadow-sm ring-1 ${s.ring} px-4 py-3.5 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200`}
-    >
-      <div className="flex items-center justify-between mb-2">
-        <span className={`w-8 h-8 rounded-xl flex items-center justify-center ${s.iconBg}`}>
-          <i className={`fas ${icon} text-xs ${s.iconText}`} />
-        </span>
-        {trend !== undefined && (
-          <span className={`flex items-center gap-0.5 text-[10px] font-bold rounded-full px-2 py-0.5 ${trend >= 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-500'}`}>
-            <i className={`fas fa-arrow-${trend >= 0 ? 'up' : 'down'} text-[8px]`} />
-            {Math.abs(trend).toFixed(1)}%
-          </span>
-        )}
-      </div>
-      <p className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wide mb-0.5">{title}</p>
-      <p className={`text-2xl font-extrabold leading-none ${s.valueTxt}`}>{value}</p>
-    </button>
-  )
-}
 
 const SOURCE_COLORS: Record<string, string> = {
   'Website':       '#20AE9B',
@@ -315,19 +277,61 @@ export default function Dashboard() {
       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
         {showLeads && (
           <>
-            <KpiCard title="Total Leads"     value={<CountUp value={leadsCount || 1247} />} icon="fa-users"       variant="primary" trend={metrics?.leads?.trend ?? 15.6} onClick={() => navigate(getRoleBasedRoute('/leads', dashboardUser?.role))} />
-            <KpiCard title="New Leads"       value={<CountUp value={newLeads} />}           icon="fa-user-plus"   variant="info"    trend={21.8}                            onClick={() => navigate(getRoleBasedRoute('/leads?status=new', dashboardUser?.role))} />
+            <StatCard
+              title="Total Leads"
+              value={<CountUp value={leadsCount || 1247} />}
+              icon="fas fa-users"
+              variant="primary"
+              trend={metrics?.leads?.trend ? { value: metrics.leads.trend } : { value: 15.6 }}
+              onClick={() => navigate(getRoleBasedRoute('/leads', dashboardUser?.role))}
+            />
+            <StatCard
+              title="New Leads"
+              value={<CountUp value={newLeads} />}
+              icon="fas fa-user-plus"
+              variant="info"
+              trend={{ value: 21.8 }}
+              onClick={() => navigate(getRoleBasedRoute('/leads?status=new', dashboardUser?.role))}
+            />
           </>
         )}
         {showDeals && (
           <>
-            <KpiCard title="Converted"       value={<CountUp value={convCount || 128} />}   icon="fa-trophy"      variant="success" trend={metrics?.deals?.trend ?? 12.4}  onClick={() => navigate(getRoleBasedRoute('/deals', dashboardUser?.role))} />
-            <KpiCard title="Deals Won"       value={<CountUp value={dealsWon || 86} />}     icon="fa-dollar-sign" variant="success" trend={17.3}                            onClick={() => navigate(getRoleBasedRoute('/deals', dashboardUser?.role))} />
-            <KpiCard title="Deals Lost"      value={<CountUp value={dealsLost} />}          icon="fa-times-circle" variant="error"  trend={-8.1}                            onClick={() => navigate(getRoleBasedRoute('/deals', dashboardUser?.role))} />
+            <StatCard
+              title="Converted"
+              value={<CountUp value={convCount || 128} />}
+              icon="fas fa-trophy"
+              variant="success"
+              trend={metrics?.deals?.trend ? { value: metrics.deals.trend } : { value: 12.4 }}
+              onClick={() => navigate(getRoleBasedRoute('/deals', dashboardUser?.role))}
+            />
+            <StatCard
+              title="Deals Won"
+              value={<CountUp value={dealsWon || 86} />}
+              icon="fas fa-dollar-sign"
+              variant="success"
+              trend={{ value: 17.3 }}
+              onClick={() => navigate(getRoleBasedRoute('/deals', dashboardUser?.role))}
+            />
+            <StatCard
+              title="Deals Lost"
+              value={<CountUp value={dealsLost} />}
+              icon="fas fa-times-circle"
+              variant="error"
+              trend={{ value: -8.1 }}
+              onClick={() => navigate(getRoleBasedRoute('/deals', dashboardUser?.role))}
+            />
           </>
         )}
         {showTasks && (
-          <KpiCard title="Tasks Due"         value={<CountUp value={metrics?.activities?.total || 18} />} icon="fa-list-ul" variant="warning" trend={metrics?.activities?.trend ?? -12.3} onClick={() => navigate(getRoleBasedRoute('/activities', dashboardUser?.role))} />
+          <StatCard
+            title="Tasks Due"
+            value={<CountUp value={metrics?.activities?.total || 18} />}
+            icon="fas fa-list-ul"
+            variant="warning"
+            trend={metrics?.activities?.trend ? { value: metrics.activities.trend } : { value: -12.3 }}
+            onClick={() => navigate(getRoleBasedRoute('/activities', dashboardUser?.role))}
+          />
         )}
       </div>
 
@@ -360,8 +364,8 @@ export default function Dashboard() {
         />
       )}
 
-      {/* ── 5. Main 3-col grid ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      {/* 4. Main Two-Column Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
 
         {/* Left + centre (2 cols) */}
         <div className="lg:col-span-2 space-y-5 min-w-0">
@@ -418,7 +422,7 @@ export default function Dashboard() {
                   data={sourceChartData}
                   centerValue={sourceTotal || 1247}
                   centerLabel="Leads"
-                  height={120}
+                  height={100}
                 />
                 <div className="space-y-2">
                   {sourceChartData.slice(0, 5).map(item => {
@@ -440,7 +444,7 @@ export default function Dashboard() {
 
           {/* Tasks overview */}
           {showTasks && (
-            <div className="bg-white rounded-2xl border border-neutral-100 shadow-sm overflow-hidden">
+            <div className="bg-white p-5 rounded-2xl shadow-sm border border-neutral-100 flex flex-col">
               <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-neutral-50">
                 <div className="flex items-center gap-2">
                   <span className="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center">
@@ -461,7 +465,7 @@ export default function Dashboard() {
                     data={tasksData}
                     centerValue={tasksTotal}
                     centerLabel="Tasks"
-                    height={120}
+                    height={100}
                   />
                   <div className="space-y-2">
                     {tasksData.map(item => (

@@ -86,7 +86,7 @@ export default function RecentLeadsSection({
   }
 
   return (
-    <div className="bg-white p-6 rounded-2xl shadow-sm border border-neutral-100 h-full flex flex-col justify-between">
+    <div className="bg-white p-5 rounded-2xl shadow-sm border border-neutral-100 flex flex-col">
       <div>
         <div className="flex items-center justify-between mb-6">
           <div>
@@ -228,7 +228,7 @@ export default function RecentLeadsSection({
 
       {/* Pagination Footer */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between border-t border-neutral-100 pt-4 mt-6 text-xs text-neutral-400">
+        <div className="flex items-center justify-between border-t border-neutral-100 pt-4 mt-4 text-xs text-neutral-400">
           <span>
             Showing {(currentPage - 1) * itemsPerPage + 1} to {Math.min(currentPage * itemsPerPage, filteredLeads.length)} of {filteredLeads.length} leads
           </span>
