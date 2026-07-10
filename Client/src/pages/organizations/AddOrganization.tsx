@@ -1,11 +1,13 @@
 import { useEffect, useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { CrmRole, OrganizationPermission, CRMFeature } from '../../types/user'
+import type { CreateSubscriptionInput, SubscriptionAddonModule, SubscriptionPlanTemplate, SubscriptionType } from '../../types/subscription'
 import { CORE_PERMISSIONS, HRMS_PERMISSIONS, PERMISSION_DESCRIPTIONS, getRequiredFeatureForPermission } from '../../utils/permissions'
-import { FEATURE_DESCRIPTIONS, FEATURE_ICONS, CRM_FEATURES, HRMS_FEATURES } from '../../utils/features'
+import { FEATURE_ICONS } from '../../utils/features'
 import { sendOrganizationWelcomeNotification } from '../../utils/notifications'
 import { DefaultRulesService } from '../../services/defaultRulesService'
 import { UserService } from '../../services/userService'
+import { SubscriptionService } from '../../services/subscriptionService'
 import { UploadService } from '../../services/uploadService'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 import { NumberInput } from '../../components/NumberInput'
@@ -13,6 +15,7 @@ import { FaUserShield } from 'react-icons/fa'
 import PasswordInput from '../../components/PasswordInput'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, validateEmailFormat, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, MAX_PHONE_LENGTH } from '../../utils/inputSanitizers'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
+import { formatCurrency, moduleDescription, moduleIcon, moduleLabel } from '../../utils/subscriptionUtils'
 import { useProfile } from '../../hooks/useProfile'
 import { useFormContext } from '../../hooks/useFormContext'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
@@ -70,13 +73,30 @@ type PlannedUser = {
   profileImage?: string | null
   _pendingFile?: File | null
 }
+type AddOrganizationStep = 1 | 2 | 3 | 4 | 5 | 6
+
+type SubscriptionSetup = {
+  subscriptionType: SubscriptionType
+  planTemplateId: string
+  durationDays: number
+  gracePeriodDays: number
+  addonModules: CRMFeature[]
+}
+
+const DEFAULT_SUBSCRIPTION_SETUP: SubscriptionSetup = {
+  subscriptionType: 'trial',
+  planTemplateId: '',
+  durationDays: 14,
+  gracePeriodDays: 7,
+  addonModules: []
+}
 
 export default function AddOrganization() {
   const navigate = useNavigate()
   const { data: profile } = useProfile()
   const { setIsFormActive, setFormType, setHasUserInteracted } = useFormContext()
   const { attemptNavigation } = useNavigationGuard()
-  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1)
+  const [step, setStep] = useState<AddOrganizationStep>(1)
   const [organization, setOrganization] = useState<OrganizationForm>({
     name: '',
     email: '',
@@ -95,6 +115,10 @@ export default function AddOrganization() {
   const [showAllPermissions, setShowAllPermissions] = useState(false)
   const [showStatusOptions, setShowStatusOptions] = useState(false)
   const [activeFeatureTab, setActiveFeatureTab] = useState<'crm' | 'hrms'>('crm')
+  const [subscriptionSetup, setSubscriptionSetup] = useState<SubscriptionSetup>(DEFAULT_SUBSCRIPTION_SETUP)
+  const [subscriptionPlans, setSubscriptionPlans] = useState<SubscriptionPlanTemplate[]>([])
+  const [subscriptionAddons, setSubscriptionAddons] = useState<SubscriptionAddonModule[]>([])
+  const [subscriptionCatalogLoading, setSubscriptionCatalogLoading] = useState(false)
   const [crmGroupExpanded, setCrmGroupExpanded] = useState<Record<string, boolean>>({
     hrms_employees: true,
     hrms_attendance: true,
@@ -133,12 +157,43 @@ export default function AddOrganization() {
     }
   }, [setIsFormActive, setFormType, setHasUserInteracted])
 
+  useEffect(() => {
+    let isMounted = true
+    async function loadSubscriptionCatalog(): Promise<void> {
+      setSubscriptionCatalogLoading(true)
+      try {
+        const [plans, addons] = await Promise.all([
+          SubscriptionService.getPlanTemplates(false),
+          SubscriptionService.getAddonModules(false)
+        ])
+        if (!isMounted) return
+        setSubscriptionPlans(plans)
+        setSubscriptionAddons(addons)
+      } catch (error) {
+        if (isMounted) {
+          setResponseMsg({ type: 'error', text: error instanceof Error ? error.message : 'Failed to load subscription plans.' })
+        }
+      } finally {
+        if (isMounted) setSubscriptionCatalogLoading(false)
+      }
+    }
+    void loadSubscriptionCatalog()
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
   // Check if user has interacted with any input field
   const hasAnyInput = 
     organization.name.trim().length > 0 ||
     organization.email.trim().length > 0 ||
     organization.password.length > 0 ||
     organization.profileImage !== null ||
+    subscriptionSetup.planTemplateId.length > 0 ||
+    subscriptionSetup.subscriptionType !== DEFAULT_SUBSCRIPTION_SETUP.subscriptionType ||
+    subscriptionSetup.durationDays !== DEFAULT_SUBSCRIPTION_SETUP.durationDays ||
+    subscriptionSetup.gracePeriodDays !== DEFAULT_SUBSCRIPTION_SETUP.gracePeriodDays ||
+    subscriptionSetup.addonModules.length > 0 ||
     managers.length > 0 ||
     plannedUsers.length > 0 ||
     organization.permissions.length > 0 ||
@@ -174,6 +229,7 @@ export default function AddOrganization() {
       setOrganization({ name: '', email: '', password: '', profileImage: null, permissions: [], features: [], leadStatuses: [] })
       setManagers([])
       setPlannedUsers([])
+      setSubscriptionSetup(DEFAULT_SUBSCRIPTION_SETUP)
       setStep(1)
       setIsFormActive(false)
       setHasUserInteracted(false)
@@ -269,36 +325,57 @@ export default function AddOrganization() {
     }
   }
 
+  const selectedSubscriptionPlan = useMemo(
+    () => subscriptionPlans.find((plan) => plan.id === subscriptionSetup.planTemplateId) ?? null,
+    [subscriptionPlans, subscriptionSetup.planTemplateId]
+  )
+  const selectedSubscriptionAddonRows = useMemo(
+    () => subscriptionAddons.filter((addon) => subscriptionSetup.addonModules.includes(addon.module_key)),
+    [subscriptionAddons, subscriptionSetup.addonModules]
+  )
+  const availableSubscriptionAddons = useMemo(() => {
+    const includedModules = new Set<CRMFeature>(selectedSubscriptionPlan?.included_modules ?? [])
+    return subscriptionAddons.filter((addon) => addon.is_active && !includedModules.has(addon.module_key))
+  }, [selectedSubscriptionPlan, subscriptionAddons])
+  const subscriptionAccessFeatures = useMemo(() => {
+    const featureSet = new Set<CRMFeature>(selectedSubscriptionPlan?.included_modules ?? [])
+    selectedSubscriptionAddonRows.forEach((addon) => featureSet.add(addon.module_key))
+    if (Array.from(featureSet).some((feature) => feature.startsWith('hrms_'))) {
+      featureSet.add('personal_hrms')
+    }
+    return Array.from(featureSet)
+  }, [selectedSubscriptionAddonRows, selectedSubscriptionPlan])
+  const subscriptionTotalPrice = useMemo(
+    () => (selectedSubscriptionPlan?.base_price ?? 0) + selectedSubscriptionAddonRows.reduce((sum, addon) => sum + addon.price, 0),
+    [selectedSubscriptionAddonRows, selectedSubscriptionPlan]
+  )
+
+  useEffect(() => {
+    setOrganization((prev) => {
+      const currentFeatures = new Set(prev.features)
+      const featuresMatch = currentFeatures.size === subscriptionAccessFeatures.length && subscriptionAccessFeatures.every((feature) => currentFeatures.has(feature))
+      const filteredPermissions = prev.permissions.filter((permission) => {
+        const requiredFeature = getRequiredFeatureForPermission(permission)
+        return !requiredFeature || subscriptionAccessFeatures.includes(requiredFeature)
+      })
+      const permissionsMatch = filteredPermissions.length === prev.permissions.length && filteredPermissions.every((permission, index) => permission === prev.permissions[index])
+      if (featuresMatch && permissionsMatch) return prev
+      return {
+        ...prev,
+        features: subscriptionAccessFeatures,
+        permissions: filteredPermissions
+      }
+    })
+  }, [subscriptionAccessFeatures])
+
   const hrmsFeatureSelected = organization.features.some(f => f.startsWith('hrms_'))
   const visiblePermissions = CORE_PERMISSIONS.filter((perm) =>
     perm !== 'add_managers' &&
     perm !== 'add_agents'
   )
-  const allFeaturesSelected = (activeFeatureTab === 'crm' ? CRM_FEATURES : HRMS_FEATURES).every((feature) =>
-    organization.features.includes(feature)
-  )
-  
   const allStatusesSelected = AVAILABLE_STATUS_OPTIONS.every((statusMeta) =>
     organization.leadStatuses.includes(statusMeta.status)
   )
-
-  const handleToggleAllFeatures = (checked: boolean) => {
-    if (activeFeatureTab === 'crm') {
-      setOrganization(prev => ({
-        ...prev,
-        features: checked
-          ? Array.from(new Set([...prev.features, ...CRM_FEATURES]))
-          : prev.features.filter(f => !CRM_FEATURES.includes(f))
-      }))
-    } else {
-      setOrganization(prev => ({
-        ...prev,
-        features: checked
-          ? Array.from(new Set([...prev.features, ...HRMS_FEATURES]))
-          : prev.features.filter(f => !HRMS_FEATURES.includes(f))
-      }))
-    }
-  }
 
   const handleToggleAllStatuses = (checked: boolean) => {
     setOrganization(prev => ({
@@ -493,6 +570,33 @@ useEffect(() => {
     setPlannedUsers((prev) => prev.filter((u) => u.managerId !== id))
   }
 
+  function setSubscriptionType(subscriptionType: SubscriptionType): void {
+    setSubscriptionSetup((prev) => ({
+      ...prev,
+      subscriptionType,
+      durationDays: subscriptionType === 'trial' ? 14 : 365
+    }))
+  }
+
+  function toggleSubscriptionAddon(moduleKey: CRMFeature): void {
+    setSubscriptionSetup((prev) => ({
+      ...prev,
+      addonModules: prev.addonModules.includes(moduleKey)
+        ? prev.addonModules.filter((key) => key !== moduleKey)
+        : [...prev.addonModules, moduleKey]
+    }))
+  }
+
+  function canContinueFromSubscriptionStep(): boolean {
+    return (
+      Boolean(selectedSubscriptionPlan) &&
+      Number.isInteger(subscriptionSetup.durationDays) &&
+      subscriptionSetup.durationDays > 0 &&
+      Number.isInteger(subscriptionSetup.gracePeriodDays) &&
+      subscriptionSetup.gracePeriodDays >= 0
+    )
+  }
+
   function canContinueFromStep1(): boolean {
     return (
       trimmedOrganizationName.length > 1 &&
@@ -597,11 +701,11 @@ useEffect(() => {
     return { valid: true, message: null }
   }
 
-  const teamValidation = step === 4 ? validateTeamStructure() : { valid: true, message: null }
+  const teamValidation = step === 5 ? validateTeamStructure() : { valid: true, message: null }
 
   async function handleSubmit(): Promise<void> {
     setSubmitting(true)
-    setResponseMsg({ type: 'info', text: 'Creating organization…' })
+    setResponseMsg({ type: 'info', text: 'Creating organization...' })
     try {
       setCreatedSummary(null)
       // Get actor ID from custom session
@@ -617,6 +721,10 @@ useEffect(() => {
           console.error('Error parsing session:', e)
         }
       }
+      if (!selectedSubscriptionPlan || !canContinueFromSubscriptionStep()) {
+        throw new Error('Select a valid subscription plan, duration, and grace period before creating the organization.')
+      }
+
       // 0) Upload Organization image if needed
       let orgImageUrl = organization.profileImage
       if (organization._pendingFile) {
@@ -629,7 +737,7 @@ useEffect(() => {
         email: organization.email.trim().toLowerCase(),
         password: organization.password,
         permissions: organization.permissions,
-        features: organization.features,
+        features: subscriptionAccessFeatures,
         profileImage: orgImageUrl ?? undefined
       })
 
@@ -638,6 +746,16 @@ useEffect(() => {
       }
 
       const organizationId = orgResult.organization.id
+
+      const subscriptionPayload: CreateSubscriptionInput = {
+        plan_template_id: selectedSubscriptionPlan.id,
+        subscription_type: subscriptionSetup.subscriptionType,
+        duration_days: subscriptionSetup.durationDays,
+        grace_period_days: subscriptionSetup.gracePeriodDays,
+        addon_modules: subscriptionSetup.addonModules,
+        notes: 'Created during organization onboarding'
+      }
+      await SubscriptionService.createSubscription(organizationId, subscriptionPayload)
 
       // Send welcome email and initialize rules asynchronously in background (non-blocking)
       Promise.resolve().then(async () => {
@@ -651,7 +769,7 @@ useEffect(() => {
             createdByUserName: actorName || 'Administrator'
           })
         } catch (notificationError) {
-          console.error('❌ Welcome email failed but organization creation succeeded:', notificationError)
+          console.error('Welcome email failed but organization creation succeeded:', notificationError)
           // Don't throw - organization creation was successful
         }
 
@@ -659,7 +777,7 @@ useEffect(() => {
         try {
           await DefaultRulesService.initializeDefaultRules(organizationId)
         } catch (rulesError) {
-          console.error('❌ Default rules initialization failed but organization creation succeeded:', rulesError)
+          console.error('Default rules initialization failed but organization creation succeeded:', rulesError)
           // Don't throw - organization creation was successful
         }
       }).catch((error) => {
@@ -675,7 +793,7 @@ useEffect(() => {
           )
         }
       } catch (statusError) {
-        console.error('❌ Lead statuses save failed but organization creation succeeded:', statusError)
+        console.error('Lead statuses save failed but organization creation succeeded:', statusError)
         // Don't throw - organization creation was successful
       }
 
@@ -753,7 +871,7 @@ useEffect(() => {
         createdManagers.push({ email: s.email.trim().toLowerCase(), usersCreated: createdAgentCount })
       }
       setCreatedSummary({ organizationId, managers: createdManagers })
-      setResponseMsg({ type: 'success', text: 'Organization created successfully.' })
+      setResponseMsg({ type: 'success', text: 'Organization and subscription created successfully.' })
       
       // Reset submitting state immediately for instant feedback
       setSubmitting(false)
@@ -765,6 +883,7 @@ useEffect(() => {
       setHasUserInteracted(false)
       setManagers([])
       setPlannedUsers([])
+      setSubscriptionSetup(DEFAULT_SUBSCRIPTION_SETUP)
       
       // Redirect to organizations page after a brief delay to show success message
       setTimeout(() => {
@@ -797,18 +916,20 @@ useEffect(() => {
       <div className="mb-8">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2">
-            <StepIndicator step={1} currentStep={step} label="Organization" icon="fas fa-user-shield" IconComponent={FaUserShield} />
-            <div className="h-px w-12 bg-neutral-100"></div>
-            <StepIndicator step={2} currentStep={step} label="Features" icon="fas fa-puzzle-piece" />
-            <div className="h-px w-12 bg-neutral-100"></div>
-            <StepIndicator step={3} currentStep={step} label="Permissions" icon="fas fa-shield-alt" />
-            <div className="h-px w-12 bg-neutral-100"></div>
-            <StepIndicator step={4} currentStep={step} label="Team Structure" icon="fas fa-users" />
-            <div className="h-px w-12 bg-neutral-100"></div>
-            <StepIndicator step={5} currentStep={step} label="Review" icon="fas fa-check-circle" />
+            <StepIndicator step={1} currentStep={step} label="Subscription" icon="fas fa-credit-card" />
+            <div className="h-px w-10 bg-neutral-100"></div>
+            <StepIndicator step={2} currentStep={step} label="Organization" icon="fas fa-user-shield" IconComponent={FaUserShield} />
+            <div className="h-px w-10 bg-neutral-100"></div>
+            <StepIndicator step={3} currentStep={step} label="Modules" icon="fas fa-puzzle-piece" />
+            <div className="h-px w-10 bg-neutral-100"></div>
+            <StepIndicator step={4} currentStep={step} label="Permissions" icon="fas fa-shield-alt" />
+            <div className="h-px w-10 bg-neutral-100"></div>
+            <StepIndicator step={5} currentStep={step} label="Team" icon="fas fa-users" />
+            <div className="h-px w-10 bg-neutral-100"></div>
+            <StepIndicator step={6} currentStep={step} label="Review" icon="fas fa-check-circle" />
           </div>
           <div className="text-sm text-neutral-500">
-            Step {step} of 5
+            Step {step} of 6
           </div>
         </div>
       </div>
@@ -879,6 +1000,152 @@ useEffect(() => {
       
       <div className="rounded-2xl bg-white p-8 shadow-lg ring-1 ring-neutral-200">
         {step === 1 && (
+          <div>
+            <div className="flex items-center mb-6">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-100">
+                <i className="fas fa-credit-card text-primary text-xl"></i>
+              </div>
+              <div className="ml-4">
+                <h2 className="text-2xl font-bold text-neutral-800">Subscription Setup</h2>
+                <p className="text-neutral-500">Choose trial or direct subscription, plan, duration, grace period, and add-ons</p>
+              </div>
+            </div>
+
+            {subscriptionCatalogLoading ? (
+              <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-6 text-sm text-neutral-500">Loading subscription plans...</div>
+            ) : (
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  {(['trial', 'subscription'] as SubscriptionType[]).map((type) => (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => setSubscriptionType(type)}
+                      className={`rounded-xl border p-5 text-left transition-all duration-200 ${subscriptionSetup.subscriptionType === type ? 'border-primary bg-primary-100 ring-2 ring-primary/20' : 'border-neutral-200 hover:border-primary-300'}`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="text-lg font-bold text-neutral-800">{type === 'trial' ? 'Trial Subscription' : 'Direct Subscription'}</div>
+                        <i className={`fas ${type === 'trial' ? 'fa-flask' : 'fa-file-invoice-dollar'} text-primary`}></i>
+                      </div>
+                      <p className="mt-2 text-sm text-neutral-500">{type === 'trial' ? 'Short evaluation access with configurable expiry and grace.' : 'Paid access with plan and add-on value tracking.'}</p>
+                    </button>
+                  ))}
+                </div>
+
+                <div>
+                  <h3 className="mb-3 text-lg font-bold text-neutral-800">Plan</h3>
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                    {subscriptionPlans.length === 0 ? (
+                      <div className="rounded-xl border border-warning-light bg-warning-light p-4 text-sm text-warning-dark">No active subscription plans are available.</div>
+                    ) : subscriptionPlans.map((plan) => (
+                      <button
+                        key={plan.id}
+                        type="button"
+                        onClick={() => setSubscriptionSetup((prev) => ({
+                          ...prev,
+                          planTemplateId: plan.id,
+                          addonModules: prev.addonModules.filter((moduleKey) => !plan.included_modules.includes(moduleKey))
+                        }))}
+                        className={`rounded-xl border p-5 text-left transition-all duration-200 ${subscriptionSetup.planTemplateId === plan.id ? 'border-primary bg-primary-100 ring-2 ring-primary/20' : 'border-neutral-200 hover:border-primary-300'}`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <div className="text-xl font-bold text-neutral-800">{plan.name}</div>
+                            <div className="mt-1 text-sm text-neutral-500">{plan.description ?? 'Subscription plan'}</div>
+                          </div>
+                          <div className="text-right">
+                            <div className="font-bold text-neutral-800">{formatCurrency(plan.base_price)}</div>
+                            <div className="text-xs text-neutral-500">base</div>
+                          </div>
+                        </div>
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          {plan.included_modules.slice(0, 8).map((moduleKey) => (
+                            <span key={moduleKey} className="rounded-full bg-white px-2 py-1 text-xs font-semibold text-neutral-600">{moduleLabel(moduleKey)}</span>
+                          ))}
+                          {plan.included_modules.length > 8 && <span className="rounded-full bg-white px-2 py-1 text-xs font-semibold text-neutral-600">+{plan.included_modules.length - 8}</span>}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                  <label className="space-y-2 text-sm font-semibold text-neutral-600">
+                    <span>Duration days</span>
+                    <NumberInput
+                      min={1}
+                      value={subscriptionSetup.durationDays}
+                      onChange={(event) => setSubscriptionSetup((prev) => ({ ...prev, durationDays: Number(event.target.value) }))}
+                      className="w-full rounded-xl border border-neutral-200 px-4 py-3 focus:ring-2 focus:ring-primary"
+                    />
+                  </label>
+                  <label className="space-y-2 text-sm font-semibold text-neutral-600">
+                    <span>Grace period days</span>
+                    <NumberInput
+                      min={0}
+                      value={subscriptionSetup.gracePeriodDays}
+                      onChange={(event) => setSubscriptionSetup((prev) => ({ ...prev, gracePeriodDays: Number(event.target.value) }))}
+                      className="w-full rounded-xl border border-neutral-200 px-4 py-3 focus:ring-2 focus:ring-primary"
+                    />
+                  </label>
+                  <div className="rounded-xl bg-neutral-50 p-4">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Total Value</div>
+                    <div className="mt-1 text-2xl font-bold text-neutral-800">{formatCurrency(subscriptionTotalPrice)}</div>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="mb-3 text-lg font-bold text-neutral-800">Optional Add-ons</h3>
+                  {availableSubscriptionAddons.length === 0 ? (
+                    <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-500">No add-ons are available for the selected plan.</div>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                      {availableSubscriptionAddons.map((addon) => (
+                        <label key={addon.id} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-all duration-200 ${subscriptionSetup.addonModules.includes(addon.module_key) ? 'border-primary bg-primary-100' : 'border-neutral-200 hover:border-primary-300'}`}>
+                          <input
+                            type="checkbox"
+                            checked={subscriptionSetup.addonModules.includes(addon.module_key)}
+                            onChange={() => toggleSubscriptionAddon(addon.module_key)}
+                            className="mt-1 h-4 w-4 rounded border-neutral-300 text-primary focus:ring-primary"
+                          />
+                          <span>
+                            <span className="block text-sm font-bold text-neutral-800"><i className={`${addon.icon ?? moduleIcon(addon.module_key)} mr-2 text-primary`}></i>{addon.display_name}</span>
+                            <span className="block text-xs text-neutral-500">{addon.description ?? moduleDescription(addon.module_key)}</span>
+                            <span className="mt-1 block text-sm font-semibold text-neutral-800">{formatCurrency(addon.price)}</span>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="mt-8 flex justify-end gap-6">
+              <button
+                type="button"
+                onClick={async () => {
+                  const targetPath = getRoleBasedRoute('/organizations', profile?.role)
+                  await attemptNavigation(targetPath)
+                }}
+                className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
+              >
+                <i className="fas fa-times mr-2"></i>
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => setStep(2)}
+                disabled={!canContinueFromSubscriptionStep()}
+                className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg cursor-pointer"
+              >
+                <i className="fas fa-arrow-right mr-2"></i>
+                Continue to Organization
+              </button>
+            </div>
+          </div>
+        )}
+        {step === 2 && (
           <div>
             <div className="flex items-center mb-6">
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-100">
@@ -1032,7 +1299,7 @@ useEffect(() => {
                       />
                     </label>
                   )}
-                  <p className="text-xs text-neutral-500">JPG or PNG • Up to 250KB • Shown on organization cards</p>
+                  <p className="text-xs text-neutral-500">JPG or PNG - Up to 250KB - Shown on organization cards</p>
                 </div>
               </div>
             </div>
@@ -1050,120 +1317,59 @@ useEffect(() => {
                 Cancel
               </button>
               <button
-                onClick={() => setStep(2)}
+                onClick={() => setStep(3)}
                 disabled={!canContinueFromStep1()}
                 className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg cursor-pointer"
               >
                 <i className="fas fa-arrow-right mr-2"></i>
-                Continue to Features
+                Continue to Subscription Modules
               </button>
             </div>
           </div>
         )}
-
-        {step === 2 && (
+        {step === 3 && (
           <div>
             <div className="flex items-center mb-6">
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-100">
                 <i className="fas fa-puzzle-piece text-primary text-xl"></i>
               </div>
               <div className="ml-4">
-                <h2 className="text-2xl font-bold text-neutral-800">Organization Features</h2>
-                <p className="text-neutral-500">Select which features to enable for this Organization</p>
+                <h2 className="text-2xl font-bold text-neutral-800">Subscription Modules</h2>
+                <p className="text-neutral-500">Features are controlled by the selected plan and add-ons</p>
               </div>
             </div>
 
-            {/* Toggle tabs for CRM vs HRMS features */}
-            <div className="flex border-b border-gray-200 mb-6 bg-background-secondary p-1.5 rounded-lg shadow-sm border border-gray-200">
-              <button
-                type="button"
-                onClick={() => setActiveFeatureTab('crm')}
-                className={`flex-1 py-2.5 px-4 font-semibold text-sm rounded-md transition-all duration-200 flex items-center justify-center gap-2 ${
-                  activeFeatureTab === 'crm'
-                    ? 'bg-primary text-white shadow-md'
-                    : 'text-neutral-600 hover:bg-gray-100'
-                }`}
-              >
-                <i className="fas fa-tasks text-base"></i>
-                CRM Features
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveFeatureTab('hrms')}
-                className={`flex-1 py-2.5 px-4 font-semibold text-sm rounded-md transition-all duration-200 flex items-center justify-center gap-2 ${
-                  activeFeatureTab === 'hrms'
-                    ? 'bg-primary text-white shadow-md'
-                    : 'text-neutral-600 hover:bg-gray-100'
-                }`}
-              >
-                <i className="fas fa-user-tie text-base"></i>
-                HRMS Features
-              </button>
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+              <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-5">
+                <div className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Selected Plan</div>
+                <div className="mt-2 text-xl font-bold text-neutral-800">{selectedSubscriptionPlan?.name ?? 'No plan selected'}</div>
+                <div className="mt-1 text-sm text-neutral-500">{selectedSubscriptionPlan?.description ?? 'Choose a subscription plan in Step 1.'}</div>
+                <div className="mt-4 text-lg font-bold text-neutral-800">{formatCurrency(selectedSubscriptionPlan?.base_price ?? 0)}</div>
+              </div>
+              <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-5">
+                <div className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Add-ons</div>
+                <div className="mt-2 text-xl font-bold text-neutral-800">{selectedSubscriptionAddonRows.length}</div>
+                <div className="mt-1 text-sm text-neutral-500">{selectedSubscriptionAddonRows.length === 0 ? 'No optional add-ons selected.' : selectedSubscriptionAddonRows.map((addon) => addon.display_name).join(', ')}</div>
+                <div className="mt-4 text-lg font-bold text-neutral-800">{formatCurrency(selectedSubscriptionAddonRows.reduce((sum, addon) => sum + addon.price, 0))}</div>
+              </div>
+              <div className="rounded-xl border border-primary-100 bg-primary-100 p-5">
+                <div className="text-xs font-semibold uppercase tracking-wide text-primary-dark">Effective Modules</div>
+                <div className="mt-2 text-xl font-bold text-neutral-800">{subscriptionAccessFeatures.length}</div>
+                <div className="mt-1 text-sm text-neutral-600">These modules will be synced to organization feature access.</div>
+                <div className="mt-4 text-lg font-bold text-neutral-800">{formatCurrency(subscriptionTotalPrice)}</div>
+              </div>
             </div>
 
-            <div className="mb-4 flex justify-end">
-              <label className="flex items-center space-x-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={allFeaturesSelected}
-                  onChange={(e) => handleToggleAllFeatures(e.target.checked)}
-                  className="h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded cursor-pointer"
-                />
-                <span className="text-sm font-semibold text-neutral-700">Select all {activeFeatureTab === 'crm' ? 'CRM' : 'HRMS'} features</span>
-              </label>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {(activeFeatureTab === 'crm' ? CRM_FEATURES : HRMS_FEATURES).map((feature) => (
-                <div key={feature} className="group">
-                  <label className="flex items-start space-x-4 p-4 rounded-xl border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
-                    <div className="flex-shrink-0 mt-1">
-                      <input
-                        type="checkbox"
-                        checked={organization.features.includes(feature)}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setOrganization(prev => ({
-                              ...prev,
-                              features: [...prev.features, feature]
-                            }))
-                          } else {
-                            setOrganization(prev => {
-                              const nextFeatures = prev.features.filter(f => f !== feature)
-                              return {
-                                ...prev,
-                                features: nextFeatures,
-                                permissions: prev.permissions.filter(p => {
-                                  const required = getRequiredFeatureForPermission(p)
-                                  return !required || nextFeatures.includes(required)
-                                })
-                              }
-                            })
-                          }
-                        }}
-                        className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded cursor-pointer"
-                      />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center space-x-2">
-                          <i className={`${FEATURE_ICONS[feature]} text-primary`}></i>
-                          <div className="text-sm font-semibold text-neutral-800">
-                            {feature.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
-                          </div>
-                        </div>
-                        <div className={`px-2 py-1 rounded-full text-xs font-medium ${organization.features.includes(feature)
-                            ? 'bg-success-light text-success-dark'
-                            : 'bg-neutral-100 text-neutral-500'
-                          }`}>
-                          {organization.features.includes(feature) ? 'Enabled' : 'Disabled'}
-                        </div>
-                      </div>
-                      <div className="text-xs text-neutral-500">
-                        {FEATURE_DESCRIPTIONS[feature]}
-                      </div>
-                    </div>
-                  </label>
+            <div className="mt-6 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+              {subscriptionAccessFeatures.length === 0 ? (
+                <div className="rounded-xl border border-warning-light bg-warning-light p-4 text-sm text-warning-dark">No modules selected. Go back and choose a plan.</div>
+              ) : subscriptionAccessFeatures.map((feature) => (
+                <div key={feature} className="rounded-xl border border-neutral-200 p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="text-sm font-bold text-neutral-800"><i className={`${moduleIcon(feature)} mr-2 text-primary`}></i>{moduleLabel(feature)}</div>
+                    <span className="rounded-full bg-success-light px-2 py-1 text-xs font-bold text-success-dark">Enabled</span>
+                  </div>
+                  <div className="mt-2 text-xs text-neutral-500">{moduleDescription(feature)}</div>
                 </div>
               ))}
             </div>
@@ -1171,14 +1377,15 @@ useEffect(() => {
             <div className="mt-8 flex justify-end gap-6">
               <button
                 type="button"
-                onClick={() => setStep(1)}
+                onClick={() => setStep(2)}
                 className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
               >
                 <i className="fas fa-arrow-left mr-2"></i>
                 Back
               </button>
               <button
-                onClick={() => setStep(3)}
+                type="button"
+                onClick={() => setStep(4)}
                 disabled={!canContinueFromStep2()}
                 className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg cursor-pointer"
               >
@@ -1189,7 +1396,7 @@ useEffect(() => {
           </div>
         )}
 
-        {step === 3 && (
+        {step === 4 && (
           <div>
             <div className="flex items-center mb-6">
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-100">
@@ -1631,14 +1838,14 @@ useEffect(() => {
             <div className="mt-8 flex justify-end gap-6">
               <button
                 type="button"
-                onClick={() => setStep(2)}
+                onClick={() => setStep(3)}
                 className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
               >
                 <i className="fas fa-arrow-left mr-2"></i>
                 Back
               </button>
               <button
-                onClick={() => setStep(4)}
+                onClick={() => setStep(5)}
                 disabled={!canContinueFromStep3()}
                 className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg cursor-pointer"
               >
@@ -1649,7 +1856,7 @@ useEffect(() => {
           </div>
         )}
 
-        {step === 4 && (
+        {step === 5 && (
           <div>
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center">
@@ -1941,14 +2148,14 @@ useEffect(() => {
               <div className="flex space-x-3">
                   <button
                     type="button"
-                    onClick={() => setStep(3)}
+                    onClick={() => setStep(4)}
                     className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
                   >
                     <i className="fas fa-arrow-left mr-2"></i>
                     Back
                   </button>
                 <button
-                  onClick={() => setStep(5)}
+                  onClick={() => setStep(6)}
                   disabled={!teamValidation.valid}
                   className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg cursor-pointer"
                 >
@@ -1960,7 +2167,7 @@ useEffect(() => {
           </div>
         )}
 
-        {step === 5 && (
+        {step === 6 && (
           <div>
             <div className="flex items-center mb-6">
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-success-light">
@@ -2080,7 +2287,7 @@ useEffect(() => {
             <div className="flex justify-end gap-6">
               <button
                 type="button"
-                onClick={() => setStep(4)}
+                onClick={() => setStep(5)}
                 className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
               >
                 <i className="fas fa-arrow-left mr-2"></i>
@@ -2503,4 +2710,9 @@ function PlannedUsersEditor({
     </div>
   )
 }
+
+
+
+
+
 

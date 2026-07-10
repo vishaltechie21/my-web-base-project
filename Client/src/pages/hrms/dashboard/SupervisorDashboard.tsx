@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { CrmUserProfile } from '../../../types/user'
-import type { HRMSDocument, DocumentType } from '../../../types/hrms'
+import type { HRMSDocument } from '../../../types/hrms'
 import type { ManagerDashboardStats } from '../../../services/hrmsDashboardService'
 import { HrmsDashboardService } from '../../../services/hrmsDashboardService'
 import { DocumentService } from '../../../services/documentService'

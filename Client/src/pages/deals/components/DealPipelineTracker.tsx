@@ -1,4 +1,3 @@
-import React from 'react'
 import type { Database } from '../../../types/db'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
@@ -12,7 +11,12 @@ interface DealPipelineTrackerProps {
 }
 
 const STAGES = ['Qualified', 'Site Visit', 'Quotation', 'Negotiation', 'Closed Won'] as const
+type DealStage = typeof STAGES[number]
 const LOST_STAGE = 'Closed Lost'
+
+function isDealStage(stage: string): stage is DealStage {
+    return (STAGES as readonly string[]).includes(stage)
+}
 
 export default function DealPipelineTracker({ 
     lead, 
@@ -23,7 +27,7 @@ export default function DealPipelineTracker({
 }: DealPipelineTrackerProps) {
     const currentStage = lead.deal_stage || 'Qualified'
     const isLost = currentStage === LOST_STAGE
-    const currentIndex = STAGES.indexOf(currentStage as any)
+    const currentIndex = isDealStage(currentStage) ? STAGES.indexOf(currentStage) : 0
 
     const handleStageClick = (stage: string) => {
         if (currentStage === 'Closed Won' || isLost) return
@@ -65,8 +69,7 @@ export default function DealPipelineTracker({
 
                 {STAGES.map((stage, idx) => {
                     const isActive = currentStage === stage
-                    const isCompleted = !isLost && STAGES.indexOf(currentStage as any) > idx
-                    const isFuture = !isLost && STAGES.indexOf(currentStage as any) < idx
+                    const isCompleted = !isLost && currentIndex > idx
 
                     return (
                         <div key={stage} className="relative z-10 flex flex-col items-center">

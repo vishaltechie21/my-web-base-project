@@ -469,11 +469,6 @@ export default function Dashboard() {
 
   const showInventoryDistribution = hasFeature('units');
 
-  const insights = [
-    { text: `System has ${metrics?.leads.total || 0} total leads with ${metrics?.deals.total || 0} closed deals.` },
-    { text: `Currently tracking ${projects.length} active projects in your inventory.` },
-    { text: `There are ${recentTasks.filter(t => t.status !== 'completed').length} pending tasks requiring attention.` }
-  ]
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -2380,41 +2375,3 @@ function SystemAnalyticsControls({
     </div>
   )
 }
-
-// Quick Actions Panel Component
-function QuickActionsPanel() {
-  const navigate = useNavigate()
-  const { data: profile } = useProfile()
-
-  const actions = [
-    {
-      title: 'Manage Organizations',
-      description: 'View all organizations',
-      icon: '📋',
-      onClick: () => navigate(getRoleBasedRoute('/organizations', profile?.role)),
-      color: 'bg-success-light hover:bg-success border-success'
-    }
-  ]
-
-
-  return (
-    <div className="space-y-3">
-      {actions.map((action, index) => (
-        <button
-          key={index}
-          onClick={action.onClick}
-          className={`w-full p-4 rounded-lg border transition-colors duration-200 cursor-pointer ${action.color}`}
-        >
-          <div className="flex items-center space-x-3">
-            <div className="text-2xl">{action.icon}</div>
-            <div className="text-left">
-              <div className="font-semibold text-neutral-800">{action.title}</div>
-              <div className="text-sm text-neutral-600">{action.description}</div>
-            </div>
-          </div>
-        </button>
-      ))}
-    </div>
-  )
-}
-

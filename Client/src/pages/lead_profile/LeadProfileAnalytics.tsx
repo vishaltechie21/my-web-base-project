@@ -1,9 +1,10 @@
-import React from 'react'
 import type { Database } from '../../types/db'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
 export default function LeadProfileAnalytics({ lead }: { lead: LeadRow }) {
+    const leadName = lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'this lead'
+
     return (
         <div className="bg-white rounded-2xl shadow-xl border border-neutral-100 p-6">
             <h2 className="text-lg font-bold text-neutral-800 mb-6 flex items-center">
@@ -30,7 +31,7 @@ export default function LeadProfileAnalytics({ lead }: { lead: LeadRow }) {
                         <i className="fas fa-arrow-trend-up text-emerald-600"></i>
                     </div>
                     <div className="text-2xl font-black text-emerald-800">High</div>
-                    <p className="text-[10px] text-emerald-600 font-medium mt-1">Based on recent activity & interactions</p>
+                    <p className="text-[10px] text-emerald-600 font-medium mt-1">Based on recent activity & interactions for {leadName}</p>
                 </div>
 
                 {/* Quick Stats Grid */}

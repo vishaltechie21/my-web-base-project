@@ -10,7 +10,7 @@ interface DealHeroHeaderProps {
     onRefresh: () => void
 }
 
-export default function DealHeroHeader({ lead, onBack, onRefresh }: DealHeroHeaderProps) {
+export default function DealHeroHeader({ lead, onBack }: DealHeroHeaderProps) {
     const fullName = lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unnamed Deal'
     const dealValue = lead.deal_value ? Number(lead.deal_value).toLocaleString('en-IN', {
         style: 'currency',

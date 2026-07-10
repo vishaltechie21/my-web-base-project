@@ -3,7 +3,7 @@ import { useState, useRef, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../../components/layout/auth-context'
 import { UserService } from '../../services/userService'
-import { validatePasswordLength, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
+import { validatePasswordLength } from '../../utils/inputSanitizers'
 import { motion, AnimatePresence } from 'framer-motion'
 
 export default function Login() {

@@ -188,6 +188,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     if (pathname === '/active-sessions' || pathname === '/performance-reports') {
       setSessionsOpen(true)
     }
+    if (pathname.startsWith('/subscriptions') || pathname === '/my-subscription') {
+      setSubscriptionsOpen(true)
+    }
   }, [location.pathname])
 
   // Close any open collapsed flyout when user clicks outside the sidebar
@@ -291,6 +294,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   } = navAccess
 
   const hasTeamManagementFeature = hasFeature('team_management')
+  const canAccessSubscriptions = profile?.role === 'administrator' || profile?.role === 'organization'
 
   // Ensure Activities opened from sidebar show all tasks
   const handleOpenActivities = () => {
@@ -1098,9 +1102,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           </div>
         )
       }
-
       {/* Subscription Management Section */}
-      {/* {profile?.role === 'organization' && (
+      {canAccessSubscriptions && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('subscriptions')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Subscriptions"
@@ -1108,26 +1111,44 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             isOpen={subscriptionsOpen}
             onClick={() => handleDropdownToggle('subscriptions')}
             collapsed={collapsed}
-            disabled={navigationGuard.disabled}
+            disabled={navigationGuard.visualDisabled}
+            guardActive={navigationGuard.disabled}
+            iconColorClass="text-emerald-500"
             onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
           />
           {!collapsed && subscriptionsOpen && (
-            <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/subscriptions/plans" icon={<i className="fas fa-list-ul" aria-hidden></i>} label="Plan Management" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              <NavItem to="/subscriptions/active" icon={<i className="fas fa-users-viewfinder" aria-hidden></i>} label="Sellers & Subs" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+            <div className="space-y-1 pl-10">
+              {profile?.role === 'administrator' && (
+                <>
+                  <NavItem to="/subscriptions/plans" icon={<i className="fas fa-list-ul text-xs" aria-hidden></i>} label="Plan Management" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                  <NavItem to="/subscriptions/active" icon={<i className="fas fa-users-viewfinder text-xs" aria-hidden></i>} label="Organization Subscriptions" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                  <NavItem to="/subscriptions/create" icon={<i className="fas fa-file-circle-plus text-xs" aria-hidden></i>} label="Create Subscription" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                  <NavItem to="/subscriptions/requests" icon={<i className="fas fa-inbox text-xs" aria-hidden></i>} label="Modification Requests" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                </>
+              )}
+              {profile?.role === 'organization' && (
+                <NavItem to="/my-subscription" icon={<i className="fas fa-receipt text-xs" aria-hidden></i>} label="My Subscription" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+              )}
             </div>
           )}
 
           {collapsed && subscriptionsOpen && (
-            <div className="absolute left-full top-0 ml-3 w-56 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
-              <div className="p-3 space-y-2">
-                <NavItem to="/subscriptions/plans" icon={<i className="fas fa-list-ul" aria-hidden></i>} label="Plan Management" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
-                <NavItem to="/subscriptions/active" icon={<i className="fas fa-users-viewfinder" aria-hidden></i>} label="Sellers & Subs" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
-              </div>
-            </div>
+            <CollapsedDropdown className="w-72">
+              {profile?.role === 'administrator' && (
+                <>
+                  <NavItem to="/subscriptions/plans" icon={<i className="fas fa-list-ul text-xs" aria-hidden></i>} label="Plan Management" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  <NavItem to="/subscriptions/active" icon={<i className="fas fa-users-viewfinder text-xs" aria-hidden></i>} label="Organization Subscriptions" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  <NavItem to="/subscriptions/create" icon={<i className="fas fa-file-circle-plus text-xs" aria-hidden></i>} label="Create Subscription" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  <NavItem to="/subscriptions/requests" icon={<i className="fas fa-inbox text-xs" aria-hidden></i>} label="Modification Requests" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                </>
+              )}
+              {profile?.role === 'organization' && (
+                <NavItem to="/my-subscription" icon={<i className="fas fa-receipt text-xs" aria-hidden></i>} label="My Subscription" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+              )}
+            </CollapsedDropdown>
           )}
         </div>
-      )} */}
+      )}
 
       {/* System Tools Section */}
       {/* {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
@@ -1216,3 +1237,4 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     </div>
   );
 }
+

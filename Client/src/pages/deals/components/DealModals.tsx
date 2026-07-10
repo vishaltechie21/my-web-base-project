@@ -1,4 +1,3 @@
-import React from 'react'
 import type { Database } from '../../../types/db'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
@@ -14,17 +13,6 @@ interface DealModalsProps {
     onRefresh: () => void
 }
 
-export default function DealModals({ 
-    lead, 
-    showWon, 
-    setShowWon, 
-    showLost, 
-    setShowLost, 
-    showSiteVisit, 
-    setShowSiteVisit,
-    onRefresh 
-}: DealModalsProps) {
-    // For this redesign demo, we'll keep the modals simple or use existing logic if available.
-    // In a real implementation, these would trigger the specialized modals from LeadProfileModals.
+export default function DealModals(_props: DealModalsProps) {
     return null
 }

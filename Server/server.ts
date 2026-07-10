@@ -111,6 +111,8 @@ import jobApplicationRoutes from './src/routes/jobApplication.js';
 import recruitmentRoutes from './src/routes/recruitment.js';
 import sessionManagementRoutes from './src/routes/sessionManagement.js';
 import supportTicketRoutes from './src/routes/supportTicket.js';
+import orgSubscriptionRoutes from './src/routes/orgSubscription.js';
+import { OrgSubscriptionService } from './src/services/orgSubscriptionService.js';
 
 
 
@@ -478,6 +480,7 @@ app.use('/api/v2/auth', authV2Routes);
 app.use('/api/v2/admin/migration', migrationAdminRoutes);
 app.use('/api/session-management', sessionManagementRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/subscriptions', orgSubscriptionRoutes);
 
 // Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
 app.use('/api/ai-calling', aiCallingRoutes);
@@ -921,8 +924,19 @@ server.listen(SERVER_CONFIG.PORT, () => {
     SoapBiometricService.startScheduler();
   }).catch(err => console.error('Failed to start Biometric Service:', err));
 
-  // Initialize Subscription SaaS Jobs
-  initializeSubscriptionJobs();
+  // Sync code-owned subscription catalog before subscription jobs run.
+  void (async () => {
+    try {
+      const result = await OrgSubscriptionService.syncDefaultCatalog();
+      console.log(
+        `[Subscription] Catalog synced: ${result.insertedPlans} plans inserted, ${result.insertedAddons} add-ons inserted, ${result.updatedAddonMetadata} add-on metadata rows refreshed`
+      );
+    } catch (error) {
+      console.error('[Subscription] Failed to sync default catalog:', error);
+    }
+
+    initializeSubscriptionJobs();
+  })();
 
   // Initialize IVRWale Fallback Sync Jobs
   initializeIvrWaleSyncJob();
@@ -1262,3 +1276,4 @@ process.on('uncaughtException', (err) => {
 process.on('unhandledRejection', (reason) => {
   console.error('Unhandled Rejection:', reason);
 });
+

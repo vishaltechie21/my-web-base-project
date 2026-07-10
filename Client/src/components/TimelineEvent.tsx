@@ -568,6 +568,22 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
           )}
         </div>
 
+        {allowAddNote && !showAddNote && (
+          <div className="mt-6 flex justify-end">
+            <button
+              type="button"
+              onClick={async () => {
+                if (await shouldBlockTimelineAction()) return
+                setShowAddNote(true)
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black uppercase tracking-widest text-white shadow-lg shadow-emerald-200 transition-all hover:bg-emerald-700"
+            >
+              <i className="fas fa-plus"></i>
+              Add Note
+            </button>
+          </div>
+        )}
+
         {/* Add Note Input Area */}
         {showAddNote && (
           <div className="mt-6 bg-emerald-50/30 rounded-3xl p-6 border border-emerald-100 animate-in fade-in slide-in-from-top-4 duration-300">
@@ -598,27 +614,85 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
         {/* Render Notes */}
         {event.notes && event.notes.length > 0 && (
           <div className="mt-8 space-y-4">
-            {event.notes.map((note) => (
-              <div key={note.id} className="bg-white rounded-2xl p-5 border border-neutral-100 shadow-sm relative overflow-hidden group/note">
-                <div className="absolute left-0 top-0 bottom-0 w-1 bg-emerald-500 opacity-20"></div>
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    <div className="w-6 h-6 bg-emerald-50 rounded-lg flex items-center justify-center">
-                      <i className="fas fa-sticky-note text-[10px] text-emerald-600"></i>
+            {event.notes.map((note) => {
+              const canEditCurrentNote = canEditNote(note)
+              const isEditing = editingNoteId === note.id
+              const isExpanded = expandedNotes[note.id] ?? note.content.length <= 240
+              const noteContent = isExpanded ? note.content : `${note.content.slice(0, 240)}...`
+
+              return (
+                <div key={note.id} className="bg-white rounded-2xl p-5 border border-neutral-100 shadow-sm relative overflow-hidden group/note">
+                  <div className="absolute left-0 top-0 bottom-0 w-1 bg-emerald-500 opacity-20"></div>
+                  <div className="flex items-center justify-between mb-3 gap-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-6 h-6 bg-emerald-50 rounded-lg flex items-center justify-center shrink-0">
+                        <i className="fas fa-sticky-note text-[10px] text-emerald-600"></i>
+                      </div>
+                      <span className="text-xs font-black text-neutral-800 tracking-tight truncate">
+                        {note.author?.name || 'Agent'}
+                      </span>
                     </div>
-                    <span className="text-xs font-black text-neutral-800 tracking-tight">
-                      {note.author?.name || 'Agent'}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-[10px] font-black text-neutral-400 uppercase tracking-tighter" title={formatDetailedTime(note.created_at)}>
+                        {formatNoteDate(note.created_at)}
+                      </span>
+                      {canEditCurrentNote && !isEditing && (
+                        <button
+                          type="button"
+                          onClick={() => handleEditNote(note)}
+                          className="rounded-lg px-2 py-1 text-[10px] font-black uppercase tracking-widest text-emerald-600 hover:bg-emerald-50"
+                        >
+                          Edit
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <span className="text-[10px] font-black text-neutral-400 uppercase tracking-tighter">
-                    {formatRelativeDate(note.created_at)}
-                  </span>
+
+                  {isEditing ? (
+                    <div className="space-y-3">
+                      <textarea
+                        value={editNoteContent}
+                        onChange={(e) => setEditNoteContent(e.target.value)}
+                        className="w-full rounded-2xl border border-emerald-100 bg-white p-4 text-sm font-bold text-neutral-800 outline-none transition-all focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+                        rows={4}
+                      />
+                      <div className="flex justify-end gap-3">
+                        <button
+                          type="button"
+                          onClick={handleCancelEdit}
+                          className="px-4 py-2 text-xs font-black text-neutral-400 hover:text-neutral-600"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateNote(note.id)}
+                          disabled={!editNoteContent.trim() || isUpdatingNote}
+                          className="rounded-xl bg-emerald-600 px-6 py-2 text-xs font-black text-white shadow-lg shadow-emerald-200 transition-all hover:bg-emerald-700 disabled:opacity-50"
+                        >
+                          {isUpdatingNote ? 'Saving...' : 'Save'}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="text-sm font-bold text-neutral-600 leading-relaxed whitespace-pre-wrap break-words">
+                        {noteContent}
+                      </p>
+                      {note.content.length > 240 && (
+                        <button
+                          type="button"
+                          onClick={() => toggleNoteVisibility(note.id)}
+                          className="mt-2 text-xs font-black text-emerald-600 hover:text-emerald-700"
+                        >
+                          {isExpanded ? 'Show less' : 'Show more'}
+                        </button>
+                      )}
+                    </>
+                  )}
                 </div>
-                <p className="text-sm font-bold text-neutral-600 leading-relaxed">
-                  {note.content}
-                </p>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </div>

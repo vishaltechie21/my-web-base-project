@@ -1,51 +1,35 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import type { ReactNode } from 'react'
+import { useEffect, useState } from 'react'
+import { ThemeContext, type Theme } from './theme-context'
 
-type Theme = 'default' | 'aurora';
-
-interface ThemeContextType {
-  theme: Theme;
-  setTheme: (theme: Theme) => void;
-  toggleTheme: () => void;
-}
-
-const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
-
-export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(() => {
-    const savedTheme = localStorage.getItem('crm-theme') as Theme;
-    return savedTheme || 'default';
-  });
+    const savedTheme = localStorage.getItem('crm-theme') as Theme | null
+    return savedTheme || 'default'
+  })
 
   const setTheme = (newTheme: Theme) => {
-    setThemeState(newTheme);
-    localStorage.setItem('crm-theme', newTheme);
-  };
+    setThemeState(newTheme)
+    localStorage.setItem('crm-theme', newTheme)
+  }
 
   const toggleTheme = () => {
-    const newTheme = theme === 'default' ? 'aurora' : 'default';
-    setTheme(newTheme);
-  };
+    const newTheme = theme === 'default' ? 'aurora' : 'default'
+    setTheme(newTheme)
+  }
 
   useEffect(() => {
-    const root = window.document.documentElement;
-    root.classList.remove('theme-aurora');
-    
+    const root = window.document.documentElement
+    root.classList.remove('theme-aurora')
+
     if (theme === 'aurora') {
-      root.classList.add('theme-aurora');
+      root.classList.add('theme-aurora')
     }
-  }, [theme]);
+  }, [theme])
 
   return (
     <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>
       {children}
     </ThemeContext.Provider>
-  );
-};
-
-export const useTheme = () => {
-  const context = useContext(ThemeContext);
-  if (context === undefined) {
-    throw new Error('useTheme must be used within a ThemeProvider');
-  }
-  return context;
-};
+  )
+}

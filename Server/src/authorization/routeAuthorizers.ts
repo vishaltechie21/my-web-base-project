@@ -139,6 +139,10 @@ export const authz = {
   payments: {
     authenticated: authorize('users', 'view'),
   },
+  subscriptions: {
+    adminManage: authorize('users', 'view'),
+    orgView: authorize('users', 'view'),
+  },
   adminAnalytics: {
     view: authorizeAny([
       { module: 'leads', action: 'view' },
@@ -243,3 +247,4 @@ export const authz = {
     ]),
   },
 };
+
