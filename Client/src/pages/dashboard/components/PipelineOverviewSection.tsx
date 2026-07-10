@@ -205,7 +205,7 @@ function PipelineChart({ data, loading, userRole }: {
 /* ─── Section ─── */
 interface PipelineOverviewSectionProps {
   pipelineDateRange: { startYear: number; startMonth: number; endYear: number; endMonth: number }
-  setPipelineDateRange: (r: typeof pipelineDateRange) => void
+  setPipelineDateRange: (r: { startYear: number; startMonth: number; endYear: number; endMonth: number }) => void
   pipelineLoading: boolean
   pipelineAnalyticsData: PipelineAnalyticsData[] | undefined
   dashboardUser: CrmUserProfile | null

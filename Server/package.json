@@ -6,7 +6,7 @@
   "scripts": {
     "build": "tsc",
     "start": "NODE_ENV=production node dist/server.js",
-    "dev": "tsx watch server.ts",
+    "dev": "node --watch --import tsx server.ts",
     "dev:prod": "NODE_ENV=production tsx server.ts",
     "dev:old": "nodemon webhook.js",
     "test": "node test-webhook.js",
