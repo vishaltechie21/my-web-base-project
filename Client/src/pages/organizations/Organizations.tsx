@@ -567,6 +567,16 @@ export default function Organizations() {
             </div>
           </div>
 
+          {me?.role === 'administrator' && (
+            <button
+              onClick={() => void attemptNavigation('/organizations/createAdmin')}
+              className="inline-flex items-center justify-center px-4 py-2.5 sm:px-5 sm:py-3 bg-primary hover:bg-primary-dark text-white font-semibold text-sm rounded-xl transition-all duration-200 shadow-md hover:shadow-lg hover:-translate-y-0.5 cursor-pointer"
+            >
+              <i className="fas fa-plus mr-2 text-xs"></i>
+              Add Organization
+            </button>
+          )}
+
         </div>
       </div>
 
@@ -606,7 +616,10 @@ export default function Organizations() {
           <p className="text-neutral-600 mb-6 max-w-md mx-auto">
             Get started by creating your first organization. Each organization will have its own Organization with customizable permissions.
           </p>
-          <button className="inline-flex items-center px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer">
+          <button
+            onClick={() => void attemptNavigation('/organizations/createAdmin')}
+            className="inline-flex items-center px-6 py-3 bg-primary hover:bg-primary-dark text-white font-semibold rounded-xl transition-all duration-200 shadow-lg cursor-pointer"
+          >
             <i className="fas fa-plus mr-2"></i>
             Create First Organization
           </button>

@@ -20,10 +20,12 @@ import { useAuthorizationAccess } from './authorization-context'
 import { canAccessCrmModule, canAccessHrmsModule, resolveCrmEntryRoute } from '../../utils/resolveHomeRoute'
 import GlobalBirthdayBanner from './GlobalBirthdayBanner'
 import { ActivityTracker } from './ActivityTracker'
+import VLogoLoader from '../VLogoLoader'
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false)
+  const [addNewOpen, setAddNewOpen] = useState(false)
   
   const [autoSidebarMode, setAutoSidebarMode] = useState(true)
   const [userData, setUserData] = useState<{
@@ -54,6 +56,7 @@ export default function AppLayout() {
   const pageHint = useMemo(() => {
     const path = location.pathname
     if (path === '/dashboard') return 'Dashboard'
+    if (path.includes('/inventory/dashboard')) return 'Inventory Dashboard'
     if (path === '/hrms' || path === '/hrms/') return 'HRMS Dashboard'
     if (path.startsWith('/leads/profile/')) return 'Lead profile'
     if (path.startsWith('/hrms/')) {
@@ -449,130 +452,18 @@ export default function AppLayout() {
         
         {activeModule === 'crm' && (
           <aside
-            className={`hidden ${isSidebarExpanded ? 'w-72' : 'w-20'} shrink-0 my-4 ml-4 bg-white/95 backdrop-blur-lg shadow-xl lg:block z-40 transition-all duration-300 relative overflow-visible rounded-3xl border border-neutral-200/50 ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
-            onMouseEnter={handleSidebarMouseEnter}
-            onMouseLeave={handleSidebarMouseLeave}
+            className={`hidden lg:block shrink-0 h-full z-40 relative overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
           >
-            <div className="h-16 border-b border-neutral-100/80 px-3 lg:px-6 font-semibold text-primary flex items-center justify-between relative bg-gradient-to-br from-emerald-50/50 to-white rounded-t-3xl group">
-              <div
-                className={`flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity duration-200 ${isSidebarExpanded ? '' : 'justify-center w-full'}`}
-                onClick={() => { void handleSidebarLogoClick() }}
-                title="Go to Dashboard"
-              >
-                <div className="w-10 h-10 bg-emerald-500 rounded-xl flex items-center justify-center shadow-lg shadow-emerald-100 transform group-hover:scale-110 transition-transform duration-300">
-                   <i className="fas fa-rocket text-white text-lg"></i>
-                </div>
-                {isSidebarExpanded && (
-                  <div className="flex flex-col">
-                    <span className="text-neutral-900 font-bold text-xl leading-none tracking-tight">CRMHUB</span>
-                    <span className="text-emerald-600 text-[10px] uppercase font-bold tracking-widest mt-0.5">Real Estate AI</span>
-                  </div>
-                )}
-              </div>
-              
-              <div className={`absolute top-1/2 -translate-y-1/2 ${isSidebarExpanded ? 'right-3' : '-right-4'} z-[60] transition-opacity duration-200 ${isSidebarExpanded ? 'opacity-100' : (!autoSidebarMode ? 'opacity-100' : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto')}`}>
-                {isSidebarExpanded ? (
-                  <div className="flex items-center gap-2 bg-white/95 border border-neutral-200 rounded-md p-1">
-                    
-                    <button
-                      onClick={() => setAutoSidebarMode((m) => !m)}
-                      title={autoSidebarMode ? 'Auto sidebar: on' : 'Auto sidebar: off'}
-                      className="p-1 rounded-full hover:bg-white/10 transition text-white cursor-pointer"
-                    >
-                      {autoSidebarMode ? (
-                        <i className="fas fa-toggle-on text-white text-base" />
-                      ) : (
-                        <i className="fas fa-toggle-off text-white/50 text-base" />
-                      )}
-                    </button>
-                    {!autoSidebarMode && (
-                      <button
-                        onClick={handleManualSidebarClose}
-                        title="Collapse sidebar"
-                        className="p-1 rounded-full hover:bg-white/10 transition text-white cursor-pointer"
-                      >
-                        <i className="fas fa-chevron-left text-xs" />
-                      </button>
-                    )}
-                  </div>
-              ) : (
-                <div
-                  onClick={() => { void handleSidebarLogoClick() }}
-                  className="flex items-center justify-center h-full w-full cursor-pointer hover:opacity-95 transition-opacity"
-                  title="Go to Dashboard"
-                >
-                  <img src="/logo.png" alt="Maxpine CRM" className="w-10 h-10 object-contain brightness-0 invert" />
-                </div>
-              )}
-              </div>
-            </div>
-
-            {/* The white card body wrapper */}
-            <div className="bg-white border-r border-neutral-200 pt-4 h-[calc(100%-5rem)]">
-              <SidebarNav collapsed={!isSidebarExpanded} />
-            </div>
+            <SidebarNav isMobile={false} />
           </aside>
         )}
 
         
         {activeModule === 'hrms' && (
           <aside
-            className={`hidden ${isSidebarExpanded ? 'w-72' : 'w-20'} shrink-0 bg-white shadow-xl lg:block transition-all duration-300 relative overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
-            onMouseEnter={handleSidebarMouseEnter}
-            onMouseLeave={handleSidebarMouseLeave}
+            className={`hidden lg:block shrink-0 h-full z-40 relative overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
           >
-            <div className={`relative flex items-center justify-between overflow-hidden bg-gradient-to-br from-[#20AE9B] to-[#15786b] transition-all duration-300 rounded-bl-[24px] h-20 ${isSidebarExpanded ? 'p-4' : 'p-2'}`}>
-              {isSidebarExpanded ? (
-                <div className="flex items-center justify-between w-full">
-                  <div
-                    onClick={() => { void handleSidebarLogoClick() }}
-                    className="flex items-center gap-3 cursor-pointer hover:opacity-95 transition-opacity"
-                    title="Go to Dashboard"
-                  >
-                    <img src="/logo.png" alt="Maxpine CRM" className="w-11 h-11 object-contain brightness-0 invert" />
-                    <span className="text-white font-bold text-base tracking-wide whitespace-nowrap">
-                      {sidebarBrand}
-                    </span>
-                  </div>
-                  
-                  {/* Collapse Mode / Manual Controls */}
-                  <div className="flex items-center gap-1.5 bg-white/10 border border-white/20 rounded-full p-1 shrink-0">
-                    <button
-                      onClick={() => setAutoSidebarMode((m) => !m)}
-                      title={autoSidebarMode ? 'Auto sidebar: on' : 'Auto sidebar: off'}
-                      className="p-1 rounded-full hover:bg-white/10 transition text-white cursor-pointer"
-                    >
-                      {autoSidebarMode ? (
-                        <i className="fas fa-toggle-on text-white text-base" />
-                      ) : (
-                        <i className="fas fa-toggle-off text-white/50 text-base" />
-                      )}
-                    </button>
-                    {!autoSidebarMode && (
-                      <button
-                        onClick={handleManualSidebarClose}
-                        title="Collapse sidebar"
-                        className="p-1 rounded-full hover:bg-white/10 transition text-white cursor-pointer"
-                      >
-                        <i className="fas fa-chevron-left text-xs" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <div
-                  onClick={() => { void handleSidebarLogoClick() }}
-                  className="flex items-center justify-center h-full w-full cursor-pointer hover:opacity-95 transition-opacity"
-                  title="Go to Dashboard"
-                >
-                  <img src="/logo.png" alt="Maxpine CRM" className="w-10 h-10 object-contain brightness-0 invert" />
-                </div>
-              )}
-            </div>
-
-            <div className="bg-white border-r border-neutral-200 pt-4 h-[calc(100%-5rem)]">
-              <HRMSSidebarNav collapsed={!isSidebarExpanded} />
-            </div>
+            <HRMSSidebarNav isMobile={false} />
           </aside>
         )}
 
@@ -613,7 +504,7 @@ export default function AppLayout() {
                       </div>
                     )
                   ) : (
-                    <img src="/logo.png" alt="Maxpine CRM" className="w-12 h-12 object-contain" />
+                    <VLogoLoader size="sm" animate={false} />
                   )}
                   <span className="text-primary font-bold">{sidebarBrand}</span>
                 </div>
@@ -627,9 +518,9 @@ export default function AppLayout() {
               </div>
               <div className="flex-1 min-h-0 h-auto overflow-hidden pt-4">
                 {isHRMSModule ? (
-                  <HRMSSidebarNav onNavigate={() => setSidebarOpen(false)} />
+                  <HRMSSidebarNav onNavigate={() => setSidebarOpen(false)} isMobile={true} />
                 ) : (
-                  <SidebarNav onNavigate={() => setSidebarOpen(false)} />
+                  <SidebarNav onNavigate={() => setSidebarOpen(false)} isMobile={true} />
                 )}
               </div>
             </aside>
@@ -638,128 +529,167 @@ export default function AppLayout() {
 
         
         <main className="flex-1 flex flex-col min-h-0 overflow-hidden min-w-0">
-          <header className="relative z-50 flex h-20 shrink-0 w-full items-center justify-between gap-3 bg-[#20AE9B] px-3 shadow-[0_2px_4px_rgba(0,0,0,0.08)] lg:px-6 text-white rounded-br-[24px]">
+          <header className="relative z-50 flex h-16 shrink-0 w-full items-center justify-between gap-3 bg-gradient-to-r from-primary-50/30 via-white to-primary-50/20 border-b border-primary-100/40 shadow-sm px-3 lg:px-5">
+
+            {/* ── Left: hamburger + logo/user info ── */}
             <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-              {/* Mobile menu button */}
+
+              {/* Mobile hamburger */}
               <button
                 aria-label="Open sidebar"
-                className="rounded-xl border border-transparent p-2.5 text-white transition-all duration-200 hover:bg-white/10 hover:shadow-sm lg:hidden cursor-pointer disabled:opacity-40"
+                className="rounded-xl p-2 text-neutral-500 hover:bg-neutral-100 transition-colors lg:hidden cursor-pointer disabled:opacity-40"
                 onClick={() => setSidebarOpen(true)}
                 disabled={shouldDisableNavigation}
               >
-                <i className="fa-solid fa-bars text-lg" aria-hidden></i>
+                <i className="fa-solid fa-bars text-base" aria-hidden />
               </button>
-              {/* Desktop expand button — shown in navbar when sidebar is collapsed in manual mode */}
+
+              {/* Desktop sidebar expand (manual mode) */}
               {!isSidebarExpanded && !autoSidebarMode && (
                 <button
                   onClick={handleManualSidebarOpen}
                   title="Open sidebar"
                   aria-label="Open sidebar"
-                  className="hidden lg:inline-flex items-center justify-center h-8 w-8 rounded-lg border border-white/30 bg-white/10 text-white hover:bg-white/20 hover:border-white/50 transition-all duration-200 cursor-pointer disabled:opacity-40 shrink-0 lg:-ml-3"
+                  className="hidden lg:inline-flex items-center justify-center h-8 w-8 rounded-lg border border-neutral-200 text-neutral-500 hover:bg-neutral-50 hover:border-primary/30 hover:text-primary transition-all cursor-pointer disabled:opacity-40 shrink-0"
                   disabled={shouldDisableNavigation}
                 >
                   <i className="fas fa-chevron-right text-xs" />
                 </button>
               )}
-              <div className="hidden min-w-0 lg:flex items-center gap-3">
-                <div className="relative">
-                  <span className="absolute -inset-0.5 rounded-2xl bg-white/10 opacity-80 blur-sm" aria-hidden />
-                  <span className="relative flex rounded-2xl bg-white p-0.5 shadow-sm ring-1 ring-white/10">
-                    <Avatar name={displayName} imageSrc={displayImage} size="sm" />
-                  </span>
+
+              {/* Page Breadcrumb / Navigation Info */}
+              <div className="hidden lg:flex flex-col justify-center min-w-0">
+                <div className="flex items-center gap-2 text-[10px] font-bold text-neutral-400 uppercase tracking-widest leading-none">
+                  <span>{isHRMSModule ? 'HRMS' : 'CRM'}</span>
+                  <i className="fa-solid fa-chevron-right text-[8px] opacity-60" />
+                  <span className="text-primary font-bold">{pageHint}</span>
                 </div>
-                <div className="min-w-0 flex flex-col justify-center">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-sm font-semibold tracking-tight text-white">
-                      Welcome back, {displayName}
-                    </span>
-                    {profile && (
-                      <span className="hidden xl:inline-flex items-center rounded-full border border-white/20 bg-white/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
-                        {profile.designation || formatRoleLabel(normalizeRole(profile.role))}
-                      </span>
-                    )}
-                  </div>
-                  <span className="truncate text-xs text-teal-50/80">{pageHint}</span>
-                </div>
+                <span className="truncate text-[11px] text-neutral-400 font-medium mt-1 leading-none">
+                  {location.pathname === '/dashboard'
+                    ? `Welcome back, ${displayName}! Here's what's happening today.`
+                    : `Viewing ${pageHint.toLowerCase()} section`}
+                </span>
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-              
-              
+
+            {/* ── Right: module toggle + actions + notifications + profile ── */}
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+
+              {/* Module toggle */}
               {showModuleToggle && (
-                  <div className="flex items-center gap-2 border-r border-white/20 pr-3 mr-2">
-                    <button
-                      onClick={async () => {
-                        const target = resolveCrmEntryRoute(
-                          profile ?? null,
-                          hasPermission,
-                          hasFeature,
-                          can
-                        )
-                        const ok = await attemptNavigation(target)
-                        if (ok) setActiveModule('crm')
-                      }}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer sm:text-sm ${activeModule === 'crm'
-                        ? 'bg-white text-[#20AE9B] shadow-sm border border-transparent'
-                        : 'text-white border border-white/60 hover:text-white hover:bg-white/10'
-                        }`}
-                      title="Switch to CRM"
-                    >
-                      <i className="fas fa-briefcase text-xs opacity-90 sm:text-sm"></i>
-                      <span className="hidden sm:inline">CRM</span>
-                    </button>
-                    {profile?.role === 'administrator' && selectedOrgForHRMS ? (
-                      <div className="flex items-center gap-0.5">
-                        <button
-                          onClick={async () => {
-                            const ok = await attemptNavigation('/hrms')
-                            if (ok) setActiveModule('hrms')
-                          }}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer sm:text-sm ${activeModule === 'hrms'
-                            ? 'bg-white text-[#20AE9B] shadow-sm border border-transparent'
-                            : 'text-white border border-white/60 hover:text-white hover:bg-white/10'
-                            }`}
-                          title={`HRMS - ${selectedOrgForHRMS.name}`}
-                        >
-                          <i className="fas fa-user-tie text-xs opacity-90 sm:text-sm"></i>
-                          <span className="hidden sm:inline">HRMS</span>
-                        </button>
-                        {availableOrgsCount > 1 && (
-                          <button
-                            onClick={async () => await handleSelectOrganizationForHRMS()}
-                            className={`inline-flex h-8 w-8 items-center justify-center rounded-full text-xs font-medium transition-all duration-200 cursor-pointer ${activeModule === 'hrms'
-                              ? 'bg-white/20 text-white hover:bg-white/30'
-                              : 'text-white/80 hover:bg-white/10'
-                              }`}
-                            title="Change Organization"
-                          >
-                            <i className="fas fa-exchange-alt text-sm"></i>
-                          </button>
-                        )}
-                      </div>
-                    ) : (
+                <div className="flex items-center gap-0.5 bg-neutral-50 rounded-xl p-0.5 border border-neutral-200/60 mr-1 animate-fade-in">
+                  {/* CRM tab */}
+                  <button
+                    onClick={async () => {
+                      const target = resolveCrmEntryRoute(profile ?? null, hasPermission, hasFeature, can)
+                      const ok = await attemptNavigation(target)
+                      if (ok) setActiveModule('crm')
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all cursor-pointer ${
+                      activeModule === 'crm'
+                        ? 'bg-white text-primary shadow-sm border border-primary/10'
+                        : 'text-neutral-500 hover:text-neutral-700'
+                    }`}
+                    title="Switch to CRM"
+                  >
+                    <i className="fas fa-briefcase text-[10px]" />
+                    <span className="hidden sm:inline">CRM</span>
+                  </button>
+
+                  {/* HRMS tab */}
+                  {profile?.role === 'administrator' && selectedOrgForHRMS ? (
+                    <div className="flex items-center gap-0.5">
                       <button
                         onClick={async () => {
-                          if (profile?.role === 'administrator') {
-                            await handleSelectOrganizationForHRMS()
-                            return
-                          }
                           const ok = await attemptNavigation('/hrms')
                           if (ok) setActiveModule('hrms')
                         }}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer sm:text-sm ${activeModule === 'hrms'
-                          ? 'bg-white text-[#20AE9B] shadow-sm border border-transparent'
-                          : 'text-white border border-white/60 hover:text-white hover:bg-white/10'
-                          }`}
-                        title="Switch to HRMS"
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all cursor-pointer ${
+                          activeModule === 'hrms'
+                            ? 'bg-white text-primary shadow-sm border border-primary/10'
+                            : 'text-neutral-500 hover:text-neutral-700'
+                        }`}
+                        title={`HRMS — ${selectedOrgForHRMS.name}`}
                       >
-                        <i className="fas fa-user-tie text-xs opacity-90 sm:text-sm"></i>
+                        <i className="fas fa-user-tie text-[10px]" />
                         <span className="hidden sm:inline">HRMS</span>
                       </button>
-                    )}
-                  </div>
+                      {availableOrgsCount > 1 && (
+                        <button
+                          onClick={async () => await handleSelectOrganizationForHRMS()}
+                          className="h-6 w-6 flex items-center justify-center rounded-lg text-neutral-400 hover:bg-white hover:text-primary transition-all cursor-pointer"
+                          title="Change Organisation"
+                        >
+                          <i className="fas fa-exchange-alt text-[10px]" />
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <button
+                      onClick={async () => {
+                        if (profile?.role === 'administrator') { await handleSelectOrganizationForHRMS(); return }
+                        const ok = await attemptNavigation('/hrms')
+                        if (ok) setActiveModule('hrms')
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all cursor-pointer ${
+                        activeModule === 'hrms'
+                          ? 'bg-white text-primary shadow-sm border border-primary/10'
+                          : 'text-neutral-500 hover:text-neutral-700'
+                      }`}
+                      title="Switch to HRMS"
+                    >
+                      <i className="fas fa-user-tie text-[10px]" />
+                      <span className="hidden sm:inline">HRMS</span>
+                    </button>
+                  )}
+                </div>
               )}
+
+              {/* Add New (dashboard only) */}
+              {location.pathname === '/dashboard' && (
+                <div className="relative">
+                  <button
+                    onClick={() => setAddNewOpen(!addNewOpen)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-white hover:bg-primary-dark transition-colors shadow-sm cursor-pointer"
+                  >
+                    <i className="fas fa-plus text-[10px]" />
+                    <span className="hidden sm:inline">Add New</span>
+                    <i className="fas fa-chevron-down text-[9px] opacity-70" />
+                  </button>
+                  {addNewOpen && (
+                    <div className="absolute top-full mt-2 right-0 w-44 rounded-xl bg-white text-neutral-800 shadow-xl border border-neutral-100 py-1.5 z-[100]">
+                      <button
+                        onClick={async () => { setAddNewOpen(false); await attemptNavigation('/leads') }}
+                        className="w-full text-left px-4 py-2 text-xs font-semibold hover:bg-neutral-50 transition-colors flex items-center gap-2"
+                      >
+                        <i className="fas fa-user-plus text-neutral-400 w-4" />
+                        Add New Lead
+                      </button>
+                      <button
+                        onClick={async () => { setAddNewOpen(false); await attemptNavigation('/activities') }}
+                        className="w-full text-left px-4 py-2 text-xs font-semibold hover:bg-neutral-50 transition-colors flex items-center gap-2"
+                      >
+                        <i className="fas fa-tasks text-neutral-400 w-4" />
+                        Create Task
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Search */}
+              <button
+                onClick={async () => { await attemptNavigation('/leads') }}
+                className="h-8 w-8 flex items-center justify-center rounded-full border border-neutral-200/80 text-neutral-500 hover:bg-neutral-50 hover:text-primary hover:border-primary/30 hover:shadow-[0_0_12px_rgba(32,174,155,0.08)] transition-all duration-200 cursor-pointer"
+                title="Search leads"
+              >
+                <i className="fas fa-search text-[11px]" />
+              </button>
+
+              {/* Notifications */}
               <NotificationCentre />
+
+              {/* Profile */}
               <ProfileDropdown userData={dropdownData} avatarImage={displayImage} formatRoleLabel={formatRoleLabel} />
             </div>
           </header>

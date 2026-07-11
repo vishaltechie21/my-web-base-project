@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Maxpine ERP",
-    "slug": "maxpine-erp",
+    "name": "Vishray CRM",
+    "slug": "vishray-crm-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -10,7 +10,7 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.maxpine.erp"
+      "bundleIdentifier": "com.vishray.crm"
     },
     "android": {
       "adaptiveIcon": {
@@ -19,7 +19,7 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.maxpine.erp"
+      "package": "com.vishray.crm"
     },
     "web": {
       "output": "static",

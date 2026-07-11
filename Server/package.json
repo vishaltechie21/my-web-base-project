@@ -1,12 +1,12 @@
 {
-  "name": "maxpine-crm-backend",
+  "name": "vishray-crm-backend",
   "version": "1.0.0",
-  "description": "TypeScript backend server for Maxpine CRM with Google Ads integration",
+  "description": "TypeScript backend server for Vishray CRM with Google Ads integration",
   "main": "dist/server.js",
   "scripts": {
     "build": "tsc",
     "start": "NODE_ENV=production node dist/server.js",
-    "dev": "tsx watch server.ts",
+    "dev": "node --watch --import tsx server.ts",
     "dev:prod": "NODE_ENV=production tsx server.ts",
     "dev:old": "nodemon webhook.js",
     "test": "node test-webhook.js",
@@ -85,6 +85,6 @@
     "express",
     "crm"
   ],
-  "author": "Maxpine Technologies",
+  "author": "Vishray Technology Product",
   "license": "MIT"
 }

@@ -123,7 +123,7 @@ async function selectOrganization(organizations: Organization[]): Promise<string
 
 async function createUser() {
   console.log('\n╔═══════════════════════════════════════════════════════════╗');
-  console.log('║       🚀 Maxpine ERP - Create User (Interactive)        ║');
+  console.log('║       🚀 Vishray CRM - Create User (Interactive)        ║');
   console.log('╚═══════════════════════════════════════════════════════════╝\n');
 
   try {

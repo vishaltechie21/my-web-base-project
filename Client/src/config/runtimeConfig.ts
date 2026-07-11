@@ -15,18 +15,18 @@ export type RuntimePublicConfig = {
 
 declare global {
   interface Window {
-    __MAXPINE_PUBLIC_CONFIG__?: RuntimePublicConfig
+    __VISHRAY_PUBLIC_CONFIG__?: RuntimePublicConfig
   }
 }
 
 export function getRuntimePublicConfig(): RuntimePublicConfig | undefined {
   if (typeof window === 'undefined') return undefined
-  return window.__MAXPINE_PUBLIC_CONFIG__
+  return window.__VISHRAY_PUBLIC_CONFIG__
 }
 
 export async function loadRuntimePublicConfig(): Promise<void> {
   if (typeof window === 'undefined') return
-  if (window.__MAXPINE_PUBLIC_CONFIG__) return
+  if (window.__VISHRAY_PUBLIC_CONFIG__) return
 
   try {
     const response = await fetch(`${API_BASE_URL}/api/public-config`)
@@ -40,7 +40,7 @@ export async function loadRuntimePublicConfig(): Promise<void> {
     }
 
     if (body.success && body.data) {
-      window.__MAXPINE_PUBLIC_CONFIG__ = {
+      window.__VISHRAY_PUBLIC_CONFIG__ = {
         supabaseUrl: body.data.supabaseUrl,
         supabaseAnonKey: body.data.supabaseAnonKey,
         firebase: body.data.firebase

@@ -4,7 +4,7 @@ import { HierarchyService } from '../authorization/HierarchyService.js';
 async function main() {
   console.log('=== RUNNING BACKEND QUERY TEST ===');
 
-  const orgId = '44b4924c-faa4-4e63-815d-13f359fbfc4e'; // Maxpine Technology
+  const orgId = '44b4924c-faa4-4e63-815d-13f359fbfc4e'; // Vishray Technology Product
 
   // 1. Get descendant IDs
   const descendants = await HierarchyService.getDescendantUserIds(orgId, orgId);

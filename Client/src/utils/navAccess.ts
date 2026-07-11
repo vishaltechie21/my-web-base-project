@@ -35,69 +35,75 @@ export function getSidebarAccess(
   hasTeamMembers: boolean = false
 ) {
   const role = profile?.role;
+  const isSystemAdmin = role === 'administrator';
 
-  const canAccessLeads = canUserViewLeads(profile, hasPermission, hasFeature);
-  const showOpenTasks = canUserViewOpenTasks(profile, hasPermission, hasFeature);
-  const showClosedTasks = canUserViewClosedTasks(profile, hasPermission, hasFeature);
-  const showTaskPerformance = canUserViewTaskPerformance(
+  const canAccessLeads = !isSystemAdmin && canUserViewLeads(profile, hasPermission, hasFeature);
+  const showOpenTasks = !isSystemAdmin && canUserViewOpenTasks(profile, hasPermission, hasFeature);
+  const showClosedTasks = !isSystemAdmin && canUserViewClosedTasks(profile, hasPermission, hasFeature);
+  const showTaskPerformance = !isSystemAdmin && canUserViewTaskPerformance(
     profile,
     hasPermission,
     hasFeature,
     { hasTeamMembers }
   );
-  const canAccessTasks = showOpenTasks || showClosedTasks || showTaskPerformance;
+  const canAccessTasks = !isSystemAdmin && (showOpenTasks || showClosedTasks || showTaskPerformance);
 
-  const showCallHistory = canUserViewCallHistory(profile, hasPermission, hasFeature);
-  const showCallerDesk = canUserViewCallerDesk(profile, hasPermission, hasFeature);
-  const showIvrWale = canUserViewIvrWale(profile, hasPermission, hasFeature);
-  const showLiveCalls = canUserViewLiveCalls(profile, hasPermission, hasFeature);
+  const showCallHistory = !isSystemAdmin && canUserViewCallHistory(profile, hasPermission, hasFeature);
+  const showCallerDesk = !isSystemAdmin && canUserViewCallerDesk(profile, hasPermission, hasFeature);
+  const showIvrWale = !isSystemAdmin && canUserViewIvrWale(profile, hasPermission, hasFeature);
+  const showLiveCalls = !isSystemAdmin && canUserViewLiveCalls(profile, hasPermission, hasFeature);
   const canAccessCalling =
-    (showCallHistory || showLiveCalls) && role !== 'administrator' && hasFeature('calling');
+    !isSystemAdmin && (showCallHistory || showLiveCalls) && hasFeature('calling');
 
-  const showDeals = canUserViewDeals(profile, hasPermission, hasFeature);
-  const showWonDeals = canUserViewWonDeals(profile, hasPermission, hasFeature);
-  const showLostDeals = canUserViewLostDeals(profile, hasPermission, hasFeature);
-  const showReopenRequests = canUserViewReopenRequests(profile, hasPermission, hasFeature);
+  const showDeals = !isSystemAdmin && canUserViewDeals(profile, hasPermission, hasFeature);
+  const showWonDeals = !isSystemAdmin && canUserViewWonDeals(profile, hasPermission, hasFeature);
+  const showLostDeals = !isSystemAdmin && canUserViewLostDeals(profile, hasPermission, hasFeature);
+  const showReopenRequests = !isSystemAdmin && canUserViewReopenRequests(profile, hasPermission, hasFeature);
   const showUnitReleaseRequests =
+    !isSystemAdmin &&
     (role === 'agent' || role === 'channel_partner') &&
     canAccessFeatureModule('deals', hasFeature, hasPermission);
   const showManagerUnitReleaseRequests =
-    role === 'manager' && canUserViewDeals(profile, hasPermission, hasFeature);
+    !isSystemAdmin && role === 'manager' && canUserViewDeals(profile, hasPermission, hasFeature);
   const canAccessDealsMenu =
-    showDeals ||
+    !isSystemAdmin &&
+    (showDeals ||
     showWonDeals ||
     showLostDeals ||
     showReopenRequests ||
-    showUnitReleaseRequests;
+    showUnitReleaseRequests);
 
-  const hasTeamManagementFeature = hasFeature('team_management');
-  const teamAdminAccess = hasTeamAdminPermission(hasPermission);
-  const showTeamSection = role === 'organization' || teamAdminAccess;
+  const hasTeamManagementFeature = !isSystemAdmin && hasFeature('team_management');
+  const teamAdminAccess = !isSystemAdmin && hasTeamAdminPermission(hasPermission);
+  const showTeamSection = !isSystemAdmin && (role === 'organization' || teamAdminAccess);
   const showScopedTeamLink =
-    (canAccessFeatureModule('team_management', hasFeature, hasPermission) &&
+    !isSystemAdmin &&
+    ((canAccessFeatureModule('team_management', hasFeature, hasPermission) &&
       hasPermission('module_access_team')) ||
-    hasTeamMembers;
-  const showOrgTeamPage = role === 'organization';
-  const showMyTeamLink = showScopedTeamLink && role !== 'organization';
+    hasTeamMembers);
+  const showOrgTeamPage = !isSystemAdmin && role === 'organization';
+  const showMyTeamLink = !isSystemAdmin && showScopedTeamLink && role !== 'organization';
   const canAccessTeamManagement =
-    hasTeamManagementFeature && (showTeamSection || showScopedTeamLink);
+    !isSystemAdmin && hasTeamManagementFeature && (showTeamSection || showScopedTeamLink);
 
   const canCreateLeads =
-    role !== 'administrator' &&
+    !isSystemAdmin &&
     hasFeature('leads') &&
     can('leads', 'create');
-  const canImportLeads = hasFeature('leads') && can('leads', 'export');
+  const canImportLeads = !isSystemAdmin && hasFeature('leads') && can('leads', 'export');
 
   const canAccessWhatsapp =
-    role === 'organization' || (hasFeature('integrations') && can('integrations', 'whatsapp'));
+    !isSystemAdmin &&
+    (role === 'organization' || (hasFeature('integrations') && can('integrations', 'whatsapp')));
   const canAccessGoogleAds =
-    role === 'organization' || (hasFeature('integrations') && can('integrations', 'google_ads'));
+    !isSystemAdmin &&
+    (role === 'organization' || (hasFeature('integrations') && can('integrations', 'google_ads')));
 
-  const showOrgSection =
-    role === 'administrator' && hasFeature('organizations_management');
+  const showOrgSection = isSystemAdmin;
 
   const hasInventoryManagementFeature =
-    role === 'organization' ||
+    !isSystemAdmin &&
+    (role === 'organization' ||
     canAccessFeatureModule('units', hasFeature, hasPermission) ||
     hasPermission('module_access_inventory') ||
     hasPermission('access_units_table_view') ||
@@ -114,7 +120,7 @@ export function getSidebarAccess(
     hasPermission('view_tooltip_registry') ||
     hasPermission('view_plot_resell') ||
     hasPermission('view_tooltip_resell') ||
-    hasPermission('can_see_overdue_price');
+    hasPermission('can_see_overdue_price'));
 
   return {
     canAccessLeads,
@@ -149,7 +155,9 @@ export function getSidebarAccess(
       canAccessFeatureModule('assignment_rules', hasFeature, hasPermission),
     hasIntegrationsFeature:
       hasFeature('integrations') &&
-      canAccessFeatureModule('integrations', hasFeature, hasPermission),
+      (role === 'organization' ||
+        role === 'administrator' ||
+        canAccessFeatureModule('integrations', hasFeature, hasPermission)),
     hasInventoryManagementFeature,
     hasLiveMessagesFeature: hasFeature('live_messages'),
     // All users can access support tickets page to see their own tickets

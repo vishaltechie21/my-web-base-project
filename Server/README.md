@@ -1,6 +1,6 @@
-# Maxpine CRM Backend Server
+# Vishray CRM Backend Server
 
-This is a TypeScript Express.js backend server for Maxpine CRM with Google Ads integration, webhook handling, and API endpoints.
+This is a TypeScript Express.js backend server for Vishray CRM with Google Ads integration, webhook handling, and API endpoints.
 
 ## Project Structure
 

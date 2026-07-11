@@ -4,6 +4,8 @@ import type { CrmRole, OrganizationPermission, CRMFeature } from '../../types/us
 import type { CreateSubscriptionInput, SubscriptionAddonModule, SubscriptionPlanTemplate, SubscriptionType } from '../../types/subscription'
 import { CORE_PERMISSIONS, HRMS_PERMISSIONS, PERMISSION_DESCRIPTIONS, getRequiredFeatureForPermission } from '../../utils/permissions'
 import { FEATURE_ICONS } from '../../utils/features'
+import { stripPermissionsForFeatures } from '../../utils/permissions'
+import FeaturePermissionsPanel from '../../components/organizations/FeaturePermissionsPanel'
 import { sendOrganizationWelcomeNotification } from '../../utils/notifications'
 import { DefaultRulesService } from '../../services/defaultRulesService'
 import { UserService } from '../../services/userService'
@@ -384,15 +386,12 @@ export default function AddOrganization() {
     }))
   }
 
-// Drop HRMS-specific permissions if HRMS feature is turned off
-useEffect(() => {
-  if (!hrmsFeatureSelected) {
+  useEffect(() => {
     setOrganization(prev => ({
       ...prev,
-      permissions: prev.permissions.filter(permission => CORE_PERMISSIONS.includes(permission))
+      permissions: stripPermissionsForFeatures(prev.permissions, prev.features)
     }))
-  }
-}, [hrmsFeatureSelected])
+  }, [organization.features])
 
   // Load current actor role; only Administrator can create bundles
   useEffect(() => {
@@ -730,6 +729,8 @@ useEffect(() => {
       if (organization._pendingFile) {
         orgImageUrl = await UploadService.uploadFile(organization._pendingFile, 'profile_images')
       }
+
+      const sanitizedPermissions = stripPermissionsForFeatures(organization.permissions, organization.features)
 
       // 1) Create organization using backend API (secure password hashing on backend)
       const orgResult = await UserService.createOrganization({
@@ -1331,7 +1332,7 @@ useEffect(() => {
           <div>
             <div className="flex items-center mb-6">
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-100">
-                <i className="fas fa-puzzle-piece text-primary text-xl"></i>
+                <i className="fas fa-cubes text-primary text-xl"></i>
               </div>
               <div className="ml-4">
                 <h2 className="text-2xl font-bold text-neutral-800">Subscription Modules</h2>
@@ -1731,7 +1732,6 @@ useEffect(() => {
                       onChange={(e) => {
                         setShowStatusOptions(e.target.checked)
                         if (!e.target.checked) {
-                          // If unchecking, clear all selected statuses
                           setOrganization(prev => ({
                             ...prev,
                             leadStatuses: []
@@ -1763,7 +1763,6 @@ useEffect(() => {
                 </label>
               </div>
 
-              
               {showStatusOptions && (
                 <div className="mt-4 ml-9 p-4 bg-neutral-50 rounded-lg border border-neutral-200">
                   <div className="mb-3">
