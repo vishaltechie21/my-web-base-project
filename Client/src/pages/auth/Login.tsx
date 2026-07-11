@@ -141,7 +141,7 @@ export default function Login() {
     <div className="min-h-screen flex overflow-hidden bg-white">
 
       {/* ══════════════════ LEFT — Login Form ══════════════════ */}
-      <div className="w-full lg:w-[420px] xl:w-[460px] shrink-0 flex flex-col justify-between px-8 sm:px-10 py-10 bg-white border-r border-neutral-100 relative z-10">
+      <div className="w-full lg:w-[480px] xl:w-[520px] shrink-0 flex flex-col justify-between px-10 sm:px-14 py-10 bg-white border-r border-neutral-100 relative z-10">
 
         {/* Vertically centered form container */}
         <div className="my-auto w-full max-w-sm mx-auto">
@@ -298,59 +298,56 @@ export default function Login() {
         <div className="pointer-events-none absolute -top-32 -right-32 w-96 h-96 rounded-full bg-[var(--color-primary-100)] blur-3xl opacity-40" />
         <div className="pointer-events-none absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-[var(--color-primary-50)] blur-3xl opacity-60" />
 
-        <div className="relative z-10 flex flex-col h-full px-10 xl:px-16 py-10 justify-between">
+        <div className="relative z-10 flex flex-col h-full px-10 xl:px-14 py-10 gap-6">
 
-          {/* Top spacer (since support box is removed, this ensures clean vertical grid alignment) */}
-          <div className="h-8" />
-
-          {/* Hero text */}
-          <div className="relative flex items-center justify-between mb-8 min-h-[220px]">
-            {/* Left side text */}
-            <div className="flex-1 max-w-lg z-10">
+          {/* Hero text + building image */}
+          <div className="relative flex items-start justify-between min-h-[200px]">
+            {/* Left text */}
+            <div className="flex-1 max-w-[55%] z-10">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-primary-50)] border border-[var(--color-primary-100)] px-3 py-1 text-[11px] font-bold text-[var(--color-primary)] mb-4">
                 <SparkleIcon />
                 All-in-One Business Management
               </span>
-              <h2 className="text-3xl xl:text-4xl font-extrabold text-neutral-900 leading-tight mb-3">
+              <h2 className="text-3xl xl:text-[2.4rem] font-extrabold text-neutral-900 leading-tight mb-3">
                 Manage your entire business<br />
                 from <span className="text-[var(--color-primary)] font-extrabold">one powerful platform</span>
               </h2>
-              <p className="text-sm text-neutral-500 max-w-md leading-relaxed">
-                Streamline your operations, boost productivity, and grow your business with Vishray CRM.
+              <p className="text-sm text-neutral-500 leading-relaxed">
+                Streamline your operations, boost productivity, and<br />grow your business with Vishray CRM.
               </p>
             </div>
 
-            {/* Right side Image */}
-            <div className="hidden xl:flex absolute right-0 top-0 bottom-0 w-[440px] items-center justify-end pointer-events-none z-0 overflow-hidden">
+            {/* Building image — top-right, fills the hero height */}
+            <div className="absolute right-0 top-0 w-[48%] h-full pointer-events-none overflow-hidden rounded-xl">
               <img
                 src="/login_showcase_buildings.png"
                 alt="Vishray CRM Showcase"
-                className="w-full h-full object-cover object-left"
+                className="w-full h-full object-cover object-center"
                 style={{
-                  maskImage: 'linear-gradient(to left, rgba(0,0,0,0.95) 60%, rgba(0,0,0,0) 100%)',
-                  WebkitMaskImage: 'linear-gradient(to left, rgba(0,0,0,0.95) 60%, rgba(0,0,0,0) 100%)'
+                  maskImage: 'linear-gradient(to left, rgba(0,0,0,1) 55%, rgba(0,0,0,0) 100%)',
+                  WebkitMaskImage: 'linear-gradient(to left, rgba(0,0,0,1) 55%, rgba(0,0,0,0) 100%)'
                 }}
               />
             </div>
           </div>
 
           {/* Feature cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
             {FEATURES.map((f) => (
               <div
                 key={f.title}
-                className="bg-white rounded-2xl border border-neutral-100 shadow-sm p-5 flex flex-col gap-4 hover:shadow-md hover:-translate-y-0.5 transition-all duration-300"
+                className="bg-white rounded-2xl border border-neutral-100 shadow-sm p-4 flex flex-col gap-3 hover:shadow-md hover:-translate-y-0.5 transition-all duration-300"
               >
-                <span className={`w-10 h-10 rounded-xl flex items-center justify-center ${f.iconBg} shrink-0`}>
-                  <i className={`fas ${f.icon} text-lg ${f.iconColor}`} />
+                <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${f.iconBg} shrink-0`}>
+                  <i className={`fas ${f.icon} text-base ${f.iconColor}`} />
                 </span>
                 <div>
-                  <p className="text-sm font-extrabold text-neutral-800 mb-1">{f.title}</p>
-                  <p className="text-xs text-neutral-400 leading-normal min-h-[32px]">{f.desc}</p>
+                  <p className="text-xs font-extrabold text-neutral-800 mb-0.5">{f.title}</p>
+                  <p className="text-[11px] text-neutral-400 leading-normal">{f.desc}</p>
                 </div>
-                <ul className="space-y-2 mt-auto">
+                <ul className="space-y-1.5 mt-auto">
                   {f.points.map(pt => (
-                    <li key={pt} className="flex items-center gap-2 text-xs text-neutral-600 font-medium">
+                    <li key={pt} className="flex items-center gap-1.5 text-[11px] text-neutral-600 font-medium">
                       <i className={`fas fa-circle-check text-xs ${f.pointColor}`} />
                       {pt}
                     </li>
@@ -361,19 +358,19 @@ export default function Login() {
           </div>
 
           {/* Stats row */}
-          <div className="bg-white rounded-2xl border border-neutral-100 shadow-sm p-4">
-            <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 divide-y xl:divide-y-0 xl:divide-x divide-neutral-100">
+          <div className="bg-white rounded-2xl border border-neutral-100 shadow-sm px-4 py-3">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 divide-y xl:divide-y-0 xl:divide-x divide-neutral-100">
               {STATS.map((s, i) => (
                 <div
                   key={s.label}
-                  className={`flex items-center gap-3.5 px-4 ${i > 0 && i !== 2 ? 'xl:pl-6' : ''} ${i > 1 ? 'pt-4 xl:pt-0' : ''}`}
+                  className={`flex items-center gap-3 px-3 ${i > 1 ? 'pt-3 xl:pt-0' : ''}`}
                 >
-                  <span className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${s.bg}`}>
-                    <i className={`fas ${s.icon} text-base ${s.color}`} />
+                  <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${s.bg}`}>
+                    <i className={`fas ${s.icon} text-sm ${s.color}`} />
                   </span>
                   <div>
-                    <p className="text-xl font-black text-neutral-800 leading-none">{s.value}</p>
-                    <p className="text-[11px] text-neutral-400 font-semibold mt-1">{s.label}</p>
+                    <p className="text-lg font-black text-neutral-800 leading-none">{s.value}</p>
+                    <p className="text-[10px] text-neutral-400 font-semibold mt-0.5">{s.label}</p>
                   </div>
                 </div>
               ))}

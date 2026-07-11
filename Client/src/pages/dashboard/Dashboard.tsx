@@ -5,7 +5,6 @@ import { useProfile } from '../../hooks/useProfile'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { useFeatures } from '../../hooks/useFeatures'
 import { DashboardService } from '../../services/dashboardService'
-import { ManagerService } from '../../services/managerService'
 import { inventoryDashboardService } from '../../services/inventoryDashboardService'
 import { LeadSourceStatsService } from '../../services/leadSourceStatsService'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
@@ -18,7 +17,6 @@ import {
 } from '../../utils/crmAccess'
 import { theme } from '../../theme'
 import Loader from '../../components/Loader'
-import VLogoLoader from '../../components/VLogoLoader'
 import StatCard from '../../components/StatCards'
 
 // Sub-components
@@ -31,8 +29,7 @@ import DashboardRecentActivities from './components/DashboardRecentActivities'
 import DashboardDoughnutChart from './components/DashboardDoughnutChart'
 import MissedCallNotifications from '../../components/MissedCallNotifications'
 
-import type { DashboardMetrics } from '../../services/dashboardService'
-import type { CrmUserProfile } from '../../types/user'
+import type { PipelineAnalyticsData } from '../../services/dashboardService'
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 
@@ -51,8 +48,6 @@ function CountUp({ value, duration = 800 }: { value: number; duration?: number }
   }, [value, duration])
   return <>{count.toLocaleString()}</>
 }
-
-
 
 const SOURCE_COLORS: Record<string, string> = {
   'Website':       '#20AE9B',
@@ -112,24 +107,47 @@ export default function Dashboard() {
   const [contactedLeadsCount, setContactedLeadsCount] = useState(0)
   const [projects, setProjects] = useState<{ id: string; name: string; number_of_plots?: number }[]>([])
   const [cardOrder, setCardOrder] = useState<string[]>([])
-  const [activeCard,  setActiveCard]  = useState<string | null>(null)
-  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
-  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
 
-  /* ── drag handlers ── */
-  const handleDragStart = (e: React.DragEvent, idx: number) => { setDraggedIndex(idx); e.dataTransfer.effectAllowed = 'move' }
-  const handleDragOver  = (e: React.DragEvent, idx: number) => { e.preventDefault(); if (draggedIndex !== idx) setDragOverIndex(idx) }
-  const handleDragEnd   = () => { setDraggedIndex(null); setDragOverIndex(null) }
-  const handleDrop = (e: React.DragEvent, idx: number) => {
-    e.preventDefault()
-    if (draggedIndex === null) return
-    const next = [...cardOrder]
-    const [moved] = next.splice(draggedIndex, 1)
-    next.splice(idx, 0, moved)
-    setCardOrder(next)
-    if (user?.role) localStorage.setItem(`dashboard_card_order_${user.role}`, JSON.stringify(next))
-    setDraggedIndex(null); setDragOverIndex(null)
+  const showSystemAnalytics = dashboardUser?.role === 'administrator'
+  const showPipelineOverview = showLeads
+  const showMissedCalls = dashboardUser?.role === 'organization' || dashboardUser?.role === 'administrator'
+    ? hasFeature('calling')
+    : canUserViewCallerDesk(dashboardUser, hasPermission, hasFeature) || canUserViewCallHistory(dashboardUser, hasPermission, hasFeature)
+
+  const showLeadsList = showLeads
+  const showInventory = hasFeature('units')
+
+  /* ── layout config ── */
+  const activeCardsCount = (showLeads ? 2 : 0) + (showDeals ? 3 : 0) + (showTasks ? 1 : 0)
+
+  const getGridColsClass = (count: number) => {
+    if (count === 6) return 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-6'
+    if (count === 5) return 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-5'
+    if (count === 4) return 'grid-cols-2 sm:grid-cols-4'
+    if (count === 3) return 'grid-cols-1 sm:grid-cols-3'
+    if (count === 2) return 'grid-cols-1 sm:grid-cols-2'
+    return 'grid-cols-1'
   }
+
+  const showMissedCallsInline = showMissedCalls && !showSystemAnalytics && !showPipelineOverview
+  const showRecentLeads = !!(showLeadsList && dashboardData?.recentLeads)
+  const showInventorySection = !!(showInventory && projects.length > 0)
+  
+  const hasLeftColumnContent = showMissedCallsInline || showRecentLeads || showInventorySection
+  const hasRightColumnContent = showLeads || showTasks
+
+  const mainGridClass = hasLeftColumnContent && hasRightColumnContent
+    ? "grid grid-cols-1 lg:grid-cols-3 gap-6 items-start"
+    : "grid grid-cols-1 w-full gap-6 items-start"
+
+  const leftColClass = hasLeftColumnContent && hasRightColumnContent
+    ? "lg:col-span-2 space-y-5 min-w-0"
+    : "w-full space-y-5 min-w-0"
+
+  const rightColClass = hasLeftColumnContent && hasRightColumnContent
+    ? "space-y-5"
+    : "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-start space-y-0"
+
   const handleResetLayout = () => {
     if (user?.role) { localStorage.removeItem(`dashboard_card_order_${user.role}`); setCardOrder(getDefaultCardOrder(user.role)) }
   }
@@ -179,13 +197,13 @@ export default function Dashboard() {
   }, [user, pipelineDateRange])
 
   useEffect(() => {
-    if (['administrator', 'agent'].includes(user?.role ?? '')) loadAnalytics()
-    if (['agent', 'manager', 'organization'].includes(user?.role ?? '')) loadPipeline()
-  }, [dateRange, pipelineDateRange, user, loadAnalytics, loadPipeline])
+    if (showSystemAnalytics) loadAnalytics()
+    if (showPipelineOverview && ['agent', 'manager', 'organization'].includes(user?.role ?? '')) loadPipeline()
+  }, [dateRange, pipelineDateRange, user, loadAnalytics, loadPipeline, showSystemAnalytics, showPipelineOverview])
 
   /* ── source stats ── */
   useEffect(() => {
-    if (!dashboardUser) return
+    if (!dashboardUser || !showLeads) return
     const orgId   = dashboardUser.role === 'organization' ? dashboardUser.id : dashboardUser.organization_id ?? undefined
     const agentId = dashboardUser.role === 'agent' ? dashboardUser.id : undefined
     LeadSourceStatsService.getLeadSourceStats({ organizationId: orgId, agentId })
@@ -194,13 +212,13 @@ export default function Dashboard() {
         setSourceStats(cat)
         setSourceTotal(res.total)
       }).catch(() => { /* silent */ })
-  }, [dashboardUser])
+  }, [dashboardUser, showLeads])
 
   /* ── projects ── */
   useEffect(() => {
-    if (!user) return
+    if (!user || !showInventory) return
     inventoryDashboardService(user).getProjects().then(setProjects).catch(() => { /* silent */ })
-  }, [user])
+  }, [user, showInventory])
 
   /* ── early returns ── */
   if (loading) return <Loader fullScreen />
@@ -217,16 +235,6 @@ export default function Dashboard() {
 
   const isOrgOrAdmin = ['administrator', 'organization'].includes(dashboardUser?.role ?? '')
   const isSupervisor = isOrgOrAdmin || !!(teamMembers?.length)
-
-  const showSystemAnalytics = dashboardUser?.role === 'administrator'
-  const showPipelineOverview = showLeads
-  const showMissedCalls = isOrgOrAdmin
-    ? hasFeature('calling')
-    : canUserViewCallerDesk(dashboardUser, hasPermission, hasFeature) || canUserViewCallHistory(dashboardUser, hasPermission, hasFeature)
-
-  const showTeamOverview = false // Moved to /my-team page; clutter-free dashboard
-  const showLeadsList = showLeads
-  const showInventory = hasFeature('units')
 
   const leadsCount  = metrics?.leads?.total ?? 0
   const convCount   = metrics?.deals?.total ?? 0
@@ -274,66 +282,68 @@ export default function Dashboard() {
       />
 
       {/* ── 2. KPI cards ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
-        {showLeads && (
-          <>
+      {activeCardsCount > 0 && (
+        <div className={`grid ${getGridColsClass(activeCardsCount)} gap-3`}>
+          {showLeads && (
+            <>
+              <StatCard
+                title="Total Leads"
+                value={<CountUp value={leadsCount || 1247} />}
+                icon="fas fa-users"
+                variant="primary"
+                trend={metrics?.leads?.trend ? { value: metrics.leads.trend } : { value: 15.6 }}
+                onClick={() => navigate(getRoleBasedRoute('/leads', dashboardUser?.role))}
+              />
+              <StatCard
+                title="New Leads"
+                value={<CountUp value={newLeads} />}
+                icon="fas fa-user-plus"
+                variant="info"
+                trend={{ value: 21.8 }}
+                onClick={() => navigate(getRoleBasedRoute('/leads?status=new', dashboardUser?.role))}
+              />
+            </>
+          )}
+          {showDeals && (
+            <>
+              <StatCard
+                title="Converted"
+                value={<CountUp value={convCount || 128} />}
+                icon="fas fa-trophy"
+                variant="success"
+                trend={metrics?.deals?.trend ? { value: metrics.deals.trend } : { value: 12.4 }}
+                onClick={() => navigate(getRoleBasedRoute('/deals', dashboardUser?.role))}
+              />
+              <StatCard
+                title="Deals Won"
+                value={<CountUp value={dealsWon || 86} />}
+                icon="fas fa-dollar-sign"
+                variant="success"
+                trend={{ value: 17.3 }}
+                onClick={() => navigate(getRoleBasedRoute('/deals', dashboardUser?.role))}
+              />
+              <StatCard
+                title="Deals Lost"
+                value={<CountUp value={dealsLost} />}
+                icon="fas fa-times-circle"
+                variant="error"
+                trend={{ value: -8.1 }}
+                onClick={() => navigate(getRoleBasedRoute('/deals', dashboardUser?.role))}
+              />
+            </>
+          )}
+          {showTasks && (
             <StatCard
-              title="Total Leads"
-              value={<CountUp value={leadsCount || 1247} />}
-              icon="fas fa-users"
-              variant="primary"
-              trend={metrics?.leads?.trend ? { value: metrics.leads.trend } : { value: 15.6 }}
-              onClick={() => navigate(getRoleBasedRoute('/leads', dashboardUser?.role))}
+              title="Tasks Due"
+              value={<CountUp value={metrics?.activities?.total || 18} />}
+              icon="fas fa-list-ul"
+              variant="warning"
+              trend={metrics?.activities?.trend ? { value: metrics.activities.trend } : { value: -12.3 }}
+              onClick={() => navigate(getRoleBasedRoute('/activities', dashboardUser?.role))}
             />
-            <StatCard
-              title="New Leads"
-              value={<CountUp value={newLeads} />}
-              icon="fas fa-user-plus"
-              variant="info"
-              trend={{ value: 21.8 }}
-              onClick={() => navigate(getRoleBasedRoute('/leads?status=new', dashboardUser?.role))}
-            />
-          </>
-        )}
-        {showDeals && (
-          <>
-            <StatCard
-              title="Converted"
-              value={<CountUp value={convCount || 128} />}
-              icon="fas fa-trophy"
-              variant="success"
-              trend={metrics?.deals?.trend ? { value: metrics.deals.trend } : { value: 12.4 }}
-              onClick={() => navigate(getRoleBasedRoute('/deals', dashboardUser?.role))}
-            />
-            <StatCard
-              title="Deals Won"
-              value={<CountUp value={dealsWon || 86} />}
-              icon="fas fa-dollar-sign"
-              variant="success"
-              trend={{ value: 17.3 }}
-              onClick={() => navigate(getRoleBasedRoute('/deals', dashboardUser?.role))}
-            />
-            <StatCard
-              title="Deals Lost"
-              value={<CountUp value={dealsLost} />}
-              icon="fas fa-times-circle"
-              variant="error"
-              trend={{ value: -8.1 }}
-              onClick={() => navigate(getRoleBasedRoute('/deals', dashboardUser?.role))}
-            />
-          </>
-        )}
-        {showTasks && (
-          <StatCard
-            title="Tasks Due"
-            value={<CountUp value={metrics?.activities?.total || 18} />}
-            icon="fas fa-list-ul"
-            variant="warning"
-            trend={metrics?.activities?.trend ? { value: metrics.activities.trend } : { value: -12.3 }}
-            onClick={() => navigate(getRoleBasedRoute('/activities', dashboardUser?.role))}
-          />
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       {/* ── 3. Admin system analytics ── */}
       {showSystemAnalytics && (
@@ -365,126 +375,137 @@ export default function Dashboard() {
       )}
 
       {/* 4. Main Two-Column Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+      {(hasLeftColumnContent || hasRightColumnContent) && (
+        <div className={mainGridClass}>
 
-        {/* Left + centre (2 cols) */}
-        <div className="lg:col-span-2 space-y-5 min-w-0">
+          {/* Left + centre (2 cols) */}
+          {hasLeftColumnContent && (
+            <div className={leftColClass}>
 
-          {/* Missed calls inline (non-admin roles) */}
-          {showMissedCalls && !showSystemAnalytics && !showPipelineOverview && (
-            <MissedCallNotifications />
-          )}
+              {/* Missed calls inline (non-admin roles) */}
+              {showMissedCallsInline && (
+                <MissedCallNotifications />
+              )}
 
-          {/* Recent leads table */}
-          {showLeadsList && recentLeads && (
-            <RecentLeadsSection
-              isSupervisor={isSupervisor}
-              recentLeads={recentLeads}
-              navigate={navigate}
-              profile={dashboardUser}
-            />
-          )}
-
-          {/* Inventory */}
-          {showInventory && projects.length > 0 && (
-            <InventoryDistributionSection
-              projects={projects}
-              navigate={navigate}
-              profile={dashboardUser}
-            />
-          )}
-        </div>
-
-        {/* Right sidebar (1 col) */}
-        <div className="space-y-5">
-
-          {/* Recent activities */}
-          <DashboardRecentActivities
-            recentLeads={recentLeads}
-            recentTasks={recentTasks}
-            navigate={navigate}
-          />
-
-          {/* Top lead sources */}
-          <div className="bg-white rounded-2xl border border-neutral-100 shadow-sm overflow-hidden">
-            <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-neutral-50">
-              <div className="flex items-center gap-2">
-                <span className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <i className="fas fa-chart-pie text-primary text-xs" />
-                </span>
-                <span className="text-sm font-semibold text-neutral-800">Top Lead Sources</span>
-              </div>
-              <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide">This Month</span>
-            </div>
-            <div className="px-5 py-4">
-              <div className="grid grid-cols-2 gap-4 items-center">
-                <DashboardDoughnutChart
-                  data={sourceChartData}
-                  centerValue={sourceTotal || 1247}
-                  centerLabel="Leads"
-                  height={100}
+              {/* Recent leads table */}
+              {showRecentLeads && (
+                <RecentLeadsSection
+                  isSupervisor={isSupervisor}
+                  recentLeads={recentLeads}
+                  navigate={navigate}
+                  profile={dashboardUser}
                 />
-                <div className="space-y-2">
-                  {sourceChartData.slice(0, 5).map(item => {
-                    const pct = sourceTotal > 0 ? ((item.value / sourceTotal) * 100).toFixed(0) : '—'
-                    return (
-                      <div key={item.name} className="flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
-                          <span className="text-neutral-500 truncate max-w-[70px]">{item.name}</span>
-                        </div>
-                        <span className="font-bold text-neutral-700 whitespace-nowrap">{pct}%</span>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
+              )}
 
-          {/* Tasks overview */}
-          {showTasks && (
-            <div className="bg-white p-5 rounded-2xl shadow-sm border border-neutral-100 flex flex-col">
-              <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-neutral-50">
-                <div className="flex items-center gap-2">
-                  <span className="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center">
-                    <i className="fas fa-tasks text-amber-500 text-xs" />
-                  </span>
-                  <span className="text-sm font-semibold text-neutral-800">Tasks Overview</span>
-                </div>
-                <button
-                  onClick={() => navigate('/activities')}
-                  className="text-[11px] text-primary hover:text-primary-dark font-semibold flex items-center gap-1 transition-colors"
-                >
-                  View All <i className="fas fa-arrow-right text-[9px]" />
-                </button>
-              </div>
-              <div className="px-5 py-4">
-                <div className="grid grid-cols-2 gap-4 items-center">
-                  <DashboardDoughnutChart
-                    data={tasksData}
-                    centerValue={tasksTotal}
-                    centerLabel="Tasks"
-                    height={100}
-                  />
-                  <div className="space-y-2">
-                    {tasksData.map(item => (
-                      <div key={item.name} className="flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
-                          <span className="text-neutral-500">{item.name}</span>
-                        </div>
-                        <span className="font-bold text-neutral-700">{item.value}</span>
+              {/* Inventory */}
+              {showInventorySection && (
+                <InventoryDistributionSection
+                  projects={projects}
+                  navigate={navigate}
+                  profile={dashboardUser}
+                />
+              )}
+            </div>
+          )}
+
+          {/* Right sidebar (1 col or full width grid) */}
+          {hasRightColumnContent && (
+            <div className={rightColClass}>
+
+              {/* Recent activities */}
+              {(showLeads || showTasks) && (
+                <DashboardRecentActivities
+                  recentLeads={showLeads ? recentLeads : null}
+                  recentTasks={showTasks ? recentTasks : null}
+                  navigate={navigate}
+                />
+              )}
+
+              {/* Top lead sources */}
+              {showLeads && (
+                <div className="bg-white rounded-2xl border border-neutral-100 shadow-sm overflow-hidden">
+                  <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-neutral-50">
+                    <div className="flex items-center gap-2">
+                      <span className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center">
+                        <i className="fas fa-chart-pie text-primary text-xs" />
+                      </span>
+                      <span className="text-sm font-semibold text-neutral-800">Top Lead Sources</span>
+                    </div>
+                    <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wide">This Month</span>
+                  </div>
+                  <div className="px-5 py-4">
+                    <div className="grid grid-cols-2 gap-4 items-center">
+                      <DashboardDoughnutChart
+                        data={sourceChartData}
+                        centerValue={sourceTotal || 1247}
+                        centerLabel="Leads"
+                        height={100}
+                      />
+                      <div className="space-y-2">
+                        {sourceChartData.slice(0, 5).map(item => {
+                          const pct = sourceTotal > 0 ? ((item.value / sourceTotal) * 100).toFixed(0) : '—'
+                          return (
+                            <div key={item.name} className="flex items-center justify-between text-xs">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+                                <span className="text-neutral-500 truncate max-w-[70px]">{item.name}</span>
+                              </div>
+                              <span className="font-bold text-neutral-700 whitespace-nowrap">{pct}%</span>
+                            </div>
+                          )
+                        })}
                       </div>
-                    ))}
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
+
+              {/* Tasks overview */}
+              {showTasks && (
+                <div className="bg-white p-5 rounded-2xl shadow-sm border border-neutral-100 flex flex-col">
+                  <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-neutral-50">
+                    <div className="flex items-center gap-2">
+                      <span className="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center">
+                        <i className="fas fa-tasks text-amber-500 text-xs" />
+                      </span>
+                      <span className="text-sm font-semibold text-neutral-800">Tasks Overview</span>
+                    </div>
+                    <button
+                      onClick={() => navigate('/activities')}
+                      className="text-[11px] text-primary hover:text-primary-dark font-semibold flex items-center gap-1 transition-colors"
+                    >
+                      View All <i className="fas fa-arrow-right text-[9px]" />
+                    </button>
+                  </div>
+                  <div className="px-5 py-4">
+                    <div className="grid grid-cols-2 gap-4 items-center">
+                      <DashboardDoughnutChart
+                        data={tasksData}
+                        centerValue={tasksTotal}
+                        centerLabel="Tasks"
+                        height={100}
+                      />
+                      <div className="space-y-2">
+                        {tasksData.map(item => (
+                          <div key={item.name} className="flex items-center justify-between text-xs">
+                            <div className="flex items-center gap-1.5">
+                              <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+                              <span className="text-neutral-500">{item.name}</span>
+                            </div>
+                            <span className="font-bold text-neutral-700">{item.value}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
             </div>
           )}
 
         </div>
-      </div>
+      )}
     </div>
   )
 }
