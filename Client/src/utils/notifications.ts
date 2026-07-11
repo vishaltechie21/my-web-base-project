@@ -4,7 +4,7 @@ import type { CreateNotificationRequest } from '../types/notification'
 import type { CrmUserProfile } from '../types/user'
 
 /**
- * Comprehensive notification utilities for Maxpine CRM
+ * Comprehensive notification utilities for Vishray CRM
  * Handles all types of notifications: lead assignments, new leads, bulk imports, etc.
  */
 
@@ -515,7 +515,7 @@ export async function notifyNewUserWelcome(userData: UserCreationData): Promise<
   try {
     const notificationRequest: CreateNotificationRequest = {
       user_id: userData.userId,
-      title: 'Welcome to Maxpine CRM',
+      title: 'Welcome to Vishray CRM',
       body: `Welcome ${userData.userName}! Your ${userData.userRole} account has been created successfully.`,
       type: 'user_created',
       priority: 'normal',
@@ -572,7 +572,7 @@ export async function notifyOrganizationWelcome(welcomeData: OrganizationWelcome
   try {
     const notificationRequest: CreateNotificationRequest = {
       user_id: welcomeData.organizationId,
-      title: 'Welcome to Maxpine CRM',
+      title: 'Welcome to Vishray CRM',
       body: `Welcome ${welcomeData.organizationName}! Your organization account has been created successfully.`,
       type: 'user_created',
       priority: 'normal',

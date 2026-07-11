@@ -37,7 +37,7 @@ export class PaymentController {
       }
 
       // If user details missing, provide fallback to avoid blocking payment
-      const customerEmail = user?.email || 'customer@maxpine.com';
+      const customerEmail = user?.email || 'customer@vishray.com';
       const customerPhone = user?.phone || '9999999999';
 
       const orderData = await SubscriptionService.createCashfreeOrder({

@@ -226,7 +226,7 @@ app.use((req, res, next) => {
 app.get('/health', (req, res) => {
   res.json({
     status: 'healthy',
-    service: 'Maxpine CRM Backend',
+    service: 'Vishray CRM Backend',
     timestamp: new Date().toISOString(),
     uptime: process.uptime()
   });
@@ -857,7 +857,7 @@ app.use((err: unknown, req: express.Request, res: express.Response, _next: expre
 server.listen(SERVER_CONFIG.PORT, () => {
   const INTEGRATION_KEY = process.env.CALLERDESK_INTEGRATION_KEY || '249785e1feb2e24ce12d58d46cb63a608dda';
 
-  console.log(`🚀 Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
+  console.log(`🚀 Vishray CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
   console.log(`� Server Version: ${new Date().toISOString()} (CallerDesk Content-Type Fix Applied)`);
   console.log(`�📊 Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
 
@@ -894,20 +894,32 @@ server.listen(SERVER_CONFIG.PORT, () => {
   WhatsAppWebhook.setSocketIO(io);
 
   // Auto-start AI calls when a lead gets assigned to an AI agent
-  aiLeadAssignmentWatcher.start();
+  if (process.env.ENABLE_AI_WATCHER === 'true') {
+    aiLeadAssignmentWatcher.start();
+  } else {
+    console.log('ℹ️ AI Lead Assignment Watcher is disabled via environment configuration');
+  }
 
   // Start quotation expiry scheduled check
-  QuotationExpiryService.startScheduledCheck();
+  if (process.env.ENABLE_QUOTATION_EXPIRY_CHECK === 'true') {
+    QuotationExpiryService.startScheduledCheck();
+  } else {
+    console.log('ℹ️ Quotation Expiry Check is disabled via environment configuration');
+  }
 
   // Start session expiry service (auto-logout after 1 hour of inactivity)
   SessionExpiryService.start();
 
   // Start Google Ads hourly sync job
-  import('./src/jobs/googleAdsSyncJob.js').then(({ initializeGoogleAdsSyncJob }) => {
-    initializeGoogleAdsSyncJob();
-  }).catch((error) => {
-    console.error('❌ Failed to initialize Google Ads sync job:', error);
-  });
+  if (process.env.ENABLE_GOOGLE_ADS_SYNC === 'true') {
+    import('./src/jobs/googleAdsSyncJob.js').then(({ initializeGoogleAdsSyncJob }) => {
+      initializeGoogleAdsSyncJob();
+    }).catch((error) => {
+      console.error('❌ Failed to initialize Google Ads sync job:', error);
+    });
+  } else {
+    console.log('ℹ️ Google Ads Sync Job is disabled via environment configuration');
+  }
 
   // Start keep-alive service only if explicitly enabled (for Render.com free tier)
   if (process.env.ENABLE_KEEP_ALIVE === 'true' || process.env.RENDER_EXTERNAL_URL) {
@@ -917,15 +929,27 @@ server.listen(SERVER_CONFIG.PORT, () => {
   }
 
   // Start Biometric Sync Scheduler
-  import('./src/services/soapBiometricService.js').then(({ SoapBiometricService }) => {
-    SoapBiometricService.startScheduler();
-  }).catch(err => console.error('Failed to start Biometric Service:', err));
+  if (process.env.ENABLE_BIOMETRIC_SYNC === 'true') {
+    import('./src/services/soapBiometricService.js').then(({ SoapBiometricService }) => {
+      SoapBiometricService.startScheduler();
+    }).catch(err => console.error('Failed to start Biometric Service:', err));
+  } else {
+    console.log('ℹ️ Biometric Sync Scheduler is disabled via environment configuration');
+  }
 
   // Initialize Subscription SaaS Jobs
-  initializeSubscriptionJobs();
+  if (process.env.ENABLE_SUBSCRIPTION_JOBS === 'true') {
+    initializeSubscriptionJobs();
+  } else {
+    console.log('ℹ️ Subscription SaaS Jobs are disabled via environment configuration');
+  }
 
   // Initialize IVRWale Fallback Sync Jobs
-  initializeIvrWaleSyncJob();
+  if (process.env.ENABLE_IVRWALE_SYNC === 'true') {
+    initializeIvrWaleSyncJob();
+  } else {
+    console.log('ℹ️ IVRWale Fallback Sync Jobs are disabled via environment configuration');
+  }
 });
 
 // Initialize Facebook Services
@@ -977,7 +1001,7 @@ io.on('connection', async (socket: Socket) => {
 
   // Send initial connection confirmation
   socket.emit('connected', {
-    message: 'Connected to Maxpine CRM Socket.IO server',
+    message: 'Connected to Vishray CRM Socket.IO server',
     clientId: socket.id,
     timestamp: new Date().toISOString(),
     serverInfo: {

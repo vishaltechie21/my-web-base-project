@@ -625,7 +625,7 @@ class SipService extends EventEmitter {
         ['Contact', `<sip:${this.sipUsername}@${this.localIp}:${addr.port}>`],
         ['Max-Forwards', '70'],
         ['Expires', String(expires)],
-        ['User-Agent', 'MaxpineCRM-AIBot/1.0'],
+        ['User-Agent', 'VishrayCRM-AIBot/1.0'],
       ],
       ''
     );
@@ -686,7 +686,7 @@ class SipService extends EventEmitter {
         ['Max-Forwards', '70'],
         ['Authorization', authHeader],
         ['Expires', String(expires)],
-        ['User-Agent', 'MaxpineCRM-AIBot/1.0'],
+        ['User-Agent', 'VishrayCRM-AIBot/1.0'],
       ],
       ''
     );
@@ -836,7 +836,7 @@ class SipService extends EventEmitter {
           ['CSeq', cseqStr],
           ['Contact', `<sip:${this.sipUsername}@${this.localIp}:${this.sipSocket!.address().port}>`],
           ['Content-Type', 'application/sdp'],
-          ['User-Agent', 'MaxpineCRM-AIBot/1.0'],
+          ['User-Agent', 'VishrayCRM-AIBot/1.0'],
         ],
         sdp
       );
@@ -874,7 +874,7 @@ class SipService extends EventEmitter {
           ['To', toHeader],
           ['Call-ID', callId],
           ['CSeq', cseqHeader],
-          ['User-Agent', 'MaxpineCRM-AIBot/1.0'],
+          ['User-Agent', 'VishrayCRM-AIBot/1.0'],
         ],
         ''
       );
@@ -905,7 +905,7 @@ class SipService extends EventEmitter {
         ['Call-ID', callId],
         ['CSeq', cseqHeader],
         ['Allow', 'INVITE, ACK, BYE, CANCEL, OPTIONS'],
-        ['User-Agent', 'MaxpineCRM-AIBot/1.0'],
+        ['User-Agent', 'VishrayCRM-AIBot/1.0'],
       ],
       ''
     );
@@ -929,7 +929,7 @@ class SipService extends EventEmitter {
           ['To', toHeader],
           ['Call-ID', callId],
           ['CSeq', cseqHeader],
-          ['User-Agent', 'MaxpineCRM-AIBot/1.0'],
+          ['User-Agent', 'VishrayCRM-AIBot/1.0'],
         ],
         ''
       );
@@ -953,7 +953,7 @@ class SipService extends EventEmitter {
         ['To', msg.headers.get('to') || ''],
         ['Call-ID', msg.headers.get('call-id') || ''],
         ['CSeq', msg.headers.get('cseq') || ''],
-        ['User-Agent', 'MaxpineCRM-AIBot/1.0'],
+        ['User-Agent', 'VishrayCRM-AIBot/1.0'],
       ],
       ''
     );
@@ -970,7 +970,7 @@ class SipService extends EventEmitter {
         ['To', msg.headers.get('to') || ''],
         ['Call-ID', msg.headers.get('call-id') || ''],
         ['CSeq', msg.headers.get('cseq') || ''],
-        ['User-Agent', 'MaxpineCRM-AIBot/1.0'],
+        ['User-Agent', 'VishrayCRM-AIBot/1.0'],
       ],
       ''
     );

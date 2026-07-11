@@ -236,7 +236,7 @@ export function canUserViewLiveCalls(
 ): boolean {
   if (!profile) return false;
   if (!hasFeature('calling')) return false;
-  if (profile.role === 'administrator') return true;
+  if (isOrgOrAdmin(profile)) return true;
   return hasPermission('access_live_calls');
 }
 

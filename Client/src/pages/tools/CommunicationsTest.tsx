@@ -9,14 +9,14 @@ export default function CommunicationsTest() {
   
   // Email State
   const [emailTo, setEmailTo] = useState('');
-  const [emailSubject, setEmailSubject] = useState('Test Email from Maxpine CRM');
-  const [emailBody, setEmailBody] = useState('<p>Hello,</p><p>This is a <strong>test email</strong> sent from the Maxpine CRM Communication Tools page.</p>');
+  const [emailSubject, setEmailSubject] = useState('Test Email from Vishray CRM');
+  const [emailBody, setEmailBody] = useState('<p>Hello,</p><p>This is a <strong>test email</strong> sent from the Vishray CRM Communication Tools page.</p>');
   const [emailLoading, setEmailLoading] = useState(false);
   const [emailStatus, setEmailStatus] = useState<{ success: boolean; message?: string; error?: string } | null>(null);
 
   // Browser Notification State
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>('default');
-  const [notificationTitle, setNotificationTitle] = useState('Maxpine CRM Alert');
+  const [notificationTitle, setNotificationTitle] = useState('Vishray CRM Alert');
   const [notificationBody, setNotificationBody] = useState('This is a test browser notification!');
 
   useEffect(() => {

@@ -101,8 +101,8 @@ export const TEMPLATE_CONFIGS: Record<string, TemplateConfig> = {
     buttonText: 'View Dashboard'
   },
   organization_welcome: {
-    title: 'Welcome to Maxpine CRM',
-    heading: 'Welcome to Maxpine CRM!',
+    title: 'Welcome to Vishray CRM',
+    heading: 'Welcome to Vishray CRM!',
     primaryColor: '#059669',
     bgColor: '#f0fdf4',
     borderColor: '#059669',
@@ -111,7 +111,7 @@ export const TEMPLATE_CONFIGS: Record<string, TemplateConfig> = {
     buttonText: 'Access Your Dashboard'
   },
   default: {
-    title: 'Maxpine CRM Notification',
+    title: 'Vishray CRM Notification',
     heading: 'Notification',
     primaryColor: '#2563eb',
     bgColor: '#f8fafc',
@@ -190,12 +190,12 @@ export function generateEmailTemplate(templateName: string, data: Record<string,
   } else if (templateName === 'task_assigned') {
     introText = 'You have been assigned a new task:';
   } else if (templateName === 'organization_welcome') {
-    introText = "Welcome to Maxpine CRM! We're excited to have you on board.";
+    introText = "Welcome to Vishray CRM! We're excited to have you on board.";
   }
 
-  let footerText = 'This is an automated notification from Maxpine CRM.<br>If you have any questions, please contact your administrator.';
+  let footerText = 'This is an automated notification from Vishray CRM.<br>If you have any questions, please contact your administrator.';
   if (templateName === 'organization_welcome') {
-    footerText = 'This is an automated welcome email from Maxpine CRM.<br>If you have any questions or need assistance, please contact our support team.';
+    footerText = 'This is an automated welcome email from Vishray CRM.<br>If you have any questions or need assistance, please contact our support team.';
   }
 
   // Replace administrator wording with organization for all non-welcome emails
@@ -214,7 +214,7 @@ export function generateEmailTemplate(templateName: string, data: Record<string,
     <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f8fafc;">
       <div style="max-width: 600px; margin: 0 auto; background-color: white; padding: 20px;">
         <div style="text-align: center; margin-bottom: 30px;">
-          <h1 style="color: #2563eb; margin: 0;">Maxpine CRM</h1>
+          <h1 style="color: #2563eb; margin: 0;">Vishray CRM</h1>
         </div>
         
         <h2 style="color: ${config.borderColor}; margin-bottom: 20px;">${config.heading}</h2>

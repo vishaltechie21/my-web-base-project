@@ -258,11 +258,11 @@ export default function WhatsAppDemoChat() {
     const text = userInput.toLowerCase();
 
     if (text.includes('hi') || text.includes('hello') || text.includes('namaste') || text.includes('hey')) {
-      return "Namaste! 👋 I am the Maxpine Group AI Assistant. I can help with premium residential plots, farmhouses, project details near Noida International Airport/Jewar Airport, or site-visit booking. What would you like to know today?";
+      return "Namaste! 👋 I am the Vishray Group AI Assistant. I can help with premium residential plots, farmhouses, project details near Noida International Airport/Jewar Airport, or site-visit booking. What would you like to know today?";
     }
 
     if (text.includes('plot') || text.includes('project') || text.includes('location') || text.includes('jewar') || text.includes('airport') || text.includes('where') || text.includes('anugrah') || text.includes('brij') || text.includes('vrinda') || text.includes('farm') || text.includes('skyline')) {
-      return "Maxpine Group offers premium residential plots and farmhouse options near Noida International Airport/Jewar Airport, with project references including Anugrah Homes, Brij Vrinda, The Club Farm, and Skyline Aero Homes. Would you like project details, a brochure, or a site visit?";
+      return "Vishray Group offers premium residential plots and farmhouse options near Noida International Airport/Jewar Airport, with project references including Anugrah Homes, Brij Vrinda, The Club Farm, and Skyline Aero Homes. Would you like project details, a brochure, or a site visit?";
     }
 
     if (text.includes('price') || text.includes('rate') || text.includes('cost') || text.includes('payment') || text.includes('plan') || text.includes('money') || text.includes('lakh')) {
@@ -273,7 +273,7 @@ export default function WhatsAppDemoChat() {
       return "Sure, we can help book a site visit. Please share your name, contact number, preferred project, and whether Saturday or Sunday works better for you.";
     }
 
-    return "Thanks for your message. Maxpine Group can help with premium plots, farmhouses, project locations, brochures, pricing, payment plans, and site visits near Jewar/Noida International Airport. What would you like to explore first?";
+    return "Thanks for your message. Vishray Group can help with premium plots, farmhouses, project locations, brochures, pricing, payment plans, and site visits near Jewar/Noida International Airport. What would you like to explore first?";
   };
 
   const simulateAiResponse = async (userInput: string, historyOverride?: ChatMessage[]) => {
@@ -477,7 +477,7 @@ export default function WhatsAppDemoChat() {
                 <i className="fab fa-whatsapp text-base"></i>
               </div>
               <div className="flex-1 min-w-0">
-                <div className="text-white text-xs font-bold leading-tight truncate">Maxpine CRM Bot</div>
+                <div className="text-white text-xs font-bold leading-tight truncate">Vishray CRM Bot</div>
                 <div className="text-green-300 text-[9px] font-medium flex items-center gap-1 mt-0.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-green-400 inline-block animate-pulse"></span>
                   online

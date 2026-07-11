@@ -1,4 +1,5 @@
 import type { FC } from 'react'
+import VLogoLoader from './VLogoLoader'
 
 interface LoaderProps {
   label?: string
@@ -29,46 +30,37 @@ function getAutoLabel(pathname: string): string {
 
 const Loader: FC<LoaderProps> = ({ label, fullScreen = false, embedded = false, className }) => {
   const effectiveLabel = label ?? getAutoLabel(window.location.pathname)
-  
-  const Spinner = () => (
-    <div className="premium-loader">
-      <div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div>
-    </div>
-  )
 
   if (fullScreen) {
     return (
-      <div className={`loader-overlay ${className ?? ''}`}>
-        <div className="text-center">
-          <div className="mb-6 flex justify-center transform scale-75">
-            <Spinner />
-          </div>
-          <p className="text-neutral-600 text-xl font-medium tracking-wide animate-pulse">{effectiveLabel}</p>
-        </div>
-      </div>
+      <VLogoLoader
+        size="full"
+        overlay
+        showLabel={effectiveLabel}
+        className={className}
+      />
     )
   }
 
   if (embedded) {
     return (
-      <div className={`py-12 flex flex-col items-center justify-center text-center ${className ?? ''}`}>
-        <div className="mb-4 flex justify-center transform scale-50">
-          <Spinner />
-        </div>
-        <p className="text-neutral-500 font-medium">{effectiveLabel}</p>
-      </div>
+      <VLogoLoader
+        size="lg"
+        embedded
+        showLabel={effectiveLabel}
+        className={className}
+      />
     )
   }
 
   return (
-    <div className={`flex flex-col items-center justify-center py-12 ${className ?? ''}`}>
-      <div className="mb-4 flex justify-center transform scale-50">
-        <Spinner />
-      </div>
-      <p className="text-neutral-500 font-medium">{effectiveLabel}</p>
-    </div>
+    <VLogoLoader
+      size="md"
+      embedded
+      showLabel={effectiveLabel}
+      className={className}
+    />
   )
 }
-
 
 export default Loader

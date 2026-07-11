@@ -7,12 +7,12 @@ import { CustomRequest } from '../middleware/auth.js';
 const openAiApiKey = process.env.OPEN_AI_API_KEY || process.env.OPENAI_API_KEY || '';
 const openai = openAiApiKey ? new OpenAI({ apiKey: openAiApiKey }) : null;
 
-const MAXPINE_AI_CONTEXT = `
-Maxpine Group official context:
-- Website: https://www.maxpinegroup.in/
-- Maxpine Group is a real estate company with 20+ years of experience.
+const VISHRAY_AI_CONTEXT = `
+Vishray Group official context:
+- Website: https://www.vishraygroup.in/
+- Vishray Group is a real estate company with 20+ years of experience.
 - Focus: premium residential plots, commercial properties, farmhouses, and modern living/investment options near Noida International Airport / Jewar Airport.
-- Key project references: Maxpine, Anugrah Homes, Brij Vrinda, The Club Farm, Skyline Aero Homes.
+- Key project references: Vishray, Anugrah Homes, Brij Vrinda, The Club Farm, Skyline Aero Homes.
 - Positioning: plots near Jewar Airport / Noida International Airport, Yamuna Expressway connectivity, customer-first service, site visits, brochures, pricing/payment-plan assistance.
 - Avoid inventing exact prices, approvals, discounts, or legal claims unless the user has supplied them in the conversation.
 `;
@@ -330,8 +330,8 @@ export class WhatsAppController {
         messages: [
           {
             role: 'system',
-            content: `${MAXPINE_AI_CONTEXT}
-You are Maxpine CRM Bot on WhatsApp. Reply warmly in concise Hinglish or English matching the customer's language. Help with project details, investment/location questions, brochures, price-list requests, and site-visit booking. Ask for name, phone number, preferred project, and preferred visit date only when relevant. Keep responses WhatsApp-friendly and under 120 words.`
+            content: `${VISHRAY_AI_CONTEXT}
+You are Vishray CRM Bot on WhatsApp. Reply warmly in concise Hinglish or English matching the customer's language. Help with project details, investment/location questions, brochures, price-list requests, and site-visit booking. Ask for name, phone number, preferred project, and preferred visit date only when relevant. Keep responses WhatsApp-friendly and under 120 words.`
           },
           ...recentHistory,
           { role: 'user', content: message }
@@ -343,7 +343,7 @@ You are Maxpine CRM Bot on WhatsApp. Reply warmly in concise Hinglish or English
       res.json({
         success: true,
         data: {
-          reply: reply || 'Namaste! Maxpine Group mein aapka swagat hai. Aap plots, farmhouses, pricing, projects ya site visit ke baare mein pooch sakte hain.'
+          reply: reply || 'Namaste! Vishray Group mein aapka swagat hai. Aap plots, farmhouses, pricing, projects ya site visit ke baare mein pooch sakte hain.'
         }
       });
     } catch (error: unknown) {

@@ -1,4 +1,4 @@
-// HRMS TypeScript types for Maxpine CRM
+// HRMS TypeScript types for Vishray CRM
 
 // Employee Profile Extensions
 export interface EmployeeProfile {
@@ -162,7 +162,7 @@ export interface LeaveRequest {
   updated_at: string
   // Joined data
   leave_type?: LeaveType
-  user?: { id: string; name: string; email: string;profileimage:string }
+  user?: { id: string; name: string; email: string; profileimage: string; department?: string; designation?: string }
   approver?: { id: string; name: string; email: string; role: string; profileimage:string }
   
   

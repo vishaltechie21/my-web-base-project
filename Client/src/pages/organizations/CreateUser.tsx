@@ -41,6 +41,7 @@ import { useProfile } from '../../hooks/useProfile'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 import HierarchyVisibilityGrantsPanel from '../../components/organizations/HierarchyVisibilityGrantsPanel'
+import FeaturePermissionsPanel from '../../components/organizations/FeaturePermissionsPanel'
 
 // Defaults mapping
 const ROLE_DEFAULT_FEATURES: Record<'hr' | 'manager' | 'agent' | 'other', CRMFeature[]> = {
@@ -98,6 +99,10 @@ const ROLE_DEFAULT_PERMISSIONS: Record<'hr' | 'manager' | 'agent' | 'other', Org
     'available_for_calls',
     'edit_deal_stages',
     'edit_lead_status',
+    'access_ad_platforms',
+    'access_calling_platforms',
+    'access_website_integrations',
+    'access_webhook_integrations'
   ],
   agent: [
     'access_leads',
@@ -117,7 +122,11 @@ const ROLE_DEFAULT_PERMISSIONS: Record<'hr' | 'manager' | 'agent' | 'other', Org
     'module_access_tasks',
     'available_for_calls',
     'edit_deal_stages',
-    'edit_lead_status'
+    'edit_lead_status',
+    'access_ad_platforms',
+    'access_calling_platforms',
+    'access_website_integrations',
+    'access_webhook_integrations'
   ],
   other: []
 }
@@ -646,6 +655,42 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
       toggle: (perms, checked) => checked
         ? Array.from(new Set([...perms, 'access_google_ads' as OrganizationPermission]))
         : perms.filter((p) => p !== 'access_google_ads')
+    },
+    {
+      id: 'ad_platforms_page',
+      label: 'Ad Platforms',
+      icon: 'fas fa-rectangle-ad',
+      checked: (perms) => perms.includes('access_ad_platforms'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'access_ad_platforms' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'access_ad_platforms')
+    },
+    {
+      id: 'calling_platforms_page',
+      label: 'Calling Platforms',
+      icon: 'fas fa-phone-volume',
+      checked: (perms) => perms.includes('access_calling_platforms'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'access_calling_platforms' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'access_calling_platforms')
+    },
+    {
+      id: 'website_integrations_page',
+      label: 'Website Integrations',
+      icon: 'fas fa-globe',
+      checked: (perms) => perms.includes('access_website_integrations'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'access_website_integrations' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'access_website_integrations')
+    },
+    {
+      id: 'webhook_integrations_page',
+      label: 'Webhook Integrations',
+      icon: 'fas fa-circle-nodes',
+      checked: (perms) => perms.includes('access_webhook_integrations'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'access_webhook_integrations' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'access_webhook_integrations')
     }
   ],
   support_tickets: [
@@ -774,24 +819,8 @@ export default function CreateUser() {
   const editEntitlementsLoaded = useRef(false)
   /** Edit mode: apply role defaults only after the user changes role in the form. */
   const applyRoleDefaultsOnNextRoleChange = useRef(false)
-  const [expandedFeatures, setExpandedFeatures] = useState<CRMFeature[]>([])
-  const [coreExpanded, setCoreExpanded] = useState(false)
-  const [isAddUserSubOpen, setIsAddUserSubOpen] = useState(false)
   const [isStatusSubOpen, setIsStatusSubOpen] = useState(false)
   const [activeFeatureTab, setActiveFeatureTab] = useState<'crm' | 'hrms'>('crm')
-  // CRM sub-group expanded state: each feature group is independently collapsible, all closed by default
-  const [crmGroupExpanded, setCrmGroupExpanded] = useState<Record<string, boolean>>({
-    leads: true,
-    deals: true,
-    hrms_employees: true,
-    hrms_attendance: true,
-    hrms_leaves: true,
-    hrms_payroll: true,
-    hrms_documents: true,
-    hrms_departments: true
-  })
-  const toggleCrmGroup = (key: string) =>
-    setCrmGroupExpanded((prev) => ({ ...prev, [key]: !prev[key] }))
 
   const [expandedStatus, setExpandedStatus] = useState<Record<string, boolean>>({})
   const toggleStatusExpand = (statusKey: string, e: React.MouseEvent) => {
@@ -799,41 +828,10 @@ export default function CreateUser() {
     setExpandedStatus((prev) => ({ ...prev, [statusKey]: !prev[statusKey] }))
   }
 
-  const toggleFeatureExpand = (feature: CRMFeature, e: React.MouseEvent) => {
-    e.stopPropagation()
-    setExpandedFeatures((prev) =>
-      prev.includes(feature) ? prev.filter((f) => f !== feature) : [...prev, feature]
-    )
-  }
-
-  const handlePageCheckboxToggle = (feature: CRMFeature, pageId: string, checked: boolean) => {
-    const pages = FEATURE_PAGES[feature] || []
-    const page = pages.find((p) => p.id === pageId)
-    if (!page) return
-
-    const nextPermissions = page.toggle(selectedPermissions, checked)
-    setSelectedPermissions(nextPermissions)
-
-    if (checked && !selectedFeatures.includes(feature)) {
-      setSelectedFeatures((prev) => [...prev, feature])
-    }
-
-    if (pageId === 'edit_lead_status') {
-      setIsStatusSubOpen(checked)
-    }
-  }
-
-  const visibleCorePermissions = CORE_PERMISSIONS.filter((perm) =>
-    isPermissionAvailableForFeatures(perm, selectedFeatures) &&
-    perm !== 'add_managers' &&
-    perm !== 'add_agents'
-  )
-  const visibleCrmPermissions = CRM_PERMISSIONS.filter((perm) =>
-    isPermissionAvailableForFeatures(perm, selectedFeatures)
-  )
-  const visibleHrmsPermissions = HRMS_PERMISSIONS.filter((perm) =>
-    isPermissionAvailableForFeatures(perm, selectedFeatures)
-  )
+  const editLeadStatusChecked = selectedPermissions.includes('edit_lead_status')
+  useEffect(() => {
+    setIsStatusSubOpen(editLeadStatusChecked)
+  }, [editLeadStatusChecked])
 
   const getEffectiveFeatures = useCallback((
     features: CRMFeature[] = selectedFeatures,
@@ -1093,83 +1091,7 @@ export default function CreateUser() {
     setSelectedPermissions(ROLE_DEFAULT_PERMISSIONS[role])
   }, [role, isEditMode])
 
-  // Handlers
-  const handleFeatureToggle = (feature: CRMFeature) => {
-    const isRemoving = selectedFeatures.includes(feature)
-    const nextFeatures = isRemoving
-      ? selectedFeatures.filter((f) => f !== feature)
-      : [...selectedFeatures, feature]
 
-    setSelectedFeatures(nextFeatures)
-
-    const featurePerms = getPermissionsForFeature(feature)
-    if (isRemoving) {
-      setSelectedPermissions((prev) => prev.filter((p) => !featurePerms.includes(p)))
-    } else {
-      setSelectedPermissions((prev) => Array.from(new Set([...prev, ...featurePerms])))
-    }
-  }
-
-  const handleSubPermissionToggle = (feature: CRMFeature, permission: OrganizationPermission) => {
-    const isChecked = selectedPermissions.includes(permission)
-    let nextPermissions: OrganizationPermission[]
-
-    if (isChecked) {
-      nextPermissions = selectedPermissions.filter((p) => p !== permission)
-    } else {
-      nextPermissions = [...selectedPermissions, permission]
-    }
-
-    setSelectedPermissions(nextPermissions)
-
-    if (!isChecked && !selectedFeatures.includes(feature)) {
-      setSelectedFeatures((prev) => [...prev, feature])
-    }
-  }
-
-  const handleSelectAllFeatures = () => {
-    if (activeFeatureTab === 'crm') {
-      const crmFeatures = CRM_FEATURES
-      const crmPermissions = getAvailablePermissions().filter(p => {
-        const feat = getRequiredFeatureForPermission(p)
-        return feat && crmFeatures.includes(feat)
-      })
-      setSelectedFeatures(prev => Array.from(new Set([...prev.filter(f => f.startsWith('hrms_')), ...crmFeatures])))
-      setSelectedPermissions(prev => Array.from(new Set([...prev.filter(p => {
-        const feat = getRequiredFeatureForPermission(p)
-        return !feat || !crmFeatures.includes(feat)
-      }), ...crmPermissions])))
-    } else {
-      const hrmsFeatures = HRMS_FEATURES.filter(f => f !== 'hrms') as CRMFeature[]
-      const hrmsPermissions = getAvailablePermissions().filter(p => {
-        const feat = getRequiredFeatureForPermission(p)
-        return feat && hrmsFeatures.includes(feat)
-      })
-      setSelectedFeatures(prev => Array.from(new Set([...prev.filter(f => !f.startsWith('hrms_')), ...hrmsFeatures])))
-      setSelectedPermissions(prev => Array.from(new Set([...prev.filter(p => {
-        const feat = getRequiredFeatureForPermission(p)
-        return !feat || !hrmsFeatures.includes(feat)
-      }), ...hrmsPermissions])))
-    }
-  }
-
-  const handleClearFeatures = () => {
-    if (activeFeatureTab === 'crm') {
-      const crmFeatures = CRM_FEATURES
-      setSelectedFeatures(prev => prev.filter(f => !crmFeatures.includes(f)))
-      setSelectedPermissions(prev => prev.filter(p => {
-        const feat = getRequiredFeatureForPermission(p)
-        return !feat || !crmFeatures.includes(feat)
-      }))
-    } else {
-      const hrmsFeatures = HRMS_FEATURES.filter(f => f !== 'hrms') as CRMFeature[]
-      setSelectedFeatures(prev => prev.filter(f => !hrmsFeatures.includes(f)))
-      setSelectedPermissions(prev => prev.filter(p => {
-        const feat = getRequiredFeatureForPermission(p)
-        return !feat || !hrmsFeatures.includes(feat)
-      }))
-    }
-  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1292,6 +1214,182 @@ export default function CreateUser() {
     } finally {
       setLoading(false)
     }
+  }
+
+  const renderLeadsExtra = () => {
+    if (orgStatuses.length === 0) return null
+    const isEditLeadStatusEnabled = selectedPermissions.includes('edit_lead_status')
+    return (
+      <div className="mt-4 pt-4 border-t border-gray-200" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-2">
+          <div className={`text-xs font-bold uppercase tracking-wider ${
+            isEditLeadStatusEnabled ? 'text-neutral-500' : 'text-neutral-300'
+          }`}>
+            Allowed Lead Statuses
+          </div>
+          <div className="flex items-center gap-2">
+            {isEditLeadStatusEnabled && isStatusSubOpen && (
+              <button
+                type="button"
+                onClick={() => {
+                  const allSelected = orgStatuses.every(s => userLeadStatuses.includes(s))
+                  if (allSelected) {
+                    setUserLeadStatuses([])
+                  } else {
+                    setUserLeadStatuses(orgStatuses)
+                  }
+                }}
+                className="text-xs text-primary font-semibold hover:underline cursor-pointer"
+              >
+                {orgStatuses.every(s => userLeadStatuses.includes(s)) ? 'Deselect All' : 'Select All'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                if (isEditLeadStatusEnabled) {
+                  setIsStatusSubOpen(!isStatusSubOpen)
+                }
+              }}
+              disabled={!isEditLeadStatusEnabled}
+              className={`w-6 h-6 rounded flex items-center justify-center transition-colors ${
+                !isEditLeadStatusEnabled
+                  ? 'opacity-40 cursor-not-allowed text-neutral-300'
+                  : 'hover:bg-gray-100 text-neutral-500 cursor-pointer'
+              }`}
+              title={!isEditLeadStatusEnabled ? 'Enable "Edit lead status" to configure allowed statuses' : (isStatusSubOpen ? 'Collapse statuses' : 'Expand statuses')}
+            >
+              <i className={`fas fa-chevron-${(isStatusSubOpen && isEditLeadStatusEnabled) ? 'up' : 'down'} text-[10px]`}></i>
+            </button>
+          </div>
+        </div>
+
+        {(isStatusSubOpen && isEditLeadStatusEnabled) && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pl-4 border-l-2 border-primary/20">
+            {orgStatuses.map((statusName) => {
+              const isStatusChecked = userLeadStatuses.includes(statusName)
+              return (
+                <label
+                  key={statusName}
+                  className={`flex items-start gap-2.5 p-2 rounded-lg border text-xs transition-all bg-white ${
+                    !isEditLeadStatusEnabled
+                      ? 'opacity-50 cursor-not-allowed border-gray-100 bg-gray-50 text-neutral-400'
+                      : isStatusChecked
+                        ? 'border-primary/30 shadow-sm bg-primary/5 font-semibold text-neutral-800 cursor-pointer'
+                        : 'border-gray-200 hover:border-gray-300 cursor-pointer'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={isStatusChecked && isEditLeadStatusEnabled}
+                    disabled={!isEditLeadStatusEnabled}
+                    onChange={(e) => {
+                      if (!isEditLeadStatusEnabled) return
+                      if (e.target.checked) {
+                        setUserLeadStatuses((prev) => [...prev, statusName])
+                      } else {
+                        setUserLeadStatuses((prev) => prev.filter((s) => s !== statusName))
+                      }
+                    }}
+                    className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 disabled:cursor-not-allowed"
+                  />
+                  <div className={`font-semibold ${!isEditLeadStatusEnabled ? 'text-neutral-400' : 'text-neutral-700'}`}>{statusName}</div>
+                </label>
+              )
+            })}
+          </div>
+        )}
+        
+        {!isEditLeadStatusEnabled && (
+          <div className="text-[11px] text-neutral-400 italic mt-1">
+            Please enable "Edit lead status" permission above to configure allowed lead statuses.
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  const renderUnitsExtra = () => {
+    return (
+      <>
+        {projects.length > 0 && (
+          <div className="mt-4 pt-4 border-t border-gray-200" onClick={(e) => e.stopPropagation()} ref={projDropdownRef}>
+            <div className="text-xs font-bold text-neutral-500 uppercase tracking-wider mb-2">
+              Assign Projects
+            </div>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setIsProjDropdownOpen(!isProjDropdownOpen)}
+                className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary border-gray-300 bg-white text-xs text-left flex justify-between items-center text-neutral-700 font-semibold shadow-sm"
+              >
+                <span>
+                  {selectedProjects.length === 0
+                    ? 'Select Projects...'
+                    : `${selectedProjects.length} Project(s) Selected`}
+                </span>
+                <i className={`fas fa-chevron-${isProjDropdownOpen ? 'up' : 'down'} text-neutral-400 text-[10px]`}></i>
+              </button>
+
+              {isProjDropdownOpen && (
+                <div className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-xl max-h-60 overflow-y-auto p-2 space-y-1">
+                  <label
+                    className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all ${
+                      projects.every(p => selectedProjects.includes(p.id))
+                        ? 'bg-primary/5 border-primary/20 shadow-sm font-semibold'
+                        : 'bg-white border-transparent hover:bg-gray-50'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={projects.every(p => selectedProjects.includes(p.id))}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedProjects(projects.map(p => p.id))
+                        } else {
+                          setSelectedProjects([])
+                        }
+                      }}
+                      className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer"
+                    />
+                    <div className="font-semibold text-primary">Select All Projects</div>
+                  </label>
+                  {projects.map((proj) => {
+                    const isProjChecked = selectedProjects.includes(proj.id)
+                    return (
+                      <label
+                        key={proj.id}
+                        className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all ${
+                          isProjChecked
+                            ? 'bg-primary/5 border-primary/20 shadow-sm font-semibold'
+                            : 'bg-white border-transparent hover:bg-gray-50'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isProjChecked}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedProjects((prev) => [...prev, proj.id])
+                            } else {
+                              setSelectedProjects((prev) => prev.filter((id) => id !== proj.id))
+                            }
+                          }}
+                          className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
+                        />
+                        <div className="font-semibold text-neutral-700">{proj.name}</div>
+                      </label>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </>
+    )
   }
 
   if (fetchingData) {
@@ -1681,1086 +1779,18 @@ export default function CreateUser() {
         )}
 
         {/* Access Configuration: Features & Permissions */}
-        <div className="flex border-b border-gray-200 mb-6 bg-background-secondary p-1.5 rounded-lg shadow-sm border border-gray-200">
-          <button
-            type="button"
-            onClick={() => setActiveFeatureTab('crm')}
-            className={`flex-1 py-2.5 px-4 font-semibold text-sm rounded-md transition-all duration-200 flex items-center justify-center gap-2 ${
-              activeFeatureTab === 'crm'
-                ? 'bg-primary text-white shadow-md'
-                : 'text-neutral-600 hover:bg-gray-100'
-            }`}
-          >
-            <i className="fas fa-tasks text-base"></i>
-            CRM Features &amp; Permissions
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveFeatureTab('hrms')}
-            className={`flex-1 py-2.5 px-4 font-semibold text-sm rounded-md transition-all duration-200 flex items-center justify-center gap-2 ${
-              activeFeatureTab === 'hrms'
-                ? 'bg-primary text-white shadow-md'
-                : 'text-neutral-600 hover:bg-gray-100'
-            }`}
-          >
-            <i className="fas fa-user-tie text-base"></i>
-            HRMS Features &amp; Permissions
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Module Features Card (Left Column) */}
-          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border border-gray-200">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                <i className="fas fa-cubes w-5 h-5 mr-2 text-neutral-600"></i>
-                Module Features &amp; Page Access
-              </h2>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={handleSelectAllFeatures}
-                  className="text-xs font-bold text-primary hover:underline"
-                >
-                  Select All
-                </button>
-                <span className="text-gray-300">|</span>
-                <button
-                  type="button"
-                  onClick={handleClearFeatures}
-                  className="text-xs font-bold text-gray-500 hover:underline"
-                >
-                  Clear
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2">
-              {(activeFeatureTab === 'crm' ? CRM_FEATURES : HRMS_FEATURES.filter(f => f !== 'hrms')).map((feature) => {
-                const isChecked = selectedFeatures.includes(feature)
-                const isExpanded = expandedFeatures.includes(feature)
-                const iconClass = FEATURE_ICONS[feature] || 'fas fa-cog'
-                const description = FEATURE_DESCRIPTIONS[feature] || ''
-                const pages = FEATURE_PAGES[feature] || []
-
-                return (
-                  <div
-                    key={feature}
-                    className={`rounded-lg border transition-all duration-200 bg-white ${isChecked ? 'border-primary' : 'border-gray-200'
-                      }`}
-                  >
-                    {/* Header Row */}
-                    <div
-                      onClick={() => handleFeatureToggle(feature)}
-                      className="flex items-start justify-between p-3 cursor-pointer rounded-t-lg transition-colors hover:bg-gray-50"
-                    >
-                      <div className="flex items-start gap-3">
-                        <div
-                          className={`w-5 h-5 rounded border flex items-center justify-center mt-0.5 flex-shrink-0 transition-colors ${isChecked ? 'bg-primary border-primary text-white' : 'border-gray-300 bg-white'
-                            }`}
-                        >
-                          {isChecked && <i className="fas fa-check text-[10px]"></i>}
-                        </div>
-                        <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center text-neutral-600 flex-shrink-0">
-                          <i className={iconClass}></i>
-                        </div>
-                        <div>
-                          <div className="text-sm font-semibold text-neutral-800 capitalize">
-                            {feature.replace(/_/g, ' ')}
-                          </div>
-                          <div className="text-xs text-neutral-500 mt-0.5">{description}</div>
-                        </div>
-                      </div>
-
-                      {/* Expand/Collapse Caret */}
-                      {pages.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={(e) => toggleFeatureExpand(feature, e)}
-                          className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-gray-100 text-neutral-500 transition-colors"
-                          title={isExpanded ? "Collapse pages" : "Expand pages"}
-                        >
-                          <i className={`fas fa-chevron-${isExpanded ? 'up' : 'down'} text-xs`}></i>
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Collapsible Content */}
-                    {isExpanded && pages.length > 0 && (
-                      <div className="border-t border-gray-100 p-4 bg-gray-50 rounded-b-lg space-y-2.5">
-                        <div className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-2">
-                          Page Access
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                          {pages.map((page) => {
-                            const isPageChecked = page.checked(selectedPermissions)
-                            const isPageDisabled = page.disabled ? page.disabled(selectedPermissions) : false
-                            return (
-                              <label
-                                key={page.id}
-                                onClick={(e) => {
-                                  if (isPageDisabled) {
-                                    e.preventDefault()
-                                    e.stopPropagation()
-                                    return
-                                  }
-                                  e.stopPropagation()
-                                }} // Prevent triggering parent toggle
-                                className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all ${isPageChecked
-                                    ? 'bg-white border-primary/30 shadow-sm font-semibold text-neutral-800'
-                                    : 'bg-white/50 border-gray-200 hover:bg-white hover:border-gray-300'
-                                  } ${isPageDisabled ? 'opacity-50 cursor-not-allowed' : ''}`}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={isPageChecked}
-                                  disabled={isPageDisabled}
-                                  onChange={(e) => handlePageCheckboxToggle(feature, page.id, e.target.checked)}
-                                  className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer disabled:cursor-not-allowed"
-                                />
-                                <div>
-                                  <div className="font-semibold text-neutral-700">{page.label}</div>
-                                </div>
-                              </label>
-                            )
-                          })}
-                        </div>
-
-                        {feature === 'team_management' && (
-                          <div className="mt-4 pt-4 border-t border-gray-200" onClick={(e) => e.stopPropagation()}>
-                            <div className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-2">
-                              Action Access
-                            </div>
-                            
-                            <div className="space-y-2.5">
-                              <label
-                                className={`flex items-center justify-between p-2.5 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
-                                  (selectedPermissions.includes('add_managers') ||
-                                   selectedPermissions.includes('add_agents') ||
-                                   selectedPermissions.includes('create_employees'))
-                                    ? 'border-primary/30 shadow-sm font-semibold text-neutral-800'
-                                    : 'border-gray-200 hover:border-gray-300'
-                                }`}
-                              >
-                                <div className="flex items-center gap-2.5">
-                                  <input
-                                    type="checkbox"
-                                    checked={
-                                      selectedPermissions.includes('add_managers') ||
-                                      selectedPermissions.includes('add_agents') ||
-                                      selectedPermissions.includes('create_employees')
-                                    }
-                                    onChange={(e) => {
-                                      const checked = e.target.checked
-                                      if (checked) {
-                                        setSelectedPermissions(prev => Array.from(new Set([
-                                          ...prev,
-                                          'add_managers',
-                                          'add_agents',
-                                          'create_employees'
-                                        ])))
-                                      } else {
-                                        setSelectedPermissions(prev => prev.filter(p =>
-                                          p !== 'add_managers' &&
-                                          p !== 'add_agents' &&
-                                          p !== 'create_employees'
-                                        ))
-                                      }
-                                    }}
-                                    className="rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer"
-                                  />
-                                  <div className="font-semibold text-neutral-700">Add User Button</div>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.preventDefault()
-                                    e.stopPropagation()
-                                    setIsAddUserSubOpen(!isAddUserSubOpen)
-                                  }}
-                                  className="w-6 h-6 rounded flex items-center justify-center hover:bg-gray-100 text-neutral-500 transition-colors"
-                                >
-                                  <i className={`fas fa-chevron-${isAddUserSubOpen ? 'up' : 'down'} text-[10px]`}></i>
-                                </button>
-                              </label>
-
-                              {isAddUserSubOpen && (
-                                <div className="pl-6 space-y-2">
-                                  <div className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider mb-1">
-                                    Allowed Designations
-                                  </div>
-                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                                    <label
-                                      className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
-                                        selectedPermissions.includes('add_managers')
-                                          ? 'border-primary/20 shadow-sm bg-primary/5 font-semibold text-neutral-800'
-                                          : 'border-gray-200 hover:border-gray-300'
-                                      }`}
-                                    >
-                                      <input
-                                        type="checkbox"
-                                        checked={selectedPermissions.includes('add_managers')}
-                                        onChange={(e) => {
-                                          const checked = e.target.checked
-                                          if (checked) {
-                                            setSelectedPermissions(prev => Array.from(new Set([...prev, 'add_managers'])))
-                                          } else {
-                                            setSelectedPermissions(prev => prev.filter(p => p !== 'add_managers'))
-                                          }
-                                        }}
-                                        className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer"
-                                      />
-                                      <div>
-                                        <div className="font-semibold text-neutral-700">Manager</div>
-                                      </div>
-                                    </label>
-
-                                    <label
-                                      className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
-                                        selectedPermissions.includes('add_agents')
-                                          ? 'border-primary/20 shadow-sm bg-primary/5 font-semibold text-neutral-800'
-                                          : 'border-gray-200 hover:border-gray-300'
-                                      }`}
-                                    >
-                                      <input
-                                        type="checkbox"
-                                        checked={selectedPermissions.includes('add_agents')}
-                                        onChange={(e) => {
-                                          const checked = e.target.checked
-                                          if (checked) {
-                                            setSelectedPermissions(prev => Array.from(new Set([...prev, 'add_agents'])))
-                                          } else {
-                                            setSelectedPermissions(prev => prev.filter(p => p !== 'add_agents'))
-                                          }
-                                        }}
-                                        className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer"
-                                      />
-                                      <div>
-                                        <div className="font-semibold text-neutral-700">Agent</div>
-                                      </div>
-                                    </label>
-
-                                    <label
-                                      className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
-                                        selectedPermissions.includes('create_employees')
-                                          ? 'border-primary/20 shadow-sm bg-primary/5 font-semibold text-neutral-800'
-                                          : 'border-gray-200 hover:border-gray-300'
-                                      }`}
-                                    >
-                                      <input
-                                        type="checkbox"
-                                        checked={selectedPermissions.includes('create_employees')}
-                                        onChange={(e) => {
-                                          const checked = e.target.checked
-                                          if (checked) {
-                                            setSelectedPermissions(prev => Array.from(new Set([...prev, 'create_employees'])))
-                                          } else {
-                                            setSelectedPermissions(prev => prev.filter(p => p !== 'create_employees'))
-                                          }
-                                        }}
-                                        className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer"
-                                      />
-                                      <div>
-                                        <div className="font-semibold text-neutral-700">HR</div>
-                                      </div>
-                                    </label>
-
-                                    <label
-                                      className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
-                                        selectedPermissions.includes('create_employees')
-                                          ? 'border-primary/20 shadow-sm bg-primary/5 font-semibold text-neutral-800'
-                                          : 'border-gray-200 hover:border-gray-300'
-                                      }`}
-                                    >
-                                      <input
-                                        type="checkbox"
-                                        checked={selectedPermissions.includes('create_employees')}
-                                        onChange={(e) => {
-                                          const checked = e.target.checked
-                                          if (checked) {
-                                            setSelectedPermissions(prev => Array.from(new Set([...prev, 'create_employees'])))
-                                          } else {
-                                            setSelectedPermissions(prev => prev.filter(p => p !== 'create_employees'))
-                                          }
-                                        }}
-                                        className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer"
-                                      />
-                                      <div>
-                                        <div className="font-semibold text-neutral-700">Other</div>
-                                      </div>
-                                    </label>
-                                  </div>
-                                </div>
-                              )}
-
-                              <label
-                                className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
-                                  selectedPermissions.includes('access_team_sessions')
-                                    ? 'border-primary/30 shadow-sm font-semibold text-neutral-800'
-                                    : 'border-gray-200 hover:border-gray-300'
-                                }`}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={selectedPermissions.includes('access_team_sessions')}
-                                  onChange={(e) => {
-                                    const checked = e.target.checked
-                                    if (checked) {
-                                      setSelectedPermissions((prev) =>
-                                        Array.from(new Set([...prev, 'access_team_sessions']))
-                                      )
-                                    } else {
-                                      setSelectedPermissions((prev) =>
-                                        prev.filter(
-                                          (p) => p !== 'access_team_sessions' && p !== 'revoke_team_sessions'
-                                        )
-                                      )
-                                    }
-                                  }}
-                                  className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer"
-                                />
-                                <div>
-                                  <div className="font-semibold text-neutral-700">Active Sessions</div>
-                                  <div className="text-[11px] text-neutral-500 mt-0.5 font-normal">
-                                    View login sessions for yourself and users in your visible team (subtree + delegated visibility grants).
-                                  </div>
-                                </div>
-                              </label>
-
-                              <label
-                                className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-xs transition-all bg-white ${
-                                  !selectedPermissions.includes('access_team_sessions')
-                                    ? 'opacity-50 cursor-not-allowed border-gray-100'
-                                    : selectedPermissions.includes('revoke_team_sessions')
-                                      ? 'border-primary/30 shadow-sm font-semibold text-neutral-800 cursor-pointer'
-                                      : 'border-gray-200 hover:border-gray-300 cursor-pointer'
-                                }`}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={selectedPermissions.includes('revoke_team_sessions')}
-                                  disabled={!selectedPermissions.includes('access_team_sessions')}
-                                  onChange={(e) => {
-                                    const checked = e.target.checked
-                                    if (checked) {
-                                      setSelectedPermissions((prev) =>
-                                        Array.from(new Set([...prev, 'revoke_team_sessions']))
-                                      )
-                                    } else {
-                                      setSelectedPermissions((prev) =>
-                                        prev.filter((p) => p !== 'revoke_team_sessions')
-                                      )
-                                    }
-                                  }}
-                                  className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer disabled:cursor-not-allowed"
-                                />
-                                <div>
-                                  <div className="font-semibold text-neutral-700">Revoke Team Sessions</div>
-                                  <div className="text-[11px] text-neutral-500 mt-0.5 font-normal">
-                                    Allow signing out active sessions for users in the visible team scope.
-                                  </div>
-                                </div>
-                              </label>
-
-                              <label
-                                className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
-                                  selectedPermissions.includes('access_performance_reports')
-                                    ? 'border-primary/30 shadow-sm font-semibold text-neutral-800'
-                                    : 'border-gray-200 hover:border-gray-300'
-                                }`}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={selectedPermissions.includes('access_performance_reports')}
-                                  onChange={(e) => {
-                                    const checked = e.target.checked
-                                    if (checked) {
-                                      setSelectedPermissions((prev) =>
-                                        Array.from(new Set([...prev, 'access_performance_reports']))
-                                      )
-                                    } else {
-                                      setSelectedPermissions((prev) =>
-                                        prev.filter((p) => p !== 'access_performance_reports')
-                                      )
-                                    }
-                                  }}
-                                  className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer"
-                                />
-                                <div>
-                                  <div className="font-semibold text-neutral-700">Performance Reports</div>
-                                  <div className="text-[11px] text-neutral-500 mt-0.5 font-normal">
-                                    View performance and activity reports for yourself and users in your visible team.
-                                  </div>
-                                </div>
-                              </label>
-                            </div>
-                          </div>
-                        )}
-                        {/* Allowed Lead Statuses Section inside Leads feature box */}
-                        {feature === 'leads' && orgStatuses.length > 0 && (
-                          <div className="mt-4 pt-4 border-t border-gray-200" onClick={(e) => e.stopPropagation()}>
-                            {(() => {
-                              const isEditLeadStatusEnabled = selectedPermissions.includes('edit_lead_status')
-                              return (
-                                <>
-                                  <div className="flex items-center justify-between mb-2">
-                                    <div className={`text-xs font-bold uppercase tracking-wider ${
-                                      isEditLeadStatusEnabled ? 'text-neutral-400' : 'text-neutral-300'
-                                    }`}>
-                                      Allowed Lead Statuses
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                      {isEditLeadStatusEnabled && isStatusSubOpen && (
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            const allSelected = orgStatuses.every(s => userLeadStatuses.includes(s))
-                                            if (allSelected) {
-                                              setUserLeadStatuses([])
-                                            } else {
-                                              setUserLeadStatuses(orgStatuses)
-                                            }
-                                          }}
-                                          className="text-xs text-primary font-semibold hover:underline cursor-pointer"
-                                        >
-                                          {orgStatuses.every(s => userLeadStatuses.includes(s)) ? 'Deselect All' : 'Select All'}
-                                        </button>
-                                      )}
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.preventDefault()
-                                          e.stopPropagation()
-                                          if (isEditLeadStatusEnabled) {
-                                            setIsStatusSubOpen(!isStatusSubOpen)
-                                          }
-                                        }}
-                                        disabled={!isEditLeadStatusEnabled}
-                                        className={`w-6 h-6 rounded flex items-center justify-center transition-colors ${
-                                          !isEditLeadStatusEnabled
-                                            ? 'opacity-40 cursor-not-allowed text-neutral-300'
-                                            : 'hover:bg-gray-100 text-neutral-500 cursor-pointer'
-                                        }`}
-                                        title={!isEditLeadStatusEnabled ? 'Enable "Edit lead status" to configure allowed statuses' : (isStatusSubOpen ? 'Collapse statuses' : 'Expand statuses')}
-                                      >
-                                        <i className={`fas fa-chevron-${(isStatusSubOpen && isEditLeadStatusEnabled) ? 'up' : 'down'} text-[10px]`}></i>
-                                      </button>
-                                    </div>
-                                  </div>
-
-                                  {(isStatusSubOpen && isEditLeadStatusEnabled) && (
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pl-4 border-l-2 border-primary/20">
-                                      {orgStatuses.map((statusName) => {
-                                        const isStatusChecked = userLeadStatuses.includes(statusName)
-                                        return (
-                                          <label
-                                            key={statusName}
-                                            className={`flex items-start gap-2.5 p-2 rounded-lg border text-xs transition-all bg-white ${
-                                              !isEditLeadStatusEnabled
-                                                ? 'opacity-50 cursor-not-allowed border-gray-100 bg-gray-50 text-neutral-400'
-                                                : isStatusChecked
-                                                  ? 'border-primary/30 shadow-sm bg-primary/5 font-semibold text-neutral-800 cursor-pointer'
-                                                  : 'border-gray-200 hover:border-gray-300 cursor-pointer'
-                                            }`}
-                                          >
-                                            <input
-                                              type="checkbox"
-                                              checked={isStatusChecked && isEditLeadStatusEnabled}
-                                              disabled={!isEditLeadStatusEnabled}
-                                              onChange={(e) => {
-                                                if (!isEditLeadStatusEnabled) return
-                                                if (e.target.checked) {
-                                                  setUserLeadStatuses((prev) => [...prev, statusName])
-                                                } else {
-                                                  setUserLeadStatuses((prev) => prev.filter((s) => s !== statusName))
-                                                }
-                                              }}
-                                              className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 disabled:cursor-not-allowed"
-                                            />
-                                            <div className={`font-semibold ${!isEditLeadStatusEnabled ? 'text-neutral-400' : 'text-neutral-700'}`}>{statusName}</div>
-                                          </label>
-                                        )
-                                      })}
-                                    </div>
-                                  )}
-                                  
-                                  {!isEditLeadStatusEnabled && (
-                                    <div className="text-[11px] text-neutral-400 italic mt-1">
-                                      Please enable "Edit lead status" permission above to configure allowed lead statuses.
-                                    </div>
-                                  )}
-                                </>
-                              )
-                            })()}
-                          </div>
-                        )}
-
-                        {/* Assign Projects Section inside Units feature box */}
-                        {feature === 'units' && (
-                          <div className="mt-4 pt-4 border-t border-gray-200" onClick={(e) => e.stopPropagation()}>
-                            <div className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-2">
-                              Action Access
-                            </div>
-                            <label
-                              className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
-                                selectedPermissions.includes('access_inventory_dashboard')
-                                  ? 'border-primary/30 shadow-sm font-semibold text-neutral-800'
-                                  : 'border-gray-200 hover:border-gray-300'
-                              }`}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={selectedPermissions.includes('access_inventory_dashboard')}
-                                onChange={(e) => {
-                                  const checked = e.target.checked
-                                  if (checked) {
-                                    setSelectedPermissions((prev) =>
-                                      Array.from(new Set([...prev, 'access_inventory_dashboard']))
-                                    )
-                                  } else {
-                                    setSelectedPermissions((prev) =>
-                                      prev.filter((p) => p !== 'access_inventory_dashboard')
-                                    )
-                                  }
-                                }}
-                                className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer"
-                              />
-                              <div>
-                                <div className="font-semibold text-neutral-700">Inventory Dashboard</div>
-                                <div className="text-[11px] text-neutral-500 mt-0.5 font-normal">
-                                  View inventory analytics and status trends for projects assigned to this user.
-                                </div>
-                              </div>
-                            </label>
-                          </div>
-                        )}
-
-                        {feature === 'units' && projects.length > 0 && (
-                          <div className="mt-4 pt-4 border-t border-gray-200" onClick={(e) => e.stopPropagation()} ref={projDropdownRef}>
-                            <div className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-2">
-                              Assign Projects
-                            </div>
-                            <div className="relative">
-                              <button
-                                type="button"
-                                onClick={() => setIsProjDropdownOpen(!isProjDropdownOpen)}
-                                className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary border-gray-300 bg-white text-xs text-left flex justify-between items-center text-neutral-700 font-semibold shadow-sm"
-                              >
-                                <span>
-                                  {selectedProjects.length === 0
-                                    ? 'Select Projects...'
-                                    : `${selectedProjects.length} Project(s) Selected`}
-                                </span>
-                                <i className={`fas fa-chevron-${isProjDropdownOpen ? 'up' : 'down'} text-neutral-400 text-[10px]`}></i>
-                              </button>
-
-                              {isProjDropdownOpen && (
-                                <div className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-xl max-h-60 overflow-y-auto p-2 space-y-1">
-                                  <label
-                                    className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all ${
-                                      projects.every(p => selectedProjects.includes(p.id))
-                                        ? 'bg-primary/5 border-primary/20 shadow-sm font-semibold'
-                                        : 'bg-white border-transparent hover:bg-gray-50'
-                                    }`}
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      checked={projects.every(p => selectedProjects.includes(p.id))}
-                                      onChange={(e) => {
-                                        if (e.target.checked) {
-                                          setSelectedProjects(projects.map(p => p.id))
-                                        } else {
-                                          setSelectedProjects([])
-                                        }
-                                      }}
-                                      className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0 cursor-pointer"
-                                    />
-                                    <div className="font-semibold text-primary">Select All Projects</div>
-                                  </label>
-                                  {projects.map((proj) => {
-                                    const isProjChecked = selectedProjects.includes(proj.id)
-                                    return (
-                                      <label
-                                        key={proj.id}
-                                        className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all ${
-                                          isProjChecked
-                                            ? 'bg-primary/5 border-primary/20 shadow-sm font-semibold'
-                                            : 'bg-white border-transparent hover:bg-gray-50'
-                                        }`}
-                                      >
-                                        <input
-                                          type="checkbox"
-                                          checked={isProjChecked}
-                                          onChange={(e) => {
-                                            if (e.target.checked) {
-                                              setSelectedProjects((prev) => [...prev, proj.id])
-                                            } else {
-                                              setSelectedProjects((prev) => prev.filter((id) => id !== proj.id))
-                                            }
-                                          }}
-                                          className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
-                                        />
-                                        <div className="font-semibold text-neutral-700">{proj.name}</div>
-                                      </label>
-                                    )
-                                  })}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Permissions Overrides Card (Right Column) */}
-          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border border-gray-200">
-            <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
-              <i className="fas fa-key w-5 h-5 mr-2 text-neutral-600"></i>
-              Permissions Overrides
-            </h2>
-            <div className="space-y-6 max-h-[600px] overflow-y-auto pr-2">
-              {activeFeatureTab === 'crm' ? (
-                <>
-                  {/* Core Permissions Section */}
-                  {visibleCorePermissions.length > 0 && (
-                    <div className="border border-gray-100 rounded-lg p-2 bg-gray-50/50">
-                      <div
-                        onClick={() => setCoreExpanded(!coreExpanded)}
-                        className="flex items-center justify-between cursor-pointer py-1.5 hover:bg-gray-100 rounded-md px-2 transition-colors mb-2"
-                      >
-                        <h3 className="text-xs font-bold text-neutral-500 uppercase tracking-wider flex items-center">
-                          <i className="fas fa-shield-alt mr-1.5"></i> Core Permissions ({visibleCorePermissions.length})
-                        </h3>
-                        <i className={`fas fa-chevron-${coreExpanded ? 'up' : 'down'} text-xs text-neutral-400`}></i>
-                      </div>
-                      {coreExpanded && (
-                        <div className="grid grid-cols-1 gap-2.5 mt-2">
-                          {visibleCorePermissions.map((perm) => {
-                            const isChecked = selectedPermissions.includes(perm)
-                            const desc = PERMISSION_DESCRIPTIONS[perm] || perm
-                            return (
-                              <label
-                                key={perm}
-                                className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${isChecked ? 'border-primary/30 shadow-sm bg-primary/5 font-semibold text-neutral-800' : 'border-gray-200 hover:border-gray-300'
-                                  }`}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={isChecked}
-                                  onChange={() => handleSubPermissionToggle(getRequiredFeatureForPermission(perm) || 'team_management', perm)}
-                                  className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
-                                />
-                                <div>
-                                  <div className="font-semibold text-neutral-700 capitalize">
-                                    {perm.replace(/_/g, ' ')}
-                                  </div>
-                                  <div className="text-neutral-500 mt-0.5">{desc}</div>
-                                </div>
-                              </label>
-                            )
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* CRM Permissions — grouped by feature module */}
-                  {visibleCrmPermissions.length > 0 && (() => {
-                    const PAGE_LEVEL_PERMS = new Set<OrganizationPermission>([
-                      'access_leads', 'access_leads_readonly', 'export_leads',
-                      'access_deals', 'access_won_deals', 'access_lost_deals', 'access_reopen_requests',
-                      'access_open_tasks', 'access_closed_tasks', 'access_task_performance',
-                      'access_call_history', 'access_caller_desk', 'access_live_calls',
-                      'manage_assignment_rules',
-                      'module_access_inventory', 'can_see_overdue_price',
-                      'module_access_team',
-                      'access_whatsapp', 'access_google_ads',
-                    ])
-
-                    const crmFeatureGroups: Array<{ key: string; label: string; icon: string; perms: OrganizationPermission[] }> = [
-                      {
-                        key: 'leads',
-                        label: 'Leads',
-                        icon: 'fas fa-user-tag',
-                        perms: [
-                          'module_access_leads', 'access_lead_profile',
-                          'delete_lead_btn',
-                          'access_agent_filter_leads'
-                        ] as OrganizationPermission[]
-                      },
-                      {
-                        key: 'deals',
-                        label: 'Deals',
-                        icon: 'fas fa-handshake',
-                        perms: [
-                          'module_access_deals', 'export_deals', 'access_agent_filter_deals'
-                        ] as OrganizationPermission[]
-                      },
-                      {
-                        key: 'tasks',
-                        label: 'Tasks & Activities',
-                        icon: 'fas fa-tasks',
-                        perms: [
-                          'module_access_tasks', 'create_task', 'export_tasks', 'access_agent_filter_tasks'
-                        ] as OrganizationPermission[]
-                      },
-                      {
-                        key: 'calling',
-                        label: 'Calling',
-                        icon: 'fas fa-phone-alt',
-                        perms: [
-                          'module_access_calls', 'export_calls', 'access_agent_filter', 'access_agent_filter_calls'
-                        ] as OrganizationPermission[]
-                      },
-                      {
-                        key: 'units',
-                        label: 'Units / Inventory',
-                        icon: 'fas fa-warehouse',
-                        perms: [
-                          'can_export_units',
-                          'view_only_added_units',
-                          'view_unit_timeline',
-                          'view_plot_available', 'view_tooltip_available', 'edit_unit_available', 'edit_timeline_available',
-                          'view_plot_hold', 'view_tooltip_hold', 'edit_unit_hold', 'edit_timeline_hold',
-                          'view_plot_strong_hold', 'view_tooltip_strong_hold', 'edit_unit_strong_hold', 'edit_timeline_strong_hold',
-                          'view_plot_sold', 'view_tooltip_sold', 'edit_unit_sold', 'edit_timeline_sold',
-                          'view_plot_registry', 'view_tooltip_registry', 'edit_unit_registry', 'edit_timeline_registry',
-                          'view_plot_resell', 'view_tooltip_resell', 'edit_unit_resell', 'edit_timeline_resell'
-                        ] as OrganizationPermission[]
-                      },
-                    ].filter((group) => !group.perms.every((p) => PAGE_LEVEL_PERMS.has(p)))
-
-                    return crmFeatureGroups.map(({ key, label, icon, perms }) => {
-                      const groupPerms = perms.filter((p) => visibleCrmPermissions.includes(p))
-                      if (groupPerms.length === 0) return null
-
-                      const isOpen = !!crmGroupExpanded[key]
-                      const checkedCount = groupPerms.filter((p) => selectedPermissions.includes(p)).length
-
-                      return (
-                        <div key={key} className="border border-gray-100 rounded-lg p-2 bg-gray-50/50">
-                          <div
-                            onClick={() => toggleCrmGroup(key)}
-                            className="flex items-center justify-between cursor-pointer py-1.5 hover:bg-gray-100 rounded-md px-2 transition-colors"
-                          >
-                            <h3 className="text-xs font-bold text-neutral-500 uppercase tracking-wider flex items-center">
-                              <i className={`${icon} mr-1.5`}></i>
-                              {label}
-                              <span className="ml-1.5 font-normal normal-case text-neutral-400">({checkedCount}/{groupPerms.length})</span>
-                            </h3>
-                            <i className={`fas fa-chevron-${isOpen ? 'up' : 'down'} text-xs text-neutral-400`}></i>
-                          </div>
-                          {isOpen && (
-                            <div className="grid grid-cols-1 gap-2.5 mt-2">
-                              {key === 'units' ? (
-                                <>
-                                  {groupPerms.includes('can_export_units' as OrganizationPermission) && (() => {
-                                    const isChecked = selectedPermissions.includes('can_export_units' as OrganizationPermission)
-                                    const desc = PERMISSION_DESCRIPTIONS['can_export_units' as OrganizationPermission] || 'Allow exporting unit details to Excel'
-                                    return (
-                                      <label
-                                        className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${isChecked ? 'border-primary/30 shadow-sm bg-primary/5 font-semibold text-neutral-800' : 'border-gray-200 hover:border-gray-300'}`}
-                                      >
-                                        <input
-                                          type="checkbox"
-                                          checked={isChecked}
-                                          onChange={() => handleSubPermissionToggle('units', 'can_export_units' as OrganizationPermission)}
-                                          className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
-                                        />
-                                        <div>
-                                          <div className="font-semibold text-neutral-700 capitalize">
-                                            Export Units
-                                          </div>
-                                          <div className="text-neutral-500 mt-0.5">{desc}</div>
-                                        </div>
-                                      </label>
-                                    )
-                                  })()}
-
-                                  {groupPerms.includes('view_only_added_units' as OrganizationPermission) && (() => {
-                                    const isChecked = selectedPermissions.includes('view_only_added_units' as OrganizationPermission)
-                                    const desc = PERMISSION_DESCRIPTIONS['view_only_added_units' as OrganizationPermission] || 'Only view added unit boxes'
-                                    return (
-                                      <label
-                                        className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${isChecked ? 'border-primary/30 shadow-sm bg-primary/5 font-semibold text-neutral-800' : 'border-gray-200 hover:border-gray-300'}`}
-                                      >
-                                        <input
-                                          type="checkbox"
-                                          checked={isChecked}
-                                          onChange={() => handleSubPermissionToggle('units', 'view_only_added_units' as OrganizationPermission)}
-                                          className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
-                                        />
-                                        <div>
-                                          <div className="font-semibold text-neutral-700 capitalize">
-                                            Only View Added Unit Boxes
-                                          </div>
-                                          <div className="text-neutral-500 mt-0.5">{desc}</div>
-                                        </div>
-                                      </label>
-                                    )
-                                  })()}
-
-                                  {groupPerms.includes('view_unit_timeline' as OrganizationPermission) && (() => {
-                                    const isChecked = selectedPermissions.includes('view_unit_timeline' as OrganizationPermission)
-                                    const desc = PERMISSION_DESCRIPTIONS['view_unit_timeline' as OrganizationPermission] || 'Allow viewing unit history and timeline events'
-                                    return (
-                                      <label
-                                        className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${isChecked ? 'border-primary/30 shadow-sm bg-primary/5 font-semibold text-neutral-800' : 'border-gray-200 hover:border-gray-300'}`}
-                                      >
-                                        <input
-                                          type="checkbox"
-                                          checked={isChecked}
-                                          onChange={() => handleSubPermissionToggle('units', 'view_unit_timeline' as OrganizationPermission)}
-                                          className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
-                                        />
-                                        <div>
-                                          <div className="font-semibold text-neutral-700 capitalize">
-                                            View Unit Timeline
-                                          </div>
-                                          <div className="text-neutral-500 mt-0.5">{desc}</div>
-                                        </div>
-                                      </label>
-                                    )
-                                  })()}
-
-                                  {[
-                                    { key: 'available', label: 'Available Status', colorClass: 'text-success' },
-                                    { key: 'hold', label: 'On Hold Status', colorClass: 'text-warning' },
-                                    { key: 'strong_hold', label: 'Strong Hold Status', colorClass: 'text-error' },
-                                    { key: 'sold', label: 'Booked (Sold) Status', colorClass: 'text-primary' },
-                                    { key: 'registry', label: 'Registered (Registry) Status', colorClass: 'text-neutral-500' },
-                                    { key: 'resell', label: 'Resell Status', colorClass: 'text-info' }
-                                  ].map((status) => {
-                                    const statusExpanded = !!expandedStatus[status.key]
-                                    const statusPerms = [
-                                      `view_plot_${status.key}`,
-                                      `view_tooltip_${status.key}`,
-                                      `edit_unit_${status.key}`,
-                                      `edit_timeline_${status.key}`
-                                    ] as OrganizationPermission[]
-
-                                    const checkedCount = statusPerms.filter((p) => selectedPermissions.includes(p)).length
-
-                                    return (
-                                      <div key={status.key} className="border border-gray-200 rounded-lg bg-white overflow-hidden shadow-sm">
-                                        <div
-                                          onClick={(e) => toggleStatusExpand(status.key, e)}
-                                          className="flex items-center justify-between cursor-pointer py-2 px-3 hover:bg-gray-50 transition-colors border-b border-gray-100"
-                                        >
-                                          <div className="flex items-center gap-2">
-                                            <i className={`fas fa-circle text-[10px] ${status.colorClass}`}></i>
-                                            <span className="text-xs font-bold text-neutral-700">
-                                              {status.label}
-                                            </span>
-                                            <span className="text-[10px] text-neutral-400 font-normal">
-                                              ({checkedCount}/4 selected)
-                                            </span>
-                                          </div>
-                                          <i className={`fas fa-chevron-${statusExpanded ? 'up' : 'down'} text-xs text-neutral-400`}></i>
-                                        </div>
-
-                                        {statusExpanded && (
-                                          <div className="p-3 bg-gray-50/50 space-y-2">
-                                            {statusPerms.map((perm) => {
-                                              const isChecked = selectedPermissions.includes(perm)
-                                              const desc = PERMISSION_DESCRIPTIONS[perm] || perm
-                                              
-                                              let permLabel = ''
-                                              if (perm.startsWith('view_plot_')) permLabel = 'View Unit Block Only'
-                                              else if (perm.startsWith('view_tooltip_')) permLabel = 'View Tooltip / Details'
-                                              else if (perm.startsWith('edit_unit_')) permLabel = 'Edit Unit Details'
-                                              else if (perm.startsWith('edit_timeline_')) permLabel = 'Edit Timeline'
-
-                                              return (
-                                                <label
-                                                  key={perm}
-                                                  className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${isChecked ? 'border-primary/30 shadow-sm bg-primary/5 font-semibold text-neutral-800' : 'border-gray-200 hover:border-gray-300'}`}
-                                                >
-                                                  <input
-                                                    type="checkbox"
-                                                    checked={isChecked}
-                                                    onChange={() => handleSubPermissionToggle('units', perm)}
-                                                    className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
-                                                  />
-                                                  <div>
-                                                    <div className="font-semibold text-neutral-700">
-                                                      {permLabel}
-                                                    </div>
-                                                    <div className="text-neutral-500 mt-0.5">{desc}</div>
-                                                  </div>
-                                                </label>
-                                              )
-                                            })}
-                                          </div>
-                                        )}
-                                      </div>
-                                    )
-                                  })}
-                                </>
-                              ) : (
-                                groupPerms.map((perm) => {
-                                  const isChecked = selectedPermissions.includes(perm)
-                                  const desc = PERMISSION_DESCRIPTIONS[perm] || perm
-                                  return (
-                                    <label
-                                      key={perm}
-                                      className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${isChecked ? 'border-primary/30 shadow-sm bg-primary/5 font-semibold text-neutral-800' : 'border-gray-200 hover:border-gray-300'
-                                        }`}
-                                    >
-                                      <input
-                                        type="checkbox"
-                                        checked={isChecked}
-                                        onChange={() => handleSubPermissionToggle(getRequiredFeatureForPermission(perm) || 'leads', perm)}
-                                        className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
-                                      />
-                                      <div>
-                                        <div className="font-semibold text-neutral-700 capitalize">
-                                          {perm.replace(/_/g, ' ')}
-                                        </div>
-                                        <div className="text-neutral-500 mt-0.5">{desc}</div>
-                                      </div>
-                                    </label>
-                                  )
-                                })
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      )
-                    })
-                  })()}
-                </>
-              ) : (
-                <>
-                  {/* HRMS Permissions — grouped by sub-feature */}
-                  {(() => {
-                    const hrmsFeatureGroups: Array<{ key: string; label: string; icon: string; perms: OrganizationPermission[] }> = [
-                      {
-                        key: 'hrms_employees',
-                        label: 'Employees Management',
-                        icon: 'fas fa-id-card',
-                        perms: [
-                          'edit_employees',
-                          'delete_employees',
-                          'edit_profile',
-                          'status_change',
-                          'reporting_manager',
-                          'working_shift',
-                          'working_days',
-                          'change_team_password'
-                        ]
-                      },
-                      {
-                        key: 'hrms_attendance',
-                        label: 'Attendance & Schedule',
-                        icon: 'fas fa-calendar-check',
-                        perms: [
-                          'configure_biometric',
-                          'view_previous_month_attendance'
-                        ]
-                      },
-                      {
-                        key: 'hrms_leaves',
-                        label: 'Leaves Management',
-                        icon: 'fas fa-envelope-open-text',
-                        perms: [
-                          'approve_leaves',
-                          'receive_leave',
-                          'accept_leave_request'
-                        ]
-                      },
-                      {
-                        key: 'hrms_documents',
-                        label: 'Documents',
-                        icon: 'fas fa-folder-open',
-                        perms: [
-                          'delete_document_btn'
-                        ]
-                      },
-                      {
-                        key: 'hrms_departments',
-                        label: 'Departments',
-                        icon: 'fas fa-sitemap',
-                        perms: [
-                          'create_department_btn'
-                        ]
-                      },
-                      {
-                        key: 'hrms_payroll',
-                        label: 'Payroll Config & Overrides',
-                        icon: 'fas fa-calculator',
-                        perms: [
-                          'configure_payroll',
-                          'view_payroll',
-                          'generate_payroll',
-                          'approve_payroll_org',
-                          'approve_payroll_admin'
-                        ]
-                      }
-                    ]
-
-                    return hrmsFeatureGroups.map(({ key, label, icon, perms }) => {
-                      const groupPerms = perms.filter((p) => visibleHrmsPermissions.includes(p))
-                      if (groupPerms.length === 0) return null
-
-                      const isOpen = !!crmGroupExpanded[key]
-                      const checkedCount = groupPerms.filter((p) => selectedPermissions.includes(p)).length
-
-                      return (
-                        <div key={key} className="border border-gray-100 rounded-lg p-2 bg-gray-50/50">
-                          <div
-                            onClick={() => toggleCrmGroup(key)}
-                            className="flex items-center justify-between cursor-pointer py-1.5 hover:bg-gray-100 rounded-md px-2 transition-colors"
-                          >
-                            <h3 className="text-xs font-bold text-neutral-500 uppercase tracking-wider flex items-center">
-                              <i className={`${icon} mr-1.5`}></i>
-                              {label}
-                              <span className="ml-1.5 font-normal normal-case text-neutral-400">({checkedCount}/{groupPerms.length})</span>
-                            </h3>
-                            <i className={`fas fa-chevron-${isOpen ? 'up' : 'down'} text-xs text-neutral-400`}></i>
-                          </div>
-                          {isOpen && (
-                            <div className="grid grid-cols-1 gap-2.5 mt-2">
-                              {groupPerms.map((perm) => {
-                                const isChecked = selectedPermissions.includes(perm)
-                                const desc = PERMISSION_DESCRIPTIONS[perm] || perm
-                                return (
-                                  <label
-                                    key={perm}
-                                    className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${isChecked ? 'border-primary/30 shadow-sm bg-primary/5 font-semibold text-neutral-800' : 'border-gray-200 hover:border-gray-300'
-                                      }`}
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      checked={isChecked}
-                                      onChange={() => handleSubPermissionToggle(getRequiredFeatureForPermission(perm) || 'hrms_employees', perm)}
-                                      className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
-                                    />
-                                    <div>
-                                      <div className="font-semibold text-neutral-700 capitalize">
-                                        {perm.replace(/_/g, ' ')}
-                                      </div>
-                                      <div className="text-neutral-500 mt-0.5">{desc}</div>
-                                    </div>
-                                  </label>
-                                )
-                              })}
-                            </div>
-                          )}
-                        </div>
-                      )
-                    })
-                  })()}
-                </>
-              )}
-            </div>
-          </div>
-        </div>
+        <FeaturePermissionsPanel
+          selectedFeatures={selectedFeatures}
+          selectedPermissions={selectedPermissions}
+          onFeaturesChange={setSelectedFeatures}
+          onPermissionsChange={setSelectedPermissions}
+          activeTab={activeFeatureTab}
+          onTabChange={setActiveFeatureTab}
+          allowedFeatures={(profile?.role !== 'administrator' && profile?.features) ? profile.features : undefined}
+          allowedPermissions={(profile?.role !== 'administrator' && profile?.permissions) ? profile.permissions : undefined}
+          renderLeadsExtra={renderLeadsExtra}
+          renderUnitsExtra={renderUnitsExtra}
+        />
 
         {/* Action Buttons */}
         <div className="flex justify-end gap-4 border-t pt-6">

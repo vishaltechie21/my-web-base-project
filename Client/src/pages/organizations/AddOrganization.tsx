@@ -1,8 +1,10 @@
 import { useEffect, useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { CrmRole, OrganizationPermission, CRMFeature } from '../../types/user'
-import { CORE_PERMISSIONS, HRMS_PERMISSIONS, PERMISSION_DESCRIPTIONS, getRequiredFeatureForPermission } from '../../utils/permissions'
-import { FEATURE_DESCRIPTIONS, FEATURE_ICONS, CRM_FEATURES, HRMS_FEATURES } from '../../utils/features'
+import { stripPermissionsForFeatures } from '../../utils/permissions'
+import { FEATURE_ICONS } from '../../utils/features'
+import { getFeatureDisplayName } from '../../config/featureDisplayNames'
+import FeaturePermissionsPanel from '../../components/organizations/FeaturePermissionsPanel'
 import { sendOrganizationWelcomeNotification } from '../../utils/notifications'
 import { DefaultRulesService } from '../../services/defaultRulesService'
 import { UserService } from '../../services/userService'
@@ -76,7 +78,7 @@ export default function AddOrganization() {
   const { data: profile } = useProfile()
   const { setIsFormActive, setFormType, setHasUserInteracted } = useFormContext()
   const { attemptNavigation } = useNavigationGuard()
-  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1)
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1)
   const [organization, setOrganization] = useState<OrganizationForm>({
     name: '',
     email: '',
@@ -95,20 +97,6 @@ export default function AddOrganization() {
   const [showAllPermissions, setShowAllPermissions] = useState(false)
   const [showStatusOptions, setShowStatusOptions] = useState(false)
   const [activeFeatureTab, setActiveFeatureTab] = useState<'crm' | 'hrms'>('crm')
-  const [crmGroupExpanded, setCrmGroupExpanded] = useState<Record<string, boolean>>({
-    hrms_employees: true,
-    hrms_attendance: true,
-    hrms_leaves: true,
-    hrms_documents: true,
-    hrms_departments: true,
-    hrms_payroll: true,
-    hrms_performance: true,
-    hrms_tasks: true,
-    hrms_recruitment: true,
-    hrms_onboarding: true
-  })
-  const toggleCrmGroup = (key: string) =>
-    setCrmGroupExpanded((prev) => ({ ...prev, [key]: !prev[key] }))
   const [managerNameErrors, setManagerNameErrors] = useState<Record<string, string | null>>({})
   const [managerEmailErrors, setManagerEmailErrors] = useState<Record<string, string | null>>({})
   const [managerPasswordErrors, setManagerPasswordErrors] = useState<Record<string, string | null>>({})
@@ -190,6 +178,7 @@ export default function AddOrganization() {
 
   const trimmedOrganizationName = organization.name.trim()
   const trimmedOrganizationEmail = organization.email.trim()
+  const allStatusesSelected = organization.leadStatuses.length === AVAILABLE_STATUS_OPTIONS.length
   const isOrganizationNameEmail = trimmedOrganizationName.length > 0 && emailRegex.test(trimmedOrganizationName)
   const [organizationNameValidationError, setOrganizationNameValidationError] = useState<string | null>(null)
   const organizationNameError =
@@ -269,53 +258,23 @@ export default function AddOrganization() {
     }
   }
 
-  const hrmsFeatureSelected = organization.features.some(f => f.startsWith('hrms_'))
-  const visiblePermissions = CORE_PERMISSIONS.filter((perm) =>
-    perm !== 'add_managers' &&
-    perm !== 'add_agents'
-  )
-  const allFeaturesSelected = (activeFeatureTab === 'crm' ? CRM_FEATURES : HRMS_FEATURES).every((feature) =>
-    organization.features.includes(feature)
-  )
-  
-  const allStatusesSelected = AVAILABLE_STATUS_OPTIONS.every((statusMeta) =>
-    organization.leadStatuses.includes(statusMeta.status)
-  )
+ 
 
-  const handleToggleAllFeatures = (checked: boolean) => {
-    if (activeFeatureTab === 'crm') {
-      setOrganization(prev => ({
-        ...prev,
-        features: checked
-          ? Array.from(new Set([...prev.features, ...CRM_FEATURES]))
-          : prev.features.filter(f => !CRM_FEATURES.includes(f))
-      }))
-    } else {
-      setOrganization(prev => ({
-        ...prev,
-        features: checked
-          ? Array.from(new Set([...prev.features, ...HRMS_FEATURES]))
-          : prev.features.filter(f => !HRMS_FEATURES.includes(f))
-      }))
-    }
-  }
-
-  const handleToggleAllStatuses = (checked: boolean) => {
+  function handleToggleAllStatuses(checked: boolean) {
     setOrganization(prev => ({
       ...prev,
       leadStatuses: checked ? AVAILABLE_STATUS_OPTIONS.map(option => option.status) : []
     }))
   }
 
-// Drop HRMS-specific permissions if HRMS feature is turned off
-useEffect(() => {
-  if (!hrmsFeatureSelected) {
+  const hrmsFeatureSelected = organization.features.some(f => f.startsWith('hrms_'))
+
+  useEffect(() => {
     setOrganization(prev => ({
       ...prev,
-      permissions: prev.permissions.filter(permission => CORE_PERMISSIONS.includes(permission))
+      permissions: stripPermissionsForFeatures(prev.permissions, prev.features)
     }))
-  }
-}, [hrmsFeatureSelected])
+  }, [organization.features])
 
   // Load current actor role; only Administrator can create bundles
   useEffect(() => {
@@ -597,7 +556,7 @@ useEffect(() => {
     return { valid: true, message: null }
   }
 
-  const teamValidation = step === 4 ? validateTeamStructure() : { valid: true, message: null }
+  const teamValidation = step === 3 ? validateTeamStructure() : { valid: true, message: null }
 
   async function handleSubmit(): Promise<void> {
     setSubmitting(true)
@@ -623,12 +582,14 @@ useEffect(() => {
         orgImageUrl = await UploadService.uploadFile(organization._pendingFile, 'profile_images')
       }
 
+      const sanitizedPermissions = stripPermissionsForFeatures(organization.permissions, organization.features)
+
       // 1) Create organization using backend API (secure password hashing on backend)
       const orgResult = await UserService.createOrganization({
         name: organization.name.trim(),
         email: organization.email.trim().toLowerCase(),
         password: organization.password,
-        permissions: organization.permissions,
+        permissions: sanitizedPermissions,
         features: organization.features,
         profileImage: orgImageUrl ?? undefined
       })
@@ -799,16 +760,14 @@ useEffect(() => {
           <div className="flex items-center space-x-2">
             <StepIndicator step={1} currentStep={step} label="Organization" icon="fas fa-user-shield" IconComponent={FaUserShield} />
             <div className="h-px w-12 bg-neutral-100"></div>
-            <StepIndicator step={2} currentStep={step} label="Features" icon="fas fa-puzzle-piece" />
+            <StepIndicator step={2} currentStep={step} label="Features & Permissions" icon="fas fa-cubes" />
             <div className="h-px w-12 bg-neutral-100"></div>
-            <StepIndicator step={3} currentStep={step} label="Permissions" icon="fas fa-shield-alt" />
+            <StepIndicator step={3} currentStep={step} label="Team Structure" icon="fas fa-users" />
             <div className="h-px w-12 bg-neutral-100"></div>
-            <StepIndicator step={4} currentStep={step} label="Team Structure" icon="fas fa-users" />
-            <div className="h-px w-12 bg-neutral-100"></div>
-            <StepIndicator step={5} currentStep={step} label="Review" icon="fas fa-check-circle" />
+            <StepIndicator step={4} currentStep={step} label="Review" icon="fas fa-check-circle" />
           </div>
           <div className="text-sm text-neutral-500">
-            Step {step} of 5
+            Step {step} of 4
           </div>
         </div>
       </div>
@@ -1065,455 +1024,26 @@ useEffect(() => {
           <div>
             <div className="flex items-center mb-6">
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-100">
-                <i className="fas fa-puzzle-piece text-primary text-xl"></i>
+                <i className="fas fa-cubes text-primary text-xl"></i>
               </div>
               <div className="ml-4">
-                <h2 className="text-2xl font-bold text-neutral-800">Organization Features</h2>
-                <p className="text-neutral-500">Select which features to enable for this Organization</p>
+                <h2 className="text-2xl font-bold text-neutral-800">Features &amp; Permissions</h2>
+                <p className="text-neutral-500">Configure feature modules and permissions for this organization</p>
               </div>
             </div>
 
-            {/* Toggle tabs for CRM vs HRMS features */}
-            <div className="flex border-b border-gray-200 mb-6 bg-background-secondary p-1.5 rounded-lg shadow-sm border border-gray-200">
-              <button
-                type="button"
-                onClick={() => setActiveFeatureTab('crm')}
-                className={`flex-1 py-2.5 px-4 font-semibold text-sm rounded-md transition-all duration-200 flex items-center justify-center gap-2 ${
-                  activeFeatureTab === 'crm'
-                    ? 'bg-primary text-white shadow-md'
-                    : 'text-neutral-600 hover:bg-gray-100'
-                }`}
-              >
-                <i className="fas fa-tasks text-base"></i>
-                CRM Features
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveFeatureTab('hrms')}
-                className={`flex-1 py-2.5 px-4 font-semibold text-sm rounded-md transition-all duration-200 flex items-center justify-center gap-2 ${
-                  activeFeatureTab === 'hrms'
-                    ? 'bg-primary text-white shadow-md'
-                    : 'text-neutral-600 hover:bg-gray-100'
-                }`}
-              >
-                <i className="fas fa-user-tie text-base"></i>
-                HRMS Features
-              </button>
-            </div>
+            <FeaturePermissionsPanel
+              selectedFeatures={organization.features}
+              selectedPermissions={organization.permissions}
+              onFeaturesChange={(features) => setOrganization(prev => ({ ...prev, features }))}
+              onPermissionsChange={(permissions) => setOrganization(prev => ({ ...prev, permissions }))}
+              activeTab={activeFeatureTab}
+              onTabChange={setActiveFeatureTab}
+              showTeamActions={false}
+              showUnitsActions={false}
+            />
 
-            <div className="mb-4 flex justify-end">
-              <label className="flex items-center space-x-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={allFeaturesSelected}
-                  onChange={(e) => handleToggleAllFeatures(e.target.checked)}
-                  className="h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded cursor-pointer"
-                />
-                <span className="text-sm font-semibold text-neutral-700">Select all {activeFeatureTab === 'crm' ? 'CRM' : 'HRMS'} features</span>
-              </label>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {(activeFeatureTab === 'crm' ? CRM_FEATURES : HRMS_FEATURES).map((feature) => (
-                <div key={feature} className="group">
-                  <label className="flex items-start space-x-4 p-4 rounded-xl border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
-                    <div className="flex-shrink-0 mt-1">
-                      <input
-                        type="checkbox"
-                        checked={organization.features.includes(feature)}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setOrganization(prev => ({
-                              ...prev,
-                              features: [...prev.features, feature]
-                            }))
-                          } else {
-                            setOrganization(prev => {
-                              const nextFeatures = prev.features.filter(f => f !== feature)
-                              return {
-                                ...prev,
-                                features: nextFeatures,
-                                permissions: prev.permissions.filter(p => {
-                                  const required = getRequiredFeatureForPermission(p)
-                                  return !required || nextFeatures.includes(required)
-                                })
-                              }
-                            })
-                          }
-                        }}
-                        className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded cursor-pointer"
-                      />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center space-x-2">
-                          <i className={`${FEATURE_ICONS[feature]} text-primary`}></i>
-                          <div className="text-sm font-semibold text-neutral-800">
-                            {feature.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
-                          </div>
-                        </div>
-                        <div className={`px-2 py-1 rounded-full text-xs font-medium ${organization.features.includes(feature)
-                            ? 'bg-success-light text-success-dark'
-                            : 'bg-neutral-100 text-neutral-500'
-                          }`}>
-                          {organization.features.includes(feature) ? 'Enabled' : 'Disabled'}
-                        </div>
-                      </div>
-                      <div className="text-xs text-neutral-500">
-                        {FEATURE_DESCRIPTIONS[feature]}
-                      </div>
-                    </div>
-                  </label>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-8 flex justify-end gap-6">
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
-              >
-                <i className="fas fa-arrow-left mr-2"></i>
-                Back
-              </button>
-              <button
-                onClick={() => setStep(3)}
-                disabled={!canContinueFromStep2()}
-                className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg cursor-pointer"
-              >
-                <i className="fas fa-arrow-right mr-2"></i>
-                Continue to Permissions
-              </button>
-            </div>
-          </div>
-        )}
-
-        {step === 3 && (
-          <div>
-            <div className="flex items-center mb-6">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-100">
-                <i className="fas fa-shield-alt text-primary text-xl"></i>
-              </div>
-              <div className="ml-4">
-                <h2 className="text-2xl font-bold text-neutral-800">Organization Permissions</h2>
-                <p className="text-neutral-500">Select which permissions to grant to this Organization</p>
-              </div>
-            </div>
-
-            {/* Toggle tabs for CRM vs HRMS permissions */}
-            <div className="flex border-b border-gray-200 mb-6 bg-background-secondary p-1.5 rounded-lg shadow-sm border border-gray-200">
-              <button
-                type="button"
-                onClick={() => setActiveFeatureTab('crm')}
-                className={`flex-1 py-2.5 px-4 font-semibold text-sm rounded-md transition-all duration-200 flex items-center justify-center gap-2 ${
-                  activeFeatureTab === 'crm'
-                    ? 'bg-primary text-white shadow-md'
-                    : 'text-neutral-600 hover:bg-gray-100'
-                }`}
-              >
-                <i className="fas fa-tasks text-base"></i>
-                CRM Permissions
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveFeatureTab('hrms')}
-                disabled={!hrmsFeatureSelected}
-                className={`flex-1 py-2.5 px-4 font-semibold text-sm rounded-md transition-all duration-200 flex items-center justify-center gap-2 ${
-                  !hrmsFeatureSelected
-                    ? 'opacity-50 cursor-not-allowed text-neutral-400'
-                    : activeFeatureTab === 'hrms'
-                      ? 'bg-primary text-white shadow-md'
-                      : 'text-neutral-600 hover:bg-gray-100'
-                }`}
-                title={!hrmsFeatureSelected ? "Enable at least one HRMS feature in Step 2 to configure HRMS permissions" : ""}
-              >
-                <i className="fas fa-user-tie text-base"></i>
-                HRMS Permissions
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4">
-              {activeFeatureTab === 'crm' ? (
-                <>
-                  <div className="flex justify-end mb-2">
-                    <label className="flex items-center space-x-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={CORE_PERMISSIONS.every(p => organization.permissions.includes(p))}
-                        onChange={(e) => {
-                          const checked = e.target.checked
-                          setOrganization(prev => ({
-                            ...prev,
-                            permissions: checked
-                              ? Array.from(new Set([...prev.permissions, ...CORE_PERMISSIONS]))
-                              : prev.permissions.filter(p => !CORE_PERMISSIONS.includes(p))
-                          }))
-                        }}
-                        className="h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded cursor-pointer"
-                      />
-                      <span className="text-sm font-semibold text-neutral-700">Select all CRM permissions</span>
-                    </label>
-                  </div>
-
-                  {visiblePermissions.map((permission) => (
-                    <div key={permission} className="group">
-                      <label className="flex items-start space-x-4 p-4 rounded-xl border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
-                        <div className="flex-shrink-0 mt-1">
-                          <input
-                            type="checkbox"
-                            checked={organization.permissions.includes(permission)}
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                setOrganization(prev => ({
-                                  ...prev,
-                                  permissions: [...prev.permissions, permission]
-                                }))
-                              } else {
-                                setOrganization(prev => ({
-                                  ...prev,
-                                  permissions: prev.permissions.filter(p => p !== permission)
-                                }))
-                              }
-                            }}
-                            className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded cursor-pointer"
-                          />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between">
-                            <div className="text-sm font-semibold text-neutral-800">
-                              {permission.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
-                            </div>
-                            <div className={`px-2 py-1 rounded-full text-xs font-medium ${organization.permissions.includes(permission)
-                                ? 'bg-success-light text-success-dark'
-                                : 'bg-neutral-100 text-neutral-500'
-                              }`}>
-                              {organization.permissions.includes(permission) ? 'Selected' : 'Not Selected'}
-                            </div>
-                          </div>
-                          <div className="mt-1 text-sm text-neutral-500">
-                            {PERMISSION_DESCRIPTIONS[permission]}
-                          </div>
-                        </div>
-                      </label>
-                    </div>
-                  ))}
-                </>
-              ) : (
-                <>
-                  {/* HRMS Permissions grouped by sub-feature */}
-                  <div className="flex justify-end mb-2">
-                    <label className="flex items-center space-x-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={HRMS_PERMISSIONS.filter(p => {
-                          const required = getRequiredFeatureForPermission(p)
-                          return !required || organization.features.includes(required)
-                        }).every(p => organization.permissions.includes(p))}
-                        onChange={(e) => {
-                          const checked = e.target.checked
-                          setOrganization(prev => {
-                            const coreOnly = prev.permissions.filter(p => CORE_PERMISSIONS.includes(p))
-                            const activeHrmsPerms = HRMS_PERMISSIONS.filter(p => {
-                              const required = getRequiredFeatureForPermission(p)
-                              return !required || prev.features.includes(required)
-                            })
-                            return {
-                              ...prev,
-                              permissions: checked ? [...coreOnly, ...activeHrmsPerms] : coreOnly
-                            }
-                          })
-                        }}
-                        className="h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded cursor-pointer"
-                      />
-                      <span className="text-sm font-semibold text-neutral-700">Select all active HRMS permissions</span>
-                    </label>
-                  </div>
-
-                  {(() => {
-                    const hrmsFeatureGroups: Array<{ key: string; label: string; icon: string; perms: OrganizationPermission[]; requiredFeature: CRMFeature }> = [
-                      {
-                        key: 'hrms_employees',
-                        label: 'Employees Management',
-                        icon: 'fas fa-id-card',
-                        requiredFeature: 'hrms_employees',
-                        perms: [
-                          'create_employees',
-                          'view_employees',
-                          'edit_employees',
-                          'delete_employees',
-                          'edit_profile',
-                          'status_change',
-                          'reporting_manager',
-                          'working_shift',
-                          'working_days',
-                          'change_team_password'
-                        ]
-                      },
-                      {
-                        key: 'hrms_attendance',
-                        label: 'Attendance & Schedule',
-                        icon: 'fas fa-calendar-check',
-                        requiredFeature: 'hrms_attendance',
-                        perms: [
-                          'manage_attendance',
-                          'manage_manual_attendance',
-                          'configure_biometric',
-                          'view_previous_month_attendance'
-                        ]
-                      },
-                      {
-                        key: 'hrms_leaves',
-                        label: 'Leaves Management',
-                        icon: 'fas fa-calendar-times',
-                        requiredFeature: 'hrms_leaves',
-                        perms: [
-                          'approve_leaves',
-                          'receive_leave'
-                        ]
-                      },
-                      {
-                        key: 'hrms_documents',
-                        label: 'Documents',
-                        icon: 'fas fa-folder-open',
-                        requiredFeature: 'hrms_documents',
-                        perms: [
-                          'manage_documents',
-                          'delete_document_btn'
-                        ]
-                      },
-                      {
-                        key: 'hrms_departments',
-                        label: 'Departments',
-                        icon: 'fas fa-sitemap',
-                        requiredFeature: 'hrms_departments',
-                        perms: [
-                          'manage_departments',
-                          'create_department_btn'
-                        ]
-                      },
-                      {
-                        key: 'hrms_payroll',
-                        label: 'Payroll Config & Overrides',
-                        icon: 'fas fa-calculator',
-                        requiredFeature: 'hrms_payroll',
-                        perms: [
-                          'manage_payroll_management',
-                          'configure_payroll',
-                          'view_payroll',
-                          'generate_payroll',
-                          'approve_payroll_org',
-                          'approve_payroll_admin'
-                        ]
-                      },
-                      {
-                        key: 'hrms_performance',
-                        label: 'Performance Management',
-                        icon: 'fas fa-chart-line',
-                        requiredFeature: 'hrms_performance',
-                        perms: [
-                          'manage_performance'
-                        ]
-                      },
-                      {
-                        key: 'hrms_tasks',
-                        label: 'Tasks Management',
-                        icon: 'fas fa-list-check',
-                        requiredFeature: 'hrms_tasks',
-                        perms: [
-                          'manage_hr_tasks'
-                        ]
-                      },
-                      {
-                        key: 'hrms_recruitment',
-                        label: 'Recruitment Management',
-                        icon: 'fas fa-user-tie',
-                        requiredFeature: 'hrms_recruitment',
-                        perms: [
-                          'recruitment'
-                        ]
-                      },
-                      {
-                        key: 'hrms_onboarding',
-                        label: 'Onboarding & Offboarding',
-                        icon: 'fas fa-user-plus',
-                        requiredFeature: 'hrms_onboarding',
-                        perms: [
-                          'manage_onboarding',
-                          'manage_offboarding'
-                        ]
-                      }
-                    ]
-
-                    return hrmsFeatureGroups.map(({ key, label, icon, perms, requiredFeature }) => {
-                      if (!organization.features.includes(requiredFeature)) return null
-
-                      const isOpen = !!crmGroupExpanded[key]
-                      const checkedCount = perms.filter((p) => organization.permissions.includes(p)).length
-
-                      return (
-                        <div key={key} className="border border-neutral-200 rounded-xl overflow-hidden bg-white shadow-sm">
-                          <div
-                            onClick={() => toggleCrmGroup(key)}
-                            className="flex items-center justify-between cursor-pointer py-3.5 px-4 bg-gray-50 hover:bg-gray-100 transition-colors border-b border-gray-200"
-                          >
-                            <h3 className="text-sm font-bold text-neutral-800 uppercase tracking-wider flex items-center">
-                              <i className={`${icon} text-primary mr-2`}></i>
-                              {label}
-                              <span className="ml-2 font-normal normal-case text-neutral-500 text-xs">({checkedCount}/{perms.length} selected)</span>
-                            </h3>
-                            <i className={`fas fa-chevron-${isOpen ? 'up' : 'down'} text-xs text-neutral-400`}></i>
-                          </div>
-                          {isOpen && (
-                            <div className="p-4 bg-white space-y-3">
-                              {perms.map((perm) => {
-                                const isChecked = organization.permissions.includes(perm)
-                                const desc = PERMISSION_DESCRIPTIONS[perm] || perm
-                                return (
-                                  <label
-                                    key={perm}
-                                    className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
-                                      isChecked
-                                        ? 'border-primary/30 shadow-sm bg-primary/5 font-semibold text-neutral-800'
-                                        : 'border-gray-200 hover:border-gray-300'
-                                    }`}
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      checked={isChecked}
-                                      onChange={(e) => {
-                                        const checked = e.target.checked
-                                        setOrganization(prev => ({
-                                          ...prev,
-                                          permissions: checked
-                                            ? [...prev.permissions, perm]
-                                            : prev.permissions.filter(p => p !== perm)
-                                        }))
-                                      }}
-                                      className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-5 h-5 flex-shrink-0 cursor-pointer"
-                                    />
-                                    <div className="flex-1 min-w-0">
-                                      <div className="flex items-center justify-between">
-                                        <div className="text-sm font-semibold text-neutral-700 capitalize">
-                                          {perm.replace(/_/g, ' ')}
-                                        </div>
-                                      </div>
-                                      <div className="text-xs text-neutral-500 mt-1">{desc}</div>
-                                    </div>
-                                  </label>
-                                )
-                              })}
-                            </div>
-                          )}
-                        </div>
-                      )
-                    })
-                  })()}
-                </>
-              )}
-            </div>
-
-            
+            {/* Lead Statuses Config Section */}
             <div className="mt-6">
               <div className="group">
                 <label className="flex items-start space-x-4 p-4 rounded-xl border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
@@ -1524,7 +1054,6 @@ useEffect(() => {
                       onChange={(e) => {
                         setShowStatusOptions(e.target.checked)
                         if (!e.target.checked) {
-                          // If unchecking, clear all selected statuses
                           setOrganization(prev => ({
                             ...prev,
                             leadStatuses: []
@@ -1556,7 +1085,6 @@ useEffect(() => {
                 </label>
               </div>
 
-              
               {showStatusOptions && (
                 <div className="mt-4 ml-9 p-4 bg-neutral-50 rounded-lg border border-neutral-200">
                   <div className="mb-3">
@@ -1631,15 +1159,15 @@ useEffect(() => {
             <div className="mt-8 flex justify-end gap-6">
               <button
                 type="button"
-                onClick={() => setStep(2)}
+                onClick={() => setStep(1)}
                 className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
               >
                 <i className="fas fa-arrow-left mr-2"></i>
                 Back
               </button>
               <button
-                onClick={() => setStep(4)}
-                disabled={!canContinueFromStep3()}
+                onClick={() => setStep(3)}
+                disabled={!canContinueFromStep2()}
                 className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg cursor-pointer"
               >
                 <i className="fas fa-arrow-right mr-2"></i>
@@ -1649,7 +1177,7 @@ useEffect(() => {
           </div>
         )}
 
-        {step === 4 && (
+        {step === 3 && (
           <div>
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center">
@@ -1941,14 +1469,14 @@ useEffect(() => {
               <div className="flex space-x-3">
                   <button
                     type="button"
-                    onClick={() => setStep(3)}
+                    onClick={() => setStep(2)}
                     className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
                   >
                     <i className="fas fa-arrow-left mr-2"></i>
                     Back
                   </button>
                 <button
-                  onClick={() => setStep(5)}
+                  onClick={() => setStep(4)}
                   disabled={!teamValidation.valid}
                   className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg cursor-pointer"
                 >
@@ -1960,7 +1488,7 @@ useEffect(() => {
           </div>
         )}
 
-        {step === 5 && (
+        {step === 4 && (
           <div>
             <div className="flex items-center mb-6">
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-success-light">
@@ -2080,7 +1608,7 @@ useEffect(() => {
             <div className="flex justify-end gap-6">
               <button
                 type="button"
-                onClick={() => setStep(4)}
+                onClick={() => setStep(3)}
                 className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
               >
                 <i className="fas fa-arrow-left mr-2"></i>
