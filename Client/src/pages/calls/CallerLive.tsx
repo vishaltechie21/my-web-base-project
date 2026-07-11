@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import StatCard from '../../components/StatCards';
 import { useNavigate } from 'react-router-dom';
+import PageBanner from '../../components/ui/PageBanner';
 import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
@@ -377,52 +378,27 @@ export default function CallerLivePage() {
                     </div>
                 )}
 
-                {/* Header */}
-                <div className="mb-8">
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                        <div className="flex items-center">
-                            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                                <i className="fas fa-phone-volume text-white text-xl"></i>
-                            </div>
-                            <div>
-                                <h1 className="text-4xl font-bold text-neutral-800">Live Calls</h1>
-                                <p className="text-neutral-500 text-sm mt-1">Real-time active call monitoring</p>
-                            </div>
+                <PageBanner
+                    title="Live Calls"
+                    subtitle="Real-time active call monitoring"
+                    icon={<i className="fas fa-phone-volume"></i>}
+                    showSearch={true}
+                    searchValue={searchTerm}
+                    onSearchChange={setSearchTerm}
+                    searchPlaceholder="Search calls..."
+                    showRefreshBtn={true}
+                    onRefreshClick={loadLiveCalls}
+                    isRefreshing={loading}
+                    actions={
+                        <div className="flex items-center gap-2 bg-white/20 border border-white/30 rounded-xl px-3.5 py-2.5 shadow-sm transition-all duration-200">
+                            <span className="relative flex h-2.5 w-2.5">
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                            </span>
+                            <span className="text-sm font-bold text-white tracking-tight">LIVE</span>
                         </div>
-
-                        <div className="flex items-center gap-3">
-                            {/* Live Badge */}
-                            <div className="flex items-center gap-2 bg-white border border-neutral-200 rounded-xl px-3.5 py-2 shadow-sm transition-all duration-200">
-                                <span className="relative flex h-2.5 w-2.5">
-                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75"></span>
-                                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-success"></span>
-                                </span>
-                                <span className="text-sm font-bold text-success tracking-tight">LIVE</span>
-                            </div>
-
-                            {/* Search */}
-                            <div className="relative group">
-                                <i className="fas fa-search absolute left-3.5 top-1/2 transform -translate-y-1/2 text-neutral-400 group-focus-within:text-primary transition-colors text-sm"></i>
-                                <input
-                                    type="text"
-                                    placeholder="Search calls..."
-                                    value={searchTerm}
-                                    onChange={(e) => setSearchTerm(e.target.value)}
-                                    className="pl-10 pr-4 py-2.5 bg-white border border-neutral-300 rounded-xl text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary w-full md:w-64 transition-all duration-200 shadow-sm"
-                                />
-                            </div>
-
-                            {/* Search Button (triggers refresh) */}
-                            <button
-                                onClick={loadLiveCalls}
-                                className="inline-flex items-center px-4 py-2.5 text-sm font-bold rounded-xl bg-white text-primary border-2 border-primary hover:bg-primary/5 shadow-sm hover:shadow-md transition-all duration-200 active:scale-95"
-                            >
-                                <i className="fas fa-search mr-2 text-sm"></i>
-                                Search
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                    }
+                />
 
 
 

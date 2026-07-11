@@ -247,9 +247,9 @@ function toPlanTemplate(row: SupabaseRecord): SubscriptionPlanTemplate {
   return {
     id: requiredString(row, 'id'),
     name: requiredString(row, 'name'),
-    slug: requiredString(row, 'slug'),
+    slug: requiredString(row, 'key'),
     description: nullableString(row, 'description'),
-    base_price: requiredNumber(row, 'base_price'),
+    base_price: requiredNumber(row, 'price'),
     included_modules: uniqueStrings(stringArray(row.included_modules)),
     max_users: requiredInteger(row, 'max_users'),
     display_order: requiredInteger(row, 'display_order'),
@@ -267,8 +267,8 @@ function toAddonModule(row: SupabaseRecord): SubscriptionAddonModule {
 
   return {
     id: requiredString(row, 'id'),
-    module_key: requiredString(row, 'module_key'),
-    display_name: requiredString(row, 'display_name'),
+    module_key: requiredString(row, 'key'),
+    display_name: requiredString(row, 'name'),
     description: nullableString(row, 'description'),
     price: requiredNumber(row, 'price'),
     icon: nullableString(row, 'icon'),
@@ -324,24 +324,37 @@ function toOrgSubscription(row: SupabaseRecord): OrgSubscription {
 }
 
 function toHistory(row: SupabaseRecord): OrgSubscriptionHistory {
-  const action = requiredString(row, 'action');
-  if (!isHistoryAction(action)) {
-    throw new SubscriptionServiceError(`Unknown subscription history action ${action}`, 500);
-  }
+  const transactionType = requiredString(row, 'transaction_type');
+  
+  let action: SubscriptionHistoryAction = 'renewed';
+  if (transactionType === 'create') action = 'created';
+  else if (transactionType === 'renew') action = 'renewed';
+  else if (transactionType === 'upgrade') action = 'upgraded';
+  else if (transactionType === 'downgrade') action = 'downgraded';
+  else if (transactionType === 'addon_add') action = 'addon_added';
+  else if (transactionType === 'addon_remove') action = 'addon_removed';
+  else if (transactionType === 'expire') action = 'expired';
+  else if (transactionType === 'grace_start') action = 'grace_started';
+  else if (transactionType === 'freeze') action = 'frozen';
+  else if (transactionType === 'reactivate') action = 'reactivated';
+  else if (transactionType === 'cancel') action = 'cancelled';
+
+  const oldState = (row.old_state || {}) as SupabaseRecord;
+  const newState = (row.new_state || {}) as SupabaseRecord;
 
   return {
     id: requiredString(row, 'id'),
-    org_subscription_id: nullableString(row, 'org_subscription_id'),
+    org_subscription_id: null,
     organization_id: requiredString(row, 'organization_id'),
     action,
-    old_plan_template_id: nullableString(row, 'old_plan_template_id'),
-    new_plan_template_id: nullableString(row, 'new_plan_template_id'),
-    old_modules: nullableStringArray(row, 'old_modules'),
-    new_modules: nullableStringArray(row, 'new_modules'),
-    old_end_date: nullableString(row, 'old_end_date'),
-    new_end_date: nullableString(row, 'new_end_date'),
+    old_plan_template_id: nullableString(oldState, 'plan_template_id'),
+    new_plan_template_id: nullableString(newState, 'plan_template_id'),
+    old_modules: nullableStringArray(oldState, 'addon_modules'),
+    new_modules: nullableStringArray(newState, 'addon_modules'),
+    old_end_date: nullableString(oldState, 'end_date'),
+    new_end_date: nullableString(newState, 'end_date'),
     performed_by: nullableString(row, 'performed_by'),
-    notes: nullableString(row, 'notes'),
+    notes: nullableString(row, 'message') || nullableString(row, 'admin_response'),
     created_at: requiredString(row, 'created_at'),
   };
 }
@@ -352,16 +365,26 @@ function toRequest(row: SupabaseRecord): OrgSubscriptionRequest {
     throw new SubscriptionServiceError(`Unknown request status ${status}`, 500);
   }
 
+  const transactionType = requiredString(row, 'transaction_type');
+  let requestType: OrgSubscriptionRequest['request_type'] = 'custom';
+  if (transactionType === 'upgrade') requestType = 'upgrade';
+  else if (transactionType === 'downgrade') requestType = 'downgrade';
+  else if (transactionType === 'addon_add') requestType = 'add_module';
+  else if (transactionType === 'addon_remove') requestType = 'remove_module';
+  else if (transactionType === 'renew') requestType = 'renew';
+
+  const newState = (row.new_state || {}) as SupabaseRecord;
+
   return {
     id: requiredString(row, 'id'),
     organization_id: requiredString(row, 'organization_id'),
-    request_type: requiredString(row, 'request_type') as OrgSubscriptionRequest['request_type'],
-    requested_plan_template_id: nullableString(row, 'requested_plan_template_id'),
-    requested_modules: uniqueStrings(stringArray(row.requested_modules)),
+    request_type: requestType,
+    requested_plan_template_id: nullableString(newState, 'plan_template_id'),
+    requested_modules: uniqueStrings(stringArray(newState.addon_modules)),
     message: requiredString(row, 'message'),
     status,
     admin_response: nullableString(row, 'admin_response'),
-    responded_by: nullableString(row, 'responded_by'),
+    responded_by: nullableString(row, 'performed_by'),
     responded_at: nullableString(row, 'responded_at'),
     created_at: requiredString(row, 'created_at'),
   };
@@ -408,7 +431,6 @@ export class OrgSubscriptionService {
     }
     this.subscriptionCache.clear();
   }
-
   static async syncDefaultCatalog(): Promise<SubscriptionCatalogSyncResult> {
     const addonKeys = DEFAULT_SUBSCRIPTION_ADDON_MODULES.map((addon) => addon.module_key);
     const duplicateAddonKey = findDuplicate(addonKeys);
@@ -440,23 +462,25 @@ export class OrgSubscriptionService {
 
     if (addonKeys.length > 0) {
       const { data: existingAddonRows, error: addonReadError } = await supabase
-        .from('subscription_addon_modules')
-        .select('module_key')
-        .in('module_key', addonKeys);
+        .from('subscription_catalog')
+        .select('key')
+        .eq('item_type', 'addon')
+        .in('key', addonKeys);
 
       if (addonReadError) {
         throw new SubscriptionServiceError(addonReadError.message, 500);
       }
 
-      const existingAddonKeys = new Set(rowsToRecords(existingAddonRows).map((row) => requiredString(row, 'module_key')));
+      const existingAddonKeys = new Set(rowsToRecords(existingAddonRows).map((row) => requiredString(row, 'key')));
       const missingAddons = DEFAULT_SUBSCRIPTION_ADDON_MODULES.filter((addon) => !existingAddonKeys.has(addon.module_key));
       const existingAddons = DEFAULT_SUBSCRIPTION_ADDON_MODULES.filter((addon) => existingAddonKeys.has(addon.module_key));
 
       if (missingAddons.length > 0) {
-        const { error: addonInsertError } = await supabase.from('subscription_addon_modules').insert(
+        const { error: addonInsertError } = await supabase.from('subscription_catalog').insert(
           missingAddons.map((addon) => ({
-            module_key: addon.module_key,
-            display_name: addon.display_name,
+            item_type: 'addon',
+            key: addon.module_key,
+            name: addon.display_name,
             description: addon.description,
             price: 0,
             icon: addon.icon,
@@ -476,14 +500,15 @@ export class OrgSubscriptionService {
         const updateResults = await Promise.all(
           existingAddons.map((addon) =>
             supabase
-              .from('subscription_addon_modules')
+              .from('subscription_catalog')
               .update({
-                display_name: addon.display_name,
+                name: addon.display_name,
                 description: addon.description,
                 icon: addon.icon,
                 category: addon.category,
               })
-              .eq('module_key', addon.module_key)
+              .eq('item_type', 'addon')
+              .eq('key', addon.module_key)
           )
         );
         const failedUpdate = updateResults.find((result) => result.error);
@@ -499,24 +524,26 @@ export class OrgSubscriptionService {
 
     if (planSlugs.length > 0) {
       const { data: existingPlanRows, error: planReadError } = await supabase
-        .from('subscription_plan_templates')
-        .select('slug')
-        .in('slug', planSlugs);
+        .from('subscription_catalog')
+        .select('key')
+        .eq('item_type', 'plan')
+        .in('key', planSlugs);
 
       if (planReadError) {
         throw new SubscriptionServiceError(planReadError.message, 500);
       }
 
-      const existingPlanSlugs = new Set(rowsToRecords(existingPlanRows).map((row) => requiredString(row, 'slug')));
+      const existingPlanSlugs = new Set(rowsToRecords(existingPlanRows).map((row) => requiredString(row, 'key')));
       const missingPlans = DEFAULT_SUBSCRIPTION_PLAN_TEMPLATES.filter((plan) => !existingPlanSlugs.has(plan.slug));
 
       if (missingPlans.length > 0) {
-        const { error: planInsertError } = await supabase.from('subscription_plan_templates').insert(
+        const { error: planInsertError } = await supabase.from('subscription_catalog').insert(
           missingPlans.map((plan) => ({
+            item_type: 'plan',
             name: plan.name,
-            slug: plan.slug,
+            key: plan.slug,
             description: plan.description,
-            base_price: 0,
+            price: 0,
             included_modules: [...plan.included_modules],
             max_users: plan.max_users,
             display_order: plan.display_order,
@@ -541,8 +568,9 @@ export class OrgSubscriptionService {
 
   static async getPlanTemplates(includeInactive = false): Promise<SubscriptionPlanTemplate[]> {
     let query = supabase
-      .from('subscription_plan_templates')
+      .from('subscription_catalog')
       .select('*')
+      .eq('item_type', 'plan')
       .order('display_order', { ascending: true })
       .order('created_at', { ascending: true });
 
@@ -569,10 +597,11 @@ export class OrgSubscriptionService {
     await this.ensureKnownModules(includedModules);
 
     const payload: Record<string, unknown> = {
+      item_type: 'plan',
       name,
-      slug,
+      key: slug,
       description: input.description ?? null,
-      base_price: assertNonNegativeNumber(input.base_price, 'Base price'),
+      price: assertNonNegativeNumber(input.base_price, 'Base price'),
       included_modules: includedModules,
       max_users: assertNonNegativeInteger(input.max_users ?? 0, 'Max users'),
       display_order: assertNonNegativeInteger(input.display_order ?? 0, 'Display order'),
@@ -580,7 +609,7 @@ export class OrgSubscriptionService {
     };
 
     const { data, error } = await supabase
-      .from('subscription_plan_templates')
+      .from('subscription_catalog')
       .insert(payload)
       .select()
       .single();
@@ -593,19 +622,36 @@ export class OrgSubscriptionService {
   }
 
   static async updatePlanTemplate(id: string, input: UpdatePlanTemplateInput): Promise<SubscriptionPlanTemplate> {
+    const { data: existing, error: readError } = await supabase
+      .from('subscription_catalog')
+      .select('key')
+      .eq('item_type', 'plan')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (readError) {
+      throw new SubscriptionServiceError(readError.message, 500);
+    }
+    if (!existing) {
+      throw new SubscriptionServiceError('Plan template not found', 404);
+    }
+
     const payload: Record<string, unknown> = {};
 
     if (hasOwn(input, 'name')) {
       payload.name = assertNonEmptyString(input.name, 'Plan name');
     }
     if (hasOwn(input, 'slug') && input.slug !== undefined) {
-      payload.slug = normalizeSlug(input.slug);
+      const newSlug = normalizeSlug(input.slug);
+      if (newSlug !== existing.key) {
+        throw new SubscriptionServiceError('Plan slug cannot be modified after creation', 400);
+      }
     }
     if (hasOwn(input, 'description')) {
       payload.description = input.description ?? null;
     }
     if (hasOwn(input, 'base_price')) {
-      payload.base_price = assertNonNegativeNumber(input.base_price, 'Base price');
+      payload.price = assertNonNegativeNumber(input.base_price, 'Base price');
     }
     if (hasOwn(input, 'included_modules')) {
       const includedModules = uniqueStrings(input.included_modules);
@@ -630,8 +676,9 @@ export class OrgSubscriptionService {
     }
 
     const { data, error } = await supabase
-      .from('subscription_plan_templates')
+      .from('subscription_catalog')
       .update(payload)
+      .eq('item_type', 'plan')
       .eq('id', id)
       .select()
       .maybeSingle();
@@ -648,8 +695,9 @@ export class OrgSubscriptionService {
 
   static async deletePlanTemplate(id: string): Promise<void> {
     const { error } = await supabase
-      .from('subscription_plan_templates')
+      .from('subscription_catalog')
       .update({ is_active: false })
+      .eq('item_type', 'plan')
       .eq('id', id);
 
     if (error) {
@@ -659,10 +707,11 @@ export class OrgSubscriptionService {
 
   static async getAddonModules(includeInactive = false): Promise<SubscriptionAddonModule[]> {
     let query = supabase
-      .from('subscription_addon_modules')
+      .from('subscription_catalog')
       .select('*')
+      .eq('item_type', 'addon')
       .order('category', { ascending: true })
-      .order('display_name', { ascending: true });
+      .order('name', { ascending: true });
 
     if (!includeInactive) {
       query = query.eq('is_active', true);
@@ -684,8 +733,9 @@ export class OrgSubscriptionService {
     }
 
     const payload: Record<string, unknown> = {
-      module_key: moduleKey,
-      display_name: assertNonEmptyString(input.display_name, 'Display name'),
+      item_type: 'addon',
+      key: moduleKey,
+      name: assertNonEmptyString(input.display_name, 'Display name'),
       description: input.description ?? null,
       price: assertNonNegativeNumber(input.price, 'Add-on price'),
       icon: input.icon ?? null,
@@ -694,7 +744,7 @@ export class OrgSubscriptionService {
     };
 
     const { data, error } = await supabase
-      .from('subscription_addon_modules')
+      .from('subscription_catalog')
       .insert(payload)
       .select()
       .single();
@@ -707,13 +757,30 @@ export class OrgSubscriptionService {
   }
 
   static async updateAddonModule(id: string, input: UpdateAddonModuleInput): Promise<SubscriptionAddonModule> {
+    const { data: existing, error: readError } = await supabase
+      .from('subscription_catalog')
+      .select('key')
+      .eq('item_type', 'addon')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (readError) {
+      throw new SubscriptionServiceError(readError.message, 500);
+    }
+    if (!existing) {
+      throw new SubscriptionServiceError('Add-on module not found', 404);
+    }
+
     const payload: Record<string, unknown> = {};
 
     if (hasOwn(input, 'module_key')) {
-      payload.module_key = assertNonEmptyString(input.module_key, 'Module key');
+      const newKey = assertNonEmptyString(input.module_key, 'Module key');
+      if (newKey !== existing.key) {
+        throw new SubscriptionServiceError('Module key cannot be modified after creation', 400);
+      }
     }
     if (hasOwn(input, 'display_name')) {
-      payload.display_name = assertNonEmptyString(input.display_name, 'Display name');
+      payload.name = assertNonEmptyString(input.display_name, 'Display name');
     }
     if (hasOwn(input, 'description')) {
       payload.description = input.description ?? null;
@@ -740,8 +807,9 @@ export class OrgSubscriptionService {
     }
 
     const { data, error } = await supabase
-      .from('subscription_addon_modules')
+      .from('subscription_catalog')
       .update(payload)
+      .eq('item_type', 'addon')
       .eq('id', id)
       .select()
       .maybeSingle();
@@ -1070,9 +1138,10 @@ export class OrgSubscriptionService {
 
   static async getSubscriptionHistory(organizationId: string): Promise<OrgSubscriptionHistory[]> {
     const { data, error } = await supabase
-      .from('org_subscription_history')
+      .from('subscription_ledger')
       .select('*')
       .eq('organization_id', organizationId)
+      .eq('status', 'completed')
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -1322,13 +1391,23 @@ export class OrgSubscriptionService {
       await this.ensureKnownModules(requestedModules);
     }
 
+    let transactionType = 'upgrade';
+    if (input.request_type === 'upgrade') transactionType = 'upgrade';
+    else if (input.request_type === 'downgrade') transactionType = 'downgrade';
+    else if (input.request_type === 'add_module') transactionType = 'addon_add';
+    else if (input.request_type === 'remove_module') transactionType = 'addon_remove';
+    else if (input.request_type === 'renew') transactionType = 'renew';
+
     const { data, error } = await supabase
-      .from('org_subscription_requests')
+      .from('subscription_ledger')
       .insert({
         organization_id: organizationId,
-        request_type: input.request_type,
-        requested_plan_template_id: input.requested_plan_template_id ?? null,
-        requested_modules: requestedModules,
+        transaction_type: transactionType,
+        status: 'pending',
+        new_state: {
+          plan_template_id: input.requested_plan_template_id ?? null,
+          addon_modules: requestedModules
+        },
         message,
       })
       .select()
@@ -1346,8 +1425,9 @@ export class OrgSubscriptionService {
     organizationId?: string;
   } = {}): Promise<OrgSubscriptionRequest[]> {
     let query = supabase
-      .from('org_subscription_requests')
+      .from('subscription_ledger')
       .select('*')
+      .neq('status', 'completed')
       .order('created_at', { ascending: false });
 
     if (filters.status && filters.status !== 'all') {
@@ -1380,11 +1460,11 @@ export class OrgSubscriptionService {
     }
 
     const { data, error } = await supabase
-      .from('org_subscription_requests')
+      .from('subscription_ledger')
       .update({
         status: input.status,
         admin_response: input.admin_response ?? null,
-        responded_by: actorId ?? null,
+        performed_by: actorId ?? null,
         responded_at: new Date().toISOString(),
       })
       .eq('id', requestId)
@@ -1424,8 +1504,9 @@ export class OrgSubscriptionService {
 
   private static async getPlanTemplateById(id: string, includeInactive = false): Promise<SubscriptionPlanTemplate> {
     let query = supabase
-      .from('subscription_plan_templates')
+      .from('subscription_catalog')
       .select('*')
+      .eq('item_type', 'plan')
       .eq('id', id);
 
     if (!includeInactive) {
@@ -1450,15 +1531,16 @@ export class OrgSubscriptionService {
     }
 
     const { data, error } = await supabase
-      .from('subscription_addon_modules')
-      .select('module_key')
-      .in('module_key', keys);
+      .from('subscription_catalog')
+      .select('key')
+      .eq('item_type', 'addon')
+      .in('key', keys);
 
     if (error) {
       throw new SubscriptionServiceError(error.message, 500);
     }
 
-    const found = new Set(rowsToRecords(data).map((row) => requiredString(row, 'module_key')));
+    const found = new Set(rowsToRecords(data).map((row) => requiredString(row, 'key')));
     const missing = keys.filter((key) => !found.has(key));
     if (missing.length > 0) {
       throw new SubscriptionServiceError(`Unknown subscription modules: ${missing.join(', ')}`);
@@ -1481,9 +1563,10 @@ export class OrgSubscriptionService {
     }
 
     const { data, error } = await supabase
-      .from('subscription_addon_modules')
+      .from('subscription_catalog')
       .select('*')
-      .in('module_key', addonKeys)
+      .eq('item_type', 'addon')
+      .in('key', addonKeys)
       .eq('is_active', true);
 
     if (error) {
@@ -1547,7 +1630,7 @@ export class OrgSubscriptionService {
     const organizationIds = uniqueStrings(subscriptions.map((subscription) => subscription.organization_id));
 
     const [plansResult, organizationsResult] = await Promise.all([
-      supabase.from('subscription_plan_templates').select('*').in('id', planIds),
+      supabase.from('subscription_catalog').select('*').eq('item_type', 'plan').in('id', planIds),
       supabase.from('users').select('id, name, email, profile_image, status').in('id', organizationIds),
     ]);
 
@@ -1596,7 +1679,7 @@ export class OrgSubscriptionService {
     const [organizationsResult, plansResult] = await Promise.all([
       supabase.from('users').select('id, name, email, profile_image, status').in('id', organizationIds),
       planIds.length > 0
-        ? supabase.from('subscription_plan_templates').select('*').in('id', planIds)
+        ? supabase.from('subscription_catalog').select('*').eq('item_type', 'plan').in('id', planIds)
         : Promise.resolve({ data: [], error: null }),
     ]);
 
@@ -1641,18 +1724,35 @@ export class OrgSubscriptionService {
     performedBy?: string | null;
     notes?: string | null;
   }): Promise<void> {
-    const { error } = await supabase.from('org_subscription_history').insert({
-      org_subscription_id: input.subscription.id,
+    let transactionType = 'upgrade';
+    if (input.action === 'created') transactionType = 'create';
+    else if (input.action === 'renewed') transactionType = 'renew';
+    else if (input.action === 'upgraded') transactionType = 'upgrade';
+    else if (input.action === 'downgraded') transactionType = 'downgrade';
+    else if (input.action === 'addon_added') transactionType = 'addon_add';
+    else if (input.action === 'addon_removed') transactionType = 'addon_remove';
+    else if (input.action === 'expired') transactionType = 'expire';
+    else if (input.action === 'grace_started') transactionType = 'grace_start';
+    else if (input.action === 'frozen') transactionType = 'freeze';
+    else if (input.action === 'reactivated') transactionType = 'reactivate';
+    else if (input.action === 'cancelled') transactionType = 'cancel';
+
+    const { error } = await supabase.from('subscription_ledger').insert({
       organization_id: input.subscription.organization_id,
-      action: input.action,
-      old_plan_template_id: input.oldPlanTemplateId ?? null,
-      new_plan_template_id: input.newPlanTemplateId ?? null,
-      old_modules: input.oldModules ?? null,
-      new_modules: input.newModules ?? null,
-      old_end_date: input.oldEndDate ?? null,
-      new_end_date: input.newEndDate ?? null,
+      transaction_type: transactionType,
+      status: 'completed',
+      old_state: {
+        plan_template_id: input.oldPlanTemplateId ?? null,
+        addon_modules: input.oldModules ?? null,
+        end_date: input.oldEndDate ?? null,
+      },
+      new_state: {
+        plan_template_id: input.newPlanTemplateId ?? null,
+        addon_modules: input.newModules ?? null,
+        end_date: input.newEndDate ?? null,
+      },
       performed_by: input.performedBy ?? null,
-      notes: input.notes ?? null,
+      message: input.notes ?? null,
     });
 
     if (error) {
@@ -1786,8 +1886,9 @@ export class OrgSubscriptionService {
 
   private static async getRequestById(id: string): Promise<OrgSubscriptionRequest> {
     const { data, error } = await supabase
-      .from('org_subscription_requests')
+      .from('subscription_ledger')
       .select('*')
+      .neq('status', 'completed')
       .eq('id', id)
       .maybeSingle();
 

@@ -8,6 +8,7 @@ import {
   isStructuralSupervisor,
   hasTeamVisibility,
 } from "../../utils/teamVisibility";
+import PageBanner from "../../components/ui/PageBanner";
 import { CustomSelect } from "../../components/ui/CustomSelect";
 
 import FilterSlidebar, {
@@ -1010,47 +1011,26 @@ export default function Tasks() {
       {/* Main Content */}
       <div className="flex-1">
         <div className="mx-auto w-full max-w-7xl p-6">
-          <div className="mb-6">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                  <i className="fas fa-tasks text-white text-xl"></i>
-                </div>
-                <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">
-                    Task Management
-                  </h1>
-                  <p className="text-neutral-600 text-lg">
-                    Manage employee tasks and track performance
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <div className="relative">
-                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                  <input
-                    type="text"
-                    placeholder="Search tasks..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
-                  />
-                </div>
-
-                {/* Create Task Button - Only for supervisors */}
-                {canCreateTask && (
-                  <button
-                    onClick={() => setShowCreateModal(true)}
-                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors flex items-center whitespace-nowrap"
-                  >
-                    <i className="fas fa-plus mr-2"></i>
-                    Create Task
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
+          <PageBanner
+            title="Task Management"
+            subtitle="Manage employee tasks and track performance"
+            icon={<i className="fas fa-tasks text-white"></i>}
+            showSearch={true}
+            searchValue={searchTerm}
+            onSearchChange={setSearchTerm}
+            searchPlaceholder="Search tasks..."
+            actions={
+              canCreateTask ? (
+                <button
+                  onClick={() => setShowCreateModal(true)}
+                  className="flex items-center gap-2 border border-white/20 bg-white/10 hover:bg-white/20 active:bg-white/30 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 cursor-pointer animate-in fade-in-0 duration-200"
+                >
+                  <i className="fas fa-plus text-xs"></i>
+                  <span>Create Task</span>
+                </button>
+              ) : undefined
+            }
+          />
 
           {activeFilterCount > 0 && (
             <ActiveFiltersIndicator

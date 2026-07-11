@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { StatCard } from '../../components/StatCards'
 import { useNavigate, useSearchParams, useParams, useLocation } from 'react-router-dom'
+import PageBanner from '../../components/ui/PageBanner'
 import type { Database } from '../../types/db'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
@@ -2012,81 +2013,40 @@ export default function Leads() {
           </div>
         ) : (
           <div className="mx-auto w-full max-w-7xl">
-
-            <div className="mb-8">
-              {/* Premium Page Header */}
-              <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-600 via-emerald-500 to-teal-500 p-8 mb-8 shadow-xl">
-                <div className="absolute inset-0 opacity-10" style={{backgroundImage:'radial-gradient(circle at 20% 50%, white 1px, transparent 1px), radial-gradient(circle at 80% 20%, white 1px, transparent 1px)', backgroundSize:'40px 40px'}}></div>
-                <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full -translate-y-32 translate-x-32"></div>
-                <div className="absolute bottom-0 left-1/3 w-48 h-48 bg-white/5 rounded-full translate-y-24"></div>
-                <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-                  <div className="flex items-center gap-5">
-                    {viewMode === 'agent' && (
-                      <button onClick={() => navigate(-1)} className="p-2 bg-white/20 hover:bg-white/30 text-white rounded-xl transition-all duration-200 cursor-pointer">
-                        <i className="fas fa-arrow-left"></i>
-                      </button>
-                    )}
-                    <div className="w-16 h-16 bg-white/20 backdrop-blur-sm rounded-2xl flex items-center justify-center shadow-lg border border-white/30">
-                      <i className="fas fa-users text-white text-2xl"></i>
-                    </div>
-                    <div>
-                      <h1 className="text-3xl font-bold text-white tracking-tight">
-                        {viewMode === 'agent' ? `${selectedAgent?.name}'s Leads` :
-                          profile?.role === 'organization' ? 'Leads Management' :
-                          profile?.role === 'manager' ? 'Agent Leads Overview' :
-                          profile?.role === 'agent' ? 'My Assigned Leads' : 'Leads Management'}
-                      </h1>
-                      <p className="text-emerald-100 mt-1 text-sm">
-                        {viewMode === 'agent' ? `Viewing leads assigned to ${selectedAgent?.name}` :
-                          profile?.role === 'organization' ? "Manage your organization's leads pipeline" :
-                          profile?.role === 'manager' ? 'Monitor leads assigned to your agents' :
-                          profile?.role === 'agent' ? 'View and work on your assigned leads' : 'View and manage all leads'}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-3">
-                    {(profile?.role === 'organization' || profile?.role === 'administrator') && (
-                      <button
-                        onClick={handleRefreshHousingLeads}
-                        disabled={isRefreshingHousing || isReadOnly}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 bg-white/20 hover:bg-white/30 text-white text-sm font-semibold rounded-xl border border-white/30 backdrop-blur-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        {isRefreshingHousing ? <><i className="fas fa-spinner fa-spin"></i> Syncing...</> : <><i className="fas fa-sync-alt"></i> Refresh</>}
-                      </button>
-                    )}
-                    <div className="relative">
-                      <i className="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-white/60 text-sm"></i>
-                      <input
-                        type="text"
-                        placeholder="Search leads..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="pl-10 pr-4 py-2.5 bg-white/20 hover:bg-white/25 focus:bg-white/30 border border-white/30 rounded-xl text-white placeholder-white/60 text-sm focus:outline-none focus:ring-2 focus:ring-white/40 w-60 transition-all duration-200"
-                      />
-                    </div>
-                    <div className="relative group">
-                      <button
-                        type="button"
-                        data-filter-toggle="true"
-                        onMouseDown={(e) => { e.stopPropagation(); }}
-                        onMouseUp={(e) => { e.stopPropagation(); }}
-                        onClick={(e) => { e.stopPropagation(); setShowZohoFilters(!showZohoFilters); }}
-                        className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl border transition-all duration-200 ${
-                          showZohoFilters
-                            ? 'bg-white text-emerald-600 border-white shadow-lg'
-                            : 'bg-white/20 hover:bg-white/30 text-white border-white/30'
-                        }`}
-                      >
-                        <i className={`fas fa-sliders-h`} data-filter-toggle="true"></i>
-                        <span data-filter-toggle="true">{showZohoFilters ? 'Hide Filters' : 'Filters'}</span>
-                        {activeZohoFiltersCount > 0 && (
-                          <span data-filter-toggle="true" className="bg-emerald-500 text-white text-xs px-1.5 py-0.5 rounded-full font-bold">{activeZohoFiltersCount}</span>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <PageBanner
+                title={
+                  viewMode === 'agent' ? `${selectedAgent?.name}'s Leads` :
+                  profile?.role === 'organization' ? 'Leads Management' :
+                  profile?.role === 'manager' ? 'Agent Leads Overview' :
+                  profile?.role === 'agent' ? 'My Assigned Leads' : 'Leads Management'
+                }
+                subtitle={
+                  viewMode === 'agent' ? `Viewing leads assigned to ${selectedAgent?.name}` :
+                  profile?.role === 'organization' ? "Manage your organization's leads pipeline" :
+                  profile?.role === 'manager' ? 'Monitor leads assigned to your agents' :
+                  profile?.role === 'agent' ? 'View and work on your assigned leads' : 'View and manage all leads'
+                }
+                icon={
+                  viewMode === 'agent' ? (
+                    <button onClick={() => navigate(-1)} className="text-white hover:text-neutral-200 transition-colors cursor-pointer">
+                      <i className="fas fa-arrow-left"></i>
+                    </button>
+                  ) : (
+                    <i className="fas fa-users"></i>
+                  )
+                }
+                showSearch={true}
+                searchValue={searchTerm}
+                onSearchChange={setSearchTerm}
+                searchPlaceholder="Search leads..."
+                showFilterBtn={true}
+                onFilterClick={() => setShowZohoFilters(!showZohoFilters)}
+                isFilterActive={showZohoFilters}
+                activeFiltersCount={activeZohoFiltersCount}
+                showRefreshBtn={(profile?.role === 'organization' || profile?.role === 'administrator') && !isReadOnly}
+                onRefreshClick={handleRefreshHousingLeads}
+                isRefreshing={isRefreshingHousing}
+              />
 
               {/* Stats Cards - Show for all roles including administrators */}
               {(() => {

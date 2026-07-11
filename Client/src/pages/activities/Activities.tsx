@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
+import PageBanner from "../../components/ui/PageBanner";
 
 import {
   useNavigate,
@@ -1290,83 +1291,35 @@ export default function Activities() {
       
       <div className="flex-1 min-w-0">
         <div className="mx-auto w-full max-w-7xl p-6">
+          <PageBanner
+            title={isClosedTasksPage ? "Closed Tasks" : "Open Tasks"}
+            subtitle={
+              isClosedTasksPage
+                ? "View and manage completed tasks"
+                : "View and manage open task activities"
+            }
+            icon={
+              leadId ? (
+                <button
+                  onClick={handleBackClick}
+                  className="text-white hover:text-neutral-200 transition-colors cursor-pointer"
+                >
+                  <i className="fas fa-arrow-left"></i>
+                </button>
+              ) : (
+                <i className="fas fa-tasks text-white"></i>
+              )
+            }
+            showSearch={true}
+            searchValue={searchInput}
+            onSearchChange={setSearchInput}
+            searchPlaceholder="Search tasks..."
+            showFilterBtn={true}
+            onFilterClick={() => setShowZohoFilters(!showZohoFilters)}
+            isFilterActive={showZohoFilters}
+            activeFiltersCount={activeZohoFiltersCount}
+          />
           <div className="bg-white rounded-lg shadow-sm border border-neutral-200">
-            <div className="p-6 border-b border-neutral-200">
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="flex items-center gap-3 mb-2">
-                    {leadId && (
-                      <button
-                        onClick={handleBackClick}
-                        className="mr-1 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200"
-                      >
-                        <i className="fas fa-arrow-left text-xl"></i>
-                      </button>
-                    )}
-                    <div className="w-12 h-12 bg-primary rounded-full flex items-center justify-center">
-                      <i className="fas fa-tasks text-white text-xl"></i>
-                    </div>
-                    <h1 className="text-2xl font-bold text-neutral-900">
-                      {isClosedTasksPage ? "Closed Tasks" : "Open Tasks"}
-                    </h1>
-                  </div>
-                  <p className="text-neutral-600">
-                    {isClosedTasksPage
-                      ? "View and manage completed tasks"
-                      : "View and manage open task activities"}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  
-                  <div className="relative flex-1 max-w-md">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <i className="fas fa-search text-neutral-400"></i>
-                    </div>
-                    <input
-                      type="text"
-                      placeholder="Search tasks by subject, description, lead, or creator..."
-                      value={searchInput}
-                      onChange={(e) => setSearchInput(e.target.value)}
-                      className="block w-full pl-10 pr-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200 text-sm"
-                    />
-                    {searchInput && (
-                      <button
-                        onClick={() => setSearchInput("")}
-                        className="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-600"
-                      >
-                        <i className="fas fa-times"></i>
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="relative group">
-                    <button
-                      data-filter-toggle="true"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setShowZohoFilters(!showZohoFilters);
-                      }}
-                      className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
-                        ? 'bg-white text-primary border-2 border-primary shadow-md'
-                        : 'bg-primary text-white border-2 border-primary hover:bg-primary-50 hover:text-primary shadow-sm hover:shadow'
-                        } relative`}
-                    >
-                      <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
-                      <span data-filter-toggle="true">
-                        {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
-                      </span>
-                      {activeZohoFiltersCount > 0 && (
-                        <span
-                          data-filter-toggle="true"
-                          className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-primary/10 text-primary' : 'bg-white/20 text-white'}`}>
-                          {activeZohoFiltersCount}
-                        </span>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
 
             {}
             {hasActiveFilters && (

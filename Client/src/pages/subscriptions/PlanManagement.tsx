@@ -380,7 +380,7 @@ export default function PlanManagement() {
                 </label>
                 <label className="space-y-1 text-sm font-semibold text-neutral-700">
                   <span>Slug</span>
-                  <input required value={planForm.slug} onChange={(event) => setPlanForm((prev) => ({ ...prev, slug: normalizeSlug(event.target.value) }))} className="w-full rounded-lg border border-neutral-200 px-3 py-2 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" />
+                  <input required disabled={!!planModal.editing} value={planForm.slug} onChange={(event) => setPlanForm((prev) => ({ ...prev, slug: normalizeSlug(event.target.value) }))} className="w-full rounded-lg border border-neutral-200 px-3 py-2 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-neutral-100 disabled:text-neutral-500" />
                 </label>
                 <label className="space-y-1 text-sm font-semibold text-neutral-700">
                   <span>Base price</span>
@@ -434,7 +434,7 @@ export default function PlanManagement() {
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <label className="space-y-1 text-sm font-semibold text-neutral-700">
                   <span>Module key</span>
-                  <select value={addonForm.module_key} onChange={(event) => setAddonForm((prev) => ({ ...prev, module_key: event.target.value as CRMFeature, display_name: prev.display_name || moduleLabel(event.target.value) }))} className="w-full rounded-lg border border-neutral-200 px-3 py-2 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
+                  <select disabled={!!addonModal.editing} value={addonForm.module_key} onChange={(event) => setAddonForm((prev) => ({ ...prev, module_key: event.target.value as CRMFeature, display_name: prev.display_name || moduleLabel(event.target.value) }))} className="w-full rounded-lg border border-neutral-200 px-3 py-2 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-neutral-100 disabled:text-neutral-500">
                     {getAvailableFeatures().filter((feature) => feature !== 'organizations_management' && feature !== 'personal_hrms' && feature !== 'hrms').map((feature) => <option key={feature} value={feature}>{moduleLabel(feature)}</option>)}
                   </select>
                 </label>

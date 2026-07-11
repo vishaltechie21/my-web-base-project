@@ -19,6 +19,7 @@ import EditManagerModal from '../../components/organizations/EditManagerModal'
 import EditAgentModal from '../../components/organizations/EditAgentModal'
 import AddAgentModal from '../../components/organizations/AddAgentModal'
 import AddManagerModal from '../../components/organizations/AddManagerModal'
+import PageBanner from '../../components/ui/PageBanner'
 import LeadAssignmentModal from '../../components/organizations/LeadAssignmentModal'
 import ReassignManagerAgentsModal from '../../components/organizations/ReassignManagerAgentsModal'
 import ReassignAgentLeadsModal from '../../components/organizations/ReassignAgentLeadsModal'
@@ -1775,131 +1776,92 @@ export default function MyOrganization() {
       <div className="flex-1">
         <div className="w-full flex flex-col p-6">
 
-          {/* ──────────────────────────────────────────────────────────── */}
-          <div className="mb-6 flex-shrink-0">
-            <div className="flex items-center justify-between mb-4 flex-wrap gap-4">
-              {/* Left: icon + title + subtitle */}
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                  <i className="fas fa-sitemap text-white text-xl" aria-hidden="true"></i>
-                </div>
-                <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">
-                    View Team
-                  </h1>
-                  <p className="text-neutral-600 text-lg">
-                    Manage your organization's team members and hierarchy
-                  </p>
-                </div>
-              </div>
-
-              {/* Right: search + action buttons */}
-              <div className="flex items-center gap-3 flex-wrap">
-                {/* Search */}
-                <div className="relative">
-                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                  <input
-                    type="text"
-                    placeholder="Search by name, email…"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-56 shadow-sm text-sm"
-                  />
-                </div>
-
-                {/* Filters */}
+          <PageBanner
+            title="View Team"
+            subtitle="Manage your organization's team members and hierarchy"
+            icon={<i className="fas fa-sitemap" aria-hidden="true"></i>}
+            showSearch={true}
+            searchValue={searchTerm}
+            onSearchChange={setSearchTerm}
+            searchPlaceholder="Search by name, email..."
+            showFilterBtn={true}
+            onFilterClick={() => setShowZohoFilters(!showZohoFilters)}
+            isFilterActive={showZohoFilters}
+            activeFiltersCount={activeZohoFiltersCount}
+            actions={
+              <div className="relative inline-block text-left" ref={addUserDropdownRef}>
                 <button
-                  data-filter-toggle="true"
-                  onClick={() => setShowZohoFilters(!showZohoFilters)}
-                  className="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+                  type="button"
+                  className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl transition-all duration-200 shadow-sm cursor-pointer ${
+                    canAddAny
+                      ? 'bg-white text-[#0D9488] border-white shadow-sm font-semibold'
+                      : 'border-white/20 bg-white/10 hover:bg-white/20 text-white opacity-50 cursor-not-allowed'
+                  }`}
+                  onClick={() => setIsAddUserDropdownOpen(!isAddUserDropdownOpen)}
+                  disabled={!canAddAny}
                 >
-                  <i className="fas fa-filter mr-2 text-primary" aria-hidden="true"></i>
-                  {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
-                  {activeZohoFiltersCount > 0 && (
-                    <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                      {activeZohoFiltersCount}
-                    </span>
-                  )}
+                  <i className="fas fa-plus" aria-hidden="true"></i>
+                  <span>Add User</span>
+                  <i className="fas fa-chevron-down text-xs ml-1" aria-hidden="true"></i>
                 </button>
 
-
-
-
-
-                {/* Add User Dropdown */}
-                <div className="relative inline-block text-left" ref={addUserDropdownRef}>
-                  <button
-                    type="button"
-                    className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-200 shadow-sm ${canAddAny
-                        ? 'bg-primary text-white hover:bg-primary-dark cursor-pointer'
-                        : 'bg-neutral-200 text-neutral-400 cursor-not-allowed opacity-60'
-                      }`}
-                    onClick={() => setIsAddUserDropdownOpen(!isAddUserDropdownOpen)}
-                    disabled={!canAddAny}
-                  >
-                    <i className="fas fa-plus" aria-hidden="true"></i>
-                    Add User
-                    <i className="fas fa-chevron-down text-xs ml-1" aria-hidden="true"></i>
-                  </button>
-
-                  {isAddUserDropdownOpen && (
-                    <div className="absolute right-0 mt-2 w-48 rounded-md shadow-lg bg-background-secondary border border-neutral-200 z-50 divide-y divide-neutral-100 focus:outline-none">
-                      <div className="py-1">
-                        {canAddManager && (
-                          <button
-                            onClick={() => {
-                              setIsAddUserDropdownOpen(false)
-                              navigate('/organization/team/create?role=manager')
-                            }}
-                            className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
-                          >
-                            <i className="fas fa-user-tie w-4 mr-2 text-neutral-500"></i>
-                            Manager
-                          </button>
-                        )}
-                        {canAddAgent && (
-                          <button
-                            onClick={() => {
-                              setIsAddUserDropdownOpen(false)
-                              navigate('/organization/team/create?role=agent')
-                            }}
-                            className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
-                          >
-                            <i className="fas fa-user w-4 mr-2 text-neutral-500"></i>
-                            Agent
-                          </button>
-                        )}
-                        {canAddHr && (
-                          <button
-                            onClick={() => {
-                              setIsAddUserDropdownOpen(false)
-                              navigate('/organization/team/create?role=hr')
-                            }}
-                            className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
-                          >
-                            <i className="fas fa-user-shield w-4 mr-2 text-neutral-500"></i>
-                            HR
-                          </button>
-                        )}
-                        {canAddOther && (
-                          <button
-                            onClick={() => {
-                              setIsAddUserDropdownOpen(false)
-                              navigate('/organization/team/create?role=other')
-                            }}
-                            className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
-                          >
-                            <i className="fas fa-users w-4 mr-2 text-neutral-500"></i>
-                            Other
-                          </button>
-                        )}
-                      </div>
+                {isAddUserDropdownOpen && (
+                  <div className="absolute right-0 mt-2 w-48 rounded-md shadow-lg bg-background-secondary border border-neutral-200 z-50 divide-y divide-neutral-100 focus:outline-none">
+                    <div className="py-1">
+                      {canAddManager && (
+                        <button
+                          onClick={() => {
+                            setIsAddUserDropdownOpen(false)
+                            navigate('/organization/team/create?role=manager')
+                          }}
+                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                        >
+                          <i className="fas fa-user-tie w-4 mr-2 text-neutral-500"></i>
+                          Manager
+                        </button>
+                      )}
+                      {canAddAgent && (
+                        <button
+                          onClick={() => {
+                            setIsAddUserDropdownOpen(false)
+                            navigate('/organization/team/create?role=agent')
+                          }}
+                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                        >
+                          <i className="fas fa-user w-4 mr-2 text-neutral-500"></i>
+                          Agent
+                        </button>
+                      )}
+                      {canAddHr && (
+                        <button
+                          onClick={() => {
+                            setIsAddUserDropdownOpen(false)
+                            navigate('/organization/team/create?role=hr')
+                          }}
+                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                        >
+                          <i className="fas fa-user-shield w-4 mr-2 text-neutral-500"></i>
+                          HR
+                        </button>
+                      )}
+                      {canAddOther && (
+                        <button
+                          onClick={() => {
+                            setIsAddUserDropdownOpen(false)
+                            navigate('/organization/team/create?role=other')
+                          }}
+                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                        >
+                          <i className="fas fa-users w-4 mr-2 text-neutral-500"></i>
+                          Other
+                        </button>
+                      )}
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
-            </div>
-          </div>
+            }
+          />
 
           {/* ── Stats Cards (drag to reorder / click to filter) ───────────────────── */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">

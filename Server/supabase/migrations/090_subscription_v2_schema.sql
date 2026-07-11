@@ -1,39 +1,34 @@
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
-CREATE TABLE IF NOT EXISTS public.subscription_plan_templates (
+CREATE TABLE IF NOT EXISTS public.subscription_catalog (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  name text NOT NULL,
-  slug text NOT NULL UNIQUE,
-  description text,
-  base_price numeric(12, 2) NOT NULL DEFAULT 0,
-  included_modules text[] NOT NULL DEFAULT ARRAY[]::text[],
-  max_users integer NOT NULL DEFAULT 0,
-  display_order integer NOT NULL DEFAULT 0,
-  is_active boolean NOT NULL DEFAULT true,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT subscription_plan_templates_base_price_nonnegative CHECK (base_price >= 0),
-  CONSTRAINT subscription_plan_templates_max_users_nonnegative CHECK (max_users >= 0)
-);
-
-CREATE TABLE IF NOT EXISTS public.subscription_addon_modules (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  module_key text NOT NULL UNIQUE,
-  display_name text NOT NULL,
+  item_type text NOT NULL CHECK (item_type IN ('plan', 'addon')),
+  key text NOT NULL UNIQUE,          -- slug for plans, module_key for addons
+  name text NOT NULL,                -- name for plans, display_name for addons
   description text,
   price numeric(12, 2) NOT NULL DEFAULT 0,
-  icon text,
-  category text NOT NULL,
   is_active boolean NOT NULL DEFAULT true,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT subscription_addon_modules_price_nonnegative CHECK (price >= 0)
+  
+  -- Plan-specific fields (null/empty for addons)
+  included_modules text[] DEFAULT ARRAY[]::text[],
+  max_users integer DEFAULT 0,
+  display_order integer DEFAULT 0,
+  
+  -- Addon-specific fields (null for plans)
+  category text,
+  icon text,
+  
+  CONSTRAINT subscription_catalog_price_nonnegative CHECK (price >= 0),
+  CONSTRAINT subscription_catalog_max_users_nonnegative CHECK (max_users >= 0),
+  CONSTRAINT subscription_catalog_category_check CHECK (category IS NULL OR category IN ('crm', 'hrms', 'integration'))
 );
 
 CREATE TABLE IF NOT EXISTS public.org_subscriptions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
-  plan_template_id uuid NOT NULL REFERENCES public.subscription_plan_templates(id),
+  plan_template_id uuid NOT NULL REFERENCES public.subscription_catalog(id),
   subscription_type text NOT NULL CHECK (subscription_type IN ('trial', 'subscription')),
   status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'expired', 'grace', 'frozen', 'cancelled')),
   included_modules text[] NOT NULL DEFAULT ARRAY[]::text[],
@@ -56,53 +51,22 @@ CREATE TABLE IF NOT EXISTS public.org_subscriptions (
   CONSTRAINT org_subscriptions_date_order CHECK (end_date > start_date)
 );
 
-CREATE TABLE IF NOT EXISTS public.org_subscription_history (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  org_subscription_id uuid REFERENCES public.org_subscriptions(id) ON DELETE CASCADE,
-  organization_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
-  action text NOT NULL CHECK (action IN (
-    'created',
-    'renewed',
-    'upgraded',
-    'downgraded',
-    'addon_added',
-    'addon_removed',
-    'expired',
-    'grace_started',
-    'frozen',
-    'reactivated',
-    'cancelled'
-  )),
-  old_plan_template_id uuid REFERENCES public.subscription_plan_templates(id) ON DELETE SET NULL,
-  new_plan_template_id uuid REFERENCES public.subscription_plan_templates(id) ON DELETE SET NULL,
-  old_modules text[],
-  new_modules text[],
-  old_end_date timestamptz,
-  new_end_date timestamptz,
-  performed_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
-  notes text,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS public.org_subscription_requests (
+CREATE TABLE IF NOT EXISTS public.subscription_ledger (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
-  request_type text NOT NULL CHECK (request_type IN ('upgrade', 'downgrade', 'add_module', 'remove_module', 'renew', 'custom')),
-  requested_plan_template_id uuid REFERENCES public.subscription_plan_templates(id) ON DELETE SET NULL,
-  requested_modules text[] NOT NULL DEFAULT ARRAY[]::text[],
-  message text NOT NULL,
-  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  transaction_type text NOT NULL CHECK (transaction_type IN ('create', 'renew', 'upgrade', 'downgrade', 'addon_add', 'addon_remove', 'expire', 'grace_start', 'freeze', 'reactivate', 'cancel')),
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'completed')),
+  old_state jsonb DEFAULT NULL,
+  new_state jsonb DEFAULT NULL,
+  message text,
   admin_response text,
-  responded_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
+  performed_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
   responded_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE INDEX IF NOT EXISTS idx_subscription_plan_templates_active_order
-  ON public.subscription_plan_templates (is_active, display_order);
-
-CREATE INDEX IF NOT EXISTS idx_subscription_addon_modules_active_category
-  ON public.subscription_addon_modules (is_active, category);
+CREATE INDEX IF NOT EXISTS idx_subscription_catalog_type_active
+  ON public.subscription_catalog (item_type, is_active, display_order);
 
 CREATE INDEX IF NOT EXISTS idx_org_subscriptions_org
   ON public.org_subscriptions (organization_id);
@@ -116,14 +80,11 @@ CREATE INDEX IF NOT EXISTS idx_org_subscriptions_end_date
 CREATE INDEX IF NOT EXISTS idx_org_subscriptions_effective_modules
   ON public.org_subscriptions USING gin (effective_modules);
 
-CREATE INDEX IF NOT EXISTS idx_sub_history_org
-  ON public.org_subscription_history (organization_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_sub_ledger_org
+  ON public.subscription_ledger (organization_id, created_at DESC);
 
-CREATE INDEX IF NOT EXISTS idx_sub_requests_org
-  ON public.org_subscription_requests (organization_id, created_at DESC);
-
-CREATE INDEX IF NOT EXISTS idx_sub_requests_status
-  ON public.org_subscription_requests (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_sub_ledger_status
+  ON public.subscription_ledger (status, created_at DESC);
 
 CREATE OR REPLACE FUNCTION public.set_subscription_v2_updated_at()
 RETURNS trigger AS $$
@@ -133,19 +94,12 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS set_subscription_plan_templates_updated_at ON public.subscription_plan_templates;
-CREATE TRIGGER set_subscription_plan_templates_updated_at
-  BEFORE UPDATE ON public.subscription_plan_templates
-  FOR EACH ROW EXECUTE FUNCTION public.set_subscription_v2_updated_at();
-
-DROP TRIGGER IF EXISTS set_subscription_addon_modules_updated_at ON public.subscription_addon_modules;
-CREATE TRIGGER set_subscription_addon_modules_updated_at
-  BEFORE UPDATE ON public.subscription_addon_modules
+DROP TRIGGER IF EXISTS set_subscription_catalog_updated_at ON public.subscription_catalog;
+CREATE TRIGGER set_subscription_catalog_updated_at
+  BEFORE UPDATE ON public.subscription_catalog
   FOR EACH ROW EXECUTE FUNCTION public.set_subscription_v2_updated_at();
 
 DROP TRIGGER IF EXISTS set_org_subscriptions_updated_at ON public.org_subscriptions;
 CREATE TRIGGER set_org_subscriptions_updated_at
   BEFORE UPDATE ON public.org_subscriptions
   FOR EACH ROW EXECUTE FUNCTION public.set_subscription_v2_updated_at();
-
-

@@ -8,6 +8,7 @@ import { EmployeeService } from '../../services/employeeService'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { hasPermissionSync } from '../../utils/permissions'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter, type ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
+import PageBanner from '../../components/ui/PageBanner'
 import { pageAgentsFromUserRows } from '../../utils/pageAgentOptions'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import type { CrmUserProfile } from '../../types/user'
@@ -570,99 +571,47 @@ export default function Employees() {
         <div className="flex-1">
           <div className="w-full flex flex-col p-6">
 
-            <div className="mb-6 flex-shrink-0">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center">
-                  <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                    <i className="fas fa-users text-white text-xl"></i>
-                  </div>
-                  <div>
-                    <h1 className="text-4xl font-bold text-neutral-800 mb-2">Employee Management</h1>
-                    <p className="text-neutral-600 text-lg">
-                      {profile?.role === 'hr'
-                        ? 'View employees assigned to you'
-                        : profile?.role === 'manager'
-                          ? 'View your team members'
-                          : 'Manage your organization\'s employees'}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  {/* Search Bar */}
-                  <div className="relative">
-                    <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                    <input
-                      type="text"
-                      placeholder="Search employee..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="pl-10 pr-10 py-2 border border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64 shadow-sm text-sm"
-                    />
-                    {searchTerm && (
-                      <button
-                        onClick={() => setSearchTerm('')}
-                        className="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-600"
-                      >
-                        <i className="fas fa-times-circle"></i>
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Department Filter Dropdown */}
-                  <div className="relative">
-                    <select
-                      value={selectedDepartment}
-                      onChange={(e) => {
-                        setSelectedDepartment(e.target.value)
-                        setCurrentPage(1)
-                      }}
-                      className="pl-3 pr-8 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary shadow-sm text-sm bg-white appearance-none cursor-pointer min-w-[150px]"
-                    >
-                      <option value="all">All Departments</option>
-                      {departments.map((dept) => (
-                        <option key={dept} value={dept}>
-                          {dept}
-                        </option>
-                      ))}
-                    </select>
-                    <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-neutral-400">
-                      <i className="fas fa-chevron-down text-xs"></i>
-                    </div>
-                  </div>
-
-                  {/* Filter Toggle Button */}
-                  <div className="flex items-center gap-2">
-                    {activeFilterCount > 0 && (
-                      <button
-                        onClick={handleClearFilters}
-                        className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-error/10 text-error hover:bg-error/20"
-                        title="Clear all active filters"
-                      >
-                        <i className="fas fa-times mr-1.5"></i>
-                        Clear
-                      </button>
-                    )}
-                    <button
-                      data-filter-toggle="true"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setShowFilters(!showFilters)
-                      }}
-                      className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-                    >
-                      <i className="fas fa-filter mr-2 text-primary"></i>
-                      {showFilters ? 'Hide Filters' : 'Show Filters'}
-                      {activeFilterCount > 0 && (
-                        <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                          {activeFilterCount}
-                        </span>
-                      )}
-                    </button>
+            <PageBanner
+              title="Employee Management"
+              subtitle={
+                profile?.role === 'hr'
+                  ? 'View employees assigned to you'
+                  : profile?.role === 'manager'
+                    ? 'View your team members'
+                    : 'Manage your organization\'s employees'
+              }
+              icon={<i className="fas fa-users"></i>}
+              showSearch={true}
+              searchValue={searchTerm}
+              onSearchChange={setSearchTerm}
+              searchPlaceholder="Search employee..."
+              showFilterBtn={true}
+              onFilterClick={() => setShowFilters(!showFilters)}
+              isFilterActive={showFilters}
+              activeFiltersCount={activeFilterCount}
+              actions={
+                <div className="relative">
+                  <select
+                    value={selectedDepartment}
+                    onChange={(e) => {
+                      setSelectedDepartment(e.target.value)
+                      setCurrentPage(1)
+                    }}
+                    className="pl-3 pr-8 py-2 bg-white/10 hover:bg-white/15 focus:bg-white/20 border border-white/20 focus:border-white/40 rounded-xl text-sm text-white appearance-none cursor-pointer min-w-[150px] focus:outline-none"
+                  >
+                    <option value="all" className="text-neutral-800">All Departments</option>
+                    {departments.map((dept) => (
+                      <option key={dept} value={dept} className="text-neutral-800">
+                        {dept}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-white/60">
+                    <i className="fas fa-chevron-down text-xs"></i>
                   </div>
                 </div>
-              </div>
-            </div>
+              }
+            />
 
 
             {activeFilterCount > 0 && (

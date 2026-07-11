@@ -10,6 +10,7 @@ import { inventoryDashboardService, type InventoryDashboardData } from '../../se
 import type { Project } from '../../types/project'
 import Swal from 'sweetalert2'
 import { formatDate } from '../../utils/dateFormat'
+import PageBanner from '../../components/ui/PageBanner'
 import { StatCard } from '../../components/StatCards'
 import { calculateGridDimensions } from '../../utils/gridCalculations'
 
@@ -375,27 +376,18 @@ export default function Projects() {
     return (
       <div className="mx-auto w-full max-w-7xl">
 
-        <div className="mb-8">
-          <div className="flex items-center mb-2">
+        <PageBanner
+          title="Your Projects"
+          subtitle="Manage your real estate projects and plot inventory"
+          icon={
             <button
-              type="button"
               onClick={handleBack}
-              className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
-              title="Go back"
+              className="text-white hover:text-neutral-200 transition-colors cursor-pointer"
             >
-              <i className="fas fa-arrow-left text-xl"></i>
+              <i className="fas fa-arrow-left"></i>
             </button>
-            <div className="flex items-center">
-              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <i className="fas fa-warehouse text-white text-xl"></i>
-              </div>
-              <h1 className="text-4xl font-bold text-neutral-800">Your Projects</h1>
-            </div>
-          </div>
-          <div className="ml-14 pl-2">
-            <p className="text-neutral-600 text-lg">Manage your real estate projects and plot inventory</p>
-          </div>
-        </div>
+          }
+        />
 
 
         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
@@ -416,38 +408,29 @@ export default function Projects() {
   return (
     <div className="mx-auto w-full max-w-7xl">
 
-      <div className="mb-8">
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center">
-            <button
-              type="button"
-              onClick={handleBack}
-              className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
-              title="Go back"
-            >
-              <i className="fas fa-arrow-left text-xl"></i>
-            </button>
-            <div className="flex items-center">
-              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <i className="fas fa-warehouse text-white text-xl"></i>
-              </div>
-              <h1 className="text-4xl font-bold text-neutral-800">Your Projects</h1>
-            </div>
-          </div>
-          {hasPermission('can_add_projects') && (
+      <PageBanner
+        title="Your Projects"
+        subtitle="Manage your real estate projects and plot inventory"
+        icon={
+          <button
+            onClick={handleBack}
+            className="text-white hover:text-neutral-200 transition-colors cursor-pointer"
+          >
+            <i className="fas fa-arrow-left"></i>
+          </button>
+        }
+        actions={
+          hasPermission('can_add_projects') ? (
             <button
               onClick={handleAddProject}
-              className="bg-primary text-white px-6 py-3 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg"
+              className="flex items-center gap-2 border border-white/20 bg-white/10 hover:bg-white/20 active:bg-white/30 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 cursor-pointer animate-in fade-in-0 duration-200"
             >
-              <i className="fas fa-plus"></i>
+              <i className="fas fa-plus text-xs"></i>
               <span>Add Project</span>
             </button>
-          )}
-        </div>
-        <div className="ml-14 pl-2">
-          <p className="text-neutral-600 text-lg">Manage your real estate projects and plot inventory</p>
-        </div>
-      </div>
+          ) : undefined
+        }
+      />
 
 
       {metrics && (() => {

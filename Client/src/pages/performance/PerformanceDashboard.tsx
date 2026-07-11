@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useNavigate } from "react-router-dom";
+import PageBanner from '../../components/ui/PageBanner'
 import { useProfile } from '../../hooks/useProfile'
 import { TaskService } from '../../services/taskService'
 import { supabase } from '../../lib/supabase'
@@ -344,36 +345,25 @@ export default function PerformanceDashboard() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header Section */}
-      <div className="mb-8">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-gradient-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-chart-bar text-white text-xl"></i>
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Task Performance</h1>
-              <p className="text-neutral-600 text-lg">
-                Performance metrics for <span className="font-semibold text-primary">{selectedUserName}</span>
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            {(selectedUserId || selectedStatus !== 'all') && (
-              <button
-                onClick={() => {
-                  setSelectedUserId(null)
-                  setSelectedStatus('all')
-                }}
-                className="px-6 py-2 bg-neutral-100 text-neutral-600 rounded-xl hover:bg-neutral-200 transition-all flex items-center gap-2 font-bold text-sm"
-              >
-                <i className="fas fa-undo"></i>
-                Reset Filters
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
+      <PageBanner
+        title="Task Performance"
+        subtitle={`Performance metrics for ${selectedUserName}`}
+        icon={<i className="fas fa-chart-bar"></i>}
+        actions={
+          (selectedUserId || selectedStatus !== 'all') ? (
+            <button
+              onClick={() => {
+                setSelectedUserId(null)
+                setSelectedStatus('all')
+              }}
+              className="flex items-center gap-2 border border-white/20 bg-white/10 hover:bg-white/20 active:bg-white/30 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 cursor-pointer animate-in fade-in-0 duration-200"
+            >
+              <i className="fas fa-undo text-xs"></i>
+              <span>Reset Filters</span>
+            </button>
+          ) : undefined
+        }
+      />
 
       {/* Stats Cards */}
       
