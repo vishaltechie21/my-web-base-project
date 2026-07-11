@@ -224,6 +224,7 @@ export default function ClientSubscriptions() {
       grace_period_days: selectedSubscription.grace_period_days,
       addon_modules: selectedSubscription.addon_modules,
       notes: selectedSubscription.notes,
+      max_users: selectedSubscription.max_users,
     })
     setEditOpen(true)
   }
@@ -348,6 +349,12 @@ export default function ClientSubscriptions() {
                     <div className="text-right">
                       <div className="text-lg font-bold text-neutral-900">{formatCurrency(selectedSubscription.total_price)}</div>
                       <div className="text-xs text-neutral-500">Total subscription value</div>
+                      <div className="mt-1 text-sm font-semibold text-neutral-700">
+                        <i className="fas fa-users mr-1 text-primary" />
+                        {selectedSubscription.max_users === 0
+                          ? (selectedSubscription.plan_template?.max_users === 0 ? 'Unlimited users' : `${selectedSubscription.plan_template?.max_users ?? 0} users (plan default)`)
+                          : `${selectedSubscription.max_users} users (custom)`}
+                      </div>
                     </div>
                   </div>
                   <div className="mt-4 h-2 rounded-full bg-neutral-100">
@@ -460,6 +467,19 @@ export default function ClientSubscriptions() {
                 <label className="space-y-1 text-sm font-semibold text-neutral-700"><span>Start date</span><input type="date" value={editForm.start_date ?? ''} onChange={(event) => setEditForm((prev) => ({ ...prev, start_date: event.target.value }))} className="w-full rounded-lg border border-neutral-200 px-3 py-2" /></label>
                 <label className="space-y-1 text-sm font-semibold text-neutral-700"><span>End date</span><input type="date" value={editForm.end_date ?? ''} onChange={(event) => setEditForm((prev) => ({ ...prev, end_date: event.target.value }))} className="w-full rounded-lg border border-neutral-200 px-3 py-2" /></label>
                 <label className="space-y-1 text-sm font-semibold text-neutral-700"><span>Grace days</span><input type="number" min={0} value={editForm.grace_period_days ?? 0} onChange={(event) => setEditForm((prev) => ({ ...prev, grace_period_days: Number(event.target.value) }))} className="w-full rounded-lg border border-neutral-200 px-3 py-2" /></label>
+                <label className="space-y-1 text-sm font-semibold text-neutral-700">
+                  <span>Max users</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={editForm.max_users ?? 0}
+                    onChange={(event) => setEditForm((prev) => ({ ...prev, max_users: Number(event.target.value) }))}
+                    className="w-full rounded-lg border border-neutral-200 px-3 py-2 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  />
+                  <span className="text-xs font-normal text-neutral-400">
+                    0 = plan default ({selectedSubscription.plan_template?.max_users === 0 ? 'Unlimited' : `${selectedSubscription.plan_template?.max_users ?? 0}`})
+                  </span>
+                </label>
               </div>
               <label className="space-y-1 text-sm font-semibold text-neutral-700"><span>Notes</span><textarea value={editForm.notes ?? ''} onChange={(event) => setEditForm((prev) => ({ ...prev, notes: event.target.value }))} rows={3} className="w-full rounded-lg border border-neutral-200 px-3 py-2" /></label>
             </div>

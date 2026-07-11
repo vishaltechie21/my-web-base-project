@@ -314,6 +314,7 @@ function toOrgSubscription(row: SupabaseRecord): OrgSubscription {
     grace_period_days: requiredInteger(row, 'grace_period_days'),
     grace_end_date: nullableString(row, 'grace_end_date'),
     total_price: requiredNumber(row, 'total_price'),
+    max_users: typeof row['max_users'] === 'number' ? row['max_users'] : 0,
     notes: nullableString(row, 'notes'),
     created_by: nullableString(row, 'created_by'),
     last_modified_by: nullableString(row, 'last_modified_by'),
@@ -862,6 +863,7 @@ export class OrgSubscriptionService {
       grace_period_days: gracePeriodDays,
       grace_end_date: graceEndDate,
       total_price: this.calculateTotalPrice(plan, addonSelection.addons),
+      max_users: assertNonNegativeInteger(input.max_users ?? plan.max_users, 'Max users'),
       notes: input.notes ?? null,
       created_by: actorId ?? null,
       last_modified_by: actorId ?? null,
@@ -996,6 +998,9 @@ export class OrgSubscriptionService {
       grace_period_days: gracePeriodDays,
       grace_end_date: graceEndDate,
       total_price: this.calculateTotalPrice(plan, addonSelection.addons),
+      max_users: hasOwn(input, 'max_users')
+        ? assertNonNegativeInteger(input.max_users ?? 0, 'Max users')
+        : current.max_users,
       notes: hasOwn(input, 'notes') ? input.notes ?? null : current.notes,
       last_modified_by: actorId ?? null,
       frozen_at: status === 'frozen' ? current.frozen_at ?? new Date().toISOString() : null,

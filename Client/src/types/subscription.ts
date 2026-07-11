@@ -67,6 +67,8 @@ export interface OrgSubscription {
   grace_period_days: number
   grace_end_date: string | null
   total_price: number
+  /** Per-organization custom user limit. 0 = use plan template default (or unlimited if that is also 0). */
+  max_users: number
   notes: string | null
   created_by: string | null
   last_modified_by: string | null
@@ -142,6 +144,8 @@ export interface CreateSubscriptionInput {
   addon_modules?: CRMFeature[]
   start_date?: string
   notes?: string | null
+  /** Custom max-user limit for this org. 0 = inherit plan template default. */
+  max_users?: number
 }
 
 export interface UpdateSubscriptionInput {
@@ -155,6 +159,8 @@ export interface UpdateSubscriptionInput {
   notes?: string | null
   mode?: 'renew'
   duration_days?: number
+  /** Custom max-user limit for this org. 0 = inherit plan template default. */
+  max_users?: number
 }
 
 export interface CreateSubscriptionRequestInput {

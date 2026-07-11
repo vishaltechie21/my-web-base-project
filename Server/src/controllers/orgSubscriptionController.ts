@@ -162,10 +162,12 @@ function parseCreateSubscription(body: RequestBody): CreateSubscriptionInput {
   const addonModules = stringArrayValue(body.addon_modules);
   const startDate = stringValue(body.start_date);
   const notes = nullableStringValue(body.notes);
+  const maxUsers = numberValue(body.max_users);
   if (gracePeriodDays !== undefined) input.grace_period_days = gracePeriodDays;
   if (addonModules !== undefined) input.addon_modules = addonModules;
   if (startDate !== undefined) input.start_date = startDate;
   if (notes !== undefined) input.notes = notes;
+  if (maxUsers !== undefined) input.max_users = maxUsers;
   return input;
 }
 
@@ -199,6 +201,10 @@ function parseUpdateSubscription(body: RequestBody): UpdateSubscriptionInput {
   if (hasOwn(body, 'notes')) {
     const value = nullableStringValue(body.notes);
     if (value !== undefined) input.notes = value;
+  }
+  if (hasOwn(body, 'max_users')) {
+    const value = numberValue(body.max_users);
+    if (value !== undefined) input.max_users = value;
   }
   return input;
 }

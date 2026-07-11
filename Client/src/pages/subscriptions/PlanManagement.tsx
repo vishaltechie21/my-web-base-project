@@ -96,6 +96,21 @@ export default function PlanManagement() {
     )
   }, [addons])
 
+  // Computes the effective displayed price for a plan: base_price + prices of its included addons.
+  // This reacts automatically when addon prices are updated via updateAddonPrice.
+  const addonPriceMap = useMemo(
+    () => new Map(addons.map((addon) => [addon.module_key, addon.price])),
+    [addons]
+  )
+
+  function planTotalPrice(plan: SubscriptionPlanTemplate): number {
+    const addonSum = plan.included_modules.reduce(
+      (sum, moduleKey) => sum + (addonPriceMap.get(moduleKey) ?? 0),
+      0
+    )
+    return plan.base_price + addonSum
+  }
+
   async function loadData(): Promise<void> {
     setLoading(true)
     try {
@@ -278,7 +293,12 @@ export default function PlanManagement() {
                   </div>
                   <p className="mt-1 text-sm text-neutral-500">{plan.description || 'No description set.'}</p>
                 </div>
-                <div className="rounded-lg bg-primary/10 px-3 py-1 text-sm font-bold text-primary">{formatCurrency(plan.base_price)}</div>
+                <div
+                  className="rounded-lg bg-primary/10 px-3 py-1 text-sm font-bold text-primary cursor-default"
+                  title={plan.base_price > 0 ? `Base: ${formatCurrency(plan.base_price)} + included module prices` : 'Price is sum of included module prices'}
+                >
+                  {formatCurrency(planTotalPrice(plan))}
+                </div>
               </div>
 
               <div className="mt-4 flex items-center gap-4 text-xs text-neutral-500">
@@ -287,15 +307,26 @@ export default function PlanManagement() {
               </div>
 
               <div className="mt-5 flex-1 space-y-2">
-                {plan.included_modules.map((moduleKey) => (
-                  <div key={moduleKey} className="flex items-start gap-3 rounded-lg bg-neutral-50 px-3 py-2">
-                    <i className={`${moduleIcon(moduleKey)} mt-0.5 text-primary`} />
-                    <div>
-                      <div className="text-sm font-semibold text-neutral-800">{moduleLabel(moduleKey)}</div>
-                      <div className="text-xs text-neutral-500 line-clamp-1">{moduleDescription(moduleKey)}</div>
+                {plan.included_modules.map((moduleKey) => {
+                  const addonPrice = addonPriceMap.get(moduleKey)
+                  return (
+                    <div key={moduleKey} className="flex items-start justify-between gap-3 rounded-lg bg-neutral-50 px-3 py-2">
+                      <div className="flex items-start gap-3">
+                        <i className={`${moduleIcon(moduleKey)} mt-0.5 text-primary`} />
+                        <div>
+                          <div className="text-sm font-semibold text-neutral-800">{moduleLabel(moduleKey)}</div>
+                          <div className="text-xs text-neutral-500 line-clamp-1">{moduleDescription(moduleKey)}</div>
+                        </div>
+                      </div>
+                      {addonPrice !== undefined && addonPrice > 0 && (
+                        <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">
+                          {formatCurrency(addonPrice)}
+                        </span>
+                      )}
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
+
               </div>
 
               <div className="mt-5 flex items-center justify-between border-t border-neutral-100 pt-4">

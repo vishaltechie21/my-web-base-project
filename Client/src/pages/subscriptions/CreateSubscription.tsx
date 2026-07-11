@@ -20,6 +20,7 @@ interface CreateSubscriptionForm {
   gracePeriodDays: number
   addonModules: CRMFeature[]
   notes: string
+  maxUsers: number
 }
 
 const steps = ['Type', 'Organization', 'Plan', 'Configure', 'Review'] as const
@@ -32,6 +33,7 @@ const defaultForm: CreateSubscriptionForm = {
   gracePeriodDays: 7,
   addonModules: [],
   notes: '',
+  maxUsers: 0,
 }
 
 export default function CreateSubscription() {
@@ -146,6 +148,7 @@ export default function CreateSubscription() {
       duration_days: form.durationDays,
       grace_period_days: form.gracePeriodDays,
       addon_modules: form.addonModules,
+      max_users: form.maxUsers,
     }
     const notes = form.notes.trim()
     if (notes.length > 0) {
@@ -270,7 +273,7 @@ export default function CreateSubscription() {
         {step === 4 && (
           <div className="space-y-5">
             <h2 className="text-xl font-bold text-neutral-900">Configure Dates and Add-ons</h2>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
               <label className="space-y-1 text-sm font-semibold text-neutral-700">
                 <span>Duration days</span>
                 <input type="number" min={1} value={form.durationDays} onChange={(event) => setForm((current) => ({ ...current, durationDays: Number(event.target.value) }))} className="w-full rounded-lg border border-neutral-200 px-3 py-2 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" />
@@ -278,6 +281,19 @@ export default function CreateSubscription() {
               <label className="space-y-1 text-sm font-semibold text-neutral-700">
                 <span>Grace days</span>
                 <input type="number" min={0} value={form.gracePeriodDays} onChange={(event) => setForm((current) => ({ ...current, gracePeriodDays: Number(event.target.value) }))} className="w-full rounded-lg border border-neutral-200 px-3 py-2 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" />
+              </label>
+              <label className="space-y-1 text-sm font-semibold text-neutral-700">
+                <span>Max users</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={form.maxUsers}
+                  onChange={(event) => setForm((current) => ({ ...current, maxUsers: Number(event.target.value) }))}
+                  className="w-full rounded-lg border border-neutral-200 px-3 py-2 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+                <span className="text-xs font-normal text-neutral-400">
+                  0 = use plan default ({selectedPlan?.max_users === 0 ? 'Unlimited' : `${selectedPlan?.max_users ?? 0} users`})
+                </span>
               </label>
               <div className="rounded-lg bg-neutral-50 p-3">
                 <div className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Total Price</div>
@@ -305,6 +321,7 @@ export default function CreateSubscription() {
               <ReviewItem label="Type" value={form.subscriptionType === 'trial' ? 'Trial Subscription' : 'Direct Subscription'} />
               <ReviewItem label="Plan" value={selectedPlan?.name ?? 'Not selected'} />
               <ReviewItem label="Duration" value={`${form.durationDays} days + ${form.gracePeriodDays} grace days`} />
+              <ReviewItem label="Max users" value={form.maxUsers === 0 ? `Plan default (${selectedPlan?.max_users === 0 ? 'Unlimited' : `${selectedPlan?.max_users ?? 0}`})` : String(form.maxUsers)} />
               <ReviewItem label="Add-ons" value={selectedAddonRows.length === 0 ? 'None' : selectedAddonRows.map((addon) => addon.display_name).join(', ')} />
               <ReviewItem label="Total" value={formatCurrency(totalPrice)} />
             </div>

@@ -71,6 +71,8 @@ export interface OrgSubscription {
   grace_period_days: number;
   grace_end_date: string | null;
   total_price: number;
+  /** Per-organization custom user limit. 0 = inherit plan template default (or unlimited). */
+  max_users: number;
   notes: string | null;
   created_by: string | null;
   last_modified_by: string | null;
@@ -146,6 +148,8 @@ export interface CreateSubscriptionInput {
   addon_modules?: string[];
   start_date?: string;
   notes?: string | null;
+  /** Custom per-org user limit. 0 = inherit plan template default. */
+  max_users?: number;
 }
 
 export interface UpdateSubscriptionInput {
@@ -157,6 +161,8 @@ export interface UpdateSubscriptionInput {
   end_date?: string;
   grace_period_days?: number;
   notes?: string | null;
+  /** Custom per-org user limit. 0 = inherit plan template default. */
+  max_users?: number;
 }
 
 export interface RenewSubscriptionInput {
