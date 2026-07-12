@@ -202,7 +202,7 @@ export default function LeadProfileClickToCall({
                 ref={buttonRef}
                 onClick={handleButtonClick}
                 disabled={effectiveCallState !== 'idle' || disabled}
-                className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 shadow-xl relative 
+                className={`w-9 h-9 rounded-full flex items-center justify-center transition-all duration-300 shadow-md relative 
            ${effectiveCallState === 'idle'
                         ? 'bg-success text-white hover:bg-success-dark hover:scale-110 cursor-pointer'
                         : 'bg-neutral-300 text-neutral-500 cursor-wait'
@@ -210,7 +210,7 @@ export default function LeadProfileClickToCall({
                 title={effectiveCallState === 'idle' ? 'Start Call' : `Call Progress: ${effectiveCallState}`}
             >
                 <i
-                    className={`fas text-xl ${effectiveCallState === 'idle'
+                    className={`fas text-base ${effectiveCallState === 'idle'
                         ? 'fa-phone'
                         : effectiveCallState === 'dialing'
                             ? 'fa-spinner fa-spin'

@@ -55,6 +55,7 @@ export default function AppLayout() {
 
   const pageHint = useMemo(() => {
     const path = location.pathname
+    if (path.startsWith('/organizations/') && path.endsWith('/team')) return 'My Organization'
     if (path === '/dashboard') return 'Dashboard'
     if (path.includes('/inventory/dashboard')) return 'Inventory Dashboard'
     if (path === '/hrms' || path === '/hrms/') return 'HRMS Dashboard'

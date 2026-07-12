@@ -459,7 +459,7 @@ export default function App() {
                               element={<Organizations />}
                             />
                             <Route
-                              path="/organizations/createAdmin"
+                              path="/organizations/updateAdmin"
                               element={<AddOrganization />}
                             />
                             <Route
@@ -472,6 +472,26 @@ export default function App() {
                             />
                             <Route
                               path="/my-organization"
+                              element={
+                                <AuthorizedRoute
+                                  feature="team_management"
+                                >
+                                  <MyOrganization />
+                                </AuthorizedRoute>
+                              }
+                            />
+                            <Route
+                              path="/my-organization/:id"
+                              element={
+                                <AuthorizedRoute
+                                  feature="team_management"
+                                >
+                                  <MyOrganization />
+                                </AuthorizedRoute>
+                              }
+                            />
+                            <Route
+                              path="/organizations/:id/team"
                               element={
                                 <AuthorizedRoute
                                   feature="team_management"

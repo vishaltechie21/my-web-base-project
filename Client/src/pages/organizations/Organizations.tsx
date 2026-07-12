@@ -563,7 +563,7 @@ export default function Organizations() {
         actions={
           me?.role === 'administrator' ? (
             <button
-              onClick={() => void attemptNavigation('/organizations/createAdmin')}
+              onClick={() => void attemptNavigation('/organizations/updateAdmin')}
               className="flex items-center gap-2 border border-white/20 bg-white/10 hover:bg-white/20 active:bg-white/30 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 cursor-pointer animate-in fade-in-0 duration-200"
             >
               <i className="fas fa-plus text-xs"></i>
@@ -610,7 +610,7 @@ export default function Organizations() {
             Get started by creating your first organization. Each organization will have its own Organization with customizable permissions.
           </p>
           <button
-            onClick={() => void attemptNavigation('/organizations/createAdmin')}
+            onClick={() => void attemptNavigation('/organizations/updateAdmin')}
             className="inline-flex items-center px-6 py-3 bg-primary hover:bg-primary-dark text-white font-semibold rounded-xl transition-all duration-200 shadow-lg cursor-pointer"
           >
             <i className="fas fa-plus mr-2"></i>
@@ -773,13 +773,20 @@ function OrganizationBox({
       
       <div className="p-6 border-b border-neutral-100">
         <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${org.status === 'active' ? 'bg-success-light' : 'bg-error-light'
-              }`}>
+          <div 
+            onClick={() => { void attemptNavigation(`/organizations/${org.id}/team`) }}
+            className="flex items-center space-x-3 cursor-pointer group"
+            title="View organization team"
+          >
+            <div className={`w-10 h-10 rounded-lg flex items-center justify-center transition-colors ${
+              org.status === 'active' 
+                ? 'bg-success-light group-hover:bg-success-200' 
+                : 'bg-error-light group-hover:bg-error-200'
+            }`}>
               <i className={`fas ${org.status === 'active' ? 'fa-check text-success' : 'fa-pause text-error'}`}></i>
             </div>
             <div>
-              <h3 className="font-semibold text-neutral-900">{org.name}</h3>
+              <h3 className="font-semibold text-neutral-900 group-hover:text-primary transition-colors">{org.name}</h3>
               <p className="text-sm text-neutral-500">{org.email}</p>
             </div>
           </div>
@@ -919,6 +926,13 @@ function OrganizationBox({
           >
             <i className="fas fa-eye mr-1"></i>
             View Details
+          </button>
+          <button
+            onClick={() => { void attemptNavigation(`/organizations/${org.id}/team`) }}
+            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+          >
+            <i className="fas fa-users mr-1"></i>
+            View Team
           </button>
           <button
             onClick={() => { void attemptNavigation(`/projects?organization=${org.id}`) }}

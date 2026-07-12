@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import Swal from 'sweetalert2'
@@ -88,8 +88,11 @@ const toCrmUserProfiles = (
 export default function MyOrganization() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+  const { id: routeOrgId } = useParams<{ id: string }>()
   const { data: profile } = useProfile()
   const { hasPermission: hasPermissionSync } = usePermissions()
+
+  const effectiveOrgId = routeOrgId || (profile?.role === 'organization' ? profile.id : null)
 
   const [isAddUserDropdownOpen, setIsAddUserDropdownOpen] = useState(false)
   const addUserDropdownRef = useRef<HTMLDivElement>(null)
@@ -389,16 +392,21 @@ export default function MyOrganization() {
   })
 
   const fetchOrganizationDetails = useCallback(async () => {
-    if (!profile) return
+    if (!profile || !effectiveOrgId) return
 
     try {
       setLoading(true)
       setError(null)
 
-      setOrganization(profile)
+      let orgProfile = profile
+      if (routeOrgId && routeOrgId !== profile.id) {
+        orgProfile = await UserService.getUserById(routeOrgId)
+      }
+
+      setOrganization(orgProfile)
 
       // Fetch org members via API (service role) — direct Supabase reads fail under RLS
-      const userData = await UserService.listUsers({ organization_id: profile.id })
+      const userData = await UserService.listUsers({ organization_id: effectiveOrgId })
       const mappedUsers = toCrmUserProfiles(userData)
 
       // Separate pending users (awaiting permission grant) from active members
@@ -426,13 +434,13 @@ export default function MyOrganization() {
     } finally {
       setLoading(false)
     }
-  }, [profile])
+  }, [profile, effectiveOrgId, routeOrgId])
 
   useEffect(() => {
-    if (profile?.role === 'organization') {
+    if (effectiveOrgId) {
       void fetchOrganizationDetails()
     }
-  }, [profile, fetchOrganizationDetails])
+  }, [effectiveOrgId, fetchOrganizationDetails])
 
   useEffect(() => {
     if (allOrganizationAgents.length === 0) {
