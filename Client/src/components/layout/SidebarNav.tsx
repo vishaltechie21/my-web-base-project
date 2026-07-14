@@ -2,6 +2,7 @@ import { NavLink, useLocation } from 'react-router-dom'
 import { useEffect, useState, useRef, type MouseEvent, useMemo } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { useFeatures } from '../../hooks/useFeatures'
+import { SessionContextApi } from '../../services/sessionContextService'
 import { usePermissions } from './permissions-context'
 import { useAuthorizationAccess } from './authorization-context'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
@@ -236,6 +237,38 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
   const { hasFeature } = useFeatures()
   const { hasPermission } = usePermissions()
   const { can } = useAuthorizationAccess()
+
+  const [organizationName, setOrganizationName] = useState<string>("CRMHUB")
+
+  useEffect(() => {
+    const fetchOrg = async () => {
+      if (!profile) return
+      if (profile.role === 'organization') {
+        setOrganizationName(profile.name || "CRMHUB")
+        return
+      }
+      let targetOrgId = profile.organization_id
+      if (profile.role === 'administrator') {
+        targetOrgId = localStorage.getItem('hrms_selected_organization_id')
+      }
+      if (targetOrgId) {
+        try {
+          const orgData = await SessionContextApi.getOrganizationProfile(targetOrgId)
+          if (orgData && orgData.name) {
+            setOrganizationName(orgData.name)
+          }
+        } catch (error) {
+          console.error("Error fetching organization name for sidebar brand:", error)
+        }
+      }
+    }
+    void fetchOrg()
+    
+    window.addEventListener('hrmsOrgChanged', fetchOrg)
+    return () => {
+      window.removeEventListener('hrmsOrgChanged', fetchOrg)
+    }
+  }, [profile])
 
   const [hasTeamMembers, setHasTeamMembers] = useState<boolean>(false)
 
@@ -1393,7 +1426,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
       >
         {/* Logo */}
         <div
-          className="h-20 flex items-center justify-center border-b border-neutral-100 cursor-pointer hover:opacity-85 transition-opacity shrink-0"
+          className="h-16 flex items-center justify-center border-b border-primary-100/40 cursor-pointer hover:opacity-85 transition-opacity shrink-0"
           onClick={() => {
             window.location.href = '/dashboard';
           }}
@@ -1485,8 +1518,8 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
         }}
       >
         {/* Brand header */}
-        <div className="h-20 flex flex-col justify-center px-6 border-b border-primary-100/30 bg-gradient-to-br from-primary-50/30 to-white/50 shrink-0">
-          <span className="text-neutral-900 font-bold text-xl leading-none tracking-tight">CRMHUB</span>
+        <div className="h-16 flex flex-col justify-center px-6 border-b border-primary-100/40 bg-gradient-to-br from-primary-50/30 to-white/50 shrink-0">
+          <span className="text-neutral-900 font-bold text-xl leading-none tracking-tight truncate" title={organizationName}>{organizationName}</span>
           <span className="text-primary text-[10px] uppercase font-bold tracking-widest mt-0.5">Real Estate AI</span>
         </div>
 

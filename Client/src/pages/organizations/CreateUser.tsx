@@ -1106,7 +1106,7 @@ export default function CreateUser() {
     const defaultPermissions = ROLE_DEFAULT_PERMISSIONS[role] || []
 
     if (!isCrmEnabledForOrg) {
-      const coreCrm = CRM_FEATURES.filter((f) => f !== 'support_tickets')
+      const coreCrm: CRMFeature[] = CRM_FEATURES.filter((f) => f !== 'support_tickets')
       const filteredFeatures = defaultFeatures.filter((f) => !coreCrm.includes(f))
       const filteredPermissions = defaultPermissions.filter((p) => !CRM_PERMISSIONS.includes(p))
       setSelectedFeatures(filteredFeatures)
@@ -1177,7 +1177,7 @@ export default function CreateUser() {
       )
 
       if (!isCrmEnabledForOrg) {
-        const coreCrm = CRM_FEATURES.filter((f) => f !== 'support_tickets')
+        const coreCrm: CRMFeature[] = CRM_FEATURES.filter((f) => f !== 'support_tickets')
         resolvedFeatures = resolvedFeatures.filter((f) => !coreCrm.includes(f))
         resolvedPermissions = resolvedPermissions.filter((p) => !CRM_PERMISSIONS.includes(p))
       }

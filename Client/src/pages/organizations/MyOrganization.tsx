@@ -128,7 +128,6 @@ export default function MyOrganization() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedManager, setSelectedManager] = useState<CrmUserProfile | null>(null)
-  const [pendingUsers, setPendingUsers] = useState<CrmUserProfile[]>([])
   const [showAgents, setShowAgents] = useState(false)
   const [showAddManagerModal, setShowAddManagerModal] = useState(false)
   const [showAddAgentModal, setShowAddAgentModal] = useState(false)
@@ -409,9 +408,7 @@ export default function MyOrganization() {
       const userData = await UserService.listUsers({ organization_id: effectiveOrgId })
       const mappedUsers = toCrmUserProfiles(userData)
 
-      // Separate pending users (awaiting permission grant) from active members
-      const pendingUserList = mappedUsers.filter((u) => u.status === 'pending')
-      setPendingUsers(pendingUserList)
+
 
       // Only show active members in the role buckets
       const activeUsers = mappedUsers.filter((u) => u.status !== 'pending')
@@ -1908,101 +1905,6 @@ export default function MyOrganization() {
             </span>
           </div>
 
-          {/* ── Pending Users Section ─────────────────────────────── */}
-          {pendingUsers.length > 0 && (
-            <div className="mb-6">
-              <div className="org-pending-container">
-                {/* Section header */}
-                <div className="org-pending-header">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg org-pending-avatar flex items-center justify-center flex-shrink-0">
-                      <i className="fas fa-hourglass-half text-sm"></i>
-                    </div>
-                    <div>
-                      <h2 className="text-base font-bold text-neutral-900 flex items-center gap-2">
-                        Pending Users
-                        <span className="inline-flex items-center justify-center w-5 h-5 rounded-full org-pending-title-badge text-xs font-bold">
-                          {pendingUsers.length}
-                        </span>
-                      </h2>
-                      <p className="text-xs text-neutral-500 mt-0.5">
-                        These users were created via onboarding and are awaiting permission grant. Click a row to review and activate.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Pending user rows */}
-                <div className="divide-y divide-neutral-100">
-                  {pendingUsers.map((user) => {
-                    const initials = (user.name || user.email || '?')
-                      .split(' ')
-                      .map((w) => w[0])
-                      .join('')
-                      .toUpperCase()
-                      .slice(0, 2)
-
-                    const roleColors: Record<string, string> = {
-                      manager: 'org-role-manager',
-                      agent: 'org-role-agent',
-                      hr: 'org-role-hr',
-                      other: 'org-role-other',
-                    }
-                    const roleColor = roleColors[user.role] ?? 'org-role-other'
-
-                    return (
-                      <div
-                        key={user.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => navigate(`/organization/team/create?userId=${user.id}`)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            navigate(`/organization/team/create?userId=${user.id}`)
-                          }
-                        }}
-                        className="org-pending-row group"
-                      >
-                        {/* Avatar */}
-                        <div className="w-9 h-9 rounded-full org-pending-avatar flex items-center justify-center flex-shrink-0 text-sm font-bold">
-                          {user.profile_image ? (
-                            <img src={user.profile_image} alt={user.name} className="w-9 h-9 rounded-full object-cover" />
-                          ) : (
-                            initials
-                          )}
-                        </div>
-
-                        {/* Name + email */}
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-semibold text-neutral-800 truncate">{user.name || '—'}</p>
-                          <p className="text-xs text-neutral-500 truncate">{user.email}</p>
-                        </div>
-
-                        {/* Role badge */}
-                        <span className={`hidden sm:inline-flex org-member-role-badge ${roleColor} mr-0`}>
-                          {user.role}
-                        </span>
-
-                        {/* Pending badge */}
-                        <span className="inline-flex items-center gap-1 org-pending-badge px-2 py-0.5 rounded-full text-xs font-bold">
-                          <i className="fas fa-clock text-[10px]"></i>
-                          Pending
-                        </span>
-
-                        {/* Created date */}
-                        <span className="hidden md:block text-xs text-neutral-400 whitespace-nowrap">
-                          {new Date(user.created_at).toLocaleDateString()}
-                        </span>
-
-                        {/* Arrow hint */}
-                        <i className="fas fa-chevron-right text-xs text-neutral-300 group-hover:text-warning transition-colors"></i>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
 
           {/* ── Table Section (filter + member list) ─────────────── */}
           <div className="flex min-h-0 gap-4">

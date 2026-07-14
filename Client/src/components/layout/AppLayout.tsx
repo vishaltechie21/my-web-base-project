@@ -678,14 +678,7 @@ export default function AppLayout() {
                 </div>
               )}
 
-              {/* Search */}
-              <button
-                onClick={async () => { await attemptNavigation('/leads') }}
-                className="h-8 w-8 flex items-center justify-center rounded-full border border-neutral-200/80 text-neutral-500 hover:bg-neutral-50 hover:text-primary hover:border-primary/30 hover:shadow-[0_0_12px_rgba(32,174,155,0.08)] transition-all duration-200 cursor-pointer"
-                title="Search leads"
-              >
-                <i className="fas fa-search text-[11px]" />
-              </button>
+
 
               {/* Notifications */}
               <NotificationCentre />

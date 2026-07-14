@@ -2,6 +2,7 @@ import { supabase } from '../config/database.js';
 import * as crypto from 'crypto';
 import { hashPassword, generateTempPassword } from '../utils/passwordHash.js';
 import { v4 as uuidv4 } from 'uuid';
+import { UserProvisioningService } from '../authorization/UserProvisioningService.js';
 
 interface OnboardingUser {
   id: string;
@@ -121,7 +122,7 @@ export class OnboardingService {
         phone: data.phone?.trim() || null,
         role: userRole,
         parent_id: parentId,
-        status: 'pending',
+        status: 'active',
         onboarding_status: 'pending',
         source: data.source || null,
         organization_id: organizationId,
@@ -139,6 +140,21 @@ export class OnboardingService {
 
     if (userError || !newUser) {
       throw new Error(`Failed to create user: ${userError?.message || 'Unknown error'}`);
+    }
+
+    // Provision default features, permissions, and designations immediately
+    try {
+      await UserProvisioningService.afterUserCreated({
+        userId: newUser.id,
+        legacyRole: userRole,
+        organizationId: organizationId,
+        managerId: parentId,
+        designationName: data.profile_type || userRole || 'Employee',
+        permissions: null,
+        features: null,
+      });
+    } catch (provisionError) {
+      console.error('Error provisioning user after creation via onboarding:', provisionError);
     }
 
     // If there was a resume, also create a record in hrms_documents so it shows up in Manage Documents

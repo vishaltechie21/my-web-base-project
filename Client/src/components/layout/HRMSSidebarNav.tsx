@@ -7,6 +7,7 @@ import { usePermissions } from "./permissions-context";
 import { useNavigationGuard } from "../../hooks/useNavigationGuard";
 import { hasTeamVisibility } from "../../utils/teamVisibility";
 import { isHrmsTeamOnly } from "../../utils/hrmsTeamOnly";
+import { SessionContextApi } from "../../services/sessionContextService";
 
 type DisabledAttemptHandler = (to?: string) => void;
 
@@ -172,6 +173,39 @@ export default function HRMSSidebarNav({
 }) {
   const { data: profile } = useProfile();
   const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const [organizationName, setOrganizationName] = useState<string>("HRMSHUB");
+
+  useEffect(() => {
+    const fetchOrg = async () => {
+      if (!profile) return;
+      if (profile.role === 'organization') {
+        setOrganizationName(profile.name || "HRMSHUB");
+        return;
+      }
+      let targetOrgId = profile.organization_id;
+      if (profile.role === 'administrator') {
+        targetOrgId = localStorage.getItem('hrms_selected_organization_id');
+      }
+      if (targetOrgId) {
+        try {
+          const orgData = await SessionContextApi.getOrganizationProfile(targetOrgId);
+          if (orgData && orgData.name) {
+            setOrganizationName(orgData.name);
+          }
+        } catch (error) {
+          console.error("Error fetching organization name for sidebar brand:", error);
+        }
+      }
+    };
+    void fetchOrg();
+    
+    // Listen for organization changes if administrator changes it
+    window.addEventListener('hrmsOrgChanged', fetchOrg);
+    return () => {
+      window.removeEventListener('hrmsOrgChanged', fetchOrg);
+    };
+  }, [profile]);
 
   const [attendanceOpen, setAttendanceOpen] = useState(true);
   const [hrAdminOpen, setHrAdminOpen] = useState(false);
@@ -450,6 +484,48 @@ export default function HRMSSidebarNav({
     { id: 'tasks', label: 'Task Center', icon: 'fas fa-list-check' },
     { id: 'org', label: 'Org & Payroll', icon: 'fas fa-building' },
   ];
+
+  const visibleCategories = useMemo(() => {
+    return CATEGORY_DEFINITIONS.filter(category => {
+      switch (category.id) {
+        case 'dashboard':
+          return true;
+        case 'employees':
+          return showEmployees;
+        case 'attendance':
+          return showAttendance;
+        case 'leaves':
+          return showLeaves;
+        case 'workforce':
+          return isOrganization || isHr || showBoarding;
+        case 'performance':
+          return showPerformance;
+        case 'recruitment':
+          return canManageRecruitment || (isHr && canManageRecruitment);
+        case 'documents':
+          return showDocuments;
+        case 'tasks':
+          return showTasks;
+        case 'org':
+          return showDepartments || !!canViewPayrollNative;
+        default:
+          return false;
+      }
+    });
+  }, [
+    showEmployees,
+    showAttendance,
+    showLeaves,
+    isOrganization,
+    isHr,
+    showBoarding,
+    showPerformance,
+    canManageRecruitment,
+    showDocuments,
+    showTasks,
+    showDepartments,
+    canViewPayrollNative
+  ]);
 
   // Render Mobile single-column drawer accordion layout
   if (isMobile) {
@@ -1419,7 +1495,7 @@ export default function HRMSSidebarNav({
       >
         {/* Logo */}
         <div
-          className="h-20 flex items-center justify-center border-b border-neutral-100 cursor-pointer hover:opacity-85 transition-opacity shrink-0"
+          className="h-16 flex items-center justify-center border-b border-primary-100/40 cursor-pointer hover:opacity-85 transition-opacity shrink-0"
           onClick={() => {
             window.location.href = '/hrms';
           }}
@@ -1429,7 +1505,7 @@ export default function HRMSSidebarNav({
 
         {/* Category Icons list */}
         <nav className="flex-1 py-6 overflow-visible flex flex-col items-center space-y-3">
-          {CATEGORY_DEFINITIONS.map((category) => {
+          {visibleCategories.map((category) => {
             const isActive = activeCategory === category.id;
             return (
               <div key={category.id} className="relative group">
@@ -1511,15 +1587,15 @@ export default function HRMSSidebarNav({
         }}
       >
         {/* Brand header */}
-        <div className="h-20 flex flex-col justify-center px-6 border-b border-primary-100/30 bg-gradient-to-br from-primary-50/30 to-white/50 shrink-0">
-          <span className="text-neutral-900 font-bold text-xl leading-none tracking-tight">HRMSHUB</span>
+        <div className="h-16 flex flex-col justify-center px-6 border-b border-primary-100/40 bg-gradient-to-br from-primary-50/30 to-white/50 shrink-0">
+          <span className="text-neutral-900 font-bold text-xl leading-none tracking-tight truncate" title={organizationName}>{organizationName}</span>
           <span className="text-primary text-[10px] uppercase font-bold tracking-widest mt-0.5">Management Portal</span>
         </div>
 
         {/* Scrollable menu contents */}
         <div className="flex-1 overflow-y-auto p-4 space-y-3 sidebar-scrollbar">
           <div className="text-xs font-bold text-neutral-500 uppercase tracking-wider mb-2">
-            {CATEGORY_DEFINITIONS.find(c => c.id === activeCategory)?.label}
+            {visibleCategories.find(c => c.id === activeCategory)?.label}
           </div>
 
           {activeCategory === 'dashboard' && (
