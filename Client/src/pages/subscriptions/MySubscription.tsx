@@ -90,6 +90,19 @@ export default function MySubscription() {
   const currentPlanId = subscription?.plan_template_id ?? ''
   const planOptions = plans.filter((plan) => plan.id !== currentPlanId)
 
+  const addonPriceMap = useMemo(
+    () => new Map(addons.map((addon) => [addon.module_key, addon.price])),
+    [addons]
+  )
+
+  const planTotalPrice = (plan: SubscriptionPlanTemplate) => {
+    const addonSum = plan.included_modules.reduce(
+      (sum, moduleKey) => sum + (addonPriceMap.get(moduleKey) ?? 0),
+      0
+    )
+    return plan.base_price + addonSum
+  }
+
   function toggleModule(moduleKey: CRMFeature): void {
     setForm((current) => ({
       ...current,
@@ -220,7 +233,7 @@ export default function MySubscription() {
                 <span>Requested plan</span>
                 <select value={form.planTemplateId} onChange={(event) => setForm((current) => ({ ...current, planTemplateId: event.target.value }))} className="w-full rounded-lg border border-neutral-200 px-3 py-2 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
                   <option value="">Select plan</option>
-                  {planOptions.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} - {formatCurrency(plan.base_price)}</option>)}
+                  {planOptions.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} - {formatCurrency(planTotalPrice(plan))}</option>)}
                 </select>
               </label>
             )}

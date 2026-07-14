@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, useCallback, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { SubscriptionService } from '../../services/subscriptionService'
@@ -100,10 +100,27 @@ export default function CreateSubscription() {
     [addons, form.addonModules]
   )
 
+  const addonPriceMap = useMemo(
+    () => new Map(addons.map((addon) => [addon.module_key, addon.price])),
+    [addons]
+  )
+
+  const planTotalPrice = useCallback(
+    (plan: SubscriptionPlanTemplate) => {
+      const addonSum = plan.included_modules.reduce(
+        (sum, moduleKey) => sum + (addonPriceMap.get(moduleKey) ?? 0),
+        0
+      )
+      return plan.base_price + addonSum
+    },
+    [addonPriceMap]
+  )
+
   const totalPrice = useMemo(() => {
+    if (!selectedPlan) return 0
     const addonTotal = selectedAddonRows.reduce((sum, addon) => sum + addon.price, 0)
-    return (selectedPlan?.base_price ?? 0) + addonTotal
-  }, [selectedAddonRows, selectedPlan])
+    return planTotalPrice(selectedPlan) + addonTotal
+  }, [selectedPlan, planTotalPrice, selectedAddonRows])
 
   function setSubscriptionType(subscriptionType: SubscriptionType): void {
     setForm((current) => ({
@@ -256,7 +273,7 @@ export default function CreateSubscription() {
                       <div className="mt-1 text-sm text-neutral-500">{plan.description ?? 'Subscription plan'}</div>
                     </div>
                     <div className="text-right">
-                      <div className="font-bold text-neutral-900">{formatCurrency(plan.base_price)}</div>
+                      <div className="font-bold text-neutral-900">{formatCurrency(planTotalPrice(plan))}</div>
                       <div className="text-xs text-neutral-500">base</div>
                     </div>
                   </div>

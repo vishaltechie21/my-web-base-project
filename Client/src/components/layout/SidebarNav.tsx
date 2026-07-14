@@ -1657,6 +1657,9 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
                 <>
                   <NavItem to="/tools/notification" icon={<i className="fas fa-microchip text-xs" />} label="Comm. Test" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
                   <NavItem to="/activity-logs" icon={<i className="fas fa-file-signature text-xs" />} label="Activity Logs" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  {profile?.role === 'administrator' && (
+                    <NavItem to="/settings/database-studio" icon={<i className="fas fa-database text-xs" />} label="Database Studio" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  )}
                 </>
               )}
               {(canViewTeamSessions(profile, hasPermission) || canViewPerformanceReports(profile, hasPermission)) && (

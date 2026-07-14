@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { CrmRole, OrganizationPermission, CRMFeature } from '../../types/user'
 import type { CreateSubscriptionInput, SubscriptionAddonModule, SubscriptionPlanTemplate, SubscriptionType } from '../../types/subscription'
@@ -347,10 +347,29 @@ export default function AddOrganization() {
     }
     return Array.from(featureSet)
   }, [selectedSubscriptionAddonRows, selectedSubscriptionPlan])
-  const subscriptionTotalPrice = useMemo(
-    () => (selectedSubscriptionPlan?.base_price ?? 0) + selectedSubscriptionAddonRows.reduce((sum, addon) => sum + addon.price, 0),
-    [selectedSubscriptionAddonRows, selectedSubscriptionPlan]
+
+  const addonPriceMap = useMemo(
+    () => new Map(subscriptionAddons.map((addon) => [addon.module_key, addon.price])),
+    [subscriptionAddons]
   )
+
+  const planTotalPrice = useCallback(
+    (plan: SubscriptionPlanTemplate) => {
+      const addonSum = plan.included_modules.reduce(
+        (sum, moduleKey) => sum + (addonPriceMap.get(moduleKey) ?? 0),
+        0
+      )
+      return plan.base_price + addonSum
+    },
+    [addonPriceMap]
+  )
+
+  const subscriptionTotalPrice = useMemo(() => {
+    if (!selectedSubscriptionPlan) return 0
+    const basePlanPrice = planTotalPrice(selectedSubscriptionPlan)
+    const addonTotal = selectedSubscriptionAddonRows.reduce((sum, addon) => sum + addon.price, 0)
+    return basePlanPrice + addonTotal
+  }, [selectedSubscriptionPlan, planTotalPrice, selectedSubscriptionAddonRows])
 
   useEffect(() => {
     setOrganization((prev) => {
@@ -1055,7 +1074,7 @@ export default function AddOrganization() {
                             <div className="mt-1 text-sm text-neutral-500">{plan.description ?? 'Subscription plan'}</div>
                           </div>
                           <div className="text-right">
-                            <div className="font-bold text-neutral-800">{formatCurrency(plan.base_price)}</div>
+                            <div className="font-bold text-neutral-800">{formatCurrency(planTotalPrice(plan))}</div>
                             <div className="text-xs text-neutral-500">base</div>
                           </div>
                         </div>

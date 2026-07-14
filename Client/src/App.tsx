@@ -46,6 +46,7 @@ import CreateSampleFilePage from "./pages/leads/CreateSampleFilePage";
 import TeamPageRouter from "./components/layout/TeamPageRouter";
 import UnitReleaseRequestsRouter from "./components/layout/UnitReleaseRequestsRouter";
 import ProfileSettings from "./pages/profile/ProfileSettings";
+import DatabaseStudio from "./pages/admin/DatabaseStudio";
 import ManageInventory from "./pages/manager/ManageInventory";
 import HrmsProfileSettings from "./pages/hrms/ProfileSettings";
 import GoogleAdsCallback from "./pages/integrations/GoogleAdsCallback";
@@ -2460,6 +2461,11 @@ export default function App() {
                               >
                                 <ReportsPage />
                               </AuthorizedRoute>
+                            } />
+                            <Route path="/settings/database-studio" element={
+                              <RoleOnlyRoute roles={['administrator']}>
+                                <DatabaseStudio />
+                              </RoleOnlyRoute>
                             } />
                             <Route path="/activity-logs" element={
                               <AuthorizedRoute

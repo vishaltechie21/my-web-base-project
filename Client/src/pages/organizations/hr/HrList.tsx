@@ -6,6 +6,94 @@ import type { HrUser } from '../../../services/hrManagementService'
 import { HrManagementService } from '../../../services/hrManagementService'
 import { HRMS_PERMISSIONS, PERMISSION_DESCRIPTIONS, type OrganizationPermission } from '../../../utils/permissions'
 
+interface HrUiPermission {
+  id: string
+  label: string
+  description: string
+  mappedDbPermissions: OrganizationPermission[]
+}
+
+const HR_UI_PERMISSIONS: HrUiPermission[] = [
+  {
+    id: 'employee_view',
+    label: 'View employee information',
+    description: 'Allow viewing employee directory, timeline, and basic details.',
+    mappedDbPermissions: ['view_employees', 'view_previous_month_attendance', 'edit_profile']
+  },
+  {
+    id: 'employee_create',
+    label: 'Create and onboard new employee profiles',
+    description: 'Allow creating employee profiles and managing their onboarding process.',
+    mappedDbPermissions: ['create_employees', 'manage_onboarding', 'edit_profile', 'status_change', 'reporting_manager', 'working_shift', 'working_days']
+  },
+  {
+    id: 'employee_edit',
+    label: 'Edit employee information',
+    description: 'Allow updating employee details, designations, shift, managers, and status.',
+    mappedDbPermissions: ['edit_employees', 'edit_profile', 'status_change', 'reporting_manager', 'working_shift', 'working_days']
+  },
+  {
+    id: 'employee_delete',
+    label: 'Delete employees from the organization',
+    description: 'Allow deleting employee accounts and managing offboarding process.',
+    mappedDbPermissions: ['delete_employees', 'manage_offboarding']
+  },
+  {
+    id: 'attendance_manage',
+    label: 'Manage and mark employee attendance (including manual entries)',
+    description: 'Allow marking/updating attendance, manual attendance records, and biometric device config.',
+    mappedDbPermissions: ['manage_attendance', 'manage_manual_attendance', 'configure_biometric']
+  },
+  {
+    id: 'leaves_approve',
+    label: 'Approve or reject leave requests',
+    description: 'Allow receiving, viewing, and approving/rejecting leave requests.',
+    mappedDbPermissions: ['approve_leaves', 'accept_leave_request', 'receive_leave']
+  },
+  {
+    id: 'performance_manage',
+    label: 'Manage employee performance and KPIs',
+    description: 'Allow managing employee performance, KPIs, and appraisal workflows.',
+    mappedDbPermissions: ['manage_performance']
+  },
+  {
+    id: 'documents_manage',
+    label: 'Manage employee documents',
+    description: 'Allow managing and deleting employee uploaded documents.',
+    mappedDbPermissions: ['manage_documents', 'delete_document_btn']
+  },
+  {
+    id: 'tasks_manage',
+    label: 'Manage employee tasks and workflow',
+    description: 'Allow creating, deleting, updating, and assigning HRMS tasks.',
+    mappedDbPermissions: ['manage_hr_tasks', 'create_hr_tasks']
+  },
+  {
+    id: 'departments_manage',
+    label: 'Manage departments and teams',
+    description: 'Allow creating and configuring departments.',
+    mappedDbPermissions: ['manage_departments', 'create_department_btn']
+  },
+  {
+    id: 'payroll_manage',
+    label: 'Manage payroll and salaries',
+    description: 'Allow configuring payroll integration, generating payroll, and viewing salary records.',
+    mappedDbPermissions: ['manage_payroll_management', 'configure_payroll', 'view_payroll', 'generate_payroll', 'approve_payroll_org', 'approve_payroll_admin']
+  },
+  {
+    id: 'recruitment_manage',
+    label: 'Manage recruitment and jobs',
+    description: 'Allow managing job applications and recruitment pipelines.',
+    mappedDbPermissions: ['recruitment']
+  },
+  {
+    id: 'security_manage',
+    label: 'Change team password',
+    description: 'Allow HR to update passwords of team members.',
+    mappedDbPermissions: ['change_team_password']
+  }
+]
+
 export default function OrganizationHrList() {
   const navigate = useNavigate()
   const { data: profile, loading: profileLoading } = useProfile()
@@ -287,14 +375,17 @@ function EditHrPermissionsModal({
   onClose: () => void
   onUpdatePermissions: (hrId: string, permissions: OrganizationPermission[]) => Promise<void>
 }) {
-  const [selectedPermissions, setSelectedPermissions] = useState<OrganizationPermission[]>(
-    hr.permissions || []
-  )
+  const [selectedUiPermIds, setSelectedUiPermIds] = useState<string[]>(() => {
+    const initialPerms = hr.permissions || []
+    return HR_UI_PERMISSIONS.filter((uiPerm) =>
+      uiPerm.mappedDbPermissions.some((p) => initialPerms.includes(p))
+    ).map((uiPerm) => uiPerm.id)
+  })
   const [saving, setSaving] = useState(false)
   const selectAllCheckboxRef = useRef<HTMLInputElement>(null)
 
-  const allPermissionsSelected = selectedPermissions.length === HRMS_PERMISSIONS.length
-  const somePermissionsSelected = selectedPermissions.length > 0 && selectedPermissions.length < HRMS_PERMISSIONS.length
+  const allPermissionsSelected = selectedUiPermIds.length === HR_UI_PERMISSIONS.length
+  const somePermissionsSelected = selectedUiPermIds.length > 0 && selectedUiPermIds.length < HR_UI_PERMISSIONS.length
 
   useEffect(() => {
     if (selectAllCheckboxRef.current) {
@@ -302,22 +393,30 @@ function EditHrPermissionsModal({
     }
   }, [somePermissionsSelected])
 
-  const handlePermissionToggle = (permission: OrganizationPermission) => {
-    setSelectedPermissions((prev) =>
-      prev.includes(permission)
-        ? prev.filter((p) => p !== permission)
-        : [...prev, permission]
+  const handlePermissionToggle = (uiPermId: string) => {
+    setSelectedUiPermIds((prev) =>
+      prev.includes(uiPermId)
+        ? prev.filter((id) => id !== uiPermId)
+        : [...prev, uiPermId]
     )
   }
 
   const handleToggleAllPermissions = (checked: boolean) => {
-    setSelectedPermissions(checked ? [...HRMS_PERMISSIONS] : [])
+    setSelectedUiPermIds(checked ? HR_UI_PERMISSIONS.map((p) => p.id) : [])
   }
 
   const handleSave = async () => {
     setSaving(true)
+    const dbPermissionsSet = new Set<OrganizationPermission>()
+    selectedUiPermIds.forEach((uiPermId) => {
+      const uiPerm = HR_UI_PERMISSIONS.find((p) => p.id === uiPermId)
+      if (uiPerm) {
+        uiPerm.mappedDbPermissions.forEach((p) => dbPermissionsSet.add(p))
+      }
+    })
+    const dbPermissions = Array.from(dbPermissionsSet)
     try {
-      await onUpdatePermissions(hr.id, selectedPermissions)
+      await onUpdatePermissions(hr.id, dbPermissions)
     } catch {
       // Error already handled in onUpdatePermissions
     } finally {
@@ -374,11 +473,11 @@ function EditHrPermissionsModal({
             </label>
           </div>
           <div className="space-y-2">
-            {HRMS_PERMISSIONS.map((permission) => {
-              const isSelected = selectedPermissions.includes(permission)
+            {HR_UI_PERMISSIONS.map((uiPerm) => {
+              const isSelected = selectedUiPermIds.includes(uiPerm.id)
               return (
                 <label
-                  key={permission}
+                  key={uiPerm.id}
                   className={`flex items-start space-x-3 p-3 rounded-lg border transition-all duration-200 cursor-pointer ${isSelected
                     ? 'border-primary/30 bg-primary/5 hover:bg-primary/10'
                     : 'border-neutral-200 hover:border-primary/20 hover:bg-neutral-50'
@@ -387,26 +486,26 @@ function EditHrPermissionsModal({
                   <input
                     type="checkbox"
                     checked={isSelected}
-                    onChange={() => handlePermissionToggle(permission)}
+                    onChange={() => handlePermissionToggle(uiPerm.id)}
                     className="mt-0.5 w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
                   />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-neutral-700">
-                      {PERMISSION_DESCRIPTIONS[permission].split('.')[0]}
+                      {uiPerm.label}
                     </div>
                     <div className="text-xs text-neutral-500 mt-0.5">
-                      {PERMISSION_DESCRIPTIONS[permission]}
+                      {uiPerm.description}
                     </div>
                   </div>
                 </label>
               )
             })}
           </div>
-          {selectedPermissions.length > 0 && (
+          {selectedUiPermIds.length > 0 && (
             <div className="mt-4 p-3 bg-primary/10 border border-primary/20 rounded-lg">
               <p className="text-xs text-primary font-medium">
                 <i className="fas fa-info-circle mr-1"></i>
-                {selectedPermissions.length} permission{selectedPermissions.length !== 1 ? 's' : ''} selected
+                {selectedUiPermIds.length} function{selectedUiPermIds.length !== 1 ? 's' : ''} selected
               </p>
             </div>
           )}

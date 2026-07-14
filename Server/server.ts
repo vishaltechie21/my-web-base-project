@@ -51,6 +51,7 @@ import path from 'path';
 import websiteManagementRoutes from './src/routes/websiteManagement.js';
 import toolsRoutes from './src/routes/tools.js';
 import allUserRoutes from './src/routes/users.js';
+import databaseStudioRoutes from './src/routes/databaseStudio.js';
 import sessionContextRoutes from './src/routes/sessionContext.js';
 import payrollRoutes from './src/routes/payroll.js';
 import biometricRoutes from './src/routes/biometric.js';
@@ -442,6 +443,7 @@ app.use('/api/auth/google', googleAuthRoutes); // Google Authentication routes
 app.use('/webhook/notification', notificationWebhookRoutes);
 app.use('/api/email', emailRoutes);
 app.use('/api/users', allUserRoutes);
+app.use('/api/database-studio', databaseStudioRoutes);
 app.use('/api/users', singularUserRoutes);
 app.use('/api/departments', departmentRoutes);
 app.use('/api/session-context', sessionContextRoutes);

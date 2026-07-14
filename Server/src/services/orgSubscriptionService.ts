@@ -850,6 +850,18 @@ export class OrgSubscriptionService {
     const endDate = addDays(startDate, durationDays);
     const graceEndDate = gracePeriodDays > 0 ? addDays(endDate, gracePeriodDays).toISOString() : null;
 
+    const { data: addonRows, error: addonError } = await supabase
+      .from('subscription_catalog')
+      .select('*')
+      .eq('item_type', 'addon')
+      .in('key', effectiveModules);
+
+    if (addonError) {
+      throw new SubscriptionServiceError(addonError.message, 500);
+    }
+    const effectiveAddons = rowsToRecords(addonRows).map(toAddonModule);
+    const totalPrice = effectiveAddons.reduce((sum, addon) => sum + addon.price, plan.base_price);
+
     const payload: Record<string, unknown> = {
       organization_id: organizationId,
       plan_template_id: plan.id,
@@ -862,7 +874,7 @@ export class OrgSubscriptionService {
       end_date: endDate.toISOString(),
       grace_period_days: gracePeriodDays,
       grace_end_date: graceEndDate,
-      total_price: this.calculateTotalPrice(plan, addonSelection.addons),
+      total_price: totalPrice,
       max_users: assertNonNegativeInteger(input.max_users ?? plan.max_users, 'Max users'),
       notes: input.notes ?? null,
       created_by: actorId ?? null,
@@ -986,6 +998,18 @@ export class OrgSubscriptionService {
       throw new SubscriptionServiceError('Invalid subscription status');
     }
 
+    const { data: addonRows, error: addonError } = await supabase
+      .from('subscription_catalog')
+      .select('*')
+      .eq('item_type', 'addon')
+      .in('key', effectiveModules);
+
+    if (addonError) {
+      throw new SubscriptionServiceError(addonError.message, 500);
+    }
+    const effectiveAddons = rowsToRecords(addonRows).map(toAddonModule);
+    const totalPrice = effectiveAddons.reduce((sum, addon) => sum + addon.price, plan.base_price);
+
     const payload: Record<string, unknown> = {
       plan_template_id: plan.id,
       subscription_type: input.subscription_type ?? current.subscription_type,
@@ -997,7 +1021,7 @@ export class OrgSubscriptionService {
       end_date: endDate.toISOString(),
       grace_period_days: gracePeriodDays,
       grace_end_date: graceEndDate,
-      total_price: this.calculateTotalPrice(plan, addonSelection.addons),
+      total_price: totalPrice,
       max_users: hasOwn(input, 'max_users')
         ? assertNonNegativeInteger(input.max_users ?? 0, 'Max users')
         : current.max_users,
