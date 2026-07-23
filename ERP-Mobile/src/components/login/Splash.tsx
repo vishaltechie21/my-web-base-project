@@ -12,8 +12,9 @@ import {
 } from 'react-native';
 import { useEffect, useRef } from 'react';
 import { useTheme } from '../../context/ThemeContext';
+import VLogoLoader from './VLogoLoader';
 
-const FEATURES = ['Inventory', 'Leads', 'Site Visits', 'Sales'];
+const FEATURES = ['Inventory', 'Leads', 'HRMS', 'Sales'];
 
 type Props = {
   onGetStarted?: () => void;
@@ -88,20 +89,24 @@ export default function SplashScreen({ onGetStarted }: Props) {
       {/* ===== Content ===== */}
       <View style={[styles.content, isTablet && styles.tabletContent]}>
         {/* Logo */}
-        <Image
-          source={require('@/assets/images/Maxpine_logo.png')}
-          style={[styles.logo, isTablet && styles.logoTablet]}
-        />
+        <View style={{ alignSelf: 'center', marginBottom: 20 }}>
+          <VLogoLoader size={isTablet ? 120 : 96} />
+        </View>
+
+        {/* Brand Label */}
+        <Text style={{ alignSelf: 'center', fontSize: 13, fontWeight: '800', color: colors.primary, letterSpacing: 3, marginBottom: 8 }}>
+          VISHRAY
+        </Text>
 
         {/* Heading */}
-        <Text style={[styles.heading, isTablet && styles.headingTablet, { color: colors.text }]}>
-          Real Estate Business{'\n'}Management Platform
+        <Text style={[styles.heading, isTablet && styles.headingTablet, { color: colors.text, textAlign: 'center' }]}>
+          Real Estate CRM &{'\n'}HRMS Platform
         </Text>
 
         {/* Sub text */}
-        <Text style={[styles.subText, isTablet && styles.subTextTablet, { color: colors.subText }]}>
-          A modern ERP designed for real estate teams to manage inventory,
-          leads, site visits and sales — all in one place.
+        <Text style={[styles.subText, isTablet && styles.subTextTablet, { color: colors.subText, textAlign: 'center' }]}>
+          An integrated Real Estate ERP platform designed for property teams to manage inventory,
+          leads, site visits, sales, attendance, leaves, and payroll.
         </Text>
 
         {/* Pills */}

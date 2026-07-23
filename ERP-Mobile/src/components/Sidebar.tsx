@@ -26,6 +26,21 @@ type SidebarMenuItem = {
 
 const SIDEBAR_MENU: SidebarMenuItem[] = [
     { id: 'dashboard', label: 'Dashboard', routeName: 'dashboard', complete: true },
+    {
+        id: 'hrmsHub',
+        label: 'Personal HRMS',
+        complete: true,
+        children: [
+            { id: 'hrmsDashboard', label: 'HRMS Overview', routeName: 'hrmsDashboard', complete: true },
+            { id: 'hrmsAttendance', label: 'Attendance & Shifts', routeName: 'hrmsAttendance', complete: true },
+            { id: 'hrmsLeaves', label: 'Leave Management', routeName: 'hrmsLeaves', complete: true },
+            { id: 'hrmsPerformance', label: 'Performance & KPIs', routeName: 'hrmsPerformance', complete: true },
+            { id: 'hrmsTasks', label: 'HR Tasks', routeName: 'hrmsTasks', complete: true },
+            { id: 'hrmsDocuments', label: 'Document Vault', routeName: 'hrmsDocuments', complete: true },
+            { id: 'hrmsPayslips', label: 'Payroll & Payslips', routeName: 'hrmsPayslips', complete: true },
+            { id: 'hrmsTeam', label: 'Team HRMS Space', routeName: 'hrmsTeam', complete: true, roles: ['channel_partner', 'manager', 'administrator'] },
+        ]
+    },
     { id: 'inventory', label: 'Inventory Management', routeName: 'inventories', complete: true },
     {
         id: 'leadsManagement',
@@ -176,6 +191,15 @@ export default function Sidebar(props: DrawerContentComponentProps) {
         (menuId: string, complete: boolean) => {
             const iconColor = complete ? colors.primary : colors.subText;
             if (menuId === 'dashboard') return <Ionicons name="grid-outline" size={20} color={iconColor} />;
+            if (menuId === 'hrmsHub') return <Ionicons name="person-circle-outline" size={20} color={iconColor} />;
+            if (menuId === 'hrmsDashboard') return <Ionicons name="speedometer-outline" size={18} color={iconColor} />;
+            if (menuId === 'hrmsAttendance') return <Ionicons name="time-outline" size={18} color={iconColor} />;
+            if (menuId === 'hrmsLeaves') return <Ionicons name="calendar-outline" size={18} color={iconColor} />;
+            if (menuId === 'hrmsPerformance') return <Ionicons name="trending-up-outline" size={18} color={iconColor} />;
+            if (menuId === 'hrmsTasks') return <Ionicons name="checkbox-outline" size={18} color={iconColor} />;
+            if (menuId === 'hrmsDocuments') return <Ionicons name="folder-open-outline" size={18} color={iconColor} />;
+            if (menuId === 'hrmsPayslips') return <Ionicons name="receipt-outline" size={18} color={iconColor} />;
+            if (menuId === 'hrmsTeam') return <Ionicons name="people-circle-outline" size={18} color={iconColor} />;
             if (menuId === 'inventory') return <Ionicons name="cube-outline" size={20} color={iconColor} />;
             if (menuId === 'leadsManagement') return <Ionicons name="people-outline" size={20} color={iconColor} />;
             if (menuId === 'viewLeads') return <Ionicons name="list" size={18} color={iconColor} />;
