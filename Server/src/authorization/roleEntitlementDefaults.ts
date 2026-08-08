@@ -16,6 +16,7 @@ export const ROLE_DEFAULT_FEATURES: Record<string, string[]> = {
     'hrms_onboarding',
     'hrms_departments',
     'hrms_payroll',
+    'personal_hrms',
   ],
   manager: [
     'leads',
@@ -25,9 +26,10 @@ export const ROLE_DEFAULT_FEATURES: Record<string, string[]> = {
     'analytics',
     'team_management',
     'assignment_rules',
+    'personal_hrms',
   ],
-  agent: ['leads', 'deals', 'calling', 'tasks', 'analytics'],
-  other: [],
+  agent: ['leads', 'deals', 'calling', 'tasks', 'analytics', 'personal_hrms'],
+  other: ['personal_hrms'],
 };
 
 export const ROLE_DEFAULT_PERMISSIONS: Record<string, string[]> = {

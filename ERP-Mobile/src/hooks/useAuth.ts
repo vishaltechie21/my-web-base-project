@@ -60,7 +60,7 @@ export function useAuth() {
             if ((data as any).full_name && !userProfile.name) userProfile.name = (data as any).full_name;
             if ((data as any).preferred_city && !userProfile.city) userProfile.city = (data as any).preferred_city;
             if ((data as any).budget_range && !userProfile.budget) userProfile.budget = (data as any).budget_range;
-            if (userProfile.status === 'active' && (userProfile.is_approved === true || userProfile.role === 'owner' || userProfile.role === 'buyer')) {
+            if (userProfile.status === 'active' && (userProfile.is_approved !== false || ['owner', 'buyer', 'administrator', 'organization', 'manager', 'hr'].includes(userProfile.role))) {
               setUser(userProfile);
               console.log('[Session] User loaded successfully');
             } else {
@@ -109,7 +109,7 @@ export function useAuth() {
           if ((data as any).full_name && !userProfile.name) userProfile.name = (data as any).full_name;
           if ((data as any).preferred_city && !userProfile.city) userProfile.city = (data as any).preferred_city;
           if ((data as any).budget_range && !userProfile.budget) userProfile.budget = (data as any).budget_range;
-          if (userProfile.status === 'active' && (userProfile.is_approved === true || userProfile.role === 'owner' || userProfile.role === 'buyer')) {
+          if (userProfile.status === 'active' && (userProfile.is_approved !== false || ['owner', 'buyer', 'administrator', 'organization', 'manager', 'hr'].includes(userProfile.role))) {
             setUser(userProfile);
             console.log('[Session] User loaded successfully:', data.email);
           } else {
@@ -156,12 +156,13 @@ export function useAuth() {
         users: allUsers?.map(u => ({ id: u.id, email: u.email, role: u.role, status: u.status }))
       });
 
-      // Now fetch with proper role restriction
+      // Now fetch with proper role restriction across all CRM & HRMS roles
+      const allCrmRoles = ['administrator', 'organization', 'manager', 'hr', 'agent', 'channel_partner', 'independent_agent', 'other'];
       let { data: users, error } = await supabase
         .from('users')
         .select('*')
         .eq('email', email)
-        .in('role', ['channel_partner', 'independent_agent', 'agent'])
+        .in('role', allCrmRoles)
         .limit(1);
 
       if (!users || users.length === 0) {
@@ -187,12 +188,6 @@ export function useAuth() {
       }
 
       if (!users || users.length === 0) {
-        // Check if user exists but with wrong role
-        if (allUsers && allUsers.length > 0) {
-          const userRole = allUsers[0].role;
-          console.log('[ERP Login] User found but not eligible. Role:', userRole);
-          throw new Error(`Access denied. Your role (${userRole}) is not authorized for ERP. Only channel partners, agents, independent agents, owners, and buyers can login.`);
-        }
         throw new Error('Invalid email or password.');
       }
 
@@ -277,11 +272,12 @@ export function useAuth() {
       console.log('[Google Login] Google sign-in successful:', googleUser.user.email);
 
       // Check if user exists in database
+      const allCrmRoles = ['administrator', 'organization', 'manager', 'hr', 'agent', 'channel_partner', 'independent_agent', 'other'];
       let { data: users, error } = await supabase
         .from('users')
         .select('*')
         .eq('email', googleUser.user.email)
-        .in('role', ['channel_partner', 'independent_agent', 'agent'])
+        .in('role', allCrmRoles)
         .limit(1);
 
       if (!users || users.length === 0) {

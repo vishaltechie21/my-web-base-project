@@ -9,6 +9,9 @@ import {
 import { canAccessFeatureModule } from './featureAccess';
 import { canUserViewInventoryProjects } from './unitsAccess';
 import { getCanonicalRoute } from './canonicalRoutes';
+import { CRM_FEATURES } from './features';
+
+const CORE_CRM_FEATURES = CRM_FEATURES.filter((f) => f !== 'support_tickets');
 
 type PermissionCheck = (permission: OrganizationPermission) => boolean;
 type FeatureCheck = (feature: CRMFeature) => boolean;
@@ -51,7 +54,14 @@ export function resolveHomeRoute(
     return '/superadmin/dashboard';
   }
   if (profile.role === 'organization') {
-    return '/organization/dashboard';
+    const hasAnyCrmFeature = CORE_CRM_FEATURES.some((f) => hasFeature(f));
+    if (hasAnyCrmFeature) {
+      return '/organization/dashboard';
+    }
+    if (hasFeature('hrms')) {
+      return '/hrms';
+    }
+    return '/no-access';
   }
   if (profile.role === 'channel_partner') {
     return '/channel-partner/dashboard';
@@ -262,7 +272,10 @@ export function canAccessCrmModule(
   if (profile.role === 'hr') {
     return false;
   }
-  if (profile.role === 'administrator' || profile.role === 'organization') {
+  if (profile.role === 'organization') {
+    return CORE_CRM_FEATURES.some((f) => hasFeature(f));
+  }
+  if (profile.role === 'administrator') {
     return true;
   }
 

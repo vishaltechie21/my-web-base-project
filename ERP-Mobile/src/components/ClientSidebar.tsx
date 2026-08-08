@@ -68,6 +68,7 @@ export default function ClientSidebar(props: DrawerContentComponentProps) {
             title: 'OVERVIEW',
             items: [
                 { id: 'home', label: 'Home Dashboard', icon: 'grid-outline', type: 'Ionicons', routeName: 'homeContent' },
+                { id: 'hrms', label: 'Personal HRMS', icon: 'account-clock-outline', type: 'MaterialCommunityIcons', routeName: 'hrmsDashboard' },
             ]
         },
         {
@@ -101,6 +102,7 @@ export default function ClientSidebar(props: DrawerContentComponentProps) {
             title: 'OVERVIEW',
             items: [
                 { id: 'home', label: 'Client Dashboard', icon: 'grid-outline', type: 'Ionicons', routeName: 'homeContent' },
+                { id: 'hrms', label: 'Personal HRMS', icon: 'account-clock-outline', type: 'MaterialCommunityIcons', routeName: 'hrmsDashboard' },
             ]
         },
         {

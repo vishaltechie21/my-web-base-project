@@ -1,26 +1,23 @@
 import cron from 'node-cron';
-import { SubscriptionService } from '../services/subscriptionService.js';
+import { OrgSubscriptionService } from '../services/orgSubscriptionService.js';
 
-export function initializeSubscriptionJobs() {
-  // 1. Run Expiry Check Every Day at Midnight
+export function initializeSubscriptionJobs(): void {
   cron.schedule('0 0 * * *', async () => {
-    console.log('⏰ Running daily subscription expiry check...');
+    console.log('[Subscriptions] Running daily expiry and grace checks');
     try {
-      await SubscriptionService.checkExpiry();
+      await OrgSubscriptionService.checkAndProcessExpiry();
+      await OrgSubscriptionService.checkAndProcessGraceExpiry();
     } catch (error) {
-      console.error('❌ Expiry Check Job Failed:', error);
+      console.error('[Subscriptions] Expiry job failed:', error);
     }
   });
 
-  // 2. Run Renewal Reminders Every Day at 9:00 AM
   cron.schedule('0 9 * * *', async () => {
-    console.log('⏰ Running daily renewal reminders...');
+    console.log('[Subscriptions] Running daily expiry notifications');
     try {
-      await SubscriptionService.sendRenewalReminders();
+      await OrgSubscriptionService.sendExpiryNotifications();
     } catch (error) {
-      console.error('❌ Renewal Reminder Job Failed:', error);
+      console.error('[Subscriptions] Notification job failed:', error);
     }
   });
-
-  // console.log('✅ Subscription cron jobs initialized');
 }

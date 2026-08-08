@@ -210,21 +210,24 @@ export default function WelcomeScreen({ navigation }: { navigation: any }) {
         />
 
         <View style={styles.heroContent}>
-          <Text style={styles.brand}>MAXPINE</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+            <MaterialCommunityIcons name="office-building-cog" size={32} color="#20B2AA" />
+            <Text style={[styles.brand, { marginBottom: 0 }]}>VISHRAY</Text>
+          </View>
 
           <Text style={styles.heading}>
-            Real Estate Business{'\n'}
-            Management Platform
+            Real Estate CRM &{'\n'}
+            HRMS Platform
           </Text>
 
           <Text style={styles.subText}>
-            A modern ERP designed for real estate teams to manage inventory,
-            site visits, leads, sales and reports — all from one powerful system.
+            An integrated Real Estate ERP platform designed for property teams to manage inventory,
+            leads, site visits, sales, attendance, leaves, and payroll — all from one powerful system.
           </Text>
 
           <View style={styles.pills}>
             {FEATURES.map((item, i) => (
-              <FloatingPill key={i} label={item} delay={i * 400} />
+              <FloatingPill key={i} label={item} delay={i * 300} />
             ))}
           </View>
         </View>

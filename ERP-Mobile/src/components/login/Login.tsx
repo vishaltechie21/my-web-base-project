@@ -15,6 +15,8 @@ import { COLORS } from '../../constants/theme';
 import { AppInput, useForm } from '../form';
 import { useAuth } from '../../hooks/useAuth';
 import { useGoogleAuth } from '../../hooks/useGoogleAuth';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import VLogoLoader from './VLogoLoader';
 import type { ValidatorName } from '../form/validators';
 import { vibrate } from '../../utils/haptics';
 
@@ -147,10 +149,11 @@ export default function LoginScreen({
 
         {/* Logo */}
         <View style={styles.headerSection}>
-          <Image
-            source={require('@/assets/images/Maxpine_logo.png')}
-            style={styles.logo}
-          />
+          <View style={styles.brandBadge}>
+            <VLogoLoader size={64} />
+          </View>
+          <Text style={styles.brandTitle}>VISHRAY</Text>
+          <Text style={styles.brandSubtitle}>REAL ESTATE CRM & HRMS</Text>
         </View>
 
         {/* Form */}
@@ -213,35 +216,6 @@ export default function LoginScreen({
             )}
           </TouchableOpacity>
 
-          {/* Divider */}
-          <View style={styles.dividerContainer}>
-            <View style={styles.divider} />
-            <Text style={styles.dividerText}>Or continue with</Text>
-            <View style={styles.divider} />
-          </View>
-
-          {/* Google Login */}
-          <TouchableOpacity
-            style={styles.googleButton}
-            onPress={() => {
-              vibrate();
-              handleGoogleLogin();
-            }}
-            disabled={googleLoading}
-          >
-            {googleLoading ? (
-              <ActivityIndicator color={COLORS.primary} />
-            ) : (
-              <>
-                <Image
-                  source={require('@/assets/images/google.png')}
-                  style={styles.googleIcon}
-                />
-                <Text style={styles.googleButtonText}>Sign in with Google</Text>
-              </>
-            )}
-          </TouchableOpacity>
-
           {/* Register */}
           <View style={styles.signupContainer}>
             <Text style={styles.signupText}>
@@ -251,17 +225,6 @@ export default function LoginScreen({
               <Text style={styles.signupLink}>Sign Up</Text>
             </TouchableOpacity>
           </View>
-
-          {/* Try First */}
-          <TouchableOpacity
-            style={styles.tryFirstButton}
-            onPress={() => {
-              vibrate();
-              onTryFirst?.();
-            }}
-          >
-            <Text style={styles.tryFirstButtonText}>Try first</Text>
-          </TouchableOpacity>
         </View>
       </ScrollView>
     </SafeAreaView >
@@ -291,7 +254,31 @@ const styles = StyleSheet.create({
   },
   headerSection: {
     alignItems: 'center',
-    marginBottom: 15,
+    marginBottom: 20,
+  },
+  brandBadge: {
+    width: 72,
+    height: 72,
+    borderRadius: 20,
+    backgroundColor: 'rgba(32, 178, 170, 0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(32, 178, 170, 0.25)',
+  },
+  brandTitle: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: 2,
+    marginBottom: 2,
+  },
+  brandSubtitle: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: COLORS.primary,
+    letterSpacing: 1.5,
   },
   logo: {
     width: 250,
@@ -302,6 +289,16 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 400,
     alignSelf: 'center',
+    backgroundColor: '#FFFFFF',
+    padding: 24,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(32, 178, 170, 0.15)',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    elevation: 4,
   },
   subtitleText: {
     fontSize: 18,

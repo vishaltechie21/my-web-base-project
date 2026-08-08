@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import Swal from 'sweetalert2'
@@ -19,6 +19,7 @@ import EditManagerModal from '../../components/organizations/EditManagerModal'
 import EditAgentModal from '../../components/organizations/EditAgentModal'
 import AddAgentModal from '../../components/organizations/AddAgentModal'
 import AddManagerModal from '../../components/organizations/AddManagerModal'
+import PageBanner from '../../components/ui/PageBanner'
 import LeadAssignmentModal from '../../components/organizations/LeadAssignmentModal'
 import ReassignManagerAgentsModal from '../../components/organizations/ReassignManagerAgentsModal'
 import ReassignAgentLeadsModal from '../../components/organizations/ReassignAgentLeadsModal'
@@ -87,8 +88,11 @@ const toCrmUserProfiles = (
 export default function MyOrganization() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+  const { id: routeOrgId } = useParams<{ id: string }>()
   const { data: profile } = useProfile()
   const { hasPermission: hasPermissionSync } = usePermissions()
+
+  const effectiveOrgId = routeOrgId || (profile?.role === 'organization' ? profile.id : null)
 
   const [isAddUserDropdownOpen, setIsAddUserDropdownOpen] = useState(false)
   const addUserDropdownRef = useRef<HTMLDivElement>(null)
@@ -124,7 +128,6 @@ export default function MyOrganization() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedManager, setSelectedManager] = useState<CrmUserProfile | null>(null)
-  const [pendingUsers, setPendingUsers] = useState<CrmUserProfile[]>([])
   const [showAgents, setShowAgents] = useState(false)
   const [showAddManagerModal, setShowAddManagerModal] = useState(false)
   const [showAddAgentModal, setShowAddAgentModal] = useState(false)
@@ -388,21 +391,24 @@ export default function MyOrganization() {
   })
 
   const fetchOrganizationDetails = useCallback(async () => {
-    if (!profile) return
+    if (!profile || !effectiveOrgId) return
 
     try {
       setLoading(true)
       setError(null)
 
-      setOrganization(profile)
+      let orgProfile = profile
+      if (routeOrgId && routeOrgId !== profile.id) {
+        orgProfile = await UserService.getUserById(routeOrgId)
+      }
+
+      setOrganization(orgProfile)
 
       // Fetch org members via API (service role) — direct Supabase reads fail under RLS
-      const userData = await UserService.listUsers({ organization_id: profile.id })
+      const userData = await UserService.listUsers({ organization_id: effectiveOrgId })
       const mappedUsers = toCrmUserProfiles(userData)
 
-      // Separate pending users (awaiting permission grant) from active members
-      const pendingUserList = mappedUsers.filter((u) => u.status === 'pending')
-      setPendingUsers(pendingUserList)
+
 
       // Only show active members in the role buckets
       const activeUsers = mappedUsers.filter((u) => u.status !== 'pending')
@@ -425,13 +431,13 @@ export default function MyOrganization() {
     } finally {
       setLoading(false)
     }
-  }, [profile])
+  }, [profile, effectiveOrgId, routeOrgId])
 
   useEffect(() => {
-    if (profile?.role === 'organization') {
+    if (effectiveOrgId) {
       void fetchOrganizationDetails()
     }
-  }, [profile, fetchOrganizationDetails])
+  }, [effectiveOrgId, fetchOrganizationDetails])
 
   useEffect(() => {
     if (allOrganizationAgents.length === 0) {
@@ -1775,131 +1781,92 @@ export default function MyOrganization() {
       <div className="flex-1">
         <div className="w-full flex flex-col p-6">
 
-          {/* ──────────────────────────────────────────────────────────── */}
-          <div className="mb-6 flex-shrink-0">
-            <div className="flex items-center justify-between mb-4 flex-wrap gap-4">
-              {/* Left: icon + title + subtitle */}
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                  <i className="fas fa-sitemap text-white text-xl" aria-hidden="true"></i>
-                </div>
-                <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">
-                    View Team
-                  </h1>
-                  <p className="text-neutral-600 text-lg">
-                    Manage your organization's team members and hierarchy
-                  </p>
-                </div>
-              </div>
-
-              {/* Right: search + action buttons */}
-              <div className="flex items-center gap-3 flex-wrap">
-                {/* Search */}
-                <div className="relative">
-                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                  <input
-                    type="text"
-                    placeholder="Search by name, email…"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-56 shadow-sm text-sm"
-                  />
-                </div>
-
-                {/* Filters */}
+          <PageBanner
+            title="View Team"
+            subtitle="Manage your organization's team members and hierarchy"
+            icon={<i className="fas fa-sitemap" aria-hidden="true"></i>}
+            showSearch={true}
+            searchValue={searchTerm}
+            onSearchChange={setSearchTerm}
+            searchPlaceholder="Search by name, email..."
+            showFilterBtn={true}
+            onFilterClick={() => setShowZohoFilters(!showZohoFilters)}
+            isFilterActive={showZohoFilters}
+            activeFiltersCount={activeZohoFiltersCount}
+            actions={
+              <div className="relative inline-block text-left" ref={addUserDropdownRef}>
                 <button
-                  data-filter-toggle="true"
-                  onClick={() => setShowZohoFilters(!showZohoFilters)}
-                  className="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+                  type="button"
+                  className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl transition-all duration-200 shadow-sm cursor-pointer ${
+                    canAddAny
+                      ? 'bg-white text-[#0D9488] border-white shadow-sm font-semibold'
+                      : 'border-white/20 bg-white/10 hover:bg-white/20 text-white opacity-50 cursor-not-allowed'
+                  }`}
+                  onClick={() => setIsAddUserDropdownOpen(!isAddUserDropdownOpen)}
+                  disabled={!canAddAny}
                 >
-                  <i className="fas fa-filter mr-2 text-primary" aria-hidden="true"></i>
-                  {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
-                  {activeZohoFiltersCount > 0 && (
-                    <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                      {activeZohoFiltersCount}
-                    </span>
-                  )}
+                  <i className="fas fa-plus" aria-hidden="true"></i>
+                  <span>Add User</span>
+                  <i className="fas fa-chevron-down text-xs ml-1" aria-hidden="true"></i>
                 </button>
 
-
-
-
-
-                {/* Add User Dropdown */}
-                <div className="relative inline-block text-left" ref={addUserDropdownRef}>
-                  <button
-                    type="button"
-                    className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-200 shadow-sm ${canAddAny
-                        ? 'bg-primary text-white hover:bg-primary-dark cursor-pointer'
-                        : 'bg-neutral-200 text-neutral-400 cursor-not-allowed opacity-60'
-                      }`}
-                    onClick={() => setIsAddUserDropdownOpen(!isAddUserDropdownOpen)}
-                    disabled={!canAddAny}
-                  >
-                    <i className="fas fa-plus" aria-hidden="true"></i>
-                    Add User
-                    <i className="fas fa-chevron-down text-xs ml-1" aria-hidden="true"></i>
-                  </button>
-
-                  {isAddUserDropdownOpen && (
-                    <div className="absolute right-0 mt-2 w-48 rounded-md shadow-lg bg-background-secondary border border-neutral-200 z-50 divide-y divide-neutral-100 focus:outline-none">
-                      <div className="py-1">
-                        {canAddManager && (
-                          <button
-                            onClick={() => {
-                              setIsAddUserDropdownOpen(false)
-                              navigate('/organization/team/create?role=manager')
-                            }}
-                            className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
-                          >
-                            <i className="fas fa-user-tie w-4 mr-2 text-neutral-500"></i>
-                            Manager
-                          </button>
-                        )}
-                        {canAddAgent && (
-                          <button
-                            onClick={() => {
-                              setIsAddUserDropdownOpen(false)
-                              navigate('/organization/team/create?role=agent')
-                            }}
-                            className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
-                          >
-                            <i className="fas fa-user w-4 mr-2 text-neutral-500"></i>
-                            Agent
-                          </button>
-                        )}
-                        {canAddHr && (
-                          <button
-                            onClick={() => {
-                              setIsAddUserDropdownOpen(false)
-                              navigate('/organization/team/create?role=hr')
-                            }}
-                            className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
-                          >
-                            <i className="fas fa-user-shield w-4 mr-2 text-neutral-500"></i>
-                            HR
-                          </button>
-                        )}
-                        {canAddOther && (
-                          <button
-                            onClick={() => {
-                              setIsAddUserDropdownOpen(false)
-                              navigate('/organization/team/create?role=other')
-                            }}
-                            className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
-                          >
-                            <i className="fas fa-users w-4 mr-2 text-neutral-500"></i>
-                            Other
-                          </button>
-                        )}
-                      </div>
+                {isAddUserDropdownOpen && (
+                  <div className="absolute right-0 mt-2 w-48 rounded-md shadow-lg bg-background-secondary border border-neutral-200 z-50 divide-y divide-neutral-100 focus:outline-none">
+                    <div className="py-1">
+                      {canAddManager && (
+                        <button
+                          onClick={() => {
+                            setIsAddUserDropdownOpen(false)
+                            navigate('/organization/team/create?role=manager')
+                          }}
+                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                        >
+                          <i className="fas fa-user-tie w-4 mr-2 text-neutral-500"></i>
+                          Manager
+                        </button>
+                      )}
+                      {canAddAgent && (
+                        <button
+                          onClick={() => {
+                            setIsAddUserDropdownOpen(false)
+                            navigate('/organization/team/create?role=agent')
+                          }}
+                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                        >
+                          <i className="fas fa-user w-4 mr-2 text-neutral-500"></i>
+                          Agent
+                        </button>
+                      )}
+                      {canAddHr && (
+                        <button
+                          onClick={() => {
+                            setIsAddUserDropdownOpen(false)
+                            navigate('/organization/team/create?role=hr')
+                          }}
+                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                        >
+                          <i className="fas fa-user-shield w-4 mr-2 text-neutral-500"></i>
+                          HR
+                        </button>
+                      )}
+                      {canAddOther && (
+                        <button
+                          onClick={() => {
+                            setIsAddUserDropdownOpen(false)
+                            navigate('/organization/team/create?role=other')
+                          }}
+                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                        >
+                          <i className="fas fa-users w-4 mr-2 text-neutral-500"></i>
+                          Other
+                        </button>
+                      )}
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
-            </div>
-          </div>
+            }
+          />
 
           {/* ── Stats Cards (drag to reorder / click to filter) ───────────────────── */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
@@ -1938,101 +1905,6 @@ export default function MyOrganization() {
             </span>
           </div>
 
-          {/* ── Pending Users Section ─────────────────────────────── */}
-          {pendingUsers.length > 0 && (
-            <div className="mb-6">
-              <div className="org-pending-container">
-                {/* Section header */}
-                <div className="org-pending-header">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg org-pending-avatar flex items-center justify-center flex-shrink-0">
-                      <i className="fas fa-hourglass-half text-sm"></i>
-                    </div>
-                    <div>
-                      <h2 className="text-base font-bold text-neutral-900 flex items-center gap-2">
-                        Pending Users
-                        <span className="inline-flex items-center justify-center w-5 h-5 rounded-full org-pending-title-badge text-xs font-bold">
-                          {pendingUsers.length}
-                        </span>
-                      </h2>
-                      <p className="text-xs text-neutral-500 mt-0.5">
-                        These users were created via onboarding and are awaiting permission grant. Click a row to review and activate.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Pending user rows */}
-                <div className="divide-y divide-neutral-100">
-                  {pendingUsers.map((user) => {
-                    const initials = (user.name || user.email || '?')
-                      .split(' ')
-                      .map((w) => w[0])
-                      .join('')
-                      .toUpperCase()
-                      .slice(0, 2)
-
-                    const roleColors: Record<string, string> = {
-                      manager: 'org-role-manager',
-                      agent: 'org-role-agent',
-                      hr: 'org-role-hr',
-                      other: 'org-role-other',
-                    }
-                    const roleColor = roleColors[user.role] ?? 'org-role-other'
-
-                    return (
-                      <div
-                        key={user.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => navigate(`/organization/team/create?userId=${user.id}`)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            navigate(`/organization/team/create?userId=${user.id}`)
-                          }
-                        }}
-                        className="org-pending-row group"
-                      >
-                        {/* Avatar */}
-                        <div className="w-9 h-9 rounded-full org-pending-avatar flex items-center justify-center flex-shrink-0 text-sm font-bold">
-                          {user.profile_image ? (
-                            <img src={user.profile_image} alt={user.name} className="w-9 h-9 rounded-full object-cover" />
-                          ) : (
-                            initials
-                          )}
-                        </div>
-
-                        {/* Name + email */}
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-semibold text-neutral-800 truncate">{user.name || '—'}</p>
-                          <p className="text-xs text-neutral-500 truncate">{user.email}</p>
-                        </div>
-
-                        {/* Role badge */}
-                        <span className={`hidden sm:inline-flex org-member-role-badge ${roleColor} mr-0`}>
-                          {user.role}
-                        </span>
-
-                        {/* Pending badge */}
-                        <span className="inline-flex items-center gap-1 org-pending-badge px-2 py-0.5 rounded-full text-xs font-bold">
-                          <i className="fas fa-clock text-[10px]"></i>
-                          Pending
-                        </span>
-
-                        {/* Created date */}
-                        <span className="hidden md:block text-xs text-neutral-400 whitespace-nowrap">
-                          {new Date(user.created_at).toLocaleDateString()}
-                        </span>
-
-                        {/* Arrow hint */}
-                        <i className="fas fa-chevron-right text-xs text-neutral-300 group-hover:text-warning transition-colors"></i>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
 
           {/* ── Table Section (filter + member list) ─────────────── */}
           <div className="flex min-h-0 gap-4">

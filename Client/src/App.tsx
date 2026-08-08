@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import type { ReactNode } from "react";
 import { AuthProvider } from "./components/layout/AuthProvider";
 import { AuthorizationProvider } from "./components/layout/AuthorizationProvider";
 import { PermissionProvider } from "./components/layout/PermissionProvider";
@@ -16,6 +17,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { SocketProvider } from "./components/layout/SocketProvider";
 import { CallProvider } from "./context/CallContext";
 import AppLayout from "./components/layout/AppLayout";
+import SubscriptionGuard from "./components/layout/SubscriptionGuard";
 import Login from "./pages/auth/Login";
 import Dashboard from "./pages/dashboard/Dashboard";
 import PermissionsPage from "./components/PermissionsPage";
@@ -44,6 +46,7 @@ import CreateSampleFilePage from "./pages/leads/CreateSampleFilePage";
 import TeamPageRouter from "./components/layout/TeamPageRouter";
 import UnitReleaseRequestsRouter from "./components/layout/UnitReleaseRequestsRouter";
 import ProfileSettings from "./pages/profile/ProfileSettings";
+import DatabaseStudio from "./pages/admin/DatabaseStudio";
 import ManageInventory from "./pages/manager/ManageInventory";
 import HrmsProfileSettings from "./pages/hrms/ProfileSettings";
 import GoogleAdsCallback from "./pages/integrations/GoogleAdsCallback";
@@ -158,6 +161,9 @@ import CreateFeedback from "./pages/feedback/CreateFeedback";
 import FeedbackDetail from "./pages/feedback/FeedbackDetail";
 import PlanManagement from "./pages/subscriptions/PlanManagement";
 import ClientSubscriptions from "./pages/subscriptions/ClientSubscriptions";
+import CreateSubscription from "./pages/subscriptions/CreateSubscription";
+import SubscriptionRequests from "./pages/subscriptions/SubscriptionRequests";
+import MySubscription from "./pages/subscriptions/MySubscription";
 import PropertyAnalyticsDetail from "./pages/organizations/PropertyAnalyticsDetail";
 import AnalyticsMetricDetail from "./pages/organizations/AnalyticsMetricDetail";
 import AppraisalDashboard from "./pages/hrms/AppraisalDashboard";
@@ -183,6 +189,7 @@ import Loader from "./components/Loader";
 import Departments from "./pages/hrms/department/Departments";
 
 import { ThemeProvider } from './context/ThemeContext'
+import type { CrmRole } from "./types/user";
 
 export default function App() {
   return (
@@ -206,7 +213,9 @@ export default function App() {
                           <Route
                             element={
                               <ProtectedRoute>
-                                <AppLayout />
+                                <SubscriptionGuard>
+                                  <AppLayout />
+                                </SubscriptionGuard>
                               </ProtectedRoute>
                             }
                           >
@@ -451,7 +460,7 @@ export default function App() {
                               element={<Organizations />}
                             />
                             <Route
-                              path="/organizations/createAdmin"
+                              path="/organizations/updateAdmin"
                               element={<AddOrganization />}
                             />
                             <Route
@@ -464,6 +473,26 @@ export default function App() {
                             />
                             <Route
                               path="/my-organization"
+                              element={
+                                <AuthorizedRoute
+                                  feature="team_management"
+                                >
+                                  <MyOrganization />
+                                </AuthorizedRoute>
+                              }
+                            />
+                            <Route
+                              path="/my-organization/:id"
+                              element={
+                                <AuthorizedRoute
+                                  feature="team_management"
+                                >
+                                  <MyOrganization />
+                                </AuthorizedRoute>
+                              }
+                            />
+                            <Route
+                              path="/organizations/:id/team"
                               element={
                                 <AuthorizedRoute
                                   feature="team_management"
@@ -1208,19 +1237,41 @@ export default function App() {
                             <Route
                               path="/subscriptions/plans"
                               element={
-                                <AuthorizedRoute
-                                >
+                                <RoleOnlyRoute roles={["administrator"]}>
                                   <PlanManagement />
-                                </AuthorizedRoute>
+                                </RoleOnlyRoute>
                               }
                             />
                             <Route
                               path="/subscriptions/active"
                               element={
-                                <AuthorizedRoute
-                                >
+                                <RoleOnlyRoute roles={["administrator"]}>
                                   <ClientSubscriptions />
-                                </AuthorizedRoute>
+                                </RoleOnlyRoute>
+                              }
+                            />
+                            <Route
+                              path="/subscriptions/create"
+                              element={
+                                <RoleOnlyRoute roles={["administrator"]}>
+                                  <CreateSubscription />
+                                </RoleOnlyRoute>
+                              }
+                            />
+                            <Route
+                              path="/subscriptions/requests"
+                              element={
+                                <RoleOnlyRoute roles={["administrator"]}>
+                                  <SubscriptionRequests />
+                                </RoleOnlyRoute>
+                              }
+                            />
+                            <Route
+                              path="/my-subscription"
+                              element={
+                                <RoleOnlyRoute roles={["organization"]}>
+                                  <MySubscription />
+                                </RoleOnlyRoute>
                               }
                             />
 
@@ -2411,6 +2462,11 @@ export default function App() {
                                 <ReportsPage />
                               </AuthorizedRoute>
                             } />
+                            <Route path="/settings/database-studio" element={
+                              <RoleOnlyRoute roles={['administrator']}>
+                                <DatabaseStudio />
+                              </RoleOnlyRoute>
+                            } />
                             <Route path="/activity-logs" element={
                               <AuthorizedRoute
                               >
@@ -2419,7 +2475,7 @@ export default function App() {
                             } />
 
 
-                            {/* Phase 3: legacy role-prefixed bookmarks → canonical tree */}
+                            {/* Phase 3: legacy role-prefixed bookmarks â†’ canonical tree */}
                             <Route
                               path="/agent/*"
                               element={<RoleBasedRedirect />}
@@ -2457,6 +2513,26 @@ export default function App() {
   )
 }
 
+function RoleOnlyRoute({ roles, children }: { roles: CrmRole[]; children: ReactNode }) {
+  const { data: profile, loading: profileLoading } = useProfile();
+  const { hasPermission, isLoading: permissionsLoading } = usePermissions();
+  const { hasFeature, isLoading: featuresLoading } = useFeatures();
+  const { can, isLoading: authzLoading } = useAuthorizationAccess();
+
+  if (profileLoading || permissionsLoading || featuresLoading || authzLoading) {
+    return <Loader label="Loading access..." fullScreen />;
+  }
+
+  if (!profile) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (!roles.includes(profile.role)) {
+    return <Navigate to={resolveDashboardRoute(profile, hasPermission, hasFeature, can)} replace />;
+  }
+
+  return <>{children}</>;
+}
 function RootRedirect() {
   const { isAuthenticated, loading: sessionLoading } = useAuth();
   const { data: profile, loading: profileLoading } = useProfile();
@@ -2503,3 +2579,5 @@ function DashboardRoute() {
 
   return <Dashboard />;
 }
+
+

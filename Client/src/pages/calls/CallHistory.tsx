@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import PageBanner from '../../components/ui/PageBanner';
 import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
@@ -620,51 +621,19 @@ export default function CallHistoryPage() {
                         </div>
                     )}
 
-                    {/* Premium Header Layout consistent with Dashboard.tsx */}
-                    <div className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                        <div className="flex items-center">
-                            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                                <i className="fas fa-history text-white text-xl"></i>
-                            </div>
-                            <div>
-                                <h1 className="text-4xl font-bold text-neutral-800 mb-2">Call History</h1>
-                                <p className="text-neutral-600 text-lg">View and search calling logs across platforms</p>
-                            </div>
-                        </div>
-
-                        <div className="flex items-center space-x-3">
-                            <div className="relative">
-                                <input
-                                    type="text"
-                                    placeholder="Search by phone..."
-                                    value={searchInput}
-                                    onChange={(e) => setSearchInput(e.target.value)}
-                                    className="pl-10 pr-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent w-full md:w-64 transition-all duration-200"
-                                />
-                                <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                            </div>
-
-                            {/* Zoho style Filters button next to search input on the top right */}
-                            <div className="relative">
-                                <button
-                                    onClick={() => setShowZohoFilters(!showZohoFilters)}
-                                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${
-                                        showZohoFilters
-                                            ? 'bg-primary text-white border-2 border-primary shadow-md'
-                                            : 'bg-white text-primary border-2 border-primary hover:bg-primary-50 shadow-sm hover:shadow'
-                                    }`}
-                                >
-                                    <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-white' : 'text-primary'}`}></i>
-                                    <span>{showZohoFilters ? 'Hide Filters' : 'Show Filters'}</span>
-                                    {activeZohoFiltersCount > 0 && (
-                                        <span className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-white/20 text-white' : 'bg-primary/10 text-primary'}`}>
-                                            {activeZohoFiltersCount}
-                                        </span>
-                                    )}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
+                    <PageBanner
+                        title="Call History"
+                        subtitle="View and search calling logs across platforms"
+                        icon={<i className="fas fa-history"></i>}
+                        showSearch={true}
+                        searchValue={searchInput}
+                        onSearchChange={setSearchInput}
+                        searchPlaceholder="Search by phone..."
+                        showFilterBtn={true}
+                        onFilterClick={() => setShowZohoFilters(!showZohoFilters)}
+                        isFilterActive={showZohoFilters}
+                        activeFiltersCount={activeZohoFiltersCount}
+                    />
 
                     {/* Platform Sub-tabs Navigation */}
                     <div className="mb-6">

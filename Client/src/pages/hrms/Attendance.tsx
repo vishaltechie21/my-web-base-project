@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import Loader from '../../components/Loader'
+import PageBanner from '../../components/ui/PageBanner'
 import { AttendanceService } from '../../services/attendanceService'
 import { EmployeeService } from '../../services/employeeService'
 import { BiometricService } from '../../services/biometricService'
@@ -1498,80 +1499,30 @@ export default function Attendance() {
 
         <div className="flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-7xl p-6">
-            {/* Header */}
-            <div className="mb-8">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center">
-                  <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                    <i className="fas fa-calendar-check text-white text-xl"></i>
-                  </div>
-                  <div>
-                    <h1 className="text-4xl font-bold text-neutral-800 mb-2">
-                      Attendance Management
-                    </h1>
-                    <p className="text-neutral-600 text-lg">
-                      Track and manage employee attendance
-                    </p>
-                  </div>
-                </div>
-
-                {/* Action buttons */}
-                <div className="flex items-center gap-3">
-                  {/* Search Bar */}
-                  <div className="relative">
-                    <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                    <input
-                      type="text"
-                      placeholder="Search attendance by employee, status, source, or date..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="pl-10 pr-4 py-2 border border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
-                    />
-                  </div>
-
-                  {/* Sync Logs Button — dev only */}
-                  {import.meta.env.DEV && canManageAttendance && (
-                    <button
-                      onClick={() => setShowSyncModal(true)}
-                      className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50"
-                    >
-                      <i className="fas fa-sync-alt mr-2 text-primary"></i>
-                      Sync Logs
-                    </button>
-                  )}
-
-                  {/* Filter Toggle Button */}
-                  <div className="flex items-center gap-2">
-                    {activeFilterCount > 0 && (
-                      <button
-                        onClick={handleClearFilters}
-                        className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-error/10 text-error hover:bg-error/20"
-                        title="Clear all active filters"
-                      >
-                        <i className="fas fa-times mr-1.5"></i>
-                        Clear
-                      </button>
-                    )}
-                    <button
-                      data-filter-toggle="true"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setShowFilters(!showFilters)
-                      }}
-                      className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-                    >
-                      <i className="fas fa-filter mr-2 text-primary"></i>
-                      {showFilters ? 'Hide Filters' : 'Show Filters'}
-                      {activeFilterCount > 0 && (
-                        <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                          {activeFilterCount}
-                        </span>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <PageBanner
+              title="Attendance Management"
+              subtitle="Track and manage employee attendance"
+              icon={<i className="fas fa-calendar-check text-white"></i>}
+              showSearch={true}
+              searchValue={searchTerm}
+              onSearchChange={setSearchTerm}
+              searchPlaceholder="Search attendance by employee, status..."
+              showFilterBtn={true}
+              onFilterClick={() => setShowFilters(!showFilters)}
+              isFilterActive={showFilters}
+              activeFiltersCount={activeFilterCount}
+              actions={
+                import.meta.env.DEV && canManageAttendance ? (
+                  <button
+                    onClick={() => setShowSyncModal(true)}
+                    className="flex items-center gap-2 border border-white/20 bg-white/10 hover:bg-white/20 active:bg-white/30 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 cursor-pointer animate-in fade-in-0 duration-200"
+                  >
+                    <i className="fas fa-sync-alt text-xs"></i>
+                    <span>Sync Logs</span>
+                  </button>
+                ) : undefined
+              }
+            />
 
             {/* Tab Switcher for Manager/Supervisor */}
             {showMyTeamTabs && (

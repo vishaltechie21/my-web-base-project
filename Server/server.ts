@@ -51,6 +51,7 @@ import path from 'path';
 import websiteManagementRoutes from './src/routes/websiteManagement.js';
 import toolsRoutes from './src/routes/tools.js';
 import allUserRoutes from './src/routes/users.js';
+import databaseStudioRoutes from './src/routes/databaseStudio.js';
 import sessionContextRoutes from './src/routes/sessionContext.js';
 import payrollRoutes from './src/routes/payroll.js';
 import biometricRoutes from './src/routes/biometric.js';
@@ -111,6 +112,8 @@ import jobApplicationRoutes from './src/routes/jobApplication.js';
 import recruitmentRoutes from './src/routes/recruitment.js';
 import sessionManagementRoutes from './src/routes/sessionManagement.js';
 import supportTicketRoutes from './src/routes/supportTicket.js';
+import orgSubscriptionRoutes from './src/routes/orgSubscription.js';
+import { OrgSubscriptionService } from './src/services/orgSubscriptionService.js';
 
 
 
@@ -440,6 +443,7 @@ app.use('/api/auth/google', googleAuthRoutes); // Google Authentication routes
 app.use('/webhook/notification', notificationWebhookRoutes);
 app.use('/api/email', emailRoutes);
 app.use('/api/users', allUserRoutes);
+app.use('/api/database-studio', databaseStudioRoutes);
 app.use('/api/users', singularUserRoutes);
 app.use('/api/departments', departmentRoutes);
 app.use('/api/session-context', sessionContextRoutes);
@@ -478,6 +482,7 @@ app.use('/api/v2/auth', authV2Routes);
 app.use('/api/v2/admin/migration', migrationAdminRoutes);
 app.use('/api/session-management', sessionManagementRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/subscriptions', orgSubscriptionRoutes);
 
 // Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
 app.use('/api/ai-calling', aiCallingRoutes);
@@ -937,6 +942,19 @@ server.listen(SERVER_CONFIG.PORT, () => {
     console.log('ℹ️ Biometric Sync Scheduler is disabled via environment configuration');
   }
 
+  // Sync code-owned subscription catalog before subscription jobs run.
+  void (async () => {
+    try {
+      const result = await OrgSubscriptionService.syncDefaultCatalog();
+      console.log(
+        `[Subscription] Catalog synced: ${result.insertedPlans} plans inserted, ${result.insertedAddons} add-ons inserted, ${result.updatedAddonMetadata} add-on metadata rows refreshed`
+      );
+    } catch (error) {
+      console.error('[Subscription] Failed to sync default catalog:', error);
+    }
+
+    initializeSubscriptionJobs();
+  })();
   // Initialize Subscription SaaS Jobs
   if (process.env.ENABLE_SUBSCRIPTION_JOBS === 'true') {
     initializeSubscriptionJobs();
@@ -1286,3 +1304,4 @@ process.on('uncaughtException', (err) => {
 process.on('unhandledRejection', (reason) => {
   console.error('Unhandled Rejection:', reason);
 });
+

@@ -45,10 +45,10 @@ import FeaturePermissionsPanel from '../../components/organizations/FeaturePermi
 
 // Defaults mapping
 const ROLE_DEFAULT_FEATURES: Record<'hr' | 'manager' | 'agent' | 'other', CRMFeature[]> = {
-  hr: ['hrms_employees', 'hrms_attendance', 'hrms_leaves', 'hrms_performance', 'hrms_appraisal', 'hrms_documents', 'hrms_tasks', 'hrms_recruitment', 'hrms_onboarding', 'hrms_departments', 'hrms_payroll'],
-  manager: ['leads', 'deals', 'calling', 'tasks', 'analytics', 'team_management', 'assignment_rules'],
-  agent: ['leads', 'deals', 'calling', 'tasks', 'analytics'],
-  other: []
+  hr: ['hrms_employees', 'hrms_attendance', 'hrms_leaves', 'hrms_performance', 'hrms_appraisal', 'hrms_documents', 'hrms_tasks', 'hrms_recruitment', 'hrms_onboarding', 'hrms_departments', 'hrms_payroll', 'personal_hrms'],
+  manager: ['leads', 'deals', 'calling', 'tasks', 'analytics', 'team_management', 'assignment_rules', 'personal_hrms'],
+  agent: ['leads', 'deals', 'calling', 'tasks', 'analytics', 'personal_hrms'],
+  other: ['personal_hrms']
 }
 
 const ROLE_DEFAULT_PERMISSIONS: Record<'hr' | 'manager' | 'agent' | 'other', OrganizationPermission[]> = {
@@ -738,6 +738,7 @@ export default function CreateUser() {
   const { hasPermission } = usePermissions()
   const [searchParams] = useSearchParams()
   const userId = searchParams.get('userId')
+  const queryOrgId = searchParams.get('organizationId')
   const isEditMode = !!userId
 
   // Form Fields
@@ -746,6 +747,7 @@ export default function CreateUser() {
   const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
   const [designation, setDesignation] = useState('')
+  const [userOrgId, setUserOrgId] = useState('')
   const [nameError, setNameError] = useState<string | null>(null)
   const [emailError, setEmailError] = useState<string | null>(null)
   const [phoneError, setPhoneError] = useState<string | null>(null)
@@ -753,6 +755,8 @@ export default function CreateUser() {
   const [designationError, setDesignationError] = useState<string | null>(null)
 
   const INDIAN_MOBILE_LENGTH = 10
+
+  const resolvedOrgId = queryOrgId || userOrgId || (profile?.role === 'organization' ? profile.id : profile?.organization_id)
 
   const sanitizePhoneInput = (value: string): string => {
     return value.replace(/\D/g, '').slice(0, INDIAN_MOBILE_LENGTH)
@@ -828,6 +832,14 @@ export default function CreateUser() {
     setExpandedStatus((prev) => ({ ...prev, [statusKey]: !prev[statusKey] }))
   }
 
+  const isCrmEnabledForOrg = useMemo(() => {
+    if (!profile) return false
+    if (profile.role === 'administrator') return true
+    const userFeatures = (profile.features || []) as CRMFeature[]
+    const coreCrm = CRM_FEATURES.filter((f) => f !== 'support_tickets')
+    return coreCrm.some((f) => userFeatures.includes(f))
+  }, [profile])
+
   const editLeadStatusChecked = selectedPermissions.includes('edit_lead_status')
   useEffect(() => {
     setIsStatusSubOpen(editLeadStatusChecked)
@@ -837,10 +849,11 @@ export default function CreateUser() {
     features: CRMFeature[] = selectedFeatures,
     activeRole: typeof role = role
   ): CRMFeature[] => {
+    const base = [...features, 'personal_hrms' as CRMFeature]
     if (activeRole === 'hr') {
-      return Array.from(new Set([...features, 'hrms']))
+      return Array.from(new Set([...base, 'hrms']))
     }
-    return features
+    return Array.from(new Set(base))
   }, [selectedFeatures, role])
 
   // Close project dropdown on click outside
@@ -931,7 +944,7 @@ export default function CreateUser() {
   // Fetch organization lead statuses
   useEffect(() => {
     const fetchOrgStatuses = async () => {
-      const targetOrgId = profile?.role === 'organization' ? profile.id : profile?.organization_id
+      const targetOrgId = resolvedOrgId
       if (targetOrgId) {
         try {
           const statuses = await OrganizationLeadStatusService.getOrganizationStatuses(targetOrgId)
@@ -955,7 +968,7 @@ export default function CreateUser() {
       }
     }
     fetchOrgStatuses()
-  }, [profile, isEditMode])
+  }, [profile, isEditMode, queryOrgId, userOrgId])
 
   // Sync user lead statuses once org statuses are loaded (if not explicitly restricted in edit mode)
   useEffect(() => {
@@ -981,6 +994,7 @@ export default function CreateUser() {
           const userRole = user.role as typeof role
           setRole(userRole)
           setUserStatus(user.status || '')
+          setUserOrgId(user.organization_id || '')
 
           const memberRole =
             userRole === 'hr' || userRole === 'manager' || userRole === 'agent' || userRole === 'other'
@@ -1087,9 +1101,21 @@ export default function CreateUser() {
       }
       applyRoleDefaultsOnNextRoleChange.current = false
     }
-    setSelectedFeatures(ROLE_DEFAULT_FEATURES[role])
-    setSelectedPermissions(ROLE_DEFAULT_PERMISSIONS[role])
-  }, [role, isEditMode])
+
+    const defaultFeatures = ROLE_DEFAULT_FEATURES[role] || []
+    const defaultPermissions = ROLE_DEFAULT_PERMISSIONS[role] || []
+
+    if (!isCrmEnabledForOrg) {
+      const coreCrm: CRMFeature[] = CRM_FEATURES.filter((f) => f !== 'support_tickets')
+      const filteredFeatures = defaultFeatures.filter((f) => !coreCrm.includes(f))
+      const filteredPermissions = defaultPermissions.filter((p) => !CRM_PERMISSIONS.includes(p))
+      setSelectedFeatures(filteredFeatures)
+      setSelectedPermissions(filteredPermissions)
+    } else {
+      setSelectedFeatures(defaultFeatures)
+      setSelectedPermissions(defaultPermissions)
+    }
+  }, [role, isEditMode, isCrmEnabledForOrg])
 
 
 
@@ -1144,11 +1170,17 @@ export default function CreateUser() {
 
     try {
       setLoading(true)
-      const resolvedFeatures = getEffectiveFeatures()
-      const resolvedPermissions = stripPermissionsForFeatures(
+      let resolvedFeatures = getEffectiveFeatures()
+      let resolvedPermissions = stripPermissionsForFeatures(
         selectedPermissions,
         resolvedFeatures
       )
+
+      if (!isCrmEnabledForOrg) {
+        const coreCrm: CRMFeature[] = CRM_FEATURES.filter((f) => f !== 'support_tickets')
+        resolvedFeatures = resolvedFeatures.filter((f) => !coreCrm.includes(f))
+        resolvedPermissions = resolvedPermissions.filter((p) => !CRM_PERMISSIONS.includes(p))
+      }
 
       const sharedFields = {
         name: trimmedName,
@@ -1162,6 +1194,7 @@ export default function CreateUser() {
         permissions: resolvedPermissions,
         projectIds: selectedProjects,
         lead_statuses: userLeadStatuses,
+        organization_id: resolvedOrgId || undefined,
         ...(showHrmsTeamOnlyToggle ? { hrms_team_only: hrmsTeamOnly } : { hrms_team_only: false }),
       }
 
@@ -1774,6 +1807,7 @@ export default function CreateUser() {
             viewerId={userId}
             organizationUsers={allUsers}
             canManage={canManageVisibilityGrants}
+            organizationId={resolvedOrgId || undefined}
             className="mb-0"
           />
         )}

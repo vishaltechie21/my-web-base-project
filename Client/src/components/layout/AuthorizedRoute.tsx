@@ -102,7 +102,9 @@ export function AuthorizedRoute({
     evaluateModuleAction(module!, action!, hasPermission)
 
   if (feature && !passesFeatureRouteGate(feature, hasFeature, hasPermission, bypassKeys)) {
-    if (feature === 'units' && profile.role === 'organization') {
+    if (profile.role === 'administrator') {
+      // Bypass feature check for administrator
+    } else if (feature === 'units' && profile.role === 'organization') {
       // Bypass units feature check for org role
     } else if (feature === 'integrations' && profile.role === 'organization') {
       // Bypass integrations feature check for org role

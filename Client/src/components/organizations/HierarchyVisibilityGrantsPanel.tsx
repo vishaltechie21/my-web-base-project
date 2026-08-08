@@ -14,6 +14,7 @@ interface HierarchyVisibilityGrantsPanelProps {
   className?: string
   /** Compact layout for smaller containers. */
   variant?: 'default' | 'compact'
+  organizationId?: string
 }
 
 function formatMemberLabel(member: CrmUserProfile): string {
@@ -27,6 +28,7 @@ export default function HierarchyVisibilityGrantsPanel({
   canManage,
   className = '',
   variant = 'default',
+  organizationId,
 }: HierarchyVisibilityGrantsPanelProps) {
   const [grants, setGrants] = useState<HierarchyVisibilityGrant[]>([])
   const [organizationUsers, setOrganizationUsers] = useState<CrmUserProfile[]>(organizationUsersProp ?? [])
@@ -109,8 +111,8 @@ export default function HierarchyVisibilityGrantsPanel({
     setLoading(true)
     try {
       const [grantsData, usersData] = await Promise.all([
-        UserService.listHierarchyVisibilityGrants(),
-        organizationUsersProp ? Promise.resolve(organizationUsersProp) : UserService.listUsers(),
+        UserService.listHierarchyVisibilityGrants(organizationId),
+        organizationUsersProp ? Promise.resolve(organizationUsersProp) : UserService.listUsers({ organization_id: organizationId }),
       ])
       setGrants(grantsData)
       if (!organizationUsersProp) {
@@ -126,7 +128,7 @@ export default function HierarchyVisibilityGrantsPanel({
     } finally {
       setLoading(false)
     }
-  }, [organizationUsersProp])
+  }, [organizationUsersProp, organizationId])
 
   useEffect(() => {
     if (organizationUsersProp) {
@@ -195,7 +197,7 @@ export default function HierarchyVisibilityGrantsPanel({
         anchorId: selectedAnchorId,
         includeSubtree,
         notes: notes.trim() || null,
-      })
+      }, organizationId)
       setSelectedAnchorId('')
       setNotes('')
       setIncludeSubtree(true)
@@ -240,7 +242,7 @@ export default function HierarchyVisibilityGrantsPanel({
 
     setSaving(true)
     try {
-      await UserService.deleteHierarchyVisibilityGrant(grant.id)
+      await UserService.deleteHierarchyVisibilityGrant(grant.id, organizationId)
       await loadData()
       await Swal.fire({
         icon: 'success',

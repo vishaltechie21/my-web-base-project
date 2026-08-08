@@ -29,8 +29,6 @@ import LeadOwnerCard from './LeadOwnerCard'
 import LeadProfileDealStages from './LeadProfileDealStages'
 import LeadProfileToolbar from './LeadProfileToolbar'
 import LeadProfileOverview from './LeadProfileOverview'
-import LeadProfileAnalytics from './LeadProfileAnalytics'
-import LeadProfileAI from './LeadProfileAI'
 import LeadProfileModals, { type AssignableUser } from './LeadProfileModals'
 import { createTaskHandlers } from './leadProfileTaskHandlers'
 import { extractWhatsappDigits, sanitizeWhatsappInputDigits, buildWhatsappValue } from './leadProfileWhatsappUtils'
@@ -2734,7 +2732,7 @@ export default function LeadProfile() {
     }
 
     return (
-        <div className="mx-auto w-full max-w-7xl">
+        <div className="mx-auto w-full max-w-none px-4 lg:px-8">
             <LeadProfileHeader
                 lead={lead}
                 profile={profile || null}
@@ -2750,6 +2748,7 @@ export default function LeadProfile() {
                 onToggleReassignModal={setShowReassignModal}
                 canAssignLead={canAssignLead}
                 canEditLead={canEditLead}
+                onEditLead={handleEditLead}
                 onBack={() => {
                     const state = location.state as { backTo?: string } | null
                     if (state?.backTo && typeof state.backTo === 'string') {
@@ -2777,12 +2776,12 @@ export default function LeadProfile() {
                 onStageChange={handleStageChange}
             />
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+            <div className="grid grid-cols-1 xl:grid-cols-4 gap-8 items-start">
                 {/* Main Content Area (Left) */}
-                <div className="lg:col-span-2 space-y-8">
+                <div className="xl:col-span-3 space-y-8">
                     {/* Tabs / Toolbar Container */}
-                    <div className="bg-white rounded-3xl shadow-xl border border-neutral-100 overflow-hidden">
-                        <div className="px-6 border-b border-neutral-100 bg-neutral-50/50">
+                    <div className="bg-white rounded-lg shadow-md border border-neutral-250 overflow-hidden">
+                        <div className="px-6 border-b border-neutral-200 bg-neutral-50/50">
                             <nav className="-mb-px flex space-x-8">
                                 <button
                                     onClick={() => setActiveTab('overview')}
@@ -2864,7 +2863,7 @@ export default function LeadProfile() {
                                     </div>
                                 )
                             ) : (
-                                <div className="bg-neutral-50 rounded-2xl border border-neutral-100 p-2">
+                                <div className="bg-neutral-50 rounded-lg border border-neutral-200 p-2">
                                     <TimelineView leadId={lead.id} />
                                 </div>
                             )}
@@ -2873,7 +2872,7 @@ export default function LeadProfile() {
                 </div>
 
                 {/* Sidebar (Right) */}
-                <div className="space-y-8">
+                <div className="xl:col-span-1 space-y-8">
                     <LeadOwnerCard
                         assignedUser={assignedUser}
                         isExpanded={isLeadOwnerExpanded}
@@ -2885,10 +2884,6 @@ export default function LeadProfile() {
                         areTopActionsTemporarilyDisabled={areTopActionsTemporarilyDisabled}
                         canAssignLead={canAssignLead}
                     />
-
-                    <LeadProfileAnalytics lead={lead} />
-                    
-                    <LeadProfileAI />
                 </div>
             </div>
 

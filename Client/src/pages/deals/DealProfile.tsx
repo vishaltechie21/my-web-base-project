@@ -1,9 +1,6 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react'
-import { useParams, useNavigate, useLocation } from 'react-router-dom'
+import React, { useEffect, useState, useCallback } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
 import { fetchLeadByIdApi, updateLeadApi } from '../../services/leadsServerApi'
-import { useProfile } from '../../hooks/useProfile'
-import { usePermissions } from '../../components/layout/permissions-context'
-import { formatDate } from '../../utils/dateFormat'
 import TimelineView from '../../components/TimelineView'
 import DealHeroHeader from './components/DealHeroHeader'
 import DealPipelineTracker from './components/DealPipelineTracker'
@@ -13,18 +10,21 @@ import DealModals from './components/DealModals'
 import type { Database } from '../../types/db'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
+type DealProfileTab = 'details' | 'timeline' | 'tasks'
+
+const DEAL_PROFILE_TABS: Array<{ id: DealProfileTab; label: string; icon: string }> = [
+    { id: 'details', label: 'Overview', icon: 'fa-info-circle' },
+    { id: 'timeline', label: 'History', icon: 'fa-history' },
+    { id: 'tasks', label: 'Tasks', icon: 'fa-check-double' }
+]
 
 export default function DealProfile() {
     const { id } = useParams<{ id: string }>()
     const navigate = useNavigate()
-    const location = useLocation()
-    const { data: profile } = useProfile()
-    const { hasPermission } = usePermissions()
-
     const [lead, setLead] = useState<LeadRow | null>(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
-    const [activeTab, setActiveTab] = useState<'details' | 'timeline' | 'tasks'>('details')
+    const [activeTab, setActiveTab] = useState<DealProfileTab>('details')
 
     // Modal states
     const [showWonModal, setShowWonModal] = useState(false)
@@ -106,14 +106,10 @@ export default function DealProfile() {
                 <div className="lg:col-span-2 space-y-8">
                     {/* Segmented Control Tabs */}
                     <div className="bg-white/50 backdrop-blur-md p-1.5 rounded-[2rem] border border-neutral-100 inline-flex items-center gap-1 shadow-sm">
-                        {[
-                            { id: 'details', label: 'Overview', icon: 'fa-info-circle' },
-                            { id: 'timeline', label: 'History', icon: 'fa-history' },
-                            { id: 'tasks', label: 'Tasks', icon: 'fa-check-double' }
-                        ].map(tab => (
+                        {DEAL_PROFILE_TABS.map(tab => (
                             <button
                                 key={tab.id}
-                                onClick={() => setActiveTab(tab.id as any)}
+                                onClick={() => setActiveTab(tab.id)}
                                 className={`px-8 py-3 rounded-[1.5rem] text-sm font-black uppercase tracking-widest transition-all flex items-center gap-2 ${
                                     activeTab === tab.id 
                                     ? 'bg-neutral-900 text-white shadow-xl scale-105' 

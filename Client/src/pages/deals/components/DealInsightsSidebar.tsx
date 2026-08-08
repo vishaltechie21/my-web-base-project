@@ -1,6 +1,4 @@
-import React from 'react'
 import type { Database } from '../../../types/db'
-import LeadOwnerCard from '../../lead_profile/LeadOwnerCard'
 import { useProfile } from '../../../hooks/useProfile'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
@@ -9,7 +7,7 @@ interface DealInsightsSidebarProps {
     lead: LeadRow
 }
 
-export default function DealInsightsSidebar({ lead }: DealInsightsSidebarProps) {
+export default function DealInsightsSidebar({ lead: _lead }: DealInsightsSidebarProps) {
     const { data: profile } = useProfile()
 
     return (
@@ -108,12 +106,6 @@ export default function DealInsightsSidebar({ lead }: DealInsightsSidebarProps) 
 }
 
 function TaskItem({ title, date, priority }: { title: string, date: string, priority: 'high' | 'medium' | 'low' }) {
-    const colors = {
-        high: 'text-rose-500 bg-rose-50',
-        medium: 'text-amber-500 bg-amber-50',
-        low: 'text-emerald-500 bg-emerald-50'
-    }
-
     return (
         <div className="flex items-center justify-between p-4 bg-neutral-50/50 rounded-2xl border border-neutral-100 group hover:border-emerald-500/30 transition-all cursor-pointer">
             <div className="flex items-center gap-3">

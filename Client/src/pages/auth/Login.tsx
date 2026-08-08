@@ -3,83 +3,38 @@ import { useState, useRef, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../../components/layout/auth-context'
 import { validatePasswordLength } from '../../utils/inputSanitizers'
-import { motion, AnimatePresence } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import VLogoLoader from '../../components/VLogoLoader'
 
-const SparkleIcon = () => (
-  <svg className="w-3.5 h-3.5 text-[var(--color-primary)] shrink-0" fill="currentColor" viewBox="0 0 24 24">
-    <path d="M12 0c-.5 5.5-5 10-10.5 10.5 5.5.5 10 5 10.5 10.5.5-5.5 5-10 10.5-10.5-5.5-.5-10-5-10.5-10.5z" />
-  </svg>
-)
-
-/* ─── Feature cards data ─── */
+/* ─── Right-panel feature list ─── */
 const FEATURES = [
   {
     icon: 'fa-house',
-    iconBg: 'bg-primary/10',
-    iconColor: 'text-primary',
+    iconBg: 'bg-[var(--color-primary-50)]',
+    iconColor: 'text-[var(--color-primary)]',
     title: 'Real Estate CRM',
-    desc: 'Manage properties, leads, customers & deals',
-    points: ['Property Management', 'Lead Tracking', 'Deal Pipeline'],
-    pointColor: 'text-primary',
-  },
-  {
-    icon: 'fa-briefcase',
-    iconBg: 'bg-[var(--color-info)]/10',
-    iconColor: 'text-[var(--color-info)]',
-    title: 'Loan Management',
-    desc: 'Track loan inquiries, applications & disbursements',
-    points: ['Loan Pipeline', 'Document Tracking', 'Payment Schedule'],
-    pointColor: 'text-[var(--color-info)]',
+    desc: 'Manage properties, leads, deals & customers',
   },
   {
     icon: 'fa-users',
     iconBg: 'bg-[var(--color-chart-purple)]/10',
     iconColor: 'text-[var(--color-chart-purple)]',
     title: 'HRMS',
-    desc: 'Streamline HR operations & employee management',
-    points: ['Employee Directory', 'Attendance Tracking', 'Leave Management'],
-    pointColor: 'text-[var(--color-chart-purple)]',
+    desc: 'Streamline employee lifecycle & HR operations',
   },
   {
     icon: 'fa-wallet',
-    iconBg: 'bg-[var(--color-warning)]/10',
+    iconBg: 'bg-[var(--color-warning-light)]',
     iconColor: 'text-[var(--color-warning)]',
     title: 'Payroll Management',
-    desc: 'Automate payroll processing & salary management',
-    points: ['Salary Processing', 'Tax Management', 'Payslip Generation'],
-    pointColor: 'text-[var(--color-warning)]',
+    desc: 'Automate payroll, salary, tax & compliance',
   },
-]
-
-const STATS = [
-  { 
-    icon: 'fa-building', 
-    value: '500+', 
-    label: 'Properties Managed', 
-    color: 'text-[var(--color-primary)]', 
-    bg: 'bg-[var(--color-primary-50)]' 
-  },
-  { 
-    icon: 'fa-users', 
-    value: '1,200+', 
-    label: 'Active Clients', 
-    color: 'text-[var(--color-info)]', 
-    bg: 'bg-[var(--color-info-light)]' 
-  },
-  { 
-    icon: 'fa-user-tie', 
-    value: '300+', 
-    label: 'Employees Managed', 
-    color: 'text-[var(--color-chart-purple)]', 
-    bg: 'bg-[rgba(168,85,247,0.1)]' 
-  },
-  { 
-    icon: 'fa-indian-rupee-sign', 
-    value: '₹50Cr+', 
-    label: 'Loans Processed', 
-    color: 'text-[var(--color-warning)]', 
-    bg: 'bg-[var(--color-warning-light)]' 
+  {
+    icon: 'fa-shield-halved',
+    iconBg: 'bg-[var(--color-info-light)]',
+    iconColor: 'text-[var(--color-info)]',
+    title: 'Role Based Access',
+    desc: 'Secure your data with role & permission based access',
   },
 ]
 
@@ -87,15 +42,15 @@ export default function Login() {
   const { signInWithPassword, isAuthenticated, loading: authLoading } = useAuth()
   const navigate = useNavigate()
 
-  const [email,          setEmail]          = useState('')
-  const [password,       setPassword]       = useState('')
-  const [error,          setError]          = useState<string | null>(null)
-  const [submitting,     setSubmitting]     = useState(false)
-  const [showPassword,   setShowPassword]   = useState(false)
-  const [emailFocused,   setEmailFocused]   = useState(false)
-  const [passwordFocused,setPasswordFocused]= useState(false)
-  const [passwordError,  setPasswordError]  = useState<string | null>(null)
-  const [rememberMe,     setRememberMe]     = useState(false)
+  const [email,           setEmail]          = useState('')
+  const [password,        setPassword]       = useState('')
+  const [error,           setError]          = useState<string | null>(null)
+  const [submitting,      setSubmitting]     = useState(false)
+  const [showPassword,    setShowPassword]   = useState(false)
+  const [emailFocused,    setEmailFocused]   = useState(false)
+  const [passwordFocused, setPasswordFocused]= useState(false)
+  const [passwordError,   setPasswordError]  = useState<string | null>(null)
+  const [rememberMe,      setRememberMe]     = useState(false)
   const passwordInputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
@@ -110,53 +65,49 @@ export default function Login() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     if (!email || !password) return
-
     const passErr = validatePasswordLength(password)
-    if (passErr) {
-      setPasswordError(passErr)
-      return
-    }
-
+    if (passErr) { setPasswordError(passErr); return }
     setSubmitting(true)
     setError(null)
-
     const { error } = await signInWithPassword({ email, password })
     setSubmitting(false)
-    if (error) { 
-      setError(error)
-      return 
-    }
+    if (error) { setError(error); return }
     setTimeout(() => navigate('/', { replace: true }), 100)
   }
 
-  /* ── input ring classes ── */
-  const inputCls = (focused: boolean) =>
-    `w-full pl-11 pr-4 py-3 bg-neutral-50 border rounded-xl text-sm text-neutral-900 outline-none transition-all duration-200 ${
+  const ringCls = (focused: boolean) =>
+    `w-full rounded-lg border bg-white text-sm text-neutral-900 outline-none transition-all duration-200 ${
       focused
-        ? 'border-[var(--color-primary)] bg-white shadow-[0_0_0_3px_var(--color-primary-100)]'
+        ? 'border-[var(--color-primary)] shadow-[0_0_0_3px_var(--color-primary-100)]'
         : 'border-neutral-200 hover:border-neutral-300'
     }`
 
   return (
-    <div className="min-h-screen flex overflow-hidden bg-white">
+    <div
+      className="min-h-screen flex items-center justify-center overflow-hidden"
+      style={{ background: 'linear-gradient(135deg, #e8faf7 0%, #f0fdf9 40%, #e4f5f2 100%)' }}
+    >
+      {/* Subtle bg dots (decorative) */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute top-8 left-[38%] w-2.5 h-2.5 rounded-full bg-[var(--color-primary)] opacity-70" />
+        <div className="absolute top-20 left-[40%] w-2 h-2 rounded-full bg-[var(--color-primary-dark)] opacity-50" />
+      </div>
 
-      {/* ══════════════════ LEFT — Login Form ══════════════════ */}
-      <div className="w-full lg:w-[480px] xl:w-[520px] shrink-0 flex flex-col justify-between px-10 sm:px-14 py-10 bg-white border-r border-neutral-100 relative z-10">
+      <div className="relative z-10 w-full max-w-[1080px] mx-auto px-4 py-8 flex items-center gap-10 xl:gap-16">
 
-        {/* Vertically centered form container */}
-        <div className="my-auto w-full max-w-sm mx-auto">
-          {/* Logo */}
-          <div className="flex items-center gap-3 mb-8">
-            <VLogoLoader size="lg" animate={true} />
-            <div className="flex flex-col justify-center">
-              <p className="text-xl font-extrabold text-neutral-900 leading-none tracking-tight">Vishray CRM</p>
-              <p className="text-xs text-neutral-400 mt-1">Smart CRM for Growing Businesses</p>
-            </div>
+        {/* ══════════ LEFT — White card ══════════ */}
+        <div className="w-full max-w-[420px] mx-auto lg:mx-0 shrink-0 bg-white rounded-3xl shadow-xl shadow-neutral-200/60 border border-neutral-100 px-10 py-10 flex flex-col">
+
+          {/* Logo — centered */}
+          <div className="flex flex-col items-center text-center mb-8">
+            <VLogoLoader size="md" animate={true} className="mb-3" />
+            <p className="text-xl font-bold text-neutral-900 tracking-tight">Vishray CRM</p>
+            <p className="text-sm text-neutral-400 mt-1">All-in-One Business Management</p>
           </div>
 
           {/* Heading */}
-          <div className="mb-6">
-            <h1 className="text-2xl font-extrabold text-neutral-900 mb-1">Welcome back!</h1>
+          <div className="text-center mb-7">
+            <h1 className="text-2xl font-bold text-neutral-900 mb-1">Welcome back!</h1>
             <p className="text-sm text-neutral-500">Sign in to access your CRM dashboard</p>
           </div>
 
@@ -167,61 +118,70 @@ export default function Login() {
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
-                className="mb-5 flex items-start gap-2.5 rounded-xl bg-[var(--color-error-light)] border border-[var(--color-error)]/20 px-4 py-3"
+                className="mb-4 flex items-start gap-2 rounded-xl bg-[var(--color-error-light)] border border-[var(--color-error)]/20 px-3.5 py-2.5"
               >
-                <i className="fas fa-circle-exclamation text-[var(--color-error)] mt-0.5 text-sm shrink-0" />
-                <p className="text-xs text-[var(--color-error-dark)] font-medium leading-relaxed">{error}</p>
+                <i className="fas fa-circle-exclamation text-[var(--color-error)] mt-0.5 text-xs shrink-0" />
+                <p className="text-xs text-[var(--color-error-dark)] font-medium">{error}</p>
               </motion.div>
             )}
           </AnimatePresence>
 
           {/* Form */}
-          <form onSubmit={onSubmit} className="space-y-4">
+          <form onSubmit={onSubmit} className="space-y-5">
+
             {/* Email */}
-            <div className="relative">
-              <i className={`fas fa-envelope absolute left-3.5 top-1/2 -translate-y-1/2 text-xs transition-colors ${emailFocused ? 'text-[var(--color-primary)]' : 'text-neutral-400'}`} />
-              <input
-                id="email"
-                type="email"
-                required
-                autoComplete="username"
-                placeholder="Email address"
-                value={email}
-                onChange={handleEmailChange}
-                onFocus={() => setEmailFocused(true)}
-                onBlur={() => setEmailFocused(false)}
-                className={inputCls(emailFocused)}
-              />
+            <div>
+              <label htmlFor="email" className="block text-sm font-semibold text-neutral-700 mb-1.5">
+                Email address
+              </label>
+              <div className="relative">
+                <i className={`fas fa-envelope absolute left-3.5 top-1/2 -translate-y-1/2 text-[11px] transition-colors ${emailFocused ? 'text-[var(--color-primary)]' : 'text-neutral-400'}`} />
+                <input
+                  id="email"
+                  type="email"
+                  required
+                  autoComplete="username"
+                  placeholder="Enter your email"
+                  value={email}
+                  onChange={handleEmailChange}
+                  onFocus={() => setEmailFocused(true)}
+                  onBlur={() => setEmailFocused(false)}
+                  className={`${ringCls(emailFocused)} pl-9 pr-4 py-2.5`}
+                />
+              </div>
             </div>
 
             {/* Password */}
-            <div className="relative">
-              <i className={`fas fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-xs transition-colors ${passwordFocused ? 'text-[var(--color-primary)]' : 'text-neutral-400'}`} />
-              <input
-                id="password"
-                type={showPassword ? 'text' : 'password'}
-                required
-                autoComplete="current-password"
-                ref={passwordInputRef}
-                placeholder="Password"
-                value={password}
-                onChange={(e) => { 
-                  setPassword(e.target.value)
-                  setPasswordError(validatePasswordLength(e.target.value)) 
-                }}
-                onFocus={() => setPasswordFocused(true)}
-                onBlur={() => setPasswordFocused(false)}
-                className={`${inputCls(passwordFocused)} pr-11`}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 transition-colors"
-              >
-                <i className={`fas text-sm ${showPassword ? 'fa-eye-slash' : 'fa-eye'}`} />
-              </button>
+            <div>
+              <label htmlFor="password" className="block text-sm font-semibold text-neutral-700 mb-1.5">
+                Password
+              </label>
+              <div className="relative">
+                <i className={`fas fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-[11px] transition-colors ${passwordFocused ? 'text-[var(--color-primary)]' : 'text-neutral-400'}`} />
+                <input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  ref={passwordInputRef}
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => { setPassword(e.target.value); setPasswordError(validatePasswordLength(e.target.value)) }}
+                  onFocus={() => setPasswordFocused(true)}
+                  onBlur={() => setPasswordFocused(false)}
+                  className={`${ringCls(passwordFocused)} pl-9 pr-10 py-2.5`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 transition-colors cursor-pointer"
+                  tabIndex={-1}
+                >
+                  <i className={`fas text-sm ${showPassword ? 'fa-eye-slash' : 'fa-eye'}`} />
+                </button>
+              </div>
               {passwordError && (
-                <p className="mt-1.5 text-xs text-[var(--color-error)] font-medium ml-1">{passwordError}</p>
+                <p className="mt-1.5 text-xs text-[var(--color-error)] font-medium">{passwordError}</p>
               )}
             </div>
 
@@ -230,7 +190,7 @@ export default function Login() {
               <label className="flex items-center gap-2 cursor-pointer group">
                 <div
                   onClick={() => setRememberMe(!rememberMe)}
-                  className={`w-4 h-4 rounded flex items-center justify-center border transition-all duration-150 ${
+                  className={`w-4 h-4 rounded border flex items-center justify-center transition-all ${
                     rememberMe
                       ? 'bg-[var(--color-primary)] border-[var(--color-primary)]'
                       : 'bg-white border-neutral-300 group-hover:border-[var(--color-primary)]'
@@ -239,11 +199,11 @@ export default function Login() {
                   {rememberMe && <i className="fas fa-check text-[8px] text-white" />}
                 </div>
                 <input type="checkbox" className="hidden" checked={rememberMe} onChange={e => setRememberMe(e.target.checked)} />
-                <span className="text-xs text-neutral-600 font-medium select-none">Remember me</span>
+                <span className="text-sm text-neutral-600 select-none">Remember me</span>
               </label>
               <Link
                 to="/support"
-                className="text-xs font-semibold text-[var(--color-primary)] hover:text-[var(--color-primary-dark)] transition-colors"
+                className="text-sm font-semibold text-[var(--color-primary)] hover:text-[var(--color-primary-dark)] transition-colors"
               >
                 Forgot password?
               </Link>
@@ -252,17 +212,13 @@ export default function Login() {
             {/* Submit */}
             <button
               type="submit"
-              disabled={submitting || email.length === 0 || password.length === 0}
-              className="w-full py-3 rounded-xl font-bold text-sm text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-dark)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-md shadow-[var(--color-primary-200)] flex items-center justify-center gap-2 cursor-pointer"
+              disabled={submitting || !email || !password}
+              className="w-full py-3 rounded-xl font-bold text-sm text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-dark)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-[var(--color-primary-200)]"
             >
-              {submitting ? (
-                <i className="fas fa-circle-notch fa-spin" />
-              ) : (
-                <>
-                  Sign in
-                  <i className="fas fa-arrow-right text-xs" />
-                </>
-              )}
+              {submitting
+                ? <i className="fas fa-circle-notch fa-spin" />
+                : <><span>Sign in</span><i className="fas fa-arrow-right text-xs" /></>
+              }
             </button>
           </form>
 
@@ -276,110 +232,61 @@ export default function Login() {
               <p className="text-[11px] text-neutral-400 mt-0.5">We use enterprise-grade security to protect your data</p>
             </div>
           </div>
-        </div>
 
-        {/* Footer */}
-        <div className="mt-8 text-center space-y-2">
-          <p className="text-[11px] text-neutral-400">© 2025 Vishray CRM. All rights reserved.</p>
-          <div className="flex items-center justify-center gap-4 text-[11px]">
-            <Link to="/privacy" className="text-[var(--color-primary)] hover:underline font-medium">Privacy Policy</Link>
-            <span className="text-neutral-300">·</span>
-            <Link to="/terms" className="text-[var(--color-primary)] hover:underline font-medium">Terms of Service</Link>
-            <span className="text-neutral-300">·</span>
-            <Link to="/support" className="text-[var(--color-primary)] hover:underline font-medium">Support</Link>
-          </div>
-        </div>
-      </div>
-
-      {/* ══════════════════ RIGHT — Showcase Panel ══════════════════ */}
-      <div className="hidden lg:flex flex-1 flex-col bg-neutral-50 relative overflow-hidden">
-
-        {/* Subtle bg blobs */}
-        <div className="pointer-events-none absolute -top-32 -right-32 w-96 h-96 rounded-full bg-[var(--color-primary-100)] blur-3xl opacity-40" />
-        <div className="pointer-events-none absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-[var(--color-primary-50)] blur-3xl opacity-60" />
-
-        <div className="relative z-10 flex flex-col h-full px-10 xl:px-14 py-10 gap-6">
-
-          {/* Hero text + building image */}
-          <div className="relative flex items-start justify-between min-h-[200px]">
-            {/* Left text */}
-            <div className="flex-1 max-w-[55%] z-10">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-primary-50)] border border-[var(--color-primary-100)] px-3 py-1 text-[11px] font-bold text-[var(--color-primary)] mb-4">
-                <SparkleIcon />
-                All-in-One Business Management
-              </span>
-              <h2 className="text-3xl xl:text-[2.4rem] font-extrabold text-neutral-900 leading-tight mb-3">
-                Manage your entire business<br />
-                from <span className="text-[var(--color-primary)] font-extrabold">one powerful platform</span>
-              </h2>
-              <p className="text-sm text-neutral-500 leading-relaxed">
-                Streamline your operations, boost productivity, and<br />grow your business with Vishray CRM.
-              </p>
-            </div>
-
-            {/* Building image — top-right, fills the hero height */}
-            <div className="absolute right-0 top-0 w-[48%] h-full pointer-events-none overflow-hidden rounded-xl">
-              <img
-                src="/login_showcase_buildings.png"
-                alt="Vishray CRM Showcase"
-                className="w-full h-full object-cover object-center"
-                style={{
-                  maskImage: 'linear-gradient(to left, rgba(0,0,0,1) 55%, rgba(0,0,0,0) 100%)',
-                  WebkitMaskImage: 'linear-gradient(to left, rgba(0,0,0,1) 55%, rgba(0,0,0,0) 100%)'
-                }}
-              />
+          {/* Footer */}
+          <div className="mt-8 text-center space-y-1.5">
+            <p className="text-[11px] text-neutral-400">© 2025 Vishray CRM. All rights reserved.</p>
+            <div className="flex items-center justify-center gap-3 text-[11px]">
+              <Link to="/privacy" className="text-[var(--color-primary)] hover:underline font-medium">Privacy Policy</Link>
+              <span className="text-neutral-300">|</span>
+              <Link to="/terms" className="text-[var(--color-primary)] hover:underline font-medium">Terms of Service</Link>
+              <span className="text-neutral-300">|</span>
+              <Link to="/support" className="text-[var(--color-primary)] hover:underline font-medium">Support</Link>
             </div>
           </div>
+        </div>
 
-          {/* Feature cards */}
-          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+        {/* ══════════ RIGHT — Showcase ══════════ */}
+        <div className="hidden lg:flex flex-1 flex-col gap-7">
+
+          {/* Building image */}
+          <div className="w-full rounded-3xl overflow-hidden" style={{ maxHeight: 300 }}>
+            <img
+              src="/login_showcase_buildings.png"
+              alt="Vishray CRM Platform"
+              className="w-full h-full object-cover object-center"
+              style={{ height: 300 }}
+            />
+          </div>
+
+          {/* Headline */}
+          <div>
+            <h2 className="text-[2rem] font-extrabold text-neutral-900 leading-tight mb-2">
+              Manage your entire business<br />
+              from <span className="text-[var(--color-primary)]">one powerful platform</span>
+            </h2>
+            <p className="text-sm text-neutral-500 leading-relaxed max-w-md">
+              Vishray CRM helps real estate businesses, manage HR,<br />payroll, and operations – all in one place.
+            </p>
+          </div>
+
+          {/* Feature list */}
+          <div className="flex flex-col gap-4">
             {FEATURES.map((f) => (
-              <div
-                key={f.title}
-                className="bg-white rounded-2xl border border-neutral-100 shadow-sm p-4 flex flex-col gap-3 hover:shadow-md hover:-translate-y-0.5 transition-all duration-300"
-              >
-                <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${f.iconBg} shrink-0`}>
+              <div key={f.title} className="flex items-center gap-4">
+                <span className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${f.iconBg}`}>
                   <i className={`fas ${f.icon} text-base ${f.iconColor}`} />
                 </span>
                 <div>
-                  <p className="text-xs font-extrabold text-neutral-800 mb-0.5">{f.title}</p>
-                  <p className="text-[11px] text-neutral-400 leading-normal">{f.desc}</p>
+                  <p className="text-sm font-bold text-neutral-800">{f.title}</p>
+                  <p className="text-xs text-neutral-500 mt-0.5">{f.desc}</p>
                 </div>
-                <ul className="space-y-1.5 mt-auto">
-                  {f.points.map(pt => (
-                    <li key={pt} className="flex items-center gap-1.5 text-[11px] text-neutral-600 font-medium">
-                      <i className={`fas fa-circle-check text-xs ${f.pointColor}`} />
-                      {pt}
-                    </li>
-                  ))}
-                </ul>
               </div>
             ))}
           </div>
-
-          {/* Stats row */}
-          <div className="bg-white rounded-2xl border border-neutral-100 shadow-sm px-4 py-3">
-            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 divide-y xl:divide-y-0 xl:divide-x divide-neutral-100">
-              {STATS.map((s, i) => (
-                <div
-                  key={s.label}
-                  className={`flex items-center gap-3 px-3 ${i > 1 ? 'pt-3 xl:pt-0' : ''}`}
-                >
-                  <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${s.bg}`}>
-                    <i className={`fas ${s.icon} text-sm ${s.color}`} />
-                  </span>
-                  <div>
-                    <p className="text-lg font-black text-neutral-800 leading-none">{s.value}</p>
-                    <p className="text-[10px] text-neutral-400 font-semibold mt-0.5">{s.label}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
         </div>
-      </div>
 
+      </div>
     </div>
   )
 }

@@ -249,9 +249,13 @@ export class UserService {
       }
 
       const url = `${API_BASE_URL}/api/users${queryParams.toString() ? `?${queryParams.toString()}` : ''}`;
+      const headers = this.getAuthHeaders();
+      if (filters?.organization_id) {
+        (headers as Record<string, string>)['X-Organization-Id'] = filters.organization_id;
+      }
       const response = await fetch(url, {
         method: 'GET',
-        headers: this.getAuthHeaders(),
+        headers,
       });
 
       const result = await response.json();
@@ -431,11 +435,15 @@ export class UserService {
   /**
    * List hierarchy visibility grants for the current organization.
    */
-  static async listHierarchyVisibilityGrants(): Promise<HierarchyVisibilityGrant[]> {
+  static async listHierarchyVisibilityGrants(orgId?: string): Promise<HierarchyVisibilityGrant[]> {
     try {
+      const headers = this.getAuthHeaders();
+      if (orgId) {
+        (headers as Record<string, string>)['X-Organization-Id'] = orgId;
+      }
       const response = await fetch(`${API_BASE_URL}/api/users/hierarchy-visibility`, {
         method: 'GET',
-        headers: this.getAuthHeaders(),
+        headers,
       });
 
       const result = await response.json();
@@ -455,12 +463,17 @@ export class UserService {
    * Grant a user visibility into another user's team (optionally full subtree).
    */
   static async createHierarchyVisibilityGrant(
-    input: CreateHierarchyVisibilityGrantInput
+    input: CreateHierarchyVisibilityGrantInput,
+    orgId?: string
   ): Promise<HierarchyVisibilityGrant> {
     try {
+      const headers = this.getAuthHeaders();
+      if (orgId) {
+        (headers as Record<string, string>)['X-Organization-Id'] = orgId;
+      }
       const response = await fetch(`${API_BASE_URL}/api/users/hierarchy-visibility`, {
         method: 'POST',
-        headers: this.getAuthHeaders(),
+        headers,
         body: JSON.stringify({
           viewerId: input.viewerId,
           anchorId: input.anchorId,
@@ -485,11 +498,15 @@ export class UserService {
   /**
    * Revoke a hierarchy visibility grant.
    */
-  static async deleteHierarchyVisibilityGrant(grantId: string): Promise<void> {
+  static async deleteHierarchyVisibilityGrant(grantId: string, orgId?: string): Promise<void> {
     try {
+      const headers = this.getAuthHeaders();
+      if (orgId) {
+        (headers as Record<string, string>)['X-Organization-Id'] = orgId;
+      }
       const response = await fetch(`${API_BASE_URL}/api/users/hierarchy-visibility/${grantId}`, {
         method: 'DELETE',
-        headers: this.getAuthHeaders(),
+        headers,
       });
 
       const result = await response.json();

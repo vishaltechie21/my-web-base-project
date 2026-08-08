@@ -4,6 +4,7 @@ import { supabase } from '../config/database.js'
 import type { AuthContext } from '../authorization/types.js'
 import { getOrganizationAuthMode } from '../authorization/authContextLoader.js'
 import { shouldEnforceNewAuthorization } from '../authorization/authMode.js'
+import { subscriptionGuard } from './subscriptionGuard.js'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-default-secret-change-me-in-production'
 
@@ -52,7 +53,7 @@ export async function authenticateJWT(req: CustomRequest, res: Response, next: N
       req.userRole = userRole
       req.organizationId = organizationId
       req.user = { id: userId, role: userRole, organizationId }
-      return next()
+      return subscriptionGuard(req, res, next)
     } else {
       console.log('❌ Auth failed: No authorization token and no fallback headers');
       res.status(401).json({ success: false, error: 'Unauthorized' })
@@ -108,7 +109,7 @@ export async function authenticateJWT(req: CustomRequest, res: Response, next: N
       sessionId: currentSessionId
     }
 
-    next()
+    return subscriptionGuard(req, res, next)
   } catch (err) {
     console.error('❌ JWT verification error:', {
       error: err instanceof Error ? err.message : String(err),

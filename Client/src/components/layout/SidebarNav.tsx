@@ -2,6 +2,7 @@ import { NavLink, useLocation } from 'react-router-dom'
 import { useEffect, useState, useRef, type MouseEvent, useMemo } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { useFeatures } from '../../hooks/useFeatures'
+import { SessionContextApi } from '../../services/sessionContextService'
 import { usePermissions } from './permissions-context'
 import { useAuthorizationAccess } from './authorization-context'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
@@ -191,6 +192,9 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
     if (pathname === '/active-sessions' || pathname === '/performance-reports') {
       setSessionsOpen(true)
     }
+    if (pathname.startsWith('/subscriptions') || pathname === '/my-subscription') {
+      setSubscriptionsOpen(true)
+    }
   }, [location.pathname])
 
   // Close any open collapsed flyout when user clicks outside the sidebar
@@ -233,6 +237,38 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
   const { hasFeature } = useFeatures()
   const { hasPermission } = usePermissions()
   const { can } = useAuthorizationAccess()
+
+  const [organizationName, setOrganizationName] = useState<string>("CRMHUB")
+
+  useEffect(() => {
+    const fetchOrg = async () => {
+      if (!profile) return
+      if (profile.role === 'organization') {
+        setOrganizationName(profile.name || "CRMHUB")
+        return
+      }
+      let targetOrgId = profile.organization_id
+      if (profile.role === 'administrator') {
+        targetOrgId = localStorage.getItem('hrms_selected_organization_id')
+      }
+      if (targetOrgId) {
+        try {
+          const orgData = await SessionContextApi.getOrganizationProfile(targetOrgId)
+          if (orgData && orgData.name) {
+            setOrganizationName(orgData.name)
+          }
+        } catch (error) {
+          console.error("Error fetching organization name for sidebar brand:", error)
+        }
+      }
+    }
+    void fetchOrg()
+    
+    window.addEventListener('hrmsOrgChanged', fetchOrg)
+    return () => {
+      window.removeEventListener('hrmsOrgChanged', fetchOrg)
+    }
+  }, [profile])
 
   const [hasTeamMembers, setHasTeamMembers] = useState<boolean>(false)
 
@@ -294,6 +330,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
   } = navAccess
 
   const hasTeamManagementFeature = hasFeature('team_management')
+  const canAccessSubscriptions = profile?.role === 'administrator' || profile?.role === 'organization'
 
   // Ensure Activities opened from sidebar show all tasks
   const handleOpenActivities = () => {
@@ -428,6 +465,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
     const path = location.pathname;
     if (path.includes('/dashboard')) return 'dashboard';
     if (path.includes('/organizations')) return 'org';
+    if (path.includes('/subscriptions')) return 'subscriptions';
     if (path.includes('/leads')) return 'leads';
     if (path.includes('/deals')) return 'deals';
     if (path.includes('/calls') || path.includes('/live-messages')) return 'calls';
@@ -463,6 +501,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
     const path = location.pathname;
     if (path.includes('/dashboard')) setActiveCategory('dashboard');
     else if (path.includes('/organizations')) setActiveCategory('org');
+    else if (path.includes('/subscriptions')) setActiveCategory('subscriptions');
     else if (path.includes('/leads')) setActiveCategory('leads');
     else if (path.includes('/deals')) setActiveCategory('deals');
     else if (path.includes('/calls') || path.includes('/live-messages')) setActiveCategory('calls');
@@ -513,6 +552,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
   const CATEGORY_DEFINITIONS = profile?.role === 'administrator' ? [
     { id: 'dashboard', label: 'Dashboard', icon: 'fas fa-chart-pie' },
     { id: 'org', label: 'Organizations', icon: 'fas fa-building' },
+    { id: 'subscriptions', label: 'Subscriptions', icon: 'fas fa-credit-card' },
     { id: 'tools', label: 'Tools & Support', icon: 'fas fa-tools' },
   ] : [
     { id: 'dashboard', label: 'Dashboard', icon: 'fas fa-chart-pie' },
@@ -1227,7 +1267,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
         }
 
 
-        {profile?.role === 'organization' && (
+        {(profile?.role === 'organization' || profile?.role === 'administrator') && (
           <div className="relative" onMouseEnter={() => handleMouseEnter('subscriptions')} onMouseLeave={handleMouseLeave}>
             <SectionHeader
               title="Subscriptions"
@@ -1241,19 +1281,33 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
             />
             <div
               className={`overflow-hidden transition-all duration-300 ease-in-out ${
-                !collapsed && subscriptionsOpen ? 'max-h-32 opacity-100 mt-1' : 'max-h-0 opacity-0 pointer-events-none'
+                !collapsed && subscriptionsOpen ? 'max-h-48 opacity-100 mt-1' : 'max-h-0 opacity-0 pointer-events-none'
               }`}
             >
               <div className="space-y-1 pl-10">
-                <NavItem to="/subscriptions/plans" icon={<i className="fas fa-list-ul text-xs" aria-hidden></i>} label="Plan Management" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
-                <NavItem to="/subscriptions/active" icon={<i className="fas fa-users-viewfinder text-xs" aria-hidden></i>} label="Sellers & Subs" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                {profile?.role === 'administrator' ? (
+                  <>
+                    <NavItem to="/subscriptions/plans" icon={<i className="fas fa-list-ul text-xs" aria-hidden></i>} label="Plan Management" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                    <NavItem to="/subscriptions/active" icon={<i className="fas fa-users-viewfinder text-xs" aria-hidden></i>} label="Sellers & Subs" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                    <NavItem to="/subscriptions/requests" icon={<i className="fas fa-file-invoice text-xs" aria-hidden></i>} label="Subscription Requests" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                  </>
+                ) : (
+                  <NavItem to="/my-subscription" icon={<i className="fas fa-credit-card text-xs" aria-hidden></i>} label="My Subscription" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                )}
               </div>
             </div>
 
             {collapsed && subscriptionsOpen && (
               <CollapsedDropdown className="w-56">
-                <NavItem to="/subscriptions/plans" icon={<i className="fas fa-list-ul text-xs" aria-hidden></i>} label="Plan Management" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
-                <NavItem to="/subscriptions/active" icon={<i className="fas fa-users-viewfinder text-xs" aria-hidden></i>} label="Sellers & Subs" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                {profile?.role === 'administrator' ? (
+                  <>
+                    <NavItem to="/subscriptions/plans" icon={<i className="fas fa-list-ul text-xs" aria-hidden></i>} label="Plan Management" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                    <NavItem to="/subscriptions/active" icon={<i className="fas fa-users-viewfinder text-xs" aria-hidden></i>} label="Sellers & Subs" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                    <NavItem to="/subscriptions/requests" icon={<i className="fas fa-file-invoice text-xs" aria-hidden></i>} label="Subscription Requests" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  </>
+                ) : (
+                  <NavItem to="/my-subscription" icon={<i className="fas fa-credit-card text-xs" aria-hidden></i>} label="My Subscription" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                )}
               </CollapsedDropdown>
             )}
           </div>
@@ -1372,7 +1426,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
       >
         {/* Logo */}
         <div
-          className="h-20 flex items-center justify-center border-b border-neutral-100 cursor-pointer hover:opacity-85 transition-opacity shrink-0"
+          className="h-16 flex items-center justify-center border-b border-primary-100/40 cursor-pointer hover:opacity-85 transition-opacity shrink-0"
           onClick={() => {
             window.location.href = '/dashboard';
           }}
@@ -1464,8 +1518,8 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
         }}
       >
         {/* Brand header */}
-        <div className="h-20 flex flex-col justify-center px-6 border-b border-primary-100/30 bg-gradient-to-br from-primary-50/30 to-white/50 shrink-0">
-          <span className="text-neutral-900 font-bold text-xl leading-none tracking-tight">CRMHUB</span>
+        <div className="h-16 flex flex-col justify-center px-6 border-b border-primary-100/40 bg-gradient-to-br from-primary-50/30 to-white/50 shrink-0">
+          <span className="text-neutral-900 font-bold text-xl leading-none tracking-tight truncate" title={organizationName}>{organizationName}</span>
           <span className="text-primary text-[10px] uppercase font-bold tracking-widest mt-0.5">Real Estate AI</span>
         </div>
 
@@ -1478,6 +1532,14 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
           {activeCategory === 'dashboard' && (
             <div className="space-y-1">
               <NavItem to={getRoleBasedRoute('/dashboard', profile?.role)} icon={<i className="fas fa-chart-pie" />} label="Dashboard" onClick={onNavigate} collapsed={false} iconColorClass="text-primary" {...guardProps} />
+            </div>
+          )}
+
+          {activeCategory === 'subscriptions' && profile?.role === 'administrator' && (
+            <div className="space-y-1">
+              <NavItem to="/subscriptions/plans" icon={<i className="fas fa-list-ul text-xs" />} label="Plan Management" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+              <NavItem to="/subscriptions/active" icon={<i className="fas fa-users-viewfinder text-xs" />} label="Sellers & Subs" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+              <NavItem to="/subscriptions/requests" icon={<i className="fas fa-file-invoice text-xs" />} label="Subscription Requests" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
             </div>
           )}
 
@@ -1622,13 +1684,15 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
               )}
             </div>
           )}
-
           {activeCategory === 'tools' && (
             <div className="space-y-1">
               {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
                 <>
                   <NavItem to="/tools/notification" icon={<i className="fas fa-microchip text-xs" />} label="Comm. Test" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
                   <NavItem to="/activity-logs" icon={<i className="fas fa-file-signature text-xs" />} label="Activity Logs" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  {profile?.role === 'administrator' && (
+                    <NavItem to="/settings/database-studio" icon={<i className="fas fa-database text-xs" />} label="Database Studio" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  )}
                 </>
               )}
               {(canViewTeamSessions(profile, hasPermission) || canViewPerformanceReports(profile, hasPermission)) && (
@@ -1646,8 +1710,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
                   <div className="text-xs font-semibold text-neutral-400 uppercase tracking-wider mb-2 pl-2">
                     Subscriptions
                   </div>
-                  <NavItem to="/subscriptions/plans" icon={<i className="fas fa-list-ul text-xs" />} label="Plan Management" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
-                  <NavItem to="/subscriptions/active" icon={<i className="fas fa-users-viewfinder text-xs" />} label="Sellers & Subs" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  <NavItem to="/my-subscription" icon={<i className="fas fa-credit-card text-xs" />} label="My Subscription" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
                 </div>
               )}
               {canAccessSupportTickets && (
@@ -1673,3 +1736,4 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
     </div>
   );
 }
+

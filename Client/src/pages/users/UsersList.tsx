@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import PageBanner from '../../components/ui/PageBanner'
 import { useProfile } from '../../hooks/useProfile'
 import type { CrmUserProfile } from '../../types/user'
 import { normalizeRole } from '../../types/user'
@@ -125,17 +126,11 @@ export default function UsersList() {
   return (
     <div className="mx-auto w-full max-w-7xl">
       
-      <div className="mb-8">
-        <div className="flex items-center mb-2">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-users text-white text-xl"></i>
-          </div>
-          <h1 className="text-4xl font-bold text-neutral-800">Users</h1>
-        </div>
-        <p className="text-neutral-600 text-lg">
-          View all Managers and Agents across all Organizations
-        </p>
-      </div>
+      <PageBanner
+        title="Users"
+        subtitle="View all Managers and Agents across all Organizations"
+        icon={<i className="fas fa-users"></i>}
+      />
 
       
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">

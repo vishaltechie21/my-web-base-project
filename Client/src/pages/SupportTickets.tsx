@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatDistanceToNow } from "date-fns";
 import { useNavigate } from "react-router-dom";
+import PageBanner from "../components/ui/PageBanner";
 import CreateSupportTicketModal from "../components/CreateSupportTicketModal";
 import StatCard from "../components/StatCards";
 import { SupportTicketService } from "../services/supportTicketService";
@@ -575,35 +576,29 @@ export default function SupportTickets() {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
-      <div className="mb-8">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <div className="flex items-center mb-2">
-              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <i className="fas fa-ticket-alt text-white text-xl"></i>
-              </div>
-              <div>
-                <h1 className="text-4xl font-bold text-neutral-800">
-                  Support Tickets
-                </h1>
-                <p className="text-neutral-600 text-lg">
-                  Track conversations, filter ticket status, and manage support
-                  requests.
-                </p>
-              </div>
-            </div>
-          </div>
-          {currentUserRole !== "organization" && canCreateTicket && (
+      <PageBanner
+        title="Support Tickets"
+        subtitle="Track conversations, filter ticket status, and manage support requests."
+        icon={<i className="fas fa-ticket-alt"></i>}
+        showSearch={true}
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search tickets by subject, number..."
+        showFilterBtn={true}
+        onFilterClick={handleOpenFilters}
+        activeFiltersCount={appliedFilterCount}
+        actions={
+          currentUserRole !== "organization" && canCreateTicket ? (
             <button
               onClick={() => setIsCreateModalOpen(true)}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-white shadow-lg transition-colors duration-200 hover:bg-primary-dark"
+              className="flex items-center gap-2 border border-white/20 bg-white/10 hover:bg-white/20 active:bg-white/30 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 cursor-pointer animate-in fade-in-0 duration-200"
             >
-              <i className="fas fa-plus"></i>
+              <i className="fas fa-plus text-xs"></i>
               <span>New Ticket</span>
             </button>
-          )}
-        </div>
-      </div>
+          ) : undefined
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5 mb-6">
         {statusCardConfig.map((card) => (
@@ -620,38 +615,8 @@ export default function SupportTickets() {
       </div>
 
       <div className="mb-6 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="relative flex-1">
-            <i className="fas fa-search pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400"></i>
-            <input
-              type="text"
-              placeholder="Search tickets by subject, number, or description..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 bg-white py-3 pl-11 pr-4 text-sm text-neutral-800 shadow-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
-            />
-          </div>
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-end">
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
-            <button
-              type="button"
-              onClick={handleOpenFilters}
-              data-filter-toggle="true"
-              className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors ${appliedFilterCount > 0
-                  ? "border-primary bg-primary/10 text-primary"
-                  : "border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50"
-                }`}
-            >
-              <i className="fas fa-filter" data-filter-toggle="true"></i>
-              <span data-filter-toggle="true">Filters</span>
-              {appliedFilterCount > 0 && (
-                <span
-                  data-filter-toggle="true"
-                  className="inline-flex min-w-5.5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-xs text-white"
-                >
-                  {appliedFilterCount}
-                </span>
-              )}
-            </button>
             <div className="flex items-center gap-3">
               <label
                 htmlFor="support-ticket-sort"

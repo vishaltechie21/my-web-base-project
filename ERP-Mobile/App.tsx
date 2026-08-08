@@ -54,6 +54,16 @@ import TransactionHistoryScreen from '@/src/screens/TransactionHistory';
 import PaymentRequestsScreen from '@/src/screens/PaymentRequests';
 import PayoutSettingsScreen from '@/src/screens/PayoutSettings';
 
+/* ===== HRMS SCREENS ===== */
+import HrmsDashboardScreen from '@/src/screens/hrms/HrmsDashboard';
+import AttendanceScreen from '@/src/screens/hrms/AttendanceScreen';
+import LeavesScreen from '@/src/screens/hrms/LeavesScreen';
+import PerformanceScreen from '@/src/screens/hrms/PerformanceScreen';
+import HrmsTasksScreen from '@/src/screens/hrms/HrmsTasksScreen';
+import DocumentsScreen from '@/src/screens/hrms/DocumentsScreen';
+import PayslipsScreen from '@/src/screens/hrms/PayslipsScreen';
+import TeamHrmsScreen from '@/src/screens/hrms/TeamHrmsScreen';
+
 /* ===== WEB INPUT FOCUS FIX ===== */
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   const style = document.createElement('style');
@@ -115,6 +125,14 @@ type RootStackParamList = {
   transactionHistory: undefined;
   paymentRequests: undefined;
   payoutSettings: undefined;
+  hrmsDashboard: undefined;
+  hrmsAttendance: undefined;
+  hrmsLeaves: undefined;
+  hrmsPerformance: undefined;
+  hrmsTasks: undefined;
+  hrmsDocuments: undefined;
+  hrmsPayslips: undefined;
+  hrmsTeam: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -344,6 +362,16 @@ export default function App() {
           <Stack.Screen name="transactionHistory" component={TransactionHistoryScreen} />
           <Stack.Screen name="paymentRequests" component={PaymentRequestsScreen} />
           <Stack.Screen name="payoutSettings" component={PayoutSettingsScreen} />
+
+          {/* HRMS */}
+          <Stack.Screen name="hrmsDashboard" component={HrmsDashboardScreen} />
+          <Stack.Screen name="hrmsAttendance" component={AttendanceScreen} />
+          <Stack.Screen name="hrmsLeaves" component={LeavesScreen} />
+          <Stack.Screen name="hrmsPerformance" component={PerformanceScreen} />
+          <Stack.Screen name="hrmsTasks" component={HrmsTasksScreen} />
+          <Stack.Screen name="hrmsDocuments" component={DocumentsScreen} />
+          <Stack.Screen name="hrmsPayslips" component={PayslipsScreen} />
+          <Stack.Screen name="hrmsTeam" component={TeamHrmsScreen} />
         </Stack.Navigator>
       </NavigationContainer>
       </LanguageProvider>

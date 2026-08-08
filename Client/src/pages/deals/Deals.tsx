@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
+import PageBanner from '../../components/ui/PageBanner'
 import { fetchDealsBoardRows, fetchDealsStageCounts, bulkDeleteDeals } from '../../services/dealsBoardApi'
 import { useProfile } from '../../hooks/useProfile'
 import { usePermissions } from '../../components/layout/permissions-context'
@@ -1156,74 +1157,34 @@ export default function Deals() {
       <div className="flex-1 min-w-0 overflow-y-auto">
         <div className="mx-auto w-full max-w-7xl">
 
-          <div className="mb-8">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                  <i className={`fas ${headerIconName} text-white text-xl`}></i>
-                </div>
-                <h1 className="text-4xl font-bold text-neutral-800">
-                  {viewType === 'won' ? 'Won Deals Management' :
-                    viewType === 'lost' ? 'Lost Deals Management' :
-                      viewType === 'reopen' ? 'Reopen Deal Requests' :
-                        'Deals Management'}
-                </h1>
-              </div>
-
-
-              <div className="flex items-center gap-3">
-
-                <div className="relative">
-                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                  <input
-                    type="text"
-                    placeholder={
-                      viewType === 'won' ? 'Search won deals...' :
-                        viewType === 'lost' ? 'Search lost deals...' :
-                          viewType === 'reopen' ? 'Search reopen requests...' :
-                            'Search deals...'
-                    }
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
-                  />
-                </div>
-
-
-                <div className="relative group">
-                  <button
-                    data-filter-toggle="true"
-                    onClick={(e) => {
-                      e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
-                      setShowZohoFilters(!showZohoFilters);
-                    }}
-                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
-                      ? 'bg-white text-primary border-2 border-primary shadow-md'
-                      : 'bg-primary text-white border-2 border-primary hover:bg-primary-700 hover:shadow-lg'
-                      } relative`}
-                  >
-                    <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
-                    <span data-filter-toggle="true">
-                      {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
-                    </span>
-                    {activeZohoFiltersCount > 0 && (
-                      <span
-                        data-filter-toggle="true"
-                        className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-primary/10 text-primary' : 'bg-white/20 text-white'}`}>
-                        {activeZohoFiltersCount}
-                      </span>
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-            <p className="text-neutral-600 text-lg">
-              {viewType === 'won' ? 'View and manage successfully closed deals' :
-                viewType === 'lost' ? 'View and analyze deals that were closed as lost' :
-                  viewType === 'reopen' ? 'Review and action pending deal reopen requests with role-based visibility' :
-                    'Track and manage your qualified deals'}
-            </p>
-          </div>
+          <PageBanner
+            title={
+              viewType === 'won' ? 'Won Deals Management' :
+              viewType === 'lost' ? 'Lost Deals Management' :
+              viewType === 'reopen' ? 'Reopen Deal Requests' :
+              'Deals Management'
+            }
+            subtitle={
+              viewType === 'won' ? 'View and manage successfully closed deals' :
+              viewType === 'lost' ? 'View and analyze deals that were closed as lost' :
+              viewType === 'reopen' ? 'Review and action pending deal reopen requests with role-based visibility' :
+              'Track and manage your qualified deals'
+            }
+            icon={<i className={`fas ${headerIconName}`}></i>}
+            showSearch={true}
+            searchValue={searchTerm}
+            onSearchChange={setSearchTerm}
+            searchPlaceholder={
+              viewType === 'won' ? 'Search won deals...' :
+              viewType === 'lost' ? 'Search lost deals...' :
+              viewType === 'reopen' ? 'Search reopen requests...' :
+              'Search deals...'
+            }
+            showFilterBtn={true}
+            onFilterClick={() => setShowZohoFilters(!showZohoFilters)}
+            isFilterActive={showZohoFilters}
+            activeFiltersCount={activeZohoFiltersCount}
+          />
 
         </div>
 

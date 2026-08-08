@@ -43,6 +43,23 @@ import type {
   WhatsAppWorkflowStepRow,
   WhatsAppWorkflowStepUpdate,
 } from './tables/whatsapp-workflow-steps'
+import type {
+  OrgSubscriptionHistoryInsert,
+  OrgSubscriptionHistoryRow,
+  OrgSubscriptionHistoryUpdate,
+  OrgSubscriptionInsert,
+  OrgSubscriptionRequestInsert,
+  OrgSubscriptionRequestRow,
+  OrgSubscriptionRequestUpdate,
+  OrgSubscriptionRow,
+  OrgSubscriptionUpdate,
+  SubscriptionAddonModuleInsert,
+  SubscriptionAddonModuleRow,
+  SubscriptionAddonModuleUpdate,
+  SubscriptionPlanTemplateInsert,
+  SubscriptionPlanTemplateRow,
+  SubscriptionPlanTemplateUpdate,
+} from './tables/org-subscriptions'
 type EmptyRel = []
 
 type CorePublicTables = {
@@ -106,6 +123,36 @@ type CorePublicTables = {
     Update: SubscriptionPlanUpdate
     Relationships: EmptyRel
   }
+  subscription_plan_templates: {
+    Row: SubscriptionPlanTemplateRow
+    Insert: SubscriptionPlanTemplateInsert
+    Update: SubscriptionPlanTemplateUpdate
+    Relationships: EmptyRel
+  }
+  subscription_addon_modules: {
+    Row: SubscriptionAddonModuleRow
+    Insert: SubscriptionAddonModuleInsert
+    Update: SubscriptionAddonModuleUpdate
+    Relationships: EmptyRel
+  }
+  org_subscriptions: {
+    Row: OrgSubscriptionRow
+    Insert: OrgSubscriptionInsert
+    Update: OrgSubscriptionUpdate
+    Relationships: EmptyRel
+  }
+  org_subscription_history: {
+    Row: OrgSubscriptionHistoryRow
+    Insert: OrgSubscriptionHistoryInsert
+    Update: OrgSubscriptionHistoryUpdate
+    Relationships: EmptyRel
+  }
+  org_subscription_requests: {
+    Row: OrgSubscriptionRequestRow
+    Insert: OrgSubscriptionRequestInsert
+    Update: OrgSubscriptionRequestUpdate
+    Relationships: EmptyRel
+  }
   whatsapp_workflows: {
     Row: WhatsAppWorkflowRow
     Insert: WhatsAppWorkflowInsert
@@ -121,7 +168,7 @@ type CorePublicTables = {
 }
 
 /**
- * Application-level database row shapes (for `Database['public']['Tables'][…]`).
+ * Application-level database row shapes (for `Database['public']['Tables'][â€¦]`).
  * The Supabase client is intentionally untyped (`createClient` without generic) so
  * relational queries and rarely-used tables do not require a 5k-line schema file.
  */
@@ -139,3 +186,5 @@ export type Database = {
     }
   }
 }
+
+
