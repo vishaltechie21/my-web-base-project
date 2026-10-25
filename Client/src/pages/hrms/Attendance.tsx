@@ -1498,7 +1498,7 @@ export default function Attendance() {
         )}
 
         <div className="flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-7xl p-6">
+          <div className="mx-auto w-full max-w-7xl p-3 sm:p-6">
             <PageBanner
               title="Attendance Management"
               subtitle="Track and manage employee attendance"

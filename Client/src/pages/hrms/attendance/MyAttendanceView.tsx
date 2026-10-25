@@ -333,20 +333,27 @@ export default function MyAttendanceView({
       </div>
 
       {/* Personal Attendance History Table */}
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-neutral-900">My Attendance History</h2>
-          <div className="flex items-center gap-3">
+      <div className="bg-background-secondary p-2.5 sm:p-6 rounded-xl sm:rounded-lg shadow-sm sm:shadow-lg border">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 mb-3 sm:mb-4">
+          <div className="flex items-center justify-between sm:justify-start gap-2">
+            <h2 className="text-sm sm:text-lg font-bold text-neutral-900">My Attendance History</h2>
+            {attendanceRecords.length > 0 && (
+              <span className="text-[10px] sm:text-xs font-semibold px-2 py-0.5 bg-primary/10 text-primary rounded-full">
+                {filteredRecords.length}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2 sm:gap-3 justify-between sm:justify-end">
             {canViewPreviousMonth && (
-              <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
-                <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
-                  <i className="fas fa-calendar-alt text-primary"></i>
-                  Select Month:
+              <div className="flex items-center space-x-1.5 sm:space-x-2 bg-primary/5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-primary/10">
+                <label className="text-[11px] sm:text-xs font-semibold text-neutral-700 flex items-center gap-1">
+                  <i className="fas fa-calendar-alt text-primary text-[10px] sm:text-xs"></i>
+                  <span>Month:</span>
                 </label>
                 <select
                   value={selectedMonth}
                   onChange={(e) => onMonthChange(e.target.value)}
-                  className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
+                  className="px-1.5 py-0.5 bg-white border border-primary/30 rounded text-xs font-medium text-neutral-800 shadow-2xs focus:outline-none focus:ring-1 focus:ring-primary h-7 sm:h-8 cursor-pointer"
                 >
                   {monthOptions.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -357,7 +364,7 @@ export default function MyAttendanceView({
               </div>
             )}
             {attendanceRecords.length > 0 && (
-              <p className="text-sm text-neutral-600 whitespace-nowrap">
+              <p className="text-xs sm:text-sm text-neutral-500 hidden sm:block whitespace-nowrap">
                 Showing {filteredRecords.length}
                 {filteredRecords.length !== attendanceRecords.length
                   ? ` of ${attendanceRecords.length}`
@@ -373,189 +380,330 @@ export default function MyAttendanceView({
             <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
               <i className="fas fa-calendar-check text-neutral-400 text-2xl"></i>
             </div>
-            <p className="text-neutral-600 text-lg mb-2">No attendance records found</p>
-            <p className="text-sm text-neutral-500">
+            <p className="text-neutral-600 text-base sm:text-lg mb-2">No attendance records found</p>
+            <p className="text-xs sm:text-sm text-neutral-500">
               Your attendance records will appear here once marked by you or your organization
             </p>
           </div>
         ) : (
-          <div
-            className="overflow-x-auto -mx-6 px-6"
-            style={{ WebkitOverflowScrolling: 'touch', scrollbarWidth: 'thin' }}
-            onTouchStart={(e) => {
-              const target = e.currentTarget
-              const startX = e.touches[0].clientX
-              const scrollLeft = target.scrollLeft
+          <>
+            {/* Desktop Table (md+) */}
+            <div
+              className="hidden md:block overflow-x-auto -mx-6 px-6"
+              style={{ WebkitOverflowScrolling: 'touch', scrollbarWidth: 'thin' }}
+              onTouchStart={(e) => {
+                const target = e.currentTarget
+                const startX = e.touches[0].clientX
+                const scrollLeft = target.scrollLeft
 
-              const onTouchMove = (moveEvent: TouchEvent) => {
-                const x = moveEvent.touches[0].clientX
-                const walk = (startX - x) * 2
-                target.scrollLeft = scrollLeft + walk
-              }
+                const onTouchMove = (moveEvent: TouchEvent) => {
+                  const x = moveEvent.touches[0].clientX
+                  const walk = (startX - x) * 2
+                  target.scrollLeft = scrollLeft + walk
+                }
 
-              const onTouchEnd = () => {
-                document.removeEventListener('touchmove', onTouchMove)
-                document.removeEventListener('touchend', onTouchEnd)
-              }
+                const onTouchEnd = () => {
+                  document.removeEventListener('touchmove', onTouchMove)
+                  document.removeEventListener('touchend', onTouchEnd)
+                }
 
-              document.addEventListener('touchmove', onTouchMove, { passive: false })
-              document.addEventListener('touchend', onTouchEnd)
-            }}
-          >
-            <table className="w-full min-w-[800px]">
-              <thead>
-                <tr className="border-b-2 border-neutral-300 bg-neutral-50">
-                  <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">
-                    Date
-                  </th>
-                  <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">
-                    Check In
-                  </th>
-                  <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">
-                    Check Out
-                  </th>
-                  <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">
-                    Work Hours
-                  </th>
-                  <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">
-                    Status
-                  </th>
-                  <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">
-                    Remarks
-                  </th>
-                  <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">
-                    Source
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredRecords.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-12 text-center">
-                      <div className="w-12 h-12 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                        <i className="fas fa-filter text-neutral-400 text-lg"></i>
-                      </div>
-                      <p className="text-neutral-500 text-sm">No records match the selected filter</p>
-                    </td>
+                document.addEventListener('touchmove', onTouchMove, { passive: false })
+                document.addEventListener('touchend', onTouchEnd)
+              }}
+            >
+              <table className="w-full min-w-[800px]">
+                <thead>
+                  <tr className="border-b-2 border-neutral-300 bg-neutral-50">
+                    <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">
+                      Date
+                    </th>
+                    <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">
+                      Check In
+                    </th>
+                    <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">
+                      Check Out
+                    </th>
+                    <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">
+                      Work Hours
+                    </th>
+                    <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">
+                      Status
+                    </th>
+                    <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">
+                      Remarks
+                    </th>
+                    <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">
+                      Source
+                    </th>
                   </tr>
-                ) : (
-                  filteredRecords.map((record, index) => {
-                    const recordDate = new Date(record.date)
-                    const isToday = recordDate.toDateString() === new Date().toDateString()
+                </thead>
+                <tbody>
+                  {filteredRecords.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-12 text-center">
+                        <div className="w-12 h-12 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                          <i className="fas fa-filter text-neutral-400 text-lg"></i>
+                        </div>
+                        <p className="text-neutral-500 text-sm">No records match the selected filter</p>
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredRecords.map((record, index) => {
+                      const recordDate = new Date(record.date)
+                      const isToday = recordDate.toDateString() === new Date().toDateString()
 
-                    return (
-                      <tr
-                        key={record.id}
-                        className={`border-b border-neutral-200 hover:bg-neutral-50 transition-colors ${
-                          index % 2 === 0 ? 'bg-white' : 'bg-neutral-50/50'
-                        } ${isToday ? 'bg-primary/5' : ''}`}
-                      >
-                        <td className="py-4 px-5 whitespace-nowrap">
-                          <div>
-                            <div className="font-medium text-neutral-900 text-sm">
-                              {recordDate.toLocaleDateString('en-US', {
-                                weekday: 'short',
-                                month: 'short',
-                                day: 'numeric',
-                                year: 'numeric',
-                              })}
+                      return (
+                        <tr
+                          key={record.id}
+                          className={`border-b border-neutral-200 hover:bg-neutral-50 transition-colors ${
+                            index % 2 === 0 ? 'bg-white' : 'bg-neutral-50/50'
+                          } ${isToday ? 'bg-primary/5' : ''}`}
+                        >
+                          <td className="py-4 px-5 whitespace-nowrap">
+                            <div>
+                              <div className="font-medium text-neutral-900 text-sm">
+                                {recordDate.toLocaleDateString('en-US', {
+                                  weekday: 'short',
+                                  month: 'short',
+                                  day: 'numeric',
+                                  year: 'numeric',
+                                })}
+                              </div>
+                              {isToday && (
+                                <span className="text-xs text-primary font-medium">Today</span>
+                              )}
                             </div>
-                            {isToday && (
-                              <span className="text-xs text-primary font-medium">Today</span>
+                          </td>
+                          <td className="py-4 px-5 whitespace-nowrap">
+                            {record.check_in_time ? (
+                              <span className="font-semibold text-neutral-900 text-sm">
+                                {new Date(record.check_in_time).toLocaleTimeString('en-US', {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                  hour12: true,
+                                })}
+                              </span>
+                            ) : (
+                              <span className="text-warning italic text-sm">Not checked in</span>
+                            )}
+                          </td>
+                          <td className="py-4 px-5 whitespace-nowrap">
+                            {record.check_out_time ? (
+                              <span className="font-semibold text-neutral-900 text-sm">
+                                {new Date(record.check_out_time).toLocaleTimeString('en-US', {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                  hour12: true,
+                                })}
+                              </span>
+                            ) : (
+                              <span className="text-neutral-400 italic text-sm">
+                                {canManageAttendance ? 'Not checked out' : 'Not checked out'}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-4 px-5 whitespace-nowrap">
+                            {record.total_work_hours ? (
+                              <span className="font-bold text-primary text-sm">
+                                {record.total_work_hours.toFixed(1)}h
+                              </span>
+                            ) : (
+                              <span className="text-neutral-400 text-sm">-</span>
+                            )}
+                          </td>
+                          <td className="py-4 px-5 capitalize whitespace-nowrap">
+                            <span
+                              className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-block ${
+                                record.status === 'present'
+                                  ? 'bg-success/10 text-success'
+                                  : record.status === 'absent'
+                                    ? 'bg-error/10 text-error'
+                                    : record.status === 'on_leave'
+                                      ? 'bg-warning/10 text-warning'
+                                      : 'bg-info/10 text-info'
+                              }`}
+                            >
+                              {record.status.replace('_', ' ')}
+                            </span>
+                          </td>
+                          <td className="py-4 px-5 whitespace-nowrap">
+                            <span
+                              className={`text-xs font-medium px-2 py-1 rounded-lg ${
+                                record.remarks?.includes('Early')
+                                  ? 'bg-green-600/10 text-success'
+                                  : record.remarks?.includes('Late')
+                                    ? 'bg-red-600/10 text-error'
+                                    : record.remarks?.includes('On Time')
+                                      ? 'bg-blue-600/10 text-blue-600'
+                                      : 'text-neutral-600'
+                              }`}
+                              title={record.remarks || ''}
+                            >
+                              {truncateRemarks(record.remarks).display}
+                            </span>
+                          </td>
+                          <td className="py-4 px-5 whitespace-nowrap">
+                            <div className="flex items-center">
+                              <i
+                                className={`fas ${
+                                  record.attendance_source === 'biometric'
+                                    ? 'fa-fingerprint'
+                                    : record.attendance_source === 'mobile_app'
+                                      ? 'fa-mobile-alt'
+                                      : 'fa-edit'
+                                } text-neutral-500 mr-2 text-sm`}
+                              ></i>
+                              <span className="text-xs text-neutral-600 capitalize">
+                                {record.attendance_source.replace('_', ' ')}
+                              </span>
+                            </div>
+                          </td>
+                        </tr>
+                      )
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Card List (< md) */}
+            <div className="md:hidden space-y-2">
+              {filteredRecords.length === 0 ? (
+                <div className="py-8 text-center bg-white rounded-xl border border-neutral-200">
+                  <i className="fas fa-filter text-neutral-300 text-xl mb-2"></i>
+                  <p className="text-neutral-500 text-xs">No records match the filter</p>
+                </div>
+              ) : (
+                filteredRecords.map((record) => {
+                  const recordDate = new Date(record.date)
+                  const isToday = recordDate.toDateString() === new Date().toDateString()
+
+                  return (
+                    <div
+                      key={`mob-my-rec-${record.id}`}
+                      className="p-2.5 bg-white rounded-xl border border-neutral-200/90 shadow-2xs transition-all"
+                    >
+                      {/* Top: Date + Status */}
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-semibold text-neutral-900 text-xs">
+                            {recordDate.toLocaleDateString('en-US', {
+                              weekday: 'short',
+                              month: 'short',
+                              day: 'numeric',
+                            })}
+                          </span>
+                          {isToday && (
+                            <span className="px-1.5 py-0.2 text-[9px] font-bold text-primary bg-primary/10 rounded">
+                              Today
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Status badge */}
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold capitalize shrink-0 tracking-tight ${
+                            record.status === 'present'
+                              ? 'bg-success/15 text-success'
+                              : record.status === 'absent'
+                              ? 'bg-error/15 text-error'
+                              : record.status === 'on_leave'
+                              ? 'bg-warning/15 text-warning'
+                              : 'bg-info/15 text-info'
+                          }`}
+                        >
+                          {record.status.replace('_', ' ')}
+                        </span>
+                      </div>
+
+                      {/* 3-column micro-grid: In / Out / Hours */}
+                      <dl className="grid grid-cols-3 gap-1 py-1.5 px-2 bg-neutral-50 rounded-lg border border-neutral-100 text-center text-xs">
+                        <div>
+                          <dt className="text-neutral-400 text-[9px] uppercase font-bold tracking-wider">In</dt>
+                          <dd className="text-[11px] mt-0.5">
+                            {record.check_in_time ? (
+                              <span className="font-semibold text-neutral-800">
+                                {new Date(record.check_in_time).toLocaleTimeString('en-US', {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                  hour12: true,
+                                })}
+                              </span>
+                            ) : (
+                              <span className="text-warning italic text-[10px]">Missed</span>
+                            )}
+                          </dd>
+                        </div>
+                        <div className="border-x border-neutral-200/60">
+                          <dt className="text-neutral-400 text-[9px] uppercase font-bold tracking-wider">Out</dt>
+                          <dd className="text-[11px] mt-0.5">
+                            {record.check_out_time ? (
+                              <span className="font-semibold text-neutral-800">
+                                {new Date(record.check_out_time).toLocaleTimeString('en-US', {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                  hour12: true,
+                                })}
+                              </span>
+                            ) : (
+                              <span className="text-neutral-400 italic text-[10px]">-</span>
+                            )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-neutral-400 text-[9px] uppercase font-bold tracking-wider">Hours</dt>
+                          <dd className="text-[11px] mt-0.5">
+                            {record.total_work_hours ? (
+                              <span className="font-bold text-primary">{record.total_work_hours.toFixed(1)}h</span>
+                            ) : (
+                              <span className="text-neutral-400 text-[10px]">-</span>
+                            )}
+                          </dd>
+                        </div>
+                      </dl>
+
+                      {/* Bottom row: Remarks & Source */}
+                      {(record.remarks || record.attendance_source) && (
+                        <div className="mt-1.5 flex items-center justify-between text-[10px] text-neutral-500">
+                          <div>
+                            {record.remarks && (
+                              <span
+                                className={`px-1.5 py-0.2 rounded text-[9px] font-medium truncate max-w-[140px] inline-block ${
+                                  record.remarks?.includes('Early')
+                                    ? 'bg-success/10 text-success'
+                                    : record.remarks?.includes('Late')
+                                    ? 'bg-error/10 text-error'
+                                    : record.remarks?.includes('On Time')
+                                    ? 'bg-info/10 text-info'
+                                    : 'text-neutral-600 bg-neutral-100'
+                                }`}
+                              >
+                                {truncateRemarks(record.remarks, 18).display}
+                              </span>
                             )}
                           </div>
-                        </td>
-                        <td className="py-4 px-5 whitespace-nowrap">
-                          {record.check_in_time ? (
-                            <span className="font-semibold text-neutral-900 text-sm">
-                              {new Date(record.check_in_time).toLocaleTimeString('en-US', {
-                                hour: '2-digit',
-                                minute: '2-digit',
-                                hour12: true,
-                              })}
-                            </span>
-                          ) : (
-                            <span className="text-warning italic text-sm">Not checked in</span>
-                          )}
-                        </td>
-                        <td className="py-4 px-5 whitespace-nowrap">
-                          {record.check_out_time ? (
-                            <span className="font-semibold text-neutral-900 text-sm">
-                              {new Date(record.check_out_time).toLocaleTimeString('en-US', {
-                                hour: '2-digit',
-                                minute: '2-digit',
-                                hour12: true,
-                              })}
-                            </span>
-                          ) : (
-                            <span className="text-neutral-400 italic text-sm">
-                              {canManageAttendance ? 'Not checked out' : 'Not checked out'}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-4 px-5 whitespace-nowrap">
-                          {record.total_work_hours ? (
-                            <span className="font-bold text-primary text-sm">
-                              {record.total_work_hours.toFixed(1)}h
-                            </span>
-                          ) : (
-                            <span className="text-neutral-400 text-sm">-</span>
-                          )}
-                        </td>
-                        <td className="py-4 px-5 capitalize whitespace-nowrap">
-                          <span
-                            className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-block ${
-                              record.status === 'present'
-                                ? 'bg-success/10 text-success'
-                                : record.status === 'absent'
-                                  ? 'bg-error/10 text-error'
-                                  : record.status === 'on_leave'
-                                    ? 'bg-warning/10 text-warning'
-                                    : 'bg-info/10 text-info'
-                            }`}
-                          >
-                            {record.status.replace('_', ' ')}
-                          </span>
-                        </td>
-                        <td className="py-4 px-5 whitespace-nowrap">
-                          <span
-                            className={`text-xs font-medium px-2 py-1 rounded-lg ${
-                              record.remarks?.includes('Early')
-                                ? 'bg-green-600/10 text-success'
-                                : record.remarks?.includes('Late')
-                                  ? 'bg-red-600/10 text-error'
-                                  : record.remarks?.includes('On Time')
-                                    ? 'bg-blue-600/10 text-blue-600'
-                                    : 'text-neutral-600'
-                            }`}
-                            title={record.remarks || ''}
-                          >
-                            {truncateRemarks(record.remarks).display}
-                          </span>
-                        </td>
-                        <td className="py-4 px-5 whitespace-nowrap">
-                          <div className="flex items-center">
-                            <i
-                              className={`fas ${
-                                record.attendance_source === 'biometric'
-                                  ? 'fa-fingerprint'
-                                  : record.attendance_source === 'mobile_app'
+                          {record.attendance_source && (
+                            <span className="flex items-center gap-1 text-[10px] text-neutral-400 capitalize shrink-0 ml-2">
+                              <i
+                                className={`fas ${
+                                  record.attendance_source === 'biometric'
+                                    ? 'fa-fingerprint'
+                                    : record.attendance_source === 'mobile_app'
                                     ? 'fa-mobile-alt'
                                     : 'fa-edit'
-                              } text-neutral-500 mr-2 text-sm`}
-                            ></i>
-                            <span className="text-xs text-neutral-600 capitalize">
-                              {record.attendance_source.replace('_', ' ')}
+                                } text-[9px]`}
+                              ></i>
+                              <span>{record.attendance_source.replace('_', ' ')}</span>
                             </span>
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })
+              )}
+            </div>
+          </>
         )}
       </div>
     </>

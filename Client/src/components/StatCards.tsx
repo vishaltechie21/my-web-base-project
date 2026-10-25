@@ -160,18 +160,58 @@ export function StatCard({
       />
 
       {/* ── Card body ─────────────────────────────────────────────── */}
-      <div className="relative z-10 p-2.5 sm:p-4">
+      {/* Mobile view (< md): Inline layout with Logo, Title, and Value in a single row */}
+      <div className="md:hidden relative z-10 px-2.5 py-2 flex items-center justify-between gap-2 min-h-[42px]">
+        {/* Left: Grip + Icon + Title */}
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          {draggable && (
+            <i
+              className="fas fa-grip-vertical text-[9px] text-neutral-300 opacity-60 shrink-0"
+              title="Drag to reorder"
+            />
+          )}
+          {icon && (
+            <div
+              className={`flex-shrink-0 w-6 h-6 rounded-lg flex items-center justify-center shadow-xs ${s.iconBg}`}
+            >
+              <i className={`${icon} text-[11px] ${s.iconText}`} />
+            </div>
+          )}
+          <span className={`text-[10.5px] font-bold tracking-tight uppercase truncate ${s.labelColor}`}>
+            {title}
+          </span>
+        </div>
 
+        {/* Right: Value + Trend */}
+        <div className="flex items-center gap-1 shrink-0 ml-auto">
+          <span className="text-base font-black text-neutral-800 leading-none">
+            {value}
+          </span>
+          {trend && (
+            <span
+              className={`inline-flex items-center gap-0.5 text-[8px] font-bold px-1 py-0.2 rounded-full shrink-0 ${
+                trendPositive ? 'bg-success/10 text-success' : 'bg-error/10 text-error'
+              }`}
+            >
+              <i className={`fas fa-arrow-${trendPositive ? 'up' : 'down'} text-[6px]`} />
+              {trend.value}%
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Desktop view (>= md): Standard multi-row layout */}
+      <div className="hidden md:block relative z-10 p-4">
         {/* Row 1: Label + Icon */}
-        <div className="flex items-start justify-between gap-2 sm:gap-3 mb-1 sm:mb-2">
-          <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1">
+        <div className="flex items-start justify-between gap-3 mb-2">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
             {draggable && (
               <i
                 className="fas fa-grip-vertical text-[10px] text-neutral-300 opacity-50 group-hover:opacity-100 transition-opacity shrink-0"
                 title="Drag to reorder"
               />
             )}
-            <span className={`text-[10px] font-extrabold tracking-[0.12em] uppercase truncate ${s.labelColor}`}>
+            <span className={`text-xs font-extrabold tracking-[0.12em] uppercase truncate ${s.labelColor}`}>
               {title}
             </span>
           </div>
@@ -179,33 +219,33 @@ export function StatCard({
           {/* Icon pill */}
           {icon && (
             <div
-              className={`flex-shrink-0 w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shadow-sm ${s.iconBg} transition-transform duration-300 ${hoverEffect && !isDragging ? 'group-hover:scale-110 group-hover:rotate-3' : ''}`}
+              className={`flex-shrink-0 w-7 h-7 rounded-lg flex items-center justify-center shadow-sm ${s.iconBg} transition-transform duration-300 ${hoverEffect && !isDragging ? 'group-hover:scale-110 group-hover:rotate-3' : ''}`}
             >
-              <i className={`${icon} text-[12px] sm:text-xs ${s.iconText}`} />
+              <i className={`${icon} text-xs ${s.iconText}`} />
             </div>
           )}
         </div>
 
         {/* Row 2: Value */}
-        <div className="text-xl sm:text-2xl font-black text-neutral-800 leading-none tracking-tight mb-1 sm:mb-1.5 truncate">
+        <div className="text-2xl font-black text-neutral-800 leading-none tracking-tight mb-1.5 truncate">
           {value}
         </div>
 
         {/* Row 3: Subtext or trend */}
-        <div className="flex items-center justify-between gap-1.5 sm:gap-2 mt-0.5 sm:mt-1 min-h-[1rem] sm:min-h-[1.25rem]">
+        <div className="flex items-center justify-between gap-2 mt-1 min-h-[1.25rem]">
           {subtext && (
-            <p className="text-[10px] sm:text-[11px] text-neutral-400 font-medium truncate flex-1">{subtext}</p>
+            <p className="text-[11px] text-neutral-400 font-medium truncate flex-1">{subtext}</p>
           )}
           {trendStr && (
             <span
               className={[
-                'inline-flex items-center gap-0.5 sm:gap-1 text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full shrink-0',
+                'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0',
                 trendPositive
                   ? 'bg-success/10 text-success'
                   : 'bg-error/10 text-error',
               ].join(' ')}
             >
-              <i className={`fas fa-arrow-${trendPositive ? 'up' : 'down'} text-[7px] sm:text-[8px]`} />
+              <i className={`fas fa-arrow-${trendPositive ? 'up' : 'down'} text-[8px]`} />
               {trendStr}
             </span>
           )}
