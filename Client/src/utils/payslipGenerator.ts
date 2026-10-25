@@ -21,6 +21,25 @@ const getLastAutoTableFinalY = (doc: JsPdfWithAutoTable, fallback = 30) => {
   return doc.lastAutoTable?.finalY ?? fallback;
 };
 
+function numberToWords(num: number): string {
+  const a = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+  const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+  const n = Math.floor(Math.max(0, num));
+  if (n === 0) return 'Zero Rupees Only';
+
+  function inWords(val: number): string {
+    if (val < 20) return a[val];
+    if (val < 100) return b[Math.floor(val / 10)] + (val % 10 !== 0 ? ' ' + a[val % 10] : '');
+    if (val < 1000) return a[Math.floor(val / 100)] + ' Hundred' + (val % 100 !== 0 ? ' ' + inWords(val % 100) : '');
+    if (val < 100000) return inWords(Math.floor(val / 1000)) + ' Thousand' + (val % 1000 !== 0 ? ' ' + inWords(val % 1000) : '');
+    if (val < 10000000) return inWords(Math.floor(val / 100000)) + ' Lakh' + (val % 100000 !== 0 ? ' ' + inWords(val % 100000) : '');
+    return inWords(Math.floor(val / 10000000)) + ' Crore' + (val % 10000000 !== 0 ? ' ' + inWords(val % 10000000) : '');
+  }
+
+  return inWords(n) + ' Rupees Only';
+}
+
 interface PayslipData {
   employee: PayslipEmployee;
   month: string;
@@ -75,7 +94,7 @@ export const generatePayslipPDF = async (data: PayslipData) => {
       3: { cellWidth: 60 }
     },
     body: [
-      ['Employee Name', employee.name || 'N/A', 'Month', `${month} ${year}`],
+      ['Employee Name', employee.name || 'N/A', 'Month/Year', `${month} ${year}`],
       ['Employee ID', employee.employee_id || 'N/A', 'PAN No.', employee.pan_number || 'N/A'],
       ['Designation', employee.designation || 'N/A', 'Location', 'Noida'],
       ['Department', employee.department || 'N/A', 'Bank Name', employee.bank_name || 'N/A'],
@@ -83,7 +102,10 @@ export const generatePayslipPDF = async (data: PayslipData) => {
     ]
   });
 
-  // Working Days Info
+  // Working Days Info (LWP = totalDays - (workingDays + leaveDays))
+  const paidDays = workingDays + leaveDays;
+  const lopDays = Math.max(0, totalDays - paidDays);
+
   autoTable(doc, {
     startY: getLastAutoTableFinalY(pdfDoc) + 3,
     theme: 'grid',
@@ -95,8 +117,8 @@ export const generatePayslipPDF = async (data: PayslipData) => {
       3: { cellWidth: 60 }
     },
     body: [
-      ['Total Working days', totalDays, 'Paid Days', workingDays + leaveDays],
-      ['LOP Days', Math.max(0, totalDays - (workingDays + leaveDays)), 'Leaves Taken', leaveDays]
+      ['Total Calendar Days', totalDays.toString(), 'Paid Days (Present+Paid Leave)', paidDays.toString()],
+      ['LOP / Unpaid Days', lopDays.toString(), 'Paid Leaves (SL/CL/EL/Holidays)', leaveDays.toString()]
     ]
   });
 
@@ -104,35 +126,35 @@ export const generatePayslipPDF = async (data: PayslipData) => {
   doc.setFontSize(10);
   doc.setFont('helvetica', 'bold');
   const payslipHeaderY = getLastAutoTableFinalY(pdfDoc) + 8;
-  doc.text(`Payslip for ${month} ${year}`, 105, payslipHeaderY, { align: 'center' });
+  doc.text(`PAYSLIP FOR THE MONTH OF ${month.toUpperCase()} ${year}`, 105, payslipHeaderY, { align: 'center' });
 
-  // Earnings & Deductions
-  const basicWage = baseSalary * 0.5;
-  const hra = baseSalary * 0.25;
+  // Earnings & Deductions Breakdown
+  const basicWage = Math.round(baseSalary * 0.5);
+  const hra = Math.round(baseSalary * 0.25);
   const conveyance = 1600;
   const medical = 800;
-  const otherEarnings = baseSalary - (basicWage + hra + conveyance + medical);
+  const otherEarnings = Math.max(0, baseSalary - (basicWage + hra + conveyance + medical));
 
   const earnings = [
-    ['Basic Wage', basicWage.toFixed(2)],
+    ['Basic Salary', basicWage.toFixed(2)],
     ['HRA', hra.toFixed(2)],
-    ['Conveyance Allowances', conveyance.toFixed(2)],
-    ['Medical Allowances', medical.toFixed(2)],
-    ['Other Allowances', Math.max(0, otherEarnings).toFixed(2)],
-    ['Total Earnings', baseSalary.toFixed(2)]
+    ['Conveyance Allowance', conveyance.toFixed(2)],
+    ['Medical Allowance', medical.toFixed(2)],
+    ['Special / Other Allowances', otherEarnings.toFixed(2)],
+    ['Total Gross Earnings', baseSalary.toFixed(2)]
   ];
 
   const epf = data.pfAmount || 0;
   const esi = data.esiAmount || 0;
-  const leaveDeduction = baseSalary - generatedSalary;
+  const leaveDeduction = Math.max(0, baseSalary - generatedSalary - (epf + esi));
   const totalDeductions = epf + esi + leaveDeduction;
 
   const deductions = [
-    ['EPF', epf.toFixed(2)],
+    ['Provident Fund (EPF)', epf.toFixed(2)],
+    ['ESIC / Health Insurance', esi.toFixed(2)],
     ['Professional Tax', '0.00'],
-    ['TDS', '0.00'],
-    ['ESIC/Health Insurance', esi.toFixed(2)],
-    ['Leave Deductions', leaveDeduction.toFixed(2)],
+    ['TDS / Income Tax', '0.00'],
+    ['Unpaid Leave (LOP) Deduction', leaveDeduction.toFixed(2)],
     ['Total Deductions', totalDeductions.toFixed(2)]
   ];
 
@@ -146,7 +168,7 @@ export const generatePayslipPDF = async (data: PayslipData) => {
 
   autoTable(doc, {
     startY: payslipHeaderY + 3,
-    head: [['Earnings', 'Amount', 'Deductions', 'Amount']],
+    head: [['Earnings', 'Amount (Rs)', 'Deductions', 'Amount (Rs)']],
     body: tableBody,
     theme: 'grid',
     headStyles: { fillColor: [240, 240, 240], textColor: [0, 0, 0], fontStyle: 'bold', fontSize: 8 },
@@ -160,45 +182,27 @@ export const generatePayslipPDF = async (data: PayslipData) => {
   });
 
   // Net Salary
+  const netInWords = numberToWords(generatedSalary);
+
   autoTable(doc, {
-    startY: getLastAutoTableFinalY(pdfDoc, payslipHeaderY + 3),
+    startY: getLastAutoTableFinalY(pdfDoc, payslipHeaderY + 3) + 2,
     body: [
-      ['Net Salary', `Rs. ${generatedSalary.toFixed(2)}`, '', '']
+      ['NET PAYABLE AMOUNT', `Rs. ${generatedSalary.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`],
+      ['Amount in Words', netInWords]
     ],
     theme: 'grid',
-    styles: { fontSize: 9, fontStyle: 'bold', cellPadding: 2, lineColor: [200, 200, 200] },
+    styles: { fontSize: 8.5, fontStyle: 'bold', cellPadding: 2, lineColor: [200, 200, 200] },
     columnStyles: {
-      0: { cellWidth: 60, fillColor: [245, 245, 245] },
-      1: { cellWidth: 35, halign: 'right' },
-      2: { cellWidth: 60 },
-      3: { cellWidth: 35 }
+      0: { cellWidth: 50, fillColor: [245, 245, 245] },
+      1: { cellWidth: 140 }
     }
   });
 
-  // Info Column on the right (like in image)
-  autoTable(doc, {
-    startY: payslipHeaderY + 3,
-    margin: { left: 140 },
-    body: [
-      ['Basic Wage', '50% OF Salary'],
-      ['HRA', '50% of basic wages'],
-      ['Conveyance Allowances', '1600'],
-      ['Medical Allowances', '800'],
-      ['Other Allowances', 'remaining amount'],
-      ['Total Earnings', 'Inhand salary']
-    ],
-    theme: 'grid',
-    styles: { fontSize: 7, cellPadding: 1.5, lineColor: [200, 200, 200] },
-    columnStyles: {
-      0: { fontStyle: 'bold', fillColor: [245, 245, 245], cellWidth: 30 },
-      1: { cellWidth: 30 }
-    }
-  });
-
-  // Footer
+  // Footer Notice
   doc.setFontSize(8);
   doc.setFont('helvetica', 'italic');
-  doc.text('Note : This is a computer generated payslip and does not require authentication.', 10, getLastAutoTableFinalY(pdfDoc, payslipHeaderY + 3) + 10);
+  doc.text('Note: This is a computer-generated payslip and does not require a physical signature.', 10, getLastAutoTableFinalY(pdfDoc) + 12);
 
   return doc;
 };
+

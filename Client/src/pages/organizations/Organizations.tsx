@@ -128,29 +128,25 @@ export default function Organizations() {
         setUserCountBySub({})
       }
 
-      // Fetch leads count for each organization
+      // Fetch leads count for each organization in a single batched query
       if (list.length) {
         const orgIds = list.map((o) => o.id)
         const leadsCounts: Record<string, number> = {}
+        orgIds.forEach(id => { leadsCounts[id] = 0; });
 
-        // Use count queries for each organization to bypass 1000 limit
-        const countPromises = orgIds.map(async (orgId) => {
-          const { count, error } = await supabase
-            .from('leads')
-            .select('id', { count: 'exact', head: true })
-            .eq('organization_id', orgId)
+        const { data: leadRows, error } = await supabase
+          .from('leads')
+          .select('organization_id')
+          .in('organization_id', orgIds);
 
-          if (error) {
-            console.error(`Error fetching leads count for organization ${orgId}:`, error)
-            return { orgId, count: 0 }
-          }
-
-          return { orgId, count: count || 0 }
-        })
-
-        const results = await Promise.all(countPromises)
-        for (const result of results) {
-          leadsCounts[result.orgId] = result.count
+        if (error) {
+          console.error('Error fetching batched leads count:', error);
+        } else if (leadRows) {
+          leadRows.forEach((row) => {
+            if (row.organization_id) {
+              leadsCounts[row.organization_id] = (leadsCounts[row.organization_id] || 0) + 1;
+            }
+          });
         }
 
         setLeadsCountByOrg(leadsCounts)

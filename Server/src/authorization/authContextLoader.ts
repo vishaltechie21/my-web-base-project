@@ -78,11 +78,27 @@ function resolveEffectiveEntitlements(
   };
 }
 
+const USER_AUTH_CONTEXT_TTL_MS = 45 * 1000; // 45 seconds TTL
+const userAuthContextCache = new Map<string, { ctx: AuthContext; expiresAt: number }>();
+
+export function invalidateUserAuthContextCache(userId?: string): void {
+  if (userId) {
+    userAuthContextCache.delete(userId);
+  } else {
+    userAuthContextCache.clear();
+  }
+}
+
 export async function loadAuthContext(
   userId: string,
   jwtRole?: string,
   jwtOrganizationId?: string | null
 ): Promise<AuthContext | null> {
+  const cached = userAuthContextCache.get(userId);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.ctx;
+  }
+
   let data: UserAuthRow | null = null;
 
   const fullSelect = await supabase
@@ -139,7 +155,7 @@ export async function loadAuthContext(
 
   const { permissions, features } = resolveEffectiveEntitlements(row, orgEntitlements);
 
-  return {
+  const authContext: AuthContext = {
     userId: row.id,
     userRole: legacyRole,
     systemRole,
@@ -152,6 +168,9 @@ export async function loadAuthContext(
     features,
     isApproved: row.is_approved,
   };
+
+  userAuthContextCache.set(userId, { ctx: authContext, expiresAt: Date.now() + USER_AUTH_CONTEXT_TTL_MS });
+  return authContext;
 }
 
 export async function getOrganizationAuthMode(organizationId: string | null): Promise<OrgAuthMode> {
@@ -181,6 +200,7 @@ export async function getOrganizationAuthMode(organizationId: string | null): Pr
 }
 
 export function clearAuthorizationCaches(): void {
+  userAuthContextCache.clear();
   orgEntitlementsCache.clear();
   authModeCache.clear();
 }

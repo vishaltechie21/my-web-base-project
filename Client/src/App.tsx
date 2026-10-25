@@ -135,6 +135,7 @@ import OffboardingDetail from "./pages/hrms/offboarding/OffboardingDetail";
 import MyOffboardingStatus from "./pages/hrms/offboarding/MyOffboardingStatus";
 import NativePayrollDashboard from "./pages/hrms/NativePayrollDashboard";
 import PayrollIntegration from "./pages/hrms/PayrollIntegration";
+import MySalary from "./pages/hrms/MySalary";
 import BiometricIntegration from "./pages/hrms/BiometricIntegration";
 import MyPerformance from "./pages/hrms/performance/MyPerformance";
 import EmployeePerformancePage from "./pages/hrms/performance/EmployeePerformancePage";
@@ -1633,6 +1634,10 @@ export default function App() {
                                   <NativePayrollDashboard />
                                 </AuthorizedRoute>
                               }
+                            />
+                            <Route
+                              path="/hrms/my-salary"
+                              element={<MySalary />}
                             />
                             <Route
                               path="/hrms/payroll/integration"

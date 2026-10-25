@@ -1755,6 +1755,7 @@ export default function HRMSSidebarNav({
               {canViewPayrollNative && (
                 <NavItem to="/hrms/payroll" icon={<i className="fas fa-calculator text-xs" />} label="Payroll Management" onClick={onNavigate} collapsed={false} iconColorClass="text-green-600" {...guardProps} />
               )}
+              <NavItem to="/hrms/my-salary" icon={<i className="fas fa-wallet text-xs" />} label="My Monthly Salary" onClick={onNavigate} collapsed={false} iconColorClass="text-emerald-500" {...guardProps} />
             </div>
           )}
         </div>

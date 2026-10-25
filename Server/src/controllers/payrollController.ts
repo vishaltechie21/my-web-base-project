@@ -246,9 +246,16 @@ export class PayrollController {
 
       if (user_id) {
         query = query.eq('user_id', user_id);
-      } else {
-        // Filter by organization
-        query = query.eq('organization_id', organization_id);
+      } else if (organization_id) {
+        const { data: orgUsers } = await supabase
+          .from('users')
+          .select('id')
+          .or(`organization_id.eq.${organization_id},id.eq.${organization_id}`);
+        
+        const orgUserIds = (orgUsers || []).map(u => u.id);
+        orgUserIds.push(organization_id);
+
+        query = query.or(`organization_id.eq.${organization_id},user_id.in.(${orgUserIds.join(',')})`);
       }
 
       if (month) query = query.eq('month', parseInt(month as string));

@@ -156,7 +156,6 @@ export function useAuth() {
         users: allUsers?.map(u => ({ id: u.id, email: u.email, role: u.role, status: u.status }))
       });
 
-      // Now fetch with proper role restriction across all CRM & HRMS roles
       const allCrmRoles = ['administrator', 'organization', 'manager', 'hr', 'agent', 'channel_partner', 'independent_agent', 'other'];
       let { data: users, error } = await supabase
         .from('users')
@@ -176,12 +175,6 @@ export function useAuth() {
         error = clientLookup.error as any;
       }
 
-      console.log('[ERP Login] Filtered user result:', {
-        found: users?.length || 0,
-        error: error?.message
-      });
-
-      // If there's an error and it's not simply "Row not found", throw it
       if (error && error.code !== 'PGRST116' && (!users || users.length === 0)) {
         console.error('[ERP Login] Database error:', error);
         throw new Error('Database error: ' + error.message);
@@ -197,16 +190,10 @@ export function useAuth() {
       if ((userData as any).preferred_city && !user.city) user.city = (userData as any).preferred_city;
       if ((userData as any).budget_range && !user.budget) user.budget = (userData as any).budget_range;
 
-      // Check account approval
-      if (user.is_approved === false && user.role !== 'owner' && user.role !== 'buyer') {
-        throw new Error('Your account is pending admin approval. Please wait for approval before logging in.');
-      }
-
       if (user.status !== 'active') {
         throw new Error(`Your account is ${user.status}. Please contact administrator.`);
       }
 
-      // Verify password
       if (!user.password_hash) {
         console.error('[ERP Login] No password hash found for user');
         throw new Error('Account not properly configured. Please contact administrator.');
@@ -220,10 +207,6 @@ export function useAuth() {
         throw new Error('Invalid email or password.');
       }
 
-      console.log('[ERP Login] Login successful! User profile from "users" table:');
-      console.log(JSON.stringify(user, null, 2));
-
-      // Store session with expiry
       const now = new Date();
       const expiry = new Date(now.getTime() + (SESSION_EXPIRY_DAYS * 24 * 60 * 60 * 1000));
 
