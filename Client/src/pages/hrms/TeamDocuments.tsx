@@ -385,7 +385,7 @@ export default function TeamDocuments() {
             </div>
 
             {/* Stat Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-4 mb-6">
                 <StatCard
                     title="Total Documents"
                     value={documentCounts.total}

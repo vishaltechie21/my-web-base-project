@@ -22,6 +22,7 @@ export interface StatCardProps {
   onDragLeave?: (e: React.DragEvent<HTMLDivElement>) => void;
   isDragging?: boolean;
   isDragOver?: boolean;
+  className?: string;
 }
 
 /** All color data uses CSS custom properties – zero hardcoded hex/rgb values. */
@@ -107,6 +108,7 @@ export function StatCard({
   onDragLeave,
   isDragging,
   isDragOver,
+  className,
 }: StatCardProps) {
   const selectedVariant = (variant || 'primary') as keyof typeof VARIANT_STYLES;
   const s = VARIANT_STYLES[selectedVariant] ?? VARIANT_STYLES.primary;
@@ -128,7 +130,7 @@ export function StatCard({
       onDragEnter={onDragEnter}
       onDragLeave={onDragLeave}
       className={[
-        'group relative overflow-hidden rounded-2xl bg-white border transition-all duration-300 select-none',
+        'group relative overflow-hidden rounded-2xl bg-white border transition-all duration-300 select-none last:odd:col-span-2 md:last:odd:col-span-1',
         // base shadow
         'shadow-[0_2px_8px_rgba(0,0,0,0.06)]',
         // active / selected state
@@ -141,7 +143,8 @@ export function StatCard({
         draggable ? 'cursor-grab active:cursor-grabbing' : '',
         isDragging ? 'opacity-40 scale-95 border-dashed border-neutral-400 !shadow-none' : '',
         isDragOver ? 'scale-[1.03] !border-primary border-dashed ring-2 ring-primary/20 z-20 shadow-md' : '',
-      ].join(' ')}
+        className,
+      ].filter(Boolean).join(' ')}
     >
       {/* ── Coloured gradient wash ─────────────────────────────────── */}
       <div
@@ -157,11 +160,11 @@ export function StatCard({
       />
 
       {/* ── Card body ─────────────────────────────────────────────── */}
-      <div className="relative z-10 p-4">
+      <div className="relative z-10 p-2.5 sm:p-4">
 
         {/* Row 1: Label + Icon */}
-        <div className="flex items-start justify-between gap-3 mb-2">
-          <div className="flex items-center gap-1.5 min-w-0">
+        <div className="flex items-start justify-between gap-2 sm:gap-3 mb-1 sm:mb-2">
+          <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1">
             {draggable && (
               <i
                 className="fas fa-grip-vertical text-[10px] text-neutral-300 opacity-50 group-hover:opacity-100 transition-opacity shrink-0"
@@ -176,33 +179,33 @@ export function StatCard({
           {/* Icon pill */}
           {icon && (
             <div
-              className={`flex-shrink-0 w-7 h-7 rounded-lg flex items-center justify-center shadow-sm ${s.iconBg} transition-transform duration-300 ${hoverEffect && !isDragging ? 'group-hover:scale-110 group-hover:rotate-3' : ''}`}
+              className={`flex-shrink-0 w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shadow-sm ${s.iconBg} transition-transform duration-300 ${hoverEffect && !isDragging ? 'group-hover:scale-110 group-hover:rotate-3' : ''}`}
             >
-              <i className={`${icon} text-xs ${s.iconText}`} />
+              <i className={`${icon} text-[12px] sm:text-xs ${s.iconText}`} />
             </div>
           )}
         </div>
 
         {/* Row 2: Value */}
-        <div className="text-2xl font-black text-neutral-800 leading-none tracking-tight mb-1.5">
+        <div className="text-xl sm:text-2xl font-black text-neutral-800 leading-none tracking-tight mb-1 sm:mb-1.5 truncate">
           {value}
         </div>
 
         {/* Row 3: Subtext or trend */}
-        <div className="flex items-center justify-between gap-2 mt-1 min-h-[1.25rem]">
+        <div className="flex items-center justify-between gap-1.5 sm:gap-2 mt-0.5 sm:mt-1 min-h-[1rem] sm:min-h-[1.25rem]">
           {subtext && (
-            <p className="text-[11px] text-neutral-400 font-medium truncate flex-1">{subtext}</p>
+            <p className="text-[10px] sm:text-[11px] text-neutral-400 font-medium truncate flex-1">{subtext}</p>
           )}
           {trendStr && (
             <span
               className={[
-                'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0',
+                'inline-flex items-center gap-0.5 sm:gap-1 text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full shrink-0',
                 trendPositive
                   ? 'bg-success/10 text-success'
                   : 'bg-error/10 text-error',
               ].join(' ')}
             >
-              <i className={`fas fa-arrow-${trendPositive ? 'up' : 'down'} text-[8px]`} />
+              <i className={`fas fa-arrow-${trendPositive ? 'up' : 'down'} text-[7px] sm:text-[8px]`} />
               {trendStr}
             </span>
           )}

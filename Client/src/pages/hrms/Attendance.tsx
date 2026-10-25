@@ -1476,7 +1476,7 @@ export default function Attendance() {
       <div className="flex flex-1 overflow-hidden">
         {/* Filter Sidebar */}
         {showFilters && (
-          <div className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative">
+          <div className="hidden lg:block w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative">
             <FilterSlidebar
               ref={filterPanelRef}
               entityType="attendance"

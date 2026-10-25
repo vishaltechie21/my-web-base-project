@@ -864,7 +864,7 @@ export default function Leaves() {
       {/* Summary Cards for all relevant roles */}
       {(profile?.role === 'administrator' || profile?.role === 'agent' || profile?.role === 'manager' || hasTeamVisibility(profile) || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization') && (
         <>
-          <div className="mb-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="mb-8 grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-2 md:gap-6">
             {cardOrder.map((key, index) => {
               switch (key) {
                 case 'pendingRequests':

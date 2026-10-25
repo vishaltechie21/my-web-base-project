@@ -135,7 +135,7 @@ export default function AttendanceRecordsTable({
   return (
     <>
       {/* Summary Stat Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-5 gap-6 mb-6">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-2 md:gap-6 mb-6">
         {cardOrder.map((key, index) => {
           switch (key) {
             case 'total':

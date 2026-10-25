@@ -139,6 +139,10 @@
   *, ::after, ::before {
     border-color: var(--color-primary-200);
   }
+
+  /* ── Mobile overflow safety net (does not affect desktop) ── */
+  img, svg, video { max-width: 100%; height: auto; }
+  html, body { overflow-x: hidden; }
 }
 
 @layer utilities {

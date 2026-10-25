@@ -889,43 +889,44 @@ export default function EmployeeAttendanceDetail() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-6">
+    <div className="mx-auto w-full max-w-7xl p-3 sm:p-6">
       {/* Back Button + Header */}
       <div className="mb-6">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+          <div className="flex items-center min-w-0 flex-1 w-full sm:w-auto">
             <button
               onClick={() => navigate(-1)}
-              className="inline-flex items-center text-md font-medium transition-colors"
+              className="inline-flex items-center text-md font-medium transition-colors text-neutral-600 hover:text-neutral-900 shrink-0 mr-1.5 sm:mr-2"
+              aria-label="Back"
             >
-              <i className="fas fa-arrow-left mr-2"></i>
+              <i className="fas fa-arrow-left"></i>
             </button>
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-user-clock text-white text-xl"></i>
+            <div className="w-9 h-9 sm:w-12 sm:h-12 bg-primary rounded-lg sm:rounded-xl flex items-center justify-center mr-2.5 sm:mr-4 shadow-sm sm:shadow-lg shrink-0">
+              <i className="fas fa-user-clock text-white text-sm sm:text-xl"></i>
             </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">
+            <div className="min-w-0 flex-1">
+              <h1 className="text-lg sm:text-2xl md:text-3xl lg:text-4xl font-bold text-neutral-800 mb-0.5 sm:mb-2 truncate" title={`${employee?.name || 'Employee'} — Attendance Detail`}>
                 {employee?.name || 'Employee'} — Attendance Detail
               </h1>
-              <div className="flex items-center gap-4 mt-1 text-lg">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-0.5 sm:mt-1 text-xs sm:text-sm">
                 {employee?.employee_id && (
-                  <span className="text-sm text-primary font-medium">ID: {employee.employee_id}</span>
+                  <span className="text-xs sm:text-sm text-primary font-medium shrink-0">ID: {employee.employee_id}</span>
                 )}
                 {shift && (
-                  <span className="text-sm text-neutral-600">
-                    <i className="fas fa-business-time mr-1"></i>
+                  <span className="text-xs sm:text-sm text-neutral-600">
+                    <i className="fas fa-business-time mr-1 text-[11px] sm:text-xs"></i>
                     {shift.shift_name} ({formatShiftTime(shift.start_time)} - {formatShiftTime(shift.end_time)})
                   </span>
                 )}
                 {!shift && (
-                  <span className="text-sm text-warning">
-                    <i className="fas fa-exclamation-triangle mr-1"></i>
+                  <span className="text-xs sm:text-sm text-warning font-medium">
+                    <i className="fas fa-exclamation-triangle mr-1 text-[11px] sm:text-xs"></i>
                     No shift assigned
                   </span>
                 )}
                 {workingDayPlan && (
-                  <span className="text-sm text-info">
-                    <i className="fas fa-calendar-week mr-1"></i>
+                  <span className="text-xs sm:text-sm text-info">
+                    <i className="fas fa-calendar-week mr-1 text-[11px] sm:text-xs"></i>
                     {workingDayPlan.plan_name}
                   </span>
                 )}
@@ -934,12 +935,12 @@ export default function EmployeeAttendanceDetail() {
           </div>
 
           {/* Controls Container */}
-          <div className="flex items-end gap-3 no-print">
+          <div className="flex flex-wrap items-end gap-3 w-full sm:w-auto mt-1 sm:mt-0 no-print">
             {/* Quick Assign Shift - only when no shift is assigned */}
             {!shift && canAssignShift && availableShifts.length > 0 && (
-              <div className="flex flex-col">
+              <div className="flex flex-col w-full sm:w-auto">
                 <label className="text-xs font-medium text-neutral-500 mb-1">
-                  <i className="fas fa-business-time mr-1"></i>
+                  <i className="fas fa-business-time mr-1 text-xs"></i>
                   Assign Shift
                 </label>
                 <select
@@ -948,7 +949,7 @@ export default function EmployeeAttendanceDetail() {
                     if (e.target.value) handleAssignShift(e.target.value)
                   }}
                   disabled={assigningShift}
-                  className="px-4 py-2 border border-warning rounded-lg focus:outline-none focus:ring-2 focus:ring-warning/50 focus:border-warning text-sm font-medium bg-warning/5 text-neutral-800 disabled:opacity-50 disabled:cursor-not-allowed h-10"
+                  className="w-full sm:w-auto px-3 sm:px-4 py-2 border border-warning rounded-lg focus:outline-none focus:ring-2 focus:ring-warning/50 focus:border-warning text-base sm:text-sm font-medium bg-warning/5 text-neutral-800 disabled:opacity-50 disabled:cursor-not-allowed h-10"
                 >
                   <option value="" disabled>
                     {assigningShift ? 'Assigning...' : '— Select a Shift —'}
@@ -963,12 +964,12 @@ export default function EmployeeAttendanceDetail() {
             )}
 
             {/* Month Selector */}
-            <div className="flex flex-col">
+            <div className="flex flex-col w-full sm:w-auto">
               <label className="text-xs font-medium text-neutral-500 mb-1">Select Month</label>
               <select
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
-                className="px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-sm font-medium h-10 bg-white"
+                className="w-full sm:w-auto px-3 sm:px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-base sm:text-sm font-medium h-10 bg-white"
               >
                 {monthOptions.map((opt) => (
                   <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -978,13 +979,13 @@ export default function EmployeeAttendanceDetail() {
 
             {/* Advance Biometric button — dev only */}
             {import.meta.env.DEV && (
-              <div className="flex items-center">
+              <div className="flex items-center w-full sm:w-auto">
                 <button
                   onClick={fetchBiometricAnalysis}
                   disabled={isSyncing || !employee?.employee_id}
-                  className="inline-flex items-center px-4 py-2 bg-primary/10 text-primary border border-primary/30 rounded-lg hover:bg-primary/20 transition-all text-sm font-semibold shadow-sm active:scale-95 disabled:opacity-50 h-10"
+                  className="w-full sm:w-auto inline-flex items-center justify-center px-4 py-2 bg-primary/10 text-primary border border-primary/30 rounded-lg hover:bg-primary/20 transition-all text-sm font-semibold shadow-sm active:scale-95 disabled:opacity-50 h-10"
                 >
-                  <i className={`fas ${isSyncing ? 'fa-spinner fa-spin' : 'fa-microchip'} mr-2`}></i>
+                  <i className={`fas ${isSyncing ? 'fa-spinner fa-spin' : 'fa-microchip'} mr-2 text-xs`}></i>
                   Biometric Analysis
                 </button>
               </div>
@@ -999,7 +1000,7 @@ export default function EmployeeAttendanceDetail() {
         <>
           {/* Summary Cards */}
           {summary && (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-4 mb-6">
               <StatCard
                 title="Present"
                 value={summary.present_days}
@@ -1072,13 +1073,13 @@ export default function EmployeeAttendanceDetail() {
           )}
 
           {/* Day-wise Attendance Table */}
-          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+          <div className="bg-background-secondary p-3 sm:p-6 rounded-lg shadow-lg border">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                <i className="fas fa-calendar-alt mr-2 text-neutral-600"></i>
+              <h2 className="text-base sm:text-lg font-semibold text-neutral-900 flex items-center">
+                <i className="fas fa-calendar-alt mr-2 text-neutral-600 text-sm sm:text-base"></i>
                 Day-wise Attendance
               </h2>
-              <span className="text-sm text-neutral-500">
+              <span className="text-xs sm:text-sm text-neutral-500">
                 {filteredTableRows.length} record{filteredTableRows.length !== 1 ? 's' : ''}
                 {offDayCount > 0 && <span className="text-info ml-1">(incl. {offDayCount} holiday{offDayCount !== 1 ? 's' : ''})</span>}
               </span>
@@ -1092,287 +1093,529 @@ export default function EmployeeAttendanceDetail() {
                 <p className="text-neutral-600 text-lg">No attendance records found for this month</p>
               </div>
             ) : (
-              <div className="overflow-x-auto" style={{ scrollbarWidth: 'thin' }}>
-                <table className="w-full min-w-[900px]">
-                  <thead>
-                    <tr className="border-b-2 border-neutral-300 bg-neutral-50">
-                      <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Date</th>
-                      <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Check In</th>
-                      <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Check Out</th>
-                      <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Work Hours</th>
-                      <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Status</th>
-                      <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Remarks</th>
-                      <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Source</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredTableRows.map((row, index) => {
-                      if (row.type === 'holiday') {
-                        const holidayDate = new Date(row.date + 'T00:00:00')
-                        return (
-                          <tr
-                            key={`holiday-${row.date}`}
-                            className={`border-b border-neutral-200 bg-info/5 hover:bg-info/10 transition-colors`}
-                          >
-                            <td className="py-4 px-5 whitespace-nowrap">
-                              <div>
-                                <div className="font-medium text-neutral-900 text-sm">
-                                  {holidayDate.toLocaleDateString('en-US', {
-                                    weekday: 'short',
-                                    month: 'short',
-                                    day: 'numeric',
-                                    year: 'numeric'
-                                  })}
+              <>
+                {/* Desktop Table (md+) */}
+                <div className="hidden md:block overflow-x-auto" style={{ scrollbarWidth: 'thin' }}>
+                  <table className="w-full min-w-[900px]">
+                    <thead>
+                      <tr className="border-b-2 border-neutral-300 bg-neutral-50">
+                        <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Date</th>
+                        <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Check In</th>
+                        <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Check Out</th>
+                        <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Work Hours</th>
+                        <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Status</th>
+                        <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Remarks</th>
+                        <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Source</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredTableRows.map((row, index) => {
+                        if (row.type === 'holiday') {
+                          const holidayDate = new Date(row.date + 'T00:00:00')
+                          return (
+                            <tr
+                              key={`holiday-${row.date}`}
+                              className={`border-b border-neutral-200 bg-info/5 hover:bg-info/10 transition-colors`}
+                            >
+                              <td className="py-4 px-5 whitespace-nowrap">
+                                <div>
+                                  <div className="font-medium text-neutral-900 text-sm">
+                                    {holidayDate.toLocaleDateString('en-US', {
+                                      weekday: 'short',
+                                      month: 'short',
+                                      day: 'numeric',
+                                      year: 'numeric'
+                                    })}
+                                  </div>
                                 </div>
-                              </div>
-                            </td>
-                            <td className="py-4 px-5"></td>
-                            <td className="py-4 px-5"></td>
-                            <td className="py-4 px-5"></td>
-                            <td className="py-4 px-5 capitalize whitespace-nowrap">
-                              <span className="px-3 py-1.5 rounded-md text-xs font-semibold inline-block bg-info/10 text-info">
-                                Off Day
-                              </span>
-                            </td>
-                            <td className="py-4 px-5"></td>
-                            <td className="py-4 px-5"></td>
-                          </tr>
-                        )
-                      }
-
-                      if (row.type === 'absent_nopunch') {
-                        const absentDate = new Date(row.date + 'T00:00:00')
-                        return (
-                          <tr
-                            key={`absent-nopunch-${row.date}`}
-                            className="border-b border-neutral-200 bg-error/5 hover:bg-error/10 transition-colors"
-                          >
-                            <td className="py-4 px-5 whitespace-nowrap">
-                              <div className="font-medium text-neutral-900 text-sm">
-                                {absentDate.toLocaleDateString('en-US', {
-                                  weekday: 'short',
-                                  month: 'short',
-                                  day: 'numeric',
-                                  year: 'numeric'
-                                })}
-                              </div>
-                            </td>
-                            <td className="py-4 px-5">
-                              <span className="text-error italic text-sm">Not checked in</span>
-                            </td>
-                            <td className="py-4 px-5"></td>
-                            <td className="py-4 px-5">
-                              <span className="text-neutral-400 text-sm">-</span>
-                            </td>
-                            <td className="py-4 px-5 whitespace-nowrap">
-                              <span className="px-3 py-1.5 rounded-md text-xs font-semibold inline-block bg-error/10 text-error">
-                                Absent
-                              </span>
-                            </td>
-                            <td className="py-4 px-5">
-                              <span className="text-xs text-neutral-400 italic">No Punch</span>
-                            </td>
-                            <td className="py-4 px-5"></td>
-                          </tr>
-                        )
-                      }
-
-                      if (row.type === 'leave') {
-                        const leaveDate = new Date(row.date + 'T00:00:00')
-                        return (
-                          <tr
-                            key={`leave-${row.date}`}
-                            className="border-b border-neutral-200 bg-warning/5 hover:bg-warning/10 transition-colors"
-                          >
-                            <td className="py-4 px-5 whitespace-nowrap">
-                              <div>
-                                <div className="font-medium text-neutral-900 text-sm">
-                                  {leaveDate.toLocaleDateString('en-US', {
-                                    weekday: 'short',
-                                    month: 'short',
-                                    day: 'numeric',
-                                    year: 'numeric'
-                                  })}
-                                </div>
-                              </div>
-                            </td>
-                            <td className="py-4 px-5"></td>
-                            <td className="py-4 px-5"></td>
-                            <td className="py-4 px-5"></td>
-                            <td className="py-4 px-5 capitalize whitespace-nowrap">
-                              <span className="px-3 py-1.5 rounded-md text-xs font-semibold inline-block bg-warning/10 text-warning">
-                                On Leave
-                              </span>
-                            </td>
-                            <td className="py-4 px-5 whitespace-nowrap">
-                              <span className="text-xs px-2 py-1 bg-neutral-100 rounded-md font-medium text-neutral-800">{row.leaveTypeName}</span>
-                            </td>
-                            <td className="py-4 px-5"></td>
-                          </tr>
-                        )
-                      }
-
-                      // Attendance row
-                      const record = row.record
-                      const recordDate = new Date(record.date)
-                      const isToday = recordDate.toDateString() === new Date().toDateString()
-
-                      return (
-                        <tr
-                          key={record.id}
-                          className={`border-b border-neutral-200 hover:bg-neutral-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-neutral-50/50'
-                            } ${isToday ? 'bg-primary/5' : ''}`}
-                        >
-                          <td className="py-4 px-5 whitespace-nowrap">
-                            <div>
-                              <div className="font-medium text-neutral-900 text-sm">
-                                {recordDate.toLocaleDateString('en-US', {
-                                  weekday: 'short',
-                                  month: 'short',
-                                  day: 'numeric',
-                                  year: 'numeric'
-                                })}
-                              </div>
-                              {isToday && (
-                                <span className="text-xs text-primary font-medium">Today</span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="py-4 px-5 whitespace-nowrap">
-                            {record.check_in_time ? (
-                              <span className="font-semibold text-neutral-900 text-sm">
-                                {formatTime(record.check_in_time)}
-                              </span>
-                            ) : (
-                              <span className="text-warning italic text-sm">Not checked in</span>
-                            )}
-                          </td>
-                          <td className="py-4 px-5 whitespace-nowrap">
-                            {record.check_out_time ? (
-                              <span className="font-semibold text-neutral-900 text-sm">
-                                {formatTime(record.check_out_time)}
-                              </span>
-                            ) : (
-                              <span className="text-neutral-400 italic text-sm">Not checked out</span>
-                            )}
-                          </td>
-                          <td className="py-4 px-5 whitespace-nowrap">
-                            {record.total_work_hours ? (
-                              <span className="font-bold text-primary text-sm">
-                                {record.total_work_hours.toFixed(1)}h
-                              </span>
-                            ) : (
-                              <span className="text-neutral-400 text-sm">-</span>
-                            )}
-                          </td>
-                          <td className="py-4 px-5 capitalize whitespace-nowrap">
-                            <span className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-block ${record.status === 'present' ? 'bg-success/10 text-green-600' :
-                                record.status === 'absent' ? 'bg-error/10 text-error' :
-                                  record.status === 'on_leave' ? 'bg-warning/10 text-warning' :
-                                    'bg-info/10 text-info'
-                              }`}>
-                              {record.status.replace('_', ' ')}
-                            </span>
-                          </td>
-                          <td className="py-4 px-5 whitespace-nowrap">
-                            {editingRemarkId === record.id ? (
-                                    <div className="flex flex-col space-y-1">
-                                      {record.status === 'present' ? (
-                                        <div className="flex items-center space-x-1">
-                                          <select
-                                            value={['Arrived Early', 'Arrived On Time', 'Arrived Late'].includes(editedRemark) ? editedRemark : 'Custom Remark'}
-                                            onChange={(e) => {
-                                              if (e.target.value !== 'Custom Remark') {
-                                                setEditedRemark(e.target.value)
-                                              } else {
-                                                setEditedRemark('')
-                                              }
-                                            }}
-                                            className="w-32 px-2 py-1 text-xs border border-neutral-300 rounded focus:outline-none focus:ring-1 focus:ring-primary"
-                                          >
-                                            <option value="">Automatic</option>
-                                            <option value="Arrived Early">Arrived Early</option>
-                                            <option value="Arrived On Time">Arrived On Time</option>
-                                            <option value="Arrived Late">Arrived Late</option>
-                                            <option value="Custom Remark">Custom Remark</option>
-                                          </select>
-                                          <button onClick={() => handleRemarkSave(record.id, record.status)} className="text-success hover:text-success/80" title="Save"><i className="fas fa-check text-xs"></i></button>
-                                          <button onClick={handleRemarkCancel} className="text-neutral-400 hover:text-neutral-600" title="Cancel"><i className="fas fa-times text-xs"></i></button>
-                                        </div>
-                                      ) : (
-                                        <div className="flex items-center space-x-1">
-                                          <input
-                                            type="text"
-                                            value={editedRemark}
-                                            onChange={(e) => setEditedRemark(e.target.value)}
-                                            placeholder="Enter reason for absence"
-                                            className="w-24 px-2 py-1 text-xs border border-neutral-300 rounded focus:outline-none focus:ring-1 focus:ring-primary"
-                                            onKeyDown={(e) => {
-                                              if (e.key === 'Enter') handleRemarkSave(record.id, record.status)
-                                              if (e.key === 'Escape') handleRemarkCancel()
-                                            }}
-                                          />
-                                          <button onClick={() => handleRemarkSave(record.id, record.status)} className="text-success hover:text-success/80" title="Save"><i className="fas fa-check text-xs"></i></button>
-                                          <button onClick={handleRemarkCancel} className="text-neutral-400 hover:text-neutral-600" title="Cancel"><i className="fas fa-times text-xs"></i></button>
-                                        </div>
-                                      )}
-                                      {record.status === 'present' && !['Arrived Early', 'Arrived On Time', 'Arrived Late'].includes(editedRemark) && (
-                                        <div className="flex items-center space-x-1">
-                                          <input
-                                            type="text"
-                                            value={editedRemark}
-                                            onChange={(e) => setEditedRemark(e.target.value)}
-                                            placeholder="Custom remark"
-                                            className="w-32 px-2 py-1 text-xs border border-neutral-300 rounded focus:outline-none focus:ring-1 focus:ring-primary"
-                                            onKeyDown={(e) => {
-                                              if (e.key === 'Enter') handleRemarkSave(record.id, record.status)
-                                              if (e.key === 'Escape') handleRemarkCancel()
-                                            }}
-                                          />
-                                        </div>
-                                      )}
-                                    </div>
-                            ) : (
-                              <div className="flex items-center">
-                                <span className={`text-xs font-medium px-2 py-1 rounded-lg ${record.remarks?.includes('Early') ? 'bg-green-600/10 text-success' :
-                                    record.remarks?.includes('Late') ? 'bg-red-600/10 text-error' :
-                                      record.remarks?.includes('On Time') ? 'bg-blue-600/10 text-blue-600' :
-                                        'text-neutral-600'
-                                  }`}>
-                                  {record.remarks || '-'}
+                              </td>
+                              <td className="py-4 px-5"></td>
+                              <td className="py-4 px-5"></td>
+                              <td className="py-4 px-5"></td>
+                              <td className="py-4 px-5 capitalize whitespace-nowrap">
+                                <span className="px-3 py-1.5 rounded-md text-xs font-semibold inline-block bg-info/10 text-info">
+                                  Off Day
                                 </span>
-                                {(profile?.role === 'hr' || profile?.role === 'organization') && (
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation()
-                                      handleRemarkEdit(record.id, record.remarks || null)
-                                    }}
-                                    className="ml-1 text-neutral-400 hover:text-primary"
-                                    title="Edit remark"
-                                  >
-                                    <i className="fas fa-edit text-xs"></i>
-                                  </button>
+                              </td>
+                              <td className="py-4 px-5"></td>
+                              <td className="py-4 px-5"></td>
+                            </tr>
+                          )
+                        }
+
+                        if (row.type === 'absent_nopunch') {
+                          const absentDate = new Date(row.date + 'T00:00:00')
+                          return (
+                            <tr
+                              key={`absent-nopunch-${row.date}`}
+                              className="border-b border-neutral-200 bg-error/5 hover:bg-error/10 transition-colors"
+                            >
+                              <td className="py-4 px-5 whitespace-nowrap">
+                                <div className="font-medium text-neutral-900 text-sm">
+                                  {absentDate.toLocaleDateString('en-US', {
+                                    weekday: 'short',
+                                    month: 'short',
+                                    day: 'numeric',
+                                    year: 'numeric'
+                                  })}
+                                </div>
+                              </td>
+                              <td className="py-4 px-5">
+                                <span className="text-error italic text-sm">Not checked in</span>
+                              </td>
+                              <td className="py-4 px-5"></td>
+                              <td className="py-4 px-5">
+                                <span className="text-neutral-400 text-sm">-</span>
+                              </td>
+                              <td className="py-4 px-5 whitespace-nowrap">
+                                <span className="px-3 py-1.5 rounded-md text-xs font-semibold inline-block bg-error/10 text-error">
+                                  Absent
+                                </span>
+                              </td>
+                              <td className="py-4 px-5">
+                                <span className="text-xs text-neutral-400 italic">No Punch</span>
+                              </td>
+                              <td className="py-4 px-5"></td>
+                            </tr>
+                          )
+                        }
+
+                        if (row.type === 'leave') {
+                          const leaveDate = new Date(row.date + 'T00:00:00')
+                          return (
+                            <tr
+                              key={`leave-${row.date}`}
+                              className="border-b border-neutral-200 bg-warning/5 hover:bg-warning/10 transition-colors"
+                            >
+                              <td className="py-4 px-5 whitespace-nowrap">
+                                <div>
+                                  <div className="font-medium text-neutral-900 text-sm">
+                                    {leaveDate.toLocaleDateString('en-US', {
+                                      weekday: 'short',
+                                      month: 'short',
+                                      day: 'numeric',
+                                      year: 'numeric'
+                                    })}
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="py-4 px-5"></td>
+                              <td className="py-4 px-5"></td>
+                              <td className="py-4 px-5"></td>
+                              <td className="py-4 px-5 capitalize whitespace-nowrap">
+                                <span className="px-3 py-1.5 rounded-md text-xs font-semibold inline-block bg-warning/10 text-warning">
+                                  On Leave
+                                </span>
+                              </td>
+                              <td className="py-4 px-5 whitespace-nowrap">
+                                <span className="text-xs px-2 py-1 bg-neutral-100 rounded-md font-medium text-neutral-800">{row.leaveTypeName}</span>
+                              </td>
+                              <td className="py-4 px-5"></td>
+                            </tr>
+                          )
+                        }
+
+                        // Attendance row
+                        const record = row.record
+                        const recordDate = new Date(record.date)
+                        const isToday = recordDate.toDateString() === new Date().toDateString()
+
+                        return (
+                          <tr
+                            key={record.id}
+                            className={`border-b border-neutral-200 hover:bg-neutral-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-neutral-50/50'
+                              } ${isToday ? 'bg-primary/5' : ''}`}
+                          >
+                            <td className="py-4 px-5 whitespace-nowrap">
+                              <div>
+                                <div className="font-medium text-neutral-900 text-sm">
+                                  {recordDate.toLocaleDateString('en-US', {
+                                    weekday: 'short',
+                                    month: 'short',
+                                    day: 'numeric',
+                                    year: 'numeric'
+                                  })}
+                                </div>
+                                {isToday && (
+                                  <span className="text-xs text-primary font-medium">Today</span>
                                 )}
                               </div>
+                            </td>
+                            <td className="py-4 px-5 whitespace-nowrap">
+                              {record.check_in_time ? (
+                                <span className="font-semibold text-neutral-900 text-sm">
+                                  {formatTime(record.check_in_time)}
+                                </span>
+                              ) : (
+                                <span className="text-warning italic text-sm">Not checked in</span>
+                              )}
+                            </td>
+                            <td className="py-4 px-5 whitespace-nowrap">
+                              {record.check_out_time ? (
+                                <span className="font-semibold text-neutral-900 text-sm">
+                                  {formatTime(record.check_out_time)}
+                                </span>
+                              ) : (
+                                <span className="text-neutral-400 italic text-sm">Not checked out</span>
+                              )}
+                            </td>
+                            <td className="py-4 px-5 whitespace-nowrap">
+                              {record.total_work_hours ? (
+                                <span className="font-bold text-primary text-sm">
+                                  {record.total_work_hours.toFixed(1)}h
+                                </span>
+                              ) : (
+                                <span className="text-neutral-400 text-sm">-</span>
+                              )}
+                            </td>
+                            <td className="py-4 px-5 capitalize whitespace-nowrap">
+                              <span className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-block ${record.status === 'present' ? 'bg-success/10 text-green-600' :
+                                  record.status === 'absent' ? 'bg-error/10 text-error' :
+                                    record.status === 'on_leave' ? 'bg-warning/10 text-warning' :
+                                      'bg-info/10 text-info'
+                                }`}>
+                                {record.status.replace('_', ' ')}
+                              </span>
+                            </td>
+                            <td className="py-4 px-5 whitespace-nowrap">
+                              {editingRemarkId === record.id ? (
+                                      <div className="flex flex-col space-y-1">
+                                        {record.status === 'present' ? (
+                                          <div className="flex items-center space-x-1">
+                                            <select
+                                              value={['Arrived Early', 'Arrived On Time', 'Arrived Late'].includes(editedRemark) ? editedRemark : 'Custom Remark'}
+                                              onChange={(e) => {
+                                                if (e.target.value !== 'Custom Remark') {
+                                                  setEditedRemark(e.target.value)
+                                                } else {
+                                                  setEditedRemark('')
+                                                }
+                                              }}
+                                              className="w-32 px-2 py-1 text-xs border border-neutral-300 rounded focus:outline-none focus:ring-1 focus:ring-primary"
+                                            >
+                                              <option value="">Automatic</option>
+                                              <option value="Arrived Early">Arrived Early</option>
+                                              <option value="Arrived On Time">Arrived On Time</option>
+                                              <option value="Arrived Late">Arrived Late</option>
+                                              <option value="Custom Remark">Custom Remark</option>
+                                            </select>
+                                            <button onClick={() => handleRemarkSave(record.id, record.status)} className="text-success hover:text-success/80" title="Save"><i className="fas fa-check text-xs"></i></button>
+                                            <button onClick={handleRemarkCancel} className="text-neutral-400 hover:text-neutral-600" title="Cancel"><i className="fas fa-times text-xs"></i></button>
+                                          </div>
+                                        ) : (
+                                          <div className="flex items-center space-x-1">
+                                            <input
+                                              type="text"
+                                              value={editedRemark}
+                                              onChange={(e) => setEditedRemark(e.target.value)}
+                                              placeholder="Enter reason for absence"
+                                              className="w-24 px-2 py-1 text-xs border border-neutral-300 rounded focus:outline-none focus:ring-1 focus:ring-primary"
+                                              onKeyDown={(e) => {
+                                                if (e.key === 'Enter') handleRemarkSave(record.id, record.status)
+                                                if (e.key === 'Escape') handleRemarkCancel()
+                                              }}
+                                            />
+                                            <button onClick={() => handleRemarkSave(record.id, record.status)} className="text-success hover:text-success/80" title="Save"><i className="fas fa-check text-xs"></i></button>
+                                            <button onClick={handleRemarkCancel} className="text-neutral-400 hover:text-neutral-600" title="Cancel"><i className="fas fa-times text-xs"></i></button>
+                                          </div>
+                                        )}
+                                        {record.status === 'present' && !['Arrived Early', 'Arrived On Time', 'Arrived Late'].includes(editedRemark) && (
+                                          <div className="flex items-center space-x-1">
+                                            <input
+                                              type="text"
+                                              value={editedRemark}
+                                              onChange={(e) => setEditedRemark(e.target.value)}
+                                              placeholder="Custom remark"
+                                              className="w-32 px-2 py-1 text-xs border border-neutral-300 rounded focus:outline-none focus:ring-1 focus:ring-primary"
+                                              onKeyDown={(e) => {
+                                                if (e.key === 'Enter') handleRemarkSave(record.id, record.status)
+                                                if (e.key === 'Escape') handleRemarkCancel()
+                                              }}
+                                            />
+                                          </div>
+                                        )}
+                                      </div>
+                              ) : (
+                                <div className="flex items-center">
+                                  <span className={`text-xs font-medium px-2 py-1 rounded-lg ${record.remarks?.includes('Early') ? 'bg-green-600/10 text-success' :
+                                      record.remarks?.includes('Late') ? 'bg-red-600/10 text-error' :
+                                        record.remarks?.includes('On Time') ? 'bg-blue-600/10 text-blue-600' :
+                                          'text-neutral-600'
+                                    }`}>
+                                    {record.remarks || '-'}
+                                  </span>
+                                  {(profile?.role === 'hr' || profile?.role === 'organization') && (
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        handleRemarkEdit(record.id, record.remarks || null)
+                                      }}
+                                      className="ml-1 text-neutral-400 hover:text-primary"
+                                      title="Edit remark"
+                                    >
+                                      <i className="fas fa-edit text-xs"></i>
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </td>
+                            <td className="py-4 px-5 whitespace-nowrap">
+                              <div className="flex items-center">
+                                <i className={`fas ${record.attendance_source === 'biometric' ? 'fa-fingerprint' :
+                                    record.attendance_source === 'mobile_app' ? 'fa-mobile-alt' :
+                                      'fa-edit'
+                                  } text-neutral-500 mr-2 text-sm`}></i>
+                                <span className="text-xs text-neutral-600 capitalize">
+                                  {record.attendance_source.replace('_', ' ')}
+                                </span>
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Mobile Card List (< md) */}
+                <div className="md:hidden space-y-2.5">
+                  {filteredTableRows.map((row) => {
+                    if (row.type === 'holiday') {
+                      const holidayDate = new Date(row.date + 'T00:00:00')
+                      return (
+                        <div
+                          key={`mob-holiday-${row.date}`}
+                          className="p-3 bg-info/5 rounded-xl border border-info/20 shadow-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2 mb-2">
+                            <span className="font-semibold text-neutral-900 text-xs">
+                              {holidayDate.toLocaleDateString('en-US', {
+                                weekday: 'short',
+                                month: 'short',
+                                day: 'numeric',
+                                year: 'numeric'
+                              })}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-info/10 text-info">
+                              Off Day
+                            </span>
+                          </div>
+                          <dl className="grid grid-cols-3 gap-2 pt-2 border-t border-info/10 text-xs">
+                            <div>
+                              <dt className="text-neutral-400 text-[10px] uppercase font-bold tracking-wider mb-0.5">Check In</dt>
+                              <dd className="font-medium text-neutral-400 text-xs">-</dd>
+                            </div>
+                            <div>
+                              <dt className="text-neutral-400 text-[10px] uppercase font-bold tracking-wider mb-0.5">Check Out</dt>
+                              <dd className="font-medium text-neutral-400 text-xs">-</dd>
+                            </div>
+                            <div>
+                              <dt className="text-neutral-400 text-[10px] uppercase font-bold tracking-wider mb-0.5">Hours</dt>
+                              <dd className="font-medium text-neutral-400 text-xs">-</dd>
+                            </div>
+                          </dl>
+                        </div>
+                      )
+                    }
+
+                    if (row.type === 'absent_nopunch') {
+                      const absentDate = new Date(row.date + 'T00:00:00')
+                      return (
+                        <div
+                          key={`mob-absent-${row.date}`}
+                          className="p-3 bg-error/5 rounded-xl border border-error/20 shadow-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2 mb-2">
+                            <span className="font-semibold text-neutral-900 text-xs">
+                              {absentDate.toLocaleDateString('en-US', {
+                                weekday: 'short',
+                                month: 'short',
+                                day: 'numeric',
+                                year: 'numeric'
+                              })}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-error/10 text-error">
+                              Absent
+                            </span>
+                          </div>
+                          <dl className="grid grid-cols-3 gap-2 pt-2 border-t border-error/10 text-xs">
+                            <div>
+                              <dt className="text-neutral-400 text-[10px] uppercase font-bold tracking-wider mb-0.5">Check In</dt>
+                              <dd className="text-error italic text-xs">Not checked in</dd>
+                            </div>
+                            <div>
+                              <dt className="text-neutral-400 text-[10px] uppercase font-bold tracking-wider mb-0.5">Check Out</dt>
+                              <dd className="font-medium text-neutral-400 text-xs">-</dd>
+                            </div>
+                            <div>
+                              <dt className="text-neutral-400 text-[10px] uppercase font-bold tracking-wider mb-0.5">Hours</dt>
+                              <dd className="font-medium text-neutral-400 text-xs">-</dd>
+                            </div>
+                          </dl>
+                          <div className="mt-2 pt-1.5 border-t border-error/10 flex items-center justify-between text-[11px] text-neutral-400">
+                            <span className="italic">No Punch</span>
+                          </div>
+                        </div>
+                      )
+                    }
+
+                    if (row.type === 'leave') {
+                      const leaveDate = new Date(row.date + 'T00:00:00')
+                      return (
+                        <div
+                          key={`mob-leave-${row.date}`}
+                          className="p-3 bg-warning/5 rounded-xl border border-warning/20 shadow-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2 mb-2">
+                            <span className="font-semibold text-neutral-900 text-xs">
+                              {leaveDate.toLocaleDateString('en-US', {
+                                weekday: 'short',
+                                month: 'short',
+                                day: 'numeric',
+                                year: 'numeric'
+                              })}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-warning/10 text-warning">
+                              On Leave
+                            </span>
+                          </div>
+                          <dl className="grid grid-cols-3 gap-2 pt-2 border-t border-warning/10 text-xs">
+                            <div>
+                              <dt className="text-neutral-400 text-[10px] uppercase font-bold tracking-wider mb-0.5">Check In</dt>
+                              <dd className="font-medium text-neutral-400 text-xs">-</dd>
+                            </div>
+                            <div>
+                              <dt className="text-neutral-400 text-[10px] uppercase font-bold tracking-wider mb-0.5">Check Out</dt>
+                              <dd className="font-medium text-neutral-400 text-xs">-</dd>
+                            </div>
+                            <div>
+                              <dt className="text-neutral-400 text-[10px] uppercase font-bold tracking-wider mb-0.5">Hours</dt>
+                              <dd className="font-medium text-neutral-400 text-xs">-</dd>
+                            </div>
+                          </dl>
+                          <div className="mt-2 pt-1.5 border-t border-warning/10 flex items-center justify-between text-[11px]">
+                            <span className="px-2 py-0.5 bg-neutral-100 rounded text-neutral-700 font-medium">{row.leaveTypeName}</span>
+                          </div>
+                        </div>
+                      )
+                    }
+
+                    // Attendance row
+                    const record = row.record
+                    const recordDate = new Date(record.date)
+                    const isToday = recordDate.toDateString() === new Date().toDateString()
+
+                    return (
+                      <div
+                        key={`mob-att-${record.id}`}
+                        className={`p-3 bg-white rounded-xl border transition-colors shadow-xs ${
+                          isToday ? 'border-primary/40 bg-primary/[0.02]' : 'border-neutral-200'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-semibold text-neutral-900 text-xs">
+                              {recordDate.toLocaleDateString('en-US', {
+                                weekday: 'short',
+                                month: 'short',
+                                day: 'numeric',
+                                year: 'numeric'
+                              })}
+                            </span>
+                            {isToday && (
+                              <span className="px-1.5 py-0.5 text-[10px] font-bold text-primary bg-primary/10 rounded shrink-0">
+                                Today
+                              </span>
                             )}
-                          </td>
-                          <td className="py-4 px-5 whitespace-nowrap">
-                            <div className="flex items-center">
-                              <i className={`fas ${record.attendance_source === 'biometric' ? 'fa-fingerprint' :
-                                  record.attendance_source === 'mobile_app' ? 'fa-mobile-alt' :
-                                    'fa-edit'
-                                } text-neutral-500 mr-2 text-sm`}></i>
-                              <span className="text-xs text-neutral-600 capitalize">
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[11px] font-semibold capitalize shrink-0 ${
+                              record.status === 'present'
+                                ? 'bg-success/10 text-green-600'
+                                : record.status === 'absent'
+                                ? 'bg-error/10 text-error'
+                                : record.status === 'on_leave'
+                                ? 'bg-warning/10 text-warning'
+                                : 'bg-info/10 text-info'
+                            }`}
+                          >
+                            {record.status.replace('_', ' ')}
+                          </span>
+                        </div>
+
+                        <dl className="grid grid-cols-3 gap-2 pt-2 border-t border-neutral-100 text-xs">
+                          <div>
+                            <dt className="text-neutral-400 text-[10px] uppercase font-bold tracking-wider mb-0.5">Check In</dt>
+                            <dd className="text-xs">
+                              {record.check_in_time ? (
+                                <span className="font-semibold text-neutral-900">{formatTime(record.check_in_time)}</span>
+                              ) : (
+                                <span className="text-warning italic text-xs">Not checked in</span>
+                              )}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-neutral-400 text-[10px] uppercase font-bold tracking-wider mb-0.5">Check Out</dt>
+                            <dd className="text-xs">
+                              {record.check_out_time ? (
+                                <span className="font-semibold text-neutral-900">{formatTime(record.check_out_time)}</span>
+                              ) : (
+                                <span className="text-neutral-400 italic text-xs">Not checked out</span>
+                              )}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-neutral-400 text-[10px] uppercase font-bold tracking-wider mb-0.5">Hours</dt>
+                            <dd className="text-xs">
+                              {record.total_work_hours ? (
+                                <span className="font-bold text-primary">{record.total_work_hours.toFixed(1)}h</span>
+                              ) : (
+                                <span className="text-neutral-400">-</span>
+                              )}
+                            </dd>
+                          </div>
+                        </dl>
+
+                        {(record.remarks || record.attendance_source) && (
+                          <div className="mt-2 pt-2 border-t border-neutral-100 flex items-center justify-between text-xs text-neutral-500">
+                            <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                              {record.remarks && (
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-medium truncate ${
+                                    record.remarks?.includes('Early')
+                                      ? 'bg-green-600/10 text-success'
+                                      : record.remarks?.includes('Late')
+                                      ? 'bg-red-600/10 text-error'
+                                      : record.remarks?.includes('On Time')
+                                      ? 'bg-blue-600/10 text-blue-600'
+                                      : 'text-neutral-600 bg-neutral-100'
+                                  }`}
+                                >
+                                  {record.remarks}
+                                </span>
+                              )}
+                            </div>
+                            {record.attendance_source && (
+                              <span className="flex items-center gap-1 text-[10px] text-neutral-400 shrink-0 capitalize">
+                                <i
+                                  className={`fas ${
+                                    record.attendance_source === 'biometric'
+                                      ? 'fa-fingerprint'
+                                      : record.attendance_source === 'mobile_app'
+                                      ? 'fa-mobile-alt'
+                                      : 'fa-edit'
+                                  } text-[10px]`}
+                                ></i>
                                 {record.attendance_source.replace('_', ' ')}
                               </span>
-                            </div>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </>
             )}
           </div>
         </>

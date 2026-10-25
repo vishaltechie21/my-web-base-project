@@ -410,7 +410,7 @@ export default function RecruitmentDashboard() {
           </div>
 
           {/* Stats Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 my-10">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-4 my-10">
             {cardOrder.map((key, index) => {
               switch (key) {
                 case 'total':

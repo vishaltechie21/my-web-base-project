@@ -1037,7 +1037,7 @@ export default function TeamLeaves() {
                 </div>
               </div>
 
-              <div className="mb-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="mb-6 grid grid-cols-2 gap-2 sm:gap-6 sm:grid-cols-2 lg:grid-cols-4">
                 <StatCard title="Team Members" value={teamMembers.length} icon="fas fa-users" variant="primary" />
                 <StatCard title="Pending Requests" value={pendingCount} icon="fas fa-clock" variant="warning" />
                 <StatCard title="Approved" value={approvedCount} icon="fas fa-check-circle" variant="success" />
@@ -1257,7 +1257,7 @@ export default function TeamLeaves() {
             )}
 
             {/* Summary Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-6 mb-8">
               <StatCard
                 title="Team Members"
                 value={teamMembers.length}

@@ -102,7 +102,7 @@ export default function AgentDashboard() {
 
       <SectionWrapper title="My Attendance Today" icon="fas fa-calendar-check">
         {data.attendanceToday ? (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2 md:gap-6">
             <StatCard
               title="Status"
               value={data.attendanceToday.status}
@@ -141,7 +141,7 @@ export default function AgentDashboard() {
       </SectionWrapper>
 
       <SectionWrapper title="My Leave Balance Summary" icon="fas fa-umbrella-beach">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-2 md:gap-6 mb-6">
           <StatCard
             title="Available Days"
             value={leaveSummary.totalAvailable.toFixed(1)}

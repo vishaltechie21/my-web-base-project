@@ -78,7 +78,7 @@ export default function RecentLeaveRequestsWidget({ leaveRequests, loading, onAp
                 <tr key={req.id}>
                   {/* Employee */}
                   <td>
-                    <div className="flex items-center gap-2.5 min-w-[150px]">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <div className="hrms-avatar">
                         <Avatar
                           name={req.user?.name || 'Employee'}
