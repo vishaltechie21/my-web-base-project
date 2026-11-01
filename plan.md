@@ -1,6 +1,6 @@
 ---
 name: Enterprise Permission Refactor
-overview: Transform Maxpine CRM from a hardcoded 11-role enum + frontend-heavy permission strings model into a 3-tier system role architecture (administrator / organization / user) with designations, scoped permissions (own/team/org/global), a dedicated organizations table, unified manager_id hierarchy, and a central authorization engine—migrated incrementally on the existing Express + Supabase stack with zero breakage for all existing production users. channel_partner and independent_agent are explicitly OUT OF SCOPE for this refactor; they remain a separate partner access model with legacy handling preserved.
+overview: Transform Vishray CRM from a hardcoded 11-role enum + frontend-heavy permission strings model into a 3-tier system role architecture (administrator / organization / user) with designations, scoped permissions (own/team/org/global), a dedicated organizations table, unified manager_id hierarchy, and a central authorization engine—migrated incrementally on the existing Express + Supabase stack with zero breakage for all existing production users. channel_partner and independent_agent are explicitly OUT OF SCOPE for this refactor; they remain a separate partner access model with legacy handling preserved.
 todos:
   - id: schema-foundation
     content: "Create migration 080: organizations, modules, permission_definitions, designations, permission_grants, reporting_closure tables + seed data from existing 57 permission keys and 12 features"
@@ -35,11 +35,11 @@ todos:
 isProject: false
 ---
 
-# Maxpine CRM Enterprise Permission-Driven Refactor
+# Vishray CRM Enterprise Permission-Driven Refactor
 
 ## Architecture Vision
 
-Evolve Maxpine from a **role-enum CRM** (11 `crm_role` values, ~200+ frontend role checks, ~50 backend role checks, permissions enforced mostly in [`Client/src/utils/permissions.ts`](Client/src/utils/permissions.ts)) into an **enterprise multi-tenant SaaS** where:
+Evolve Vishray from a **role-enum CRM** (11 `crm_role` values, ~200+ frontend role checks, ~50 backend role checks, permissions enforced mostly in [`Client/src/utils/permissions.ts`](Client/src/utils/permissions.ts)) into an **enterprise multi-tenant SaaS** where:
 
 - **3 system roles** gate platform vs tenant vs member access
 - **Designations** (Manager, HR, Agent, Trainer, etc.) are labels + default permission templates—not security primitives
@@ -190,7 +190,7 @@ Purpose: First-class tenant. Replaces "organization user row IS the tenant."
 |--------|------|-------|
 | `id` | uuid PK | Migrate from existing org-user ids |
 | `name` | text | |
-| `slug` | text UNIQUE | `maxpine`, `abc-realty` |
+| `slug` | text UNIQUE | `Vishray`, `abc-realty` |
 | `status` | enum | `active`, `suspended`, `inactive` |
 | `settings` | jsonb | Lead statuses, branding, timezone |
 | `organization_token` | text UNIQUE | Webhook token (moved from users) |
@@ -1150,7 +1150,7 @@ Old clients read `role` + `permissions`; new clients read `system_role` + design
 | Queue | **BullMQ** + Redis (or pg-boss if avoiding new infra) |
 | API | Express modular monolith → optional NestJS later |
 | Frontend | React + TanStack Query for permission/profile caching |
-| Shared types | `@maxpine/permissions` package (permission keys, types) shared by Client + Server |
+| Shared types | `@Vishray/permissions` package (permission keys, types) shared by Client + Server |
 | Realtime | Socket.IO with JWT auth + Redis adapter for multi-instance |
 | Search | Postgres FTS → OpenSearch at 10M+ leads |
 | Migrations | Supabase migrations (additive phases) |
@@ -1164,7 +1164,7 @@ Old clients read `role` + `permissions`; new clients read `system_role` + design
 
 ```
 Platform Administrator (system_role: administrator, account_class: internal)
-└── Organization: MaxPine (organizations table)
+└── Organization: Vishray (organizations table)
     ├── Org Owner (system_role: organization, designation: Owner)
     └── Internal Users (system_role: user, account_class: internal)
         ├── CEO (designation, manager_id: null)

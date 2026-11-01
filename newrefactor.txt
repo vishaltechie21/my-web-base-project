@@ -1,6 +1,6 @@
 Here’s a handoff summary you can share with your friend — what the goal is, what you’ve done, and what’s left.
 
-Maxpine Authorization Refactor — Progress Handoff
+Vishray Authorization Refactor — Progress Handoff
 End goal (what we’re building)
 Move from 11 hardcoded roles + frontend permission strings to:
 3 system roles:administrator|organization|user

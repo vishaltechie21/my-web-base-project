@@ -1,4 +1,4 @@
-package com.maxpine.erp
+package com.Vishray.erp
 
 import android.app.Application
 import android.content.res.Configuration

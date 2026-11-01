@@ -24,9 +24,9 @@ export interface NotificationWebhookPayload {
  */
 export const handleNotificationWebhook = async (req: Request, res: Response) => {
   try {
-    
+
     const payload = req.body as NotificationWebhookPayload;
-    
+
     if (!payload || !payload.id) {
       console.error('Invalid notification payload:', payload);
       return res.status(400).json({ error: 'Invalid notification payload' });
@@ -58,15 +58,15 @@ export const handleNotificationWebhook = async (req: Request, res: Response) => 
     });
 
     console.log(`Notification ${payload.id} processed successfully and emitted to socket`);
-    return res.status(200).json({ 
-      success: true, 
+    return res.status(200).json({
+      success: true,
       message: 'Notification processed successfully',
-      notificationId: payload.id 
+      notificationId: payload.id
     });
 
   } catch (error) {
     console.error('Error processing notification webhook:', error);
-    return res.status(500).json({ 
+    return res.status(500).json({
       error: 'Internal server error',
       details: error instanceof Error ? error.message : 'Unknown error'
     });
@@ -78,16 +78,16 @@ export const handleNotificationWebhook = async (req: Request, res: Response) => 
  */
 async function processPushNotification(payload: NotificationWebhookPayload) {
   try {
-    
+
     // Get user's FCM tokens from database
     const fcmTokens = await getUserFCMTokens(payload.user_id);
-    
+
     if (fcmTokens.length === 0) {
       await markNotificationFailed(payload.id, 'No FCM tokens found for user');
       return;
     }
-    
-    
+
+
     // Send FCM notification
     const result = await sendFCMNotification(fcmTokens, {
       title: payload.title,
@@ -99,11 +99,11 @@ async function processPushNotification(payload: NotificationWebhookPayload) {
         ...payload.metadata
       }
     });
-    
+
     if (result.successCount > 0) {
       // Mark notification as sent
       await markNotificationSent(payload.id);
-      
+
       // Deactivate failed tokens
       if (result.failedTokens.length > 0) {
         await deactivateFailedTokens(result.failedTokens);
@@ -112,7 +112,7 @@ async function processPushNotification(payload: NotificationWebhookPayload) {
       // All tokens failed
       await markNotificationFailed(payload.id, 'All FCM tokens failed');
     }
-    
+
   } catch (error) {
     console.error('Error processing push notification:', error);
     await markNotificationFailed(payload.id, error instanceof Error ? error.message : 'Unknown error');
@@ -124,19 +124,19 @@ async function processPushNotification(payload: NotificationWebhookPayload) {
  */
 async function processEmailNotification(payload: NotificationWebhookPayload) {
   try {
-    
+
     // Get user's email from database
     const userEmail = await getUserEmail(payload.user_id);
-    
+
     if (!userEmail) {
       await markNotificationFailed(payload.id, 'No email found for user');
       return;
     }
-    
-    
+
+
     // Determine template name based on notification type
     const templateName = getTemplateNameFromType(payload.type);
-    
+
     // Send email using template
     const result = await emailService.sendTemplateEmail(
       userEmail,
@@ -150,14 +150,14 @@ async function processEmailNotification(payload: NotificationWebhookPayload) {
       },
       templateName
     );
-    
+
     if (result.success) {
       // Mark notification as sent
       await markNotificationSent(payload.id);
     } else {
       await markNotificationFailed(payload.id, 'Email sending failed');
     }
-    
+
   } catch (error) {
     console.error('Error processing email notification:', error);
     await markNotificationFailed(payload.id, error instanceof Error ? error.message : 'Unknown error');
@@ -169,14 +169,14 @@ async function processEmailNotification(payload: NotificationWebhookPayload) {
  */
 async function processSMSNotification(payload: NotificationWebhookPayload) {
   try {
-    
+
     // Here you would integrate with SMS service:
     // - Twilio
     // - Amazon SNS
     // - Nexmo
-    
+
     // Implementation would go here
-    
+
   } catch (error) {
     console.error('Error processing SMS notification:', error);
     await markNotificationFailed(payload.id, error instanceof Error ? error.message : 'Unknown error');
@@ -189,7 +189,7 @@ async function processSMSNotification(payload: NotificationWebhookPayload) {
 async function markNotificationSent(notificationId: number) {
   const { error } = await supabase
     .from('notification')
-    .update({ 
+    .update({
       delivery_status: 'sent',
       sent_time: new Date().toISOString()
     })
@@ -206,7 +206,7 @@ async function markNotificationSent(notificationId: number) {
 async function markNotificationFailed(notificationId: number, errorMessage: string) {
   const { error } = await supabase
     .from('notification')
-    .update({ 
+    .update({
       delivery_status: 'failed',
       metadata: supabase.rpc('jsonb_set', {
         jsonb_column: 'metadata',
@@ -274,9 +274,9 @@ function getEmailSubject(payload: NotificationWebhookPayload): string {
     case 'system_alert':
       return `System Alert: ${payload.title}`;
     case 'organization_welcome':
-      return `Welcome to Maxpine CRM - ${payload.title}`;
+      return `Welcome to Vishray CRM - ${payload.title}`;
     default:
-      return payload.title || 'MaxPine CRM Notification';
+      return payload.title || 'Vishray CRM Notification';
   }
 }
 

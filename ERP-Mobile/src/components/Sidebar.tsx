@@ -308,7 +308,7 @@ export default function Sidebar(props: DrawerContentComponentProps) {
                     </TouchableOpacity>
 
                     <View style={styles.appInfo}>
-                        <Text style={[styles.appName, { color: colors.subText }]}>MAXPINE</Text>
+                        <Text style={[styles.appName, { color: colors.subText }]}>Vishray</Text>
                         <Text style={[styles.appVersion, { color: colors.subText + '70' }]}>App Version 2.4.12-Stable</Text>
                     </View>
                 </View>

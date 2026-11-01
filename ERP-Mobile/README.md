@@ -1,6 +1,6 @@
-# Maxpine ERP - Mobile & Web Application
+# Vishray ERP - Mobile & Web Application
 
-A cross-platform ERP application built with React Native (Expo) that connects to the same database as Maxpine CRM.
+A cross-platform ERP application built with React Native (Expo) that connects to the same database as Vishray CRM.
 
 ## Features
 
@@ -34,7 +34,7 @@ EXPO_PUBLIC_SUPABASE_URL=your_supabase_url_here
 EXPO_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key_here
 ```
 
-**Important**: Use the **same Supabase project** as your Maxpine CRM to ensure data synchronization.
+**Important**: Use the **same Supabase project** as your Vishray CRM to ensure data synchronization.
 
 #### How to get Supabase credentials:
 
@@ -69,7 +69,7 @@ Then scan the QR code with the Expo Go app on your mobile device.
 ## Project Structure
 
 ```
-Maxpine_ERP/
+Vishray_ERP/
 ├── src/
 │   ├── components/       # Reusable UI components
 │   ├── config/          # Configuration files (Supabase)
@@ -85,7 +85,7 @@ Maxpine_ERP/
 
 ## Database Connection
 
-This ERP app uses the **same database** as Maxpine CRM. The database schema includes:
+This ERP app uses the **same database** as Vishray CRM. The database schema includes:
 
 - **users**: User profiles and authentication
 - **projects**: Real estate projects/inventories
@@ -158,8 +158,8 @@ npx expo start
 
 ## Support
 
-For issues or questions, please contact the Maxpine development team.
+For issues or questions, please contact the Vishray development team.
 
 ## License
 
-Proprietary - Maxpine Technologies
+Proprietary - Vishray Technologies

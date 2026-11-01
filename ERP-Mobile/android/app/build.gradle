@@ -113,9 +113,9 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace 'com.maxpine.erp'
+    namespace 'com.Vishray.erp'
     defaultConfig {
-        applicationId 'com.maxpine.erp'
+        applicationId 'com.Vishray.erp'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

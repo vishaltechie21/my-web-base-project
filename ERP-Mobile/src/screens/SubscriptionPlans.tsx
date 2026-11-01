@@ -49,10 +49,10 @@ export default function SubscriptionPlansScreen({ navigation }: any) {
 
     const PlanCard = ({ plan, highlight, badge }: { plan: any, highlight?: boolean, badge?: string }) => {
         const isCurrent = activeSub?.plan_id === plan.id;
-        
+
         return (
             <View style={[
-                styles.planCard, 
+                styles.planCard,
                 { backgroundColor: colors.cardBackground, borderColor: highlight ? THEME_BLUE : '#E5E7EB' },
                 highlight && styles.planCardHighlight
             ]}>
@@ -61,7 +61,7 @@ export default function SubscriptionPlansScreen({ navigation }: any) {
                         <Text style={styles.popularBadgeText}>MOST POPULAR</Text>
                     </View>
                 )}
-                
+
                 <View style={styles.planHeader}>
                     <View style={styles.planTitleContainer}>
                         <Text style={[styles.planName, { color: colors.text }]}>{plan.plan_name}</Text>
@@ -71,22 +71,22 @@ export default function SubscriptionPlansScreen({ navigation }: any) {
                             </View>
                         )}
                     </View>
-                    
+
                     <View style={styles.priceContainer}>
                         <Text style={[styles.currency, { color: colors.text }]}>₹</Text>
                         <Text style={[styles.priceValue, { color: colors.text }]}>{plan.price}</Text>
                         <Text style={styles.priceDuration}>/month</Text>
                     </View>
-                    
+
                     <Text style={styles.planDesc}>Perfect for {plan.plan_name === 'Basic' ? 'individuals just getting started' : 'growing businesses needing more power'}.</Text>
                 </View>
 
-                <TouchableOpacity 
+                <TouchableOpacity
                     style={[
-                        styles.chooseBtn, 
+                        styles.chooseBtn,
                         highlight ? styles.chooseBtnPrimary : styles.chooseBtnSecondary,
                         isCurrent && styles.buyBtnDisabled
-                    ]} 
+                    ]}
                     onPress={() => !isCurrent && handlePurchase(plan)}
                     disabled={isCurrent}
                 >
@@ -120,7 +120,7 @@ export default function SubscriptionPlansScreen({ navigation }: any) {
     return (
         <SafeAreaView style={[styles.container, { backgroundColor: '#F9FAFB' }]}>
             <StatusBar barStyle="dark-content" />
-            
+
             <View style={styles.header}>
                 <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
                     <Ionicons name="arrow-back" size={24} color="#1F2937" />
@@ -138,16 +138,16 @@ export default function SubscriptionPlansScreen({ navigation }: any) {
                     <View style={styles.heroSection}>
                         <Text style={styles.heroTitle}>Choose the right plan for your business</Text>
                         <Text style={styles.heroSub}>
-                            Unlock premium features and scale your operations with Maxpine. 
+                            Unlock premium features and scale your operations with Vishray.
                             Flexible solutions for businesses of all sizes.
                         </Text>
                     </View>
 
                     {plans.map((plan, index) => (
-                        <PlanCard 
-                            key={plan.id} 
-                            plan={plan} 
-                            highlight={plan.plan_name === 'Professional'} 
+                        <PlanCard
+                            key={plan.id}
+                            plan={plan}
+                            highlight={plan.plan_name === 'Professional'}
                             badge={plan.plan_name === 'Basic' ? 'ENTRY' : plan.plan_name === 'Enterprise' ? 'BEST VALUE' : undefined}
                         />
                     ))}
@@ -177,12 +177,12 @@ const styles = StyleSheet.create({
     heroSection: { alignItems: 'center', marginBottom: 32, marginTop: 10 },
     heroTitle: { fontSize: 28, fontWeight: '800', color: '#111827', textAlign: 'center', lineHeight: 36, letterSpacing: -0.5 },
     heroSub: { fontSize: 16, color: '#6B7280', textAlign: 'center', marginTop: 12, lineHeight: 24, paddingHorizontal: 10 },
-    
-    planCard: { 
-        borderRadius: 24, 
-        borderWidth: 1, 
-        padding: 24, 
-        marginBottom: 24, 
+
+    planCard: {
+        borderRadius: 24,
+        borderWidth: 1,
+        padding: 24,
+        marginBottom: 24,
         position: 'relative',
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
@@ -206,35 +206,35 @@ const styles = StyleSheet.create({
         borderRadius: 20,
     },
     popularBadgeText: { color: 'white', fontSize: 12, fontWeight: '800' },
-    
+
     planHeader: { marginBottom: 24 },
     planTitleContainer: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
     planName: { fontSize: 20, fontWeight: '800', marginRight: 8 },
     entryBadge: { backgroundColor: '#F3F4F6', paddingHorizontal: 10, paddingVertical: 2, borderRadius: 6 },
     entryBadgeText: { fontSize: 10, fontWeight: '800', color: '#6B7280' },
-    
+
     priceContainer: { flexDirection: 'row', alignItems: 'baseline', marginBottom: 12 },
     currency: { fontSize: 24, fontWeight: '700', marginRight: 2 },
     priceValue: { fontSize: 40, fontWeight: '800' },
     priceDuration: { fontSize: 16, color: '#6B7280', marginLeft: 4, fontWeight: '500' },
-    
+
     planDesc: { fontSize: 14, color: '#6B7280', lineHeight: 20 },
-    
+
     chooseBtn: { paddingVertical: 14, borderRadius: 12, alignItems: 'center', marginBottom: 24 },
     chooseBtnPrimary: { backgroundColor: THEME_BLUE },
     chooseBtnSecondary: { backgroundColor: '#F3F4F6' },
     chooseBtnText: { fontSize: 16, fontWeight: '700' },
     textWhite: { color: 'white' },
     buyBtnDisabled: { backgroundColor: '#E5E7EB', opacity: 0.8 },
-    
+
     featuresList: { gap: 16 },
     featureItem: { flexDirection: 'row', alignItems: 'center' },
     featureText: { fontSize: 15, marginLeft: 12, fontWeight: '500' },
-    
-    enterpriseCard: { 
-        backgroundColor: '#EBF5F5', 
-        borderRadius: 24, 
-        padding: 24, 
+
+    enterpriseCard: {
+        backgroundColor: '#EBF5F5',
+        borderRadius: 24,
+        padding: 24,
         marginTop: 16,
         alignItems: 'center'
     },

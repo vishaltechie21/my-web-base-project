@@ -36,7 +36,7 @@ export const translations: Translations = {
     suggestion: { en: 'Suggestion', hi: 'सुझाव' },
     appreciation: { en: 'Appreciation', hi: 'सराहना' },
     additionalComments: { en: 'Additional Comments', hi: 'अतिरिक्त टिप्पणियाँ' },
-    commentPlaceholder: { en: 'Please tell us what we can improve in Maxpine...', hi: 'कृपया हमें बताएं कि हम Maxpine में क्या सुधार कर सकते हैं...' },
+    commentPlaceholder: { en: 'Please tell us what we can improve in Vishray...', hi: 'कृपया हमें बताएं कि हम Vishray में क्या सुधार कर सकते हैं...' },
     screenshots: { en: 'Screenshots (Optional)', hi: 'स्क्रीनशॉट (वैकल्पिक)' },
     upload: { en: 'Upload', hi: 'अपलोड' },
     submitFeedback: { en: 'Submit Feedback', hi: 'फीडबैक भेजें' },

@@ -19,11 +19,11 @@ export default function PropertyDetailsScreen({ route, navigation }: any) {
             PropertyService.isPropertySavedLocal(property.id).then(setIsSaved);
             PropertyService.incrementView(property.id);
         }
-        
+
         // Safety check: Don't show sold/inactive properties to non-owners
         const isOwner = user?.id === property.user_id;
         const isInactive = property.status && !['available', 'active'].includes(property.status.toLowerCase());
-        
+
         if (isInactive && !isOwner) {
             Alert.alert(
                 'Property Unavailable',
@@ -36,7 +36,7 @@ export default function PropertyDetailsScreen({ route, navigation }: any) {
     const handleShare = async () => {
         try {
             await Share.share({
-                message: `Check out this amazing property: ${property.title} for ₹${property.price?.toLocaleString()} located at ${property.location}\n\nVia Maxpine`,
+                message: `Check out this amazing property: ${property.title} for ₹${property.price?.toLocaleString()} located at ${property.location}\n\nVia Vishray`,
             });
         } catch (error) {
             console.error('Error sharing', error);
@@ -47,7 +47,7 @@ export default function PropertyDetailsScreen({ route, navigation }: any) {
         if (!property.id) return;
         const newSavedState = !isSaved;
         setIsSaved(newSavedState);
-        
+
         if (newSavedState) {
             await PropertyService.savePropertyLocal(property);
         } else {
@@ -59,23 +59,23 @@ export default function PropertyDetailsScreen({ route, navigation }: any) {
         const slideSize = event.nativeEvent.layoutMeasurement.width;
         const index = event.nativeEvent.contentOffset.x / slideSize;
         const roundIndex = Math.round(index);
-        
+
         if (currentImageIndex !== roundIndex) {
             setCurrentImageIndex(roundIndex);
         }
     };
 
-    const imagesToDisplay = property.images && property.images.length > 0 
-        ? property.images.map(uri => ({ uri })) 
+    const imagesToDisplay = property.images && property.images.length > 0
+        ? property.images.map(uri => ({ uri }))
         : [require('@/assets/images/banner.png')];
 
     const renderImageDot = (index: number) => (
-        <View 
+        <View
             key={index}
             style={[
-                styles.dot, 
+                styles.dot,
                 currentImageIndex === index ? styles.activeDot : {}
-            ]} 
+            ]}
         />
     );
 
@@ -121,11 +121,11 @@ export default function PropertyDetailsScreen({ route, navigation }: any) {
             vibrate();
             // Create or get chat
             const chat = await ChatService.createOrGetChat(property.id, user.id, property.user_id);
-            
+
             // Send automated schedule message
             const scheduleMsg = `Hello, I'm interested in scheduling a visit for "${property.title}". Please let me know when it's available for a tour.`;
             await ChatService.sendMessage(chat.id, user.id, scheduleMsg);
-            
+
             // Navigate to chat
             navigation.navigate('chatDetail', {
                 chatId: chat.id,
@@ -133,7 +133,7 @@ export default function PropertyDetailsScreen({ route, navigation }: any) {
                 avatar: 'https://i.pravatar.cc/150',
                 propertyId: property.id
             });
-            
+
             alert('Schedule request sent to the agent!');
         } catch (error) {
             console.error('Error scheduling visit:', error);
@@ -164,7 +164,7 @@ export default function PropertyDetailsScreen({ route, navigation }: any) {
     const handleOpenMaps = () => {
         const address = property.location;
         if (!address) return;
-        
+
         const url = Platform.select({
             ios: `maps:0,0?q=${address}`,
             android: `geo:0,0?q=${address}`,
@@ -186,7 +186,7 @@ export default function PropertyDetailsScreen({ route, navigation }: any) {
     return (
         <View style={styles.container}>
             <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-            
+
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
                 {/* Image Header with Carousel */}
                 <View style={styles.headerImageContainer}>
@@ -199,8 +199,8 @@ export default function PropertyDetailsScreen({ route, navigation }: any) {
                         scrollEventThrottle={16}
                         keyExtractor={(_, index) => index.toString()}
                         renderItem={({ item }) => (
-                            <ImageBackground 
-                                source={item.uri ? { uri: item.uri } : item} 
+                            <ImageBackground
+                                source={item.uri ? { uri: item.uri } : item}
                                 style={styles.headerImage}
                             >
                                 <SafeAreaView style={styles.headerSafeArea}>
@@ -239,7 +239,7 @@ export default function PropertyDetailsScreen({ route, navigation }: any) {
                         )}
                     </View>
                     <Text style={styles.title}>{property.title || 'Modern Minimalist Villa'}</Text>
-                    
+
                     <View style={styles.locationContainer}>
                         <Ionicons name="location" size={16} color="#666" style={{ marginTop: 2 }} />
                         <Text style={styles.locationText}>{property.location || 'Location not specified'}</Text>
@@ -264,7 +264,7 @@ export default function PropertyDetailsScreen({ route, navigation }: any) {
                                 {(property.bathrooms! > 0 || property.size_sqft! > 0) && <View style={styles.statDivider} />}
                             </>
                         )}
-                        
+
                         {property.bathrooms !== undefined && property.bathrooms > 0 && (
                             <>
                                 <View style={styles.statItem}>
@@ -275,7 +275,7 @@ export default function PropertyDetailsScreen({ route, navigation }: any) {
                                 {property.size_sqft! > 0 && <View style={styles.statDivider} />}
                             </>
                         )}
-                        
+
                         {property.size_sqft !== undefined && property.size_sqft > 0 && (
                             <View style={styles.statItem}>
                                 <MaterialCommunityIcons name="ruler-square" size={24} color="#20B2AA" />
@@ -283,7 +283,7 @@ export default function PropertyDetailsScreen({ route, navigation }: any) {
                                 <Text style={styles.statLabel}>SQ FT</Text>
                             </View>
                         )}
-                        
+
                         {(!property.bedrooms && !property.bathrooms && !property.size_sqft) && (
                             <View style={styles.statItem}>
                                 <Ionicons name="business" size={24} color="#20B2AA" />

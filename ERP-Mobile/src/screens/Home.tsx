@@ -44,7 +44,7 @@ export default function HomeScreen({ navigation }: any) {
     const [recentProperties, setRecentProperties] = React.useState<PropertyData[]>([]);
     const [refreshing, setRefreshing] = React.useState(false);
     const [checkingLimit, setCheckingLimit] = React.useState(false);
-    
+
     // Dynamic real categories
     const [categories, setCategories] = React.useState([
         { id: '1', title: 'Residential', query: 'Residential', listings: '0 Listings', image: require('@/assets/images/homes.png') },
@@ -80,12 +80,12 @@ export default function HomeScreen({ navigation }: any) {
         try {
             const data = await PropertyService.getProperties();
             setRecentProperties(data.slice(0, 5));
-            
+
             // Calculate real category counts
             const residentialCount = data.filter(p => p.property_category === 'Residential').length;
             const plotsCount = data.filter(p => p.property_category === 'Land' || p.property_category === 'Plot').length;
             const flatsCount = data.filter(p => p.property_category === 'Flat' || p.property_category === 'Commercial' || (p.property_category === 'Residential' && (p.title?.toLowerCase().includes('flat') || p.description?.toLowerCase().includes('flat')))).length;
-            
+
             setCategories([
                 { id: '1', title: 'Residential', query: 'Residential', listings: `${residentialCount} Listings`, image: require('@/assets/images/homes.png') },
                 { id: '2', title: 'Plots & Land', query: 'Land', listings: `${plotsCount} Listings`, image: require('@/assets/images/plots.png') },
@@ -95,7 +95,7 @@ export default function HomeScreen({ navigation }: any) {
             console.error(error);
         }
     };
-    
+
     const visibleNavItems = NAV_ITEMS.filter(item => {
         if (item.label === 'Sell' && (user?.role as string) === 'buyer') {
             return false;
@@ -114,21 +114,21 @@ export default function HomeScreen({ navigation }: any) {
                     <TouchableOpacity onPress={() => navigation.openDrawer()} style={styles.logoContainer}>
                         <Ionicons name="menu" size={28} color={colors.text} />
                     </TouchableOpacity>
-                    <Text style={[styles.headerTitle, { color: colors.text }]}>Maxpine</Text>
+                    <Text style={[styles.headerTitle, { color: colors.text }]}>Vishray</Text>
                 </View>
                 <View style={styles.headerRight}>
                     <TouchableOpacity style={styles.iconButton}>
                         <Ionicons name="notifications-outline" size={24} color={colors.text} />
                         <View style={styles.notificationBadge} />
                     </TouchableOpacity>
-                    <TouchableOpacity 
+                    <TouchableOpacity
                         style={styles.iconButton}
                         onPress={() => { vibrate(); navigation.navigate('profile'); }}
                     >
                         {user?.profile_image ? (
-                            <Image 
-                                source={{ uri: user.profile_image }} 
-                                style={{ width: 34, height: 34, borderRadius: 17 }} 
+                            <Image
+                                source={{ uri: user.profile_image }}
+                                style={{ width: 34, height: 34, borderRadius: 17 }}
                             />
                         ) : (
                             <Ionicons name="person-circle-outline" size={34} color={colors.text} />
@@ -137,15 +137,15 @@ export default function HomeScreen({ navigation }: any) {
                 </View>
             </View>
 
-            <ScrollView 
-                showsVerticalScrollIndicator={false} 
+            <ScrollView
+                showsVerticalScrollIndicator={false}
                 contentContainerStyle={styles.scrollContent}
                 refreshControl={
                     <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[THEME_COLOR]} />
                 }
             >
                 {/* Search Bar */}
-                <TouchableOpacity 
+                <TouchableOpacity
                     style={[styles.searchContainer, { backgroundColor: colors.cardBackground, borderColor: colors.border }]}
                     activeOpacity={0.8}
                     onPress={() => { vibrate(); navigation.navigate('searchProperties'); }}
@@ -183,45 +183,45 @@ export default function HomeScreen({ navigation }: any) {
                 {/* Quick Actions Grid */}
                 <View style={styles.navGrid}>
                     {visibleNavItems.map((item) => (
-                        <TouchableOpacity 
-                            key={item.id} 
+                        <TouchableOpacity
+                            key={item.id}
                             style={styles.navItem}
                             onPress={async () => {
-                            vibrate();
-                            if (!user && (item.label === 'Buy' || item.label === 'Sell')) {
-                                navigation.navigate('roleSelection');
-                                return;
-                            }
-
-                            if (item.label === 'Sell') {
-                                try {
-                                    setCheckingLimit(true);
-                                    const userId = await PropertyService.getUserId();
-                                    const check = await PropertyService.checkListingLimit(userId);
-                                    setCheckingLimit(false);
-                                    if (!check.allowed) {
-                                        Alert.alert(
-                                            'Listing Limit Reach',
-                                            check.reason || 'You have reached your listing limit. Please upgrade to continue.',
-                                            [
-                                                { text: 'Cancel', style: 'cancel' },
-                                                { text: 'View Plans', onPress: () => navigation.navigate('subscriptionPlans') }
-                                            ]
-                                        );
-                                        return;
-                                    }
-                                } catch (error) {
-                                    setCheckingLimit(false);
-                                    console.log('Limit check failed, proceeding to screen', error);
+                                vibrate();
+                                if (!user && (item.label === 'Buy' || item.label === 'Sell')) {
+                                    navigation.navigate('roleSelection');
+                                    return;
                                 }
-                            }
 
-                            if (item.routeName) {
-                                navigation.navigate(item.routeName);
-                            } else {
-                                navigation.navigate('searchProperties');
-                            }
-                        }}
+                                if (item.label === 'Sell') {
+                                    try {
+                                        setCheckingLimit(true);
+                                        const userId = await PropertyService.getUserId();
+                                        const check = await PropertyService.checkListingLimit(userId);
+                                        setCheckingLimit(false);
+                                        if (!check.allowed) {
+                                            Alert.alert(
+                                                'Listing Limit Reach',
+                                                check.reason || 'You have reached your listing limit. Please upgrade to continue.',
+                                                [
+                                                    { text: 'Cancel', style: 'cancel' },
+                                                    { text: 'View Plans', onPress: () => navigation.navigate('subscriptionPlans') }
+                                                ]
+                                            );
+                                            return;
+                                        }
+                                    } catch (error) {
+                                        setCheckingLimit(false);
+                                        console.log('Limit check failed, proceeding to screen', error);
+                                    }
+                                }
+
+                                if (item.routeName) {
+                                    navigation.navigate(item.routeName);
+                                } else {
+                                    navigation.navigate('searchProperties');
+                                }
+                            }}
                         >
                             <View style={[styles.navIconContainer, { backgroundColor: theme === 'dark' ? '#111827' : '#E9EEF1' }]}>
                                 {item.label === 'Sell' && checkingLimit ? (
@@ -248,8 +248,8 @@ export default function HomeScreen({ navigation }: any) {
                 </View>
 
                 {categories.map((cat) => (
-                    <TouchableOpacity 
-                        key={cat.id} 
+                    <TouchableOpacity
+                        key={cat.id}
                         style={styles.categoryCard}
                         activeOpacity={0.9}
                         onPress={() => { vibrate(); navigation.navigate('searchProperties', { initialType: cat.query }); }}
@@ -285,8 +285,8 @@ export default function HomeScreen({ navigation }: any) {
                         </View>
                         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ paddingHorizontal: 20 }}>
                             {recentProperties.map((prop, idx) => (
-                                <TouchableOpacity 
-                                    key={idx} 
+                                <TouchableOpacity
+                                    key={idx}
                                     style={[styles.recentPropCard, { backgroundColor: colors.cardBackground, borderColor: colors.border }]}
                                     onPress={() => { vibrate(); navigation.navigate('propertyDetails', { property: prop }); }}
                                 >
@@ -312,7 +312,7 @@ export default function HomeScreen({ navigation }: any) {
                         </ScrollView>
                     </View>
                 )}
-                
+
                 {/* Spacer padding for bottom tab */}
                 <View style={{ height: 20 }} />
             </ScrollView>
@@ -334,8 +334,8 @@ export default function HomeScreen({ navigation }: any) {
                     <Text style={[styles.tabLabel, { color: colors.text + '80' }]}>Saved</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity style={styles.tabItem} onPress={() => { 
-                    vibrate(); 
+                <TouchableOpacity style={styles.tabItem} onPress={() => {
+                    vibrate();
                     if (!user) {
                         Alert.alert(
                             'Sign In Required',
@@ -347,7 +347,7 @@ export default function HomeScreen({ navigation }: any) {
                         );
                         return;
                     }
-                    navigation.navigate('inquiries'); 
+                    navigation.navigate('inquiries');
                 }}>
                     <Ionicons name="chatbubbles-outline" size={24} color={colors.text + '80'} />
                     <Text style={[styles.tabLabel, { color: colors.text + '80' }]}>Inquiries</Text>
