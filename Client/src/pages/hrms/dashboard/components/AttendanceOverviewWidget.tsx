@@ -60,7 +60,7 @@ export default function AttendanceOverviewWidget({ attendance, loading }: Props)
       </div>
 
       {/* Stats row */}
-      <div className="grid grid-cols-4 gap-2 mb-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
         <div className="hrms-attend-stat">
           <div className="hrms-attend-stat-value text-success">{attendance.presentToday}</div>
           <div className="hrms-attend-stat-label">Present</div>

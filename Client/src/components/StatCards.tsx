@@ -22,6 +22,7 @@ export interface StatCardProps {
   onDragLeave?: (e: React.DragEvent<HTMLDivElement>) => void;
   isDragging?: boolean;
   isDragOver?: boolean;
+  className?: string;
 }
 
 /** All color data uses CSS custom properties – zero hardcoded hex/rgb values. */
@@ -107,6 +108,7 @@ export function StatCard({
   onDragLeave,
   isDragging,
   isDragOver,
+  className,
 }: StatCardProps) {
   const selectedVariant = (variant || 'primary') as keyof typeof VARIANT_STYLES;
   const s = VARIANT_STYLES[selectedVariant] ?? VARIANT_STYLES.primary;
@@ -128,7 +130,7 @@ export function StatCard({
       onDragEnter={onDragEnter}
       onDragLeave={onDragLeave}
       className={[
-        'group relative overflow-hidden rounded-2xl bg-white border transition-all duration-300 select-none',
+        'group relative overflow-hidden rounded-2xl bg-white border transition-all duration-300 select-none last:odd:col-span-2 md:last:odd:col-span-1',
         // base shadow
         'shadow-[0_2px_8px_rgba(0,0,0,0.06)]',
         // active / selected state
@@ -141,7 +143,8 @@ export function StatCard({
         draggable ? 'cursor-grab active:cursor-grabbing' : '',
         isDragging ? 'opacity-40 scale-95 border-dashed border-neutral-400 !shadow-none' : '',
         isDragOver ? 'scale-[1.03] !border-primary border-dashed ring-2 ring-primary/20 z-20 shadow-md' : '',
-      ].join(' ')}
+        className,
+      ].filter(Boolean).join(' ')}
     >
       {/* ── Coloured gradient wash ─────────────────────────────────── */}
       <div
@@ -157,18 +160,58 @@ export function StatCard({
       />
 
       {/* ── Card body ─────────────────────────────────────────────── */}
-      <div className="relative z-10 p-4">
+      {/* Mobile view (< md): Inline layout with Logo, Title, and Value in a single row */}
+      <div className="md:hidden relative z-10 px-2.5 py-2 flex items-center justify-between gap-2 min-h-[42px]">
+        {/* Left: Grip + Icon + Title */}
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          {draggable && (
+            <i
+              className="fas fa-grip-vertical text-[9px] text-neutral-300 opacity-60 shrink-0"
+              title="Drag to reorder"
+            />
+          )}
+          {icon && (
+            <div
+              className={`flex-shrink-0 w-6 h-6 rounded-lg flex items-center justify-center shadow-xs ${s.iconBg}`}
+            >
+              <i className={`${icon} text-[11px] ${s.iconText}`} />
+            </div>
+          )}
+          <span className={`text-[10.5px] font-bold tracking-tight uppercase truncate ${s.labelColor}`}>
+            {title}
+          </span>
+        </div>
 
+        {/* Right: Value + Trend */}
+        <div className="flex items-center gap-1 shrink-0 ml-auto">
+          <span className="text-base font-black text-neutral-800 leading-none">
+            {value}
+          </span>
+          {trend && (
+            <span
+              className={`inline-flex items-center gap-0.5 text-[8px] font-bold px-1 py-0.2 rounded-full shrink-0 ${
+                trendPositive ? 'bg-success/10 text-success' : 'bg-error/10 text-error'
+              }`}
+            >
+              <i className={`fas fa-arrow-${trendPositive ? 'up' : 'down'} text-[6px]`} />
+              {trend.value}%
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Desktop view (>= md): Standard multi-row layout */}
+      <div className="hidden md:block relative z-10 p-4">
         {/* Row 1: Label + Icon */}
         <div className="flex items-start justify-between gap-3 mb-2">
-          <div className="flex items-center gap-1.5 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
             {draggable && (
               <i
                 className="fas fa-grip-vertical text-[10px] text-neutral-300 opacity-50 group-hover:opacity-100 transition-opacity shrink-0"
                 title="Drag to reorder"
               />
             )}
-            <span className={`text-[10px] font-extrabold tracking-[0.12em] uppercase truncate ${s.labelColor}`}>
+            <span className={`text-xs font-extrabold tracking-[0.12em] uppercase truncate ${s.labelColor}`}>
               {title}
             </span>
           </div>
@@ -184,7 +227,7 @@ export function StatCard({
         </div>
 
         {/* Row 2: Value */}
-        <div className="text-2xl font-black text-neutral-800 leading-none tracking-tight mb-1.5">
+        <div className="text-2xl font-black text-neutral-800 leading-none tracking-tight mb-1.5 truncate">
           {value}
         </div>
 

@@ -345,7 +345,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-2 md:gap-6">
         {cardOrder.map((key, index) => {
           switch (key) {
             case 'hours':

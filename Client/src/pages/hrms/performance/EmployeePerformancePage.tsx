@@ -351,7 +351,7 @@ export default function EmployeePerformancePage() {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-4 mb-8">
         {cardOrder.map((key, index) => {
           switch (key) {
             case 'total':

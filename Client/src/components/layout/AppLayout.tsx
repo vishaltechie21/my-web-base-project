@@ -447,9 +447,9 @@ export default function AppLayout() {
   }
 
   return (
-    <div className="h-screen overflow-hidden bg-neutral-50 text-neutral-900">
+    <div className="min-h-dvh overflow-x-hidden bg-neutral-50 text-neutral-900">
       <ActivityTracker />
-      <div className="flex h-full">
+      <div className="flex min-h-dvh">
         
         {activeModule === 'crm' && (
           <aside
@@ -529,7 +529,7 @@ export default function AppLayout() {
         )}
 
         
-        <main className="flex-1 flex flex-col min-h-0 overflow-hidden min-w-0">
+        <main className="flex-1 flex flex-col min-h-0 overflow-x-hidden min-w-0">
           <header className="relative z-50 flex h-16 shrink-0 w-full items-center justify-between gap-3 bg-gradient-to-r from-primary-50/30 via-white to-primary-50/20 border-b border-primary-100/40 shadow-sm px-3 lg:px-5">
 
             {/* ── Left: hamburger + logo/user info ── */}

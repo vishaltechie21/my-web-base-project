@@ -194,7 +194,7 @@ export default function HrDashboard() {
 
       {profile && <NoticeBoard profile={profile} />}
 
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 mb-8">
+      <div className="grid grid-cols-2 gap-2 sm:gap-6 sm:grid-cols-2 lg:grid-cols-4 mb-8">
         {cardOrder.map((key, index) => {
           switch (key) {
             case 'totalEmployee':

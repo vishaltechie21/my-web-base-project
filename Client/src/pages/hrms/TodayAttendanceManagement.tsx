@@ -574,7 +574,7 @@ export default function TodayAttendanceManagement() {
         </div>
       </div>
 
-      <div className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-5">
+      <div className="mb-8 grid grid-cols-2 gap-2 md:grid-cols-5 md:gap-4">
         {cardOrder.map((key, index) => {
           switch (key) {
             case 'salary':

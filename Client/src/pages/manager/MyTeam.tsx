@@ -174,27 +174,25 @@ export default function MyTeam() {
 
       const memberIds = descendants.map((m) => m.id)
       if (memberIds.length > 0) {
-        const countResults = await Promise.all(
-          memberIds.map(async (memberId) => {
-            const { count, error: countError } = await supabase
-              .from('leads')
-              .select('id', { count: 'exact', head: true })
-              .eq('assigned_to', memberId)
-              .or('is_deal.is.null,is_deal.eq.false')
-
-            if (countError) {
-              console.error(`Error fetching lead count for member ${memberId}:`, countError)
-              return { memberId, count: 0 }
-            }
-
-            return { memberId, count: count ?? 0 }
-          })
-        )
-
         const counts: Record<string, number> = {}
-        countResults.forEach(({ memberId, count }) => {
-          counts[memberId] = count
-        })
+        memberIds.forEach(id => { counts[id] = 0; });
+
+        const { data: leadRows, error: countError } = await supabase
+          .from('leads')
+          .select('assigned_to')
+          .in('assigned_to', memberIds)
+          .or('is_deal.is.null,is_deal.eq.false');
+
+        if (countError) {
+          console.error('Error fetching batched lead count for team members:', countError);
+        } else if (leadRows) {
+          leadRows.forEach((row) => {
+            if (row.assigned_to) {
+              counts[row.assigned_to] = (counts[row.assigned_to] || 0) + 1;
+            }
+          });
+        }
+
         setAgentLeadCounts(counts)
       } else {
         setAgentLeadCounts({})

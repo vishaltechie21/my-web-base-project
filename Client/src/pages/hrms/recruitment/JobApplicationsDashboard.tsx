@@ -435,7 +435,7 @@ export default function JobApplicationsDashboard() {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 my-10">
+      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4 my-10">
         {cardOrder.map((key, index) => {
           switch (key) {
             case 'total':

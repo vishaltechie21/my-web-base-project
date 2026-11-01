@@ -22,9 +22,32 @@ export interface CustomRequest extends Request {
   } | undefined;
 }
 
+interface CachedSession {
+  id?: string;
+  is_active: boolean;
+  expiresAt: number;
+}
+
+const SESSION_CACHE_TTL_MS = 45 * 1000; // 45 seconds TTL
+const sessionCache = new Map<string, CachedSession>();
+
+/** Invalidate cached session (e.g. on logout or revocation) */
+export function invalidateSessionCache(token?: string, userId?: string): void {
+  if (token) {
+    sessionCache.delete(token);
+  }
+  if (userId) {
+    for (const [key] of sessionCache.entries()) {
+      if (key.includes(userId)) {
+        sessionCache.delete(key);
+      }
+    }
+  }
+}
+
 /**
  * Validates JWT token and extracts user info
- * Also checks if the session has been revoked (is_active = false in user_sessions)
+ * Also checks if the session has been revoked (is_active = false in user_sessions) with 45s in-memory caching
  */
 export async function authenticateJWT(req: CustomRequest, res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers.authorization
@@ -38,7 +61,6 @@ export async function authenticateJWT(req: CustomRequest, res: Response, next: N
 
   if (!token) {
     // Fallback to legacy headers (x-user-id, x-user-role) ONLY in dev if token is missing
-    // or if we're gradually migrating. But for security, we should ONLY trust JWT.
     const userId = req.headers['x-user-id'] as string | undefined
     const userRole = req.headers['x-user-role'] as string | undefined
     const organizationId = req.headers['x-organization-id'] as string | undefined
@@ -70,32 +92,48 @@ export async function authenticateJWT(req: CustomRequest, res: Response, next: N
     }
 
     let currentSessionId: string | undefined;
+    const cacheKey = `${token}:${decoded.userId}`;
+    const cachedSession = sessionCache.get(cacheKey);
 
-    // Check if the session has been revoked (is_active = false in user_sessions)
-    // This is optional tracking - if the table doesn't exist or query fails, we allow the request
-    try {
-      const { data: sessionData } = await supabase
-        .from('user_sessions')
-        .select('id, is_active')
-        .eq('session_token', token)
-        .eq('user_id', decoded.userId)
-        .single()
-
-      if (sessionData) {
-        currentSessionId = sessionData.id;
-        if (sessionData.is_active === false) {
-          console.log('❌ Session has been revoked:', { userId: decoded.userId });
-          res.status(403).json({ success: false, error: 'Session has been revoked. Please log in again.' })
-          return
-        }
-
-        // ❌ REMOVED: Do NOT auto-update last_activity_at on every API call
-        // Activity should only be updated by explicit user interactions via /api/auth/activity
-        // This prevents background requests (polling, heartbeats, etc.) from keeping sessions alive
+    if (cachedSession && cachedSession.expiresAt > Date.now()) {
+      if (!cachedSession.is_active) {
+        console.log('❌ Session has been revoked (cached):', { userId: decoded.userId });
+        res.status(403).json({ success: false, error: 'Session has been revoked. Please log in again.' });
+        return;
       }
-    } catch (dbError) {
-      // Session tracking is optional - if database query fails, allow the request
-      console.log('⚠️ Session tracking query failed (table may not exist), allowing request:', dbError instanceof Error ? dbError.message : 'Unknown error');
+      currentSessionId = cachedSession.id;
+    } else {
+      // Check if the session has been revoked (is_active = false in user_sessions)
+      try {
+        const { data: sessionData } = await supabase
+          .from('user_sessions')
+          .select('id, is_active')
+          .eq('session_token', token)
+          .eq('user_id', decoded.userId)
+          .single()
+
+        if (sessionData) {
+          currentSessionId = sessionData.id;
+          sessionCache.set(cacheKey, {
+            id: sessionData.id,
+            is_active: sessionData.is_active !== false,
+            expiresAt: Date.now() + SESSION_CACHE_TTL_MS,
+          });
+
+          if (sessionData.is_active === false) {
+            console.log('❌ Session has been revoked:', { userId: decoded.userId });
+            res.status(403).json({ success: false, error: 'Session has been revoked. Please log in again.' })
+            return
+          }
+        } else {
+          sessionCache.set(cacheKey, {
+            is_active: true,
+            expiresAt: Date.now() + SESSION_CACHE_TTL_MS,
+          });
+        }
+      } catch (dbError) {
+        console.log('⚠️ Session tracking query failed (table may not exist), allowing request:', dbError instanceof Error ? dbError.message : 'Unknown error');
+      }
     }
 
     req.userId = decoded.userId
