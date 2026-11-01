@@ -12,24 +12,24 @@
 		40EB95AFBBF7EB89672B127D /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDAB29FAC87D908052E93507 /* ExpoModulesProvider.swift */; };
 		A5392E007D6E0A4DE0DF72E7 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AC58FACE548915D2764D53B9 /* PrivacyInfo.xcprivacy */; };
 		BB2F792D24A3F905000567C9 /* Expo.plist in Resources */ = {isa = PBXBuildFile; fileRef = BB2F792C24A3F905000567C9 /* Expo.plist */; };
-		EDCFB5C79DC0C2F917739FD2 /* libPods-MaxpineERP.a in Frameworks */ = {isa = PBXBuildFile; fileRef = F47BA64AEBC3BDA32E54BC9D /* libPods-MaxpineERP.a */; };
+		EDCFB5C79DC0C2F917739FD2 /* libPods-VishrayERP.a in Frameworks */ = {isa = PBXBuildFile; fileRef = F47BA64AEBC3BDA32E54BC9D /* libPods-VishrayERP.a */; };
 		F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748412D0307B40044C1D9 /* AppDelegate.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		13B07F961A680F5B00A75B9A /* MaxpineERP.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MaxpineERP.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = MaxpineERP/Images.xcassets; sourceTree = "<group>"; };
-		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = MaxpineERP/Info.plist; sourceTree = "<group>"; };
-		1F23D8AF9B07AAFAF4503131 /* Pods-MaxpineERP.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-MaxpineERP.debug.xcconfig"; path = "Target Support Files/Pods-MaxpineERP/Pods-MaxpineERP.debug.xcconfig"; sourceTree = "<group>"; };
-		A1AC7E37B954B17074A8E23A /* Pods-MaxpineERP.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-MaxpineERP.release.xcconfig"; path = "Target Support Files/Pods-MaxpineERP/Pods-MaxpineERP.release.xcconfig"; sourceTree = "<group>"; };
-		AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = SplashScreen.storyboard; path = MaxpineERP/SplashScreen.storyboard; sourceTree = "<group>"; };
-		AC58FACE548915D2764D53B9 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = MaxpineERP/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		13B07F961A680F5B00A75B9A /* VishrayERP.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = VishrayERP.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = VishrayERP/Images.xcassets; sourceTree = "<group>"; };
+		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = VishrayERP/Info.plist; sourceTree = "<group>"; };
+		1F23D8AF9B07AAFAF4503131 /* Pods-VishrayERP.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-VishrayERP.debug.xcconfig"; path = "Target Support Files/Pods-VishrayERP/Pods-VishrayERP.debug.xcconfig"; sourceTree = "<group>"; };
+		A1AC7E37B954B17074A8E23A /* Pods-VishrayERP.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-VishrayERP.release.xcconfig"; path = "Target Support Files/Pods-VishrayERP/Pods-VishrayERP.release.xcconfig"; sourceTree = "<group>"; };
+		AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = SplashScreen.storyboard; path = VishrayERP/SplashScreen.storyboard; sourceTree = "<group>"; };
+		AC58FACE548915D2764D53B9 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = VishrayERP/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		BB2F792C24A3F905000567C9 /* Expo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Expo.plist; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
-		EDAB29FAC87D908052E93507 /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-MaxpineERP/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
-		F11748412D0307B40044C1D9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = MaxpineERP/AppDelegate.swift; sourceTree = "<group>"; };
-		F11748442D0722820044C1D9 /* MaxpineERP-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "MaxpineERP-Bridging-Header.h"; path = "MaxpineERP/MaxpineERP-Bridging-Header.h"; sourceTree = "<group>"; };
-		F47BA64AEBC3BDA32E54BC9D /* libPods-MaxpineERP.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-MaxpineERP.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		EDAB29FAC87D908052E93507 /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-VishrayERP/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
+		F11748412D0307B40044C1D9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = VishrayERP/AppDelegate.swift; sourceTree = "<group>"; };
+		F11748442D0722820044C1D9 /* VishrayERP-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "VishrayERP-Bridging-Header.h"; path = "VishrayERP/VishrayERP-Bridging-Header.h"; sourceTree = "<group>"; };
+		F47BA64AEBC3BDA32E54BC9D /* libPods-VishrayERP.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-VishrayERP.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -37,40 +37,40 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				EDCFB5C79DC0C2F917739FD2 /* libPods-MaxpineERP.a in Frameworks */,
+				EDCFB5C79DC0C2F917739FD2 /* libPods-VishrayERP.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		01F224BDECE9C14A03E258BF /* MaxpineERP */ = {
+		01F224BDECE9C14A03E258BF /* VishrayERP */ = {
 			isa = PBXGroup;
 			children = (
 				EDAB29FAC87D908052E93507 /* ExpoModulesProvider.swift */,
 			);
-			name = MaxpineERP;
+			name = VishrayERP;
 			sourceTree = "<group>";
 		};
-		13B07FAE1A68108700A75B9A /* MaxpineERP */ = {
+		13B07FAE1A68108700A75B9A /* VishrayERP */ = {
 			isa = PBXGroup;
 			children = (
 				F11748412D0307B40044C1D9 /* AppDelegate.swift */,
-				F11748442D0722820044C1D9 /* MaxpineERP-Bridging-Header.h */,
+				F11748442D0722820044C1D9 /* VishrayERP-Bridging-Header.h */,
 				BB2F792B24A3F905000567C9 /* Supporting */,
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */,
 				AC58FACE548915D2764D53B9 /* PrivacyInfo.xcprivacy */,
 			);
-			name = MaxpineERP;
+			name = VishrayERP;
 			sourceTree = "<group>";
 		};
 		2D16E6871FA4F8E400B85C8A /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
 				ED297162215061F000B7C4FE /* JavaScriptCore.framework */,
-				F47BA64AEBC3BDA32E54BC9D /* libPods-MaxpineERP.a */,
+				F47BA64AEBC3BDA32E54BC9D /* libPods-VishrayERP.a */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -78,8 +78,8 @@
 		34AEFF6D624D8D76DFF00357 /* Pods */ = {
 			isa = PBXGroup;
 			children = (
-				1F23D8AF9B07AAFAF4503131 /* Pods-MaxpineERP.debug.xcconfig */,
-				A1AC7E37B954B17074A8E23A /* Pods-MaxpineERP.release.xcconfig */,
+				1F23D8AF9B07AAFAF4503131 /* Pods-VishrayERP.debug.xcconfig */,
+				A1AC7E37B954B17074A8E23A /* Pods-VishrayERP.release.xcconfig */,
 			);
 			name = Pods;
 			path = Pods;
@@ -95,7 +95,7 @@
 		83CBB9F61A601CBA00E9B192 = {
 			isa = PBXGroup;
 			children = (
-				13B07FAE1A68108700A75B9A /* MaxpineERP */,
+				13B07FAE1A68108700A75B9A /* VishrayERP */,
 				832341AE1AAA6A7D00B99B32 /* Libraries */,
 				83CBBA001A601CBA00E9B192 /* Products */,
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
@@ -110,7 +110,7 @@
 		83CBBA001A601CBA00E9B192 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				13B07F961A680F5B00A75B9A /* MaxpineERP.app */,
+				13B07F961A680F5B00A75B9A /* VishrayERP.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -121,13 +121,13 @@
 				BB2F792C24A3F905000567C9 /* Expo.plist */,
 			);
 			name = Supporting;
-			path = MaxpineERP/Supporting;
+			path = VishrayERP/Supporting;
 			sourceTree = "<group>";
 		};
 		C858262D01CB3E970B68AE1A /* ExpoModulesProviders */ = {
 			isa = PBXGroup;
 			children = (
-				01F224BDECE9C14A03E258BF /* MaxpineERP */,
+				01F224BDECE9C14A03E258BF /* VishrayERP */,
 			);
 			name = ExpoModulesProviders;
 			sourceTree = "<group>";
@@ -135,9 +135,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		13B07F861A680F5B00A75B9A /* MaxpineERP */ = {
+		13B07F861A680F5B00A75B9A /* VishrayERP */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "MaxpineERP" */;
+			buildConfigurationList = 13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "VishrayERP" */;
 			buildPhases = (
 				08A4A3CD28434E44B6B9DE2E /* [CP] Check Pods Manifest.lock */,
 				A92008B05423C14F0DBEB416 /* [Expo] Configure project */,
@@ -152,9 +152,9 @@
 			);
 			dependencies = (
 			);
-			name = MaxpineERP;
-			productName = MaxpineERP;
-			productReference = 13B07F961A680F5B00A75B9A /* MaxpineERP.app */;
+			name = VishrayERP;
+			productName = VishrayERP;
+			productReference = 13B07F961A680F5B00A75B9A /* VishrayERP.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -170,7 +170,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 83CBB9FA1A601CBA00E9B192 /* Build configuration list for PBXProject "MaxpineERP" */;
+			buildConfigurationList = 83CBB9FA1A601CBA00E9B192 /* Build configuration list for PBXProject "VishrayERP" */;
 			compatibilityVersion = "Xcode 3.2";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -183,7 +183,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				13B07F861A680F5B00A75B9A /* MaxpineERP */,
+				13B07F861A680F5B00A75B9A /* VishrayERP */,
 			);
 		};
 /* End PBXProject section */
@@ -235,7 +235,7 @@
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"$(DERIVED_FILE_DIR)/Pods-MaxpineERP-checkManifestLockResult.txt",
+				"$(DERIVED_FILE_DIR)/Pods-VishrayERP-checkManifestLockResult.txt",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -248,7 +248,7 @@
 			files = (
 			);
 			inputPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-MaxpineERP/Pods-MaxpineERP-frameworks.sh",
+				"${PODS_ROOT}/Target Support Files/Pods-VishrayERP/Pods-VishrayERP-frameworks.sh",
 				"${PODS_XCFRAMEWORKS_BUILD_DIR}/CFNetworkSDK/CFNetworkSDK.framework/CFNetworkSDK",
 				"${PODS_XCFRAMEWORKS_BUILD_DIR}/CashfreeAnalyticsSDK/CashfreeAnalyticsSDK.framework/CashfreeAnalyticsSDK",
 				"${PODS_XCFRAMEWORKS_BUILD_DIR}/CashfreePG/CashfreePG.framework/CashfreePG",
@@ -271,7 +271,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-MaxpineERP/Pods-MaxpineERP-frameworks.sh\"\n";
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-VishrayERP/Pods-VishrayERP-frameworks.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
 		800E24972A6A228C8D4807E9 /* [CP] Copy Pods Resources */ = {
@@ -280,7 +280,7 @@
 			files = (
 			);
 			inputPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-MaxpineERP/Pods-MaxpineERP-resources.sh",
+				"${PODS_ROOT}/Target Support Files/Pods-VishrayERP/Pods-VishrayERP-resources.sh",
 				"${PODS_CONFIGURATION_BUILD_DIR}/AppAuth/AppAuthCore_Privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/EXConstants/EXConstants.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/EXConstants/ExpoConstants_privacy.bundle",
@@ -315,7 +315,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-MaxpineERP/Pods-MaxpineERP-resources.sh\"\n";
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-VishrayERP/Pods-VishrayERP-resources.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
 		A92008B05423C14F0DBEB416 /* [Expo] Configure project */ = {
@@ -329,18 +329,18 @@
 			inputPaths = (
 				"$(SRCROOT)/.xcode.env",
 				"$(SRCROOT)/.xcode.env.local",
-				"$(SRCROOT)/MaxpineERP/MaxpineERP.entitlements",
-				"$(SRCROOT)/Pods/Target Support Files/Pods-MaxpineERP/expo-configure-project.sh",
+				"$(SRCROOT)/VishrayERP/VishrayERP.entitlements",
+				"$(SRCROOT)/Pods/Target Support Files/Pods-VishrayERP/expo-configure-project.sh",
 			);
 			name = "[Expo] Configure project";
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"$(SRCROOT)/Pods/Target Support Files/Pods-MaxpineERP/ExpoModulesProvider.swift",
+				"$(SRCROOT)/Pods/Target Support Files/Pods-VishrayERP/ExpoModulesProvider.swift",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# This script configures Expo modules and generates the modules provider file.\nbash -l -c \"./Pods/Target\\ Support\\ Files/Pods-MaxpineERP/expo-configure-project.sh\"\n";
+			shellScript = "# This script configures Expo modules and generates the modules provider file.\nbash -l -c \"./Pods/Target\\ Support\\ Files/Pods-VishrayERP/expo-configure-project.sh\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -359,18 +359,18 @@
 /* Begin XCBuildConfiguration section */
 		13B07F941A680F5B00A75B9A /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 1F23D8AF9B07AAFAF4503131 /* Pods-MaxpineERP.debug.xcconfig */;
+			baseConfigurationReference = 1F23D8AF9B07AAFAF4503131 /* Pods-VishrayERP.debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGN_ENTITLEMENTS = MaxpineERP/MaxpineERP.entitlements;
+				CODE_SIGN_ENTITLEMENTS = VishrayERP/VishrayERP.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_BITCODE = NO;
 				GCC_PREPROCESSOR_DEFINITIONS = (
 					"$(inherited)",
 					"FB_SONARKIT_ENABLED=1",
 				);
-				INFOPLIST_FILE = MaxpineERP/Info.plist;
+				INFOPLIST_FILE = VishrayERP/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -383,9 +383,9 @@
 					"-lc++",
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
-				PRODUCT_BUNDLE_IDENTIFIER = com.maxpine.erp;
-				PRODUCT_NAME = MaxpineERP;
-				SWIFT_OBJC_BRIDGING_HEADER = "MaxpineERP/MaxpineERP-Bridging-Header.h";
+				PRODUCT_BUNDLE_IDENTIFIER = com.Vishray.erp;
+				PRODUCT_NAME = VishrayERP;
+				SWIFT_OBJC_BRIDGING_HEADER = "VishrayERP/VishrayERP-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -395,13 +395,13 @@
 		};
 		13B07F951A680F5B00A75B9A /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = A1AC7E37B954B17074A8E23A /* Pods-MaxpineERP.release.xcconfig */;
+			baseConfigurationReference = A1AC7E37B954B17074A8E23A /* Pods-VishrayERP.release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGN_ENTITLEMENTS = MaxpineERP/MaxpineERP.entitlements;
+				CODE_SIGN_ENTITLEMENTS = VishrayERP/VishrayERP.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
-				INFOPLIST_FILE = MaxpineERP/Info.plist;
+				INFOPLIST_FILE = VishrayERP/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -414,9 +414,9 @@
 					"-lc++",
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
-				PRODUCT_BUNDLE_IDENTIFIER = com.maxpine.erp;
-				PRODUCT_NAME = MaxpineERP;
-				SWIFT_OBJC_BRIDGING_HEADER = "MaxpineERP/MaxpineERP-Bridging-Header.h";
+				PRODUCT_BUNDLE_IDENTIFIER = com.Vishray.erp;
+				PRODUCT_NAME = VishrayERP;
+				SWIFT_OBJC_BRIDGING_HEADER = "VishrayERP/VishrayERP-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VERSIONING_SYSTEM = "apple-generic";
@@ -544,7 +544,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "MaxpineERP" */ = {
+		13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "VishrayERP" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				13B07F941A680F5B00A75B9A /* Debug */,
@@ -553,7 +553,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		83CBB9FA1A601CBA00E9B192 /* Build configuration list for PBXProject "MaxpineERP" */ = {
+		83CBB9FA1A601CBA00E9B192 /* Build configuration list for PBXProject "VishrayERP" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				83CBBA201A601CBA00E9B192 /* Debug */,

@@ -1,4 +1,4 @@
-package com.maxpine.erp
+package com.Vishray.erp
 import expo.modules.splashscreen.SplashScreenManager
 
 import android.os.Build

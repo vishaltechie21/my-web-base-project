@@ -4,16 +4,49 @@ import type { CrmUserProfile } from '../types/user'
 import { mapToCrmUserProfile } from '../types/user'
 import { supabase } from '../lib/supabase'
 
-export function useProfile() {
-  const [data, setData] = useState<CrmUserProfile | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+// Shared module-level state across all useProfile consumers
+let sharedProfile: CrmUserProfile | null = null
+let sharedLoading = true
+let sharedError: string | null = null
+let inFlightFetch: Promise<CrmUserProfile | null> | null = null
+let lastFetchedAt = 0
+const PROFILE_TTL_MS = 60000
 
-  const loadProfile = useCallback(async () => {
+const subscribers = new Set<() => void>()
+
+function notifySubscribers() {
+  subscribers.forEach((callback) => {
     try {
-      setLoading(true)
+      callback()
+    } catch (e) {
+      console.error('Error notifying profile subscriber:', e)
+    }
+  })
+}
 
-      // Get user ID from unified session
+export function invalidateProfileCache(): void {
+  sharedProfile = null
+  lastFetchedAt = 0
+  inFlightFetch = null
+  UserService.clearCurrentUserProfileCache()
+  notifySubscribers()
+}
+
+async function fetchSharedProfile(forceFresh = false): Promise<CrmUserProfile | null> {
+  const isFresh = !forceFresh && sharedProfile && (Date.now() - lastFetchedAt < PROFILE_TTL_MS)
+  if (isFresh) {
+    return sharedProfile
+  }
+
+  if (inFlightFetch) {
+    return inFlightFetch
+  }
+
+  inFlightFetch = (async () => {
+    sharedLoading = true
+    sharedError = null
+
+    try {
       const savedSession = localStorage.getItem('user_session')
       let userId: string | null = null
 
@@ -28,77 +61,92 @@ export function useProfile() {
       }
 
       if (!userId) {
-        setData(null)
-        setLoading(false)
-        return
+        sharedProfile = null
+        sharedLoading = false
+        notifySubscribers()
+        return null
       }
 
-      // Own profile — /api/users/me (no users.view permission required)
-      const user = await UserService.getCurrentUserProfile();
-
+      const user = await UserService.getCurrentUserProfile(forceFresh)
       if (!user) {
-        setData(null)
-        setLoading(false)
-        return
+        sharedProfile = null
+        sharedLoading = false
+        notifySubscribers()
+        return null
       }
 
-      const profile: CrmUserProfile | null = mapToCrmUserProfile(user);
+      const profile: CrmUserProfile | null = mapToCrmUserProfile(user)
 
-      // If user doesn't have organization_token but has organization_id, fetch it from organization
       if (profile && !profile.organization_token && profile.organization_id) {
         try {
           const { data: orgData, error: orgError } = await supabase
             .from('users')
             .select('organization_token')
             .eq('id', profile.organization_id)
-            .single();
+            .single()
           if (!orgError && orgData?.organization_token) {
-            profile.organization_token_inherited = orgData.organization_token;
+            profile.organization_token_inherited = orgData.organization_token
           }
         } catch (orgErr) {
-          console.error('Error fetching org token inherited:', orgErr);
+          console.error('Error fetching org token inherited:', orgErr)
         }
       }
 
-      setData(profile)
+      sharedProfile = profile
+      lastFetchedAt = Date.now()
+      sharedError = null
+      return profile
     } catch (e) {
       console.error('Profile loading error:', e)
-      setError(e instanceof Error ? e.message : 'Failed to load profile')
+      sharedError = e instanceof Error ? e.message : 'Failed to load profile'
+      return null
     } finally {
-      setLoading(false)
+      sharedLoading = false
+      inFlightFetch = null
+      notifySubscribers()
     }
+  })()
+
+  return inFlightFetch
+}
+
+// Global listeners for session changes
+if (typeof window !== 'undefined') {
+  window.addEventListener('sessionUpdated', () => {
+    invalidateProfileCache()
+    fetchSharedProfile(true)
+  })
+
+  window.addEventListener('storage', (e: StorageEvent) => {
+    if (e.key === 'user_session') {
+      invalidateProfileCache()
+      fetchSharedProfile(true)
+    }
+  })
+}
+
+export function useProfile() {
+  const [data, setData] = useState<CrmUserProfile | null>(sharedProfile)
+  const [loading, setLoading] = useState<boolean>(sharedProfile ? false : sharedLoading)
+  const [error, setError] = useState<string | null>(sharedError)
+
+  const syncState = useCallback(() => {
+    setData(sharedProfile)
+    setLoading(sharedLoading)
+    setError(sharedError)
   }, [])
 
   useEffect(() => {
-    let mounted = true
+    subscribers.add(syncState)
 
-    // Load profile on mount
-    loadProfile()
-
-    // Listen for session changes via custom event
-    const handleSessionChange = () => {
-      if (mounted) {
-        loadProfile()
-      }
-    }
-
-    // Listen for localStorage changes (cross-tab)
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === 'user_session' && mounted) {
-        loadProfile()
-      }
-    }
-
-    // Listen for custom session update event
-    window.addEventListener('sessionUpdated', handleSessionChange)
-    window.addEventListener('storage', handleStorageChange)
+    // Trigger single deduplicated fetch if not yet fetched or stale
+    fetchSharedProfile()
 
     return () => {
-      mounted = false
-      window.removeEventListener('sessionUpdated', handleSessionChange)
-      window.removeEventListener('storage', handleStorageChange)
+      subscribers.delete(syncState)
     }
-  }, [loadProfile])
+  }, [syncState])
 
-  return { data, loading, error }
+  return { data, loading, error, refetch: () => fetchSharedProfile(true) }
 }
+

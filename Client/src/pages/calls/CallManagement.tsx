@@ -1,5 +1,2 @@
-import CallManagement from '../../components/CallManagement';
-
-export default function CallManagementPage() {
-  return <CallManagement />;
-}
+export * from '../crm/calls/CallManagement';
+export { default } from '../crm/calls/CallManagement';

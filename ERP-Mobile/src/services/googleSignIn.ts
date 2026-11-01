@@ -116,7 +116,7 @@ export const signInWithGoogle = async (): Promise<GoogleUserInfo> => {
       console.error('');
       console.error('📋 [Google Sign-In] Steps to fix:');
       console.error('   1. Go to: https://console.cloud.google.com');
-      console.error('   2. Select your project (maxpineerp)');
+      console.error('   2. Select your project (Vishrayerp)');
       console.error('   3. Go to: APIs & Services → Credentials');
       console.error('   4. Find your Android OAuth 2.0 Client ID');
       console.error('   5. Edit it and verify SHA-1 and package name match above');

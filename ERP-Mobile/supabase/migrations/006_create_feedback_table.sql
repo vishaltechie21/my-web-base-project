@@ -1,4 +1,4 @@
--- Recreating feedback schema based on Maxpine CRM Migration 089
+-- Recreating feedback schema based on Vishray CRM Migration 089
 -- and adding mobile-specific extensions
 
 -- Enable UUID extension if not enabled

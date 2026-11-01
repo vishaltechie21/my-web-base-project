@@ -32,7 +32,7 @@ const THEME_BLUE = '#20B1A9';
 const DARK_BLUE = '#198F88';
 
 const AVAILABLE_AMENITIES = [
-    'Swimming Pool', 'Gym', 'Car Parking', '24/7 Security', 
+    'Swimming Pool', 'Gym', 'Car Parking', '24/7 Security',
     'Power Backup', 'Lift', 'Club House', 'Park',
     'CCTV', 'Water Supply', 'Gas Pipeline', 'Fire Safety'
 ];
@@ -86,7 +86,7 @@ export default function AddPropertyScreen({ navigation, route }: any) {
         landmark: '',
         negotiable: 'No',
         maintenance: '',
-        
+
         // Step 3 - Rent Specific
         security_deposit: '',
         maintenance_charges: '',
@@ -129,7 +129,7 @@ export default function AddPropertyScreen({ navigation, route }: any) {
     React.useEffect(() => {
         if (route.params?.editProperty) {
             const p = route.params.editProperty;
-            
+
             // Map location back to fields
             let addr = '', cty = '', pin = '';
             if (p.location) {
@@ -242,7 +242,7 @@ export default function AddPropertyScreen({ navigation, route }: any) {
         try {
             // Upload images to Cloudinary
             const uploadedImageUrls = await Promise.all(
-                formData.images.map(uri => 
+                formData.images.map(uri =>
                     uri.startsWith('http') ? uri : UploadService.uploadFile(uri, 'properties')
                 )
             );
@@ -277,7 +277,7 @@ export default function AddPropertyScreen({ navigation, route }: any) {
                 landmark: formData.landmark,
                 state: formData.state,
                 pincode: formData.pincode,
-                
+
                 // Rent fields
                 security_deposit: Number(formData.security_deposit.replace(/[^0-9.]/g, '') || 0),
                 maintenance_charges: Number(formData.maintenance_charges.replace(/[^0-9.]/g, '') || 0),
@@ -313,7 +313,7 @@ export default function AddPropertyScreen({ navigation, route }: any) {
             }
         } catch (error: any) {
             console.error('Submit Error:', error);
-            
+
             // Check for specific subscription error codes
             if (error.message.includes('Limit reached') || error.message.includes('limit') || error.message.includes('subscription')) {
                 // Try to get detailed info if possible
@@ -358,7 +358,7 @@ export default function AddPropertyScreen({ navigation, route }: any) {
 
         if (!result.canceled && result.assets) {
             const newImageUris = result.assets.map((asset: any) => asset.uri);
-            
+
             // Add them to local state first for immediate preview
             setFormData(prev => ({ ...prev, images: [...prev.images, ...newImageUris] }));
 
@@ -368,7 +368,7 @@ export default function AddPropertyScreen({ navigation, route }: any) {
                 try {
                     console.log('☁️ Uploading selected image to Cloudinary:', uri);
                     const cloudUrl = await UploadService.uploadFile(uri, 'properties');
-                    
+
                     // Replace the local URI with the Cloudinary URL in formData and remove from uploading status
                     setFormData(prev => ({
                         ...prev,
@@ -386,13 +386,13 @@ export default function AddPropertyScreen({ navigation, route }: any) {
                         delete next[uri];
                         return next;
                     });
-                    
+
                     // Remove the failed image from state
                     setFormData(prev => ({
                         ...prev,
                         images: prev.images.filter(img => img !== uri)
                     }));
-                    
+
                     if (Platform.OS === 'web') alert(`Failed to upload image: ${error.message}`);
                     else Alert.alert('Upload Error', `Failed to upload image: ${error.message}`);
                 }
@@ -594,13 +594,13 @@ export default function AddPropertyScreen({ navigation, route }: any) {
                         {AVAILABLE_AMENITIES.map(amenity => {
                             const isSelected = formData.amenities.includes(amenity);
                             return (
-                                <TouchableOpacity 
+                                <TouchableOpacity
                                     key={amenity}
                                     style={[styles.amenityBadge, isSelected && styles.amenityBadgeActive]}
                                     onPress={() => {
                                         setFormData(prev => ({
                                             ...prev,
-                                            amenities: isSelected 
+                                            amenities: isSelected
                                                 ? prev.amenities.filter(a => a !== amenity)
                                                 : [...prev.amenities, amenity]
                                         }));
@@ -646,15 +646,15 @@ export default function AddPropertyScreen({ navigation, route }: any) {
                             </View>
                             <Text style={styles.modalTitle}>Listing Limit Reached</Text>
                             <Text style={styles.modalSub}>
-                                Your current free plan allows for only <Text style={{ fontWeight: 'bold', color: '#333' }}>1 active property listing</Text>. 
+                                Your current free plan allows for only <Text style={{ fontWeight: 'bold', color: '#333' }}>1 active property listing</Text>.
                                 Upgrade to our Premium tier to unlock unlimited listings and advanced analytics.
                             </Text>
                         </View>
 
                         {myActiveProperties.length > 0 && (
                             <View style={styles.currentListingCard}>
-                                <Image 
-                                    source={myActiveProperties[0].images?.[0] ? { uri: myActiveProperties[0].images[0] } : require('@/assets/images/banner.png')} 
+                                <Image
+                                    source={myActiveProperties[0].images?.[0] ? { uri: myActiveProperties[0].images[0] } : require('@/assets/images/banner.png')}
                                     style={styles.currentListingImg}
                                 />
                                 <View style={styles.currentListingInfo}>
@@ -671,8 +671,8 @@ export default function AddPropertyScreen({ navigation, route }: any) {
                             </View>
                         )}
 
-                        <TouchableOpacity 
-                            style={styles.upgradeBtn} 
+                        <TouchableOpacity
+                            style={styles.upgradeBtn}
                             onPress={() => {
                                 setShowSubscriptionModal(false);
                                 navigation.navigate('subscriptionPlans');
@@ -683,8 +683,8 @@ export default function AddPropertyScreen({ navigation, route }: any) {
                             <Ionicons name="arrow-forward" size={20} color="white" style={{ marginLeft: 'auto' }} />
                         </TouchableOpacity>
 
-                        <TouchableOpacity 
-                            style={styles.deactivateSecondaryBtn} 
+                        <TouchableOpacity
+                            style={styles.deactivateSecondaryBtn}
                             onPress={() => {
                                 // If they have multiple, maybe show a list, otherwise just deactivate the only one
                                 if (myActiveProperties.length === 1) {
@@ -699,8 +699,8 @@ export default function AddPropertyScreen({ navigation, route }: any) {
                             <Text style={styles.deactivateSecondaryBtnText}>Deactivate Existing Property</Text>
                         </TouchableOpacity>
 
-                        <TouchableOpacity 
-                            style={{ alignSelf: 'center', marginTop: 24 }} 
+                        <TouchableOpacity
+                            style={{ alignSelf: 'center', marginTop: 24 }}
                             onPress={() => setShowSubscriptionModal(false)}
                         >
                             <Text style={{ color: '#9CA3AF', fontSize: 16, fontWeight: '500' }}>Maybe Later</Text>
@@ -708,7 +708,7 @@ export default function AddPropertyScreen({ navigation, route }: any) {
 
                         <View style={styles.modalFooter}>
                             <Text style={styles.footerText}>
-                                Need more help? <Text style={{ color: THEME_BLUE, fontWeight: 'bold' }}>Contact Maxpine Support</Text>. Plans start as low as ₹99/mo.
+                                Need more help? <Text style={{ color: THEME_BLUE, fontWeight: 'bold' }}>Contact Vishray Support</Text>. Plans start as low as ₹99/mo.
                             </Text>
                         </View>
                     </ScrollView>
@@ -743,9 +743,9 @@ export default function AddPropertyScreen({ navigation, route }: any) {
                 <Text style={styles.label}>Maintenance Charges</Text>
                 <View style={styles.tabRow}>
                     {['Monthly', 'Quarterly'].map((period) => (
-                        <TouchableOpacity 
-                            key={period} 
-                            style={[styles.tabBtn, formData.maintenance_period === period && styles.tabBtnActive]} 
+                        <TouchableOpacity
+                            key={period}
+                            style={[styles.tabBtn, formData.maintenance_period === period && styles.tabBtnActive]}
                             onPress={() => updateField('maintenance_period', period)}
                         >
                             <Text style={[styles.tabText, formData.maintenance_period === period && styles.tabTextActive]}>{period}</Text>
@@ -764,7 +764,7 @@ export default function AddPropertyScreen({ navigation, route }: any) {
             <View style={styles.row}>
                 <View style={{ flex: 1, marginRight: 10 }}>
                     <Text style={styles.label}>Agreement Duration</Text>
-                    <TouchableOpacity 
+                    <TouchableOpacity
                         style={styles.dropdownWrapper}
                         onPress={() => showOptionPicker('Agreement Duration', ['11 Months', '1 Year', '2 Years', '3 Years', '5 Years'], 'agreement_duration')}
                     >
@@ -774,7 +774,7 @@ export default function AddPropertyScreen({ navigation, route }: any) {
                 </View>
                 <View style={{ flex: 1 }}>
                     <Text style={styles.label}>Notice Period</Text>
-                    <TouchableOpacity 
+                    <TouchableOpacity
                         style={styles.dropdownWrapper}
                         onPress={() => showOptionPicker('Notice Period', ['1 Month', '2 Months', '3 Months', '6 Months'], 'notice_period')}
                     >
@@ -802,13 +802,13 @@ export default function AddPropertyScreen({ navigation, route }: any) {
                 {['Family', 'Bachelors', 'Company', 'Any'].map(tenant => {
                     const isSelected = formData.preferred_tenants.includes(tenant);
                     return (
-                        <TouchableOpacity 
+                        <TouchableOpacity
                             key={tenant}
                             style={[styles.amenityBadge, isSelected && styles.amenityBadgeActive]}
                             onPress={() => {
                                 setFormData(prev => ({
                                     ...prev,
-                                    preferred_tenants: isSelected 
+                                    preferred_tenants: isSelected
                                         ? prev.preferred_tenants.filter(t => t !== tenant)
                                         : [...prev.preferred_tenants, tenant]
                                 }));
@@ -835,7 +835,7 @@ export default function AddPropertyScreen({ navigation, route }: any) {
 
             <View style={styles.inputContainer}>
                 <Text style={styles.label}>Payment Period</Text>
-                <TouchableOpacity 
+                <TouchableOpacity
                     style={styles.dropdownWrapper}
                     onPress={() => showOptionPicker('Payment Period', ['Monthly', 'Quarterly', 'Half-Yearly', 'Yearly'], 'lease_payment_period')}
                 >
@@ -888,15 +888,15 @@ export default function AddPropertyScreen({ navigation, route }: any) {
                 <Text style={styles.label}>Maintenance Responsibility</Text>
                 <View style={styles.row}>
                     {['Owner', 'Tenant'].map((resp) => (
-                        <TouchableOpacity 
-                            key={resp} 
+                        <TouchableOpacity
+                            key={resp}
                             style={[styles.radioItem, { marginRight: 20 }]}
                             onPress={() => updateField('maintenance_responsibility', resp)}
                         >
-                            <Ionicons 
-                                name={formData.maintenance_responsibility === resp ? "radio-button-on" : "radio-button-off"} 
-                                size={22} 
-                                color={formData.maintenance_responsibility === resp ? THEME_BLUE : '#888'} 
+                            <Ionicons
+                                name={formData.maintenance_responsibility === resp ? "radio-button-on" : "radio-button-off"}
+                                size={22}
+                                color={formData.maintenance_responsibility === resp ? THEME_BLUE : '#888'}
                             />
                             <Text style={styles.radioLabel}>{resp}</Text>
                         </TouchableOpacity>
@@ -912,7 +912,7 @@ export default function AddPropertyScreen({ navigation, route }: any) {
 
             {formData.listing_type === 'Rent' && renderRentFields()}
             {formData.listing_type === 'Lease' && renderLeaseFields()}
-            
+
             {formData.listing_type === 'Sell' && (
                 <>
                     <InputField
@@ -940,7 +940,7 @@ export default function AddPropertyScreen({ navigation, route }: any) {
             )}
 
             <Text style={[styles.sectionTitle, { marginTop: 20, fontSize: 18 }]}>Location & Media</Text>
-            
+
             <InputField label="Address Line 1 *" icon="location-outline" value={formData.address_line1} onChange={(v: string) => updateField('address_line1', v)} placeholder="House/Flat No, Building Name" maxLength={100} error={formErrors.address_line1} />
             <InputField label="Landmark (Optional)" icon="flag-outline" value={formData.landmark} onChange={(v: string) => updateField('landmark', v)} placeholder="e.g. Near City Center Mall" maxLength={50} />
 
@@ -966,7 +966,7 @@ export default function AddPropertyScreen({ navigation, route }: any) {
                         {formData.images.map((uri, index) => {
                             const isUploading = uploadingImages[uri];
                             const isCloudinary = uri.includes('cloudinary');
-                            
+
                             return (
                                 <View key={index} style={styles.imagePreviewContainer}>
                                     <Image source={{ uri }} style={styles.imagePreview} />
@@ -1014,8 +1014,8 @@ export default function AddPropertyScreen({ navigation, route }: any) {
                     ))}
                 </View>
 
-                <ScrollView 
-                    showsVerticalScrollIndicator={false} 
+                <ScrollView
+                    showsVerticalScrollIndicator={false}
                     contentContainerStyle={styles.scroll}
                     keyboardShouldPersistTaps="handled"
                 >

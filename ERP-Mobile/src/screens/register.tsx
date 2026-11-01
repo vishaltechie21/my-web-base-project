@@ -1440,7 +1440,7 @@ export default function RegisterScreen({ onBack, onLogin, onSignupSuccess, agent
         <View style={styles.decorativeCircleTop} />
 
         <View style={styles.headerSection}>
-          <Image source={require('@/assets/images/Maxpine_logo.png')} style={styles.logo} />
+          <Image source={require('@/assets/images/Vishray_logo.png')} style={styles.logo} />
         </View>
 
 
@@ -1541,7 +1541,7 @@ export default function RegisterScreen({ onBack, onLogin, onSignupSuccess, agent
             </View>
             <Text style={styles.successTitle}>Registration Submitted!</Text>
             <Text style={styles.successMessage}>
-              Welcome to Maxpine. Your registration is successful and pending admin approval. You will be able to login once approved.
+              Welcome to Vishray. Your registration is successful and pending admin approval. You will be able to login once approved.
             </Text>
 
             <TouchableOpacity

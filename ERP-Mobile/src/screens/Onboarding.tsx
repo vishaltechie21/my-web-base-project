@@ -66,9 +66,9 @@ export default function OnboardingScreen({ route, navigation }: Props) {
         budget_range: '',
     });
 
-    console.log('✅ [ONBOARDING] Form initialized with:', { 
-        full_name: formData.full_name, 
-        email: formData.email 
+    console.log('✅ [ONBOARDING] Form initialized with:', {
+        full_name: formData.full_name,
+        email: formData.email
     });
 
     const updateField = (field: string, value: string) => {
@@ -362,7 +362,7 @@ export default function OnboardingScreen({ route, navigation }: Props) {
                     {/* Logo Section */}
                     <View style={styles.logoContainer}>
                         <Image
-                            source={require('@/assets/images/Maxpine_logo.png')}
+                            source={require('@/assets/images/Vishray_logo.png')}
                             style={styles.logo}
                             resizeMode="contain"
                         />
@@ -428,7 +428,7 @@ export default function OnboardingScreen({ route, navigation }: Props) {
                                 label="Email Address *"
                                 icon="mail-outline"
                                 value={formData.email}
-                                   onChange={(v: string) => updateField('email', v.trim())}
+                                onChange={(v: string) => updateField('email', v.trim())}
                                 placeholder="john@example.com"
                                 keyboardType="email-address"
                                 maxLength={50}
@@ -444,7 +444,7 @@ export default function OnboardingScreen({ route, navigation }: Props) {
                                 icon="business-outline"
                                 value={formData.company_name}
                                 onChange={(v: string) => updateField('company_name', v)}
-                                placeholder="e.g. Maxpine Technologies"
+                                placeholder="e.g. Vishray Technologies"
                                 maxLength={50}
                             />
                             <InputField

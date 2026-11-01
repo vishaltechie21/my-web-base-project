@@ -1,5 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { AuthProvider } from "./components/layout/AuthProvider";
 import { AuthorizationProvider } from "./components/layout/AuthorizationProvider";
 import { PermissionProvider } from "./components/layout/PermissionProvider";
@@ -18,168 +18,8 @@ import { SocketProvider } from "./components/layout/SocketProvider";
 import { CallProvider } from "./context/CallContext";
 import AppLayout from "./components/layout/AppLayout";
 import SubscriptionGuard from "./components/layout/SubscriptionGuard";
-import Login from "./pages/auth/Login";
-import Dashboard from "./pages/dashboard/Dashboard";
-import PermissionsPage from "./components/PermissionsPage";
-import Leads from "./pages/leads/Leads";
-import LeadProfile from "./pages/lead_profile/lead_profile";
-import LeadWhatsapp from "./pages/lead_profile/lead_whatsapp";
-import Deals from "./pages/deals/Deals";
-import AgentUnitReleaseRequests from "./pages/deals/AgentUnitReleaseRequests";
-import AddOrganization from "./pages/organizations/AddOrganization";
-import Organizations from "./pages/organizations/Organizations";
-import OrganizationDetails from "./pages/organizations/OrganizationDetails";
-import OrganizationTokens from "./pages/organizations/OrganizationTokens";
-import MyOrganization from "./pages/organizations/MyOrganization";
-import CreateUser from "./pages/organizations/CreateUser";
-import UsersList from "./pages/users/UsersList";
-import ManageChannelPartners from "./pages/users/ManageChannelPartners";
-import ManageIndependentTeam from "./pages/users/ManageIndependentTeam";
-import LeadManagement from "./pages/lead-management/LeadManagement";
-import CreateAssignmentRule from "./pages/lead-management/CreateAssignmentRule";
-
-import "./App.css";
-import { Toaster } from "sonner";
-import LeadForm from "./pages/leads/CreateLeads";
-import ImportLeads from "./pages/leads/ImportLeads";
-import CreateSampleFilePage from "./pages/leads/CreateSampleFilePage";
 import TeamPageRouter from "./components/layout/TeamPageRouter";
 import UnitReleaseRequestsRouter from "./components/layout/UnitReleaseRequestsRouter";
-import ProfileSettings from "./pages/profile/ProfileSettings";
-import DatabaseStudio from "./pages/admin/DatabaseStudio";
-import ManageInventory from "./pages/manager/ManageInventory";
-import HrmsProfileSettings from "./pages/hrms/ProfileSettings";
-import GoogleAdsCallback from "./pages/integrations/GoogleAdsCallback";
-import GoogleAdsDashboard from "./pages/google-ads/Dashboard";
-import GoogleAdsCampaigns from "./pages/google-ads/Campaigns";
-import GoogleAdsCampaignDetails from "./pages/google-ads/CampaignDetails";
-import GoogleAdsAdGroups from "./pages/google-ads/AdGroups";
-import GoogleAdsAdGroupDetails from "./pages/google-ads/AdGroupDetails";
-import GoogleAdsKeywords from "./pages/google-ads/Keywords";
-import GoogleAdsKeywordDetails from "./pages/google-ads/KeywordDetails";
-import GoogleAdsAds from "./pages/google-ads/Ads";
-import GoogleAdsAdDetails from "./pages/google-ads/AdDetails";
-import GoogleAdsReports from "./pages/google-ads/Reports";
-import GoogleAdsConversions from "./pages/google-ads/Conversions";
-import GoogleAdsConversionDetails from "./pages/google-ads/ConversionDetails";
-import GoogleAdsAudiences from "./pages/google-ads/Audiences";
-import GoogleAdsBiddingStrategies from "./pages/google-ads/BiddingStrategies";
-import GoogleAdsSearchTerms from "./pages/google-ads/SearchTerms";
-import GoogleAdsOptimization from "./pages/google-ads/Optimization";
-import MetaAdsCallback from "./pages/integrations/MetaAdsCallback";
-import LinkedInAdsCallback from "./pages/integrations/LinkedInAdsCallback";
-import XAdsCallback from "./pages/integrations/XAdsCallback";
-import TataTeleConfig from "./pages/integrations/TataTeleConfig";
-import CallerDeskConfig from "./pages/integrations/Callerdeskconfig";
-import IvrWaleConfig from "./pages/integrations/IvrWaleConfig";
-import MetaWebhookConfig from "./pages/integrations/MetaWebhookConfig";
-import CallingPlatforms from "./pages/integrations/CallingPlatforms";
-import AdPlatforms from "./pages/integrations/AdPlatforms";
-import MetaManualLinkPage from "./pages/integrations/MetaManualLinkPage";
-import WebsiteIntegrations from "./pages/integrations/WebsiteIntegrations";
-import WebhookIntegrations from "./pages/integrations/WebhookIntegrations";
-import WhatsAppTemplates from "./pages/integrations/WhatsAppTemplates";
-import WhatsAppConversations from "./pages/integrations/WhatsAppConversations";
-import WhatsAppHistory from "./pages/integrations/WhatsAppHistory";
-import WhatsAppWorkflow from "./pages/integrations/WhatsAppWorkflow";
-import WhatsAppWorkflowBuilder from "./pages/integrations/WhatsAppWorkflowBuilder";
-import WhatsAppDemoChat from "./pages/integrations/WhatsAppDemoChat";
-import LiveMessages from "./pages/messages/LiveMessages";
-
-// Removed CallManagementPage in favor of IvrWalePage
-import CallDetails from "./pages/calls/CallDetails";
-import MissedCalls from "./pages/calls/MissedCalls";
-import CompletedCalls from "./pages/calls/CompletedCalls";
-import TataTelePage from "./pages/calls/TataTele";
-import CallerDeskPage from "./pages/calls/CallerDesk";
-import IvrWalePage from "./pages/calls/IvrWale";
-import CallHistoryPage from "./pages/calls/CallHistory";
-import CallerLivePage from "./pages/calls/CallerLive";
-import Activities from "./pages/activities/Activities";
-import PrivacyPolicy from "./pages/auth/PrivacyPolicy";
-import TermsOfService from "./pages/auth/TermsOfService";
-import Support from "./pages/auth/Support";
-import SupportTickets from "./pages/SupportTickets";
-import SupportTicketDetail from "./pages/SupportTicketDetail";
-import Projects from "./pages/projects/Projects";
-import CreateProject from "./pages/projects/CreateProject";
-import EditProject from "./pages/projects/EditProject";
-import ProjectDetail from "./pages/projects/ProjectDetail";
-import OverdueUnits from "./pages/inventory/OverdueUnits";
-import OverduePriceUnits from "./pages/inventory/OverduePriceUnits";
-import InventoryDashboard from "./pages/inventory/InventoryDashboard";
-import InventoryStatusDetails from "./pages/inventory/InventoryStatusDetails";
-import HRMSDashboard from "./pages/hrms/Dashboard";
-import Employees from "./pages/hrms/Employees";
-import EmployeeProfile from "./pages/hrms/EmployeeProfile";
-import Attendance from "./pages/hrms/Attendance";
-import Leaves from "./pages/hrms/Leaves";
-import Performance from "./pages/hrms/Performance";
-import Documents from "./pages/hrms/EmployeeDocuments";
-import ManageDocuments from "./pages/hrms/ManageDocuments";
-import TeamDocuments from "./pages/hrms/TeamDocuments";
-import Tasks from "./pages/hrms/Tasks";
-import Onboarding from "./pages/hrms/Onboarding";
-import CreateOnboarding from "./pages/hrms/onboarding/CreateOnboarding";
-import OnboardingDetail from "./pages/hrms/onboarding/OnboardingDetail";
-import OnboardingChecklists from "./pages/hrms/onboarding/OnboardingChecklists";
-import Offboarding from "./pages/hrms/Offboarding";
-import CreateOffboarding from "./pages/hrms/offboarding/CreateOffboarding";
-import OffboardingChecklists from "./pages/hrms/offboarding/OffboardingChecklists";
-import JobApplicationsDashboard from './pages/hrms/recruitment/JobApplicationsDashboard'
-import JobApplicationDetail from './pages/hrms/recruitment/JobApplicationDetail'
-import RecruitmentDashboard from './pages/hrms/recruitment/RecruitmentDashboard'
-import RecruitmentDetail from './pages/hrms/recruitment/RecruitmentDetail'
-import CreateApplication from './pages/hrms/recruitment/CreateApplication'
-import OffboardingDetail from "./pages/hrms/offboarding/OffboardingDetail";
-import MyOffboardingStatus from "./pages/hrms/offboarding/MyOffboardingStatus";
-import NativePayrollDashboard from "./pages/hrms/NativePayrollDashboard";
-import PayrollIntegration from "./pages/hrms/PayrollIntegration";
-import MySalary from "./pages/hrms/MySalary";
-import BiometricIntegration from "./pages/hrms/BiometricIntegration";
-import MyPerformance from "./pages/hrms/performance/MyPerformance";
-import EmployeePerformancePage from "./pages/hrms/performance/EmployeePerformancePage";
-import OrganizationAnalytics from "./pages/hrms/performance/OrganizationAnalytics";
-import TeamPerformance from "./pages/hrms/TeamPerformance";
-import OrganizationAnalyticsCRM from "./pages/organizations/Analytics";
-import OrganizationHrList from "./pages/organizations/hr/HrList";
-import CreateHr from "./pages/organizations/hr/CreateHr";
-import AssignHr from "./pages/organizations/hr/AssignHr";
-import HrEmployees from "./pages/hr/HrEmployees";
-import HrLeaves from "./pages/hr/HrLeaves";
-import ManageNotices from "./pages/hr/ManageNotices";
-import ManualAttendance from "./pages/hrms/ManualAttendance";
-import WorkingShifts from "./pages/hrms/WorkingShifts";
-import EmployeeAttendanceDetail from "./pages/hrms/EmployeeAttendanceDetail";
-import TodayAttendanceManagement from "./pages/hrms/TodayAttendanceManagement";
-import LeavePolicy from "./pages/hrms/leaves/LeavePolicy";
-import LeaveApprovals from "./pages/hrms/leaves/LeaveApprovals";
-import LeaveApply from "./pages/hrms/leaves/LeaveApply";
-import LeaveBalance from "./pages/hrms/leaves/LeaveBalance";
-import TeamLeaves from "./pages/hrms/leaves/TeamLeaves";
-import FeedbackList from "./pages/feedback/FeedbackList";
-import AccountsDashboard from "./modules/accounts/pages/AccountsDashboard";
-import VoucherListPage from "./modules/accounts/pages/VoucherListPage";
-import MastersListPage from "./modules/accounts/pages/MastersListPage";
-import AccountsReportsPage from "./modules/accounts/pages/ReportsPage";
-import CreateFeedback from "./pages/feedback/CreateFeedback";
-import FeedbackDetail from "./pages/feedback/FeedbackDetail";
-import PlanManagement from "./pages/subscriptions/PlanManagement";
-import ClientSubscriptions from "./pages/subscriptions/ClientSubscriptions";
-import CreateSubscription from "./pages/subscriptions/CreateSubscription";
-import SubscriptionRequests from "./pages/subscriptions/SubscriptionRequests";
-import MySubscription from "./pages/subscriptions/MySubscription";
-import PropertyAnalyticsDetail from "./pages/organizations/PropertyAnalyticsDetail";
-import AnalyticsMetricDetail from "./pages/organizations/AnalyticsMetricDetail";
-import AppraisalDashboard from "./pages/hrms/AppraisalDashboard";
-import EmployeeAppraisalView from "./pages/hrms/EmployeeAppraisalView";
-import PerformanceDashboard from "./pages/performance/PerformanceDashboard";
-import AgentPerformanceReport from "./pages/performance/AgentPerformanceReport";
-import CommunicationsTest from "./pages/tools/CommunicationsTest";
-import CreateNotice from "./pages/hr/CreateNotice";
-import ActiveSessions from './pages/sessions/ActiveSessions'
-import ActivityLogs from './pages/sessions/ActivityLogs'
-import ReportsPage from './pages/sessions/Reports'
 import { useProfile } from "./hooks/useProfile";
 import { usePermissions } from "./components/layout/permissions-context";
 import { useFeatures } from "./hooks/useFeatures";
@@ -188,13 +28,170 @@ import { useAuth } from "./components/layout/auth-context";
 import { RoleBasedRedirect } from "./components/layout/RoleBasedRedirect";
 import { resolveHomeRoute, resolveDashboardRoute } from "./utils/resolveHomeRoute";
 import { getCanonicalRoute } from "./utils/canonicalRoutes";
-import NoAccess from "./pages/NoAccess";
 import Loader from "./components/Loader";
-
-import Departments from "./pages/hrms/department/Departments";
-
-import { ThemeProvider } from './context/ThemeContext'
+import { ThemeProvider } from './context/ThemeContext';
 import type { CrmRole } from "./types/user";
+import { Toaster } from "sonner";
+import "./App.css";
+
+// Lazy-loaded routes for code splitting and instant page load
+const Login = lazy(() => import("./pages/auth/Login"));
+const Dashboard = lazy(() => import("./pages/crm/dashboard/Dashboard"));
+const PermissionsPage = lazy(() => import("./components/PermissionsPage"));
+const Leads = lazy(() => import("./pages/crm/leads/Leads"));
+const LeadProfile = lazy(() => import("./pages/crm/lead_profile/lead_profile"));
+const LeadWhatsapp = lazy(() => import("./pages/crm/lead_profile/lead_whatsapp"));
+const Deals = lazy(() => import("./pages/crm/deals/Deals"));
+const AgentUnitReleaseRequests = lazy(() => import("./pages/crm/deals/AgentUnitReleaseRequests"));
+const AddOrganization = lazy(() => import("./pages/organizations/AddOrganization"));
+const Organizations = lazy(() => import("./pages/organizations/Organizations"));
+const OrganizationDetails = lazy(() => import("./pages/organizations/OrganizationDetails"));
+const OrganizationTokens = lazy(() => import("./pages/organizations/OrganizationTokens"));
+const MyOrganization = lazy(() => import("./pages/organizations/MyOrganization"));
+const CreateUser = lazy(() => import("./pages/organizations/CreateUser"));
+const UsersList = lazy(() => import("./pages/users/UsersList"));
+const ManageChannelPartners = lazy(() => import("./pages/users/ManageChannelPartners"));
+const ManageIndependentTeam = lazy(() => import("./pages/users/ManageIndependentTeam"));
+const LeadManagement = lazy(() => import("./pages/crm/lead-management/LeadManagement"));
+const CreateAssignmentRule = lazy(() => import("./pages/crm/lead-management/CreateAssignmentRule"));
+const LeadForm = lazy(() => import("./pages/crm/leads/CreateLeads"));
+const ImportLeads = lazy(() => import("./pages/crm/leads/ImportLeads"));
+const CreateSampleFilePage = lazy(() => import("./pages/crm/leads/CreateSampleFilePage"));
+const ProfileSettings = lazy(() => import("./pages/profile/ProfileSettings"));
+const DatabaseStudio = lazy(() => import("./pages/admin/DatabaseStudio"));
+const ManageInventory = lazy(() => import("./pages/manager/ManageInventory"));
+const HrmsProfileSettings = lazy(() => import("./pages/hrms/ProfileSettings"));
+const GoogleAdsCallback = lazy(() => import("./pages/crm/integrations/GoogleAdsCallback"));
+const GoogleAdsDashboard = lazy(() => import("./pages/crm/google-ads/Dashboard"));
+const GoogleAdsCampaigns = lazy(() => import("./pages/crm/google-ads/Campaigns"));
+const GoogleAdsCampaignDetails = lazy(() => import("./pages/crm/google-ads/CampaignDetails"));
+const GoogleAdsAdGroups = lazy(() => import("./pages/crm/google-ads/AdGroups"));
+const GoogleAdsAdGroupDetails = lazy(() => import("./pages/crm/google-ads/AdGroupDetails"));
+const GoogleAdsKeywords = lazy(() => import("./pages/crm/google-ads/Keywords"));
+const GoogleAdsKeywordDetails = lazy(() => import("./pages/crm/google-ads/KeywordDetails"));
+const GoogleAdsAds = lazy(() => import("./pages/crm/google-ads/Ads"));
+const GoogleAdsAdDetails = lazy(() => import("./pages/crm/google-ads/AdDetails"));
+const GoogleAdsReports = lazy(() => import("./pages/crm/google-ads/Reports"));
+const GoogleAdsConversions = lazy(() => import("./pages/crm/google-ads/Conversions"));
+const GoogleAdsConversionDetails = lazy(() => import("./pages/crm/google-ads/ConversionDetails"));
+const GoogleAdsAudiences = lazy(() => import("./pages/crm/google-ads/Audiences"));
+const GoogleAdsBiddingStrategies = lazy(() => import("./pages/crm/google-ads/BiddingStrategies"));
+const GoogleAdsSearchTerms = lazy(() => import("./pages/crm/google-ads/SearchTerms"));
+const GoogleAdsOptimization = lazy(() => import("./pages/crm/google-ads/Optimization"));
+const MetaAdsCallback = lazy(() => import("./pages/crm/integrations/MetaAdsCallback"));
+const LinkedInAdsCallback = lazy(() => import("./pages/crm/integrations/LinkedInAdsCallback"));
+const XAdsCallback = lazy(() => import("./pages/crm/integrations/XAdsCallback"));
+const TataTeleConfig = lazy(() => import("./pages/crm/integrations/TataTeleConfig"));
+const CallerDeskConfig = lazy(() => import("./pages/crm/integrations/Callerdeskconfig"));
+const IvrWaleConfig = lazy(() => import("./pages/crm/integrations/IvrWaleConfig"));
+const MetaWebhookConfig = lazy(() => import("./pages/crm/integrations/MetaWebhookConfig"));
+const CallingPlatforms = lazy(() => import("./pages/crm/integrations/CallingPlatforms"));
+const AdPlatforms = lazy(() => import("./pages/crm/integrations/AdPlatforms"));
+const MetaManualLinkPage = lazy(() => import("./pages/crm/integrations/MetaManualLinkPage"));
+const WebsiteIntegrations = lazy(() => import("./pages/crm/integrations/WebsiteIntegrations"));
+const WebhookIntegrations = lazy(() => import("./pages/crm/integrations/WebhookIntegrations"));
+const WhatsAppTemplates = lazy(() => import("./pages/crm/integrations/WhatsAppTemplates"));
+const WhatsAppConversations = lazy(() => import("./pages/crm/integrations/WhatsAppConversations"));
+const WhatsAppHistory = lazy(() => import("./pages/crm/integrations/WhatsAppHistory"));
+const WhatsAppWorkflow = lazy(() => import("./pages/crm/integrations/WhatsAppWorkflow"));
+const WhatsAppWorkflowBuilder = lazy(() => import("./pages/crm/integrations/WhatsAppWorkflowBuilder"));
+const WhatsAppDemoChat = lazy(() => import("./pages/crm/integrations/WhatsAppDemoChat"));
+const LiveMessages = lazy(() => import("./pages/crm/messages/LiveMessages"));
+const CallDetails = lazy(() => import("./pages/crm/calls/CallDetails"));
+const MissedCalls = lazy(() => import("./pages/crm/calls/MissedCalls"));
+const CompletedCalls = lazy(() => import("./pages/crm/calls/CompletedCalls"));
+const TataTelePage = lazy(() => import("./pages/crm/calls/TataTele"));
+const CallerDeskPage = lazy(() => import("./pages/crm/calls/CallerDesk"));
+const IvrWalePage = lazy(() => import("./pages/crm/calls/IvrWale"));
+const CallHistoryPage = lazy(() => import("./pages/crm/calls/CallHistory"));
+const CallerLivePage = lazy(() => import("./pages/crm/calls/CallerLive"));
+const Activities = lazy(() => import("./pages/crm/activities/Activities"));
+const PrivacyPolicy = lazy(() => import("./pages/auth/PrivacyPolicy"));
+const TermsOfService = lazy(() => import("./pages/auth/TermsOfService"));
+const Support = lazy(() => import("./pages/auth/Support"));
+const SupportTickets = lazy(() => import("./pages/crm/SupportTickets"));
+const SupportTicketDetail = lazy(() => import("./pages/crm/SupportTicketDetail"));
+const Projects = lazy(() => import("./pages/crm/projects/Projects"));
+const CreateProject = lazy(() => import("./pages/crm/projects/CreateProject"));
+const EditProject = lazy(() => import("./pages/crm/projects/EditProject"));
+const ProjectDetail = lazy(() => import("./pages/crm/projects/ProjectDetail"));
+const OverdueUnits = lazy(() => import("./pages/crm/inventory/OverdueUnits"));
+const OverduePriceUnits = lazy(() => import("./pages/crm/inventory/OverduePriceUnits"));
+const InventoryDashboard = lazy(() => import("./pages/crm/inventory/InventoryDashboard"));
+const InventoryStatusDetails = lazy(() => import("./pages/crm/inventory/InventoryStatusDetails"));
+const HRMSDashboard = lazy(() => import("./pages/hrms/Dashboard"));
+const Employees = lazy(() => import("./pages/hrms/Employees"));
+const EmployeeProfile = lazy(() => import("./pages/hrms/EmployeeProfile"));
+const Attendance = lazy(() => import("./pages/hrms/Attendance"));
+const Leaves = lazy(() => import("./pages/hrms/Leaves"));
+const Performance = lazy(() => import("./pages/hrms/Performance"));
+const Documents = lazy(() => import("./pages/hrms/EmployeeDocuments"));
+const ManageDocuments = lazy(() => import("./pages/hrms/ManageDocuments"));
+const TeamDocuments = lazy(() => import("./pages/hrms/TeamDocuments"));
+const Tasks = lazy(() => import("./pages/hrms/Tasks"));
+const Onboarding = lazy(() => import("./pages/hrms/Onboarding"));
+const CreateOnboarding = lazy(() => import("./pages/hrms/onboarding/CreateOnboarding"));
+const OnboardingDetail = lazy(() => import("./pages/hrms/onboarding/OnboardingDetail"));
+const OnboardingChecklists = lazy(() => import("./pages/hrms/onboarding/OnboardingChecklists"));
+const Offboarding = lazy(() => import("./pages/hrms/Offboarding"));
+const CreateOffboarding = lazy(() => import("./pages/hrms/offboarding/CreateOffboarding"));
+const OffboardingChecklists = lazy(() => import("./pages/hrms/offboarding/OffboardingChecklists"));
+const JobApplicationsDashboard = lazy(() => import('./pages/hrms/recruitment/JobApplicationsDashboard'));
+const JobApplicationDetail = lazy(() => import('./pages/hrms/recruitment/JobApplicationDetail'));
+const RecruitmentDashboard = lazy(() => import('./pages/hrms/recruitment/RecruitmentDashboard'));
+const RecruitmentDetail = lazy(() => import('./pages/hrms/recruitment/RecruitmentDetail'));
+const CreateApplication = lazy(() => import('./pages/hrms/recruitment/CreateApplication'));
+const OffboardingDetail = lazy(() => import("./pages/hrms/offboarding/OffboardingDetail"));
+const MyOffboardingStatus = lazy(() => import("./pages/hrms/offboarding/MyOffboardingStatus"));
+const NativePayrollDashboard = lazy(() => import("./pages/hrms/NativePayrollDashboard"));
+const PayrollIntegration = lazy(() => import("./pages/hrms/PayrollIntegration"));
+const MySalary = lazy(() => import("./pages/hrms/MySalary"));
+const BiometricIntegration = lazy(() => import("./pages/hrms/BiometricIntegration"));
+const MyPerformance = lazy(() => import("./pages/hrms/performance/MyPerformance"));
+const EmployeePerformancePage = lazy(() => import("./pages/hrms/performance/EmployeePerformancePage"));
+const OrganizationAnalytics = lazy(() => import("./pages/hrms/performance/OrganizationAnalytics"));
+const TeamPerformance = lazy(() => import("./pages/hrms/TeamPerformance"));
+const OrganizationAnalyticsCRM = lazy(() => import("./pages/organizations/Analytics"));
+const OrganizationHrList = lazy(() => import("./pages/organizations/hr/HrList"));
+const CreateHr = lazy(() => import("./pages/organizations/hr/CreateHr"));
+const AssignHr = lazy(() => import("./pages/organizations/hr/AssignHr"));
+const HrEmployees = lazy(() => import("./pages/hrms/HrEmployees"));
+const HrLeaves = lazy(() => import("./pages/hrms/HrLeaves"));
+const ManageNotices = lazy(() => import("./pages/hrms/notices/ManageNotices"));
+const ManualAttendance = lazy(() => import("./pages/hrms/ManualAttendance"));
+const WorkingShifts = lazy(() => import("./pages/hrms/WorkingShifts"));
+const EmployeeAttendanceDetail = lazy(() => import("./pages/hrms/EmployeeAttendanceDetail"));
+const TodayAttendanceManagement = lazy(() => import("./pages/hrms/TodayAttendanceManagement"));
+const LeavePolicy = lazy(() => import("./pages/hrms/leaves/LeavePolicy"));
+const LeaveApprovals = lazy(() => import("./pages/hrms/leaves/LeaveApprovals"));
+const LeaveApply = lazy(() => import("./pages/hrms/leaves/LeaveApply"));
+const LeaveBalance = lazy(() => import("./pages/hrms/leaves/LeaveBalance"));
+const TeamLeaves = lazy(() => import("./pages/hrms/leaves/TeamLeaves"));
+const FeedbackList = lazy(() => import("./pages/feedback/FeedbackList"));
+const CreateFeedback = lazy(() => import("./pages/feedback/CreateFeedback"));
+const FeedbackDetail = lazy(() => import("./pages/feedback/FeedbackDetail"));
+const PlanManagement = lazy(() => import("./pages/subscriptions/PlanManagement"));
+const ClientSubscriptions = lazy(() => import("./pages/subscriptions/ClientSubscriptions"));
+const CreateSubscription = lazy(() => import("./pages/subscriptions/CreateSubscription"));
+const SubscriptionRequests = lazy(() => import("./pages/subscriptions/SubscriptionRequests"));
+const MySubscription = lazy(() => import("./pages/subscriptions/MySubscription"));
+const PropertyAnalyticsDetail = lazy(() => import("./pages/organizations/PropertyAnalyticsDetail"));
+const AnalyticsMetricDetail = lazy(() => import("./pages/organizations/AnalyticsMetricDetail"));
+const AppraisalDashboard = lazy(() => import("./pages/hrms/AppraisalDashboard"));
+const EmployeeAppraisalView = lazy(() => import("./pages/hrms/EmployeeAppraisalView"));
+const PerformanceDashboard = lazy(() => import("./pages/performance/PerformanceDashboard"));
+const AgentPerformanceReport = lazy(() => import("./pages/performance/AgentPerformanceReport"));
+const CommunicationsTest = lazy(() => import("./pages/tools/CommunicationsTest"));
+const CreateNotice = lazy(() => import("./pages/hrms/notices/CreateNotice"));
+const ActiveSessions = lazy(() => import('./pages/sessions/ActiveSessions'));
+const ActivityLogs = lazy(() => import('./pages/sessions/ActivityLogs'));
+const ReportsPage = lazy(() => import('./pages/sessions/Reports'));
+const Departments = lazy(() => import("./pages/hrms/department/Departments"));
+const NoAccess = lazy(() => import("./pages/NoAccess"));
+const AccountsDashboard = lazy(() => import("./modules/accounts/pages/AccountsDashboard"));
+const VoucherListPage = lazy(() => import("./modules/accounts/pages/VoucherListPage"));
+const MastersListPage = lazy(() => import("./modules/accounts/pages/MastersListPage"));
+const AccountsReportsPage = lazy(() => import("./modules/accounts/pages/ReportsPage"));
 
 export default function App() {
   return (
@@ -209,7 +206,8 @@ export default function App() {
                   <FeatureProvider>
                     <FormProvider>
                       <ModuleProvider>
-                        <Routes>
+                        <Suspense fallback={<Loader fullScreen />}>
+                          <Routes>
                           <Route path="/" element={<RootRedirect />} />
                           <Route path="/login" element={<Login />} />
                           <Route path="/privacy" element={<PrivacyPolicy />} />
@@ -2519,6 +2517,7 @@ export default function App() {
                           </Route>
                           <Route path="*" element={<RoleBasedRedirect />} />
                         </Routes>
+                        </Suspense>
                       </ModuleProvider>
                     </FormProvider>
                   </FeatureProvider>

@@ -27,38 +27,72 @@ interface AuthorizationApiResponse {
   error?: string;
 }
 
-export async function fetchAuthorizationBundle(): Promise<AuthorizationBundle | null> {
-  try {
-    const response = await fetch(`${API_BASE_URL}/api/v2/auth/permissions`, {
-      headers: getAuthHeaders(),
-    });
+let inFlightBundlePromise: Promise<AuthorizationBundle | null> | null = null;
+let cachedBundle: { data: AuthorizationBundle | null; timestamp: number } | null = null;
+const BUNDLE_TTL_MS = 60000;
 
-    if (!response.ok) {
-      return null;
+export function invalidateAuthorizationBundleCache(): void {
+  cachedBundle = null;
+  inFlightBundlePromise = null;
+}
+
+export async function fetchAuthorizationBundle(forceFresh = false): Promise<AuthorizationBundle | null> {
+  if (!forceFresh && cachedBundle) {
+    const isFresh = Date.now() - cachedBundle.timestamp < BUNDLE_TTL_MS;
+    if (isFresh) {
+      return cachedBundle.data;
     }
-
-    const json = (await response.json()) as AuthorizationApiResponse;
-    if (!json.success || !json.data) {
-      return null;
-    }
-
-    const permissions = validatePermissions(json.data.legacy_permissions ?? []);
-    const features = validateFeatures(json.data.features ?? []);
-
-    return {
-      auth_mode: json.data.auth_mode,
-      system_role: json.data.system_role,
-      account_class: json.data.account_class,
-      designation_id: json.data.designation_id,
-      legacy_permissions: permissions,
-      features,
-    };
-  } catch (error) {
-    console.error('Error fetching authorization bundle:', error);
-    return null;
   }
+
+  if (inFlightBundlePromise) {
+    return inFlightBundlePromise;
+  }
+
+  inFlightBundlePromise = (async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v2/auth/permissions`, {
+        headers: getAuthHeaders(),
+      });
+
+      if (!response.ok) {
+        return null;
+      }
+
+      const json = (await response.json()) as AuthorizationApiResponse;
+      if (!json.success || !json.data) {
+        return null;
+      }
+
+      const permissions = validatePermissions(json.data.legacy_permissions ?? []);
+      const features = validateFeatures(json.data.features ?? []);
+
+      const result: AuthorizationBundle = {
+        auth_mode: json.data.auth_mode,
+        system_role: json.data.system_role,
+        account_class: json.data.account_class,
+        designation_id: json.data.designation_id,
+        legacy_permissions: permissions,
+        features,
+      };
+
+      cachedBundle = {
+        data: result,
+        timestamp: Date.now(),
+      };
+
+      return result;
+    } catch (error) {
+      console.error('Error fetching authorization bundle:', error);
+      return null;
+    } finally {
+      inFlightBundlePromise = null;
+    }
+  })();
+
+  return inFlightBundlePromise;
 }
 
 export function isEnforcedAuthMode(mode: OrgAuthMode | undefined): boolean {
   return mode === 'dual' || mode === 'new_only' || mode === 'shadow';
 }
+
