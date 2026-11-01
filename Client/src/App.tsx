@@ -158,6 +158,10 @@ import LeaveApply from "./pages/hrms/leaves/LeaveApply";
 import LeaveBalance from "./pages/hrms/leaves/LeaveBalance";
 import TeamLeaves from "./pages/hrms/leaves/TeamLeaves";
 import FeedbackList from "./pages/feedback/FeedbackList";
+import AccountsDashboard from "./modules/accounts/pages/AccountsDashboard";
+import VoucherListPage from "./modules/accounts/pages/VoucherListPage";
+import MastersListPage from "./modules/accounts/pages/MastersListPage";
+import AccountsReportsPage from "./modules/accounts/pages/ReportsPage";
 import CreateFeedback from "./pages/feedback/CreateFeedback";
 import FeedbackDetail from "./pages/feedback/FeedbackDetail";
 import PlanManagement from "./pages/subscriptions/PlanManagement";
@@ -2478,6 +2482,24 @@ export default function App() {
                                 <ActivityLogs />
                               </AuthorizedRoute>
                             } />
+
+                            {/* ACCOUNTS MODULE ROUTES */}
+                            <Route path="/accounts" element={<Navigate to="/accounts/dashboard" replace />} />
+                            <Route path="/accounts/dashboard" element={<AccountsDashboard />} />
+                            <Route path="/accounts/vouchers/:type" element={<VoucherListPage />} />
+                            <Route path="/accounts/sales/:type" element={<VoucherListPage />} />
+                            <Route path="/accounts/purchase/:type" element={<VoucherListPage />} />
+                            <Route path="/accounts/automation/:type" element={<VoucherListPage />} />
+                            <Route path="/accounts/banking/:subpage" element={<VoucherListPage />} />
+                            <Route path="/accounts/gst/:subpage" element={<VoucherListPage />} />
+                            <Route path="/accounts/budgets/:subpage" element={<VoucherListPage />} />
+                            <Route path="/accounts/period-close/:subpage" element={<VoucherListPage />} />
+                            <Route path="/accounts/audit/:subpage" element={<VoucherListPage />} />
+                            <Route path="/accounts/controls/:subpage" element={<VoucherListPage />} />
+                            <Route path="/accounts/approvals/:type" element={<VoucherListPage />} />
+                            <Route path="/accounts/masters/:entity" element={<MastersListPage />} />
+                            <Route path="/accounts/reports/:reportId" element={<AccountsReportsPage />} />
+                            <Route path="/accounts/settings/:subpage" element={<MastersListPage />} />
 
 
                             {/* Phase 3: legacy role-prefixed bookmarks â†’ canonical tree */}

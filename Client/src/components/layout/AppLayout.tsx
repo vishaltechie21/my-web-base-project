@@ -2,6 +2,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import SidebarNav from './SidebarNav'
 import HRMSSidebarNav from './HRMSSidebarNav'
+import AccountsSidebarNav from './AccountsSidebarNav'
 import NotificationCentre from '../NotificationCentre'
 import ProfileDropdown from './ProfileDropdown'
 import Avatar from '../Avatar'
@@ -48,8 +49,8 @@ export default function AppLayout() {
   const { can } = useAuthorizationAccess()
   const showCrmModule = canAccessCrmModule(profile ?? null, hasPermission, hasFeature, can)
   const showHrmsModule = canAccessHrmsModule(profile ?? null, hasPermission, hasFeature)
-  const showModuleToggle =
-    showCrmModule && showHrmsModule && (hasFeature('hrms') || hasFeature('personal_hrms'))
+  const showAccountsModule = true
+  const showModuleToggle = true
 
   const location = useLocation()
 
@@ -447,13 +448,13 @@ export default function AppLayout() {
   }
 
   return (
-    <div className="min-h-dvh overflow-x-hidden bg-neutral-50 text-neutral-900">
+    <div className="h-dvh overflow-hidden bg-neutral-50 text-neutral-900">
       <ActivityTracker />
-      <div className="flex min-h-dvh">
+      <div className="flex h-dvh">
         
         {activeModule === 'crm' && (
           <aside
-            className={`hidden lg:block shrink-0 h-full z-40 relative overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
+            className={`hidden lg:flex lg:flex-col shrink-0 h-dvh sticky top-0 z-40 overflow-y-auto overflow-x-hidden ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
           >
             <SidebarNav isMobile={false} />
           </aside>
@@ -462,9 +463,17 @@ export default function AppLayout() {
         
         {activeModule === 'hrms' && (
           <aside
-            className={`hidden lg:block shrink-0 h-full z-40 relative overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
+            className={`hidden lg:flex lg:flex-col shrink-0 h-dvh sticky top-0 z-40 overflow-y-auto overflow-x-hidden ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
           >
             <HRMSSidebarNav isMobile={false} />
+          </aside>
+        )}
+
+        {activeModule === 'accounts' && (
+          <aside
+            className={`hidden lg:flex lg:flex-col shrink-0 h-dvh sticky top-0 z-40 overflow-y-auto overflow-x-hidden ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
+          >
+            <AccountsSidebarNav isMobile={false} />
           </aside>
         )}
 
@@ -518,8 +527,10 @@ export default function AppLayout() {
                 </button>
               </div>
               <div className="flex-1 min-h-0 h-auto overflow-hidden pt-4">
-                {isHRMSModule ? (
+                {activeModule === 'hrms' ? (
                   <HRMSSidebarNav onNavigate={() => setSidebarOpen(false)} isMobile={true} />
+                ) : activeModule === 'accounts' ? (
+                  <AccountsSidebarNav onNavigate={() => setSidebarOpen(false)} isMobile={true} />
                 ) : (
                   <SidebarNav onNavigate={() => setSidebarOpen(false)} isMobile={true} />
                 )}
@@ -529,7 +540,7 @@ export default function AppLayout() {
         )}
 
         
-        <main className="flex-1 flex flex-col min-h-0 overflow-x-hidden min-w-0">
+        <main className="flex-1 flex flex-col h-dvh overflow-x-hidden min-w-0">
           <header className="relative z-50 flex h-16 shrink-0 w-full items-center justify-between gap-3 bg-gradient-to-r from-primary-50/30 via-white to-primary-50/20 border-b border-primary-100/40 shadow-sm px-3 lg:px-5">
 
             {/* ── Left: hamburger + logo/user info ── */}
@@ -561,7 +572,7 @@ export default function AppLayout() {
               {/* Page Breadcrumb / Navigation Info */}
               <div className="hidden lg:flex flex-col justify-center min-w-0">
                 <div className="flex items-center gap-2 text-[10px] font-bold text-neutral-400 uppercase tracking-widest leading-none">
-                  <span>{isHRMSModule ? 'HRMS' : 'CRM'}</span>
+                  <span>{activeModule === 'accounts' ? 'ACCOUNTS' : isHRMSModule ? 'HRMS' : 'CRM'}</span>
                   <i className="fa-solid fa-chevron-right text-[8px] opacity-60" />
                   <span className="text-primary font-bold">{pageHint}</span>
                 </div>
@@ -641,6 +652,25 @@ export default function AppLayout() {
                     >
                       <i className="fas fa-user-tie text-[10px]" />
                       <span className="hidden sm:inline">HRMS</span>
+                    </button>
+                  )}
+
+                  {/* Accounts tab */}
+                  {showAccountsModule && (
+                    <button
+                      onClick={async () => {
+                        const ok = await attemptNavigation('/accounts/dashboard')
+                        if (ok) setActiveModule('accounts')
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all cursor-pointer ${
+                        activeModule === 'accounts'
+                          ? 'bg-white text-primary shadow-sm border border-primary/10'
+                          : 'text-neutral-500 hover:text-neutral-700'
+                      }`}
+                      title="Switch to Accounts"
+                    >
+                      <i className="fa-solid fa-wallet text-[10px]" />
+                      <span className="hidden sm:inline">ACCOUNTS</span>
                     </button>
                   )}
                 </div>
