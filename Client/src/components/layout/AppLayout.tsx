@@ -1,5 +1,6 @@
 import { Outlet, useLocation } from 'react-router-dom'
-import { useEffect, useState, useCallback, useMemo } from 'react'
+import { useEffect, useState, useCallback, useMemo, Suspense } from 'react'
+import Loader from '../Loader'
 import SidebarNav from './SidebarNav'
 import HRMSSidebarNav from './HRMSSidebarNav'
 import NotificationCentre from '../NotificationCentre'
@@ -696,7 +697,9 @@ export default function AppLayout() {
               />
             )}
             <div id="app-layout-content-root">
-              <Outlet />
+              <Suspense fallback={<Loader />}>
+                <Outlet />
+              </Suspense>
             </div>
           </div>
           <CallOverlay />

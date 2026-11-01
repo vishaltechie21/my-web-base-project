@@ -5,7 +5,7 @@ import Swal from 'sweetalert2'
 import {
   DatabaseStudioService,
   type DatabaseStudioFilter,
-} from '../../services/databaseStudioService.js'
+} from '../../services/databaseStudioService'
 
 interface ColumnMetadata {
   column_name: string
