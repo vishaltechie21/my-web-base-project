@@ -1184,104 +1184,105 @@ export default function Deals() {
             onFilterClick={() => setShowZohoFilters(!showZohoFilters)}
             isFilterActive={showZohoFilters}
             activeFiltersCount={activeZohoFiltersCount}
-          />
+          >
+            {viewType === 'all' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
+                {cardOrder.map((key, index) => {
+                  const getCardConfig = () => {
+                    switch (key) {
+                      case 'totalDeals':
+                        return {
+                          title: "Total Deals",
+                          value: totalDealsCount,
+                          icon: "fas fa-handshake",
+                          variant: "primary" as const,
+                          onClick: undefined,
+                          isActive: false
+                        }
+                      case 'qualified':
+                        return {
+                          title: "Qualified",
+                          value: qualifiedCount,
+                          icon: "fas fa-check-circle",
+                          variant: "success" as const,
+                          onClick: () => handleStageCardClick('Qualified'),
+                          isActive: stageFilter === 'Qualified'
+                        }
+                      case 'siteVisits':
+                        return {
+                          title: "Site Visits",
+                          value: siteVisitCount,
+                          icon: "fas fa-map-marker-alt",
+                          variant: "info" as const,
+                          onClick: () => handleStageCardClick('Site Visit'),
+                          isActive: stageFilter === 'Site Visit'
+                        }
+                      case 'quotation':
+                        return {
+                          title: "Quotation",
+                          value: quotationCount,
+                          icon: "fas fa-file-invoice",
+                          variant: "warning" as const,
+                          onClick: () => handleStageCardClick('Quotation'),
+                          isActive: stageFilter === 'Quotation'
+                        }
+                      case 'negotiation':
+                        return {
+                          title: "Negotiation",
+                          value: negotiationCount,
+                          icon: "fas fa-handshake",
+                          variant: "purple" as const,
+                          onClick: () => handleStageCardClick('Negotiation'),
+                          isActive: stageFilter === 'Negotiation'
+                        }
+                      case 'otherDeals':
+                        return {
+                          title: "Other Deals",
+                          value: otherDealsCount,
+                          icon: "fas fa-ellipsis-h",
+                          variant: "neutral" as const,
+                          onClick: () => handleStageCardClick('Other'),
+                          isActive: stageFilter === 'Other'
+                        }
+                      default:
+                        return null
+                    }
+                  }
+
+                  const config = getCardConfig()
+                  if (!config) return null
+
+                  return (
+                    <StatCard
+                      key={key}
+                      title={config.title}
+                      value={config.value}
+                      icon={config.icon}
+                      variant={config.variant}
+                      onClick={config.onClick}
+                      isActive={config.isActive}
+                      minimal={true}
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                })}
+              </div>
+            )}
+          </PageBanner>
 
         </div>
 
         <div className="mx-auto w-full max-w-7xl">
 
-          {viewType === 'all' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4 mb-6 grid-center ">
-              {cardOrder.map((key, index) => {
-                const getCardConfig = () => {
-                  switch (key) {
-                    case 'totalDeals':
-                      return {
-                        title: "Total Deals",
-                        value: totalDealsCount,
-                        icon: "fas fa-handshake",
-                        variant: "primary" as const,
-                        onClick: undefined,
-                        isActive: false
-                      }
-                    case 'qualified':
-                      return {
-                        title: "Qualified",
-                        value: qualifiedCount,
-                        icon: "fas fa-check-circle",
-                        variant: "success" as const,
-                        onClick: () => handleStageCardClick('Qualified'),
-                        isActive: stageFilter === 'Qualified'
-                      }
-                    case 'siteVisits':
-                      return {
-                        title: "Site Visits",
-                        value: siteVisitCount,
-                        icon: "fas fa-map-marker-alt",
-                        variant: "info" as const,
-                        onClick: () => handleStageCardClick('Site Visit'),
-                        isActive: stageFilter === 'Site Visit'
-                      }
-                    case 'quotation':
-                      return {
-                        title: "Quotation",
-                        value: quotationCount,
-                        icon: "fas fa-file-invoice",
-                        variant: "warning" as const,
-                        onClick: () => handleStageCardClick('Quotation'),
-                        isActive: stageFilter === 'Quotation'
-                      }
-                    case 'negotiation':
-                      return {
-                        title: "Negotiation",
-                        value: negotiationCount,
-                        icon: "fas fa-handshake",
-                        variant: "success" as const,
-                        onClick: () => handleStageCardClick('Negotiation'),
-                        isActive: stageFilter === 'Negotiation'
-                      }
-                    case 'otherDeals':
-                      return {
-                        title: "Other Deals",
-                        value: otherDealsCount,
-                        icon: "fas fa-ellipsis-h",
-                        variant: "info" as const,
-                        onClick: () => handleStageCardClick('Other'),
-                        isActive: stageFilter === 'Other'
-                      }
-                    default:
-                      return null
-                  }
-                }
-
-                const config = getCardConfig()
-                if (!config) return null
-
-                return (
-                  <StatCard
-                    key={key}
-                    title={config.title}
-                    value={config.value}
-                    icon={config.icon}
-                    variant={config.variant}
-                    onClick={config.onClick}
-                    isActive={config.isActive}
-                    draggable={true}
-                    onDragStart={(e) => handleDragStart(e, index)}
-                    onDragOver={(e) => handleDragOver(e, index)}
-                    onDragEnd={handleDragEnd}
-                    onDrop={(e) => handleDrop(e, index)}
-                    isDragging={draggedIndex === index}
-                    isDragOver={dragOverIndex === index}
-                  />
-                )
-              })}
-            </div>
-          )}
-
 
           {viewType === 'all' && (
-            <div className="mb-8">
+            <div className="mb-3">
               <DealSourceStats
                 organizationId={
                   profile?.role === 'organization'

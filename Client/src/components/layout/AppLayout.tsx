@@ -455,7 +455,7 @@ export default function AppLayout() {
         
         {activeModule === 'crm' && (
           <aside
-            className={`hidden lg:flex lg:flex-col shrink-0 h-dvh sticky top-0 z-40 overflow-y-auto overflow-x-hidden ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
+            className={`hidden lg:flex lg:flex-col shrink-0 h-dvh sticky top-0 z-[60] overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
           >
             <SidebarNav isMobile={false} />
           </aside>
@@ -464,7 +464,7 @@ export default function AppLayout() {
         
         {activeModule === 'hrms' && (
           <aside
-            className={`hidden lg:flex lg:flex-col shrink-0 h-dvh sticky top-0 z-40 overflow-y-auto overflow-x-hidden ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
+            className={`hidden lg:flex lg:flex-col shrink-0 h-dvh sticky top-0 z-[60] overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
           >
             <HRMSSidebarNav isMobile={false} />
           </aside>
@@ -472,7 +472,7 @@ export default function AppLayout() {
 
         {activeModule === 'accounts' && (
           <aside
-            className={`hidden lg:flex lg:flex-col shrink-0 h-dvh sticky top-0 z-40 overflow-y-auto overflow-x-hidden ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
+            className={`hidden lg:flex lg:flex-col shrink-0 h-dvh sticky top-0 z-[60] overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
           >
             <AccountsSidebarNav isMobile={false} />
           </aside>
@@ -488,7 +488,7 @@ export default function AppLayout() {
             <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-2xl transform transition-transform duration-300 ease-in-out translate-x-0 flex flex-col overflow-hidden">
               <div className="h-16 shrink-0 border-b border-neutral-200 px-6 font-semibold text-primary flex items-center justify-between bg-gradient-to-r from-primary/5 to-primary/10">
                 <div
-                  className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
+                  className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity duration-200"
                   onClick={async () => {
                     const targetRoute = isHRMSModule ? '/hrms' : '/dashboard'
                     const navigated = await attemptNavigation(targetRoute)
@@ -497,23 +497,17 @@ export default function AppLayout() {
                     }
                   }}
                 >
-                  {isHRMSModule ? (
-                    organization && organization.profile_image && !organizationImageError ? (
-                      <img
-                        src={organization.profile_image}
-                        alt={organization.name}
-                        className="w-12 h-12 object-contain rounded-xl"
-                        onError={() => setOrganizationImageError(true)}
-                      />
-                    ) : organization ? (
-                      <div className="w-12 h-12 rounded-xl flex items-center justify-center">
-                        <Avatar name={organization.name} imageSrc={organization.profile_image} size="md" className="rounded-xl" />
-                      </div>
-                    ) : (
-                      <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center">
-                        <i className="fas fa-user-tie text-white text-xl"></i>
-                      </div>
-                    )
+                  {displayImage ? (
+                    <img
+                      src={displayImage}
+                      alt={displayName}
+                      className="w-10 h-10 object-cover rounded-xl border border-white/80 shadow-sm"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = '/logo.png'
+                      }}
+                    />
+                  ) : displayName ? (
+                    <Avatar name={displayName} size="md" className="rounded-xl border border-white/80 shadow-sm" />
                   ) : (
                     <VLogoLoader size="sm" animate={false} />
                   )}
@@ -718,7 +712,7 @@ export default function AppLayout() {
               <ProfileDropdown userData={dropdownData} avatarImage={displayImage} formatRoleLabel={formatRoleLabel} />
             </div>
           </header>
-          <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 lg:p-6 bg-neutral-50 w-full">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden pt-1 px-3 sm:px-4 lg:px-6 pb-6 bg-neutral-50 w-full">
             {profile && (
               <GlobalBirthdayBanner
                 profile={profile}

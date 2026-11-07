@@ -2028,7 +2028,7 @@ export default function Leads() {
               }
               icon={
                 viewMode === 'agent' ? (
-                  <button onClick={() => navigate(-1)} className="text-white hover:text-neutral-200 transition-colors cursor-pointer">
+                  <button onClick={() => navigate(-1)} className="text-primary hover:opacity-80 transition-opacity cursor-pointer">
                     <i className="fas fa-arrow-left"></i>
                   </button>
                 ) : (
@@ -2046,99 +2046,96 @@ export default function Leads() {
               showRefreshBtn={(profile?.role === 'organization' || profile?.role === 'administrator') && !isReadOnly}
               onRefreshClick={handleRefreshHousingLeads}
               isRefreshing={isRefreshingHousing}
-            />
+            >
+              {/* Stats Cards - Show for all roles including administrators */}
+              {(() => {
+                const cardConfigs: Record<string, {
+                  title: string;
+                  value: number;
+                  icon: string;
+                  onClick?: () => void;
+                  isActive?: boolean;
+                  variant: string;
+                }> = {
+                  total: {
+                    title: profile?.role === 'organization' || profile?.role === 'administrator' ? 'Total Leads' :
+                      profile?.role === 'manager' ? 'Agent Leads' :
+                        'Total Leads',
+                    value: totalLeadsCount,
+                    icon: "fas fa-chart-bar",
+                    variant: "primary"
+                  },
+                  contacted: {
+                    title: "Contacted Leads",
+                    value: contactedCount,
+                    icon: "fas fa-phone",
+                    onClick: () => setStatusFilter(prev => prev === 'Contacted' ? 'all' : 'Contacted'),
+                    isActive: statusFilter === 'Contacted',
+                    variant: "success"
+                  },
+                  notContacted: {
+                    title: "Non Contacted Leads",
+                    value: notContactedCount,
+                    icon: "fas fa-user-clock",
+                    onClick: () => setStatusFilter(prev => prev === 'Not Contacted' ? 'all' : 'Not Contacted'),
+                    isActive: statusFilter === 'Not Contacted',
+                    variant: "error"
+                  },
+                  other: {
+                    title: "Other Lead",
+                    value: otherLeadCount,
+                    icon: "fas fa-ellipsis-h",
+                    onClick: () => setStatusFilter(prev => prev === 'Other' ? 'all' : 'Other'),
+                    isActive: statusFilter === 'Other',
+                    variant: "neutral"
+                  }
+                };
 
-            {/* Stats Cards - Show for all roles including administrators */}
-            {(() => {
-              const cardConfigs: Record<string, {
-                title: string;
-                value: number;
-                icon: string;
-                onClick?: () => void;
-                isActive?: boolean;
-                variant: string;
-              }> = {
-                total: {
-                  title: profile?.role === 'organization' || profile?.role === 'administrator' ? 'Total Leads' :
-                    profile?.role === 'manager' ? 'Agent Leads' :
-                      'Total Leads',
-                  value: totalLeadsCount,
-                  icon: "fas fa-chart-bar",
-                  variant: "primary"
-                },
-                contacted: {
-                  title: "Contacted Leads",
-                  value: contactedCount,
-                  icon: "fas fa-phone",
-                  onClick: () => setStatusFilter(prev => prev === 'Contacted' ? 'all' : 'Contacted'),
-                  isActive: statusFilter === 'Contacted',
-                  variant: "success"
-                },
-                notContacted: {
-                  title: "Non Contacted Leads",
-                  value: notContactedCount,
-                  icon: "fas fa-user-clock",
-                  onClick: () => setStatusFilter(prev => prev === 'Not Contacted' ? 'all' : 'Not Contacted'),
-                  isActive: statusFilter === 'Not Contacted',
-                  variant: "error"
-                },
-                other: {
-                  title: "Other Lead",
-                  value: otherLeadCount,
-                  icon: "fas fa-ellipsis-h",
-                  onClick: () => setStatusFilter(prev => prev === 'Other' ? 'all' : 'Other'),
-                  isActive: statusFilter === 'Other',
-                  variant: "info"
-                }
-              };
-
-              return (
-                <>
-                  <div className="flex items-center justify-between mt-10 mb-4">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-neutral-500 uppercase tracking-wider">Metrics Overview</span>
-                      <span className="text-xs text-neutral-400 font-medium">(Drag to reorder cards)</span>
-                    </div>
+                return (
+                  <div>
                     {isCardOrderCustom && (
-                      <button
-                        onClick={handleResetCardLayout}
-                        className="px-3 py-1.5 rounded-lg border border-primary/20 bg-primary/5 hover:bg-primary/10 text-primary text-xs font-semibold shadow-sm flex items-center gap-1.5 transition-all duration-200 cursor-pointer"
-                        title="Restore original metric card order"
-                      >
-                        <i className="fas fa-undo text-[10px]"></i>
-                        Reset Layout
-                      </button>
+                      <div className="flex items-center justify-end mb-2.5">
+                        <button
+                          onClick={handleResetCardLayout}
+                          className="px-2.5 py-1 rounded-lg border border-primary/20 bg-primary/5 hover:bg-primary/10 text-primary text-[11px] font-semibold shadow-xs flex items-center gap-1.5 transition-all duration-200 cursor-pointer"
+                          title="Restore original metric card order"
+                        >
+                          <i className="fas fa-undo text-[9px]"></i>
+                          Reset Layout
+                        </button>
+                      </div>
                     )}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                      {cardOrder.map((cardId, index) => {
+                        const config = cardConfigs[cardId];
+                        if (!config) return null;
+                        return (
+                          <StatCard
+                            key={cardId}
+                            title={config.title}
+                            value={config.value}
+                            icon={config.icon}
+                            onClick={config.onClick}
+                            isActive={config.isActive}
+                            variant={config.variant}
+                            minimal={true}
+                            draggable={true}
+                            onDragStart={(e) => handleCardDragStart(e, index)}
+                            onDragOver={(e) => handleCardDragOver(e, index)}
+                            onDragEnd={handleCardDragEnd}
+                            onDrop={(e) => handleCardDrop(e, index)}
+                            isDragging={draggedIndex === index}
+                            isDragOver={dragOverIndex === index}
+                          />
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
-                    {cardOrder.map((cardId, index) => {
-                      const config = cardConfigs[cardId];
-                      if (!config) return null;
-                      return (
-                        <StatCard
-                          key={cardId}
-                          title={config.title}
-                          value={config.value}
-                          icon={config.icon}
-                          onClick={config.onClick}
-                          isActive={config.isActive}
-                          variant={config.variant}
-                          draggable={true}
-                          onDragStart={(e) => handleCardDragStart(e, index)}
-                          onDragOver={(e) => handleCardDragOver(e, index)}
-                          onDragEnd={handleCardDragEnd}
-                          onDrop={(e) => handleCardDrop(e, index)}
-                          isDragging={draggedIndex === index}
-                          isDragOver={dragOverIndex === index}
-                        />
-                      );
-                    })}
-                  </div>
-                </>
-              );
-            })()}
+                );
+              })()}
+            </PageBanner>
 
-            <div className="mb-8">
+            <div className="mb-3">
               <LeadSourceStats
                 organizationId={
                   profile?.role === 'organization'

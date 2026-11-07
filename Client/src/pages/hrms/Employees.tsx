@@ -569,7 +569,7 @@ export default function Employees() {
 
       <div className="flex-1 flex flex-col">
         <div className="flex-1">
-          <div className="w-full flex flex-col p-6">
+          <div className="w-full flex flex-col pt-0 pb-6">
 
             <PageBanner
               title="Employee Management"
@@ -580,7 +580,7 @@ export default function Employees() {
                     ? 'View your team members'
                     : 'Manage your organization\'s employees'
               }
-              icon={<i className="fas fa-users"></i>}
+              icon={<i className="fas fa-users text-primary"></i>}
               showSearch={true}
               searchValue={searchTerm}
               onSearchChange={setSearchTerm}
@@ -597,7 +597,7 @@ export default function Employees() {
                       setSelectedDepartment(e.target.value)
                       setCurrentPage(1)
                     }}
-                    className="pl-3 pr-8 py-2 bg-white/10 hover:bg-white/15 focus:bg-white/20 border border-white/20 focus:border-white/40 rounded-xl text-sm text-white appearance-none cursor-pointer min-w-[150px] focus:outline-none"
+                    className="pl-3 pr-8 py-1.5 sm:py-2 bg-white hover:bg-neutral-50 focus:bg-white border border-neutral-200/90 focus:border-primary rounded-xl text-xs sm:text-sm text-neutral-800 appearance-none cursor-pointer min-w-[140px] focus:outline-none shadow-xs"
                   >
                     <option value="all" className="text-neutral-800">All Departments</option>
                     {departments.map((dept) => (
@@ -606,13 +606,136 @@ export default function Employees() {
                       </option>
                     ))}
                   </select>
-                  <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-white/60">
+                  <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-neutral-400">
                     <i className="fas fa-chevron-down text-xs"></i>
                   </div>
                 </div>
               }
-            />
-
+            >
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+                {cardOrder.map((key, index) => {
+                  switch (key) {
+                    case 'total':
+                      return (
+                        <StatCard
+                          key={key}
+                          title="Total Employees"
+                          value={roleCounts.total}
+                          icon="fas fa-users"
+                          onClick={() => {
+                            setSelectedRoleFilter('all')
+                            setCurrentPage(1)
+                          }}
+                          isActive={selectedRoleFilter === 'all'}
+                          variant="primary"
+                          minimal={true}
+                          draggable={true}
+                          onDragStart={(e) => handleDragStart(e, index)}
+                          onDragOver={(e) => handleDragOver(e, index)}
+                          onDragEnd={handleDragEnd}
+                          onDrop={(e) => handleDrop(e, index)}
+                          isDragging={draggedIndex === index}
+                          isDragOver={dragOverIndex === index}
+                        />
+                      )
+                    case 'manager':
+                      return (
+                        <StatCard
+                          key={key}
+                          title="Managers"
+                          value={roleCounts.manager}
+                          icon="fas fa-user-tie"
+                          onClick={() => {
+                            setSelectedRoleFilter('manager')
+                            setCurrentPage(1)
+                          }}
+                          isActive={selectedRoleFilter === 'manager'}
+                          variant="info"
+                          minimal={true}
+                          draggable={true}
+                          onDragStart={(e) => handleDragStart(e, index)}
+                          onDragOver={(e) => handleDragOver(e, index)}
+                          onDragEnd={handleDragEnd}
+                          onDrop={(e) => handleDrop(e, index)}
+                          isDragging={draggedIndex === index}
+                          isDragOver={dragOverIndex === index}
+                        />
+                      )
+                    case 'agent':
+                      return (
+                        <StatCard
+                          key={key}
+                          title="Agents"
+                          value={roleCounts.agent}
+                          icon="fas fa-user-tie"
+                          onClick={() => {
+                            setSelectedRoleFilter('agent')
+                            setCurrentPage(1)
+                          }}
+                          isActive={selectedRoleFilter === 'agent'}
+                          variant="success"
+                          minimal={true}
+                          draggable={true}
+                          onDragStart={(e) => handleDragStart(e, index)}
+                          onDragOver={(e) => handleDragOver(e, index)}
+                          onDragEnd={handleDragEnd}
+                          onDrop={(e) => handleDrop(e, index)}
+                          isDragging={draggedIndex === index}
+                          isDragOver={dragOverIndex === index}
+                        />
+                      )
+                    case 'hr':
+                      return (
+                        <StatCard
+                          key={key}
+                          title="HR"
+                          value={roleCounts.hr}
+                          icon="fas fa-user-shield"
+                          onClick={() => {
+                            setSelectedRoleFilter('hr')
+                            setCurrentPage(1)
+                          }}
+                          isActive={selectedRoleFilter === 'hr'}
+                          variant="error"
+                          minimal={true}
+                          draggable={true}
+                          onDragStart={(e) => handleDragStart(e, index)}
+                          onDragOver={(e) => handleDragOver(e, index)}
+                          onDragEnd={handleDragEnd}
+                          onDrop={(e) => handleDrop(e, index)}
+                          isDragging={draggedIndex === index}
+                          isDragOver={dragOverIndex === index}
+                        />
+                      )
+                    case 'other':
+                      return (
+                        <StatCard
+                          key={key}
+                          title="Others"
+                          value={roleCounts.other}
+                          icon="fas fa-user-circle"
+                          onClick={() => {
+                            setSelectedRoleFilter('other')
+                            setCurrentPage(1)
+                          }}
+                          isActive={selectedRoleFilter === 'other'}
+                          variant="warning"
+                          minimal={true}
+                          draggable={true}
+                          onDragStart={(e) => handleDragStart(e, index)}
+                          onDragOver={(e) => handleDragOver(e, index)}
+                          onDragEnd={handleDragEnd}
+                          onDrop={(e) => handleDrop(e, index)}
+                          isDragging={draggedIndex === index}
+                          isDragOver={dragOverIndex === index}
+                        />
+                      )
+                    default:
+                      return null
+                  }
+                })}
+              </div>
+            </PageBanner>
 
             {activeFilterCount > 0 && (
               <div className="flex-shrink-0 mb-4">
@@ -624,127 +747,6 @@ export default function Employees() {
                 />
               </div>
             )}
-
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-              {cardOrder.map((key, index) => {
-                switch (key) {
-                  case 'total':
-                    return (
-                      <StatCard
-                        key={key}
-                        title="Total Employees"
-                        value={roleCounts.total}
-                        icon="fas fa-users"
-                        onClick={() => {
-                          setSelectedRoleFilter('all')
-                          setCurrentPage(1)
-                        }}
-                        isActive={selectedRoleFilter === 'all'}
-                        variant="primary"
-                        draggable={true}
-                        onDragStart={(e) => handleDragStart(e, index)}
-                        onDragOver={(e) => handleDragOver(e, index)}
-                        onDragEnd={handleDragEnd}
-                        onDrop={(e) => handleDrop(e, index)}
-                        isDragging={draggedIndex === index}
-                        isDragOver={dragOverIndex === index}
-                      />
-                    )
-                  case 'manager':
-                    return (
-                      <StatCard
-                        key={key}
-                        title="Managers"
-                        value={roleCounts.manager}
-                        icon="fas fa-user-tie"
-                        onClick={() => {
-                          setSelectedRoleFilter('manager')
-                          setCurrentPage(1)
-                        }}
-                        isActive={selectedRoleFilter === 'manager'}
-                        variant="info"
-                        draggable={true}
-                        onDragStart={(e) => handleDragStart(e, index)}
-                        onDragOver={(e) => handleDragOver(e, index)}
-                        onDragEnd={handleDragEnd}
-                        onDrop={(e) => handleDrop(e, index)}
-                        isDragging={draggedIndex === index}
-                        isDragOver={dragOverIndex === index}
-                      />
-                    )
-                  case 'agent':
-                    return (
-                      <StatCard
-                        key={key}
-                        title="Agents"
-                        value={roleCounts.agent}
-                        icon="fas fa-user-tie"
-                        onClick={() => {
-                          setSelectedRoleFilter('agent')
-                          setCurrentPage(1)
-                        }}
-                        isActive={selectedRoleFilter === 'agent'}
-                        variant="success"
-                        draggable={true}
-                        onDragStart={(e) => handleDragStart(e, index)}
-                        onDragOver={(e) => handleDragOver(e, index)}
-                        onDragEnd={handleDragEnd}
-                        onDrop={(e) => handleDrop(e, index)}
-                        isDragging={draggedIndex === index}
-                        isDragOver={dragOverIndex === index}
-                      />
-                    )
-                  case 'hr':
-                    return (
-                      <StatCard
-                        key={key}
-                        title="HR"
-                        value={roleCounts.hr}
-                        icon="fas fa-user-shield"
-                        onClick={() => {
-                          setSelectedRoleFilter('hr')
-                          setCurrentPage(1)
-                        }}
-                        isActive={selectedRoleFilter === 'hr'}
-                        variant="error"
-                        draggable={true}
-                        onDragStart={(e) => handleDragStart(e, index)}
-                        onDragOver={(e) => handleDragOver(e, index)}
-                        onDragEnd={handleDragEnd}
-                        onDrop={(e) => handleDrop(e, index)}
-                        isDragging={draggedIndex === index}
-                        isDragOver={dragOverIndex === index}
-                      />
-                    )
-                  case 'other':
-                    return (
-                      <StatCard
-                        key={key}
-                        title="Others"
-                        value={roleCounts.other}
-                        icon="fas fa-user-circle"
-                        onClick={() => {
-                          setSelectedRoleFilter('other')
-                          setCurrentPage(1)
-                        }}
-                        isActive={selectedRoleFilter === 'other'}
-                        variant="warning"
-                        draggable={true}
-                        onDragStart={(e) => handleDragStart(e, index)}
-                        onDragOver={(e) => handleDragOver(e, index)}
-                        onDragEnd={handleDragEnd}
-                        onDrop={(e) => handleDrop(e, index)}
-                        isDragging={draggedIndex === index}
-                        isDragOver={dragOverIndex === index}
-                      />
-                    )
-                  default:
-                    return null
-                }
-              })}
-            </div>
-
 
             <div className="bg-background-secondary rounded-lg shadow-lg border flex-1 flex flex-col min-h-0">
 

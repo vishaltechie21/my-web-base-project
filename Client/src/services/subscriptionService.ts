@@ -109,6 +109,10 @@ function body(data: unknown): RequestInit {
   }
 }
 
+let cachedMySubscription: { data: SubscriptionDetailsResponse; timestamp: number } | null = null
+let inFlightMySubscriptionPromise: Promise<SubscriptionDetailsResponse> | null = null
+const MY_SUB_TTL_MS = 60000
+
 export class SubscriptionService {
   static async getPlanTemplates(includeInactive = false): Promise<SubscriptionPlanTemplate[]> {
     const query = includeInactive ? '?includeInactive=true' : ''
@@ -235,8 +239,23 @@ export class SubscriptionService {
     })
   }
 
-  static async getMySubscription(): Promise<SubscriptionDetailsResponse> {
-    return request<SubscriptionDetailsResponse>('/api/subscriptions/my-subscription')
+  static async getMySubscription(forceFresh = false): Promise<SubscriptionDetailsResponse> {
+    if (!forceFresh && cachedMySubscription && Date.now() - cachedMySubscription.timestamp < MY_SUB_TTL_MS) {
+      return cachedMySubscription.data
+    }
+    if (inFlightMySubscriptionPromise) {
+      return inFlightMySubscriptionPromise
+    }
+    inFlightMySubscriptionPromise = (async () => {
+      try {
+        const res = await request<SubscriptionDetailsResponse>('/api/subscriptions/my-subscription')
+        cachedMySubscription = { data: res, timestamp: Date.now() }
+        return res
+      } finally {
+        inFlightMySubscriptionPromise = null
+      }
+    })()
+    return inFlightMySubscriptionPromise
   }
 
   static async getMyRequests(): Promise<OrgSubscriptionRequest[]> {

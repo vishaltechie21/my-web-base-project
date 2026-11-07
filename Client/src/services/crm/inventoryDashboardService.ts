@@ -64,6 +64,10 @@ interface RecentAction {
   }
 }
 
+let cachedProjects: { data: { id: string, name: string }[]; timestamp: number } | null = null;
+let inFlightProjectsPromise: Promise<{ id: string, name: string }[]> | null = null;
+const PROJECTS_TTL_MS = 60000;
+
 /**
  * Inventory dashboard — all DB access via backend API.
  */
@@ -95,15 +99,33 @@ class InventoryDashboardService {
   async getProjects(): Promise<{ id: string, name: string }[]> {
     if (!this.user) throw new Error('User not authenticated')
 
-    const response = await fetch(`${API_BASE_URL}/api/projects`, {
-      headers: this.getHeaders()
-    })
-
-    if (!response.ok) {
-      throw new Error('Failed to fetch projects')
+    if (cachedProjects && Date.now() - cachedProjects.timestamp < PROJECTS_TTL_MS) {
+      return cachedProjects.data;
     }
 
-    return await response.json()
+    if (inFlightProjectsPromise) {
+      return inFlightProjectsPromise;
+    }
+
+    inFlightProjectsPromise = (async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/projects`, {
+          headers: this.getHeaders()
+        })
+
+        if (!response.ok) {
+          throw new Error('Failed to fetch projects')
+        }
+
+        const data = await response.json()
+        cachedProjects = { data: data || [], timestamp: Date.now() }
+        return data || []
+      } finally {
+        inFlightProjectsPromise = null
+      }
+    })();
+
+    return inFlightProjectsPromise;
   }
 
   async getInventoryDashboardData(days: number = 30, projectId?: string): Promise<InventoryDashboardData> {

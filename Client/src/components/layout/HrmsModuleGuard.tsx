@@ -21,8 +21,8 @@ export function HrmsModuleGuard({ children }: HrmsModuleGuardProps) {
   const { hasPermission, isLoading: permissionsLoading } = usePermissions();
   const { can, isLoading: authLoading } = useAuthorizationAccess();
 
-  if (profileLoading || featuresLoading || permissionsLoading || authLoading) {
-    return <Loader label="Verifying HRMS access..." fullScreen />;
+  if (!profile && (profileLoading || featuresLoading || permissionsLoading || authLoading)) {
+    return <Loader label="Verifying HRMS access..." embedded />;
   }
 
   if (!profile) {

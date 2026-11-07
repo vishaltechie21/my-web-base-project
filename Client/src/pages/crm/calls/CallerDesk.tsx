@@ -996,6 +996,7 @@ export default function CallerDeskPage() {
                             value={activeStatusTab === 'all' ? statusStats.all : activeStatusTab === 'completed' ? statusStats.completed : statusStats.missed}
                             icon="fas fa-headset"
                             color="primary"
+                            minimal={true}
                         />
                     </div>
 

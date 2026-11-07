@@ -36,8 +36,8 @@ export function CRMDealGuard({
   const resolvedRedirect =
     redirectTo ?? resolveDashboardRoute(profile ?? null, hasPermission, hasFeature, can);
 
-  if (featuresLoading || permissionsLoading) {
-    return <Loader label="Verifying Deal access..." fullScreen />;
+  if (!user && (featuresLoading || permissionsLoading)) {
+    return <Loader label="Verifying Deal access..." embedded />;
   }
 
   let hasAccess = false;

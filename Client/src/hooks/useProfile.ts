@@ -4,9 +4,37 @@ import type { CrmUserProfile } from '../types/user'
 import { mapToCrmUserProfile } from '../types/user'
 import { supabase } from '../lib/supabase'
 
+function getInitialCachedProfile(): CrmUserProfile | null {
+  try {
+    const savedSession = localStorage.getItem('user_session')
+    if (savedSession) {
+      const parsed = JSON.parse(savedSession)
+      if (parsed?.user_id) {
+        return mapToCrmUserProfile({
+          id: parsed.user_id,
+          name: parsed.name,
+          email: parsed.email,
+          role: parsed.role,
+          status: parsed.status,
+          organization_id: parsed.organization_id || (parsed.role === 'organization' ? parsed.user_id : null),
+          organization_token: parsed.organization_token,
+          permissions: parsed.permissions,
+          features: parsed.features,
+          profile_image: parsed.profile_image,
+          designation: parsed.designation,
+          phone: parsed.phone,
+        })
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return null
+}
+
 // Shared module-level state across all useProfile consumers
-let sharedProfile: CrmUserProfile | null = null
-let sharedLoading = true
+let sharedProfile: CrmUserProfile | null = getInitialCachedProfile()
+let sharedLoading = !sharedProfile
 let sharedError: string | null = null
 let inFlightFetch: Promise<CrmUserProfile | null> | null = null
 let lastFetchedAt = 0
@@ -25,7 +53,7 @@ function notifySubscribers() {
 }
 
 export function invalidateProfileCache(): void {
-  sharedProfile = null
+  sharedProfile = getInitialCachedProfile()
   lastFetchedAt = 0
   inFlightFetch = null
   UserService.clearCurrentUserProfileCache()
@@ -43,7 +71,9 @@ async function fetchSharedProfile(forceFresh = false): Promise<CrmUserProfile | 
   }
 
   inFlightFetch = (async () => {
-    sharedLoading = true
+    if (!sharedProfile) {
+      sharedLoading = true
+    }
     sharedError = null
 
     try {

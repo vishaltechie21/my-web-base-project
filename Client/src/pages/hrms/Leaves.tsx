@@ -743,7 +743,7 @@ export default function Leaves() {
   }, 0)
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-6">
+    <div className="mx-auto w-full max-w-7xl pt-0 pb-6">
       <PageBanner
         title={isSelfLeaveView ? "My Leaves" : "Leave Management"}
         subtitle={
@@ -753,14 +753,14 @@ export default function Leaves() {
               ? 'Check your leave balance and apply leave'
               : 'Manage leave requests and balances'
         }
-        icon={<i className="fas fa-calendar-times"></i>}
+        icon={<i className="fas fa-calendar-times text-primary"></i>}
         actions={
-          <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
             {(profile?.role === 'organization' || profile?.role === 'administrator' || isHrControlMode || profile?.role === 'manager' || hasTeamVisibility(profile)) && (
               <div className="flex items-center space-x-2">
                 <div className="relative" ref={searchContainerRef}>
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <i className="fas fa-search text-white/50"></i>
+                    <i className="fas fa-search text-cyan-600 text-xs"></i>
                   </div>
                   <input
                     type="text"
@@ -797,7 +797,7 @@ export default function Leaves() {
                     onFocus={() => {
                       if (employeeSearchQuery.length > 0) setShowSearchDropdown(true)
                     }}
-                    className="pl-10 pr-4 py-2 bg-white/10 hover:bg-white/15 focus:bg-white/20 border border-white/20 focus:border-white/40 focus:outline-none rounded-xl text-sm text-white placeholder-white/50 w-[200px] lg:w-[250px]"
+                    className="pl-9 pr-3.5 py-1.5 sm:py-2 bg-white hover:bg-neutral-50 focus:bg-white border border-neutral-200/90 focus:border-primary focus:outline-none rounded-xl text-xs sm:text-sm text-neutral-800 placeholder-neutral-400 w-[180px] lg:w-[220px] shadow-xs"
                   />
                   {showSearchDropdown && (
                     <div className="absolute z-10 w-full mt-1 bg-white border border-neutral-200 rounded-lg shadow-lg max-h-80 overflow-y-auto">
@@ -839,10 +839,10 @@ export default function Leaves() {
                       setEmployeeSearchQuery('')
                       setShowSearchDropdown(false)
                     }}
-                    className="px-4 py-2 bg-white/10 hover:bg-white/20 border border-white/20 text-white rounded-xl focus:outline-none transition-colors cursor-pointer flex-shrink-0 text-sm font-medium shadow-sm flex items-center"
+                    className="px-3 py-1.5 sm:py-2 bg-white hover:bg-neutral-50 border border-neutral-200/90 text-neutral-700 rounded-xl focus:outline-none transition-colors cursor-pointer flex-shrink-0 text-xs sm:text-sm font-medium shadow-xs flex items-center"
                     title="Clear Filter"
                   >
-                    <i className="fas fa-times-circle mr-1.5" />
+                    <i className="fas fa-times-circle mr-1.5 text-neutral-400" />
                     Clear
                   </button>
                 )}
@@ -851,7 +851,7 @@ export default function Leaves() {
             {canRequestOwnLeave && (
               <button
                 onClick={() => setShowRequestForm(true)}
-                className="flex items-center gap-2 border border-white/20 bg-white/10 hover:bg-white/20 active:bg-white/30 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 cursor-pointer animate-in fade-in-0 duration-200"
+                className="flex items-center gap-1.5 sm:gap-2 bg-[#0D9488] hover:bg-[#0B7F74] text-white px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-medium transition-all duration-200 cursor-pointer shadow-xs"
               >
                 <i className="fas fa-plus text-xs"></i>
                 <span>Request Leave</span>
@@ -864,7 +864,7 @@ export default function Leaves() {
       {/* Summary Cards for all relevant roles */}
       {(profile?.role === 'administrator' || profile?.role === 'agent' || profile?.role === 'manager' || hasTeamVisibility(profile) || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization') && (
         <>
-          <div className="mb-8 grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-2 md:gap-6">
+          <div className="mb-6 grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             {cardOrder.map((key, index) => {
               switch (key) {
                 case 'pendingRequests':
@@ -876,6 +876,7 @@ export default function Leaves() {
                       icon="fas fa-clock"
                       subtext={isSelfLeaveView ? 'Your pending requests' : 'Team pending requests'}
                       variant="warning"
+                      minimal={true}
                       isActive={activeTab === 'requests' && requestSubView === 'pendingRequests'}
                       draggable={true}
                       onDragStart={(e: DragEvent) => handleDragStart(e, index)}
@@ -920,6 +921,7 @@ export default function Leaves() {
                       icon="fas fa-calendar-day"
                       subtext={`Approved days in ${format(new Date(), 'MMMM')}`}
                       variant="primary"
+                      minimal={true}
                       isActive={activeTab === 'requests' && requestSubView === 'monthLeaves'}
                       draggable={true}
                       onDragStart={(e: DragEvent) => handleDragStart(e, index)}
@@ -963,6 +965,7 @@ export default function Leaves() {
                       icon="fas fa-check-circle"
                       subtext={isSelfLeaveView ? 'Your approved leaves' : 'Team approved leaves'}
                       variant="success"
+                      minimal={true}
                       isActive={activeTab === 'requests' && requestSubView === 'approvedRequests'}
                       draggable={true}
                       onDragStart={(e: DragEvent) => handleDragStart(e, index)}
@@ -1006,6 +1009,7 @@ export default function Leaves() {
                       icon="fas fa-calendar-times"
                       subtext={(profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) ? 'Total employees on leave today' : 'Total days used this year'}
                       variant="info"
+                      minimal={true}
                       isActive={activeTab === 'requests' && requestSubView === 'todayLeaves' || activeTab == 'balance'}
                       draggable={true}
                       onDragStart={(e: DragEvent) => handleDragStart(e, index)}

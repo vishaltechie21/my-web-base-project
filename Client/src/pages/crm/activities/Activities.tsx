@@ -1290,7 +1290,7 @@ export default function Activities() {
 
       
       <div className="flex-1 min-w-0">
-        <div className="mx-auto w-full max-w-7xl p-6">
+        <div className="mx-auto w-full max-w-7xl pt-0 pb-6">
           <PageBanner
             title={isClosedTasksPage ? "Closed Tasks" : "Open Tasks"}
             subtitle={
@@ -1302,12 +1302,12 @@ export default function Activities() {
               leadId ? (
                 <button
                   onClick={handleBackClick}
-                  className="text-white hover:text-neutral-200 transition-colors cursor-pointer"
+                  className="text-primary hover:opacity-80 transition-opacity cursor-pointer"
                 >
                   <i className="fas fa-arrow-left"></i>
                 </button>
               ) : (
-                <i className="fas fa-tasks text-white"></i>
+                <i className="fas fa-tasks text-primary"></i>
               )
             }
             showSearch={true}
@@ -1318,7 +1318,49 @@ export default function Activities() {
             onFilterClick={() => setShowZohoFilters(!showZohoFilters)}
             isFilterActive={showZohoFilters}
             activeFiltersCount={activeZohoFiltersCount}
-          />
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              {cardOrder.map((key, index) => {
+                const getTabConfig = () => {
+                  switch (key) {
+                    case "all":
+                      return { label: "All Tasks", icon: "fas fa-tasks", variant: "primary" as const }
+                    case "calls":
+                      return { label: "Calls", icon: "fas fa-phone", variant: "info" as const }
+                    case "emails":
+                      return { label: "Emails", icon: "fas fa-envelope", variant: "warning" as const }
+                    case "meetings":
+                      return { label: "Meetings", icon: "fas fa-calendar-alt", variant: "success" as const }
+                    default:
+                      return null
+                  }
+                }
+
+                const tab = getTabConfig()
+                if (!tab) return null
+
+                return (
+                  <StatCard
+                    key={key}
+                    title={tab.label}
+                    value={counts[key as keyof typeof counts].toLocaleString()}
+                    icon={tab.icon}
+                    variant={tab.variant}
+                    onClick={() => setFilter(key)}
+                    isActive={filter === key}
+                    minimal={true}
+                    draggable={true}
+                    onDragStart={(e) => handleDragStart(e, index)}
+                    onDragOver={(e) => handleDragOver(e, index)}
+                    onDragEnd={handleDragEnd}
+                    onDrop={(e) => handleDrop(e, index)}
+                    isDragging={draggedIndex === index}
+                    isDragOver={dragOverIndex === index}
+                  />
+                )
+              })}
+            </div>
+          </PageBanner>
           <div className="bg-white rounded-lg shadow-sm border border-neutral-200">
 
             {}
@@ -1429,49 +1471,7 @@ export default function Activities() {
               </div>
             )}
 
-            {/* Filter Cards */}
-            <div className="px-6 py-6 border-b border-neutral-100 bg-neutral-50/30">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {cardOrder.map((key, index) => {
-                  const getTabConfig = () => {
-                    switch (key) {
-                      case "all":
-                        return { label: "All Tasks", icon: "fas fa-tasks", variant: "primary" as const }
-                      case "calls":
-                        return { label: "Calls", icon: "fas fa-phone", variant: "info" as const }
-                      case "emails":
-                        return { label: "Emails", icon: "fas fa-envelope", variant: "warning" as const }
-                      case "meetings":
-                        return { label: "Meetings", icon: "fas fa-calendar-alt", variant: "success" as const }
-                      default:
-                        return null
-                    }
-                  }
 
-                  const tab = getTabConfig()
-                  if (!tab) return null
-
-                  return (
-                    <StatCard
-                      key={key}
-                      title={tab.label}
-                      value={counts[key as keyof typeof counts].toLocaleString()}
-                      icon={tab.icon}
-                      variant={tab.variant}
-                      onClick={() => setFilter(key)}
-                      isActive={filter === key}
-                      draggable={true}
-                      onDragStart={(e) => handleDragStart(e, index)}
-                      onDragOver={(e) => handleDragOver(e, index)}
-                      onDragEnd={handleDragEnd}
-                      onDrop={(e) => handleDrop(e, index)}
-                      isDragging={draggedIndex === index}
-                      isDragOver={dragOverIndex === index}
-                    />
-                  )
-                })}
-              </div>
-            </div>
 
             <div className="px-6 py-4 border-b border-neutral-100 bg-white">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

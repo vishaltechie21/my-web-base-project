@@ -23,8 +23,8 @@ export default function SupervisorDashboard({ profile }: SupervisorDashboardProp
   const navigate = useNavigate()
   const birthdaysSectionRef = useRef<HTMLDivElement | null>(null)
 
-  const [stats, setStats] = useState<ManagerDashboardStats | null>(null)
-  const [statsLoading, setStatsLoading] = useState(true)
+  const [stats, setStats] = useState<ManagerDashboardStats | null>(HrmsDashboardService.getCachedManagerDashboard)
+  const [statsLoading, setStatsLoading] = useState(() => !HrmsDashboardService.getCachedManagerDashboard())
   const [teamMembers, setTeamMembers] = useState<CrmUserProfile[]>([])
   const [teamLoading, setTeamLoading] = useState(true)
   const [documents, setDocuments] = useState<HRMSDocument[]>([])
@@ -149,8 +149,8 @@ export default function SupervisorDashboard({ profile }: SupervisorDashboardProp
     return `${mb.toFixed(1)} MB`
   }
 
-  if (statsLoading || noticesLoading) {
-    return <Loader label="Loading supervisor workspace..." />
+  if (statsLoading && !stats) {
+    return <Loader embedded label="Loading supervisor workspace..." />
   }
 
   return (

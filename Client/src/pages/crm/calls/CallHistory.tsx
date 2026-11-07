@@ -762,12 +762,13 @@ export default function CallHistoryPage() {
                     )}
 
                     {/* Status counts interactive cards grid */}
-                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 mb-8">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 mb-6">
                         <StatCard
                             title="Total Calls"
                             value={statusStats.all}
                             icon="fas fa-phone"
                             variant="primary"
+                            minimal={true}
                             onClick={() => {
                                 setActiveStatusTab('all');
                                 setCurrentPage(1);
@@ -779,6 +780,7 @@ export default function CallHistoryPage() {
                             value={statusStats.completed}
                             icon="fas fa-phone-alt"
                             variant="success"
+                            minimal={true}
                             onClick={() => {
                                 setActiveStatusTab('completed');
                                 setCurrentPage(1);
@@ -790,6 +792,7 @@ export default function CallHistoryPage() {
                             value={statusStats.missed}
                             icon="fas fa-phone-slash"
                             variant="error"
+                            minimal={true}
                             onClick={() => {
                                 setActiveStatusTab('missed');
                                 setCurrentPage(1);

@@ -253,25 +253,25 @@ export default function LeadSourceStats({
   }
 
   return (
-    <div className={`space-y-6 ${className}`}>
+    <div className={`space-y-2.5 ${className}`}>
       <div>
-        <h2 className="text-2xl font-bold text-neutral-800">Lead Source Statistics</h2>
+        <h2 className="text-sm sm:text-base font-bold text-neutral-800">Lead Source Statistics</h2>
       </div>
 
-      <div className="relative px-12 group" onWheel={handleWheel}>
+      <div className="relative px-8 sm:px-10 group" onWheel={handleWheel}>
         
         <button
           onClick={prevSlide}
-          className={`absolute left-0 top-1/2 -translate-y-1/2 z-20 p-3 rounded-full bg-white shadow-xl border border-neutral-200 text-neutral-600 hover:text-primary hover:border-primary transition-all duration-300 ${startIndex === 0 ? 'opacity-0 pointer-events-none' : 'opacity-100'
+          className={`absolute left-0 top-1/2 -translate-y-1/2 z-20 w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full bg-white shadow-md border border-neutral-200 text-neutral-600 hover:text-primary hover:border-primary transition-all duration-200 ${startIndex === 0 ? 'opacity-0 pointer-events-none' : 'opacity-100'
             }`}
           aria-label="Previous sources"
         >
-          <i className="fas fa-chevron-left text-lg"></i>
+          <i className="fas fa-chevron-left text-xs"></i>
         </button>
 
-        <div className="overflow-hidden py-4">
+        <div className="overflow-hidden py-1">
           <div
-            className="flex gap-4 transition-transform duration-500 ease-in-out"
+            className="flex gap-3 transition-transform duration-500 ease-in-out"
             style={{ transform: `translateX(-${startIndex * (100 / cardsToShow)}%)` }}
           >
             {stats.map((stat) => {
@@ -284,73 +284,73 @@ export default function LeadSourceStats({
                 <div
                   key={stat.source}
                   onClick={() => handleCardClick(stat.source)}
-                  className={`group flex-none w-full md:w-[calc(50%-12px)] lg:w-[calc(33.333%-11px)] xl:w-[calc(20%-13px)] rounded-xl p-6 border transition-all duration-300 cursor-pointer ${sourceGradient} ${activeFilter === stat.source
-                    ? 'border-primary shadow-lg ring-2 ring-primary-200'
-                    : 'border-neutral-200 hover:shadow-xl hover:border-primary-200 hover:-translate-y-1'
+                  className={`group flex-none w-full md:w-[calc(50%-8px)] lg:w-[calc(33.333%-8px)] xl:w-[calc(20%-10px)] rounded-xl p-3 sm:p-3.5 border transition-all duration-200 cursor-pointer ${sourceGradient} ${activeFilter === stat.source
+                    ? 'border-primary shadow-sm ring-2 ring-primary-200'
+                    : 'border-neutral-200 hover:shadow-md hover:border-primary-200'
                     }`}
                 >
-                  <div className="flex items-center justify-between mb-4">
-                    <div className={`${getSourceIcon(stat.source) === 'tata-ivr-logo' ? 'w-16 h-16' : 'w-12 h-12'} rounded-lg flex items-center justify-center ${getSourceColor(stat.source)} transition-transform duration-300 group-hover:scale-115`}>
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105">
                       {getSourceIcon(stat.source) === 'website-logo' ? (
                         <img
                           src="/website.png"
                           alt="Website"
-                          className="w-full h-full object-contain rounded-lg"
+                          className="w-full h-full object-contain rounded-md"
                         />
                       ) : getSourceIcon(stat.source) === 'housing-logo' ? (
                         <img
                           src="/housing-logo.png"
                           alt="Housing.com"
-                          className="w-full h-full object-contain rounded-lg"
+                          className="w-full h-full object-contain rounded-md"
                         />
                       ) : getSourceIcon(stat.source) === 'google-ads-logo' ? (
                         <img
                           src="/google-ads-logo.png"
                           alt="Google Ads"
-                          className="w-full h-full object-contain rounded-lg p-1"
+                          className="w-full h-full object-contain rounded-md p-0.5"
                         />
                       ) : getSourceIcon(stat.source) === 'meta-ads-logo' ? (
                         <img
                           src="/meta-ads-logo.png"
                           alt="Meta Ads"
-                          className="w-full h-full object-contain rounded-lg p-1"
+                          className="w-full h-full object-contain rounded-md p-0.5"
                         />
                       ) : getSourceIcon(stat.source) === 'callerdesk-logo' ? (
                         <img
                           src="/callerdesk.png"
                           alt="CallerDesk"
-                          className="w-full h-full object-contain rounded-lg"
+                          className="w-full h-full object-contain rounded-md"
                         />
                       ) : getSourceIcon(stat.source) === 'ivrwale-logo' ? (
-                        <i className="fas fa-tachometer-alt text-3xl text-primary"></i>
+                        <i className="fas fa-tachometer-alt text-xl text-primary"></i>
                       ) : getSourceIcon(stat.source) === 'tata-ivr-logo' ? (
                         <img
                           src="/tata-teleservices-vector-logo_logoshape.com_.png"
                           alt="TATA Tele Business Services"
-                          className="w-full h-full object-contain rounded-lg"
+                          className="w-full h-full object-contain rounded-md"
                         />
                       ) : (
-                        <i className={`${getSourceIcon(stat.source)} text-lg text-neutral-600`}></i>
+                        <i className={`${getSourceIcon(stat.source)} text-base text-neutral-600`}></i>
                       )}
                     </div>
                     <div className="text-right">
-                      <div className="text-2xl font-bold text-neutral-800 tracking-tight">{stat.count}</div>
-                      <div className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Leads</div>
+                      <div className="text-base sm:text-lg font-bold text-neutral-800 tracking-tight leading-none">{stat.count}</div>
+                      <div className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-neutral-400 mt-0.5">Leads</div>
                     </div>
                   </div>
 
-                  <div className="space-y-3">
+                  <div className="space-y-1.5">
                     <div>
-                      <h3 className="font-bold text-neutral-800 text-base">{stat.source}</h3>
+                      <h3 className="font-bold text-neutral-800 text-xs sm:text-sm truncate">{stat.source}</h3>
                     </div>
 
                     {/* Progress Bar and Share Percentage */}
-                    <div className="space-y-1">
-                      <div className="flex justify-between items-center text-xs font-medium">
+                    <div className="space-y-0.5">
+                      <div className="flex justify-between items-center text-[10px] sm:text-[11px] font-medium">
                         <span className="text-neutral-400">Distribution Share</span>
                         <span className="text-neutral-700 font-bold">{percentage.toFixed(1)}%</span>
                       </div>
-                      <div className="w-full h-1.5 bg-neutral-100 rounded-full overflow-hidden">
+                      <div className="w-full h-1 bg-neutral-100 rounded-full overflow-hidden">
                         <div
                           className={`h-full rounded-full bg-gradient-to-r ${progressBarGradient}`}
                           style={{ width: `${percentage}%` }}
@@ -359,16 +359,16 @@ export default function LeadSourceStats({
                     </div>
                     
                     {stat.source === 'Website' && stat.subSources && stat.subSources.length > 0 && (
-                      <div className="space-y-1 bg-white/40 p-2 rounded-lg border border-neutral-100">
-                        {stat.subSources.slice(0, 3).map((subSource, index) => (
-                          <div key={index} className="flex items-center justify-between text-xs">
+                      <div className="space-y-0.5 bg-white/40 p-1.5 rounded-lg border border-neutral-100 mt-1">
+                        {stat.subSources.slice(0, 2).map((subSource, index) => (
+                          <div key={index} className="flex items-center justify-between text-[10px]">
                             <span className="text-neutral-500 truncate">{subSource.name}</span>
-                            <span className="text-neutral-700 font-semibold ml-2">{subSource.count}</span>
+                            <span className="text-neutral-700 font-semibold ml-1.5">{subSource.count}</span>
                           </div>
                         ))}
-                        {stat.subSources.length > 3 && (
-                          <div className="text-[10px] text-neutral-400 font-medium text-right pt-0.5">
-                            +{stat.subSources.length - 3} more
+                        {stat.subSources.length > 2 && (
+                          <div className="text-[9px] text-neutral-400 font-medium text-right pt-0.5">
+                            +{stat.subSources.length - 2} more
                           </div>
                         )}
                       </div>
@@ -383,11 +383,11 @@ export default function LeadSourceStats({
         
         <button
           onClick={nextSlide}
-          className={`absolute right-0 top-1/2 -translate-y-1/2 z-20 p-3 rounded-full bg-white shadow-xl border border-neutral-200 text-neutral-600 hover:text-primary hover:border-primary transition-all duration-300 ${startIndex + cardsToShow >= stats.length ? 'opacity-0 pointer-events-none' : 'opacity-100'
+          className={`absolute right-0 top-1/2 -translate-y-1/2 z-20 w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full bg-white shadow-md border border-neutral-200 text-neutral-600 hover:text-primary hover:border-primary transition-all duration-200 ${startIndex + cardsToShow >= stats.length ? 'opacity-0 pointer-events-none' : 'opacity-100'
             }`}
           aria-label="Next sources"
         >
-          <i className="fas fa-chevron-right text-lg"></i>
+          <i className="fas fa-chevron-right text-xs"></i>
         </button>
       </div>
     </div>

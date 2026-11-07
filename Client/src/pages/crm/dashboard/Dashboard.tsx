@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useDashboardData } from '../../../hooks/useDashboardData'
 import { useProfile } from '../../../hooks/useProfile'
@@ -196,10 +196,28 @@ export default function Dashboard() {
     } catch { /* silent */ } finally { setPipelineLoading(false) }
   }, [user, pipelineDateRange])
 
+  const initialAnalyticsLoadedRef = useRef(false)
+  const initialPipelineLoadedRef = useRef(false)
+
   useEffect(() => {
-    if (showSystemAnalytics) loadAnalytics()
-    if (showPipelineOverview && ['agent', 'manager', 'organization'].includes(user?.role ?? '')) loadPipeline()
-  }, [dateRange, pipelineDateRange, user, loadAnalytics, loadPipeline, showSystemAnalytics, showPipelineOverview])
+    if (showSystemAnalytics) {
+      if (initialAnalyticsLoadedRef.current) {
+        loadAnalytics()
+      } else if (dashboardData?.systemAnalytics?.length) {
+        initialAnalyticsLoadedRef.current = true
+      }
+    }
+  }, [dateRange, user, loadAnalytics, showSystemAnalytics, dashboardData?.systemAnalytics?.length])
+
+  useEffect(() => {
+    if (showPipelineOverview && ['agent', 'manager', 'organization'].includes(user?.role ?? '')) {
+      if (initialPipelineLoadedRef.current) {
+        loadPipeline()
+      } else if (dashboardData?.pipelineAnalytics?.length) {
+        initialPipelineLoadedRef.current = true
+      }
+    }
+  }, [pipelineDateRange, user, loadPipeline, showPipelineOverview, dashboardData?.pipelineAnalytics?.length])
 
   /* ── source stats ── */
   useEffect(() => {
@@ -221,8 +239,14 @@ export default function Dashboard() {
   }, [user, showInventory])
 
   /* ── early returns ── */
-  if (loading) return <Loader fullScreen />
-  if (error) return (
+  if (loading && !dashboardData) {
+    return (
+      <div className="flex items-center justify-center min-h-[50vh]">
+        <Loader embedded label="Loading dashboard data..." />
+      </div>
+    )
+  }
+  if (error && !dashboardData) return (
     <div className="p-8 text-center">
       <i className="fas fa-exclamation-triangle text-3xl text-rose-400 mb-3" />
       <p className="text-sm text-rose-600 font-medium">{error}</p>

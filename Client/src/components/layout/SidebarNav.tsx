@@ -11,6 +11,7 @@ import { getSidebarAccess } from '../../utils/navAccess'
 import { canViewTeamSessions, canViewPerformanceReports } from '../../utils/teamSessionAccess'
 import { getInventoryProjectsPath } from '../../utils/unitsAccess'
 import { UserService } from '../../services/userService'
+import Avatar from '../Avatar'
 
 type DisabledAttemptHandler = (to?: string) => void
 
@@ -237,6 +238,36 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
   const { hasFeature } = useFeatures()
   const { hasPermission } = usePermissions()
   const { can } = useAuthorizationAccess()
+
+  const [profileImageOverride, setProfileImageOverride] = useState<string | null | undefined>(undefined)
+
+  useEffect(() => {
+    const handleProfilePreview = (event: Event) => {
+      const detail = (event as CustomEvent<{ image: string | null }>).detail
+      if (detail && detail.image !== undefined) {
+        setProfileImageOverride(detail.image)
+      }
+    }
+    const handleSessionUpdate = () => {
+      try {
+        const savedSession = localStorage.getItem('user_session')
+        if (savedSession) {
+          const parsed = JSON.parse(savedSession)
+          if (parsed.profile_image) {
+            setProfileImageOverride(parsed.profile_image)
+          }
+        }
+      } catch {}
+    }
+    window.addEventListener('profile-image-preview', handleProfilePreview as EventListener)
+    window.addEventListener('sessionUpdated', handleSessionUpdate as EventListener)
+    return () => {
+      window.removeEventListener('profile-image-preview', handleProfilePreview as EventListener)
+      window.removeEventListener('sessionUpdated', handleSessionUpdate as EventListener)
+    }
+  }, [])
+
+  const effectiveProfileImage = profileImageOverride !== undefined ? profileImageOverride : profile?.profile_image
 
   const [organizationName, setOrganizationName] = useState<string>("CRMHUB")
 
@@ -1414,24 +1445,38 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
   return (
     <div
       ref={containerRef}
-      className="h-full flex relative select-none"
+      className="h-full flex relative select-none overflow-visible"
       style={{ width: computedTotalSidebarWidth }}
     >
       {/* Primary Sidebar - Narrow Icon Bar */}
       <aside
-        className="h-full flex flex-col border-r border-primary-100/40 z-50 bg-gradient-to-b from-primary-50/90 to-primary-100/50"
+        className="h-full flex flex-col border-r border-primary-100/40 z-50 bg-gradient-to-b from-primary-50/90 to-primary-100/50 overflow-visible"
         style={{
           width: '80px'
         }}
       >
-        {/* Logo */}
+        {/* Logo / Profile Image */}
         <div
           className="h-16 flex items-center justify-center border-b border-primary-100/40 cursor-pointer hover:opacity-85 transition-opacity shrink-0"
           onClick={() => {
             window.location.href = '/dashboard';
           }}
+          title={profile?.name || 'User Profile'}
         >
-          <img src="/logo.png" alt="Vishray Logo" className="h-10 w-10 object-contain shadow-sm rounded-lg" />
+          {effectiveProfileImage ? (
+            <img
+              src={effectiveProfileImage}
+              alt={profile?.name || 'Profile'}
+              className="h-11 w-11 object-cover shadow-sm rounded-xl border border-white/80"
+              onError={(e) => {
+                (e.target as HTMLImageElement).src = '/logo.png';
+              }}
+            />
+          ) : profile?.name ? (
+            <Avatar name={profile.name} size="md" className="rounded-xl border border-white/80 shadow-sm" />
+          ) : (
+            <img src="/logo.png" alt="Vishray Logo" className="h-10 w-10 object-contain shadow-sm rounded-lg" />
+          )}
         </div>
 
         {/* Category Icons list */}
@@ -1460,9 +1505,9 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
                   <i className={`${category.icon} text-lg`} />
                 </button>
                 {/* Custom Tooltip */}
-                <div className="absolute left-full top-1/2 -translate-y-1/2 ml-3 px-2 py-1 bg-neutral-900/90 text-white text-xs font-semibold rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[999] shadow-lg">
+                <div className="absolute left-full top-1/2 -translate-y-1/2 ml-3 px-2.5 py-1.5 bg-neutral-900 text-white text-xs font-semibold rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl">
                   {category.label}
-                  <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-neutral-900/90" />
+                  <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-neutral-900" />
                 </div>
               </div>
             );
@@ -1482,9 +1527,9 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
             >
               <i className={`fas ${sidebarPinned ? 'fa-thumbtack-slash' : 'fa-thumbtack'}`} />
             </button>
-            <div className="absolute left-full top-1/2 -translate-y-1/2 ml-3 px-2 py-1 bg-neutral-900/90 text-white text-xs font-semibold rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[999] shadow-lg">
+            <div className="absolute left-full top-1/2 -translate-y-1/2 ml-3 px-2.5 py-1.5 bg-neutral-900 text-white text-xs font-semibold rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl">
               {sidebarPinned ? 'Unpin sidebar' : 'Pin sidebar'}
-              <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-neutral-900/90" />
+              <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-neutral-900" />
             </div>
           </div>
 
@@ -1497,9 +1542,9 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
             >
               <i className={`fas ${secondarySidebarOpen ? 'fa-chevron-left' : 'fa-chevron-right'}`} />
             </button>
-            <div className="absolute left-full top-1/2 -translate-y-1/2 ml-3 px-2 py-1 bg-neutral-900/90 text-white text-xs font-semibold rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[999] shadow-lg">
+            <div className="absolute left-full top-1/2 -translate-y-1/2 ml-3 px-2.5 py-1.5 bg-neutral-900 text-white text-xs font-semibold rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-[9999] shadow-xl">
               {secondarySidebarOpen ? 'Collapse menu' : 'Expand menu'}
-              <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-neutral-900/90" />
+              <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-neutral-900" />
             </div>
           </div>
         </div>

@@ -31,8 +31,8 @@ export function CRMLeadGuard({
   const resolvedRedirect =
     redirectTo ?? resolveDashboardRoute(profile ?? null, hasPermission, hasFeature, can)
 
-  if (featuresLoading || permissionsLoading) {
-    return <Loader label="Verifying CRM access..." fullScreen />
+  if (!user && (featuresLoading || permissionsLoading)) {
+    return <Loader label="Verifying CRM access..." embedded />
   }
 
   const hasAccess = requireProfile

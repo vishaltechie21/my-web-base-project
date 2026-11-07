@@ -12,6 +12,7 @@ export interface StatCardProps {
   color?: string;
   isDate?: boolean;
   hoverEffect?: boolean;
+  minimal?: boolean; // When true, renders compact modern minimal card with 4-bar indicator
   // Drag and Drop properties
   draggable?: boolean;
   onDragStart?: (e: React.DragEvent<HTMLDivElement>) => void;
@@ -24,6 +25,24 @@ export interface StatCardProps {
   isDragOver?: boolean;
   className?: string;
 }
+
+const MINIMAL_COLOR_MAP: Record<string, { text: string; bar: string }> = {
+  primary: { text: 'text-[#0D9488]', bar: 'bg-[#0D9488]' },
+  teal: { text: 'text-[#0D9488]', bar: 'bg-[#0D9488]' },
+  success: { text: 'text-[#059669]', bar: 'bg-[#059669]' },
+  emerald: { text: 'text-[#059669]', bar: 'bg-[#059669]' },
+  info: { text: 'text-[#0284C7]', bar: 'bg-[#0284C7]' },
+  sky: { text: 'text-[#0284C7]', bar: 'bg-[#0284C7]' },
+  warning: { text: 'text-[#D97706]', bar: 'bg-[#D97706]' },
+  amber: { text: 'text-[#D97706]', bar: 'bg-[#D97706]' },
+  orange: { text: 'text-[#EA580C]', bar: 'bg-[#EA580C]' },
+  purple: { text: 'text-[#7C3AED]', bar: 'bg-[#7C3AED]' },
+  error: { text: 'text-[#E11D48]', bar: 'bg-[#E11D48]' },
+  rose: { text: 'text-[#E11D48]', bar: 'bg-[#E11D48]' },
+  neutral: { text: 'text-[#475569]', bar: 'bg-[#475569]' },
+  slate: { text: 'text-[#475569]', bar: 'bg-[#475569]' },
+  gray: { text: 'text-[#475569]', bar: 'bg-[#475569]' },
+};
 
 /** All color data uses CSS custom properties – zero hardcoded hex/rgb values. */
 const VARIANT_STYLES = {
@@ -98,7 +117,9 @@ export function StatCard({
   onClick,
   isActive,
   variant = 'primary',
+  color,
   hoverEffect = true,
+  minimal = false,
   draggable,
   onDragStart,
   onDragOver,
@@ -110,9 +131,73 @@ export function StatCard({
   isDragOver,
   className,
 }: StatCardProps) {
+  const isClickable = Boolean(onClick);
+
+  if (minimal) {
+    const key = (color || variant || 'primary').toLowerCase();
+    const mColor = MINIMAL_COLOR_MAP[key] || MINIMAL_COLOR_MAP.primary;
+
+    return (
+      <div
+        onClick={onClick}
+        draggable={draggable}
+        onDragStart={onDragStart}
+        onDragOver={onDragOver}
+        onDragEnd={onDragEnd}
+        onDrop={onDrop}
+        onDragEnter={onDragEnter}
+        onDragLeave={onDragLeave}
+        className={[
+          'group relative overflow-hidden rounded-lg sm:rounded-xl bg-white border transition-all duration-200 select-none flex flex-col justify-between',
+          // Sleek, compact padding and height
+          'px-3 py-2 sm:px-3.5 sm:py-2.5 min-h-[50px] sm:min-h-[56px]',
+          'shadow-[0_1px_2px_rgba(0,0,0,0.03)]',
+          isActive ? 'ring-2 ring-primary border-primary' : 'border-neutral-200/70 hover:border-neutral-300',
+          isClickable && !isDragging && hoverEffect ? 'cursor-pointer hover:shadow-xs hover:-translate-y-0.5' : '',
+          draggable ? 'cursor-grab active:cursor-grabbing' : '',
+          isDragging ? 'opacity-40 scale-95 border-dashed border-neutral-400 !shadow-none' : '',
+          isDragOver ? 'scale-[1.02] !border-primary border-dashed ring-2 ring-primary/20 z-20 shadow-md' : '',
+          className,
+        ].filter(Boolean).join(' ')}
+      >
+        {/* Top: Uppercase label */}
+        <div className="flex items-center justify-between gap-1.5 min-w-0">
+          <div className="flex items-center gap-1 min-w-0">
+            {draggable && (
+              <i
+                className="fas fa-grip-vertical text-[8px] text-neutral-300 opacity-60 group-hover:opacity-100 transition-opacity shrink-0"
+                title="Drag to reorder"
+              />
+            )}
+            <span className={`text-[9px] sm:text-[10px] font-bold tracking-wider uppercase truncate ${mColor.text}`}>
+              {title}
+            </span>
+          </div>
+          {subtext && (
+            <span className="text-[9px] text-neutral-400 font-medium truncate shrink-0">
+              {subtext}
+            </span>
+          )}
+        </div>
+
+        {/* Bottom: Big bold metric value + 4-bar equalizer indicator */}
+        <div className="flex items-baseline justify-between gap-2 mt-0.5 sm:mt-1">
+          <span className={`text-lg sm:text-xl font-extrabold tracking-tight truncate ${mColor.text} leading-none`}>
+            {value}
+          </span>
+          <div className="flex items-end gap-0.5 h-3.5 sm:h-4 pb-0.5 shrink-0" aria-hidden="true">
+            <div className={`w-0.5 sm:w-1 rounded-2xs ${mColor.bar} opacity-30 h-1 sm:h-1.5`} />
+            <div className={`w-0.5 sm:w-1 rounded-2xs ${mColor.bar} opacity-45 h-1.5 sm:h-2.5`} />
+            <div className={`w-0.5 sm:w-1 rounded-2xs ${mColor.bar} opacity-65 h-2.5 sm:h-3.5`} />
+            <div className={`w-0.5 sm:w-1 rounded-2xs ${mColor.bar} opacity-100 h-3 sm:h-4`} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const selectedVariant = (variant || 'primary') as keyof typeof VARIANT_STYLES;
   const s = VARIANT_STYLES[selectedVariant] ?? VARIANT_STYLES.primary;
-  const isClickable = Boolean(onClick);
 
   const trendPositive = trend && trend.value >= 0;
   const trendStr = trend
@@ -253,6 +338,10 @@ export function StatCard({
       </div>
     </div>
   );
+}
+
+export function PageStatCard(props: StatCardProps) {
+  return <StatCard minimal {...props} />;
 }
 
 export default StatCard;

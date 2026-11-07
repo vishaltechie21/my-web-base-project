@@ -574,7 +574,7 @@ export default function TodayAttendanceManagement() {
         </div>
       </div>
 
-      <div className="mb-8 grid grid-cols-2 gap-2 md:grid-cols-5 md:gap-4">
+      <div className="mb-6 grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-5 md:gap-4">
         {cardOrder.map((key, index) => {
           switch (key) {
             case 'salary':
@@ -585,6 +585,7 @@ export default function TodayAttendanceManagement() {
                   value={`₹${totalSalary.toLocaleString()}`}
                   icon="fas fa-indian-rupee-sign"
                   variant="primary"
+                  minimal={true}
                   draggable={true}
                   onDragStart={(e) => handleDragStart(e, index)}
                   onDragOver={(e) => handleDragOver(e, index)}
@@ -602,6 +603,7 @@ export default function TodayAttendanceManagement() {
                   value={totalAttendance.toString()}
                   icon="fas fa-clipboard-check"
                   variant="success"
+                  minimal={true}
                   draggable={true}
                   onDragStart={(e) => handleDragStart(e, index)}
                   onDragOver={(e) => handleDragOver(e, index)}
@@ -619,6 +621,7 @@ export default function TodayAttendanceManagement() {
                   value={totalLateCount.toString()}
                   icon="fas fa-clock"
                   variant="error"
+                  minimal={true}
                   draggable={true}
                   onDragStart={(e) => handleDragStart(e, index)}
                   onDragOver={(e) => handleDragOver(e, index)}
@@ -636,6 +639,7 @@ export default function TodayAttendanceManagement() {
                   value={totalLeaves.toFixed(1)}
                   icon="fas fa-calendar-minus"
                   variant="warning"
+                  minimal={true}
                   draggable={true}
                   onDragStart={(e) => handleDragStart(e, index)}
                   onDragOver={(e) => handleDragOver(e, index)}
@@ -653,6 +657,7 @@ export default function TodayAttendanceManagement() {
                   value={`${avgTaskRate.toFixed(1)}%`}
                   icon="fas fa-list-check"
                   variant="info"
+                  minimal={true}
                   draggable={true}
                   onDragStart={(e) => handleDragStart(e, index)}
                   onDragOver={(e) => handleDragOver(e, index)}

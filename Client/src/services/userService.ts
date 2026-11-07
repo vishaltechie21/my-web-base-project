@@ -277,26 +277,56 @@ export class UserService {
     }
   }
 
+  private static myTeamCache: { data: CrmUserProfile[]; timestamp: number } | null = null;
+  private static myTeamPromise: Promise<CrmUserProfile[]> | null = null;
+  private static readonly MY_TEAM_CACHE_TTL_MS = 45000;
+
+  static clearMyTeamCache(): void {
+    this.myTeamCache = null;
+    this.myTeamPromise = null;
+  }
+
   /**
    * Returns the full transitive team of the authenticated user —
    * all descendants at any depth, regardless of system role.
    * Uses the dedicated /api/users/my-team endpoint backed by reporting_closure.
    */
-  static async listMyTeam(): Promise<CrmUserProfile[]> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/users/my-team`, {
-        method: 'GET',
-        headers: this.getAuthHeaders(),
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        throw new Error(result.error || `Failed to load team: ${response.statusText}`);
+  static async listMyTeam(forceFresh = false): Promise<CrmUserProfile[]> {
+    if (!forceFresh && this.myTeamCache) {
+      if (Date.now() - this.myTeamCache.timestamp < this.MY_TEAM_CACHE_TTL_MS) {
+        return this.myTeamCache.data;
       }
-      return result.data || [];
-    } catch (error) {
-      console.error('Error listing my team:', error);
-      throw error;
     }
+
+    if (this.myTeamPromise) {
+      return this.myTeamPromise;
+    }
+
+    this.myTeamPromise = (async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/users/my-team`, {
+          method: 'GET',
+          headers: this.getAuthHeaders(),
+        });
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.error || `Failed to load team: ${response.statusText}`);
+        }
+        const team = result.data || [];
+        this.myTeamCache = {
+          data: team,
+          timestamp: Date.now(),
+        };
+        return team;
+      } catch (error) {
+        console.error('Error listing my team:', error);
+        throw error;
+      } finally {
+        this.myTeamPromise = null;
+      }
+    })();
+
+    return this.myTeamPromise;
   }
 
   /**

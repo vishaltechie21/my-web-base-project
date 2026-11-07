@@ -2,6 +2,10 @@ import { API_BASE_URL, getAuthHeaders } from '../../api'
 import type { CrmUserProfile } from '../../types/user'
 import type { Notice, CreateNoticeData } from '../../types/hrms'
 
+const activeNoticesCache: Record<string, { data: Notice[]; timestamp: number } | undefined> = {}
+const activeNoticesInFlight: Record<string, Promise<Notice[]> | undefined> = {}
+const NOTICES_TTL_MS = 60000
+
 export class NoticeService {
     constructor(private user: CrmUserProfile) { }
 
@@ -13,22 +17,40 @@ export class NoticeService {
      * Get all active notices for an organization
      */
     async getActiveNotices(organizationId: string, _noticeType?: 'notice' | 'birthday'): Promise<Notice[]> {
-        try {
-            const response = await fetch(`${API_BASE_URL}/api/notices/active/${organizationId}`, {
-                headers: this.getHeaders()
-            })
-
-            if (!response.ok) {
-                const error = await response.json()
-                throw new Error(error.error || 'Failed to fetch active notices')
-            }
-
-            const result = await response.json()
-            return (result.data as Notice[]) || []
-        } catch (error) {
-            console.error('Error in getActiveNotices:', error)
-            throw error
+        const cached = activeNoticesCache[organizationId]
+        if (cached && Date.now() - cached.timestamp < NOTICES_TTL_MS) {
+            return cached.data
         }
+
+        const inFlight = activeNoticesInFlight[organizationId]
+        if (inFlight) {
+            return inFlight
+        }
+
+        activeNoticesInFlight[organizationId] = (async () => {
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/notices/active/${organizationId}`, {
+                    headers: this.getHeaders()
+                })
+
+                if (!response.ok) {
+                    const error = await response.json()
+                    throw new Error(error.error || 'Failed to fetch active notices')
+                }
+
+                const result = await response.json()
+                const data = (result.data as Notice[]) || []
+                activeNoticesCache[organizationId] = { data, timestamp: Date.now() }
+                return data
+            } catch (error) {
+                console.error('Error in getActiveNotices:', error)
+                throw error
+            } finally {
+                delete activeNoticesInFlight[organizationId]
+            }
+        })()
+
+        return activeNoticesInFlight[organizationId]
     }
 
     /**

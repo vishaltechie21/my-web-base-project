@@ -13,7 +13,7 @@ import { supabase } from '../../../lib/supabase'
 export default function HrDashboard() {
   const navigate = useNavigate()
   const { data: profile, loading: profileLoading } = useProfile()
-  const [stats, setStats] = useState<HrDashboardStats | null>(null)
+  const [stats, setStats] = useState<HrDashboardStats | null>(HrmsDashboardService.getCachedHrDashboard)
   const [assignedEmployeeIds, setAssignedEmployeeIds] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)

@@ -1010,11 +1010,11 @@ export default function Tasks() {
 
       {/* Main Content */}
       <div className="flex-1">
-        <div className="mx-auto w-full max-w-7xl p-6">
+        <div className="mx-auto w-full max-w-7xl pt-0 pb-6">
           <PageBanner
             title="Task Management"
             subtitle="Manage employee tasks and track performance"
-            icon={<i className="fas fa-tasks text-white"></i>}
+            icon={<i className="fas fa-tasks text-primary"></i>}
             showSearch={true}
             searchValue={searchTerm}
             onSearchChange={setSearchTerm}
@@ -1023,7 +1023,7 @@ export default function Tasks() {
               canCreateTask ? (
                 <button
                   onClick={() => setShowCreateModal(true)}
-                  className="flex items-center gap-2 border border-white/20 bg-white/10 hover:bg-white/20 active:bg-white/30 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 cursor-pointer animate-in fade-in-0 duration-200"
+                  className="flex items-center gap-1.5 sm:gap-2 bg-[#0D9488] hover:bg-[#0B7F74] text-white px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-medium transition-all duration-200 cursor-pointer shadow-xs"
                 >
                   <i className="fas fa-plus text-xs"></i>
                   <span>Create Task</span>

@@ -86,7 +86,35 @@ export interface AgentDashboardData {
 
 const BASE_URL = `${API_BASE_URL}/api/hrms/dashboard`
 
+const hrmsOrgCache: Record<string, { data: OrganizationDashboardStats; timestamp: number } | undefined> = {}
+let hrmsManagerCache: { data: ManagerDashboardStats; timestamp: number } | null = null
+let hrmsHrCache: { data: HrDashboardStats; timestamp: number } | null = null
+const inFlightHrmsPromises: Record<string, Promise<unknown> | undefined> = {}
+const HRMS_CACHE_TTL_MS = 60000
+
 export class HrmsDashboardService {
+  static getCachedOrganizationDashboard(organizationId?: string | null): OrganizationDashboardStats | null {
+    const key = organizationId || 'default'
+    const cached = hrmsOrgCache[key]
+    if (cached && Date.now() - cached.timestamp < HRMS_CACHE_TTL_MS) {
+      return cached.data
+    }
+    return null
+  }
+
+  static getCachedManagerDashboard(): ManagerDashboardStats | null {
+    if (hrmsManagerCache && Date.now() - hrmsManagerCache.timestamp < HRMS_CACHE_TTL_MS) {
+      return hrmsManagerCache.data
+    }
+    return null
+  }
+
+  static getCachedHrDashboard(): HrDashboardStats | null {
+    if (hrmsHrCache && Date.now() - hrmsHrCache.timestamp < HRMS_CACHE_TTL_MS) {
+      return hrmsHrCache.data
+    }
+    return null
+  }
   private static buildHeaders(organizationId?: string | null): HeadersInit {
     const authHeaders = getAuthHeaders();
     const savedSession = localStorage.getItem('user_session')
@@ -157,18 +185,61 @@ export class HrmsDashboardService {
   }
 
   static async getOrganizationDashboard(organizationId?: string | null): Promise<OrganizationDashboardStats> {
-    const data = await this.request<{ stats: OrganizationDashboardStats }>('/org', organizationId)
-    return data.stats
+    const key = organizationId || 'default'
+    const cached = this.getCachedOrganizationDashboard(organizationId)
+    if (cached) return cached
+
+    if (!inFlightHrmsPromises[`org_${key}`]) {
+      inFlightHrmsPromises[`org_${key}`] = (async () => {
+        try {
+          const data = await this.request<{ stats: OrganizationDashboardStats }>('/org', organizationId)
+          hrmsOrgCache[key] = { data: data.stats, timestamp: Date.now() }
+          return data.stats
+        } finally {
+          delete inFlightHrmsPromises[`org_${key}`]
+        }
+      })()
+    }
+
+    return inFlightHrmsPromises[`org_${key}`] as Promise<OrganizationDashboardStats>
   }
 
   static async getHrDashboard(): Promise<HrDashboardStats> {
-    const data = await this.request<{ stats: HrDashboardStats }>('/hr')
-    return data.stats
+    const cached = this.getCachedHrDashboard()
+    if (cached) return cached
+
+    if (!inFlightHrmsPromises['hr']) {
+      inFlightHrmsPromises['hr'] = (async () => {
+        try {
+          const data = await this.request<{ stats: HrDashboardStats }>('/hr')
+          hrmsHrCache = { data: data.stats, timestamp: Date.now() }
+          return data.stats
+        } finally {
+          delete inFlightHrmsPromises['hr']
+        }
+      })()
+    }
+
+    return inFlightHrmsPromises['hr'] as Promise<HrDashboardStats>
   }
 
   static async getManagerDashboard(): Promise<ManagerDashboardStats> {
-    const data = await this.request<{ stats: ManagerDashboardStats }>('/manager')
-    return data.stats
+    const cached = this.getCachedManagerDashboard()
+    if (cached) return cached
+
+    if (!inFlightHrmsPromises['manager']) {
+      inFlightHrmsPromises['manager'] = (async () => {
+        try {
+          const data = await this.request<{ stats: ManagerDashboardStats }>('/manager')
+          hrmsManagerCache = { data: data.stats, timestamp: Date.now() }
+          return data.stats
+        } finally {
+          delete inFlightHrmsPromises['manager']
+        }
+      })()
+    }
+
+    return inFlightHrmsPromises['manager'] as Promise<ManagerDashboardStats>
   }
 
   static async getAgentDashboard(): Promise<AgentDashboardData> {

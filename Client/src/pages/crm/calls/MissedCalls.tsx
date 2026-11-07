@@ -756,12 +756,13 @@ export default function MissedCalls() {
           </div>
 
 
-          <div className="grid grid-cols-1 md:grid-cols-1 lg:grid-cols-1 gap-6 mb-8">
+          <div className="grid grid-cols-1 md:grid-cols-1 lg:grid-cols-1 gap-4 mb-6">
             <StatCard
               title={`${activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'callerdesk' ? 'CallerDesk' : 'Platform'} Missed Calls (All Time)`}
               value={activePlatformTab === 'all' ? platformStats.all : activePlatformTab === 'tata_tele' ? platformStats.tata_tele : platformStats.callerdesk}
               icon="fas fa-phone-slash"
               color="error"
+              minimal={true}
             />
           </div>
 

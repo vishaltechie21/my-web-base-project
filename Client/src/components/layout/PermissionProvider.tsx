@@ -16,8 +16,10 @@ import { supabase } from '../../lib/supabase'
 export function PermissionProvider({ children }: { children: ReactNode }) {
   const { data: user, loading } = useProfile()
   const { bundle, isLoading: authLoading } = useAuthorization()
-  const [permissions, setPermissions] = useState<OrganizationPermission[]>([])
-  const [permissionsLoading, setPermissionsLoading] = useState(true)
+  const [permissions, setPermissions] = useState<OrganizationPermission[]>(() => {
+    return user ? getEffectivePermissionsSync(user) : []
+  })
+  const [permissionsLoading, setPermissionsLoading] = useState(() => !user)
 
   const useServerBundle = bundle !== null && isEnforcedAuthMode(bundle.auth_mode)
 
@@ -34,7 +36,9 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
       return
     }
 
-    setPermissionsLoading(true)
+    if (permissions.length === 0) {
+      setPermissionsLoading(true)
+    }
     try {
       const userPermissions = await getUserPermissions(user)
       setPermissions(userPermissions)
@@ -44,7 +48,7 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
     } finally {
       setPermissionsLoading(false)
     }
-  }, [user, useServerBundle, bundle])
+  }, [user, useServerBundle, bundle, permissions.length])
 
   useEffect(() => {
     void loadPermissions()

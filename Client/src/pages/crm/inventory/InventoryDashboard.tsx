@@ -245,16 +245,17 @@ export default function InventoryDashboard() {
                                     title={displayLabel}
                                     value={
                                         <div className="flex flex-col">
-                                            <h3 className="text-2xl font-bold">{metric.periodValue?.toLocaleString() ?? 0}</h3>
-                                            <div className="flex items-center gap-1.5 mt-1">
+                                            <h3 className="text-xl sm:text-2xl font-bold">{metric.periodValue?.toLocaleString() ?? 0}</h3>
+                                            <div className="flex items-center gap-1.5 mt-0.5">
                                                 <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-tight">Total:</span>
-                                                <span className="text-xs font-black text-primary bg-primary/5 px-2 py-0.5 rounded-md border border-primary/10">
+                                                <span className="text-[11px] font-bold text-primary bg-primary/5 px-1.5 py-0.2 rounded border border-primary/10">
                                                     {metric.value.toLocaleString()}
                                                 </span>
                                             </div>
                                         </div>
                                     }
                                     color={getColor()}
+                                    minimal={true}
                                     onClick={() => navigate(`/inventory/details?status=${key}&days=${timeRange}`)}
                                     subtext={metric.trend !== 0 ? `${metric.trend > 0 ? '+' : ''}${metric.trend}% Trend` : undefined}
                                     draggable={true}

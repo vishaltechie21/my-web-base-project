@@ -13,9 +13,9 @@ import NoticeBoard from '../../../components/hrms/NoticeBoard'
 export default function ManagerDashboard() {
   const navigate = useNavigate()
   const { data: profile } = useProfile()
-  const [stats, setStats] = useState<ManagerDashboardStats | null>(null)
+  const [stats, setStats] = useState<ManagerDashboardStats | null>(HrmsDashboardService.getCachedManagerDashboard)
   const [teamMembers, setTeamMembers] = useState<CrmUserProfile[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => !HrmsDashboardService.getCachedManagerDashboard())
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -52,8 +52,8 @@ export default function ManagerDashboard() {
     }
   }, [profile])
 
-  if (loading) {
-    return <Loader />
+  if (loading && !stats) {
+    return <Loader embedded label="Loading manager dashboard..." />
   }
 
   if (!stats) {

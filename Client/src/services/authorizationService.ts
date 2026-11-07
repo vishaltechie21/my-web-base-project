@@ -27,13 +27,37 @@ interface AuthorizationApiResponse {
   error?: string;
 }
 
+function getInitialBundle(): { data: AuthorizationBundle | null; timestamp: number } | null {
+  try {
+    const raw = sessionStorage.getItem('cached_auth_bundle');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.data && Date.now() - parsed.timestamp < 300000) {
+        return parsed;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
 let inFlightBundlePromise: Promise<AuthorizationBundle | null> | null = null;
-let cachedBundle: { data: AuthorizationBundle | null; timestamp: number } | null = null;
+let cachedBundle: { data: AuthorizationBundle | null; timestamp: number } | null = getInitialBundle();
 const BUNDLE_TTL_MS = 60000;
+
+export function getInitialBundleData(): AuthorizationBundle | null {
+  return cachedBundle?.data ?? null;
+}
 
 export function invalidateAuthorizationBundleCache(): void {
   cachedBundle = null;
   inFlightBundlePromise = null;
+  try {
+    sessionStorage.removeItem('cached_auth_bundle');
+  } catch {
+    // ignore
+  }
 }
 
 export async function fetchAuthorizationBundle(forceFresh = false): Promise<AuthorizationBundle | null> {
@@ -79,6 +103,11 @@ export async function fetchAuthorizationBundle(forceFresh = false): Promise<Auth
         data: result,
         timestamp: Date.now(),
       };
+      try {
+        sessionStorage.setItem('cached_auth_bundle', JSON.stringify(cachedBundle));
+      } catch {
+        // ignore
+      }
 
       return result;
     } catch (error) {
