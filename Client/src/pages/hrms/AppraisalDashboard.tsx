@@ -224,7 +224,7 @@ export default function AppraisalDashboard() {
                   onClick={() => setStatusFilter("all")}
                   isActive={statusFilter === "all"}
                   variant="primary"
-                  subtext={statusFilter === "all" ? "Active Filter" : "-"}
+                  minimal={true}
                   draggable={true}
                   onDragStart={(e) => handleDragStart(e, index)}
                   onDragOver={(e) => handleDragOver(e, index)}
@@ -244,7 +244,7 @@ export default function AppraisalDashboard() {
                   onClick={() => setStatusFilter("pending")}
                   isActive={statusFilter === "pending"}
                   variant="warning"
-                  subtext={statusFilter === "pending" ? "Active Filter" : "-"}
+                  minimal={true}
                   draggable={true}
                   onDragStart={(e) => handleDragStart(e, index)}
                   onDragOver={(e) => handleDragOver(e, index)}
@@ -258,7 +258,7 @@ export default function AppraisalDashboard() {
               return (
                 <StatCard
                   key={key}
-                  title="Completed (This Quarter)"
+                  title="Completed"
                   value={
                     Object.values(appraisals).filter(
                       (a) => a.status === "completed",
@@ -268,7 +268,7 @@ export default function AppraisalDashboard() {
                   onClick={() => setStatusFilter("completed")}
                   isActive={statusFilter === "completed"}
                   variant="success"
-                  subtext={statusFilter === "completed" ? "Active Filter" : "-"}
+                  minimal={true}
                   draggable={true}
                   onDragStart={(e) => handleDragStart(e, index)}
                   onDragOver={(e) => handleDragOver(e, index)}

@@ -385,7 +385,7 @@ export default function TeamDocuments() {
             </div>
 
             {/* Stat Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-4 mb-6">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 mb-4">
                 <StatCard
                     title="Total Documents"
                     value={documentCounts.total}
@@ -393,6 +393,7 @@ export default function TeamDocuments() {
                     onClick={() => setSelectedDocTypeFilter('all')}
                     isActive={selectedDocTypeFilter === 'all'}
                     variant="primary"
+                    minimal={true}
                 />
                 <StatCard
                     title="Offer Letters"
@@ -401,6 +402,7 @@ export default function TeamDocuments() {
                     onClick={() => setSelectedDocTypeFilter('offer_letter')}
                     isActive={selectedDocTypeFilter === 'offer_letter'}
                     variant="info"
+                    minimal={true}
                 />
                 <StatCard
                     title="ID Proofs"
@@ -409,6 +411,7 @@ export default function TeamDocuments() {
                     onClick={() => setSelectedDocTypeFilter('id_proof')}
                     isActive={selectedDocTypeFilter === 'id_proof'}
                     variant="success"
+                    minimal={true}
                 />
                 <StatCard
                     title="Policies"
@@ -417,6 +420,7 @@ export default function TeamDocuments() {
                     onClick={() => setSelectedDocTypeFilter('policy')}
                     isActive={selectedDocTypeFilter === 'policy'}
                     variant="primary"
+                    minimal={true}
                 />
                 <StatCard
                     title="Others"
@@ -425,6 +429,7 @@ export default function TeamDocuments() {
                     onClick={() => setSelectedDocTypeFilter('other')}
                     isActive={selectedDocTypeFilter === 'other'}
                     variant="warning"
+                    minimal={true}
                 />
             </div>
 

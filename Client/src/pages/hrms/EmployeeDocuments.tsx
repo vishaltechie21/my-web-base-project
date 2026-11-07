@@ -525,7 +525,7 @@ export default function EmployeeDocuments() {
           )}
 
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 mb-4">
             <StatCard
               title="Total Documents"
               value={documentCounts.total}
@@ -533,6 +533,7 @@ export default function EmployeeDocuments() {
               onClick={() => setSelectedDocTypeFilter('all')}
               isActive={selectedDocTypeFilter === 'all'}
               variant="primary"
+              minimal={true}
             />
 
             <StatCard
@@ -542,6 +543,7 @@ export default function EmployeeDocuments() {
               onClick={() => setSelectedDocTypeFilter('offer_letter')}
               isActive={selectedDocTypeFilter === 'offer_letter'}
               variant="info"
+              minimal={true}
             />
 
             <StatCard
@@ -551,6 +553,7 @@ export default function EmployeeDocuments() {
               onClick={() => setSelectedDocTypeFilter('id_proof')}
               isActive={selectedDocTypeFilter === 'id_proof'}
               variant="success"
+              minimal={true}
             />
 
             <StatCard
@@ -560,6 +563,7 @@ export default function EmployeeDocuments() {
               onClick={() => setSelectedDocTypeFilter('policy')}
               isActive={selectedDocTypeFilter === 'policy'}
               variant="primary"
+              minimal={true}
             />
 
             <StatCard
@@ -569,6 +573,7 @@ export default function EmployeeDocuments() {
               onClick={() => setSelectedDocTypeFilter('other')}
               isActive={selectedDocTypeFilter === 'other'}
               variant="warning"
+              minimal={true}
             />
           </div>
 

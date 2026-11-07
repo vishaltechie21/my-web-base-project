@@ -161,41 +161,34 @@ export default function TeamPerformance() {
             </div>
 
             {/* Stat Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-6 mb-8">
+            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
                 <StatCard
-                    title="Team Average KPI"
+                    title="Team Avg KPI"
                     value={`${teamStats.avgScore} / 100`}
                     icon="fas fa-gauge-high"
-                    subtext={
-                        <div className="mt-2 w-full bg-neutral-200 rounded-full h-2">
-                            <div
-                                className="bg-primary h-2 rounded-full transition-all"
-                                style={{ width: `${Math.min(100, Math.max(0, teamStats.avgScore))}%` }}
-                            />
-                        </div>
-                    }
                     variant="primary"
+                    minimal={true}
                 />
                 <StatCard
                     title="Team Members"
                     value={teamStats.totalMembers}
                     icon="fas fa-users"
-                    subtext="Active reporting staff"
                     variant="success"
+                    minimal={true}
                 />
                 <StatCard
                     title="Assigned Tasks"
                     value={teamStats.totalTasks}
                     icon="fas fa-list-check"
-                    subtext="Total tasks given to team"
                     variant="info"
+                    minimal={true}
                 />
                 <StatCard
                     title="Overdue Tasks"
                     value={teamStats.totalOverdue}
                     icon="fas fa-circle-exclamation"
-                    subtext="Requires supervision"
                     variant="error"
+                    minimal={true}
                 />
             </div>
 

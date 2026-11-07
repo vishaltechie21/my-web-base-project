@@ -363,6 +363,7 @@ export default function EmployeePerformancePage() {
                   icon="fas fa-tasks"
                   onClick={() => handleCardClick('all')}
                   variant="primary"
+                  minimal={true}
                   draggable={true}
                   onDragStart={(e) => handleDragStart(e, index)}
                   onDragOver={(e) => handleDragOver(e, index)}
@@ -382,6 +383,7 @@ export default function EmployeePerformancePage() {
                   onClick={() => handleCardClick('completed')}
                   isActive={cardFilter === 'completed'}
                   variant="success"
+                  minimal={true}
                   draggable={true}
                   onDragStart={(e) => handleDragStart(e, index)}
                   onDragOver={(e) => handleDragOver(e, index)}
@@ -401,6 +403,7 @@ export default function EmployeePerformancePage() {
                   onClick={() => handleCardClick('open')}
                   isActive={cardFilter === 'open'}
                   variant="primary"
+                  minimal={true}
                   draggable={true}
                   onDragStart={(e) => handleDragStart(e, index)}
                   onDragOver={(e) => handleDragOver(e, index)}
@@ -420,6 +423,7 @@ export default function EmployeePerformancePage() {
                   onClick={() => handleCardClick('overdue')}
                   isActive={cardFilter === 'overdue'}
                   variant="error"
+                  minimal={true}
                   draggable={true}
                   onDragStart={(e) => handleDragStart(e, index)}
                   onDragOver={(e) => handleDragOver(e, index)}
@@ -433,20 +437,11 @@ export default function EmployeePerformancePage() {
               return (
                 <StatCard
                   key={key}
-                  title={
-                    <div className="flex items-center gap-1.5">
-                      KPI/100
-                      <InfoTooltip 
-                        content="Key Performance Indicator (KPI). A score based on task completion and punctuality." 
-                        maxLength={0}
-                      >
-                        <i className="fas fa-info-circle text-neutral-400 group-hover:text-primary transition-colors cursor-help text-xs"></i>
-                      </InfoTooltip>
-                    </div>
-                  }
+                  title="KPI / 100"
                   value={metrics.kpiScore.toFixed(1)}
                   icon="fas fa-chart-line"
                   variant="warning"
+                  minimal={true}
                   hoverEffect={false}
                   draggable={true}
                   onDragStart={(e) => handleDragStart(e, index)}
@@ -455,11 +450,6 @@ export default function EmployeePerformancePage() {
                   onDrop={(e) => handleDrop(e, index)}
                   isDragging={draggedIndex === index}
                   isDragOver={dragOverIndex === index}
-                  subtext={
-                    <div className="w-full bg-neutral-200 rounded-full overflow-hidden">
-                      <div className="bg-warning h-1.5 rounded-full transition-all duration-500" style={{ width: `${Math.min(100, metrics.kpiScore)}%` }} />
-                    </div>
-                  }
                 />
               )
             case 'completion':
@@ -470,6 +460,7 @@ export default function EmployeePerformancePage() {
                   value={`${metrics.completionPct.toFixed(0)}%`}
                   icon="fas fa-percentage"
                   variant="success"
+                  minimal={true}
                   hoverEffect={false}
                   draggable={true}
                   onDragStart={(e) => handleDragStart(e, index)}

@@ -23,6 +23,8 @@ import { canAccessCrmModule, canAccessHrmsModule, resolveCrmEntryRoute } from '.
 import GlobalBirthdayBanner from './GlobalBirthdayBanner'
 import { ActivityTracker } from './ActivityTracker'
 import VLogoLoader from '../VLogoLoader'
+import { TabsProvider } from '../../context/TabsContext'
+import WorkspaceTabBar from './tabs/WorkspaceTabBar'
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -449,9 +451,10 @@ export default function AppLayout() {
   }
 
   return (
-    <div className="h-dvh overflow-hidden bg-neutral-50 text-neutral-900">
-      <ActivityTracker />
-      <div className="flex h-dvh">
+    <TabsProvider>
+      <div className="h-dvh overflow-hidden bg-neutral-50 text-neutral-900">
+        <ActivityTracker />
+        <div className="flex h-dvh">
         
         {activeModule === 'crm' && (
           <aside
@@ -486,7 +489,7 @@ export default function AppLayout() {
               onClick={() => setSidebarOpen(false)}
             ></div>
             <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-2xl transform transition-transform duration-300 ease-in-out translate-x-0 flex flex-col overflow-hidden">
-              <div className="h-16 shrink-0 border-b border-neutral-200 px-6 font-semibold text-primary flex items-center justify-between bg-gradient-to-r from-primary/5 to-primary/10">
+              <div className="h-11 shrink-0 border-b border-neutral-200 px-4 font-semibold text-primary flex items-center justify-between bg-gradient-to-r from-primary/5 to-primary/10">
                 <div
                   className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity duration-200"
                   onClick={async () => {
@@ -501,24 +504,24 @@ export default function AppLayout() {
                     <img
                       src={displayImage}
                       alt={displayName}
-                      className="w-10 h-10 object-cover rounded-xl border border-white/80 shadow-sm"
+                      className="w-8 h-8 object-cover rounded-lg border border-white/80 shadow-sm"
                       onError={(e) => {
                         (e.target as HTMLImageElement).src = '/logo.png'
                       }}
                     />
                   ) : displayName ? (
-                    <Avatar name={displayName} size="md" className="rounded-xl border border-white/80 shadow-sm" />
+                    <Avatar name={displayName} size="sm" className="rounded-lg border border-white/80 shadow-sm" />
                   ) : (
-                    <VLogoLoader size="sm" animate={false} />
+                    <VLogoLoader size="xs" animate={false} />
                   )}
-                  <span className="text-primary font-bold">{sidebarBrand}</span>
+                  <span className="text-primary font-bold text-sm">{sidebarBrand}</span>
                 </div>
                 <button
                   aria-label="Close sidebar"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 shadow-sm hover:bg-neutral-50 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-200 cursor-pointer"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-200 bg-white text-neutral-600 shadow-sm hover:bg-neutral-50 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-200 cursor-pointer"
                   onClick={() => setSidebarOpen(false)}
                 >
-                  <i className="fa-solid fa-xmark text-lg" aria-hidden></i>
+                  <i className="fa-solid fa-xmark text-sm" aria-hidden></i>
                 </button>
               </div>
               <div className="flex-1 min-h-0 h-auto overflow-hidden pt-4">
@@ -536,7 +539,7 @@ export default function AppLayout() {
 
         
         <main className="flex-1 flex flex-col h-dvh overflow-x-hidden min-w-0">
-          <header className="relative z-50 flex h-16 shrink-0 w-full items-center justify-between gap-3 bg-gradient-to-r from-primary-50/30 via-white to-primary-50/20 border-b border-primary-100/40 shadow-sm px-3 lg:px-5">
+          <header className="relative z-50 flex h-11 shrink-0 w-full items-center justify-between gap-2 sm:gap-3 bg-gradient-to-r from-primary-50/30 via-white to-primary-50/20 border-b border-primary-100/40 shadow-2xs px-3 lg:px-5">
 
             {/* ── Left: hamburger + logo/user info ── */}
             <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
@@ -544,11 +547,11 @@ export default function AppLayout() {
               {/* Mobile hamburger */}
               <button
                 aria-label="Open sidebar"
-                className="rounded-xl p-2 text-neutral-500 hover:bg-neutral-100 transition-colors lg:hidden cursor-pointer disabled:opacity-40"
+                className="rounded-xl p-1.5 text-neutral-500 hover:bg-neutral-100 transition-colors lg:hidden cursor-pointer disabled:opacity-40"
                 onClick={() => setSidebarOpen(true)}
                 disabled={shouldDisableNavigation}
               >
-                <i className="fa-solid fa-bars text-base" aria-hidden />
+                <i className="fa-solid fa-bars text-sm" aria-hidden />
               </button>
 
               {/* Desktop sidebar expand (manual mode) */}
@@ -557,23 +560,23 @@ export default function AppLayout() {
                   onClick={handleManualSidebarOpen}
                   title="Open sidebar"
                   aria-label="Open sidebar"
-                  className="hidden lg:inline-flex items-center justify-center h-8 w-8 rounded-lg border border-neutral-200 text-neutral-500 hover:bg-neutral-50 hover:border-primary/30 hover:text-primary transition-all cursor-pointer disabled:opacity-40 shrink-0"
+                  className="hidden lg:inline-flex items-center justify-center h-7 w-7 rounded-lg border border-neutral-200 text-neutral-500 hover:bg-neutral-50 hover:border-primary/30 hover:text-primary transition-all cursor-pointer disabled:opacity-40 shrink-0"
                   disabled={shouldDisableNavigation}
                 >
-                  <i className="fas fa-chevron-right text-xs" />
+                  <i className="fas fa-chevron-right text-[10px]" />
                 </button>
               )}
 
               {/* Page Breadcrumb / Navigation Info */}
               <div className="hidden lg:flex flex-col justify-center min-w-0">
-                <div className="flex items-center gap-2 text-[10px] font-bold text-neutral-400 uppercase tracking-widest leading-none">
+                <div className="flex items-center gap-1.5 text-[9px] font-bold text-neutral-400 uppercase tracking-widest leading-none">
                   <span>{activeModule === 'accounts' ? 'ACCOUNTS' : isHRMSModule ? 'HRMS' : 'CRM'}</span>
-                  <i className="fa-solid fa-chevron-right text-[8px] opacity-60" />
+                  <i className="fa-solid fa-chevron-right text-[7px] opacity-60" />
                   <span className="text-primary font-bold">{pageHint}</span>
                 </div>
-                <span className="truncate text-[11px] text-neutral-400 font-medium mt-1 leading-none">
+                <span className="truncate text-[10px] text-neutral-400 font-medium mt-0.5 leading-none">
                   {location.pathname === '/dashboard'
-                    ? `Welcome back, ${displayName}! Here's what's happening today.`
+                    ? `Welcome back, ${displayName}!`
                     : `Viewing ${pageHint.toLowerCase()} section`}
                 </span>
               </div>
@@ -712,6 +715,10 @@ export default function AppLayout() {
               <ProfileDropdown userData={dropdownData} avatarImage={displayImage} formatRoleLabel={formatRoleLabel} />
             </div>
           </header>
+
+          {/* Desktop Browser-Style Multi-Tab Bar */}
+          <WorkspaceTabBar />
+
           <div className="flex-1 overflow-y-auto overflow-x-hidden pt-1 px-3 sm:px-4 lg:px-6 pb-6 bg-neutral-50 w-full">
             {profile && (
               <GlobalBirthdayBanner
@@ -730,5 +737,6 @@ export default function AppLayout() {
         </main>
       </div>
     </div>
+  </TabsProvider>
   )
 }

@@ -1519,14 +1519,14 @@ export default function HRMSSidebarNav({
     >
       {/* Primary Sidebar - Narrow Icon Bar */}
       <aside
-        className="h-full flex flex-col border-r border-primary-100/40 z-50 bg-gradient-to-b from-primary-50/90 to-primary-100/50 overflow-visible"
+        className="relative h-full flex flex-col border-r border-primary-100/40 z-50 bg-gradient-to-b from-primary-50/90 to-primary-100/50 overflow-visible"
         style={{
           width: '80px'
         }}
       >
         {/* Logo / Profile Image */}
         <div
-          className="h-16 flex items-center justify-center border-b border-primary-100/40 cursor-pointer hover:opacity-85 transition-opacity shrink-0"
+          className="h-11 flex items-center justify-center border-b border-primary-100/40 cursor-pointer hover:opacity-85 transition-opacity shrink-0"
           onClick={() => {
             window.location.href = '/hrms';
           }}
@@ -1536,15 +1536,15 @@ export default function HRMSSidebarNav({
             <img
               src={effectiveProfileImage}
               alt={profile?.name || 'Profile'}
-              className="h-11 w-11 object-cover shadow-sm rounded-xl border border-white/80"
+              className="h-8 w-8 object-cover shadow-sm rounded-lg border border-white/80"
               onError={(e) => {
                 (e.target as HTMLImageElement).src = '/logo.png';
               }}
             />
           ) : profile?.name ? (
-            <Avatar name={profile.name} size="md" className="rounded-xl border border-white/80 shadow-sm" />
+            <Avatar name={profile.name} size="sm" className="rounded-lg border border-white/80 shadow-sm" />
           ) : (
-            <img src="/logo.png" alt="Vishray Logo" className="h-10 w-10 object-contain shadow-sm rounded-lg" />
+            <img src="/logo.png" alt="Vishray Logo" className="h-7 w-7 object-contain shadow-sm rounded-md" />
           )}
         </div>
 
@@ -1632,9 +1632,9 @@ export default function HRMSSidebarNav({
         }}
       >
         {/* Brand header */}
-        <div className="h-16 flex flex-col justify-center px-6 border-b border-primary-100/40 bg-gradient-to-br from-primary-50/30 to-white/50 shrink-0">
-          <span className="text-neutral-900 font-bold text-xl leading-none tracking-tight truncate" title={organizationName}>{organizationName}</span>
-          <span className="text-primary text-[10px] uppercase font-bold tracking-widest mt-0.5">Management Portal</span>
+        <div className="h-11 flex flex-col justify-center px-4 border-b border-primary-100/40 bg-gradient-to-br from-primary-50/30 to-white/50 shrink-0">
+          <span className="text-neutral-900 font-bold text-sm leading-none tracking-tight truncate" title={organizationName}>{organizationName}</span>
+          <span className="text-primary text-[9px] uppercase font-bold tracking-widest mt-0.5">Management Portal</span>
         </div>
 
         {/* Scrollable menu contents */}

@@ -859,12 +859,10 @@ export default function Leaves() {
             )}
           </div>
         }
-      />
-
-      {/* Summary Cards for all relevant roles */}
-      {(profile?.role === 'administrator' || profile?.role === 'agent' || profile?.role === 'manager' || hasTeamVisibility(profile) || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization') && (
-        <>
-          <div className="mb-6 grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      >
+        {/* Summary Cards for all relevant roles */}
+        {(profile?.role === 'administrator' || profile?.role === 'agent' || profile?.role === 'manager' || hasTeamVisibility(profile) || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization') && (
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             {cardOrder.map((key, index) => {
               switch (key) {
                 case 'pendingRequests':
@@ -1069,8 +1067,8 @@ export default function Leaves() {
               }
             })}
           </div>
-        </>
-      )}
+        )}
+      </PageBanner>
 
       
       <div className="mb-6 border-b border-neutral-200">

@@ -199,7 +199,7 @@ export default function HrLeaves() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
         {cardOrder.map((key, index) => {
           switch (key) {
             case 'totalRequests':
@@ -210,6 +210,7 @@ export default function HrLeaves() {
                   value={leaves.length}
                   icon="fas fa-list"
                   color="primary"
+                  minimal={true}
                   isActive={filter === 'all'}
                   onClick={() => setFilter('all')}
                   draggable={true}
@@ -229,6 +230,7 @@ export default function HrLeaves() {
                   value={pendingCount}
                   icon="fas fa-clock"
                   color="warning"
+                  minimal={true}
                   isActive={filter === 'pending'}
                   onClick={() => setFilter('pending')}
                   draggable={true}
@@ -248,6 +250,7 @@ export default function HrLeaves() {
                   value={approvedCount}
                   icon="fas fa-check-circle"
                   color="success"
+                  minimal={true}
                   isActive={filter === 'approved'}
                   onClick={() => setFilter('approved')}
                   draggable={true}
@@ -267,6 +270,7 @@ export default function HrLeaves() {
                   value={leaves.filter((leave) => leave.status === 'rejected').length}
                   icon="fas fa-times-circle"
                   color="error"
+                  minimal={true}
                   isActive={filter === 'rejected'}
                   onClick={() => setFilter('rejected')}
                   draggable={true}

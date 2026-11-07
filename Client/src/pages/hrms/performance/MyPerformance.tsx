@@ -468,28 +468,11 @@ export default function MyPerformance() {
                     return (
                       <StatCard
                         key={key}
-                        title={
-                          <div className="flex items-center gap-1.5">
-                            Overall KPI Score
-                            <InfoTooltip 
-                              content="Key Performance Indicator (KPI). A score based on task completion and punctuality." 
-                              maxLength={0}
-                            >
-                              <i className="fas fa-info-circle text-neutral-400 group-hover:text-primary transition-colors cursor-help text-xs"></i>
-                            </InfoTooltip>
-                          </div>
-                        }
+                        title="Overall KPI Score"
                         value={`${overallMetrics.averageKpiScore} / 100`}
                         icon="fas fa-chart-line"
-                        subtext={
-                          <div className="mt-2 w-full bg-neutral-200 rounded-full h-2">
-                            <div
-                              className="bg-primary h-2 rounded-full transition-all"
-                              style={{ width: `${Math.min(100, Math.max(0, overallMetrics.averageKpiScore))}%` }}
-                            />
-                          </div>
-                        }
                         variant="primary"
+                        minimal={true}
                         onClick={() => navigate('/hrms/performance/analytics')}
                         draggable={true}
                         onDragStart={(e) => handleDragStart(e, index)}
@@ -507,8 +490,8 @@ export default function MyPerformance() {
                         title="Total Employees"
                         value={overallMetrics.totalEmployees}
                         icon="fas fa-users"
-                        subtext="Active employees tracked"
                         variant="success"
+                        minimal={true}
                         onClick={() => navigate('/hrms/employees')}
                         draggable={true}
                         onDragStart={(e) => handleDragStart(e, index)}
@@ -526,8 +509,8 @@ export default function MyPerformance() {
                         title="Completion Rate"
                         value={`${overallMetrics.overallCompletionRate}%`}
                         icon="fas fa-tasks"
-                        subtext={`${overallMetrics.totalCompletedTasks} / ${overallMetrics.totalTasks} tasks`}
                         variant="warning"
+                        minimal={true}
                         onClick={() => navigate('/hrms/tasks')}
                         draggable={true}
                         onDragStart={(e) => handleDragStart(e, index)}
@@ -545,8 +528,8 @@ export default function MyPerformance() {
                         title="Overdue Tasks"
                         value={overallMetrics.totalOverdueTasks}
                         icon="fas fa-exclamation-triangle"
-                        subtext="Requires attention"
                         variant="error"
+                        minimal={true}
                         onClick={() => navigate('/hrms/performance')}
                         draggable={true}
                         onDragStart={(e) => handleDragStart(e, index)}

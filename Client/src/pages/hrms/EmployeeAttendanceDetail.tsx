@@ -1006,6 +1006,7 @@ export default function EmployeeAttendanceDetail() {
                 value={summary.present_days}
                 icon="fas fa-check-circle"
                 variant="success"
+                minimal={true}
                 isActive={activeFilter === 'present'}
                 onClick={() => setActiveFilter(prev => prev === 'present' ? null : 'present')}
               />
@@ -1014,6 +1015,7 @@ export default function EmployeeAttendanceDetail() {
                 value={summary.absent_days}
                 icon="fas fa-times-circle"
                 variant="error"
+                minimal={true}
                 isActive={activeFilter === 'absent'}
                 onClick={() => setActiveFilter(prev => prev === 'absent' ? null : 'absent')}
               />
@@ -1022,6 +1024,7 @@ export default function EmployeeAttendanceDetail() {
                 value={tableRows.filter(row => row.type === 'leave').length}
                 icon="fas fa-calendar-minus"
                 variant="warning"
+                minimal={true}
                 isActive={activeFilter === 'leave'}
                 onClick={() => setActiveFilter(prev => prev === 'leave' ? null : 'leave')}
               />
@@ -1030,6 +1033,7 @@ export default function EmployeeAttendanceDetail() {
                 value={`${effectiveTotalHours.toFixed(1)}h`}
                 icon="fas fa-hourglass-half"
                 variant="primary"
+                minimal={true}
                 hoverEffect={false}
               />
               <StatCard
@@ -1037,6 +1041,7 @@ export default function EmployeeAttendanceDetail() {
                 value={summary.late_days}
                 icon="fas fa-arrow-down"
                 variant="error"
+                minimal={true}
                 isActive={activeFilter === 'late'}
                 onClick={() => setActiveFilter(prev => prev === 'late' ? null : 'late')}
               />
@@ -1045,6 +1050,7 @@ export default function EmployeeAttendanceDetail() {
                 value={`${penaltyHours.toFixed(1)}h`}
                 icon="fas fa-exclamation-circle"
                 variant="info"
+                minimal={true}
                 hoverEffect={false}
               />
             </div>

@@ -4,6 +4,7 @@ import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import Loader from '../../components/Loader'
+import PageBanner from '../../components/ui/PageBanner'
 import { AttendanceService } from '../../services/attendanceService'
 import { EmployeeService } from '../../services/employeeService'
 import { PayrollService } from '../../services/payrollService'
@@ -524,154 +525,132 @@ export default function TodayAttendanceManagement() {
   }, 0)
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-4 sm:p-6">
-      <div className="mb-8 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-        <div className="min-w-0">
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-primary">
-            <i className="fas fa-chart-line"></i>
-            Monthly Management
-          </div>
-          <div className='flex gap-2 justify-start -ml-12'>
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              className="mb-4 inline-flex cursor-pointer h-9 w-9 items-center justify-center rounded-lg text-neutral-700 transition-colors"
-              title="Back"
-              aria-label="Back"
-            >
-              <i className="fas fa-arrow-left"></i>
-            </button>
-            <h1 className="text-3xl font-bold text-neutral-900 sm:text-4xl">Employee Monthly Attendance Summary</h1>
-          </div>
-          <p className="mt-2 max-w-3xl text-sm text-neutral-600 sm:text-base">
-            View employee-wise monthly attendance, approved leaves, and task submission rate.
-          </p>
-          <p className="mt-2 text-sm font-medium text-neutral-500">{selectedMonthLabel}</p>
-        </div>
-
-        <div className="flex flex-wrap items-end gap-3">
-          <div>
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-neutral-500">Month</label>
+    <div className="mx-auto w-full max-w-7xl pt-0 pb-6">
+      <PageBanner
+        title="Monthly Attendance Summary"
+        subtitle={`Employee attendance, leaves, and task submission for ${selectedMonthLabel}`}
+        icon={<i className="fas fa-calendar-check text-primary"></i>}
+        actions={
+          <div className="flex items-center gap-2">
             <select
               value={selectedMonth}
               onChange={(event) => setSelectedMonth(event.target.value)}
-              className="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-700 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="pl-3 pr-8 py-1.5 sm:py-2 bg-white hover:bg-neutral-50 focus:bg-white border border-neutral-200/90 focus:border-primary rounded-xl text-xs sm:text-sm text-neutral-800 appearance-none cursor-pointer focus:outline-none shadow-xs"
             >
               {monthOptions.map((option) => (
                 <option key={option.value} value={option.value}>{option.label}</option>
               ))}
             </select>
+            <button
+              type="button"
+              onClick={() => void loadData()}
+              className="flex items-center gap-1.5 border border-neutral-200/90 bg-white hover:bg-neutral-50 active:bg-neutral-100 text-neutral-700 px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-medium transition-all duration-200 shadow-xs cursor-pointer"
+            >
+              <i className="fas fa-rotate-right text-xs text-neutral-500"></i>
+              <span>Refresh</span>
+            </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => void loadData()}
-            className="inline-flex items-center rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold text-neutral-700 transition-colors hover:bg-neutral-50"
-          >
-            <i className="fas fa-rotate-right mr-2"></i>
-            Refresh
-          </button>
+        }
+      >
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-5 md:gap-4">
+          {cardOrder.map((key, index) => {
+            switch (key) {
+              case 'salary':
+                return (
+                  <StatCard
+                    key={key}
+                    title="Total Salary"
+                    value={`₹${totalSalary.toLocaleString()}`}
+                    icon="fas fa-indian-rupee-sign"
+                    variant="primary"
+                    minimal={true}
+                    draggable={true}
+                    onDragStart={(e) => handleDragStart(e, index)}
+                    onDragOver={(e) => handleDragOver(e, index)}
+                    onDragEnd={handleDragEnd}
+                    onDrop={(e) => handleDrop(e, index)}
+                    isDragging={draggedIndex === index}
+                    isDragOver={dragOverIndex === index}
+                  />
+                )
+              case 'entries':
+                return (
+                  <StatCard
+                    key={key}
+                    title="Attendance Entries"
+                    value={totalAttendance.toString()}
+                    icon="fas fa-clipboard-check"
+                    variant="success"
+                    minimal={true}
+                    draggable={true}
+                    onDragStart={(e) => handleDragStart(e, index)}
+                    onDragOver={(e) => handleDragOver(e, index)}
+                    onDragEnd={handleDragEnd}
+                    onDrop={(e) => handleDrop(e, index)}
+                    isDragging={draggedIndex === index}
+                    isDragOver={dragOverIndex === index}
+                  />
+                )
+              case 'late':
+                return (
+                  <StatCard
+                    key={key}
+                    title="Late Count"
+                    value={totalLateCount.toString()}
+                    icon="fas fa-clock"
+                    variant="error"
+                    minimal={true}
+                    draggable={true}
+                    onDragStart={(e) => handleDragStart(e, index)}
+                    onDragOver={(e) => handleDragOver(e, index)}
+                    onDragEnd={handleDragEnd}
+                    onDrop={(e) => handleDrop(e, index)}
+                    isDragging={draggedIndex === index}
+                    isDragOver={dragOverIndex === index}
+                  />
+                )
+              case 'leaves':
+                return (
+                  <StatCard
+                    key={key}
+                    title="Approved Leaves"
+                    value={totalLeaves.toFixed(1)}
+                    icon="fas fa-calendar-minus"
+                    variant="warning"
+                    minimal={true}
+                    draggable={true}
+                    onDragStart={(e) => handleDragStart(e, index)}
+                    onDragOver={(e) => handleDragOver(e, index)}
+                    onDragEnd={handleDragEnd}
+                    onDrop={(e) => handleDrop(e, index)}
+                    isDragging={draggedIndex === index}
+                    isDragOver={dragOverIndex === index}
+                  />
+                )
+              case 'taskRate':
+                return (
+                  <StatCard
+                    key={key}
+                    title="Avg Task Rate"
+                    value={`${avgTaskRate.toFixed(1)}%`}
+                    icon="fas fa-list-check"
+                    variant="info"
+                    minimal={true}
+                    draggable={true}
+                    onDragStart={(e) => handleDragStart(e, index)}
+                    onDragOver={(e) => handleDragOver(e, index)}
+                    onDragEnd={handleDragEnd}
+                    onDrop={(e) => handleDrop(e, index)}
+                    isDragging={draggedIndex === index}
+                    isDragOver={dragOverIndex === index}
+                  />
+                )
+              default:
+                return null
+            }
+          })}
         </div>
-      </div>
-
-      <div className="mb-6 grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-5 md:gap-4">
-        {cardOrder.map((key, index) => {
-          switch (key) {
-            case 'salary':
-              return (
-                <StatCard
-                  key={key}
-                  title="Total Salary"
-                  value={`₹${totalSalary.toLocaleString()}`}
-                  icon="fas fa-indian-rupee-sign"
-                  variant="primary"
-                  minimal={true}
-                  draggable={true}
-                  onDragStart={(e) => handleDragStart(e, index)}
-                  onDragOver={(e) => handleDragOver(e, index)}
-                  onDragEnd={handleDragEnd}
-                  onDrop={(e) => handleDrop(e, index)}
-                  isDragging={draggedIndex === index}
-                  isDragOver={dragOverIndex === index}
-                />
-              )
-            case 'entries':
-              return (
-                <StatCard
-                  key={key}
-                  title="Attendance Entries"
-                  value={totalAttendance.toString()}
-                  icon="fas fa-clipboard-check"
-                  variant="success"
-                  minimal={true}
-                  draggable={true}
-                  onDragStart={(e) => handleDragStart(e, index)}
-                  onDragOver={(e) => handleDragOver(e, index)}
-                  onDragEnd={handleDragEnd}
-                  onDrop={(e) => handleDrop(e, index)}
-                  isDragging={draggedIndex === index}
-                  isDragOver={dragOverIndex === index}
-                />
-              )
-            case 'late':
-              return (
-                <StatCard
-                  key={key}
-                  title="Late Count"
-                  value={totalLateCount.toString()}
-                  icon="fas fa-clock"
-                  variant="error"
-                  minimal={true}
-                  draggable={true}
-                  onDragStart={(e) => handleDragStart(e, index)}
-                  onDragOver={(e) => handleDragOver(e, index)}
-                  onDragEnd={handleDragEnd}
-                  onDrop={(e) => handleDrop(e, index)}
-                  isDragging={draggedIndex === index}
-                  isDragOver={dragOverIndex === index}
-                />
-              )
-            case 'leaves':
-              return (
-                <StatCard
-                  key={key}
-                  title="Approved Leave Days"
-                  value={totalLeaves.toFixed(1)}
-                  icon="fas fa-calendar-minus"
-                  variant="warning"
-                  minimal={true}
-                  draggable={true}
-                  onDragStart={(e) => handleDragStart(e, index)}
-                  onDragOver={(e) => handleDragOver(e, index)}
-                  onDragEnd={handleDragEnd}
-                  onDrop={(e) => handleDrop(e, index)}
-                  isDragging={draggedIndex === index}
-                  isDragOver={dragOverIndex === index}
-                />
-              )
-            case 'taskRate':
-              return (
-                <StatCard
-                  key={key}
-                  title="Avg Task Submission"
-                  value={`${avgTaskRate.toFixed(1)}%`}
-                  icon="fas fa-list-check"
-                  variant="info"
-                  minimal={true}
-                  draggable={true}
-                  onDragStart={(e) => handleDragStart(e, index)}
-                  onDragOver={(e) => handleDragOver(e, index)}
-                  onDragEnd={handleDragEnd}
-                  onDrop={(e) => handleDrop(e, index)}
-                  isDragging={draggedIndex === index}
-                  isDragOver={dragOverIndex === index}
-                />
-              )
-            default:
-              return null
-          }
-        })}
-      </div>
+      </PageBanner>
 
       <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

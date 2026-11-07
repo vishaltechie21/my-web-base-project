@@ -438,7 +438,7 @@ export default function NativePayrollDashboard() {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-6 mb-8">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-6">
         {cardOrder.map((key, index) => {
           if (key === 'records') {
             return (
@@ -449,6 +449,7 @@ export default function NativePayrollDashboard() {
                 icon="fas fa-users" 
                 onClick={() => setStatusFilter(null)}
                 variant="primary"
+                minimal={true}
                 draggable
                 onDragStart={(e) => handleDragStart(e, index)}
                 onDragOver={(e) => handleDragOver(e, index)}
@@ -469,6 +470,7 @@ export default function NativePayrollDashboard() {
                 onClick={() => setStatusFilter(null)}
                 isActive={false}
                 variant="info"
+                minimal={true}
                 draggable
                 onDragStart={(e) => handleDragStart(e, index)}
                 onDragOver={(e) => handleDragOver(e, index)}
@@ -489,6 +491,7 @@ export default function NativePayrollDashboard() {
                 onClick={() => setStatusFilter('pending')}
                 isActive={statusFilter === 'pending'}
                 variant="warning"
+                minimal={true}
                 draggable
                 onDragStart={(e) => handleDragStart(e, index)}
                 onDragOver={(e) => handleDragOver(e, index)}
@@ -509,6 +512,7 @@ export default function NativePayrollDashboard() {
                 onClick={() => setStatusFilter('paid')}
                 isActive={statusFilter === 'paid'}
                 variant="success"
+                minimal={true}
                 draggable
                 onDragStart={(e) => handleDragStart(e, index)}
                 onDragOver={(e) => handleDragOver(e, index)}

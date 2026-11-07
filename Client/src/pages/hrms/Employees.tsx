@@ -543,7 +543,7 @@ export default function Employees() {
   }
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex w-full min-h-0">
       {highlightBirthdays && <Confetti />}
 
       {showFilters && (
