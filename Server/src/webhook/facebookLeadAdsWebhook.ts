@@ -211,7 +211,7 @@ export class FacebookLeadAdsWebhook {
       const challenge = req.query['hub.challenge'] as string;
 
       // Allow 'your-verify-token' as a fallback during setup if not configured otherwise
-      const validTokens = [VERIFY_TOKEN, 'your-verify-token', 'maxpine_secret_token_2024'];
+      const validTokens = [VERIFY_TOKEN, 'your-verify-token', 'Vishray_secret_token_2024'];
 
       if (mode === 'subscribe' && validTokens.includes(token)) {
         res.status(200).send(challenge);

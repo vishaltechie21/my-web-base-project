@@ -32,7 +32,7 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
 
     // Get user data from navigation params (from Google login)
     const userData = route?.params?.userData;
-    
+
     console.log('📥 [ROLE SELECTION] Received user data:', userData);
 
     const handleContinue = async () => {
@@ -45,7 +45,7 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
             } else {
                 // For buyer/owner, navigate to onboarding form with user data
                 console.log('📤 [ROLE SELECTION] Navigating to onboarding with user data:', userData);
-                navigation.navigate('onboarding', { 
+                navigation.navigate('onboarding', {
                     role: selectedRole,
                     userData: userData // Pass Google user data
                 });
@@ -55,7 +55,7 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
             vibrate();
             // Pass Google user data to register screen
             console.log('📤 [ROLE SELECTION] Navigating to register with user data:', userData);
-            navigation.navigate('register', { 
+            navigation.navigate('register', {
                 agentStatus: selectedSubRole,
                 userData: userData // Pass Google user data
             });
@@ -123,7 +123,7 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
                 {/* Logo Section */}
                 <View style={styles.logoContainer}>
                     <Image
-                        source={require('@/assets/images/Maxpine_logo.png')}
+                        source={require('@/assets/images/Vishray_logo.png')}
                         style={styles.logo}
                         resizeMode="contain"
                     />
@@ -131,7 +131,7 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
 
                 {viewMode === 'main' ? (
                     <>
-                        <Text style={styles.title}>Welcome back to{'\n'}Maxpine</Text>
+                        <Text style={styles.title}>Welcome back to{'\n'}Vishray</Text>
                         <Text style={styles.subtitle}>Choose your role to continue to your dashboard</Text>
 
                         <View style={styles.rolesContainer}>

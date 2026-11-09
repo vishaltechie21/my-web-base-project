@@ -421,6 +421,7 @@ export default function RecruitmentDashboard() {
                       value={stats.total}
                       icon="fa-solid fa-users"
                       variant="primary"
+                      minimal={true}
                       onClick={() => setFilterStatus('all')}
                       isActive={filterStatus === 'all'}
                       draggable={true}
@@ -440,6 +441,7 @@ export default function RecruitmentDashboard() {
                       value={stats.in_progress}
                       icon="fa-solid fa-spinner"
                       variant="info"
+                      minimal={true}
                       onClick={() => setFilterStatus('in_progress')}
                       isActive={filterStatus === 'in_progress'}
                       draggable={true}
@@ -459,6 +461,7 @@ export default function RecruitmentDashboard() {
                       value={stats.completed}
                       icon="fa-solid fa-check-double"
                       variant="success"
+                      minimal={true}
                       onClick={() => setFilterStatus('completed')}
                       isActive={filterStatus === 'completed'}
                       draggable={true}
@@ -478,6 +481,7 @@ export default function RecruitmentDashboard() {
                       value={stats.onboarded}
                       icon="fa-solid fa-user-check"
                       variant="success"
+                      minimal={true}
                       onClick={() => setFilterStatus('onboarded')}
                       isActive={filterStatus === 'onboarded'}
                       draggable={true}
@@ -497,6 +501,7 @@ export default function RecruitmentDashboard() {
                       value={stats.rejected}
                       icon="fa-solid fa-times-circle"
                       variant="error"
+                      minimal={true}
                       onClick={() => setFilterStatus('rejected')}
                       isActive={filterStatus === 'rejected'}
                       draggable={true}

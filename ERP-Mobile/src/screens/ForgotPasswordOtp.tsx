@@ -62,7 +62,7 @@ export default function ForgotPasswordOtpScreen({
 
         <View style={styles.headerSection}>
           <Image
-            source={require('@/assets/images/Maxpine_logo.png')}
+            source={require('@/assets/images/Vishray_logo.png')}
             style={styles.logo}
           />
         </View>

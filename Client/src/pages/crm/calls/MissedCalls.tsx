@@ -1,0 +1,971 @@
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { CallLogService, type CallLog } from '../../../services/callLogService';
+import { useProfile } from '../../../hooks/useProfile';
+import { useAuth } from '../../../components/layout/auth-context';
+import { usePermissions } from '../../../components/layout/permissions-context';
+import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../../utils/pagination';
+import { useFilterClearGuard } from '../../../hooks/useUnsavedChangesPrompt';
+import Swal from 'sweetalert2';
+import ZohoStyleFilterPanel from '../../../components/filters/FilterSlidebar';
+import StatCard from '../../../components/StatCards';
+import type { ZohoFilterData, FieldFilter } from '../../../components/filters/FilterSlidebar';
+import { formatDate, formatCallTime } from '../../../utils/timeFormat';
+import {
+  countActiveZohoFilters,
+  getSafeSessionItem,
+  getSafeZohoFilters,
+  removeSingleZohoFilterValue
+} from '../../../utils/zohoFilters';
+import { pageAgentsFromCallLogRows } from '../../../utils/pageAgentOptions';
+import { API_BASE_URL, getAuthHeaders } from '../../../api';
+
+interface CallFilters {
+  dateRange: {
+    start: string;
+    end: string;
+  };
+  callType: 'all' | 'inbound' | 'outbound';
+  agentId: string;
+  leadId: string;
+  searchTerm: string;
+}
+
+export default function MissedCalls() {
+  const { data: user, loading: profileLoading } = useProfile();
+  const { isAuthenticated, loading: authLoading } = useAuth();
+  const { hasPermission } = usePermissions();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [callLogs, setCallLogs] = useState<CallLog[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [tableLoading, setTableLoading] = useState(false);
+  const initialLoadDone = useRef(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Use view-specific entity type for filter storage
+  const entityTypeForFilters = 'calls-missed-v2';
+
+  // Filter and pagination state
+  // Filter and pagination state
+  const [filters, setFilters] = useState<CallFilters>(() => {
+    const defaultFilters: CallFilters = {
+      dateRange: {
+        start: '',
+        end: ''
+      },
+      callType: 'all',
+      agentId: '',
+      leadId: '',
+      searchTerm: ''
+    };
+
+    const saved = getSafeSessionItem(`${entityTypeForFilters}-filters`);
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        // Merge with defaults to ensure structure
+        return {
+          ...defaultFilters,
+          ...parsed,
+          // Ensure nested objects like dateRange are also merged if partial
+          dateRange: {
+            ...defaultFilters.dateRange,
+            ...(parsed.dateRange || {})
+          }
+        };
+      } catch (e) {
+        console.error('Failed to parse filters', e);
+      }
+    }
+    return defaultFilters;
+  });
+  const [callLimit, setCallLimit] = useState(() => getCallsPerPageFromSearchParams(searchParams));
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalCallsCount, setTotalCallsCount] = useState(0);
+  const [activePlatformTab, setActivePlatformTab] = useState<'all' | 'tata_tele' | 'callerdesk'>('callerdesk');
+  const [platformStats, setPlatformStats] = useState({
+    all: 0,
+    tata_tele: 0,
+    callerdesk: 0
+  });
+
+  // Zoho-style filter state
+  const [showZohoFilters, setShowZohoFilters] = useState(false);
+
+  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(() => {
+    return getSafeZohoFilters(`${entityTypeForFilters}-zoho-filters`);
+  });
+
+  // Persist filters to sessionStorage
+  useEffect(() => {
+    sessionStorage.setItem(`${entityTypeForFilters}-filters`, JSON.stringify(filters));
+  }, [filters]);
+
+  useEffect(() => {
+    if (zohoFilters) {
+      sessionStorage.setItem(`${entityTypeForFilters}-zoho-filters`, JSON.stringify(zohoFilters));
+    } else {
+      sessionStorage.removeItem(`${entityTypeForFilters}-zoho-filters`);
+    }
+  }, [zohoFilters]);
+  const [isFilterCollapsed] = useState(false);
+  const [isFilterHovered, setIsFilterHovered] = useState(false);
+
+  // Local search input state (doesn't trigger fetch)
+  const [searchInput, setSearchInput] = useState('');
+
+  const loadMissedCalls = useCallback(async () => {
+    try {
+      if (!initialLoadDone.current) {
+        setLoading(true);
+      } else {
+        setTableLoading(true);
+      }
+      setError(null);
+
+      const params: Record<string, unknown> = {
+        status: 'missed',
+        platform: activePlatformTab,
+        callType: filters.callType,
+        agentId: filters.agentId,
+        leadId: filters.leadId,
+        searchTerm: filters.searchTerm,
+        startDate: filters.dateRange.start,
+        endDate: filters.dateRange.end,
+        page: currentPage,
+        limit: callLimit
+      };
+
+      const { data, count } = await CallLogService.listCallLogs(params);
+
+      setCallLogs((data || []).map(call => ({
+        ...call,
+        caller_number: call.caller_number || '',
+        smartflo_call_id: call.smartflo_call_id || '',
+        call_type: call.call_type === 'outbound' ? 'outbound' : 'inbound'
+      })));
+      setTotalCallsCount(count || 0);
+
+    } catch (err) {
+      console.error('Error loading missed calls:', err);
+      setError('Failed to load missed calls');
+    } finally {
+      setLoading(false);
+      setTableLoading(false);
+      initialLoadDone.current = true;
+    }
+  }, [filters, callLimit, currentPage, activePlatformTab]);
+
+  const loadPlatformStats = useCallback(async () => {
+    try {
+      const organizationId = user?.organization_id || user?.id;
+      if (!organizationId) return;
+
+      const fetchStats = async (platform?: 'tata_tele' | 'callerdesk') => {
+        let url = `${API_BASE_URL}/api/call-logs/stats?organizationId=${organizationId}&callStatus=missed`;
+        if (platform) {
+          url += `&callingPlatform=${platform}`;
+        }
+        const response = await fetch(url, {
+          headers: getAuthHeaders()
+        });
+        if (!response.ok) throw new Error(`Failed to fetch stats for ${platform || 'all'}`);
+        const data = await response.json();
+        return data.count || 0;
+      };
+
+      const [allCount, tataCount, cdCount] = await Promise.all([
+        fetchStats(),
+        fetchStats('tata_tele'),
+        fetchStats('callerdesk')
+      ]);
+
+      setPlatformStats({
+        all: allCount,
+        tata_tele: tataCount,
+        callerdesk: cdCount
+      });
+    } catch (err) {
+      console.error('Error loading platform stats:', err);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (authLoading || profileLoading) return;
+
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
+
+    if (user?.organization_token || user?.organization_token_inherited) {
+      loadMissedCalls();
+      loadPlatformStats();
+    } else {
+      setError('Organization token not found');
+      setLoading(false);
+    }
+  }, [user, isAuthenticated, authLoading, profileLoading, navigate, loadMissedCalls, loadPlatformStats]);
+
+  // Reload data whenever filters change
+  useEffect(() => {
+    if ((user?.organization_token || user?.organization_token_inherited) && isAuthenticated) {
+      loadMissedCalls();
+      loadPlatformStats();
+    }
+  }, [filters, callLimit, currentPage, user?.organization_token, user?.organization_token_inherited, isAuthenticated, zohoFilters, loadMissedCalls, loadPlatformStats, activePlatformTab]);
+
+  const formatDuration = (seconds: number | null): string => {
+    if (!seconds || seconds === 0) return '0s';
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return minutes > 0 ? `${minutes}m ${remainingSeconds}s` : `${remainingSeconds}s`;
+  };
+
+  // Filter and pagination handlers
+  const _handleFilterChange = (key: keyof CallFilters, value: CallFilters[keyof CallFilters]) => {
+    setFilters(prev => ({
+      ...prev,
+      [key]: value
+    }));
+    setCurrentPage(1);
+  };
+
+  const resetFilters = () => {
+    setFilters({
+      dateRange: {
+        start: '',
+        end: ''
+      },
+      callType: 'all',
+      agentId: '',
+      leadId: '',
+      searchTerm: ''
+    });
+    setCurrentPage(1);
+  };
+
+  // Zoho filter handlers
+  const handleApplyZohoFilters = useCallback((filters: ZohoFilterData) => {
+    setZohoFilters(filters);
+    setCurrentPage(1);
+    setShowZohoFilters(false); // Hide filter sidebar after applying
+  }, []);
+
+  const handleClearZohoFilters = useCallback(() => {
+    setZohoFilters(null);
+    setSearchInput('');
+    setFilters(prev => ({ ...prev, searchTerm: '' }));
+    // Clear Zoho filters from localStorage
+    try {
+      localStorage.removeItem(`filters-${entityTypeForFilters}`);
+    } catch (error) {
+      console.error('Failed to clear Zoho filters from localStorage:', error);
+    }
+    // Zoho filters are cleared from sessionStorage via the useEffect when state becomes null
+    setCurrentPage(1);
+  }, [entityTypeForFilters]);
+
+  const handleClearAllFilters = () => {
+    resetFilters();
+    handleClearZohoFilters();
+  };
+
+  const handleExportFilteredResults = async (format: 'csv' | 'excel' | 'json') => {
+    try {
+      const data = callLogs.map(call => ({
+        'Call ID': call.smartflo_call_id || '',
+        'Call Type': call.call_type || '',
+        'Caller Number': call.call_type === 'outbound' ? (call.users?.phone || call.tata_agent_name || 'Agent') : (call.leads?.phone || call.caller_number || ''),
+        'Called Number': call.call_type === 'outbound' ? (call.leads?.phone || call.caller_number || '') : (call.users?.phone || call.tata_agent_name || 'Agent'),
+        'Call Status': call.call_status || '',
+        'Duration': formatDuration(call.call_duration),
+        'Start Time': call.call_start_time ? new Date(call.call_start_time).toLocaleString() : '',
+        'End Time': call.call_end_time ? new Date(call.call_end_time).toLocaleString() : '',
+        'Outcome': call.call_outcome || '',
+        'Agent': call.tata_agent_name || '',
+        'Created': call.created_at ? new Date(call.created_at).toLocaleDateString() : ''
+      }));
+
+      if (format === 'csv') {
+        const csvContent = [
+          Object.keys(data[0] || {}).join(','),
+          ...data.map(row => Object.values(row).map(val => `"${val}"`).join(','))
+        ].join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `missed-calls-${new Date().toISOString().split('T')[0]}.csv`;
+        link.click();
+      } else if (format === 'json') {
+        const jsonContent = JSON.stringify(data, null, 2);
+        const blob = new Blob([jsonContent], { type: 'application/json' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `missed-calls-${new Date().toISOString().split('T')[0]}.json`;
+        link.click();
+      }
+    } catch (error) {
+      console.error('Export failed:', error);
+      await Swal.fire({
+        title: 'Export Failed',
+        text: 'Failed to export filtered results. Please try again.',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      });
+    }
+  };
+
+  // Count active Zoho filters
+  const activeZohoFiltersCount = zohoFilters ? countActiveZohoFilters(zohoFilters) : 0;
+
+  const pageAgentOptions = useMemo(
+    () => pageAgentsFromCallLogRows(callLogs),
+    [callLogs]
+  );
+  const hasActiveFilters =
+    Boolean(filters.searchTerm && filters.searchTerm.trim()) ||
+    filters.callType !== 'all' ||
+    Boolean(filters.agentId) ||
+    Boolean(filters.leadId) ||
+    activeZohoFiltersCount > 0;
+
+  useFilterClearGuard({
+    active: hasActiveFilters,
+    onClear: handleClearAllFilters,
+    beforeUnload: false
+  });
+
+  // Get detailed active filter information for display
+  type FilterKind = 'search' | 'call_type' | 'agent' | 'lead' | 'zoho'
+  interface FilterDetail {
+    key: string;
+    kind: FilterKind;
+    name: string;
+    subFilters?: string[];
+    rawSubFilters?: string[];
+    operator?: 'include' | 'exclude';
+    zohoFilterId?: string;
+    zohoFilterType?: FieldFilter['type'];
+  }
+
+  const activeFilterDetails = useMemo(() => {
+    const filterDetails: FilterDetail[] = [];
+
+    // Add search term if active
+    if (filters.searchTerm && filters.searchTerm.trim()) {
+      filterDetails.push({
+        key: 'search',
+        kind: 'search',
+        name: 'Search',
+        subFilters: [filters.searchTerm.trim()],
+        rawSubFilters: [filters.searchTerm.trim()],
+      });
+    }
+
+    // Add call type filter if not 'all'
+    if (filters.callType !== 'all') {
+      filterDetails.push({
+        key: 'call_type',
+        kind: 'call_type',
+        name: 'Call Type',
+        subFilters: [filters.callType],
+        rawSubFilters: [filters.callType],
+      });
+    }
+
+    // Add agent filter if active
+    if (filters.agentId) {
+      filterDetails.push({
+        key: 'agent',
+        kind: 'agent',
+        name: 'Agent',
+        subFilters: [filters.agentId],
+        rawSubFilters: [filters.agentId],
+      });
+    }
+
+    // Add lead filter if active
+    if (filters.leadId) {
+      filterDetails.push({
+        key: 'lead',
+        kind: 'lead',
+        name: 'Lead',
+        subFilters: [filters.leadId],
+        rawSubFilters: [filters.leadId],
+      });
+    }
+
+    // Add Zoho filter details with sub-filters
+    if (zohoFilters && zohoFilters.fieldFilters) {
+      zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
+        let isActive = false;
+        let subFilters: string[] = [];
+        let rawSubFilters: string[] = [];
+
+        if (f.type === 'multiselect') {
+          isActive = Array.isArray(f.value) && f.value.length > 0;
+          if (isActive) {
+            // Use displayValues if available (for mapped IDs like managers/agents)
+            if (f.displayValues && f.displayValues.length > 0) {
+              rawSubFilters = f.displayValues
+            } else {
+              rawSubFilters = (f.value as string[]).map(v => String(v))
+            }
+            subFilters = rawSubFilters;
+          }
+        } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+          isActive = Boolean(f.value.from || f.value.to);
+          if (isActive) {
+            const dateParts: string[] = [];
+            if (f.value.from) {
+              dateParts.push(`From: ${f.value.from}`);
+              rawSubFilters.push('from');
+            }
+            if (f.value.to) {
+              dateParts.push(`To: ${f.value.to}`);
+              rawSubFilters.push('to');
+            }
+            subFilters = dateParts;
+          }
+        } else if (f.type === 'number') {
+          isActive = typeof f.value === 'number' && f.value > 0;
+          if (isActive && f.value !== null) {
+            subFilters = [f.value.toString()];
+            rawSubFilters = [f.value.toString()];
+          }
+        } else if (f.type === 'date') {
+          isActive = Boolean(f.value);
+          if (isActive && typeof f.value === 'string') {
+            subFilters = [f.value];
+            rawSubFilters = [f.value];
+          }
+        } else {
+          isActive = Boolean(f.value);
+          if (isActive && typeof f.value === 'string') {
+            subFilters = [f.value];
+            rawSubFilters = [f.value];
+          }
+        }
+
+        if (isActive) {
+          filterDetails.push({
+            key: `zoho:${f.id}:${f.operator}:${f.type}`,
+            kind: 'zoho',
+            name: f.label,
+            subFilters: subFilters.length > 0 ? subFilters : undefined,
+            rawSubFilters: rawSubFilters.length > 0 ? rawSubFilters : undefined,
+            operator: f.operator,
+            zohoFilterId: f.id,
+            zohoFilterType: f.type,
+          });
+        }
+      });
+    }
+
+    return filterDetails;
+  }, [filters.searchTerm, filters.callType, filters.agentId, filters.leadId, zohoFilters]);
+
+  // Get active filter names for backward compatibility
+  const activeFilterNames = useMemo(() => {
+    return activeFilterDetails.map(f => f.name);
+  }, [activeFilterDetails]);
+
+  const handleRemoveSingleFilter = (filter: FilterDetail, rawValue?: string) => {
+    if (filter.kind === 'search') {
+      setSearchInput('');
+      setFilters(prev => ({ ...prev, searchTerm: '' }));
+      setCurrentPage(1);
+      return;
+    }
+    if (filter.kind === 'call_type') {
+      setFilters(prev => ({ ...prev, callType: 'all' }));
+      setCurrentPage(1);
+      return;
+    }
+    if (filter.kind === 'agent') {
+      setFilters(prev => ({ ...prev, agentId: '' }));
+      setCurrentPage(1);
+      return;
+    }
+    if (filter.kind === 'lead') {
+      setFilters(prev => ({ ...prev, leadId: '' }));
+      setCurrentPage(1);
+      return;
+    }
+    if (filter.kind !== 'zoho' || !filter.zohoFilterId || !filter.zohoFilterType) return;
+
+    setZohoFilters(prev => {
+      const next = removeSingleZohoFilterValue(prev, {
+        zohoFilterId: filter.zohoFilterId!,
+        zohoFilterType: filter.zohoFilterType!,
+        operator: filter.operator,
+        rawValue
+      });
+
+      // Sync to Zoho filter storage so sidebar also stays updated
+      if (next) {
+        localStorage.setItem(`filters-${entityTypeForFilters}`, JSON.stringify({ fieldFilters: next.fieldFilters }));
+      } else {
+        localStorage.removeItem(`filters-${entityTypeForFilters}`);
+      }
+
+      return next;
+    });
+    setCurrentPage(1);
+  };
+
+  // Pagination functions
+  const goToFirstPage = () => setCurrentPage(1);
+  const goToPreviousPage = () => setCurrentPage(prev => Math.max(1, prev - 1));
+  const goToNextPage = () => setCurrentPage(prev => Math.min(totalPages, prev + 1));
+  const goToLastPage = () => setCurrentPage(totalPages);
+
+  // Calculate pagination info
+  const totalPages = Math.ceil(totalCallsCount / callLimit);
+  const startIndex = (currentPage - 1) * callLimit;
+  const endIndex = Math.min(currentPage * callLimit, totalCallsCount);
+
+  if (profileLoading || authLoading || loading) {
+    return (
+      <div className="mx-auto w-full max-w-7xl">
+        <div className="animate-pulse">
+          <div className="h-8 bg-neutral-200 rounded w-1/4 mb-4"></div>
+          <div className="h-4 bg-neutral-200 rounded w-1/2 mb-8"></div>
+          <div className="space-y-4">
+            {[...Array(5)].map((_, i) => (
+              <div key={i} className="h-16 bg-neutral-200 rounded-lg"></div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex w-full h-full min-h-0 overflow-hidden">
+
+
+      <div
+        className={`flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-2xl rounded-r-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? ((isFilterCollapsed && !isFilterHovered) ? 'w-20 mr-5 opacity-100' : 'w-80 mr-5 opacity-100') : 'w-0 mr-0 opacity-0'}`}
+        onMouseEnter={() => setIsFilterHovered(true)}
+        onMouseLeave={() => setIsFilterHovered(false)}
+      >
+        <ZohoStyleFilterPanel
+          entityType={entityTypeForFilters as 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed'}
+          userRole={user?.role || 'agent'}
+          userId={user?.id || ''}
+          organizationId={user?.organization_id || undefined}
+          onApplyFilters={handleApplyZohoFilters}
+          onClearFilters={handleClearZohoFilters}
+          activeFilterCount={activeZohoFiltersCount}
+          isCollapsed={isFilterCollapsed && !isFilterHovered}
+          onClose={() => setShowZohoFilters(false)}
+          pageAgentOptions={pageAgentOptions}
+        />
+      </div>
+
+
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-7xl">
+
+          <div className="mb-8">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-error rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                  <i className="fas fa-phone-slash text-white text-xl"></i>
+                </div>
+                <h1 className="text-4xl font-bold text-neutral-800">Missed Calls</h1>
+              </div>
+
+
+              <div className="flex items-center gap-3">
+                <div className="relative">
+                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                  <input
+                    type="text"
+                    placeholder="Search by phone..."
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-96 font-medium"
+                  />
+                </div>
+
+                <div className="relative group">
+                  <button
+                    data-filter-toggle="true"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowZohoFilters(!showZohoFilters);
+                    }}
+                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
+                      ? 'bg-white text-primary border-2 border-primary shadow-md'
+                      : 'bg-primary text-white border-2 border-primary hover:bg-primary-700 hover:shadow-lg'
+                      } relative`}
+                  >
+                    <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
+                    <span data-filter-toggle="true">
+                      {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
+                    </span>
+                    {activeZohoFiltersCount > 0 && (
+                      <span
+                        data-filter-toggle="true"
+                        className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-primary/10 text-primary' : 'bg-white/20 text-white'}`}>
+                        {activeZohoFiltersCount}
+                      </span>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+            <p className="text-neutral-600 text-lg">
+              View and manage all missed calls
+            </p>
+
+            {error && (
+              <div className="bg-error/10 border border-error/20 rounded-lg p-4 mb-6">
+                <div className="flex items-center">
+                  <i className="fas fa-exclamation-triangle text-error mr-2"></i>
+                  <span className="text-error font-medium">Error: {error}</span>
+                </div>
+              </div>
+            )}
+
+
+            {(activeZohoFiltersCount > 0 || filters.searchTerm || filters.callType !== 'all' || filters.agentId || filters.leadId) && (
+              <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="flex-1">
+                    <div className="flex items-center mb-2">
+                      <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
+                        <i className="fas fa-filter text-white text-sm"></i>
+                      </div>
+                      <div className="flex-1">
+                        <span className="text-primary font-semibold text-sm block">
+                          Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
+                        </span>
+                        <span className="text-primary font-medium text-sm">
+                          Showing {totalCallsCount} missed calls
+                        </span>
+                      </div>
+                    </div>
+
+
+                    {activeFilterDetails.length > 0 && (
+                      <div className="ml-11 mt-2 space-y-2">
+                        {activeFilterDetails.map((filter, index) => (
+                          <div key={index} className="bg-white/60 rounded-md p-2 border border-primary/20">
+                            <div className="flex items-start gap-2">
+                              <span className="text-primary font-semibold text-xs flex-shrink-0">
+                                {filter.name}
+                                {filter.operator && (
+                                  <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${filter.operator === 'include'
+                                    ? 'bg-success/20 text-success-dark'
+                                    : 'bg-error/20 text-error-dark'
+                                    }`}>
+                                    {filter.operator === 'include' ? 'Include' : 'Exclude'}
+                                  </span>
+                                )}
+                              </span>
+                              {filter.subFilters && filter.subFilters.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 flex-1">
+                                  {filter.subFilters.map((subFilter, subIndex) => (
+                                    <span
+                                      key={subIndex}
+                                      className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
+                                    >
+                                      {subFilter}
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.preventDefault()
+                                          e.stopPropagation()
+                                          handleRemoveSingleFilter(filter, filter.rawSubFilters?.[subIndex] ?? subFilter)
+                                        }}
+                                        className="ml-1.5 text-primary/80 hover:text-primary transition-colors duration-200 cursor-pointer"
+                                        aria-label={`Remove ${filter.name} filter`}
+                                      >
+                                        <i className="fas fa-times text-[10px]"></i>
+                                      </button>
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center space-x-2 sm:ml-4">
+                    {(user?.role === 'administrator' || user?.role === 'organization' || hasPermission('export_calls')) && (
+                      <button
+                        onClick={() => handleExportFilteredResults('csv')}
+                        className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
+                      >
+                        <i className="fas fa-download mr-1"></i>
+                        Export Results
+                      </button>
+                    )}
+                    <button
+                      data-filter-toggle="true"
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onMouseUp={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowZohoFilters(true);
+                      }}
+                      className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
+                    >
+                      <i className="fas fa-edit mr-1" data-filter-toggle="true"></i>
+                      <span data-filter-toggle="true">Edit Filters</span>
+                    </button>
+                    <button
+                      onClick={handleClearAllFilters}
+                      className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
+                    >
+                      <i className="fas fa-times mr-1"></i>
+                      Clear Filters
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+
+            <div className="mb-4">
+              <div className="border-b border-neutral-200">
+                <nav className="-mb-px flex space-x-8" aria-label="Tabs">
+                  <button
+                    onClick={() => setActivePlatformTab('callerdesk')}
+                    className={`${activePlatformTab === 'callerdesk'
+                      ? 'border-primary text-primary'
+                      : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                      } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
+                  >
+                    <i className="fas fa-headset mr-2"></i>
+                    Caller Desk
+                    <span className={`ml-2 py-0.5 px-1.5 rounded text-xs font-semibold ${activePlatformTab === 'callerdesk' ? 'text-primary' : 'text-neutral-400'}`}>
+                      {platformStats.callerdesk}
+                    </span>
+                  </button>
+                </nav>
+              </div>
+            </div>
+          </div>
+
+
+          <div className="grid grid-cols-1 md:grid-cols-1 lg:grid-cols-1 gap-4 mb-6">
+            <StatCard
+              title={`${activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'callerdesk' ? 'CallerDesk' : 'Platform'} Missed Calls (All Time)`}
+              value={activePlatformTab === 'all' ? platformStats.all : activePlatformTab === 'tata_tele' ? platformStats.tata_tele : platformStats.callerdesk}
+              icon="fas fa-phone-slash"
+              color="error"
+              minimal={true}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-8">
+
+            <div className="relative">
+              {tableLoading && (
+                <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center rounded-lg">
+                  <div className="flex items-center gap-2 text-primary font-medium">
+                    <i className="fas fa-spinner fa-spin"></i>
+                    Loading calls...
+                  </div>
+                </div>
+              )}
+              <div className="bg-background-secondary rounded-lg shadow-lg border">
+                <div className="px-6 py-4 border-b border-neutral-200">
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <h2 className="text-lg font-semibold text-neutral-900">Missed Calls (30 Days)</h2>
+                      <p className="text-sm text-neutral-500 mt-1">
+                        View {startIndex}-{endIndex} of total {totalCallsCount} calls
+                      </p>
+                    </div>
+                    <div className="flex items-center space-x-3 px-4 py-2 rounded-lg">
+                      <label className="text-sm font-semibold text-neutral-600 flex items-center gap-2">
+                        <i className="fas fa-list-ul text-neutral-400"></i>
+                        Show:
+                      </label>
+                      <select
+                        value={callLimit}
+                        onChange={(e) => {
+                          const nextValue = Number(e.target.value)
+                          setCallLimit(nextValue);
+                          const nextSearchParams = withCallsPerPageInSearchParams(searchParams, nextValue)
+                          if (nextSearchParams.toString() !== searchParams.toString()) {
+                            setSearchParams(nextSearchParams, { replace: true })
+                          }
+                          setCurrentPage(1); // Reset to first page when limit changes
+                        }}
+                        className="px-4 py-1.5 bg-white border border-neutral-300 rounded-lg text-sm font-bold text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:border-neutral-400 cursor-pointer"
+                      >
+                        <option value={10}>10 calls</option>
+                        <option value={20}>20 calls</option>
+                        <option value={50}>50 calls</option>
+                        <option value={100}>100 calls</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                {callLogs.length === 0 ? (
+                  <div className="p-8 text-center">
+                    <div className="w-16 h-16 bg-neutral-200 rounded-full flex items-center justify-center mx-auto mb-4">
+                      <i className="fas fa-phone-slash text-2xl text-neutral-400"></i>
+                    </div>
+                    <h3 className="text-lg font-medium text-neutral-900 mb-2">No Missed Calls</h3>
+                    <p className="text-neutral-600">Great! You don't have any missed calls at the moment.</p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full divide-y divide-neutral-200">
+                      <thead className="bg-neutral-50">
+                        <tr>
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
+                            Call Details
+                          </th>
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
+                            Date & Time
+                          </th>
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
+                            Direction
+                          </th>
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
+                            Duration
+                          </th>
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
+                            Agent
+                          </th>
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
+                            Actions
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="bg-white divide-y divide-neutral-200">
+                        {callLogs.map((call) => (
+                          <tr key={call.id} className="hover:bg-neutral-50 cursor-pointer">
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <div className="flex items-center">
+                                <div className="w-10 h-10 bg-error-700 rounded-full flex items-center justify-center mr-4">
+                                  <i className="fas fa-phone-slash text-white text-sm"></i>
+                                </div>
+                                <div>
+                                  <div className="text-sm font-bold text-neutral-900 leading-tight">
+                                    {call.call_type === 'outbound'
+                                      ? (call.leads?.phone || call.caller_number)
+                                      : (call.leads?.phone || call.caller_number)}
+                                  </div>
+                                  <div className="text-xs text-neutral-400 mt-1 font-medium">
+                                    {call.call_type === 'inbound' ? 'Incoming' : 'Outgoing'}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <div className="text-sm font-bold text-neutral-800">
+                                {call.call_start_time ? formatCallTime(call.call_start_time).time : 'N/A'}
+                              </div>
+                              <div className="text-[11px] text-neutral-400 font-medium">
+                                {call.call_start_time ? formatDate(call.call_start_time) : ''}
+                              </div>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <span className="text-sm font-semibold text-info-600">
+                                {call.call_type === 'inbound' ? 'Inbound' : 'Outbound'}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <span className="text-sm font-bold text-error-700">
+                                {formatDuration(call.call_duration)}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-neutral-900">
+                              {call.users?.name || call.tata_agent_name || 'Unassigned'}
+                            </td>
+                            <td className="px-6 py-4 text-sm font-medium">
+                              <button
+                                onClick={() => {
+                                  if (user?.role === 'agent') {
+                                    navigate(`/agent/calls/${call.id}`);
+                                  } else if (user?.role === 'manager') {
+                                    navigate(`/manager/calls/${call.id}`);
+                                  } else if (user?.role === 'organization') {
+                                    navigate(`/organization/calls/${call.id}`);
+                                  } else {
+                                    navigate(`/calls/${call.id}`);
+                                  }
+                                }}
+                                className="text-primary-600 hover:text-primary-800 transition-colors duration-200 flex items-center font-bold text-xs"
+                              >
+                                <i className="fas fa-eye mr-1.5 text-primary-500"></i>
+                                View
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+
+                {totalCallsCount > 0 && (
+                  <div className="px-6 py-4 border-t border-neutral-200 bg-white rounded-b-lg">
+                    <div className="flex items-center justify-between">
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={goToFirstPage}
+                          disabled={currentPage === 1}
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-neutral-100 text-neutral-900 hover:bg-neutral-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                        >
+                          <i className="fas fa-angle-double-left"></i> First
+                        </button>
+                        <button
+                          onClick={goToPreviousPage}
+                          disabled={currentPage === 1}
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-neutral-100 text-neutral-900 hover:bg-neutral-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                        >
+                          <i className="fas fa-angle-left"></i> Previous
+                        </button>
+                      </div>
+
+
+                      <span className="px-4 py-1 text-sm text-neutral-900">
+                        Page {currentPage} of {totalPages}
+                      </span>
+
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={goToNextPage}
+                          disabled={currentPage === totalPages}
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                        >
+                          Next <i className="fas fa-angle-right"></i>
+                        </button>
+                        <button
+                          onClick={goToLastPage}
+                          disabled={currentPage === totalPages}
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                        >
+                          Last <i className="fas fa-angle-double-right"></i>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+

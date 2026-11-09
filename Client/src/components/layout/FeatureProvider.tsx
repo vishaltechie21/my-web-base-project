@@ -10,8 +10,13 @@ import { isEnforcedAuthMode } from '../../services/authorizationService'
 export function FeatureProvider({ children }: { children: ReactNode }) {
   const { data: user, loading } = useProfile()
   const { bundle, isLoading: authLoading } = useAuthorization()
-  const [features, setFeatures] = useState<CRMFeature[]>([])
-  const [featuresLoading, setFeaturesLoading] = useState(true)
+  const [features, setFeatures] = useState<CRMFeature[]>(() => {
+    if (user?.features && Array.isArray(user.features) && user.features.length > 0) {
+      return validateFeatures(user.features as string[])
+    }
+    return []
+  })
+  const [featuresLoading, setFeaturesLoading] = useState(() => !user)
 
   const useServerBundle = bundle !== null && isEnforcedAuthMode(bundle.auth_mode)
 
@@ -28,7 +33,9 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
       return
     }
 
-    setFeaturesLoading(true)
+    if (features.length === 0) {
+      setFeaturesLoading(true)
+    }
     try {
       const userFeatures = await getUserFeatures(user)
       setFeatures(userFeatures)
@@ -38,7 +45,7 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
     } finally {
       setFeaturesLoading(false)
     }
-  }, [user, useServerBundle, bundle])
+  }, [user, useServerBundle, bundle, features.length])
 
   useEffect(() => {
     void loadFeatures()

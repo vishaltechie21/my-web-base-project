@@ -377,7 +377,7 @@ export default function LeadDetailsScreen({ navigation, route }: Props) {
                     <View style={[styles.gridItem, { borderColor: colors.border }]}>
                         <Ionicons name="globe-outline" size={16} color={colors.primary} style={{ marginBottom: 4 }} />
                         <Text style={[styles.detailLabel, { color: colors.subText }]}>Website</Text>
-                        <Text style={[styles.detailValue, { color: colors.primary }]} numberOfLines={1}>maxpinegroup.in</Text>
+                        <Text style={[styles.detailValue, { color: colors.primary }]} numberOfLines={1}>Vishraygroup.in</Text>
                     </View>
                     <View style={[styles.gridItem, { borderColor: colors.border }]}>
                         <Ionicons name="link-outline" size={16} color={colors.primary} style={{ marginBottom: 4 }} />

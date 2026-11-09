@@ -31,8 +31,8 @@ export function CRMTaskGuard({
   const resolvedRedirect =
     redirectTo ?? resolveDashboardRoute(profile ?? null, hasPermission, hasFeature, can)
 
-  if (featuresLoading || permissionsLoading) {
-    return <Loader label="Verifying Task access..." fullScreen />
+  if (!user && (featuresLoading || permissionsLoading)) {
+    return <Loader label="Verifying Task access..." embedded />
   }
 
   let hasAccess = false

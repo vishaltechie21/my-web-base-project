@@ -78,8 +78,8 @@ export function AuthorizedRoute({
     explicitBypass.length > 0 ? explicitBypass : featureBypass
   const requiredPermissions = resolvePermissionList(permissions)
 
-  if (profileLoading || featuresLoading || permissionsLoading) {
-    return <Loader label="Loading access..." fullScreen />
+  if (!profile && (profileLoading || featuresLoading || permissionsLoading)) {
+    return <Loader label="Loading access..." embedded />
   }
 
   if (!profile) {

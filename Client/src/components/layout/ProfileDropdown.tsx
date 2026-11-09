@@ -103,7 +103,7 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
         
         <button
           onClick={() => setIsOpen(!isOpen)}
-          className="flex items-center gap-2 rounded-full border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 hover:border-neutral-300 px-3 py-1.5 text-sm font-medium text-neutral-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all duration-200 cursor-pointer"
+          className="flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 hover:border-neutral-300 px-2.5 py-1 text-xs font-medium text-neutral-700 shadow-2xs focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all duration-200 cursor-pointer"
           aria-label="Profile menu"
         >
           <Avatar

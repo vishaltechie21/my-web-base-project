@@ -446,6 +446,7 @@ export default function JobApplicationsDashboard() {
                   value={stats.total}
                   icon="fas fa-chart-bar"
                   variant="primary"
+                  minimal={true}
                   onClick={() => setFilterStatus('all')}
                   isActive={filterStatus === 'all'}
                   draggable={true}
@@ -465,6 +466,7 @@ export default function JobApplicationsDashboard() {
                   value={stats.new}
                   icon="fas fa-sparkles"
                   variant="success"
+                  minimal={true}
                   onClick={() => setFilterStatus('new')}
                   isActive={filterStatus === 'new'}
                   draggable={true}
@@ -484,6 +486,7 @@ export default function JobApplicationsDashboard() {
                   value={stats.shortlisted}
                   icon="fas fa-check-circle"
                   variant="info"
+                  minimal={true}
                   onClick={() => setFilterStatus('shortlisted')}
                   isActive={filterStatus === 'shortlisted'}
                   draggable={true}
@@ -503,6 +506,7 @@ export default function JobApplicationsDashboard() {
                   value={stats.rejected}
                   icon="fas fa-times-circle"
                   variant="error"
+                  minimal={true}
                   onClick={() => setFilterStatus('rejected')}
                   isActive={filterStatus === 'rejected'}
                   draggable={true}

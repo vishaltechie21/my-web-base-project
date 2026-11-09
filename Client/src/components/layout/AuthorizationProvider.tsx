@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useProfile } from '../../hooks/useProfile';
 import {
   fetchAuthorizationBundle,
+  getInitialBundleData,
   type AuthorizationBundle,
 } from '../../services/authorizationService';
 import { supabase } from '../../lib/supabase';
@@ -18,8 +19,8 @@ import { evaluateModuleAction } from '../../utils/moduleActionMap';
  */
 export function AuthorizationProvider({ children }: { children: ReactNode }) {
   const { data: user, loading: profileLoading } = useProfile();
-  const [bundle, setBundle] = useState<AuthorizationBundle | null>(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const [bundle, setBundle] = useState<AuthorizationBundle | null>(getInitialBundleData);
+  const [authLoading, setAuthLoading] = useState(() => !getInitialBundleData());
   const isAuthEnforced = bundle !== null && isEnforcedAuthMode(bundle.auth_mode);
 
   const hasLegacyPermission = useCallback(
@@ -49,7 +50,9 @@ export function AuthorizationProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    setAuthLoading(true);
+    if (!getInitialBundleData()) {
+      setAuthLoading(true);
+    }
     try {
       const nextBundle = await fetchAuthorizationBundle();
       setBundle(nextBundle);

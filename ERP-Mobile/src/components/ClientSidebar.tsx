@@ -43,12 +43,12 @@ export default function ClientSidebar(props: DrawerContentComponentProps) {
     const role = user?.role || 'buyer';
     const isOwner = role === 'owner';
     const isSeller = isOwner; // In this system, owner role is the seller
-    
+
     const [unreadInquiries, setUnreadInquiries] = React.useState(0);
 
     React.useEffect(() => {
         if (!user?.id) return;
-        
+
         const fetchCount = async () => {
             try {
                 const count = await ChatService.getTotalUnreadCount(user.id);
@@ -146,8 +146,8 @@ export default function ClientSidebar(props: DrawerContentComponentProps) {
             'Are you sure you want to logout?',
             [
                 { text: 'Cancel', style: 'cancel' },
-                { 
-                    text: 'Logout', 
+                {
+                    text: 'Logout',
                     style: 'destructive',
                     onPress: async () => {
                         await logout();
@@ -169,9 +169,9 @@ export default function ClientSidebar(props: DrawerContentComponentProps) {
                 <View style={styles.profileSection}>
                     <View style={styles.avatarWrapper}>
                         <View style={[styles.avatarRing, { borderColor: colors.primary + '30' }]}>
-                            <Image 
-                                source={user?.profile_image ? { uri: user.profile_image } : { uri: 'https://i.pravatar.cc/150?u=' + (user?.id || 'guest') }} 
-                                style={styles.avatar} 
+                            <Image
+                                source={user?.profile_image ? { uri: user.profile_image } : { uri: 'https://i.pravatar.cc/150?u=' + (user?.id || 'guest') }}
+                                style={styles.avatar}
                             />
                         </View>
                         <View style={[styles.statusDot, { backgroundColor: '#4CAF50', borderColor: colors.background }]} />
@@ -185,7 +185,7 @@ export default function ClientSidebar(props: DrawerContentComponentProps) {
                             </View>
                         )}
                     </View>
-                    
+
                     <Text style={[styles.userName, { color: colors.text }]}>{user?.name || (user as any)?.full_name || 'User Name'}</Text>
                     <View style={[styles.roleBadge, { backgroundColor: isSeller ? colors.primary + '15' : '#FF8C00' + '15' }]}>
                         <Text style={[styles.roleText, { color: isSeller ? colors.primary : '#FF8C00' }]}>
@@ -200,7 +200,7 @@ export default function ClientSidebar(props: DrawerContentComponentProps) {
                             <Text style={[styles.sectionTitle, { color: colors.subText }]}>{section.title}</Text>
                             {section.items.map((item) => {
                                 const isActive = item.routeName === activeRouteName;
-                                
+
                                 return (
                                     <TouchableOpacity
                                         key={item.id}
@@ -229,7 +229,7 @@ export default function ClientSidebar(props: DrawerContentComponentProps) {
                                                 {item.label}
                                             </Text>
                                         </View>
-                                        
+
                                         {item.isToggle && (
                                             <Switch
                                                 value={theme === 'dark'}
@@ -239,7 +239,7 @@ export default function ClientSidebar(props: DrawerContentComponentProps) {
                                                 style={{ transform: [{ scaleX: 0.8 }, { scaleY: 0.8 }] }}
                                             />
                                         )}
-                                        
+
                                         {item.badgeCount !== undefined && !isActive && (
                                             <View style={[styles.badge, { backgroundColor: colors.primary }]}>
                                                 <Text style={[styles.badgeText, { color: colors.white }]}>{item.badgeCount}</Text>
@@ -258,9 +258,9 @@ export default function ClientSidebar(props: DrawerContentComponentProps) {
                         <Ionicons name="log-out-outline" size={22} color={colors.text} />
                         <Text style={[styles.logoutText, { color: colors.text }]}>Logout Account</Text>
                     </TouchableOpacity>
-                    
+
                     <View style={styles.appInfo}>
-                        <Text style={[styles.appName, { color: colors.subText }]}>MAXPINE</Text>
+                        <Text style={[styles.appName, { color: colors.subText }]}>Vishray</Text>
                         <Text style={[styles.appVersion, { color: colors.subText + '70' }]}>App Version 2.4.12-Stable</Text>
                     </View>
                 </View>

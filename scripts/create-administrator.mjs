@@ -82,7 +82,7 @@ function hashPassword(plain) {
     'sha256'
   );
   const hashHex = hash.toString('hex');
-  
+
   // Return format: "salt:hash"
   return `${salt}:${hashHex}`;
 }
@@ -126,13 +126,13 @@ function displayFeatures() {
   console.log('├─────────────────────────────────────────────────────────────┤')
   console.log('│  Note: Dashboard is always visible for all administrators  │')
   console.log('└─────────────────────────────────────────────────────────────┘\n')
-  
+
   ADMIN_SIDEBAR_FEATURES.forEach((feature, index) => {
     console.log(`  ${index + 1}. ${feature.label}`)
     console.log(`     └─ ${feature.description}`)
     console.log('')
   })
-  
+
   console.log('─'.repeat(60))
   console.log('\nOptions:')
   console.log('  • Enter feature numbers separated by commas (e.g., 1,2,3)')
@@ -147,21 +147,21 @@ function displayFeatures() {
  */
 function parseFeatureSelection(input) {
   const trimmed = input.trim().toLowerCase()
-  
+
   // Empty input or "all" = all features
   if (!trimmed || trimmed === 'all') {
     return DEFAULT_ADMIN_FEATURES
   }
-  
+
   // "none" = no sidebar features (only Dashboard)
   if (trimmed === 'none') {
     return []
   }
-  
+
   // Parse comma-separated numbers
   const numbers = trimmed.split(',').map(n => parseInt(n.trim(), 10)).filter(n => !isNaN(n))
   const selectedFeatures = []
-  
+
   for (const num of numbers) {
     if (num >= 1 && num <= ADMIN_SIDEBAR_FEATURES.length) {
       const feature = ADMIN_SIDEBAR_FEATURES[num - 1].key
@@ -170,7 +170,7 @@ function parseFeatureSelection(input) {
       }
     }
   }
-  
+
   return selectedFeatures.length > 0 ? selectedFeatures : DEFAULT_ADMIN_FEATURES
 }
 
@@ -201,7 +201,7 @@ async function main() {
     email = args.email
     password = args.password
     name = args.name
-    
+
     // Parse features from command line
     if (args.features) {
       const featuresArg = args.features.toLowerCase()
@@ -217,14 +217,14 @@ async function main() {
       // Default: all features if not specified
       features = DEFAULT_ADMIN_FEATURES
     }
-    
+
     console.log('[create-admin] Using command line arguments...')
   } else {
     // Prompt for input interactively
     console.log('\n╔═══════════════════════════════════════════════════════════════╗')
-    console.log('║           CREATE ADMINISTRATOR - MAXPINE CRM                  ║')
+    console.log('║           CREATE ADMINISTRATOR - Vishray CRM                  ║')
     console.log('╚═══════════════════════════════════════════════════════════════╝\n')
-    
+
     name = await askQuestion('Administrator name: ')
     if (!name) {
       console.error('[create-admin] ✗ Name is required')
@@ -242,7 +242,7 @@ async function main() {
       console.error('[create-admin] ✗ Password must be at least 6 characters')
       process.exit(1)
     }
-    
+
     // Feature selection
     displayFeatures()
     const featureInput = await askQuestion('Select features: ')
@@ -271,7 +271,7 @@ async function main() {
   const passwordHash = hashPassword(password)
 
   console.log('\n[create-admin] Creating administrator in users table...')
-  
+
   // Check if user already exists
   const { data: existingUser } = await supabase
     .from('users')
@@ -283,10 +283,10 @@ async function main() {
     console.log('[create-admin] User already exists, updating...')
     const { error: updateError } = await supabase
       .from('users')
-      .update({ 
-        name, 
-        password_hash: passwordHash, 
-        role: 'administrator', 
+      .update({
+        name,
+        password_hash: passwordHash,
+        role: 'administrator',
         status: 'active',
         features: features,
         updated_at: new Date().toISOString()
@@ -320,7 +320,7 @@ async function main() {
     }
     console.log('[create-admin] ✓ Administrator created successfully!')
   }
-  
+
   // Display summary
   console.log('\n╔═══════════════════════════════════════════════════════════════╗')
   console.log('║                    ADMINISTRATOR SUMMARY                       ║')
@@ -332,7 +332,7 @@ async function main() {
   console.log('║  SIDEBAR ACCESS:                                              ║')
   console.log('║  ─────────────────────────────────────────────────────────    ║')
   console.log('║  ✓ Dashboard (always enabled)                                 ║')
-  
+
   if (features.length === 0) {
     console.log('║  ✗ No additional sidebar features enabled                     ║')
   } else {
@@ -341,7 +341,7 @@ async function main() {
       console.log(`║  ✓ ${label.padEnd(56)}║`)
     }
   }
-  
+
   // Show disabled features
   const disabledFeatures = ADMIN_FEATURE_KEYS.filter(f => !features.includes(f))
   if (disabledFeatures.length > 0) {
@@ -352,7 +352,7 @@ async function main() {
       console.log(`║  ✗ ${label.padEnd(56)}║`)
     }
   }
-  
+
   console.log('╚═══════════════════════════════════════════════════════════════╝')
 }
 

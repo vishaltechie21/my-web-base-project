@@ -16,9 +16,22 @@ type UnifiedSession = {
   session_id?: string | null
 }
 
+function getInitialSession(): UnifiedSession | null {
+  try {
+    const saved = localStorage.getItem('user_session')
+    if (saved) {
+      const parsed = JSON.parse(saved) as UnifiedSession
+      if (parsed?.token) return parsed
+    }
+  } catch {
+    // ignore
+  }
+  return null
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = useState<UnifiedSession | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [session, setSession] = useState<UnifiedSession | null>(getInitialSession)
+  const [loading, setLoading] = useState<boolean>(() => !getInitialSession())
 
   useEffect(() => {
     let isMounted = true
@@ -43,7 +56,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               }
             })
 
-            if (response.status === 403) {
+            if (response.status === 403 || response.status === 401) {
               localStorage.removeItem('user_session')
               if (isMounted) setSession(null)
               return
@@ -241,50 +254,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       currentRole,
       async signInWithPassword({ email, password }: { email: string; password: string }) {
         try {
-          let clientIp = null;
-          let clientCity = null;
-          let clientCountry = null;
+          let clientIp: string | null = null;
+          let clientCity: string | null = null;
+          let clientCountry: string | null = null;
           
+          // Fast non-blocking IP lookup with short timeout (server automatically detects IP/location as fallback)
           try {
-            const ipResponse = await fetch('https://api4.ipify.org?format=json');
+            const controller = new AbortController()
+            const timer = setTimeout(() => controller.abort(), 400)
+            const ipResponse = await fetch('https://api4.ipify.org?format=json', { signal: controller.signal })
+            clearTimeout(timer)
             if (ipResponse.ok) {
-              const ipData = await ipResponse.json();
-              clientIp = ipData.ip;
-              
-              const geoResponse = await fetch(`https://ipapi.co/${clientIp}/json/`);
-              if (geoResponse.ok) {
-                const geoData = await geoResponse.json();
-                clientCity = geoData.city;
-                clientCountry = geoData.country_name || geoData.country;
-              }
-            } else {
-              // Fallback to general ipify if api4 is blocked
-              const fallbackIpResponse = await fetch('https://api.ipify.org?format=json');
-              if (fallbackIpResponse.ok) {
-                const fallbackIpData = await fallbackIpResponse.json();
-                clientIp = fallbackIpData.ip;
-                
-                const geoResponse = await fetch(`https://ipapi.co/${clientIp}/json/`);
-                if (geoResponse.ok) {
-                  const geoData = await geoResponse.json();
-                  clientCity = geoData.city;
-                  clientCountry = geoData.country_name || geoData.country;
-                }
-              }
+              const ipData = await ipResponse.json()
+              clientIp = ipData.ip
             }
-          } catch (_e) {
-            void _e
-            try {
-              const geoResponse = await fetch('https://ipapi.co/json/');
-              if (geoResponse.ok) {
-                const geoData = await geoResponse.json();
-                clientIp = geoData.ip;
-                clientCity = geoData.city;
-                clientCountry = geoData.country_name || geoData.country;
-              }
-            } catch (_innerE) {
-              void _innerE
-            }
+          } catch {
+            // Server fallback via getClientIp handles private/public detection
           }
 
           const response = await fetch(`${API_BASE_URL}/api/auth/login`, {

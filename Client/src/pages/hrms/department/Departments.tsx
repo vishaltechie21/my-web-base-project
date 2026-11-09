@@ -286,7 +286,7 @@ export default function Departments() {
           </div>
 
           {/* ================= STATS ================= */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-8">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 mb-4">
             {cardOrder.map((key, index) => {
               if (key === 'total') {
                 return (
@@ -296,6 +296,7 @@ export default function Departments() {
                     value={departments.length.toString()}
                     icon="fas fa-building"
                     variant="primary"
+                    minimal={true}
                     draggable
                     onDragStart={(e) => handleDragStart(e, index)}
                     onDragOver={(e) => handleDragOver(e, index)}
@@ -314,6 +315,7 @@ export default function Departments() {
                     value={totalMembers.toString()}
                     icon="fas fa-users"
                     variant="info"
+                    minimal={true}
                     draggable
                     onDragStart={(e) => handleDragStart(e, index)}
                     onDragOver={(e) => handleDragOver(e, index)}

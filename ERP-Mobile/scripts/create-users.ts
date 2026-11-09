@@ -40,12 +40,12 @@ function generateSalt(): string {
 function hashPassword(plain: string): string {
   const salt = generateSalt();
   let hash = salt + plain; // Combine salt and password
-  
+
   // Iterate hashing for security (10k iterations)
   for (let i = 0; i < HASH_ITERATIONS; i++) {
     hash = createHash('sha256').update(hash).digest('hex');
   }
-  
+
   return `${salt}:${hash}`;
 }
 
@@ -132,7 +132,7 @@ async function createUser() {
     console.log('  1. Channel Partner');
     console.log('  2. Independent Agent');
     const roleChoice = await question('\nEnter choice (1 or 2): ');
-    
+
     let role: 'channel_partner' | 'independent_agent';
     if (roleChoice === '1') {
       role = 'channel_partner';
@@ -171,11 +171,11 @@ async function createUser() {
       console.log('\n🔍 Fetching organizations...');
       const organizations = await fetchOrganizations();
       organizationId = await selectOrganization(organizations);
-      
+
       if (!organizationId) {
         throw new Error('Channel partners must be assigned to an organization');
       }
-      
+
       const selectedOrg = organizations.find(o => o.id === organizationId);
       console.log(`\n✓ Selected Organization: ${selectedOrg?.name}\n`);
     }
@@ -307,12 +307,12 @@ async function listUsers() {
     console.log(`   Role:   ${user.role.replace('_', ' ').toUpperCase()}`);
     console.log(`   Phone:  ${user.phone}`);
     console.log(`   Status: ${user.status === 'active' ? '✓ Active' : '✗ Inactive'}`);
-    
+
     if (user.organization_id) {
       const org = organizations.find(o => o.id === user.organization_id);
       console.log(`   Organization: ${org?.name || user.organization_id}`);
     }
-    
+
     console.log(`   ID:     ${user.id}`);
     console.log(`   Created: ${new Date(user.created_at).toLocaleString()}`);
     console.log('   ─────────────────────────────────────────────────────────\n');
@@ -322,7 +322,7 @@ async function listUsers() {
 async function mainMenu() {
   console.clear();
   console.log('╔═══════════════════════════════════════════════════════════╗');
-  console.log('║          🚀 Maxpine ERP - User Management CLI            ║');
+  console.log('║          🚀 Vishray ERP - User Management CLI            ║');
   console.log('╚═══════════════════════════════════════════════════════════╝\n');
   console.log('Choose an option:');
   console.log('  1. Create New User (Channel Partner / Independent Agent)');

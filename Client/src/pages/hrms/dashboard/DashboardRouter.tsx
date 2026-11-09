@@ -17,7 +17,7 @@ export default function DashboardRouter() {
   const { isLoading: featuresLoading } = useFeatures()
   const { isLoading: authLoading } = useAuthorizationAccess()
 
-  if (profileLoading || featuresLoading || authLoading) {
+  if (!profile && (profileLoading || featuresLoading || authLoading)) {
     return <Loader />
   }
 

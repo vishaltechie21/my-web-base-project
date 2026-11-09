@@ -19,10 +19,10 @@ export default function OrganizationDashboard() {
   const navigate = useNavigate()
   const { data: profile, loading: profileLoading } = useProfile()
   const { organizationId, loading: organizationLoading } = useHRMSOrganization()
-  const [stats, setStats] = useState<OrganizationDashboardStats | null>(null)
+  const [stats, setStats] = useState<OrganizationDashboardStats | null>(() => HrmsDashboardService.getCachedOrganizationDashboard(organizationId))
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const loadedOrgIdRef = useRef<string | null | undefined>(undefined)
+  const loadedOrgIdRef = useRef<string | null | undefined>(stats ? organizationId : undefined)
 
   // Leave requests for the new widgets
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([])
@@ -225,12 +225,12 @@ export default function OrganizationDashboard() {
     }
   }, [])
 
-  // Show loader during hooks loading OR during initial data fetch
-  const isHooksLoading = profileLoading || organizationLoading
-  const shouldShowLoader = isHooksLoading || (loading && loadedOrgIdRef.current === undefined)
+  // Show loader only during initial load when no stats are available
+  const isHooksLoading = !profile && (profileLoading || organizationLoading)
+  const shouldShowLoader = !stats && (isHooksLoading || loading)
 
   if (shouldShowLoader) {
-    return <Loader />
+    return <Loader embedded label="Loading organization dashboard..." />
   }
 
   if (profile?.role === 'administrator' && !organizationId) {

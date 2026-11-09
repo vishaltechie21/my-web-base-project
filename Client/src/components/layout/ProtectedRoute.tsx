@@ -46,7 +46,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
     checkOrganizationStatus()
   }, [profile, profileLoading])
 
-  if (loading || profileLoading || checkingOrg) {
+  if ((loading && !isAuthenticated) || (!profile && profileLoading)) {
     return <Loader label="Loading session..." fullScreen />
   }
 

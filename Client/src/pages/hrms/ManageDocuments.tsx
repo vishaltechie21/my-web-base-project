@@ -688,6 +688,7 @@ export default function ManageDocuments() {
                       icon="fas fa-file"
                       onClick={() => setSelectedDocTypeFilter('all')}
                       variant="primary"
+                      minimal={true}
                       draggable={true}
                       onDragStart={(e) => handleDragStart(e, index)}
                       onDragOver={(e) => handleDragOver(e, index)}
@@ -707,6 +708,7 @@ export default function ManageDocuments() {
                       onClick={() => setSelectedDocTypeFilter('offer_letter')}
                       isActive={selectedDocTypeFilter === 'offer_letter'}
                       variant="info"
+                      minimal={true}
                       draggable={true}
                       onDragStart={(e) => handleDragStart(e, index)}
                       onDragOver={(e) => handleDragOver(e, index)}
@@ -726,6 +728,7 @@ export default function ManageDocuments() {
                       onClick={() => setSelectedDocTypeFilter('id_proof')}
                       isActive={selectedDocTypeFilter === 'id_proof'}
                       variant="success"
+                      minimal={true}
                       draggable={true}
                       onDragStart={(e) => handleDragStart(e, index)}
                       onDragOver={(e) => handleDragOver(e, index)}
@@ -745,6 +748,7 @@ export default function ManageDocuments() {
                       onClick={() => setSelectedDocTypeFilter('policy')}
                       isActive={selectedDocTypeFilter === 'policy'}
                       variant="primary"
+                      minimal={true}
                       draggable={true}
                       onDragStart={(e) => handleDragStart(e, index)}
                       onDragOver={(e) => handleDragOver(e, index)}
@@ -764,6 +768,7 @@ export default function ManageDocuments() {
                       onClick={() => setSelectedDocTypeFilter('other')}
                       isActive={selectedDocTypeFilter === 'other'}
                       variant="warning"
+                      minimal={true}
                       draggable={true}
                       onDragStart={(e) => handleDragStart(e, index)}
                       onDragOver={(e) => handleDragOver(e, index)}

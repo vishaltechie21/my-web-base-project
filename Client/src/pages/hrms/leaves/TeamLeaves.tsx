@@ -1037,11 +1037,11 @@ export default function TeamLeaves() {
                 </div>
               </div>
 
-              <div className="mb-6 grid grid-cols-2 gap-2 sm:gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                <StatCard title="Team Members" value={teamMembers.length} icon="fas fa-users" variant="primary" />
-                <StatCard title="Pending Requests" value={pendingCount} icon="fas fa-clock" variant="warning" />
-                <StatCard title="Approved" value={approvedCount} icon="fas fa-check-circle" variant="success" />
-                <StatCard title="Rejected" value={rejectedCount} icon="fas fa-times-circle" variant="error" />
+              <div className="mb-4 grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <StatCard title="Team Members" value={teamMembers.length} icon="fas fa-users" variant="primary" minimal={true} />
+                <StatCard title="Pending Requests" value={pendingCount} icon="fas fa-clock" variant="warning" minimal={true} />
+                <StatCard title="Approved" value={approvedCount} icon="fas fa-check-circle" variant="success" minimal={true} />
+                <StatCard title="Rejected" value={rejectedCount} icon="fas fa-times-circle" variant="error" minimal={true} />
               </div>
 
               <div className="mb-6 border-b border-neutral-200">
@@ -1257,12 +1257,13 @@ export default function TeamLeaves() {
             )}
 
             {/* Summary Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-6 mb-8">
+            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-4">
               <StatCard
                 title="Team Members"
                 value={teamMembers.length}
                 icon="fas fa-users"
                 variant="primary"
+                minimal={true}
                 onClick={() => {
                   setStatusFilter('all')
                 }}
@@ -1274,6 +1275,7 @@ export default function TeamLeaves() {
                 value={pendingCount}
                 icon="fas fa-clock"
                 variant="warning"
+                minimal={true}
                 onClick={() => {
                   setStatusFilter(statusFilter === 'pending' ? 'all' : 'pending')
                 }}
@@ -1285,6 +1287,7 @@ export default function TeamLeaves() {
                 value={approvedCount}
                 icon="fas fa-check-circle"
                 variant="success"
+                minimal={true}
                 onClick={() => {
                   setStatusFilter(statusFilter === 'approved' ? 'all' : 'approved')
                 }}
@@ -1296,6 +1299,7 @@ export default function TeamLeaves() {
                 value={rejectedCount}
                 icon="fas fa-times-circle"
                 variant="error"
+                minimal={true}
                 onClick={() => {
                   setStatusFilter(statusFilter === 'rejected' ? 'all' : 'rejected')
                 }}

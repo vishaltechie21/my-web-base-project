@@ -363,6 +363,7 @@ export default function OffboardingDashboard() {
                       icon="fas fa-users"
                       onClick={() => setFilterStatus('all')}
                       variant="primary"
+                      minimal={true}
                       draggable={true}
                       onDragStart={(e) => handleDragStart(e, index)}
                       onDragOver={(e) => handleDragOver(e, index)}
@@ -382,6 +383,7 @@ export default function OffboardingDashboard() {
                       onClick={() => setFilterStatus('pending')}
                       isActive={filterStatus === 'pending'}
                       variant="info"
+                      minimal={true}
                       draggable={true}
                       onDragStart={(e) => handleDragStart(e, index)}
                       onDragOver={(e) => handleDragOver(e, index)}
@@ -401,6 +403,7 @@ export default function OffboardingDashboard() {
                       onClick={() => setFilterStatus('in_progress')}
                       isActive={filterStatus === 'in_progress'}
                       variant="warning"
+                      minimal={true}
                       draggable={true}
                       onDragStart={(e) => handleDragStart(e, index)}
                       onDragOver={(e) => handleDragOver(e, index)}
@@ -420,6 +423,7 @@ export default function OffboardingDashboard() {
                       onClick={() => setFilterStatus('completed')}
                       isActive={filterStatus === 'completed'}
                       variant="success"
+                      minimal={true}
                       draggable={true}
                       onDragStart={(e) => handleDragStart(e, index)}
                       onDragOver={(e) => handleDragOver(e, index)}

@@ -15,9 +15,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "13B07F861A680F5B00A75B9A"
-               BuildableName = "MaxpineERP.app"
-               BlueprintName = "MaxpineERP"
-               ReferencedContainer = "container:MaxpineERP.xcodeproj">
+               BuildableName = "VishrayERP.app"
+               BlueprintName = "VishrayERP"
+               ReferencedContainer = "container:VishrayERP.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -33,9 +33,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "00E356ED1AD99517003FC87E"
-               BuildableName = "MaxpineERPTests.xctest"
-               BlueprintName = "MaxpineERPTests"
-               ReferencedContainer = "container:MaxpineERP.xcodeproj">
+               BuildableName = "VishrayERPTests.xctest"
+               BlueprintName = "VishrayERPTests"
+               ReferencedContainer = "container:VishrayERP.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>
@@ -55,9 +55,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "13B07F861A680F5B00A75B9A"
-            BuildableName = "MaxpineERP.app"
-            BlueprintName = "MaxpineERP"
-            ReferencedContainer = "container:MaxpineERP.xcodeproj">
+            BuildableName = "VishrayERP.app"
+            BlueprintName = "VishrayERP"
+            ReferencedContainer = "container:VishrayERP.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -72,9 +72,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "13B07F861A680F5B00A75B9A"
-            BuildableName = "MaxpineERP.app"
-            BlueprintName = "MaxpineERP"
-            ReferencedContainer = "container:MaxpineERP.xcodeproj">
+            BuildableName = "VishrayERP.app"
+            BlueprintName = "VishrayERP"
+            ReferencedContainer = "container:VishrayERP.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

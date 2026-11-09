@@ -24,6 +24,12 @@ interface PageBannerProps {
   
   // Custom slot for action buttons/elements on the right
   actions?: React.ReactNode
+
+  // Optional children to render metric cards or custom widgets inside the same unified shell
+  children?: React.ReactNode
+
+  // Optional custom classes
+  className?: string
 }
 
 export default function PageBanner({
@@ -41,78 +47,90 @@ export default function PageBanner({
   showRefreshBtn = false,
   onRefreshClick,
   isRefreshing = false,
-  actions
+  actions,
+  children,
+  className = ''
 }: PageBannerProps) {
   return (
-    <div className="bg-gradient-to-r from-[#20AE9B] to-[#0D9488] rounded-2xl p-6 mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm text-white relative overflow-hidden">
-      {/* Decorative background shapes for premium look */}
-      <div className="absolute -right-10 -top-10 w-40 h-40 bg-white/5 rounded-full blur-xl pointer-events-none" />
-      <div className="absolute -left-10 -bottom-10 w-40 h-40 bg-white/5 rounded-full blur-xl pointer-events-none" />
-
-      {/* Left-hand side Title & Description */}
-      <div className="flex items-center gap-4 relative z-10">
-        {icon && (
-          <div className="bg-white/20 p-3.5 rounded-2xl flex items-center justify-center shadow-inner">
-            <span className="text-2xl text-white">{icon}</span>
+    <div className={`bg-[#F4FBF9] border border-[#E2F2EE] rounded-xl sm:rounded-2xl p-3 sm:p-4 mb-3 sm:mb-4 shadow-2xs relative overflow-hidden transition-all duration-200 ${className}`}>
+      {/* Top Header Row */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+        {/* Left-hand side: Title & Subtitle */}
+        <div className="flex items-center gap-2.5 sm:gap-3 relative z-10 min-w-0">
+          {icon && (
+            <div className="bg-white p-1.5 sm:p-2 rounded-lg sm:rounded-xl flex items-center justify-center border border-[#E2F2EE] shadow-2xs text-primary shrink-0">
+              <span className="text-base sm:text-lg text-primary">{icon}</span>
+            </div>
+          )}
+          <div className="min-w-0">
+            <h1 className="text-base sm:text-lg md:text-xl font-bold tracking-tight text-neutral-900 truncate leading-snug">
+              {title}
+            </h1>
+            {subtitle && (
+              <p className="text-neutral-500 text-xs mt-0 font-normal truncate">
+                {subtitle}
+              </p>
+            )}
           </div>
-        )}
-        <div>
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight">{title}</h1>
-          {subtitle && <p className="text-white/80 text-sm mt-0.5 font-medium">{subtitle}</p>}
+        </div>
+
+        {/* Right-hand side: Action Controls */}
+        <div className="flex items-center flex-wrap gap-2 relative z-10 w-full sm:w-auto justify-start sm:justify-end">
+          {showSearch && (
+            <div className="relative flex-1 sm:flex-initial min-w-[150px] sm:min-w-[180px] md:min-w-[210px]">
+              <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-cyan-600 text-xs pointer-events-none" />
+              <input
+                type="text"
+                value={searchValue}
+                onChange={(e) => onSearchChange?.(e.target.value)}
+                placeholder={searchPlaceholder}
+                className="w-full pl-8 pr-3 py-1 sm:py-1.5 bg-white border border-neutral-200/90 hover:border-neutral-300 focus:border-primary rounded-lg text-xs sm:text-sm text-neutral-800 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-2xs transition-all duration-200"
+              />
+            </div>
+          )}
+
+          {showFilterBtn && (
+            <button
+              type="button"
+              onClick={onFilterClick}
+              className={`flex items-center justify-center gap-1.5 text-xs font-medium px-3 py-1 sm:py-1.5 rounded-lg transition-all duration-200 shadow-2xs cursor-pointer ${
+                isFilterActive
+                  ? 'bg-primary text-white hover:bg-primary-600 font-semibold shadow-xs'
+                  : 'bg-[#0D9488] hover:bg-[#0B7F74] text-white'
+              }`}
+            >
+              <i className="fas fa-sliders-h text-[11px]" />
+              <span>Filters</span>
+              {activeFiltersCount > 0 && (
+                <span className="text-[10px] px-1 py-0.2 rounded-full font-bold ml-0.5 bg-white text-primary">
+                  {activeFiltersCount}
+                </span>
+              )}
+            </button>
+          )}
+
+          {showRefreshBtn && (
+            <button
+              type="button"
+              onClick={onRefreshClick}
+              disabled={isRefreshing}
+              className="flex items-center justify-center gap-1.5 border border-neutral-200/90 bg-white hover:bg-neutral-50 active:bg-neutral-100 text-neutral-700 px-2.5 py-1 sm:py-1.5 rounded-lg text-xs font-medium transition-all duration-200 shadow-2xs cursor-pointer disabled:opacity-50"
+            >
+              <i className={`fas fa-sync-alt text-[11px] text-neutral-500 ${isRefreshing ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+          )}
+
+          {actions}
         </div>
       </div>
 
-      {/* Right-hand side Action Controls */}
-      <div className="flex items-center flex-wrap gap-3 relative z-10">
-        {showRefreshBtn && (
-          <button
-            type="button"
-            onClick={onRefreshClick}
-            disabled={isRefreshing}
-            className="flex items-center gap-2 border border-white/20 bg-white/10 hover:bg-white/20 active:bg-white/30 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-white/40 disabled:opacity-50 cursor-pointer"
-          >
-            <i className={`fas fa-sync-alt text-xs ${isRefreshing ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
-          </button>
-        )}
-
-        {showSearch && (
-          <div className="relative min-w-[200px] md:min-w-[260px]">
-            <i className="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-white/60 text-xs" />
-            <input
-              type="text"
-              value={searchValue}
-              onChange={(e) => onSearchChange?.(e.target.value)}
-              placeholder={searchPlaceholder}
-              className="w-full pl-10 pr-4 py-2.5 bg-white/10 hover:bg-white/15 focus:bg-white/20 border border-white/20 focus:border-white/40 rounded-xl text-sm text-white placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-white/40 transition-all duration-200"
-            />
-          </div>
-        )}
-
-        {showFilterBtn && (
-          <button
-            type="button"
-            onClick={onFilterClick}
-            className={`flex items-center gap-2 border text-sm font-medium px-4 py-2.5 rounded-xl transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-white/40 cursor-pointer ${
-              isFilterActive
-                ? 'bg-white text-[#0D9488] border-white shadow-sm font-semibold'
-                : 'border-white/20 bg-white/10 hover:bg-white/20 text-white'
-            }`}
-          >
-            <i className="fas fa-sliders-h text-xs" />
-            <span>Filters</span>
-            {activeFiltersCount > 0 && (
-              <span className={`text-xs px-1.5 py-0.5 rounded-full font-bold ml-1 ${
-                isFilterActive ? 'bg-[#0D9488] text-white' : 'bg-white text-[#0D9488]'
-              }`}>
-                {activeFiltersCount}
-              </span>
-            )}
-          </button>
-        )}
-
-        {actions}
-      </div>
+      {/* Embedded Children Slot (e.g. Metric Cards Grid) */}
+      {children && (
+        <div className="mt-2.5 sm:mt-3 pt-2.5 sm:pt-3 border-t border-[#E2F2EE]/70">
+          {children}
+        </div>
+      )}
     </div>
   )
 }

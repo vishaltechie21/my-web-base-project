@@ -4,6 +4,7 @@ import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import Loader from '../../components/Loader'
 import PageBanner from '../../components/ui/PageBanner'
+import { StatCard } from '../../components/StatCards'
 import { AttendanceService } from '../../services/attendanceService'
 import { EmployeeService } from '../../services/employeeService'
 import { BiometricService } from '../../services/biometricService'
@@ -1498,11 +1499,11 @@ export default function Attendance() {
         )}
 
         <div className="flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-7xl p-3 sm:p-6">
+          <div className="mx-auto w-full max-w-7xl pt-0 pb-6">
             <PageBanner
               title="Attendance Management"
               subtitle="Track and manage employee attendance"
-              icon={<i className="fas fa-calendar-check text-white"></i>}
+              icon={<i className="fas fa-calendar-check text-primary"></i>}
               showSearch={true}
               searchValue={searchTerm}
               onSearchChange={setSearchTerm}
@@ -1515,14 +1516,133 @@ export default function Attendance() {
                 import.meta.env.DEV && canManageAttendance ? (
                   <button
                     onClick={() => setShowSyncModal(true)}
-                    className="flex items-center gap-2 border border-white/20 bg-white/10 hover:bg-white/20 active:bg-white/30 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 cursor-pointer animate-in fade-in-0 duration-200"
+                    className="flex items-center gap-1.5 sm:gap-2 border border-neutral-200/90 bg-white hover:bg-neutral-50 active:bg-neutral-100 text-neutral-700 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-medium transition-all duration-200 shadow-xs cursor-pointer"
                   >
-                    <i className="fas fa-sync-alt text-xs"></i>
+                    <i className="fas fa-sync-alt text-xs text-neutral-500"></i>
                     <span>Sync Logs</span>
                   </button>
                 ) : undefined
               }
-            />
+            >
+              {!isEmployeeView && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+                  {cardOrder.map((key, index) => {
+                    switch (key) {
+                      case 'total':
+                        return (
+                          <StatCard
+                            key={key}
+                            title={isDateRangeActive ? 'In Scope' : 'Total Employees'}
+                            value={uniqueEmployeesCount}
+                            icon="fas fa-users"
+                            variant="primary"
+                            minimal={true}
+                            onClick={() => setSelectedStatusFilter('all')}
+                            isActive={selectedStatusFilter === 'all'}
+                            draggable={true}
+                            onDragStart={(e) => handleDragStart(e, index)}
+                            onDragOver={(e) => handleDragOver(e, index)}
+                            onDragEnd={handleDragEnd}
+                            onDrop={(e) => handleDrop(e, index)}
+                            isDragging={draggedIndex === index}
+                            isDragOver={dragOverIndex === index}
+                          />
+                        )
+                      case 'present':
+                        return (
+                          <StatCard
+                            key={key}
+                            title={isDateRangeActive ? 'Present Records' : 'Today Present'}
+                            value={presentCount}
+                            icon="fas fa-check-circle"
+                            variant="success"
+                            minimal={true}
+                            onClick={() =>
+                              setSelectedStatusFilter(selectedStatusFilter === 'present' ? 'all' : 'present')
+                            }
+                            isActive={selectedStatusFilter === 'present'}
+                            draggable={true}
+                            onDragStart={(e) => handleDragStart(e, index)}
+                            onDragOver={(e) => handleDragOver(e, index)}
+                            onDragEnd={handleDragEnd}
+                            onDrop={(e) => handleDrop(e, index)}
+                            isDragging={draggedIndex === index}
+                            isDragOver={dragOverIndex === index}
+                          />
+                        )
+                      case 'absent':
+                        return (
+                          <StatCard
+                            key={key}
+                            title={isDateRangeActive ? 'Absent Records' : 'Today Absent'}
+                            value={absentCount}
+                            icon="fas fa-times-circle"
+                            variant="error"
+                            minimal={true}
+                            onClick={() =>
+                              setSelectedStatusFilter(selectedStatusFilter === 'absent' ? 'all' : 'absent')
+                            }
+                            isActive={selectedStatusFilter === 'absent'}
+                            draggable={true}
+                            onDragStart={(e) => handleDragStart(e, index)}
+                            onDragOver={(e) => handleDragOver(e, index)}
+                            onDragEnd={handleDragEnd}
+                            onDrop={(e) => handleDrop(e, index)}
+                            isDragging={draggedIndex === index}
+                            isDragOver={dragOverIndex === index}
+                          />
+                        )
+                      case 'leave':
+                        return (
+                          <StatCard
+                            key={key}
+                            title={isDateRangeActive ? 'Leave Records' : 'On Leave Today'}
+                            value={leaveCount}
+                            icon="fas fa-calendar-times"
+                            variant="warning"
+                            minimal={true}
+                            onClick={() =>
+                              setSelectedStatusFilter(selectedStatusFilter === 'on_leave' ? 'all' : 'on_leave')
+                            }
+                            isActive={selectedStatusFilter === 'on_leave'}
+                            draggable={true}
+                            onDragStart={(e) => handleDragStart(e, index)}
+                            onDragOver={(e) => handleDragOver(e, index)}
+                            onDragEnd={handleDragEnd}
+                            onDrop={(e) => handleDrop(e, index)}
+                            isDragging={draggedIndex === index}
+                            isDragOver={dragOverIndex === index}
+                          />
+                        )
+                      case 'late':
+                        return (
+                          <StatCard
+                            key={key}
+                            title={isDateRangeActive ? 'Late Records' : 'Today Late'}
+                            value={lateCount}
+                            icon="fas fa-clock"
+                            variant="info"
+                            minimal={true}
+                            onClick={() =>
+                              setSelectedStatusFilter(selectedStatusFilter === 'late' ? 'all' : 'late')
+                            }
+                            isActive={selectedStatusFilter === 'late'}
+                            draggable={true}
+                            onDragStart={(e) => handleDragStart(e, index)}
+                            onDragOver={(e) => handleDragOver(e, index)}
+                            onDragEnd={handleDragEnd}
+                            onDrop={(e) => handleDrop(e, index)}
+                            isDragging={draggedIndex === index}
+                            isDragOver={dragOverIndex === index}
+                          />
+                        )
+                      default:
+                        return null
+                    }
+                  })}
+                </div>
+              )}
+            </PageBanner>
 
             {/* Tab Switcher for Manager/Supervisor */}
             {showMyTeamTabs && (

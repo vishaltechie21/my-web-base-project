@@ -406,6 +406,7 @@ export default function OnboardingDashboard() {
                       icon="fas fa-users"
                       onClick={() => setFilterStatus('all')}
                       variant="primary"
+                      minimal={true}
                       draggable={true}
                       onDragStart={(e) => handleDragStart(e, index)}
                       onDragOver={(e) => handleDragOver(e, index)}
@@ -425,6 +426,7 @@ export default function OnboardingDashboard() {
                       onClick={() => setFilterStatus('pending')}
                       isActive={filterStatus === 'pending'}
                       variant="info"
+                      minimal={true}
                       draggable={true}
                       onDragStart={(e) => handleDragStart(e, index)}
                       onDragOver={(e) => handleDragOver(e, index)}
@@ -444,6 +446,7 @@ export default function OnboardingDashboard() {
                       onClick={() => setFilterStatus('in_progress')}
                       isActive={filterStatus === 'in_progress'}
                       variant="warning"
+                      minimal={true}
                       draggable={true}
                       onDragStart={(e) => handleDragStart(e, index)}
                       onDragOver={(e) => handleDragOver(e, index)}
@@ -463,6 +466,7 @@ export default function OnboardingDashboard() {
                       onClick={() => setFilterStatus('completed')}
                       isActive={filterStatus === 'completed'}
                       variant="success"
+                      minimal={true}
                       draggable={true}
                       onDragStart={(e) => handleDragStart(e, index)}
                       onDragOver={(e) => handleDragOver(e, index)}
@@ -482,6 +486,7 @@ export default function OnboardingDashboard() {
                       onClick={() => setFilterStatus('rejected')}
                       isActive={filterStatus === 'rejected'}
                       variant="error"
+                      minimal={true}
                       draggable={true}
                       onDragStart={(e) => handleDragStart(e, index)}
                       onDragOver={(e) => handleDragOver(e, index)}

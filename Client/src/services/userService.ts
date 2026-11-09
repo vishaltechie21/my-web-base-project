@@ -99,9 +99,15 @@ export interface UserCreationResponse {
 }
 
 export class UserService {
-  /**
-   * Get auth headers with user session
-   */
+  private static currentUserProfilePromise: Promise<CrmUserProfile> | null = null;
+  private static currentUserProfileCache: { data: CrmUserProfile; timestamp: number } | null = null;
+  private static readonly PROFILE_CACHE_TTL_MS = 60000;
+
+  static clearCurrentUserProfileCache(): void {
+    this.currentUserProfileCache = null;
+    this.currentUserProfilePromise = null;
+  }
+
   private static getAuthHeaders(): HeadersInit {
     const authHeaders = getAuthHeaders();
     const savedSession = localStorage.getItem('user_session');
@@ -271,26 +277,56 @@ export class UserService {
     }
   }
 
+  private static myTeamCache: { data: CrmUserProfile[]; timestamp: number } | null = null;
+  private static myTeamPromise: Promise<CrmUserProfile[]> | null = null;
+  private static readonly MY_TEAM_CACHE_TTL_MS = 45000;
+
+  static clearMyTeamCache(): void {
+    this.myTeamCache = null;
+    this.myTeamPromise = null;
+  }
+
   /**
    * Returns the full transitive team of the authenticated user —
    * all descendants at any depth, regardless of system role.
    * Uses the dedicated /api/users/my-team endpoint backed by reporting_closure.
    */
-  static async listMyTeam(): Promise<CrmUserProfile[]> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/users/my-team`, {
-        method: 'GET',
-        headers: this.getAuthHeaders(),
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        throw new Error(result.error || `Failed to load team: ${response.statusText}`);
+  static async listMyTeam(forceFresh = false): Promise<CrmUserProfile[]> {
+    if (!forceFresh && this.myTeamCache) {
+      if (Date.now() - this.myTeamCache.timestamp < this.MY_TEAM_CACHE_TTL_MS) {
+        return this.myTeamCache.data;
       }
-      return result.data || [];
-    } catch (error) {
-      console.error('Error listing my team:', error);
-      throw error;
     }
+
+    if (this.myTeamPromise) {
+      return this.myTeamPromise;
+    }
+
+    this.myTeamPromise = (async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/users/my-team`, {
+          method: 'GET',
+          headers: this.getAuthHeaders(),
+        });
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.error || `Failed to load team: ${response.statusText}`);
+        }
+        const team = result.data || [];
+        this.myTeamCache = {
+          data: team,
+          timestamp: Date.now(),
+        };
+        return team;
+      } catch (error) {
+        console.error('Error listing my team:', error);
+        throw error;
+      } finally {
+        this.myTeamPromise = null;
+      }
+    })();
+
+    return this.myTeamPromise;
   }
 
   /**
@@ -364,25 +400,47 @@ export class UserService {
     }
   }
 
-  /** Authenticated user's own profile — does not require users.view permission. */
-  static async getCurrentUserProfile(): Promise<CrmUserProfile> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/users/me`, {
-        method: 'GET',
-        headers: this.getAuthHeaders(),
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.error || `Failed to fetch profile: ${response.statusText}`);
+  /** Authenticated user's own profile — does not require users.view permission. Deduplicates in-flight requests and caches for 60s. */
+  static async getCurrentUserProfile(forceFresh = false): Promise<CrmUserProfile> {
+    if (!forceFresh && this.currentUserProfileCache) {
+      const isFresh = Date.now() - this.currentUserProfileCache.timestamp < this.PROFILE_CACHE_TTL_MS;
+      if (isFresh) {
+        return this.currentUserProfileCache.data;
       }
-
-      return result.data || result;
-    } catch (error) {
-      console.error('Error fetching current user profile:', error);
-      throw error;
     }
+
+    if (this.currentUserProfilePromise) {
+      return this.currentUserProfilePromise;
+    }
+
+    this.currentUserProfilePromise = (async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/users/me`, {
+          method: 'GET',
+          headers: this.getAuthHeaders(),
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.error || `Failed to fetch profile: ${response.statusText}`);
+        }
+
+        const profileData = result.data || result;
+        this.currentUserProfileCache = {
+          data: profileData,
+          timestamp: Date.now(),
+        };
+        return profileData;
+      } catch (error) {
+        console.error('Error fetching current user profile:', error);
+        throw error;
+      } finally {
+        this.currentUserProfilePromise = null;
+      }
+    })();
+
+    return this.currentUserProfilePromise;
   }
 
   /**

@@ -164,8 +164,13 @@ export default function GlobalBirthdayBanner({
     loadBirthdays()
   }, [profile, organizationId])
 
+  const visibleBirthdays = useMemo(
+    () => birthdays.filter((birthday) => !dismissedIds.has(birthday.id)),
+    [birthdays, dismissedIds]
+  )
+
   useEffect(() => {
-    if (!contentRootId) {
+    if (!contentRootId || loading || visibleBirthdays.length === 0) {
       setPortalTarget(null)
       return
     }
@@ -222,12 +227,7 @@ export default function GlobalBirthdayBanner({
         anchor.parentElement.removeChild(anchor)
       }
     }
-  }, [contentRootId])
-
-  const visibleBirthdays = useMemo(
-    () => birthdays.filter((birthday) => !dismissedIds.has(birthday.id)),
-    [birthdays, dismissedIds]
-  )
+  }, [contentRootId, loading, visibleBirthdays.length])
 
   if (loading || visibleBirthdays.length === 0) {
     return null
