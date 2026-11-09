@@ -63,6 +63,12 @@ export type OrganizationPermission =
   | 'manage_documents'
   | 'manage_onboarding'
   | 'manage_offboarding'
+  | 'configure_payroll'
+  | 'manage_payroll_management'
+  | 'view_payroll'
+  | 'generate_payroll'
+  | 'approve_payroll_admin'
+  | 'approve_payroll_org'
   | 'configure_biometric'
   | 'manage_hr_tasks'
   | 'manage_departments'
@@ -189,6 +195,7 @@ export type CRMFeature =
   | 'hrms_recruitment'
   | 'hrms_onboarding'
   | 'hrms_departments'
+  | 'hrms_payroll'
   | 'support_tickets'
 
 export interface CrmUserProfile {
@@ -224,10 +231,18 @@ export interface CrmUserProfile {
   updated_at: string
   employee_id?: string | null
   date_of_joining?: string | null
+  date_of_exit?: string | null
   salary?: number | null
   per_day_salary?: number | null
   shift_id?: string | null
   working_day_plan_id?: string | null
+  uan_number?: string | null
+  esi_number?: string | null
+  pan_number?: string | null
+  bank_name?: string | null
+  bank_account_number?: string | null
+  bank_ifsc?: string | null
+  state?: string | null
   password?: string | null
   temp_password?: string | null
   is_supervisor?: boolean | null

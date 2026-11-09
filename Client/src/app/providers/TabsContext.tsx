@@ -123,6 +123,8 @@ function resolveRouteInfo(pathname: string): { title: string; icon: string } {
   if (normalizedPath.startsWith('/hrms/performance') || normalizedPath.startsWith('/hrms/appraisal')) return { title: 'Performance', icon: 'fas fa-chart-line' }
   if (normalizedPath.startsWith('/hrms/recruitment') || normalizedPath.startsWith('/hrms/job-applications')) return { title: 'Recruitment', icon: 'fas fa-briefcase' }
   if (normalizedPath.startsWith('/hrms/documents')) return { title: 'Documents', icon: 'fas fa-folder-open' }
+  if (normalizedPath.startsWith('/hrms/payroll')) return { title: 'Payroll', icon: 'fas fa-calculator' }
+  if (normalizedPath.startsWith('/hrms/my-salary')) return { title: 'My Salary', icon: 'fas fa-wallet' }
   if (normalizedPath.startsWith('/hrms/department')) return { title: 'Departments', icon: 'fas fa-building' }
   if (normalizedPath.startsWith('/hr/notices')) return { title: 'Notices', icon: 'fas fa-bullhorn' }
 

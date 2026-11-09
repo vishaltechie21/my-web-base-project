@@ -38,6 +38,7 @@ const FEATURE_MODULE_MAP: Partial<Record<CRMFeature, string>> = {
   hrms_recruitment: 'hrms.recruitment',
   hrms_onboarding: 'hrms.onboarding',
   hrms_departments: 'hrms.departments',
+  hrms_payroll: 'hrms.payroll',
   support_tickets: 'support_tickets'
 };
 

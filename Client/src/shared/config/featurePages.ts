@@ -581,6 +581,58 @@ export const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
         checked ? addPerm(perms, 'create_department_btn') : removePerm(perms, 'create_department_btn'),
     },
   ],
+  hrms_payroll: [
+    {
+      id: 'payroll_page',
+      label: 'Payroll Management',
+      icon: 'fas fa-calculator',
+      checked: (perms) => perms.includes('manage_payroll_management'),
+      toggle: (perms, checked) =>
+        checked
+          ? addPerm(perms, 'manage_payroll_management')
+          : removePerm(perms, 'manage_payroll_management'),
+    },
+    {
+      id: 'configure_payroll',
+      label: 'Configure Payroll',
+      icon: 'fas fa-cogs',
+      checked: (perms) => perms.includes('configure_payroll'),
+      toggle: (perms, checked) =>
+        checked ? addPerm(perms, 'configure_payroll') : removePerm(perms, 'configure_payroll'),
+    },
+    {
+      id: 'view_payroll',
+      label: 'View Payroll',
+      icon: 'fas fa-eye',
+      checked: (perms) => perms.includes('view_payroll'),
+      toggle: (perms, checked) =>
+        checked ? addPerm(perms, 'view_payroll') : removePerm(perms, 'view_payroll'),
+    },
+    {
+      id: 'generate_payroll',
+      label: 'Generate Payroll',
+      icon: 'fas fa-file-invoice-dollar',
+      checked: (perms) => perms.includes('generate_payroll'),
+      toggle: (perms, checked) =>
+        checked ? addPerm(perms, 'generate_payroll') : removePerm(perms, 'generate_payroll'),
+    },
+    {
+      id: 'approve_payroll_org',
+      label: 'Approve Payroll (Organization)',
+      icon: 'fas fa-check-circle',
+      checked: (perms) => perms.includes('approve_payroll_org'),
+      toggle: (perms, checked) =>
+        checked ? addPerm(perms, 'approve_payroll_org') : removePerm(perms, 'approve_payroll_org'),
+    },
+    {
+      id: 'approve_payroll_admin',
+      label: 'Approve Payroll (Admin)',
+      icon: 'fas fa-user-shield',
+      checked: (perms) => perms.includes('approve_payroll_admin'),
+      toggle: (perms, checked) =>
+        checked ? addPerm(perms, 'approve_payroll_admin') : removePerm(perms, 'approve_payroll_admin'),
+    },
+  ],
   integrations: [
     {
       id: 'whatsapp_page',

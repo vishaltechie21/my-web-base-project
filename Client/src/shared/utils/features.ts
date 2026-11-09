@@ -15,7 +15,7 @@ export const FEATURE_DESCRIPTIONS: Partial<Record<CRMFeature, string>> = {
   team_management: 'Manage managers and agents in your team',
   assignment_rules: 'Configure automated lead assignment rules',
   units: 'Manage real estate projects and plot inventory',
-  hrms: 'Complete HRMS with employee management, attendance, leaves, and performance',
+  hrms: 'Complete HRMS with employee management, attendance, leaves, performance, and payroll',
   personal_hrms: 'Employee self-service HRMS – view personal attendance, leaves, performance, and tasks',
   support_tickets: 'Create and manage support tickets for customer issues',
   live_messages: 'Real-time WhatsApp messages for all leads',
@@ -28,7 +28,8 @@ export const FEATURE_DESCRIPTIONS: Partial<Record<CRMFeature, string>> = {
   hrms_tasks: 'HRMS tasks assignment and workflows',
   hrms_recruitment: 'Manage recruitment pipelines and job applications',
   hrms_onboarding: 'Manage onboarding & offboarding processes',
-  hrms_departments: 'Manage departments and organizational structure'
+  hrms_departments: 'Manage departments and organizational structure',
+  hrms_payroll: 'Manage salary components, salary structures, approvals, payroll runs, and payslips'
 }
 
 // Feature icons for UI
@@ -56,7 +57,8 @@ export const FEATURE_ICONS: Record<CRMFeature, string> = {
   hrms_tasks: 'fas fa-list-check',
   hrms_recruitment: 'fas fa-user-tie',
   hrms_onboarding: 'fas fa-user-plus',
-  hrms_departments: 'fas fa-sitemap'
+  hrms_departments: 'fas fa-sitemap',
+  hrms_payroll: 'fas fa-calculator'
 }
 
 export const CRM_FEATURES: CRMFeature[] = [
@@ -84,7 +86,8 @@ export const HRMS_FEATURES: CRMFeature[] = [
   'hrms_tasks',
   'hrms_recruitment',
   'hrms_onboarding',
-  'hrms_departments'
+  'hrms_departments',
+  'hrms_payroll'
 ]
 
 // Cache for organization features to avoid repeated DB calls
@@ -357,7 +360,8 @@ export function getAvailableFeatures(): CRMFeature[] {
     'hrms_tasks',
     'hrms_recruitment',
     'hrms_onboarding',
-    'hrms_departments'
+    'hrms_departments',
+    'hrms_payroll'
   ]
 }
 

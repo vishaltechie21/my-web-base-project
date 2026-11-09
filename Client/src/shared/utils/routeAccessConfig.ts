@@ -44,6 +44,7 @@ export const FEATURE_PERMISSION_BYPASS: Partial<
   team_management: ['module_access_team'],
   integrations: ['access_whatsapp', 'access_google_ads'],
   hrms: ['module_access_hrms'],
+  hrms_payroll: ['manage_payroll_management', 'view_payroll', 'configure_payroll', 'generate_payroll', 'approve_payroll_admin', 'approve_payroll_org'],
   live_messages: [],
   analytics: [],
   organizations_management: [],

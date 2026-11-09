@@ -59,6 +59,8 @@ export const HRMS_ROUTE_PATHS: readonly string[] = [
   "/hrms/recruitment/create-application",
   "/hrms/recruitment",
   "/hrms/recruitment/:id",
+  "/hrms/payroll",
+  "/hrms/my-salary",
   "/hrms/biometric",
   "/hr/employees",
   "/hr/leaves",

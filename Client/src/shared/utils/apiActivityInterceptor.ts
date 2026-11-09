@@ -6,7 +6,7 @@
  * 
  * This means: Lead Management, Deal Management, Call Management,
  * Task Management, Platform Integration, Rules Management, Team Management,
- * Inventory Management, HR, Leave, Appraisal, Documents, Boarding,
+ * Inventory Management, HR, Payroll, Leave, Appraisal, Documents, Boarding,
  * Feedback, Performance, Employee — EVERYTHING gets tracked automatically.
  */
 
