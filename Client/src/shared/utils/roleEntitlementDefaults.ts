@@ -1,6 +1,6 @@
 import type { CRMFeature, OrganizationPermission } from '@shared/types/user'
 import { checkFeatureMatching } from './features'
-import { PERMISSION_TO_FEATURE_MAP, stripPermissionsForFeatures } from './permissions'
+import { PERMISSION_TO_FEATURE_MAP, stripPermissionsForFeatures } from './permissionFeatureMap'
 
 function finalizeMemberEntitlements(
   features: CRMFeature[],

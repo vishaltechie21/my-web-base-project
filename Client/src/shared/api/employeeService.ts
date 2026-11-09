@@ -5,7 +5,7 @@ import type {
   EmployeeProfile,
   EmploymentType,
   EmploymentStatus
-} from '@hrms/types'
+} from '@shared/types/hrms'
 
 interface RawUser {
   id: string
