@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react'
-import { useWorkspaceTabs, type WorkspaceTab } from '../../../context/TabsContext'
+import { useWorkspaceTabs, type WorkspaceTab } from '@app/providers/TabsContext'
 
 interface ContextMenuState {
   visible: boolean

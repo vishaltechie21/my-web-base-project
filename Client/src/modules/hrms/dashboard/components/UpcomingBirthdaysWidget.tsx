@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService } from '@hrms/dashboard/api/hrmsDashboardService'
 import { useProfile } from '@shared/hooks/useProfile'
 import Loader from '@shared/components/Loader'
-import '../../../../components/layout/GlobalBirthdayBanner.css'
+import '@app/layout/GlobalBirthdayBanner.css'
 
 
 export interface UpcomingBirthday {

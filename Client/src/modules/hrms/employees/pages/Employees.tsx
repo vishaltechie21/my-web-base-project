@@ -15,8 +15,8 @@ import type { CrmUserProfile } from '@shared/types/user'
 import Loader from '@shared/components/Loader'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '@shared/utils/pagination'
 import { StatCard } from '@hrms/dashboard/components/StatCard'
-import '../../../../components/layout/GlobalBirthdayBanner.css'
-import { Confetti } from '../../../../components/layout/GlobalBirthdayBanner'
+import '@app/layout/GlobalBirthdayBanner.css'
+import { Confetti } from '@app/layout/GlobalBirthdayBanner'
 
 
 

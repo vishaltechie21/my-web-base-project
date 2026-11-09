@@ -4,7 +4,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import Avatar from '@shared/components/Avatar'
 import Swal from 'sweetalert2'
 import { useNavigationGuard } from '@shared/hooks/useNavigationGuard'
-import { useModule } from './module-context'
+import { useModule } from '@app/providers/module-context'
 import type { Database } from '@shared/types/db'
 
 interface ProfileDropdownProps {

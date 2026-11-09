@@ -1,5 +1,5 @@
 import { useContext } from 'react';
-import { CallContext } from '../../../../context/CallContextDef';
+import { CallContext } from '@app/providers/CallContextDef';
 
 export function useCall() {
     const context = useContext(CallContext);
