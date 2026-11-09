@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react'
-import { useProfile } from '../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { PerformanceService } from '../../services/performanceService'
 import { EmployeeService } from '../../services/employeeService'
 import type { KPITemplate, EmployeeKPI, Appraisal, KPIAssignmentData, AppraisalFormData, AppraisalStatus } from '../../types/hrms'
-import type { CrmUserProfile } from '../../types/user'
-import Loader from '../../components/Loader'
+import type { CrmUserProfile } from '@shared/types/user'
+import Loader from '@shared/components/Loader'
 import Swal from 'sweetalert2'
 
 export default function Performance() {

@@ -3,9 +3,9 @@ import {
   AreaChart, Area, BarChart, Bar,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts'
-import type { CrmUserProfile } from '../../../../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 import type { PipelineAnalyticsData } from '../../../../services/dashboardService'
-import VLogoLoader from '../../../../components/VLogoLoader'
+import VLogoLoader from '@shared/components/VLogoLoader'
 import MissedCallNotifications from '../../../../components/MissedCallNotifications'
 
 /* ─── Tooltip ─── */

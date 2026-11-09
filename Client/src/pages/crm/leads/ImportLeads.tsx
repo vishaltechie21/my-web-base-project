@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { API_BASE_URL, getAuthHeaders } from '../../../api'
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 import * as XLSX from 'xlsx'
 import Swal from 'sweetalert2'
-import type { Database } from '../../../types/db'
+import type { Database } from '@shared/types/db'
 import { checkDuplicatePhonesApi, importAssignRuleApi } from '../../../services/leadsServerApi'
 import LeadsPreviewTable from '../../../components/LeadsPreviewTable'
-import { sendBulkImportNotification } from '../../../utils/notifications'
-import { useProfile } from '../../../hooks/useProfile'
+import { sendBulkImportNotification } from '@shared/utils/notifications'
+import { useProfile } from '@shared/hooks/useProfile'
 import { createAutoTimelineEvent } from '../../../utils/timelineUtils'
 import { RuleManagementService } from '../../../services/ruleManagementService'
 import type { AssignmentRule } from '../../../types/assignment'
@@ -16,7 +16,7 @@ import {
   deleteSampleFileFormat,
   type SampleFileData
 } from '../../../utils/sampleFileFormats'
-import { getRoleBasedRoute } from '../../../utils/roleBasedRoutes'
+import { getRoleBasedRoute } from '@shared/utils/roleBasedRoutes'
 import { countCharacters } from '../lead_profile/leadProfileFormatting'
 
 // Duplicate lead types

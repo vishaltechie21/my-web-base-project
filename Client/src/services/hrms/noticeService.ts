@@ -1,5 +1,5 @@
-import { API_BASE_URL, getAuthHeaders } from '../../api'
-import type { CrmUserProfile } from '../../types/user'
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
+import type { CrmUserProfile } from '@shared/types/user'
 import type { Notice, CreateNoticeData } from '../../types/hrms'
 
 const activeNoticesCache: Record<string, { data: Notice[]; timestamp: number } | undefined> = {}

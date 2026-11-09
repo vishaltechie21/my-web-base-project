@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { LeaveRequest } from '../../../../types/hrms'
-import Avatar from '../../../../components/Avatar'
+import Avatar from '@shared/components/Avatar'
 
 interface Props {
   leaveRequests: LeaveRequest[]

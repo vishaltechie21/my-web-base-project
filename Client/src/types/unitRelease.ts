@@ -1,4 +1,4 @@
-import type { Database } from './db'
+import type { Database } from '@shared/types/db'
 
 export type UnitReleaseRequestRow = Database['public']['Tables']['unit_release_requests']['Row']
 

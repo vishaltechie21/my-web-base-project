@@ -7,10 +7,10 @@ import type {
   ModuleCategory,
   SubscriptionAddonModule,
   SubscriptionPlanTemplate,
-} from '../../types/subscription'
-import type { CRMFeature } from '../../types/user'
-import { getAvailableFeatures } from '../../utils/features'
-import { formatCurrency, moduleDescription, moduleIcon, moduleLabel } from '../../utils/subscriptionUtils'
+} from '@shared/types/subscription'
+import type { CRMFeature } from '@shared/types/user'
+import { getAvailableFeatures } from '@shared/utils/features'
+import { formatCurrency, moduleDescription, moduleIcon, moduleLabel } from '@shared/utils/subscriptionUtils'
 
 type PlanForm = CreatePlanTemplateInput
 

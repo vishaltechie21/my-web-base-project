@@ -1,28 +1,28 @@
 import React, { useState } from 'react'
 import ClickToCall from '../../../components/ClickToCall'
 import CallHistory from '../../../components/CallHistory'
-import Tooltip from '../../../components/Tooltip'
+import Tooltip from '@shared/components/Tooltip'
 import { countCharacters } from './leadProfileFormatting'
 import {
     extractWhatsappDigits,
     sanitizeWhatsappInputDigits,
     buildWhatsappValue
 } from './leadProfileWhatsappUtils'
-import type { Database } from '../../../types/db'
-import type { CrmUserProfile } from '../../../types/user'
-import { formatDate } from '../../../utils/dateFormat'
+import type { Database } from '@shared/types/db'
+import type { CrmUserProfile } from '@shared/types/user'
+import { formatDate } from '@shared/utils/dateFormat'
 import LeadUnitHoldCard from './LeadUnitHoldCard'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../../types/unitRelease'
-import { PretextContent } from '../../../components/PretextContent'
-import { usePermissions } from '../../../components/layout/permissions-context'
-import { useAuthorizationAccess } from '../../../components/layout/authorization-context'
-import { useFeatures } from '../../../hooks/useFeatures'
-import { canUserClickToCallOnLead, isAssignedLeadOwner, canUserViewCallHistory } from '../../../utils/crmAccess'
+import { PretextContent } from '@shared/components/PretextContent'
+import { usePermissions } from '@core/auth/permissions-context'
+import { useAuthorizationAccess } from '@core/auth/authorization-context'
+import { useFeatures } from '@shared/hooks/useFeatures'
+import { canUserClickToCallOnLead, isAssignedLeadOwner, canUserViewCallHistory } from '@shared/utils/crmAccess'
 
-import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_GENERAL_TEXT_LENGTH } from '../../../utils/inputSanitizers'
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_GENERAL_TEXT_LENGTH } from '@shared/utils/inputSanitizers'
 
 const sanitizeAlphaInput = (value: string) => sanitizeAlphabeticInput(value)
-import { hasPermissionSync } from '../../../utils/permissions'
+import { hasPermissionSync } from '@shared/utils/permissions'
 
 /**
  * AnimatedCounter component for animating number count-up with highlight effects

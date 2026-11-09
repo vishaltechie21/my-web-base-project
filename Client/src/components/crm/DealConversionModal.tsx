@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import type { Database } from '../../types/db'
+import type { Database } from '@shared/types/db'
 import Swal from 'sweetalert2'
 import { updateLeadApi } from '../../services/leadsServerApi'
 import { createAutoTimelineEvent } from '../../utils/timelineUtils'
-import { notifyDealConversion } from '../../utils/notifications'
-import { useActivityLog } from '../../hooks/useActivityLog'
+import { notifyDealConversion } from '@shared/utils/notifications'
+import { useActivityLog } from '@shared/hooks/useActivityLog'
 
 type Lead = Database['public']['Tables']['leads']['Row']
 

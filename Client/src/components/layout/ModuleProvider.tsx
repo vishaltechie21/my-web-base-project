@@ -1,19 +1,19 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { useProfile } from '../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { ModuleContext, type ModuleType } from './module-context'
-import { usePermissions } from './permissions-context'
-import { useFeatures } from '../../hooks/useFeatures'
-import { useAuthorizationAccess } from './authorization-context'
-import { useAuth } from './auth-context'
+import { usePermissions } from '@core/auth/permissions-context'
+import { useFeatures } from '@shared/hooks/useFeatures'
+import { useAuthorizationAccess } from '@core/auth/authorization-context'
+import { useAuth } from '@core/auth/auth-context'
 import {
   canAccessCrmModule,
   canAccessHrmsModule,
   resolveCrmEntryRoute,
   resolveHomeRoute,
-} from '../../utils/resolveHomeRoute'
-import { hasRolePrefix, toCanonicalPath } from '../../utils/canonicalRoutes'
+} from '@shared/utils/resolveHomeRoute'
+import { hasRolePrefix, toCanonicalPath } from '@shared/utils/canonicalRoutes'
 
 const PUBLIC_PATHS = new Set(['/login', '/privacy', '/terms', '/support'])
 

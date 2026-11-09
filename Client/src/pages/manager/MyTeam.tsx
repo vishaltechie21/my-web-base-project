@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useState, useMemo, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
-import { UserService } from '../../services/userService'
-import { useProfile } from '../../hooks/useProfile'
-import { mapToCrmUserProfile, type CrmUserProfile } from '../../types/user'
-import { usePermissions } from '../../components/layout/permissions-context'
+import { UserService } from '@shared/api/userService'
+import { useProfile } from '@shared/hooks/useProfile'
+import { mapToCrmUserProfile, type CrmUserProfile } from '@shared/types/user'
+import { usePermissions } from '@core/auth/permissions-context'
 import {
   canUserReceiveLeadTransfers,
   hasTeamAddPermission,
   hasTeamTransferPermission,
-} from '../../utils/teamAccess'
-import { formatRoleLabel } from '../../utils/permissions'
+} from '@shared/utils/teamAccess'
+import { formatRoleLabel } from '@shared/utils/permissions'
 import TransferAgentsModal from '../../components/TransferAgentsModal'
-import { supabase } from '../../lib/supabase'
+import { supabase } from '@core/supabase/client'
 import TaskWidget from '../../components/TaskWidget'
 import AddAgentModal from '../../components/organizations/AddAgentModal'
 import AddManagerModal from '../../components/organizations/AddManagerModal'
@@ -25,8 +25,8 @@ import {
   TEAM_ITEMS_PER_PAGE_OPTIONS,
   TEAM_ITEMS_PER_PAGE_STORAGE_KEY,
   withTeamItemsPerPageInSearchParams,
-} from '../../utils/pagination'
-import StatCard from '../../components/StatCards'
+} from '@shared/utils/pagination'
+import StatCard from '@shared/components/StatCards'
 import '../organizations/MyOrganization.css'
 
 type CreateAgentFormData = {

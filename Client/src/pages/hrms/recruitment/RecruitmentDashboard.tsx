@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useProfile } from '../../../hooks/useProfile'
-import Loader from '../../../components/Loader'
+import { useProfile } from '@shared/hooks/useProfile'
+import Loader from '@shared/components/Loader'
 import { StatCard } from '../dashboard/components/StatCard'
 import {
   fetchRecruitmentApplications,
@@ -10,11 +10,11 @@ import {
   type RecruitmentDashboardStats,
   type RecruitmentStatus,
 } from '../../../services/recruitmentService'
-import ZohoStyleFilterPanel from '../../../components/filters/FilterSlidebar'
-import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../../components/filters/FilterSlidebar'
-import { CustomSelect } from '../../../components/ui/CustomSelect'
-import { removeSingleZohoFilterValue } from '../../../utils/zohoFilters'
-import { pageAgentsFromUserRows } from '../../../utils/pageAgentOptions'
+import ZohoStyleFilterPanel from '@shared/components/filters/FilterSlidebar'
+import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '@shared/components/filters/FilterSlidebar'
+import { CustomSelect } from '@shared/components/ui/CustomSelect'
+import { removeSingleZohoFilterValue } from '@shared/utils/zohoFilters'
+import { pageAgentsFromUserRows } from '@shared/utils/pageAgentOptions'
 
 const STATUS_LABELS: Record<string, { label: string; color: string; bg: string; icon: string }> = {
   in_progress: { label: 'In Progress', color: 'text-blue-700', bg: 'bg-blue-50 border-blue-200', icon: 'fa-spinner' },

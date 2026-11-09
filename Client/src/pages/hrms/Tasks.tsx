@@ -1,21 +1,21 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
-import { useProfile } from "../../hooks/useProfile";
-import { hasFeatureSync } from "../../utils/features";
+import { useProfile } from "@shared/hooks/useProfile";
+import { hasFeatureSync } from "@shared/utils/features";
 import { HrmsTaskService } from "../../services/hrmsTaskService";
 import { EmployeeService } from "../../services/employeeService";
 import { DocumentService } from "../../services/documentService";
 import {
   isStructuralSupervisor,
   hasTeamVisibility,
-} from "../../utils/teamVisibility";
-import PageBanner from "../../components/ui/PageBanner";
-import { CustomSelect } from "../../components/ui/CustomSelect";
+} from "@shared/utils/teamVisibility";
+import PageBanner from "@shared/components/ui/PageBanner";
+import { CustomSelect } from "@shared/components/ui/CustomSelect";
 
 import FilterSlidebar, {
   type ZohoFilterData,
   type FieldFilter,
-} from "../../components/filters/FilterSlidebar";
-import ActiveFiltersIndicator from "../../components/filters/ActiveFiltersIndicator";
+} from "@shared/components/filters/FilterSlidebar";
+import ActiveFiltersIndicator from "@shared/components/filters/ActiveFiltersIndicator";
 import Swal from "sweetalert2";
 import type {
   HrmsTask,
@@ -26,9 +26,9 @@ import type {
 import {
   validateInputLength,
   MAX_GENERAL_TEXT_LENGTH,
-} from "../../utils/inputSanitizers";
-import { formatDate } from "../../utils/dateFormat";
-import Loader from "../../components/Loader";
+} from "@shared/utils/inputSanitizers";
+import { formatDate } from "@shared/utils/dateFormat";
+import Loader from "@shared/components/Loader";
 import { format, parseISO, subDays, startOfDay } from "date-fns";
 import {
   LineChart,

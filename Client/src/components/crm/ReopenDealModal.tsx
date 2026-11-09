@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react'
-import { useProfile } from '../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import Swal from 'sweetalert2'
 import { timelineService } from '../../services/timelineService'
 import { fetchLeadByIdApi, updateLeadApi } from '../../services/leadsServerApi'
-import { NotificationService } from '../../services/notificationService'
-import type { CreateNotificationRequest } from '../../types/notification'
-import type { Database, Json } from '../../types/db'
-import { validateInputLength, MAX_GENERAL_TEXT_LENGTH } from '../../utils/inputSanitizers'
+import { NotificationService } from '@shared/api/notificationService'
+import type { CreateNotificationRequest } from '@shared/types/notification'
+import type { Database, Json } from '@shared/types/db'
+import { validateInputLength, MAX_GENERAL_TEXT_LENGTH } from '@shared/utils/inputSanitizers'
 
 type Lead = Database['public']['Tables']['leads']['Row']
 

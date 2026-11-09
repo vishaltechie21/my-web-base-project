@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react'
-import { useProfile } from '../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { DashboardService, type CrmDashboardApiPayload } from '../services/dashboardService'
 
 // Module-level cache for instant dashboard rendering across route transitions

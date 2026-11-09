@@ -3,9 +3,9 @@ import Swal from 'sweetalert2'
 import { fetchLeadByIdApi, updateLeadApi } from '../../services/leadsServerApi'
 import { timelineService } from '../../services/timelineService'
 import { ProjectService } from '../../services/projectService'
-import { useProfile } from '../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import type { Project } from '../../types/project'
-import { formatDate } from '../../utils/dateFormat'
+import { formatDate } from '@shared/utils/dateFormat'
 
 interface DealQualifiedModalProps {
   isOpen: boolean

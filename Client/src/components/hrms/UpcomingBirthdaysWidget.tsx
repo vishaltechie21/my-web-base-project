@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService } from '../../services/hrmsDashboardService'
-import { useProfile } from '../../hooks/useProfile'
-import Loader from '../../components/Loader'
+import { useProfile } from '@shared/hooks/useProfile'
+import Loader from '@shared/components/Loader'
 import '../layout/GlobalBirthdayBanner.css'
 
 

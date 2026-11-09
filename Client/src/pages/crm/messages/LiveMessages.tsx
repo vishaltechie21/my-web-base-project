@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
-import { metaSocket } from '../../../lib/socket'
-import { API_BASE_URL } from '../../../api'
+import { metaSocket } from '@core/realtime/socket'
+import { API_BASE_URL } from '@core/http/api'
 
 interface WhatsAppData {
   id?: string

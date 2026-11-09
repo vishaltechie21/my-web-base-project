@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { useProfile } from '../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { AttendanceService } from '../../services/attendanceService'
 import { EmployeeService } from '../../services/employeeService'
 import { LeaveService } from '../../services/leaveService'
 import { LeaveBalanceService } from '../../services/leaveBalanceService'
 import type { AttendanceStatus, LeaveType, LeaveBalance } from '../../types/hrms'
-import type { CrmUserProfile } from '../../types/user'
-import { hasPermissionSync } from '../../utils/permissions'
+import type { CrmUserProfile } from '@shared/types/user'
+import { hasPermissionSync } from '@shared/utils/permissions'
 import Swal from 'sweetalert2'
 
 interface ManualFormState {

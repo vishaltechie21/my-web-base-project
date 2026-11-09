@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { EmployeeService } from '../../services/employeeService';
-import { useProfile } from '../../hooks/useProfile';
-import { API_BASE_URL, getAuthHeaders } from '../../api';
+import { useProfile } from '@shared/hooks/useProfile';
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
 import { toast } from 'sonner';
 import type { AppraisalMetrics } from '../../types/hrms';
-import type { CrmUserProfile } from '../../types/user';
+import type { CrmUserProfile } from '@shared/types/user';
 
 export default function EmployeeAppraisalView() {
   const { id: employeeId } = useParams();

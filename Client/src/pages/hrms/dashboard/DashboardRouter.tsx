@@ -1,13 +1,13 @@
-import { useProfile } from '../../../hooks/useProfile'
-import { useFeatures } from '../../../hooks/useFeatures'
-import { useAuthorizationAccess } from '../../../components/layout/authorization-context'
+import { useProfile } from '@shared/hooks/useProfile'
+import { useFeatures } from '@shared/hooks/useFeatures'
+import { useAuthorizationAccess } from '@core/auth/authorization-context'
 import OrganizationDashboard from './OrganizationDashboard'
 import HrDashboard from './HrDashboard'
 import OtherDashboard from './OtherDashboard'
 import SupervisorDashboard from './SupervisorDashboard'
-import Loader from '../../../components/Loader'
-import { hasTeamVisibility } from '../../../utils/teamVisibility'
-import { isHrmsTeamOnly } from '../../../utils/hrmsTeamOnly'
+import Loader from '@shared/components/Loader'
+import { hasTeamVisibility } from '@shared/utils/teamVisibility'
+import { isHrmsTeamOnly } from '@shared/utils/hrmsTeamOnly'
 
 /**
  * HRMS dashboard variant picker. Access is enforced by HrmsModuleGuard on the /hrms route.

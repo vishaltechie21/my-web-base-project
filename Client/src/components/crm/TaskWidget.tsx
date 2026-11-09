@@ -2,14 +2,14 @@ import { useState, useEffect, useCallback, useRef, type MouseEvent as ReactMouse
 import { useNavigate } from 'react-router-dom'
 import { TaskService } from '../../services/taskService'
 import type { TaskWithDetails, TaskStatus } from '../../types/timeline'
-import type { CrmUserProfile } from '../../types/user'
-import { formatDate } from '../../utils/dateFormat'
+import type { CrmUserProfile } from '@shared/types/user'
+import { formatDate } from '@shared/utils/dateFormat'
 import { 
   canUserViewOpenTasks, 
   canUserViewClosedTasks 
-} from '../../utils/crmAccess'
-import { useFeatures } from '../../hooks/useFeatures'
-import { usePermissions } from '../layout/permissions-context'
+} from '@shared/utils/crmAccess'
+import { useFeatures } from '@shared/hooks/useFeatures'
+import { usePermissions } from '@core/auth/permissions-context'
 
 interface TaskWidgetProps {
   user: CrmUserProfile | null

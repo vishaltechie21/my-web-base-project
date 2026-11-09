@@ -1,13 +1,13 @@
 import { useEffect, useState, useMemo } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { HrmsTaskService } from '../../../services/hrmsTaskService'
 import type { HrmsTask } from '../../../types/hrms'
-import type { CrmUserProfile } from '../../../types/user'
-import { supabase } from '../../../lib/supabase'
-import Loader from '../../../components/Loader'
+import type { CrmUserProfile } from '@shared/types/user'
+import { supabase } from '@core/supabase/client'
+import Loader from '@shared/components/Loader'
 import { StatCard } from '../dashboard/components/StatCard'
-import InfoTooltip from '../../../components/Tooltip'
+import InfoTooltip from '@shared/components/Tooltip'
 import { format, parseISO, subDays, startOfDay } from 'date-fns'
 import {
   LineChart, Line, PieChart, Pie, Cell,

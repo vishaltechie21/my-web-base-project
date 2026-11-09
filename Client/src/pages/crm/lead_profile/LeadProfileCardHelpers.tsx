@@ -1,7 +1,7 @@
 import React from 'react'
-import Tooltip from '../../../components/Tooltip'
-import type { Database } from '../../../types/db'
-import { PretextContent } from '../../../components/PretextContent'
+import Tooltip from '@shared/components/Tooltip'
+import type { Database } from '@shared/types/db'
+import { PretextContent } from '@shared/components/PretextContent'
 import {
     buildWhatsappValue,
     extractWhatsappDigits,

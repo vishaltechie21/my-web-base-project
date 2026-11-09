@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import type { StageProgress } from '../../../services/recruitmentService'
-import { useTimeline } from '../../../hooks/useTimeline'
+import { useTimeline } from '@shared/hooks/useTimeline'
 
 interface StageFeedbackPanelProps {
   stage: StageProgress | undefined

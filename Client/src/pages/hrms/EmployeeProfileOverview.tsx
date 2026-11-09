@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react'
 import type { EmployeeProfile, AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument, WorkingShift, WorkingDayPlan } from '../../types/hrms'
-import type { CrmUserProfile } from '../../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 import { ShiftService } from '../../services/shiftService'
 import { WorkingDayPlanService, DAY_LABELS } from '../../services/workingDayPlanService'
 import Swal from 'sweetalert2'
-import { UserService } from '../../services/userService'
+import { UserService } from '@shared/api/userService'
 
 import { previewDocument } from '../../utils/documentPreview'
 

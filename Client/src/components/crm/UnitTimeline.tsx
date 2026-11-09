@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react'
 import { unitTimelineService, type UnitTimelineEventWithCreator, type UnitTimelineEventUpdate } from '../../services/unitTimelineService'
-import type { Json } from '../../types/db'
-import { formatDate } from '../../utils/dateFormat'
-import { UI_TERMINOLOGY } from '../../constants/terminology'
-import { useProfile } from '../../hooks/useProfile'
-import { usePermissions } from '../layout/permissions-context'
+import type { Json } from '@shared/types/db'
+import { formatDate } from '@shared/utils/dateFormat'
+import { UI_TERMINOLOGY } from '@shared/constants/terminology'
+import { useProfile } from '@shared/hooks/useProfile'
+import { usePermissions } from '@core/auth/permissions-context'
 import Swal from 'sweetalert2'
 
 interface UnitTimelineProps {
@@ -15,7 +15,7 @@ interface UnitTimelineProps {
   plotStatus?: string
 }
 
-import type { OrganizationPermission } from '../../types/user'
+import type { OrganizationPermission } from '@shared/types/user'
 
 export default function UnitTimeline({ plotId, plotNumber, className = '', hideHeader = false, plotStatus }: UnitTimelineProps) {
   const [events, setEvents] = useState<UnitTimelineEventWithCreator[]>([])

@@ -1,14 +1,14 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Swal from 'sweetalert2'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { HrManagementService } from '../../../services/hrManagementService'
-import PasswordInput from '../../../components/PasswordInput'
-import { validatePasswordLength, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../../utils/inputSanitizers'
-import { useUnsavedChangesPrompt } from '../../../hooks/useUnsavedChangesPrompt'
-import { useNavigationGuard } from '../../../hooks/useNavigationGuard'
-import { HRMS_PERMISSIONS, PERMISSION_DESCRIPTIONS, type OrganizationPermission } from '../../../utils/permissions'
-import Loader from '../../../components/Loader'
+import PasswordInput from '@shared/components/PasswordInput'
+import { validatePasswordLength, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '@shared/utils/inputSanitizers'
+import { useUnsavedChangesPrompt } from '@shared/hooks/useUnsavedChangesPrompt'
+import { useNavigationGuard } from '@shared/hooks/useNavigationGuard'
+import { HRMS_PERMISSIONS, PERMISSION_DESCRIPTIONS, type OrganizationPermission } from '@shared/utils/permissions'
+import Loader from '@shared/components/Loader'
 
 interface FormState {
   name: string

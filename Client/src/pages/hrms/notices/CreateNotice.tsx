@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { NoticeService } from '../../../services/noticeService'
-import { UploadService } from '../../../services/uploadService'
+import { UploadService } from '@shared/api/uploadService'
 import Swal from 'sweetalert2'
 import type { NoticePriority, NoticeType } from '../../../types/hrms'
-import Loader from '../../../components/Loader'
-import { useUnsavedChangesPrompt } from '../../../hooks/useUnsavedChangesPrompt'
+import Loader from '@shared/components/Loader'
+import { useUnsavedChangesPrompt } from '@shared/hooks/useUnsavedChangesPrompt'
 
 const ALPHABET_REGEX = /[A-Za-z]/
 const BIRTHDAY_NAME_MAX_LENGTH = 30

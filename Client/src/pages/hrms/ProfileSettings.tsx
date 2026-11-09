@@ -1,13 +1,13 @@
 import { useState, useEffect, useRef } from 'react'
-import { useProfile } from '../../hooks/useProfile'
-import { supabase } from '../../lib/supabase'
-import { hashPassword, verifyPassword } from '../../utils/hash'
+import { useProfile } from '@shared/hooks/useProfile'
+import { supabase } from '@core/supabase/client'
+import { hashPassword, verifyPassword } from '@shared/utils/hash'
 import Swal from 'sweetalert2'
-import Avatar from '../../components/Avatar'
-import PasswordInput from '../../components/PasswordInput'
-import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
-import Loader from '../../components/Loader'
-import { UploadService } from '../../services/uploadService'
+import Avatar from '@shared/components/Avatar'
+import PasswordInput from '@shared/components/PasswordInput'
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '@shared/utils/inputSanitizers'
+import Loader from '@shared/components/Loader'
+import { UploadService } from '@shared/api/uploadService'
 
 export default function HrmsProfileSettings() {
   const { data: profile, loading: profileLoading } = useProfile()

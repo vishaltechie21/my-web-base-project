@@ -1,5 +1,5 @@
-import { API_BASE_URL } from '../../api'
-import type { CrmRole, OrganizationPermission } from '../../types/user'
+import { API_BASE_URL } from '@core/http/api'
+import type { CrmRole, OrganizationPermission } from '@shared/types/user'
 export interface HrUser {
   id: string
   name: string

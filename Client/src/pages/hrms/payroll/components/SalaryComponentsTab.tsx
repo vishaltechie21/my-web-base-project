@@ -7,7 +7,7 @@ import {
   useSeedDefaultComponents
 } from '../../../../hooks/payroll/usePayrollQueries';
 import { SalaryComponentModal } from './SalaryComponentModal';
-import Loader from '../../../../components/Loader';
+import Loader from '@shared/components/Loader';
 import Swal from 'sweetalert2';
 
 interface SalaryComponentsTabProps {

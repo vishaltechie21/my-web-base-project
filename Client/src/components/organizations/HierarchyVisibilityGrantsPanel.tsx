@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Swal from 'sweetalert2'
-import { UserService } from '../../services/userService'
-import type { CrmUserProfile } from '../../types/user'
-import type { HierarchyVisibilityGrant } from '../../types/hierarchyVisibility'
-import { CustomSelect } from '../ui/CustomSelect'
+import { UserService } from '@shared/api/userService'
+import type { CrmUserProfile } from '@shared/types/user'
+import type { HierarchyVisibilityGrant } from '@shared/types/hierarchyVisibility'
+import { CustomSelect } from '@shared/components/ui/CustomSelect'
 
 interface HierarchyVisibilityGrantsPanelProps {
   /** When set, grants are scoped to this user as the viewer (Edit User mode). */

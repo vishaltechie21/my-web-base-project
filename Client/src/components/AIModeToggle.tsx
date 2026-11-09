@@ -1,4 +1,4 @@
-import { useProfile } from '../hooks/useProfile';
+import { useProfile } from '@shared/hooks/useProfile';
 import { useAIMode } from '../hooks/useAIMode';
 
 interface AIModeToggleProps {

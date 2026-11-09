@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import PageBanner from '../../components/ui/PageBanner'
-import { useProfile } from '../../hooks/useProfile'
-import type { CrmUserProfile } from '../../types/user'
-import { normalizeRole } from '../../types/user'
-import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
-import Loader from '../../components/Loader'
-import { UserService } from '../../services/userService'
+import PageBanner from '@shared/components/ui/PageBanner'
+import { useProfile } from '@shared/hooks/useProfile'
+import type { CrmUserProfile } from '@shared/types/user'
+import { normalizeRole } from '@shared/types/user'
+import { getRoleBasedRoute } from '@shared/utils/roleBasedRoutes'
+import Loader from '@shared/components/Loader'
+import { UserService } from '@shared/api/userService'
 
 interface UserWithOrganization extends CrmUserProfile {
   organization_name?: string | null

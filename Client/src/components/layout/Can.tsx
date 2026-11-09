@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { useAuthorizationAccess } from './authorization-context';
-import { evaluateModuleAction } from '../../utils/moduleActionMap';
+import { useAuthorizationAccess } from '@core/auth/authorization-context';
+import { evaluateModuleAction } from '@shared/utils/moduleActionMap';
 
 export interface CanProps {
   module: string;

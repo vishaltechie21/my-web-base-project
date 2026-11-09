@@ -1,2 +1,2 @@
-export * from './crm/TimelineView';
-export { default } from './crm/TimelineView';
+export * from '@shared/components/TimelineView';
+export { default } from '@shared/components/TimelineView';

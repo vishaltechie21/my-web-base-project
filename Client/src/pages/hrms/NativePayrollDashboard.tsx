@@ -1,10 +1,10 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useProfile } from '../../hooks/useProfile';
-import { usePermissions } from '../../components/layout/permissions-context';
+import { useProfile } from '@shared/hooks/useProfile';
+import { usePermissions } from '@core/auth/permissions-context';
 import { PayrollService } from '../../services/payrollService';
 import type { EmployeePayroll } from '../../types/hrms';
-import Loader from '../../components/Loader';
+import Loader from '@shared/components/Loader';
 import Swal from 'sweetalert2';
 import * as XLSX from 'xlsx';
 

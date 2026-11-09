@@ -1,16 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { UI_TERMINOLOGY } from '../../../constants/terminology';
+import { UI_TERMINOLOGY } from '@shared/constants/terminology';
 import { useNavigate } from 'react-router-dom';
-import { useProfile } from '../../../hooks/useProfile';
+import { useProfile } from '@shared/hooks/useProfile';
 import {
   getLeadManagementCreateRoute,
   getLeadManagementEditRoute,
-} from '../../../utils/roleBasedRoutes';
+} from '@shared/utils/roleBasedRoutes';
 import { RuleManagementService } from '../../../services/ruleManagementService';
 import { DefaultRulesService } from '../../../services/defaultRulesService';
 import type { AssignmentRule, AssignmentMethod } from '../../../types/assignment';
 import Swal from 'sweetalert2';
-import { StatCard } from '../../../components/StatCards';
+import { StatCard } from '@shared/components/StatCards';
 
 const ASSIGNMENT_METHOD_META: Record<
   AssignmentMethod | 'performance_based' | 'custom',

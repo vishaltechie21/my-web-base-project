@@ -1,4 +1,4 @@
-import { API_BASE_URL, getAuthHeaders } from '../../api'
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 import type { EmployeeOffboarding, OffboardingListItem, OnboardingStatus } from '../../types/hrms'
 
 type ApiResponse<T> = {

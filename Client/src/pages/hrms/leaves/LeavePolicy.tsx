@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback } from 'react'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { LeavePolicyService } from '../../../services/leavePolicyService'
 import type { LeaveType } from '../../../types/hrms'
 import Swal from 'sweetalert2'
-import Loader from '../../../components/Loader'
+import Loader from '@shared/components/Loader'
 
 export default function LeavePolicy() {
   const { data: profile } = useProfile()

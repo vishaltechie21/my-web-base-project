@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
-import { useProfile } from '../../hooks/useProfile'
+import { supabase } from '@core/supabase/client'
+import { useProfile } from '@shared/hooks/useProfile'
 import { formatCallTime } from '../../utils/timeFormat'
-import { buildPhoneVariants } from '../../utils/phoneUtils'
-import { getTeamScopeUserIds, hasTeamVisibility } from '../../utils/teamVisibility'
+import { buildPhoneVariants } from '@shared/utils/phoneUtils'
+import { getTeamScopeUserIds, hasTeamVisibility } from '@shared/utils/teamVisibility'
 
 interface MissedCall {
   id: string

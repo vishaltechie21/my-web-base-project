@@ -1,4 +1,4 @@
-import { formatDate } from '../utils/dateFormat'
+import { formatDate } from '@shared/utils/dateFormat'
 
 interface OrganizationMember {
   id: string

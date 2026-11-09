@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { useProfile } from '../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { AdminAnalyticsService, type TopProperty } from '../../services/adminAnalyticsService'
 
 export default function PropertyAnalyticsDetail() {

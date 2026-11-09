@@ -1,4 +1,4 @@
-import { API_BASE_URL, getAuthHeaders } from '../../api';
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
 import type {
   CreateTaskData,
   TaskWithDetails,
@@ -6,7 +6,7 @@ import type {
   TaskType,
   TaskMetadata,
 } from '../../types/timeline';
-import type { CrmRole } from '../../types/user';
+import type { CrmRole } from '@shared/types/user';
 
 const getHeaders = () => ({
   ...getAuthHeaders(),

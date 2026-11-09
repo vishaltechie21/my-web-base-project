@@ -1,5 +1,5 @@
-import { UI_TERMINOLOGY } from '../../../../constants/terminology'
-import { StatCard } from '../../../StatCards'
+import { UI_TERMINOLOGY } from '@shared/constants/terminology'
+import { StatCard } from '@shared/components/StatCards'
 
 type StatusSummary = {
   empty: number

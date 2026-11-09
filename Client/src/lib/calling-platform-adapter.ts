@@ -2,8 +2,8 @@
 // This adapter pattern allows the system to work with multiple calling platforms
 // (Tata Tele, CallerDesk, etc.) by detecting which platform is configured for an organization
 
-import { supabase } from '../lib/supabase';
-import type { Database } from '../types/db';
+import { supabase } from '@core/supabase/client';
+import type { Database } from '@shared/types/db';
 import { tataTeleAPI, type InitiateCallRequest as TataTeleInitiateCallRequest, type InitiateCallResponse, type TataTeleAgent } from './tata-tele-api';
 import { callerdeskAPI, type InitiateCallRequest as CallerDeskInitiateCallRequest, type CallerDeskAgent } from './callerdesk-api';
 

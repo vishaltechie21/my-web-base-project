@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { OffboardingService } from '../../../services/offboardingService'
 import type { EmployeeOffboarding, ChecklistItem } from '../../../types/hrms'
-import Loader from '../../../components/Loader'
+import Loader from '@shared/components/Loader'
 
 const STATUS_BADGE: Record<string, string> = {
   pending: 'bg-warning/10 text-warning',

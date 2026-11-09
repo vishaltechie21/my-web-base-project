@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
-import type { CrmUserProfile } from '../../../../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 import type { DashboardMetrics } from '../../../../services/dashboardService'
-import { formatRoleLabel } from '../../../../utils/permissions'
+import { formatRoleLabel } from '@shared/utils/permissions'
 
 function CountUp({ value, duration = 800 }: { value: number; duration?: number }) {
   const [count, setCount] = useState(0)

@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect, useCallback } from 'react';
-import { useProfile } from '../../../hooks/useProfile';
+import { useProfile } from '@shared/hooks/useProfile';
 import { useGoogleAdsAccount, useGoogleAdsSync } from '../../../hooks/useGoogleAdsData';
 import { GoogleAdsManagementService } from '../../../services/GoogleAdsManagementService';
 import GoogleAdsEmptyState from '../../../components/google-ads/GoogleAdsEmptyState';

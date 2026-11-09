@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Swal from 'sweetalert2'
-import { useProfile } from '../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import type { HrLeaveRequest } from '../../services/hrManagementService'
 import { HrManagementService } from '../../services/hrManagementService'
-import { StatCard } from '../../components/StatCards'
+import { StatCard } from '@shared/components/StatCards'
 
 type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected'
 

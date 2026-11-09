@@ -1,17 +1,17 @@
 import { useEffect, useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { type OrganizationKpi, type PeriodType } from '../../../services/performanceService'
 import { EmployeeService } from '../../../services/employeeService'
 import { HrmsTaskService } from '../../../services/hrmsTaskService'
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell, PieChart, Pie, Label } from 'recharts'
-import Loader from '../../../components/Loader'
+import Loader from '@shared/components/Loader'
 import { startOfDay, startOfWeek, startOfMonth, isAfter } from 'date-fns'
-import { type CrmUserProfile } from '../../../types/user'
-import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
+import { type CrmUserProfile } from '@shared/types/user'
+import { useHRMSOrganization } from '@shared/hooks/useHRMSOrganization'
 import EmployeePerformancePage from './EmployeePerformancePage'
 import { StatCard } from '../dashboard/components/StatCard'
-import InfoTooltip from '../../../components/Tooltip'
+import InfoTooltip from '@shared/components/Tooltip'
 
 export default function MyPerformance() {
   const { data: profile } = useProfile()

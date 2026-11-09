@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { supabase } from '../../../lib/supabase';
-import { useProfile } from '../../../hooks/useProfile';
+import { supabase } from '@core/supabase/client';
+import { useProfile } from '@shared/hooks/useProfile';
 import { createXAdsAPI } from '../../../lib/x-ads-api';
 
 export default function XAdsCallback() {

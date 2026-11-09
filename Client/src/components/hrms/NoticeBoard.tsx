@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { NoticeService } from '../../services/noticeService'
 import type { Notice } from '../../types/hrms'
-import type { CrmUserProfile } from '../../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 import { format } from 'date-fns'
 
 interface NoticeBoardProps {

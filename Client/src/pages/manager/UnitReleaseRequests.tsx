@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import Swal from 'sweetalert2'
-import { useProfile } from '../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { unitReleaseRequestService } from '../../services/unitReleaseRequestService'
 import type { UnitReleaseRequestWithRelations } from '../../types/unitRelease'
 

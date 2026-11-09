@@ -1,4 +1,4 @@
-import { API_BASE_URL, getAuthHeaders } from '../api'
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 import type {
   CreateAddonModuleInput,
   CreatePlanTemplateInput,
@@ -16,8 +16,8 @@ import type {
   UpdateAddonModuleInput,
   UpdatePlanTemplateInput,
   UpdateSubscriptionInput,
-} from '../types/subscription'
-import type { CRMFeature } from '../types/user'
+} from '@shared/types/subscription'
+import type { CRMFeature } from '@shared/types/user'
 
 type ApiEnvelope<T> = {
   success: boolean

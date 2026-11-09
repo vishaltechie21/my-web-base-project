@@ -1,6 +1,6 @@
 import { timelineService, type TimelineEventWithNotes } from '../services/timelineService'
-import { UserService } from '../services/userService'
-import { API_BASE_URL, getAuthHeaders } from '../api'
+import { UserService } from '@shared/api/userService'
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 import type { TimelineEventType, TimelineEventSubtype, TimelineEventOutcome } from '../types/timeline'
 
 /** Resolve display name for timeline actor without users.view (uses session, then /api/users/me). */

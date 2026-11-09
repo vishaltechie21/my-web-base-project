@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import type { CrmUserProfile } from '../../../../types/user'
-import type { Database } from '../../../../types/db'
-import { getRoleBasedRoute } from '../../../../utils/roleBasedRoutes'
-import { formatDate } from '../../../../utils/dateFormat'
-import DataTable, { type DataTableColumn } from '../../../../components/ui/DataTable'
+import type { CrmUserProfile } from '@shared/types/user'
+import type { Database } from '@shared/types/db'
+import { getRoleBasedRoute } from '@shared/utils/roleBasedRoutes'
+import { formatDate } from '@shared/utils/dateFormat'
+import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable'
 
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
   assigned_user?: {

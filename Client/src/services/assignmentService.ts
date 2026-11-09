@@ -1,4 +1,4 @@
-import { API_BASE_URL, getAuthHeaders } from '../api'
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 
 // Minimal lead shape used by this service (we only need fields the server uses for assignment)
 type Lead = { id: string; city?: string; location?: string; address?: Record<string, string> | string; state?: string; street?: string }

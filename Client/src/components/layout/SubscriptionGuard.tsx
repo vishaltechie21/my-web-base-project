@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { SubscriptionService } from '../../services/subscriptionService'
-import type { OrgSubscription } from '../../types/subscription'
-import { daysRemaining } from '../../utils/subscriptionUtils'
-import { useAuth } from './auth-context'
-import { useProfile } from '../../hooks/useProfile'
+import type { OrgSubscription } from '@shared/types/subscription'
+import { daysRemaining } from '@shared/utils/subscriptionUtils'
+import { useAuth } from '@core/auth/auth-context'
+import { useProfile } from '@shared/hooks/useProfile'
 
 export default function SubscriptionGuard({ children }: { children: ReactNode }) {
   const { data: profile } = useProfile()

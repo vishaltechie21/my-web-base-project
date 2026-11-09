@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import Swal from 'sweetalert2';
-import { useProfile } from '../../../hooks/useProfile';
+import { useProfile } from '@shared/hooks/useProfile';
 import { useGoogleAdsAccount } from '../../../hooks/useGoogleAdsData';
 import { GoogleAdsManagementService } from '../../../services/GoogleAdsManagementService';
 import GoogleAdsEmptyState from '../../../components/google-ads/GoogleAdsEmptyState';

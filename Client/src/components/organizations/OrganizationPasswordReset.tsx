@@ -1,12 +1,12 @@
 import React, { useState } from 'react'
-import PasswordInput from '../../components/PasswordInput'
+import PasswordInput from '@shared/components/PasswordInput'
 import Swal from 'sweetalert2'
-import { supabase } from '../../lib/supabase'
-import { useProfile } from '../../hooks/useProfile'
-import { hashPassword, generateTempPassword } from '../../utils/hash'
-import { validatePasswordLength, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
-import { createEmployeeTimelineEvent } from '../../utils/employeeTimelineUtils'
-import type { CrmUserProfile } from '../../types/user'
+import { supabase } from '@core/supabase/client'
+import { useProfile } from '@shared/hooks/useProfile'
+import { hashPassword, generateTempPassword } from '@shared/utils/hash'
+import { validatePasswordLength, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '@shared/utils/inputSanitizers'
+import { createEmployeeTimelineEvent } from '@shared/utils/employeeTimelineUtils'
+import type { CrmUserProfile } from '@shared/types/user'
 
 type Props = {
   organization: CrmUserProfile

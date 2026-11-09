@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle, useCallback, useMemo } from 'react'
-import type { OrganizationPermission } from '../../../types/user'
-import { supabase } from '../../../lib/supabase'
-import { NumberInput } from '../../NumberInput'
-import { formatDate } from '../../../utils/dateFormat'
-import { UI_TERMINOLOGY } from '../../../constants/terminology'
-import { useProfile } from '../../../hooks/useProfile'
-import { getVisibleTeamIds, hasTeamVisibility } from '../../../utils/teamVisibility'
-import type { PageAgentOption } from '../../../utils/pageAgentOptions'
+import type { OrganizationPermission } from '@shared/types/user'
+import { supabase } from '@core/supabase/client'
+import { NumberInput } from '@shared/components/NumberInput'
+import { formatDate } from '@shared/utils/dateFormat'
+import { UI_TERMINOLOGY } from '@shared/constants/terminology'
+import { useProfile } from '@shared/hooks/useProfile'
+import { getVisibleTeamIds, hasTeamVisibility } from '@shared/utils/teamVisibility'
+import type { PageAgentOption } from '@shared/utils/pageAgentOptions'
 export type { PageAgentOption }
 
 export interface FieldFilter {

@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useProfile } from '../../../hooks/useProfile';
+import { useProfile } from '@shared/hooks/useProfile';
 import { useGoogleAdsAccount, useGoogleAdsKeywords, useGoogleAdsSync } from '../../../hooks/useGoogleAdsData';
 import GoogleAdsStatusBadge from '../../../components/google-ads/GoogleAdsStatusBadge';
 import GoogleAdsSyncIndicator from '../../../components/google-ads/GoogleAdsSyncIndicator';
 import GoogleAdsEmptyState from '../../../components/google-ads/GoogleAdsEmptyState';
-import ZohoStyleFilterPanel from '../../../components/filters/FilterSlidebar';
-import type { ZohoFilterData } from '../../../components/filters/FilterSlidebar';
-import { countActiveZohoFilters, matchesZohoFilters } from '../../../utils/zohoFilters';
-import { useFilterClearGuard } from '../../../hooks/useUnsavedChangesPrompt';
+import ZohoStyleFilterPanel from '@shared/components/filters/FilterSlidebar';
+import type { ZohoFilterData } from '@shared/components/filters/FilterSlidebar';
+import { countActiveZohoFilters, matchesZohoFilters } from '@shared/utils/zohoFilters';
+import { useFilterClearGuard } from '@shared/hooks/useUnsavedChangesPrompt';
 
 export default function GoogleAdsKeywords() {
   const navigate = useNavigate();

@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import Swal from 'sweetalert2'
-import type { CrmUserProfile } from '../../types/user'
-import PasswordInput from '../PasswordInput'
+import type { CrmUserProfile } from '@shared/types/user'
+import PasswordInput from '@shared/components/PasswordInput'
 import {
   sanitizeAlphabeticInput,
   validateNameInput,
@@ -12,7 +12,7 @@ import {
   MAX_EMAIL_LENGTH,
   MIN_PASSWORD_LENGTH,
   MAX_PASSWORD_LENGTH
-} from '../../utils/inputSanitizers'
+} from '@shared/utils/inputSanitizers'
 
 const MAX_PROFILE_IMAGE_BYTES = 250 * 1024 // 250KB
 const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'

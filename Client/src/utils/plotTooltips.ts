@@ -1,7 +1,7 @@
 import type { Plot } from '../types/project'
 import { STATUS_LABELS } from '../constants/inventory'
-import { formatDatePreserveInput } from './dateFormat'
-import { UI_TERMINOLOGY } from '../constants/terminology'
+import { formatDatePreserveInput } from '@shared/utils/dateFormat'
+import { UI_TERMINOLOGY } from '@shared/constants/terminology'
 
 type QuotationHoldInfo = {
   holdTill?: string

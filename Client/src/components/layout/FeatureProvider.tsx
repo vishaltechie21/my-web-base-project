@@ -1,11 +1,11 @@
 import { useEffect, useState, useCallback } from 'react'
 import type { ReactNode } from 'react'
-import { useProfile } from '../../hooks/useProfile'
-import type { CRMFeature } from '../../types/user'
-import { hasFeatureSync, getUserFeatures, checkFeatureMatching, validateFeatures } from '../../utils/features'
+import { useProfile } from '@shared/hooks/useProfile'
+import type { CRMFeature } from '@shared/types/user'
+import { hasFeatureSync, getUserFeatures, checkFeatureMatching, validateFeatures } from '@shared/utils/features'
 import { FeatureContext } from './FeatureContext'
-import { useAuthorization } from './authorization-context'
-import { isEnforcedAuthMode } from '../../services/authorizationService'
+import { useAuthorization } from '@core/auth/authorization-context'
+import { isEnforcedAuthMode } from '@core/auth/authorizationService'
 
 export function FeatureProvider({ children }: { children: ReactNode }) {
   const { data: user, loading } = useProfile()

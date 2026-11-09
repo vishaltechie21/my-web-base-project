@@ -1,13 +1,13 @@
 import React, { useEffect, useState, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { fetchLeadByIdApi, updateLeadApi } from '../../../services/leadsServerApi'
-import TimelineView from '../../../components/TimelineView'
+import TimelineView from '@shared/components/TimelineView'
 import DealHeroHeader from './components/DealHeroHeader'
 import DealPipelineTracker from './components/DealPipelineTracker'
 import DealDetailsGrid from './components/DealDetailsGrid'
 import DealInsightsSidebar from './components/DealInsightsSidebar'
 import DealModals from './components/DealModals'
-import type { Database } from '../../../types/db'
+import type { Database } from '@shared/types/db'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 type DealProfileTab = 'details' | 'timeline' | 'tasks'

@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { AreaChart, Area, BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
-import type { CrmUserProfile } from '../../../../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 import type { DashboardMetrics, SystemAnalyticsData } from '../../../../services/dashboardService'
-import { getRoleBasedRoute } from '../../../../utils/roleBasedRoutes'
-import StatCard from '../../../../components/StatCards'
-import Loader from '../../../../components/Loader'
+import { getRoleBasedRoute } from '@shared/utils/roleBasedRoutes'
+import StatCard from '@shared/components/StatCards'
+import Loader from '@shared/components/Loader'
 import MissedCallNotifications from '../../../../components/MissedCallNotifications'
 
 interface TooltipPayloadItem {

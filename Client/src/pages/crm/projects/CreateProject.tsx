@@ -1,16 +1,16 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useProfile } from '../../../hooks/useProfile'
-import { useUnsavedChangesPrompt } from '../../../hooks/useUnsavedChangesPrompt'
-import { useNavigationGuard } from '../../../hooks/useNavigationGuard'
+import { useProfile } from '@shared/hooks/useProfile'
+import { useUnsavedChangesPrompt } from '@shared/hooks/useUnsavedChangesPrompt'
+import { useNavigationGuard } from '@shared/hooks/useNavigationGuard'
 import { ProjectService } from '../../../services/projectService'
 import { ProjectAgentService } from '../../../services/projectAgentService'
 import { RuleManagementService } from '../../../services/ruleManagementService'
 import type { CreateProjectData, CreateBlockData } from '../../../types/project'
 import type { Agent } from '../../../types/assignment'
-import { NumberInput } from '../../../components/NumberInput'
+import { NumberInput } from '@shared/components/NumberInput'
 import Swal from 'sweetalert2'
-import { usePermissions } from '../../../components/layout/permissions-context'
+import { usePermissions } from '@core/auth/permissions-context'
 
 export default function CreateProject() {
   const navigate = useNavigate()

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Swal from 'sweetalert2'
-import { useUnsavedChangesPrompt } from '../../../hooks/useUnsavedChangesPrompt'
+import { useUnsavedChangesPrompt } from '@shared/hooks/useUnsavedChangesPrompt'
 import {
   COLUMN_DEFINITIONS,
   REQUIRED_COLUMNS,
@@ -9,8 +9,8 @@ import {
   addSampleFileFormat,
   validateFormatName,
 } from '../../../utils/sampleFileFormats'
-import { getRoleBasedRoute } from '../../../utils/roleBasedRoutes'
-import { useProfile } from '../../../hooks/useProfile'
+import { getRoleBasedRoute } from '@shared/utils/roleBasedRoutes'
+import { useProfile } from '@shared/hooks/useProfile'
 
 export default function CreateSampleFilePage() {
   const navigate = useNavigate()

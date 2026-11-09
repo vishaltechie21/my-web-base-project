@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
-import { UserService, type CreateUserRequest } from '../../services/userService'
-import { FEATURE_DESCRIPTIONS, FEATURE_ICONS, CRM_FEATURES, HRMS_FEATURES } from '../../utils/features'
+import { UserService, type CreateUserRequest } from '@shared/api/userService'
+import { FEATURE_DESCRIPTIONS, FEATURE_ICONS, CRM_FEATURES, HRMS_FEATURES } from '@shared/utils/features'
 import {
   getAvailablePermissions,
   PERMISSION_DESCRIPTIONS,
@@ -13,12 +13,12 @@ import {
   CORE_PERMISSIONS,
   isPermissionAvailableForFeatures,
   getRequiredFeatureForPermission,
-} from '../../utils/permissions'
-import { derivePermissionsForFeatures, resolveEntitlementsForEditLoad } from '../../utils/roleEntitlementDefaults'
-import { canConfigureHrmsTeamOnly } from '../../utils/hrmsTeamOnly'
-import type { CRMFeature, OrganizationPermission, CrmUserProfile } from '../../types/user'
-import { SessionContextApi } from '../../services/sessionContextService'
-import { validateFeatures } from '../../utils/features'
+} from '@shared/utils/permissions'
+import { derivePermissionsForFeatures, resolveEntitlementsForEditLoad } from '@shared/utils/roleEntitlementDefaults'
+import { canConfigureHrmsTeamOnly } from '@shared/utils/hrmsTeamOnly'
+import type { CRMFeature, OrganizationPermission, CrmUserProfile } from '@shared/types/user'
+import { SessionContextApi } from '@core/auth/sessionContextService'
+import { validateFeatures } from '@shared/utils/features'
 import {
   sanitizeAlphabeticInput,
   sanitizeEmailInput,
@@ -30,15 +30,15 @@ import {
   MAX_EMAIL_LENGTH,
   MIN_PASSWORD_LENGTH,
   MAX_PASSWORD_LENGTH,
-} from '../../utils/inputSanitizers'
-import { normalizePhone } from '../../utils/phoneUtils'
-import PasswordInput from '../../components/PasswordInput'
-import { CustomSelect } from '../../components/ui/CustomSelect'
+} from '@shared/utils/inputSanitizers'
+import { normalizePhone } from '@shared/utils/phoneUtils'
+import PasswordInput from '@shared/components/PasswordInput'
+import { CustomSelect } from '@shared/components/ui/CustomSelect'
 import { ProjectService } from '../../services/projectService'
 import { ProjectAgentService } from '../../services/projectAgentService'
 import type { Project } from '../../types/project'
-import { useProfile } from '../../hooks/useProfile'
-import { usePermissions } from '../../components/layout/permissions-context'
+import { useProfile } from '@shared/hooks/useProfile'
+import { usePermissions } from '@core/auth/permissions-context'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 import HierarchyVisibilityGrantsPanel from '../../components/organizations/HierarchyVisibilityGrantsPanel'
 import FeaturePermissionsPanel from '../../components/organizations/FeaturePermissionsPanel'

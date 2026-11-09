@@ -1,16 +1,16 @@
 import { useState, useEffect } from 'react'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { useNavigate } from 'react-router-dom'
 import { inventoryDashboardService, type InventoryDashboardData } from '../../../services/inventoryDashboardService'
-import type { OrganizationPermission } from '../../../types/user'
-import { usePermissions } from '../../../components/layout/permissions-context'
-import { canViewInventoryDashboardMetric } from '../../../utils/unitsAccess'
+import type { OrganizationPermission } from '@shared/types/user'
+import { usePermissions } from '@core/auth/permissions-context'
+import { canViewInventoryDashboardMetric } from '@shared/utils/unitsAccess'
 import {
     XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
     PieChart, Pie, Cell, AreaChart, Area
 } from 'recharts'
-import Loader from '../../../components/Loader'
-import { StatCard } from '../../../components/StatCards'
+import Loader from '@shared/components/Loader'
+import { StatCard } from '@shared/components/StatCards'
 
 // COLORS is used dynamically in statusDistribution cell colors from service
 

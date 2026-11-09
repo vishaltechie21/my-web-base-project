@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
-import { useProfile } from '../../../hooks/useProfile';
+import { useProfile } from '@shared/hooks/useProfile';
 import WebsiteConfigModal from '../../../components/integrations/WebsiteConfigModal';
 import { WebsiteManagementService, type Website } from '../../../services/websiteManagementService';
-import { formatDate } from '../../../utils/dateFormat';
-import { API_BASE_URL } from '../../../api';
+import { formatDate } from '@shared/utils/dateFormat';
+import { API_BASE_URL } from '@core/http/api';
 import { toast } from 'sonner';
 
 export default function WebsiteIntegrations() {

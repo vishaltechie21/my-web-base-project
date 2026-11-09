@@ -1,4 +1,4 @@
-import { API_BASE_URL, getAuthHeaders } from '../../api'
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 import type {
   AttendanceRecord,
   AttendanceSummary,
@@ -8,8 +8,8 @@ import type {
   HrmsTask,
   HRMSDocument
 } from '../../types/hrms'
-import type { CrmUserProfile } from '../../types/user'
-import { normalizeRole } from '../../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
+import { normalizeRole } from '@shared/types/user'
 import type { UpcomingBirthday } from '../../components/hrms/UpcomingBirthdaysWidget'
 import type { EmployeePerformanceSummary } from '../../components/hrms/EmployeePerformanceWidget'
 import type { AttendanceSummaryData } from '../../components/hrms/AttendanceSummaryWidget'

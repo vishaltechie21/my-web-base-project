@@ -1,9 +1,9 @@
 import React from 'react'
-import type { Database } from '../../../types/db'
-import type { CrmUserProfile } from '../../../types/user'
-import { useFeatures } from '../../../hooks/useFeatures'
-import { usePermissions } from '../../../components/layout/permissions-context'
-import { canUserCreateTask } from '../../../utils/crmAccess'
+import type { Database } from '@shared/types/db'
+import type { CrmUserProfile } from '@shared/types/user'
+import { useFeatures } from '@shared/hooks/useFeatures'
+import { usePermissions } from '@core/auth/permissions-context'
+import { canUserCreateTask } from '@shared/utils/crmAccess'
 
 /**
  * Lead profile toolbar that groups task actions and the edit toggle.

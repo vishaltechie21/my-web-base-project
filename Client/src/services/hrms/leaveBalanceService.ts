@@ -1,5 +1,5 @@
-import { API_BASE_URL, getAuthHeaders } from '../../api'
-import type { CrmUserProfile } from '../../types/user'
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
+import type { CrmUserProfile } from '@shared/types/user'
 import type { LeaveBalance } from '../../types/hrms'
 
 export interface StandardResponse<T = unknown> {

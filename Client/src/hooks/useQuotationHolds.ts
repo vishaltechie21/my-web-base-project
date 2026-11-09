@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
-import { API_BASE_URL, getAuthHeaders } from '../api'
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 import type { ProjectWithPlots } from '../types/project'
-import type { CrmUserProfile } from '../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 import { ProjectService } from '../services/projectService'
 import type { QuotationHoldInfo } from '../constants/inventory'
 

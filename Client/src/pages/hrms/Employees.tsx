@@ -2,18 +2,18 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
-import { useProfile } from '../../hooks/useProfile'
-import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
+import { useProfile } from '@shared/hooks/useProfile'
+import { useHRMSOrganization } from '@shared/hooks/useHRMSOrganization'
 import { EmployeeService } from '../../services/employeeService'
-import { usePermissions } from '../../components/layout/permissions-context'
-import { hasPermissionSync } from '../../utils/permissions'
-import FilterSlidebar, { type ZohoFilterData, type FieldFilter, type ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
-import PageBanner from '../../components/ui/PageBanner'
-import { pageAgentsFromUserRows } from '../../utils/pageAgentOptions'
-import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
-import type { CrmUserProfile } from '../../types/user'
-import Loader from '../../components/Loader'
-import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
+import { usePermissions } from '@core/auth/permissions-context'
+import { hasPermissionSync } from '@shared/utils/permissions'
+import FilterSlidebar, { type ZohoFilterData, type FieldFilter, type ZohoStyleFilterPanelHandle } from '@shared/components/filters/FilterSlidebar'
+import PageBanner from '@shared/components/ui/PageBanner'
+import { pageAgentsFromUserRows } from '@shared/utils/pageAgentOptions'
+import ActiveFiltersIndicator from '@shared/components/filters/ActiveFiltersIndicator'
+import type { CrmUserProfile } from '@shared/types/user'
+import Loader from '@shared/components/Loader'
+import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '@shared/utils/pagination'
 import { StatCard } from './dashboard/components/StatCard'
 import '../../components/layout/GlobalBirthdayBanner.css'
 import { Confetti } from '../../components/layout/GlobalBirthdayBanner'
@@ -955,7 +955,7 @@ export default function Employees() {
                                     onClick={async (e) => {
                                       e.stopPropagation()
                                       try {
-                                        const { UserService } = await import('../../services/userService')
+                                        const { UserService } = await import('@shared/api/userService')
                                         const data = await UserService.getUserById(employee.id)
 
                                         if (!data?.temp_password) {

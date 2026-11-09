@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { OffboardingService } from '../../../services/offboardingService'
 import type { ChecklistItem, OffboardingListItem } from '../../../types/hrms'
-import Loader from '../../../components/Loader'
+import Loader from '@shared/components/Loader'
 import Swal from 'sweetalert2'
 
 const STATUS_BADGE: Record<string, string> = {

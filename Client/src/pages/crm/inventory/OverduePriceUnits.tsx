@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { ProjectService } from '../../../services/projectService'
-import { formatDatePreserveInput } from '../../../utils/dateFormat'
+import { formatDatePreserveInput } from '@shared/utils/dateFormat'
 import type { OverduePriceUnit } from '../../../types/project'
 
 export default function OverduePriceUnits() {

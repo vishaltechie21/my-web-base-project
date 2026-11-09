@@ -1,10 +1,10 @@
 import { Navigate, useLocation } from 'react-router-dom'
-import { useProfile } from '../../hooks/useProfile'
-import { useFeatures } from '../../hooks/useFeatures'
-import { usePermissions } from './permissions-context'
-import { useAuthorizationAccess } from './authorization-context'
-import { hasRolePrefix, toCanonicalPath } from '../../utils/canonicalRoutes'
-import { resolveHomeRoute } from '../../utils/resolveHomeRoute'
+import { useProfile } from '@shared/hooks/useProfile'
+import { useFeatures } from '@shared/hooks/useFeatures'
+import { usePermissions } from '@core/auth/permissions-context'
+import { useAuthorizationAccess } from '@core/auth/authorization-context'
+import { hasRolePrefix, toCanonicalPath } from '@shared/utils/canonicalRoutes'
+import { resolveHomeRoute } from '@shared/utils/resolveHomeRoute'
 
 /**
  * Phase 3: redirects role-prefixed bookmark URLs to the canonical route tree.

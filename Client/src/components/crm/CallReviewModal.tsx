@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { supabase } from '../../lib/supabase';
-import { useProfile } from '../../hooks/useProfile';
+import { supabase } from '@core/supabase/client';
+import { useProfile } from '@shared/hooks/useProfile';
 import { FeedbackService } from '../../services/feedbackService';
 import type { FeedbackType } from '../../types/feedback';
 import type { TataTeleCallLog } from '../../lib/tata-tele-api';

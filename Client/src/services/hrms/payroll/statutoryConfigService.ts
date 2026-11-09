@@ -1,4 +1,4 @@
-import { supabase } from '../../../lib/supabase';
+import { supabase } from '@core/supabase/client';
 import type { StatutoryConfig, StatutoryType } from '../../../types/payroll';
 import { StatutoryConfigInputSchema } from '../../../lib/payroll/validation';
 

@@ -1,4 +1,4 @@
-import type { CrmUserProfile } from '../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 
 export function getReportingToId(member: CrmUserProfile): string | null {
   return member.parent_id ?? member.reporting_manager_id ?? null

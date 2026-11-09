@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useProfile } from '../../hooks/useProfile'
-import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
-import Loader from '../../components/Loader'
-import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
-import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
-import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
-import StatCard from '../../components/StatCards'
-import { UserService } from '../../services/userService'
+import { useProfile } from '@shared/hooks/useProfile'
+import { getRoleBasedRoute } from '@shared/utils/roleBasedRoutes'
+import Loader from '@shared/components/Loader'
+import ZohoStyleFilterPanel from '@shared/components/filters/FilterSlidebar'
+import type { ZohoFilterData } from '@shared/components/filters/FilterSlidebar'
+import { useFilterClearGuard } from '@shared/hooks/useUnsavedChangesPrompt'
+import StatCard from '@shared/components/StatCards'
+import { UserService } from '@shared/api/userService'
 
 interface ChannelPartnerUser {
   id: string

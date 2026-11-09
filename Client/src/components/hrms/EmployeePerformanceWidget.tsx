@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService } from '../../services/hrmsDashboardService'
-import Loader from '../../components/Loader'
+import Loader from '@shared/components/Loader'
 
 export interface EmployeePerformanceSummary {
   topPerformers: Array<{

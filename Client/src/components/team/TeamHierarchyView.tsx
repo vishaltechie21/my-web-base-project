@@ -1,5 +1,5 @@
-import type { CrmUserProfile } from '../../types/user'
-import { formatRoleLabel } from '../../utils/permissions'
+import type { CrmUserProfile } from '@shared/types/user'
+import { formatRoleLabel } from '@shared/utils/permissions'
 import { getDirectReports, getHierarchyRoots, canAddAgentUnderManager } from '../../utils/teamHierarchy'
 
 function getInitials(name?: string | null): string {

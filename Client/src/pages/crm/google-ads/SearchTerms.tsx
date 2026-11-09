@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
-import { useProfile } from '../../../hooks/useProfile';
+import { useProfile } from '@shared/hooks/useProfile';
 import { useGoogleAdsAccount, useGoogleAdsSearchTerms, useGoogleAdsSync } from '../../../hooks/useGoogleAdsData';
 import { GoogleAdsManagementService } from '../../../services/GoogleAdsManagementService';
 import GoogleAdsEmptyState from '../../../components/google-ads/GoogleAdsEmptyState';
 import GoogleAdsSyncIndicator from '../../../components/google-ads/GoogleAdsSyncIndicator';
 import GoogleAdsDateRangePicker from '../../../components/google-ads/GoogleAdsDateRangePicker';
-import ZohoStyleFilterPanel from '../../../components/filters/FilterSlidebar';
-import type { ZohoFilterData } from '../../../components/filters/FilterSlidebar';
-import { countActiveZohoFilters, matchesZohoFilters } from '../../../utils/zohoFilters';
-import { useFilterClearGuard } from '../../../hooks/useUnsavedChangesPrompt';
+import ZohoStyleFilterPanel from '@shared/components/filters/FilterSlidebar';
+import type { ZohoFilterData } from '@shared/components/filters/FilterSlidebar';
+import { countActiveZohoFilters, matchesZohoFilters } from '@shared/utils/zohoFilters';
+import { useFilterClearGuard } from '@shared/hooks/useUnsavedChangesPrompt';
 
 type SortField = 'searchTerm' | 'campaignName' | 'adGroupName' | 'matchType' | 'impressions' | 'clicks' | 'costMicros' | 'conversions' | 'ctr';
 

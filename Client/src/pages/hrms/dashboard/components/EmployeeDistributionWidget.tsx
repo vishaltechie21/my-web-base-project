@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
-import { API_BASE_URL, getAuthHeaders } from '../../../../api'
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 import { getChartColors } from '../../../../utils/cssVars'
 
 interface DeptEntry {

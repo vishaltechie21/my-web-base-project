@@ -1,11 +1,11 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useProfile } from '../../hooks/useProfile'
-import { UserService } from '../../services/userService'
+import { useProfile } from '@shared/hooks/useProfile'
+import { UserService } from '@shared/api/userService'
 import { HrmsTaskService } from '../../services/hrmsTaskService'
-import type { CrmUserProfile } from '../../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 import type { HrmsTask } from '../../types/hrms'
-import Loader from '../../components/Loader'
+import Loader from '@shared/components/Loader'
 import { StatCard } from './dashboard/components/StatCard'
 
 interface EmployeePerformanceSummary {

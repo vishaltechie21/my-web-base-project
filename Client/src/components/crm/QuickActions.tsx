@@ -1,5 +1,5 @@
 import type { TimelineEventType, TimelineEventSubtype } from '../../types/timeline'
-import { useProfile } from '../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 
 interface QuickActionsProps {
   onActionClick: (action: TimelineEventType, subtype?: TimelineEventSubtype) => void

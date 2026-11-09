@@ -1,5 +1,5 @@
 import React from 'react'
-import { useFilterClearGuard } from '../../../hooks/useUnsavedChangesPrompt'
+import { useFilterClearGuard } from '@shared/hooks/useUnsavedChangesPrompt'
 
 interface ActiveFiltersIndicatorProps {
   filterCount: number

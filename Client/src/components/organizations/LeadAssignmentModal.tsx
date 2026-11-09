@@ -1,5 +1,5 @@
 import React from 'react'
-import type { CrmUserProfile } from '../../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 
 interface Lead {
   id: string

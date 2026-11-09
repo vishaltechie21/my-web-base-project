@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { OnboardingService } from '../../../services/onboardingService'
 import type { ChecklistItem, OnboardingChecklist } from '../../../types/hrms'
-import Loader from '../../../components/Loader'
+import Loader from '@shared/components/Loader'
 import Swal from 'sweetalert2'
 
 type ChecklistItemDraft = Omit<ChecklistItem, 'description'> & {

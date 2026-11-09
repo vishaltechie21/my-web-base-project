@@ -1,4 +1,4 @@
-import { supabase } from '../../../lib/supabase';
+import { supabase } from '@core/supabase/client';
 import type { Payslip, PayslipTemplate, PayrollRunEmployee, PayrollRunLine } from '../../../types/payroll';
 
 export interface PayslipDetailPayload {

@@ -1,11 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
-import { useAuth } from './auth-context'
+import { useAuth } from '@core/auth/auth-context'
 import { useNavigate, useLocation } from 'react-router-dom'
-import Avatar from '../Avatar'
+import Avatar from '@shared/components/Avatar'
 import Swal from 'sweetalert2'
-import { useNavigationGuard } from '../../hooks/useNavigationGuard'
+import { useNavigationGuard } from '@shared/hooks/useNavigationGuard'
 import { useModule } from './module-context'
-import type { Database } from '../../types/db'
+import type { Database } from '@shared/types/db'
 
 interface ProfileDropdownProps {
   userData: {

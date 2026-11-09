@@ -1,4 +1,4 @@
-import { supabase } from '../../lib/supabase';
+import { supabase } from '@core/supabase/client';
 import type { PayrollSettings } from '../../types/payroll';
 import { PayrollSettingsInputSchema } from '../../lib/payroll/validation';
 

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
-import { API_BASE_URL, PRODUCTION_API_BASE_URL } from '../../../api';
-import { supabase } from '../../../lib/supabase';
-import { useProfile } from '../../../hooks/useProfile';
+import { API_BASE_URL, PRODUCTION_API_BASE_URL } from '@core/http/api';
+import { supabase } from '@core/supabase/client';
+import { useProfile } from '@shared/hooks/useProfile';
 import { callerdeskAPI } from '../../../lib/callerdesk-api';
 
 interface CallerDeskConfig {

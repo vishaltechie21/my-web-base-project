@@ -1,5 +1,5 @@
 import React from 'react'
-import { formatDate } from '../../utils/dateFormat'
+import { formatDate } from '@shared/utils/dateFormat'
 
 interface EmployeeTimelineEventProps {
   event: {

@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { useProfile } from '../../../hooks/useProfile';
+import { useProfile } from '@shared/hooks/useProfile';
 import { useGoogleAdsAccount, useGoogleAdsConversions, useGoogleAdsSync } from '../../../hooks/useGoogleAdsData';
 import GoogleAdsStatusBadge from '../../../components/google-ads/GoogleAdsStatusBadge';
 import GoogleAdsEmptyState from '../../../components/google-ads/GoogleAdsEmptyState';

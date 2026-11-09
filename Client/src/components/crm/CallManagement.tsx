@@ -1,32 +1,32 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
-import { supabase } from '../../lib/supabase';
-import { useProfile } from '../../hooks/useProfile';
-import { useAuth } from '../layout/auth-context';
-import { usePermissions } from '../layout/permissions-context';
+import { supabase } from '@core/supabase/client';
+import { useProfile } from '@shared/hooks/useProfile';
+import { useAuth } from '@core/auth/auth-context';
+import { usePermissions } from '@core/auth/permissions-context';
 
 import type { TataTeleCallLog, TataTeleAgent } from '../../lib/tata-tele-api';
 import CallOutcomeUpdate from './CallOutcomeUpdate';
 import CallReviewModal from './CallReviewModal';
 import { formatCallTime } from '../../utils/timeFormat';
 import Swal from 'sweetalert2';
-import ZohoStyleFilterPanel from './filters/FilterSlidebar';
-import type { ZohoFilterData, FieldFilter } from './filters/FilterSlidebar';
-import { buildPhoneVariants } from '../../utils/phoneUtils';
-import Loader from '../Loader';
-import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../utils/pagination';
-import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt';
+import ZohoStyleFilterPanel from '@shared/components/filters/FilterSlidebar';
+import type { ZohoFilterData, FieldFilter } from '@shared/components/filters/FilterSlidebar';
+import { buildPhoneVariants } from '@shared/utils/phoneUtils';
+import Loader from '@shared/components/Loader';
+import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '@shared/utils/pagination';
+import { useFilterClearGuard } from '@shared/hooks/useUnsavedChangesPrompt';
 import {
   countActiveZohoFilters,
   getSafeSessionItem,
   getSafeZohoFilters,
   removeSingleZohoFilterValue
-} from '../../utils/zohoFilters';
-import { pageAgentsFromCallLogRows } from '../../utils/pageAgentOptions';
+} from '@shared/utils/zohoFilters';
+import { pageAgentsFromCallLogRows } from '@shared/utils/pageAgentOptions';
 import TaskWidget from './TaskWidget';
-import StatCard from '../StatCards';
+import StatCard from '@shared/components/StatCards';
 import { CallLogService } from '../../services/callLogService';
-import { fetchVisibleTeamUsers, hasTeamVisibility } from '../../utils/teamVisibility';
+import { fetchVisibleTeamUsers, hasTeamVisibility } from '@shared/utils/teamVisibility';
 
 interface CallManagementProps {
   organizationToken?: string;

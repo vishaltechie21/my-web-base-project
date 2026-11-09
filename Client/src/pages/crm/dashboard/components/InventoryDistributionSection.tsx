@@ -1,4 +1,4 @@
-import type { CrmUserProfile } from '../../../../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 
 interface Props {
   projects: Array<{ id: string; name: string; number_of_plots?: number }>

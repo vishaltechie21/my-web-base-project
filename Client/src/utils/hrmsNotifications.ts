@@ -1,7 +1,7 @@
 // HRMS Notification Utilities
 // Functions to send HRMS-related notifications
 
-import { NotificationService } from '../services/notificationService'
+import { NotificationService } from '@shared/api/notificationService'
 
 /**
  * Notify employee about birthday

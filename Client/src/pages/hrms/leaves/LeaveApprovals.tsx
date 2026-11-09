@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback } from 'react'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { LeaveRequestService } from '../../../services/leaveRequestService'
 import type { LeaveRequest, LeaveRequestStatus } from '../../../types/hrms'
-import { formatDate } from '../../../utils/dateFormat'
+import { formatDate } from '@shared/utils/dateFormat'
 import Swal from 'sweetalert2'
-import Loader from '../../../components/Loader'
+import Loader from '@shared/components/Loader'
 
 export default function LeaveApprovals() {
   const { data: profile } = useProfile()

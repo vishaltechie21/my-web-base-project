@@ -1,7 +1,7 @@
-import Tooltip from '../Tooltip'
+import Tooltip from '@shared/components/Tooltip'
 import type { Plot, HoldEntry } from '../../types/project'
-import { formatDatePreserveInput } from '../../utils/dateFormat'
-import { UI_TERMINOLOGY } from '../../constants/terminology'
+import { formatDatePreserveInput } from '@shared/utils/dateFormat'
+import { UI_TERMINOLOGY } from '@shared/constants/terminology'
 
 interface UnitSelectionListProps {
   units: Plot[]

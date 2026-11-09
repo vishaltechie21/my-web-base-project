@@ -1,17 +1,17 @@
 import React from 'react'
 import Swal from 'sweetalert2'
-import Tooltip from '../../../components/Tooltip'
-import { PretextContent } from '../../../components/PretextContent'
+import Tooltip from '@shared/components/Tooltip'
+import { PretextContent } from '@shared/components/PretextContent'
 import { timelineService } from '../../../services/timelineService'
 import { createWhatsAppTimelineEvent, createEmailTimelineEvent } from '../../../utils/timelineUtils'
 import { OrganizationLeadStatusService } from '../../../services/organizationLeadStatusService'
 import { getStatusColor, getStatusIcon } from './leadProfileFormatting'
-import type { Database } from '../../../types/db'
-import type { CrmUserProfile } from '../../../types/user'
+import type { Database } from '@shared/types/db'
+import type { CrmUserProfile } from '@shared/types/user'
 import type { ReopenRequest } from '../../../components/ReopenDealModal'
 import LeadProfileClickToCall from '../../../components/LeadProfileClickToCall'
-import { usePermissions } from '../../../components/layout/permissions-context'
-import { isAssignedLeadOwner } from '../../../utils/crmAccess'
+import { usePermissions } from '@core/auth/permissions-context'
+import { isAssignedLeadOwner } from '@shared/utils/crmAccess'
 
 /**
  * Lead profile header that encapsulates navigation, primary actions, and status management.

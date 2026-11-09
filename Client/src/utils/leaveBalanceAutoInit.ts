@@ -1,5 +1,5 @@
 import { LeaveBalanceService } from '../services/leaveBalanceService'
-import type { CrmUserProfile } from '../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 
 /**
  * Initialize leave balances for a new employee

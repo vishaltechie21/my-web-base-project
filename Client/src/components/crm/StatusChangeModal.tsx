@@ -2,9 +2,9 @@ import { useState, useEffect } from 'react'
 import Swal from 'sweetalert2'
 import { createLeadUpdateTimelineEvent } from '../../utils/timelineUtils'
 import { updateLeadApi } from '../../services/leadsServerApi'
-import type { Database } from '../../types/db'
-import { useProfile } from '../../hooks/useProfile'
-import { notifyLeadStatusChange } from '../../utils/notifications'
+import type { Database } from '@shared/types/db'
+import { useProfile } from '@shared/hooks/useProfile'
+import { notifyLeadStatusChange } from '@shared/utils/notifications'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 

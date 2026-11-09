@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import type { EmployeePayroll } from '../../types/hrms';
-import type { CrmUserProfile } from '../../types/user';
+import type { CrmUserProfile } from '@shared/types/user';
 import { PayrollService } from '../../services/payrollService';
 import { generatePayslipPDF } from '../../utils/payslipGenerator';
 import { PayslipModal } from './payroll/components/PayslipModal';
 import { SalaryCalculatorTab } from './payroll/components/SalaryCalculatorTab';
-import Loader from '../../components/Loader';
+import Loader from '@shared/components/Loader';
 import Swal from 'sweetalert2';
 
 interface EmployeePayrollViewProps {

@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { inventoryDashboardService, type UnitDetail } from '../../../services/inventoryDashboardService'
-import { UI_TERMINOLOGY } from '../../../constants/terminology'
-import Loader from '../../../components/Loader'
+import { UI_TERMINOLOGY } from '@shared/constants/terminology'
+import Loader from '@shared/components/Loader'
 
 export default function InventoryStatusDetails() {
     const { data: profile } = useProfile()

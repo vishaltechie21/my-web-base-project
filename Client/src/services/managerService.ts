@@ -1,6 +1,6 @@
-import { API_BASE_URL, getAuthHeaders } from '../api';
-import type { CrmUserProfile } from '../types/user';
-import { UserService } from './userService';
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
+import type { CrmUserProfile } from '@shared/types/user';
+import { UserService } from '@shared/api/userService';
 
 const getHeaders = () => ({
   ...getAuthHeaders(),

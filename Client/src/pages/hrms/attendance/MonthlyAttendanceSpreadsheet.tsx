@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react'
-import type { CrmUserProfile } from '../../../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 import type { AttendanceRecord, WorkingShift } from '../../../types/hrms'
 import type { LeaveRequest } from '../../../types/hrms'
 

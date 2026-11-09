@@ -2,13 +2,13 @@ import React, { useEffect, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService, type HrDashboardStats } from '../../../services/hrmsDashboardService'
 import { StatCard } from './components/StatCard'
-import Loader from '../../../components/Loader'
-import { useProfile } from '../../../hooks/useProfile'
+import Loader from '@shared/components/Loader'
+import { useProfile } from '@shared/hooks/useProfile'
 import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
 import EmployeePerformanceWidget from '../../../components/hrms/EmployeePerformanceWidget'
 import AttendanceSummaryWidget from '../../../components/hrms/AttendanceSummaryWidget'
 import NoticeBoard from '../../../components/hrms/NoticeBoard'
-import { supabase } from '../../../lib/supabase'
+import { supabase } from '@core/supabase/client'
 
 export default function HrDashboard() {
   const navigate = useNavigate()

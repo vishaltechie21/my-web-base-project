@@ -1,4 +1,4 @@
-import { supabase } from '../../../lib/supabase';
+import { supabase } from '@core/supabase/client';
 import type { EmployeeLoan, EmployeeLoanRepayment } from '../../../types/payroll';
 import { EmployeeLoanInputSchema } from '../../../lib/payroll/validation';
 

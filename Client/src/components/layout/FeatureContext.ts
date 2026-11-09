@@ -1,5 +1,5 @@
 import { createContext } from 'react'
-import type { CrmUserProfile, CRMFeature } from '../../types/user'
+import type { CrmUserProfile, CRMFeature } from '@shared/types/user'
 
 export interface FeatureContextType {
   user: CrmUserProfile | null

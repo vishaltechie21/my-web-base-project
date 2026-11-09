@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { useProfile } from '../../hooks/useProfile';
+import { useProfile } from '@shared/hooks/useProfile';
 import Swal from 'sweetalert2';
 import { useCall } from '../../hooks/useCall';
-import { AI_AGENT_TYPE, getAgentType } from '../../types/user';
+import { AI_AGENT_TYPE, getAgentType } from '@shared/types/user';
 import { fetchActiveCallingPlatforms } from '../../services/callingPlatformApi';
 import { fetchUserForAssignment } from '../../services/leadsServerApi';
 

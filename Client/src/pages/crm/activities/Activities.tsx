@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
-import PageBanner from "../../../components/ui/PageBanner";
+import PageBanner from "@shared/components/ui/PageBanner";
 
 import {
   useNavigate,
@@ -7,20 +7,20 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import { useProfile } from "../../../hooks/useProfile";
-import { usePermissions } from "../../../components/layout/permissions-context";
+import { useProfile } from "@shared/hooks/useProfile";
+import { usePermissions } from "@core/auth/permissions-context";
 import { TaskService } from "../../../services/taskService";
 import type {
   TaskTypeCounts,
 } from "../../../services/taskService";
 import TaskDetailsModal from "../../../components/TaskDetailsModal";
 import CreateTaskModal from "../../../components/CreateTaskModal";
-import { useDebounce } from "../../../hooks/useDebounce";
-import { useFilterClearGuard } from "../../../hooks/useUnsavedChangesPrompt";
+import { useDebounce } from "@shared/hooks/useDebounce";
+import { useFilterClearGuard } from "@shared/hooks/useUnsavedChangesPrompt";
 import Swal from "sweetalert2";
-import ZohoStyleFilterPanel from "../../../components/filters/FilterSlidebar";
-import { pageAgentsFromTaskRows } from "../../../utils/pageAgentOptions";
-import { StatCard } from "../../../components/StatCards";
+import ZohoStyleFilterPanel from "@shared/components/filters/FilterSlidebar";
+import { pageAgentsFromTaskRows } from "@shared/utils/pageAgentOptions";
+import { StatCard } from "@shared/components/StatCards";
 import type {
   TaskWithDetails,
   TaskType,
@@ -29,20 +29,20 @@ import type {
 import type {
   ZohoFilterData,
   FieldFilter,
-} from "../../../components/filters/FilterSlidebar";
+} from "@shared/components/filters/FilterSlidebar";
 
-import { formatDate } from "../../../utils/dateFormat";
-import { removeSingleZohoFilterValue } from "../../../utils/zohoFilters";
-import { FieldSelectionModal } from "../../../components/modals/FieldSelectionModal";
-import { CustomSelect } from "../../../components/ui/CustomSelect";
+import { formatDate } from "@shared/utils/dateFormat";
+import { removeSingleZohoFilterValue } from "@shared/utils/zohoFilters";
+import { FieldSelectionModal } from "@shared/components/modals/FieldSelectionModal";
+import { CustomSelect } from "@shared/components/ui/CustomSelect";
 import {
   DEFAULT_ITEMS_PER_PAGE,
   getItemsPerPageFromSearchParams,
   withItemsPerPageInSearchParams,
-} from "../../../utils/pagination";
+} from "@shared/utils/pagination";
 
 import { ACTIVITY_EXPORT_FIELDS, ExportUtils } from "../../../utils/exportUtils";
-import { useActivityLog } from '../../../hooks/useActivityLog';
+import { useActivityLog } from '@shared/hooks/useActivityLog';
 
 const ACTIVITIES_ITEMS_PER_PAGE_STORAGE_KEY = "activities-items-per-page";
 

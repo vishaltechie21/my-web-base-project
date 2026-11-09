@@ -1,5 +1,5 @@
 import React from 'react'
-import type { CrmUserProfile } from '../../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 
 type EmployeeProfileHeaderProps = {
   employee: CrmUserProfile

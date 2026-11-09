@@ -1,16 +1,16 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useProfile } from "../hooks/useProfile";
+import { useProfile } from "@shared/hooks/useProfile";
 import {
   HRMS_PERMISSIONS,
   PERMISSION_DESCRIPTIONS,
-} from "../utils/permissions";
-import type { OrganizationPermission } from "../types/user";
-import type { CrmRole, CrmUserProfile } from "../types/user";
-import Loader from "./Loader";
+} from "@shared/utils/permissions";
+import type { OrganizationPermission } from "@shared/types/user";
+import type { CrmRole, CrmUserProfile } from "@shared/types/user";
+import Loader from "@shared/components/Loader";
 import HierarchyVisibilityGrantsPanel from "./organizations/HierarchyVisibilityGrantsPanel";
 import Swal from "sweetalert2";
-import { usePermissions } from "./layout/permissions-context";
-import { useAuthorizationAccess, useAuthorization } from "./layout/authorization-context";
+import { usePermissions } from "@core/auth/permissions-context";
+import { useAuthorizationAccess, useAuthorization } from "@core/auth/authorization-context";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
 

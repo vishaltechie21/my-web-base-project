@@ -1,29 +1,29 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { supabase } from '../../../lib/supabase';
-import { useProfile } from '../../../hooks/useProfile';
-import { useAuth } from '../../../components/layout/auth-context';
-import { usePermissions } from '../../../components/layout/permissions-context';
+import { supabase } from '@core/supabase/client';
+import { useProfile } from '@shared/hooks/useProfile';
+import { useAuth } from '@core/auth/auth-context';
+import { usePermissions } from '@core/auth/permissions-context';
 import { formatCallTime } from '../../../utils/timeFormat';
-import { useDebounce } from '../../../hooks/useDebounce';
-import { buildPhoneVariants } from '../../../utils/phoneUtils';
-import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../../utils/pagination';
+import { useDebounce } from '@shared/hooks/useDebounce';
+import { buildPhoneVariants } from '@shared/utils/phoneUtils';
+import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '@shared/utils/pagination';
 import Swal from 'sweetalert2';
-import ZohoStyleFilterPanel from '../../../components/filters/FilterSlidebar';
-import StatCard from '../../../components/StatCards';
-import type { ZohoFilterData, FieldFilter } from '../../../components/filters/FilterSlidebar';
+import ZohoStyleFilterPanel from '@shared/components/filters/FilterSlidebar';
+import StatCard from '@shared/components/StatCards';
+import type { ZohoFilterData, FieldFilter } from '@shared/components/filters/FilterSlidebar';
 
 import {
     countActiveZohoFilters,
     getSafeSessionItem,
     getSafeZohoFilters,
     removeSingleZohoFilterValue
-} from '../../../utils/zohoFilters';
-import { pageAgentsFromCallLogRows } from '../../../utils/pageAgentOptions';
-import { FieldSelectionModal } from '../../../components/modals/FieldSelectionModal';
+} from '@shared/utils/zohoFilters';
+import { pageAgentsFromCallLogRows } from '@shared/utils/pageAgentOptions';
+import { FieldSelectionModal } from '@shared/components/modals/FieldSelectionModal';
 import { CALL_EXPORT_FIELDS, ExportUtils } from '../../../utils/exportUtils';
-import { API_BASE_URL, getAuthHeaders } from '../../../api';
-import { getTeamScopeUserIds, hasTeamVisibility } from '../../../utils/teamVisibility';
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
+import { getTeamScopeUserIds, hasTeamVisibility } from '@shared/utils/teamVisibility';
 
 interface CallLog {
     id: string;

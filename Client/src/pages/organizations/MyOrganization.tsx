@@ -1,30 +1,30 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useNavigate, useSearchParams, useParams } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
-import { useProfile } from '../../hooks/useProfile'
+import { supabase } from '@core/supabase/client'
+import { useProfile } from '@shared/hooks/useProfile'
 import Swal from 'sweetalert2'
-import { mapToCrmUserProfile, type CrmUserProfile } from '../../types/user'
-import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '../../utils/notifications'
-import { UserService } from '../../services/userService'
+import { mapToCrmUserProfile, type CrmUserProfile } from '@shared/types/user'
+import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '@shared/utils/notifications'
+import { UserService } from '@shared/api/userService'
 import { fetchLeadsTotalCount } from '../../services/leadsServerApi'
-import { hasPermission, formatRoleLabel } from '../../utils/permissions'
-import { usePermissions } from '../../components/layout/permissions-context'
-import { useFilterClearGuard, useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
-import { validatePasswordLength } from '../../utils/inputSanitizers'
-import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
-import { pageAgentsFromUserRows } from '../../utils/pageAgentOptions'
-import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
+import { hasPermission, formatRoleLabel } from '@shared/utils/permissions'
+import { usePermissions } from '@core/auth/permissions-context'
+import { useFilterClearGuard, useUnsavedChangesPrompt } from '@shared/hooks/useUnsavedChangesPrompt'
+import { validatePasswordLength } from '@shared/utils/inputSanitizers'
+import ZohoStyleFilterPanel from '@shared/components/filters/FilterSlidebar'
+import { pageAgentsFromUserRows } from '@shared/utils/pageAgentOptions'
+import type { ZohoFilterData } from '@shared/components/filters/FilterSlidebar'
 import TransferAgentsModal from '../../components/TransferAgentsModal'
 import EditManagerModal from '../../components/organizations/EditManagerModal'
 import EditAgentModal from '../../components/organizations/EditAgentModal'
 import AddAgentModal from '../../components/organizations/AddAgentModal'
 import AddManagerModal from '../../components/organizations/AddManagerModal'
-import PageBanner from '../../components/ui/PageBanner'
+import PageBanner from '@shared/components/ui/PageBanner'
 import LeadAssignmentModal from '../../components/organizations/LeadAssignmentModal'
 import ReassignManagerAgentsModal from '../../components/organizations/ReassignManagerAgentsModal'
 import ReassignAgentLeadsModal from '../../components/organizations/ReassignAgentLeadsModal'
 import './MyOrganization.css'
-import StatCard from '../../components/StatCards'
+import StatCard from '@shared/components/StatCards'
 
 // Simple Lead type definition (replace with proper Database type when available)
 type Lead = {
@@ -47,7 +47,7 @@ import {
   resolveOrgTeamItemsPerPage,
   TEAM_ITEMS_PER_PAGE_OPTIONS,
   withTeamItemsPerPageInSearchParams,
-} from '../../utils/pagination'
+} from '@shared/utils/pagination'
 
 type OrgHierarchyViewMode = 'hierarchy' | 'top-level'
 

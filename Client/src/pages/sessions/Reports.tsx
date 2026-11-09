@@ -1,17 +1,17 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { useSocketContext } from '../../hooks/useSocketContext'
-import { useProfile } from '../../hooks/useProfile'
-import { usePermissions } from '../../components/layout/permissions-context'
+import { useSocketContext } from '@shared/hooks/useSocketContext'
+import { useProfile } from '@shared/hooks/useProfile'
+import { usePermissions } from '@core/auth/permissions-context'
 import {
   canSelectPerformanceReportUsers,
   canViewPerformanceReports,
   isOrgWideSessionViewer,
-} from '../../utils/teamSessionAccess'
-import { hasTeamVisibility } from '../../utils/teamVisibility'
-import { UserService } from '../../services/userService'
-import type { CrmUserProfile } from '../../types/user'
+} from '@shared/utils/teamSessionAccess'
+import { hasTeamVisibility } from '@shared/utils/teamVisibility'
+import { UserService } from '@shared/api/userService'
+import type { CrmUserProfile } from '@shared/types/user'
 import { toast } from 'sonner'
-import StatCard from '../../components/StatCards'
+import StatCard from '@shared/components/StatCards'
 import {
   PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend,
   BarChart, Bar, XAxis, YAxis, CartesianGrid

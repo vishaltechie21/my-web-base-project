@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Swal from 'sweetalert2'
-import { useProfile } from '../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { ProjectService } from '../../services/projectService'
 import { timelineService } from '../../services/timelineService'
 import { fetchLeadByIdApi, updateLeadApi } from '../../services/leadsServerApi'
@@ -14,12 +14,12 @@ import {
 } from '../../services/dealInventoryReadApi'
 import { QuotationService } from '../../services/quotationService'
 import { UnitSelectionList } from './UnitSelectionList'
-import { formatDate } from '../../utils/dateFormat'
+import { formatDate } from '@shared/utils/dateFormat'
 import type { Project, ProjectWithPlots, HoldEntry } from '../../types/project'
-import type { CrmUserProfile } from '../../types/user'
-import { hasPermissionSync } from '../../utils/permissions'
+import type { CrmUserProfile } from '@shared/types/user'
+import { hasPermissionSync } from '@shared/utils/permissions'
 import OtpVerificationModal from '../OtpVerificationModal'
-import { API_BASE_URL } from '../../api'
+import { API_BASE_URL } from '@core/http/api'
 
 const bringSwalToFront = () => {
   const container = document.querySelector('.swal2-container') as HTMLElement | null

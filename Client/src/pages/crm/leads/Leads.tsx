@@ -1,22 +1,22 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
-import { StatCard } from '../../../components/StatCards'
+import { StatCard } from '@shared/components/StatCards'
 import { useNavigate, useSearchParams, useParams, useLocation } from 'react-router-dom'
-import PageBanner from '../../../components/ui/PageBanner'
-import type { Database } from '../../../types/db'
+import PageBanner from '@shared/components/ui/PageBanner'
+import type { Database } from '@shared/types/db'
 import Swal from 'sweetalert2'
-import { useProfile } from '../../../hooks/useProfile'
-import { sendLeadAssignmentNotifications } from '../../../utils/notifications'
+import { useProfile } from '@shared/hooks/useProfile'
+import { sendLeadAssignmentNotifications } from '@shared/utils/notifications'
 import { createAutoTimelineEvent } from '../../../utils/timelineUtils'
 import LeadSourceStats from '../../../components/LeadSourceStats'
-import { useActivityLog } from '../../../hooks/useActivityLog'
+import { useActivityLog } from '@shared/hooks/useActivityLog'
 import { FilterUtils } from '../../../utils/filterUtils'
 import type { FilterGroup } from '../../../types/filter'
-import { useDebounce } from '../../../hooks/useDebounce'
-import { useFilterClearGuard } from '../../../hooks/useUnsavedChangesPrompt'
-import ZohoStyleFilterPanel from '../../../components/filters/FilterSlidebar'
-import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../../components/filters/FilterSlidebar'
-import { pageAgentsFromAssignedRows } from '../../../utils/pageAgentOptions'
-import { API_BASE_URL } from '../../../api'
+import { useDebounce } from '@shared/hooks/useDebounce'
+import { useFilterClearGuard } from '@shared/hooks/useUnsavedChangesPrompt'
+import ZohoStyleFilterPanel from '@shared/components/filters/FilterSlidebar'
+import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '@shared/components/filters/FilterSlidebar'
+import { pageAgentsFromAssignedRows } from '@shared/utils/pageAgentOptions'
+import { API_BASE_URL } from '@core/http/api'
 import {
   bulkAssignLeadsApi,
   bulkDeleteLeadsApi,
@@ -29,22 +29,22 @@ import {
   fetchUserForAssignment,
   updateLeadApi
 } from '../../../services/leadsServerApi'
-import { withItemsPerPageInSearchParams, parseItemsPerPageParam } from '../../../utils/pagination'
-import { removeSingleZohoFilterValue } from '../../../utils/zohoFilters'
-import { FieldSelectionModal } from '../../../components/modals/FieldSelectionModal'
-import Loader from '../../../components/Loader'
+import { withItemsPerPageInSearchParams, parseItemsPerPageParam } from '@shared/utils/pagination'
+import { removeSingleZohoFilterValue } from '@shared/utils/zohoFilters'
+import { FieldSelectionModal } from '@shared/components/modals/FieldSelectionModal'
+import Loader from '@shared/components/Loader'
 import { LEAD_EXPORT_FIELDS, ExportUtils } from '../../../utils/exportUtils'
 import TaskWidget from '../../../components/TaskWidget'
-import { CustomSelect } from '../../../components/ui/CustomSelect'
-import { usePermissions } from '../../../components/layout/permissions-context'
-import { useFeatures } from '../../../hooks/useFeatures'
+import { CustomSelect } from '@shared/components/ui/CustomSelect'
+import { usePermissions } from '@core/auth/permissions-context'
+import { useFeatures } from '@shared/hooks/useFeatures'
 import {
   canUserViewLeads,
   canUserViewLeadProfile,
   canUserAssignLead,
   canUserExportLeads,
   canUserFilterLeadsByAgent,
-} from '../../../utils/crmAccess'
+} from '@shared/utils/crmAccess'
 
 const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
 const LEADS_ITEMS_PER_PAGE_STORAGE_KEY = 'leads-items-per-page'

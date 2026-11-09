@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useProfile } from '../../../hooks/useProfile';
+import { useProfile } from '@shared/hooks/useProfile';
 import { useGoogleAdsAccount } from '../../../hooks/useGoogleAdsData';
 import type { GoogleAdsAd } from '../../../types/google-ads';
 import { GoogleAdsManagementService } from '../../../services/GoogleAdsManagementService';

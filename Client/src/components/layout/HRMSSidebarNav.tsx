@@ -1,14 +1,14 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { useState, useEffect, useRef, type MouseEvent, useMemo } from "react";
-import { useProfile } from "../../hooks/useProfile";
-import { hasPermissionSync } from "../../utils/permissions";
-import { hasFeatureSync } from "../../utils/features";
-import { usePermissions } from "./permissions-context";
-import { useNavigationGuard } from "../../hooks/useNavigationGuard";
-import { hasTeamVisibility } from "../../utils/teamVisibility";
-import { isHrmsTeamOnly } from "../../utils/hrmsTeamOnly";
-import { SessionContextApi } from "../../services/sessionContextService";
-import Avatar from "../Avatar";
+import { useProfile } from "@shared/hooks/useProfile";
+import { hasPermissionSync } from "@shared/utils/permissions";
+import { hasFeatureSync } from "@shared/utils/features";
+import { usePermissions } from "@core/auth/permissions-context";
+import { useNavigationGuard } from "@shared/hooks/useNavigationGuard";
+import { hasTeamVisibility } from "@shared/utils/teamVisibility";
+import { isHrmsTeamOnly } from "@shared/utils/hrmsTeamOnly";
+import { SessionContextApi } from "@core/auth/sessionContextService";
+import Avatar from "@shared/components/Avatar";
 
 type DisabledAttemptHandler = (to?: string) => void;
 

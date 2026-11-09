@@ -64,7 +64,7 @@ export interface Manager {
   agents?: Agent[];
 }
 
-import type { CrmRole } from './user';
+import type { CrmRole } from '@shared/types/user';
 
 // Agent interface (for manager-agent relationships)
 export interface Agent {

@@ -1,15 +1,15 @@
 import { useState, useEffect, useMemo } from 'react'
-import { useProfile } from '../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { DocumentService } from '../../services/documentService'
 import { EmployeeService } from '../../services/employeeService'
-import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
-import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
+import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '@shared/components/filters/FilterSlidebar'
+import ActiveFiltersIndicator from '@shared/components/filters/ActiveFiltersIndicator'
 import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
-import type { CrmUserProfile } from '../../types/user'
-import Loader from '../../components/Loader'
-import { StatCard } from '../../components/StatCards'
-import { validateInputLength, sanitizeTitleInput, validateTitleInput, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers'
+import type { CrmUserProfile } from '@shared/types/user'
+import Loader from '@shared/components/Loader'
+import { StatCard } from '@shared/components/StatCards'
+import { validateInputLength, sanitizeTitleInput, validateTitleInput, MAX_TITLE_LENGTH } from '@shared/utils/inputSanitizers'
 
 // Extended type for documents with joined user relations
 interface HRMSDocumentWithRelations extends HRMSDocument {

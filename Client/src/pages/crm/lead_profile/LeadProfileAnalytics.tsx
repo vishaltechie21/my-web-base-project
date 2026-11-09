@@ -1,4 +1,4 @@
-import type { Database } from '../../../types/db'
+import type { Database } from '@shared/types/db'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 

@@ -1,12 +1,12 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useProfile } from '../../hooks/useProfile';
-import { useHRMSOrganization } from '../../hooks/useHRMSOrganization';
+import { useProfile } from '@shared/hooks/useProfile';
+import { useHRMSOrganization } from '@shared/hooks/useHRMSOrganization';
 import { FeedbackService } from '../../services/feedbackService';
 import { DocumentService } from '../../services/documentService';
 import type { Feedback, FeedbackStatus, FeedbackAttachment } from '../../types/feedback';
-import type { CrmUserProfile } from '../../types/user';
-import { supabase } from '../../lib/supabase';
+import type { CrmUserProfile } from '@shared/types/user';
+import { supabase } from '@core/supabase/client';
 
 function AttachmentPreview({ attachment, onDownload, user }: { attachment: FeedbackAttachment, onDownload: (a: FeedbackAttachment) => void, user: CrmUserProfile | null }) {
   const [isOpen, setIsOpen] = useState(false);

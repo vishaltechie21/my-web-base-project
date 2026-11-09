@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { OffboardingService } from '../../../services/offboardingService'
-import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../../components/filters/FilterSlidebar'
-import ActiveFiltersIndicator from '../../../components/filters/ActiveFiltersIndicator'
+import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '@shared/components/filters/FilterSlidebar'
+import ActiveFiltersIndicator from '@shared/components/filters/ActiveFiltersIndicator'
 import type { OffboardingListItem, OnboardingStatus } from '../../../types/hrms'
-import { formatDate } from '../../../utils/dateFormat'
-import Loader from '../../../components/Loader'
+import { formatDate } from '@shared/utils/dateFormat'
+import Loader from '@shared/components/Loader'
 import { StatCard } from '../dashboard/components/StatCard'
 
 const STATUS_BADGE: Record<OnboardingStatus, string> = {

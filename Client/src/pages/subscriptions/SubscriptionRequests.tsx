@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Swal from 'sweetalert2'
 import { SubscriptionService } from '../../services/subscriptionService'
-import type { OrgSubscriptionRequest, ProcessSubscriptionRequestInput, SubscriptionRequestStatus } from '../../types/subscription'
-import { formatDate, moduleLabel, requestStatusBadgeClass } from '../../utils/subscriptionUtils'
+import type { OrgSubscriptionRequest, ProcessSubscriptionRequestInput, SubscriptionRequestStatus } from '@shared/types/subscription'
+import { formatDate, moduleLabel, requestStatusBadgeClass } from '@shared/utils/subscriptionUtils'
 
 const statusFilters: Array<SubscriptionRequestStatus | 'all'> = ['all', 'pending', 'approved', 'rejected']
 

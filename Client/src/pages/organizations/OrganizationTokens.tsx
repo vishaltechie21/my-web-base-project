@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../../lib/supabase';
-import { useProfile } from '../../hooks/useProfile';
+import { supabase } from '@core/supabase/client';
+import { useProfile } from '@shared/hooks/useProfile';
 import Swal from 'sweetalert2';
-import { API_BASE_URL } from '../../api';
-import Loader from '../../components/Loader';
+import { API_BASE_URL } from '@core/http/api';
+import Loader from '@shared/components/Loader';
 
 interface OrganizationToken {
   id: string;

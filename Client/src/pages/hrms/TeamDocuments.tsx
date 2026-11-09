@@ -1,15 +1,15 @@
 import { useState, useEffect, useMemo } from 'react'
-import { useProfile } from '../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { DocumentService } from '../../services/documentService'
-import { UserService } from '../../services/userService'
-import { useActivityLog } from '../../hooks/useActivityLog'
+import { UserService } from '@shared/api/userService'
+import { useActivityLog } from '@shared/hooks/useActivityLog'
 import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
-import type { CrmUserProfile } from '../../types/user'
-import Loader from '../../components/Loader'
-import { validateInputLength, sanitizeTitleInput, validateTitleInput } from '../../utils/inputSanitizers'
+import type { CrmUserProfile } from '@shared/types/user'
+import Loader from '@shared/components/Loader'
+import { validateInputLength, sanitizeTitleInput, validateTitleInput } from '@shared/utils/inputSanitizers'
 import { StatCard } from './dashboard/components/StatCard'
-import { hasTeamVisibility } from '../../utils/teamVisibility'
+import { hasTeamVisibility } from '@shared/utils/teamVisibility'
 
 type TeamDocument = HRMSDocument & {
     user?: { id: string; name: string; email?: string } | null

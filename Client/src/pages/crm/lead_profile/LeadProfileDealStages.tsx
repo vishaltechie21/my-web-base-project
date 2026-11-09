@@ -1,11 +1,11 @@
 import React from 'react'
 import type { Dispatch, SetStateAction } from 'react'
-import type { Database } from '../../../types/db'
-import { formatDate } from '../../../utils/dateFormat'
-import { useProfile } from '../../../hooks/useProfile'
-import { useAuthorizationAccess } from '../../../components/layout/authorization-context'
-import { canUserProgressDealStage } from '../../../utils/crmAccess'
-import { hasPermissionSync } from '../../../utils/permissions'
+import type { Database } from '@shared/types/db'
+import { formatDate } from '@shared/utils/dateFormat'
+import { useProfile } from '@shared/hooks/useProfile'
+import { useAuthorizationAccess } from '@core/auth/authorization-context'
+import { canUserProgressDealStage } from '@shared/utils/crmAccess'
+import { hasPermissionSync } from '@shared/utils/permissions'
 
 /**
  * Deal stage progress navigator for lead profiles.

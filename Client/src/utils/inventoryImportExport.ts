@@ -1,13 +1,13 @@
 import * as XLSX from 'xlsx'
 import Swal from 'sweetalert2'
 import { ProjectService } from '../services/projectService'
-import { UserService } from '../services/userService'
-import { formatDatePreserveInput } from './dateFormat'
+import { UserService } from '@shared/api/userService'
+import { formatDatePreserveInput } from '@shared/utils/dateFormat'
 import { STATUS_LABELS } from '../constants/inventory'
 import type { ProjectWithPlots, Plot } from '../types/project'
-import type { CrmUserProfile } from '../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 import type { QuotationHoldInfo } from '../constants/inventory'
-import { API_BASE_URL, getAuthHeaders } from '../api'
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 
 /**
  * Parse plot size from string (e.g., "1200 sqft" -> { value: 1200, unit: "sqft" })

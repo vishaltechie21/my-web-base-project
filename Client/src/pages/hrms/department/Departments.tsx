@@ -1,14 +1,14 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { UserService } from "../../../services/userService";
+import { UserService } from "@shared/api/userService";
 import { DepartmentService, type Department } from "../../../services/departmentService";
-import Loader from "../../../components/Loader";
+import Loader from "@shared/components/Loader";
 import Swal from "sweetalert2";
-import type { CrmUserProfile } from "../../../types/user";
-import { mapToCrmUserProfile } from "../../../types/user";
+import type { CrmUserProfile } from "@shared/types/user";
+import { mapToCrmUserProfile } from "@shared/types/user";
 import { StatCard } from "../dashboard/components/StatCard";
-import { supabase } from "../../../lib/supabase";
-import { useProfile } from "../../../hooks/useProfile";
+import { supabase } from "@core/supabase/client";
+import { useProfile } from "@shared/hooks/useProfile";
 
 type DepartmentType = "calling" | "non_calling";
 type UserRoleFilter = "administrator" | "organization" | "manager" | "hr" | "agent" | "other";

@@ -1,5 +1,5 @@
-import { API_BASE_URL, getAuthHeaders } from '../api';
-import { supabase } from '../lib/supabase';
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
+import { supabase } from '@core/supabase/client';
 import type {
   AssignmentMethod,
   AssignmentRule,
@@ -9,7 +9,7 @@ import type {
   Agent,
   RecruitmentHrUser,
 } from '../types/assignment';
-import type { CrmUserProfile, CrmRole } from '../types/user';
+import type { CrmUserProfile, CrmRole } from '@shared/types/user';
 import { ProjectAgentService } from './projectAgentService';
 
 const getHeaders = () => ({

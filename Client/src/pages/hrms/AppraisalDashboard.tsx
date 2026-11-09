@@ -2,8 +2,8 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { EmployeeService } from "../../services/employeeService";
 import { PerformanceService } from "../../services/performanceService";
-import { useProfile } from "../../hooks/useProfile";
-import type { CrmUserProfile } from "../../types/user";
+import { useProfile } from "@shared/hooks/useProfile";
+import type { CrmUserProfile } from "@shared/types/user";
 import type { Appraisal } from "../../types/hrms";
 import { StatCard } from "./dashboard/components/StatCard";
 

@@ -8,8 +8,8 @@ import type {
   SubscriptionDetailsResponse,
   SubscriptionPlanTemplate,
   SubscriptionRequestType,
-} from '../../types/subscription'
-import type { CRMFeature } from '../../types/user'
+} from '@shared/types/subscription'
+import type { CRMFeature } from '@shared/types/user'
 import {
   daysRemaining,
   formatCurrency,
@@ -20,7 +20,7 @@ import {
   requestStatusBadgeClass,
   statusBadgeClass,
   subscriptionTypeBadgeClass,
-} from '../../utils/subscriptionUtils'
+} from '@shared/utils/subscriptionUtils'
 
 interface RequestFormState {
   requestType: SubscriptionRequestType

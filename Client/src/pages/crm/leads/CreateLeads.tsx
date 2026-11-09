@@ -6,17 +6,17 @@ import React, {
   useCallback,
 } from "react";
 import { useNavigate, type NavigateOptions, type To } from "react-router-dom";
-import { useProfile } from "../../../hooks/useProfile";
-import { usePermissions } from "../../../components/layout/permissions-context";
-import { API_BASE_URL, getAuthHeaders } from "../../../api";
-import type { Database } from "../../../types/db";
-import { sendNewLeadNotification } from "../../../utils/notifications";
+import { useProfile } from "@shared/hooks/useProfile";
+import { usePermissions } from "@core/auth/permissions-context";
+import { API_BASE_URL, getAuthHeaders } from "@core/http/api";
+import type { Database } from "@shared/types/db";
+import { sendNewLeadNotification } from "@shared/utils/notifications";
 import { createAutoTimelineEvent } from "../../../utils/timelineUtils";
 import Swal from "sweetalert2";
-import { useUnsavedChangesPrompt } from "../../../hooks/useUnsavedChangesPrompt";
-import { useNavigationGuard } from "../../../hooks/useNavigationGuard";
-import { useFormContext } from "../../../hooks/useFormContext";
-import { useActivityLog } from "../../../hooks/useActivityLog";
+import { useUnsavedChangesPrompt } from "@shared/hooks/useUnsavedChangesPrompt";
+import { useNavigationGuard } from "@shared/hooks/useNavigationGuard";
+import { useFormContext } from "@shared/hooks/useFormContext";
+import { useActivityLog } from "@shared/hooks/useActivityLog";
 import {
   sanitizeAlphabeticInput,
   validateNameInput,
@@ -30,8 +30,8 @@ import {
   MAX_ADDRESS_LENGTH,
   MAX_GENERAL_TEXT_LENGTH,
   MAX_TITLE_LENGTH,
-} from "../../../utils/inputSanitizers";
-import { shouldAutoAssignLeadToCreator } from "../../../utils/crmAccess";
+} from "@shared/utils/inputSanitizers";
+import { shouldAutoAssignLeadToCreator } from "@shared/utils/crmAccess";
 
 type LeadFormState = {
   id: string;

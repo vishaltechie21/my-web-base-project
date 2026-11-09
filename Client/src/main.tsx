@@ -2,8 +2,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import '@fortawesome/fontawesome-free/css/all.min.css'
-import { loadRuntimePublicConfig } from './config/runtimeConfig'
-import { installApiActivityInterceptor } from './utils/apiActivityInterceptor'
+import { loadRuntimePublicConfig } from '@shared/config/runtimeConfig'
+import { installApiActivityInterceptor } from '@shared/utils/apiActivityInterceptor'
 
 // Install global API interceptor to track all mutations across all pages
 installApiActivityInterceptor()
@@ -21,7 +21,7 @@ if ('serviceWorker' in navigator) {
 }
 
 import { QueryClientProvider } from '@tanstack/react-query'
-import { queryClient } from './lib/queryClient'
+import { queryClient } from '@core/http/queryClient'
 
 async function bootstrap() {
   await loadRuntimePublicConfig()

@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react'
-import { useProfile } from '../../hooks/useProfile'
-import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
-import Loader from '../../components/Loader'
+import { useProfile } from '@shared/hooks/useProfile'
+import { useHRMSOrganization } from '@shared/hooks/useHRMSOrganization'
+import Loader from '@shared/components/Loader'
 import { ShiftService } from '../../services/shiftService'
 import { WorkingDayPlanService, DAY_LABELS, ALL_WEEK_DAYS } from '../../services/workingDayPlanService'
 import Swal from 'sweetalert2'
 import type { WorkingShift, CreateShiftData, WorkingDayPlan, WeekDay } from '../../types/hrms'
-import { usePermissions } from '../../components/layout/permissions-context'
-import { hasPermissionSync } from '../../utils/permissions'
+import { usePermissions } from '@core/auth/permissions-context'
+import { hasPermissionSync } from '@shared/utils/permissions'
 
 interface PlanFormState {
   plan_name: string

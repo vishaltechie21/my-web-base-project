@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
-import { useProfile } from '../../hooks/useProfile';
+import { useProfile } from '@shared/hooks/useProfile';
 import { EmailService } from '../../services/emailService';
-import { NotificationService } from '../../services/notificationService';
+import { NotificationService } from '@shared/api/notificationService';
 import Swal from 'sweetalert2';
 
 export default function CommunicationsTest() {

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { WebsiteManagementService } from '../../../services/websiteManagementService';
-import { supabase } from '../../../lib/supabase';
-import { API_BASE_URL } from '../../../api';
+import { supabase } from '@core/supabase/client';
+import { API_BASE_URL } from '@core/http/api';
 
 interface AssignmentRule {
   id: string;

@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import Swal from 'sweetalert2'
-import type { CrmUserProfile } from '../../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 import {
   sanitizeAlphabeticInput,
   validateNameInput,
@@ -8,7 +8,7 @@ import {
   validateEmailFormat,
   MAX_NAME_LENGTH,
   MAX_EMAIL_LENGTH
-} from '../../utils/inputSanitizers'
+} from '@shared/utils/inputSanitizers'
 import OrganizationPasswordReset from './OrganizationPasswordReset'
 
 interface EditManagerModalProps {

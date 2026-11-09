@@ -1,12 +1,12 @@
 import { useParams, useNavigate } from 'react-router-dom'
 import { useState, useEffect, useRef } from 'react'
 import axios from 'axios'
-import { API_BASE_URL } from '../../../api'
+import { API_BASE_URL } from '@core/http/api'
 import { createWhatsAppTimelineEvent } from '../../../utils/timelineUtils';
 import { whatsappService } from '../../../services/whatsappService';
 import { timelineService } from '../../../services/timelineService';
-import { supabase } from '../../../lib/supabase';
-import { metaSocket } from '../../../lib/socket';
+import { supabase } from '@core/supabase/client';
+import { metaSocket } from '@core/realtime/socket';
 import type { WhatsAppTemplate } from '../../../services/whatsappService';
 
 interface Message {

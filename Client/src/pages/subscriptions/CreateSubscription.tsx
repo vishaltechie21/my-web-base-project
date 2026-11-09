@@ -2,15 +2,15 @@ import { useEffect, useMemo, useState, useCallback, type FormEvent } from 'react
 import { useNavigate } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { SubscriptionService } from '../../services/subscriptionService'
-import { UserService } from '../../services/userService'
+import { UserService } from '@shared/api/userService'
 import type {
   CreateSubscriptionInput,
   SubscriptionAddonModule,
   SubscriptionPlanTemplate,
   SubscriptionType,
-} from '../../types/subscription'
-import type { CRMFeature, CrmUserProfile } from '../../types/user'
-import { formatCurrency, moduleDescription, moduleIcon, moduleLabel } from '../../utils/subscriptionUtils'
+} from '@shared/types/subscription'
+import type { CRMFeature, CrmUserProfile } from '@shared/types/user'
+import { formatCurrency, moduleDescription, moduleIcon, moduleLabel } from '@shared/utils/subscriptionUtils'
 
 interface CreateSubscriptionForm {
   organizationId: string

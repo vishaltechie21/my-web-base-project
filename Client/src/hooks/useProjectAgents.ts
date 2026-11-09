@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import type { CrmUserProfile } from '../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 import { ProjectAgentService } from '../services/projectAgentService'
 import { RuleManagementService } from '../services/ruleManagementService'
 

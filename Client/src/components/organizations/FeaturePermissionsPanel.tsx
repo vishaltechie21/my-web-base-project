@@ -1,13 +1,13 @@
 import { useState } from 'react'
-import type { CRMFeature, OrganizationPermission } from '../../types/user'
-import { CRM_FEATURES, HRMS_FEATURES, FEATURE_DESCRIPTIONS, FEATURE_ICONS } from '../../utils/features'
+import type { CRMFeature, OrganizationPermission } from '@shared/types/user'
+import { CRM_FEATURES, HRMS_FEATURES, FEATURE_DESCRIPTIONS, FEATURE_ICONS } from '@shared/utils/features'
 import {
   getAvailablePermissions,
   getPermissionsForFeature,
   getRequiredFeatureForPermission,
-} from '../../utils/permissions'
-import { FEATURE_PAGES } from '../../config/featurePages'
-import { getFeatureDisplayName } from '../../config/featureDisplayNames'
+} from '@shared/utils/permissions'
+import { FEATURE_PAGES } from '@shared/config/featurePages'
+import { getFeatureDisplayName } from '@shared/config/featureDisplayNames'
 
 export interface FeaturePermissionsPanelProps {
   selectedFeatures: CRMFeature[]

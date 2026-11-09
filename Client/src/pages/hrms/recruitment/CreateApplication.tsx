@@ -1,14 +1,14 @@
 import { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import {
   createJobApplication,
   uploadResumeFile,
   type CreateJobApplicationPayload,
 } from '../../../services/recruitmentService'
-import { API_BASE_URL, getAuthHeaders } from '../../../api'
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 import { HrManagementService, type HrUser } from '../../../services/hrManagementService'
-import Loader from '../../../components/Loader'
+import Loader from '@shared/components/Loader'
 import Swal from 'sweetalert2'
 
 const ACCEPTED_EXTENSIONS = '.pdf,.doc,.docx'

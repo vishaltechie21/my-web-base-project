@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import Swal from 'sweetalert2'
-import Loader from '../../../components/Loader'
-import TimelineView from '../../../components/TimelineView'
+import Loader from '@shared/components/Loader'
+import TimelineView from '@shared/components/TimelineView'
 import {
   fetchJobApplicationById,
   updateJobApplicationStatus,

@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
-import { API_BASE_URL } from '../../../api';
-import { supabase } from '../../../lib/supabase';
-import { useProfile } from '../../../hooks/useProfile';
-import PasswordInput from '../../../components/PasswordInput';
+import { API_BASE_URL } from '@core/http/api';
+import { supabase } from '@core/supabase/client';
+import { useProfile } from '@shared/hooks/useProfile';
+import PasswordInput from '@shared/components/PasswordInput';
 
 interface TataTeleConfig {
   id?: string;

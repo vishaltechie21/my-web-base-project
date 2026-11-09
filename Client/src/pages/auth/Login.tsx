@@ -1,10 +1,10 @@
 import type { FormEvent, ChangeEvent } from 'react'
 import { useState, useRef, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { useAuth } from '../../components/layout/auth-context'
-import { validatePasswordLength } from '../../utils/inputSanitizers'
+import { useAuth } from '@core/auth/auth-context'
+import { validatePasswordLength } from '@shared/utils/inputSanitizers'
 import { AnimatePresence, motion } from 'framer-motion'
-import VLogoLoader from '../../components/VLogoLoader'
+import VLogoLoader from '@shared/components/VLogoLoader'
 
 /* ─── Right-panel feature list ─── */
 const FEATURES = [

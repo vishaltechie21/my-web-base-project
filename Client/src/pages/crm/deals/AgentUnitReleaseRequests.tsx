@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { unitReleaseRequestService } from '../../../services/unitReleaseRequestService'
 import type { UnitReleaseRequestWithRelations } from '../../../types/unitRelease'
-import { formatDate } from '../../../utils/dateFormat'
+import { formatDate } from '@shared/utils/dateFormat'
 
 export default function AgentUnitReleaseRequests() {
   const { data: profile } = useProfile()

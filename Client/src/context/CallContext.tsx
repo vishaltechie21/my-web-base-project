@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import type { ReactNode } from 'react';
-import { supabase } from '../lib/supabase';
-import { useProfile } from '../hooks/useProfile';
+import { supabase } from '@core/supabase/client';
+import { useProfile } from '@shared/hooks/useProfile';
 import { tataTeleAPI } from '../lib/tata-tele-api';
 import { aiCallingAPI } from '../lib/ai-calling-api';
 import { callerdeskAPI } from '../lib/callerdesk-api';
@@ -10,7 +10,7 @@ import type { AICallInitiateResponse } from '../lib/ai-calling-api';
 import type { InitiateCallResponse as CallerDeskInitiateResponse } from '../lib/callerdesk-api';
 import Swal from 'sweetalert2';
 import { CallContext, type CallStatus, type ActiveCall } from './CallContextDef';
-import { API_BASE_URL, getAuthHeaders } from '../api';
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
 
 export function CallProvider({ children }: { children: ReactNode }) {
     const { data: user } = useProfile();

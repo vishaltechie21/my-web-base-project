@@ -1,7 +1,7 @@
 import React from 'react';
-import { useProfile } from '../../hooks/useProfile';
+import { useProfile } from '@shared/hooks/useProfile';
 import EmployeePayrollView from './EmployeePayrollView';
-import Loader from '../../components/Loader';
+import Loader from '@shared/components/Loader';
 
 export default function MySalary() {
   const { data: profile, loading } = useProfile();

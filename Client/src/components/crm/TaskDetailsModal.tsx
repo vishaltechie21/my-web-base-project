@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigate, type NavigateOptions, type To } from 'react-router-dom'
 import { TaskService } from '../../services/taskService'
-import { useProfile } from '../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import type { TaskWithDetails, TaskStatus, TaskPriority, TaskMetadata } from '../../types/timeline'
 import Swal from 'sweetalert2'
-import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
-import { useNavigationGuard } from '../../hooks/useNavigationGuard'
-import { validateInputLength, MAX_GENERAL_TEXT_LENGTH } from '../../utils/inputSanitizers'
+import { useUnsavedChangesPrompt } from '@shared/hooks/useUnsavedChangesPrompt'
+import { useNavigationGuard } from '@shared/hooks/useNavigationGuard'
+import { validateInputLength, MAX_GENERAL_TEXT_LENGTH } from '@shared/utils/inputSanitizers'
 
 interface TaskDetailsModalProps {
   isOpen: boolean

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useProfile } from '../../../hooks/useProfile';
-import { supabase } from '../../../lib/supabase';
+import { useProfile } from '@shared/hooks/useProfile';
+import { supabase } from '@core/supabase/client';
 import { createGoogleAdsAPI } from '../../../lib/google-ads-api';
 import { GoogleAdsManagementService } from '../../../services/GoogleAdsManagementService';
 // import { linkedinAdsAPI } from '../../../lib/linkedin-ads-api';
@@ -9,7 +9,7 @@ import { GoogleAdsManagementService } from '../../../services/GoogleAdsManagemen
 import Swal from 'sweetalert2';
 import RuleSelectionModal from '../../../components/integrations/RuleSelectionModal';
 import PlatformConfigModal from '../../../components/integrations/PlatformConfigModal';
-import { API_BASE_URL } from '../../../api';
+import { API_BASE_URL } from '@core/http/api';
 
 interface MetaWebhookConfigRow {
   id: string;

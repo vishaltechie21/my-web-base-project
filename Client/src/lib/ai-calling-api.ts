@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../api';
+import { API_BASE_URL } from '@core/http/api';
 
 export interface AICallLeadData {
   full_name?: string;

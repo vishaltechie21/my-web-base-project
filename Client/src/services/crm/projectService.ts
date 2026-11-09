@@ -1,7 +1,7 @@
-import { API_BASE_URL, getAuthHeaders } from '../../api'
-import type { CrmUserProfile } from '../../types/user'
-import { metaSocket } from '../../lib/socket'
-import { UploadService } from '../uploadService'
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
+import type { CrmUserProfile } from '@shared/types/user'
+import { metaSocket } from '@core/realtime/socket'
+import { UploadService } from '@shared/api/uploadService'
 import type {
   Project,
   Block,

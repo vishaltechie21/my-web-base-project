@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useProfile } from '../../hooks/useProfile';
-import { useHRMSOrganization } from '../../hooks/useHRMSOrganization';
+import { useProfile } from '@shared/hooks/useProfile';
+import { useHRMSOrganization } from '@shared/hooks/useHRMSOrganization';
 import { FeedbackService } from '../../services/feedbackService';
 import type { Feedback, FeedbackPriority, FeedbackStatus } from '../../types/feedback';
 import Swal from 'sweetalert2';

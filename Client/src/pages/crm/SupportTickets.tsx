@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatDistanceToNow } from "date-fns";
 import { useNavigate } from "react-router-dom";
-import PageBanner from "../../components/ui/PageBanner";
+import PageBanner from "@shared/components/ui/PageBanner";
 import CreateSupportTicketModal from "../../components/CreateSupportTicketModal";
-import StatCard from "../../components/StatCards";
+import StatCard from "@shared/components/StatCards";
 import { SupportTicketService } from "../../services/supportTicketService";
-import { usePermissions } from "../../components/layout/permissions-context";
+import { usePermissions } from "@core/auth/permissions-context";
 import type {
   SupportTicket,
   TicketCounts,

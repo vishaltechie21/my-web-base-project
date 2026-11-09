@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { useTimeline } from '../../hooks/useTimeline';
+import { useTimeline } from '@shared/hooks/useTimeline';
 import type { CreateTimelineEventData } from '../../services/timelineService';
 import type { TimelineEventType, TimelineEventSubtype } from '../../types/timeline';
-import { formatDate } from '../../utils/dateFormat';
+import { formatDate } from '@shared/utils/dateFormat';
 
 interface TimelineProps {
   leadId: string;

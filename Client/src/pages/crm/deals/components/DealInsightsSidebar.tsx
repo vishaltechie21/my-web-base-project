@@ -1,5 +1,5 @@
-import type { Database } from '../../../../types/db'
-import { useProfile } from '../../../../hooks/useProfile'
+import type { Database } from '@shared/types/db'
+import { useProfile } from '@shared/hooks/useProfile'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 

@@ -1,5 +1,5 @@
-import { useProfile } from '../../hooks/useProfile'
-import Loader from '../Loader'
+import { useProfile } from '@shared/hooks/useProfile'
+import Loader from '@shared/components/Loader'
 import AgentUnitReleaseRequests from '../../pages/deals/AgentUnitReleaseRequests'
 import UnitReleaseRequests from '../../pages/manager/UnitReleaseRequests'
 

@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import type { WorkingShift, AttendanceStatus, AttendanceSource } from '../../../types/hrms'
-import type { CrmUserProfile } from '../../../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 import { StatCard } from '../dashboard/components/StatCard'
 
 export interface AttendanceDisplayRecord {

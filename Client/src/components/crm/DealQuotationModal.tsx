@@ -11,17 +11,17 @@ import {
   fetchPendingReleaseRequestsForPlots
 } from '../../services/dealInventoryReadApi'
 import { QuotationService } from '../../services/quotationService'
-import { useProfile } from '../../hooks/useProfile'
-import { NumberInput } from '../NumberInput'
+import { useProfile } from '@shared/hooks/useProfile'
+import { NumberInput } from '@shared/components/NumberInput'
 import { UnitSelectionList } from './UnitSelectionList'
-import { useFeatures } from '../../hooks/useFeatures'
-import { usePermissions } from '../layout/permissions-context'
-import { useAuthorizationAccess } from '../layout/authorization-context'
-import { canSelectProjectInDealStage } from '../../utils/unitsAccess'
-import { formatDate } from '../../utils/dateFormat'
-import { validateNotesInput, sanitizeNotesInput } from '../../utils/inputSanitizers'
+import { useFeatures } from '@shared/hooks/useFeatures'
+import { usePermissions } from '@core/auth/permissions-context'
+import { useAuthorizationAccess } from '@core/auth/authorization-context'
+import { canSelectProjectInDealStage } from '@shared/utils/unitsAccess'
+import { formatDate } from '@shared/utils/dateFormat'
+import { validateNotesInput, sanitizeNotesInput } from '@shared/utils/inputSanitizers'
 import type { Project, ProjectWithPlots, Plot, HoldEntry } from '../../types/project'
-import type { Json } from '../../types/db'
+import type { Json } from '@shared/types/db'
 
 interface DealQuotationModalProps {
   isOpen: boolean

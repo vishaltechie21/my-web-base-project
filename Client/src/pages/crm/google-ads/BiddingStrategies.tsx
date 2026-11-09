@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useProfile } from '../../../hooks/useProfile';
+import { useProfile } from '@shared/hooks/useProfile';
 import { useGoogleAdsAccount, useGoogleAdsBiddingStrategies, useGoogleAdsSync } from '../../../hooks/useGoogleAdsData';
 import { GoogleAdsManagementService } from '../../../services/GoogleAdsManagementService';
 import GoogleAdsEmptyState from '../../../components/google-ads/GoogleAdsEmptyState';

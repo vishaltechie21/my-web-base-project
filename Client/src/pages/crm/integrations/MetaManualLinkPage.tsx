@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { useProfile } from '../../../hooks/useProfile';
-import { API_BASE_URL } from '../../../api';
+import { useProfile } from '@shared/hooks/useProfile';
+import { API_BASE_URL } from '@core/http/api';
 
 interface MetaForm {
     id: string;

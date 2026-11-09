@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useProfile } from '../../hooks/useProfile'
-import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
-import Loader from '../../components/Loader'
-import { UserService } from '../../services/userService'
+import { useProfile } from '@shared/hooks/useProfile'
+import { getRoleBasedRoute } from '@shared/utils/roleBasedRoutes'
+import Loader from '@shared/components/Loader'
+import { UserService } from '@shared/api/userService'
 
 interface IndependentUser {
   id: string

@@ -1,34 +1,34 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useProfile } from '../../hooks/useProfile'
-import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
-import Loader from '../../components/Loader'
-import PageBanner from '../../components/ui/PageBanner'
-import { StatCard } from '../../components/StatCards'
+import { useProfile } from '@shared/hooks/useProfile'
+import { useHRMSOrganization } from '@shared/hooks/useHRMSOrganization'
+import Loader from '@shared/components/Loader'
+import PageBanner from '@shared/components/ui/PageBanner'
+import { StatCard } from '@shared/components/StatCards'
 import { AttendanceService } from '../../services/attendanceService'
 import { EmployeeService } from '../../services/employeeService'
 import { BiometricService } from '../../services/biometricService'
 import { ShiftService } from '../../services/shiftService'
-import { supabase } from '../../lib/supabase'
+import { supabase } from '@core/supabase/client'
 
 import FilterSlidebar, {
   type ZohoFilterData,
   type ZohoStyleFilterPanelHandle,
-} from '../../components/filters/FilterSlidebar'
-import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
+} from '@shared/components/filters/FilterSlidebar'
+import ActiveFiltersIndicator from '@shared/components/filters/ActiveFiltersIndicator'
 import Swal from 'sweetalert2'
 import type { AttendanceRecord, AttendanceSummary, AttendanceStatus, WorkingShift, LeaveRequest } from '../../types/hrms'
-import type { CrmUserProfile } from '../../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 import { LeaveRequestService } from '../../services/leaveRequestService'
-import { usePermissions } from '../../components/layout/permissions-context'
-import { getItemsPerPageFromSearchParams } from '../../utils/pagination'
-import { hasTeamVisibility } from '../../utils/teamVisibility'
+import { usePermissions } from '@core/auth/permissions-context'
+import { getItemsPerPageFromSearchParams } from '@shared/utils/pagination'
+import { hasTeamVisibility } from '@shared/utils/teamVisibility'
 import {
   filterHrmsRosterEmployees,
   hasPersonalHrmsSelfService,
   isHrmsTeamOnly,
-} from '../../utils/hrmsTeamOnly'
-import { pageAgentsFromUserRows } from '../../utils/pageAgentOptions'
+} from '@shared/utils/hrmsTeamOnly'
+import { pageAgentsFromUserRows } from '@shared/utils/pageAgentOptions'
 
 // Sub-components
 import MyAttendanceView from './attendance/MyAttendanceView'

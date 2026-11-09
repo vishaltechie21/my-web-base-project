@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { API_BASE_URL, PRODUCTION_API_BASE_URL } from '../../../api';
-import { supabase } from '../../../lib/supabase';
-import { useProfile } from '../../../hooks/useProfile';
+import { API_BASE_URL, PRODUCTION_API_BASE_URL } from '@core/http/api';
+import { supabase } from '@core/supabase/client';
+import { useProfile } from '@shared/hooks/useProfile';
 import Swal from 'sweetalert2';
 
 interface IvrWaleConfigData {

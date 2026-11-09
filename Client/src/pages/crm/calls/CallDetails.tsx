@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { supabase } from '../../../lib/supabase';
-import { useProfile } from '../../../hooks/useProfile';
+import { supabase } from '@core/supabase/client';
+import { useProfile } from '@shared/hooks/useProfile';
 import { formatDateTime } from '../../../utils/timeFormat';
-import { buildPhoneVariants } from '../../../utils/phoneUtils';
+import { buildPhoneVariants } from '@shared/utils/phoneUtils';
 import Swal from 'sweetalert2';
-import { API_BASE_URL } from '../../../api';
-import { getTeamScopeUserIds, hasTeamVisibility } from '../../../utils/teamVisibility';
+import { API_BASE_URL } from '@core/http/api';
+import { getTeamScopeUserIds, hasTeamVisibility } from '@shared/utils/teamVisibility';
 
 interface CallDetails {
   id: string;

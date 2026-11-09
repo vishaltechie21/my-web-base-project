@@ -5,8 +5,8 @@ import type {
   TimelineEventSubtype,
   TimelineEventOutcome,
 } from "../../types/timeline";
-import { useProfile } from "../../hooks/useProfile";
-import { NumberInput } from "../NumberInput";
+import { useProfile } from "@shared/hooks/useProfile";
+import { NumberInput } from "@shared/components/NumberInput";
 
 interface AddTimelineEventProps {
   leadId: string;

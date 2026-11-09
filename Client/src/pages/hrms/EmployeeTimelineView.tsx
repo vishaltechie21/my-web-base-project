@@ -1,11 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { useProfile } from '../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import EmployeeTimelineService from '../../services/employeeTimelineService'
 import EmployeeTimelineEvent from './EmployeeTimelineEvent'
-import { createEmployeeTimelineEvent } from '../../utils/employeeTimelineUtils'
+import { createEmployeeTimelineEvent } from '@shared/utils/employeeTimelineUtils'
 
 import { EmployeeService } from '../../services/employeeService'
-import type { Database, Json } from '../../types/db'
+import type { Database, Json } from '@shared/types/db'
 
 type EmployeeTimelineEventRow = Database['public']['Tables']['employee_timeline_events']['Row']
 

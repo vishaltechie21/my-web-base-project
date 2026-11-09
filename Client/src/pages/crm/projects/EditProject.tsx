@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { useProfile } from '../../../hooks/useProfile'
-import { useUnsavedChangesPrompt } from '../../../hooks/useUnsavedChangesPrompt'
-import { useNavigationGuard } from '../../../hooks/useNavigationGuard'
+import { useProfile } from '@shared/hooks/useProfile'
+import { useUnsavedChangesPrompt } from '@shared/hooks/useUnsavedChangesPrompt'
+import { useNavigationGuard } from '@shared/hooks/useNavigationGuard'
 import { ProjectService } from '../../../services/projectService'
 import { ProjectAgentService } from '../../../services/projectAgentService'
 import type { UpdateProjectData, ProjectWithPlots, Block, UpdateBlockData, CreateBlockData } from '../../../types/project'
-import { NumberInput } from '../../../components/NumberInput'
+import { NumberInput } from '@shared/components/NumberInput'
 import PlotDistributionIndicator from '../../../components/PlotDistributionIndicator'
 import UnitDistributionModal from '../../../components/UnitDistributionModal'
 import Swal from 'sweetalert2'
@@ -30,7 +30,7 @@ import {
 import { calculateGridDimensions } from '../../../utils/gridCalculations'
 import { getBackNavigationUrl } from '../../../utils/navigation'
 import { useProjectAgents } from '../../../hooks/useProjectAgents'
-import { usePermissions } from '../../../components/layout/permissions-context'
+import { usePermissions } from '@core/auth/permissions-context'
 
 export default function EditProject() {
   const navigate = useNavigate()

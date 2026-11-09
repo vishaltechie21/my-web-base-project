@@ -1,5 +1,5 @@
-import type { Database, Json } from '../../types/db';
-import { API_BASE_URL, getAuthHeaders } from '../../api';
+import type { Database, Json } from '@shared/types/db';
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
 import type { TimelineEventType, TimelineEventSubtype, TimelineEventOutcome } from '../../types/timeline';
 
 type TimelineEvent = Database['public']['Tables']['timeline_events']['Row'];

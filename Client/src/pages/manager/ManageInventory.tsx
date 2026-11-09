@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
-import { useProfile } from '../../hooks/useProfile'
+import { supabase } from '@core/supabase/client'
+import { useProfile } from '@shared/hooks/useProfile'
 import type { Project, Plot } from '../../types/project'
-import Loader from '../../components/Loader'
-import { usePermissions } from '../../components/layout/permissions-context'
-import { useAuthorizationAccess } from '../../components/layout/authorization-context'
-import { canUserViewUnitsGrid, canUserViewUnitsTable, isPlotHoldOwnedByUser, isPlotSoldOwnedByUser } from '../../utils/unitsAccess'
+import Loader from '@shared/components/Loader'
+import { usePermissions } from '@core/auth/permissions-context'
+import { useAuthorizationAccess } from '@core/auth/authorization-context'
+import { canUserViewUnitsGrid, canUserViewUnitsTable, isPlotHoldOwnedByUser, isPlotSoldOwnedByUser } from '@shared/utils/unitsAccess'
 
 export default function ManageInventory() {
     const navigate = useNavigate()

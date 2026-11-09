@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../../types/unitRelease'
-import type { CrmUserProfile } from '../../../types/user'
-import type { Database } from '../../../types/db'
-import { formatDatePreserveInput } from '../../../utils/dateFormat'
+import type { CrmUserProfile } from '@shared/types/user'
+import type { Database } from '@shared/types/db'
+import { formatDatePreserveInput } from '@shared/utils/dateFormat'
 import { QuotationService } from '../../../services/quotationService'
 import { SaleService } from '../../../services/saleService'
-import { UI_TERMINOLOGY } from '../../../constants/terminology'
-import { canManageAssignedLeadRecord } from '../../../utils/crmAccess'
+import { UI_TERMINOLOGY } from '@shared/constants/terminology'
+import { canManageAssignedLeadRecord } from '@shared/utils/crmAccess'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 

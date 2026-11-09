@@ -1,5 +1,5 @@
-import { API_BASE_URL, getAuthHeaders } from '../../api';
-import type { Database, Json } from '../../types/db';
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
+import type { Database, Json } from '@shared/types/db';
 
 export type UnitTimelineEvent = Database['public']['Tables']['unit_timeline_events']['Row'];
 export type UnitTimelineEventInsert = Database['public']['Tables']['unit_timeline_events']['Insert'];

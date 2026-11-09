@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import Swal from 'sweetalert2';
 import { whatsappService } from '../../../services/whatsappService';
 import type { WhatsAppTemplate } from '../../../services/whatsappService';
-import { StatCard } from '../../../components/StatCards';
+import { StatCard } from '@shared/components/StatCards';
 
 interface CreateTemplateModalProps {
   isOpen: boolean;

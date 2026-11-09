@@ -1,24 +1,24 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CallLogService, type CallLog } from '../../../services/callLogService';
-import { useProfile } from '../../../hooks/useProfile';
-import { useAuth } from '../../../components/layout/auth-context';
-import { usePermissions } from '../../../components/layout/permissions-context';
-import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../../utils/pagination';
-import { useFilterClearGuard } from '../../../hooks/useUnsavedChangesPrompt';
+import { useProfile } from '@shared/hooks/useProfile';
+import { useAuth } from '@core/auth/auth-context';
+import { usePermissions } from '@core/auth/permissions-context';
+import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '@shared/utils/pagination';
+import { useFilterClearGuard } from '@shared/hooks/useUnsavedChangesPrompt';
 import Swal from 'sweetalert2';
-import ZohoStyleFilterPanel from '../../../components/filters/FilterSlidebar';
-import StatCard from '../../../components/StatCards';
-import type { ZohoFilterData, FieldFilter } from '../../../components/filters/FilterSlidebar';
+import ZohoStyleFilterPanel from '@shared/components/filters/FilterSlidebar';
+import StatCard from '@shared/components/StatCards';
+import type { ZohoFilterData, FieldFilter } from '@shared/components/filters/FilterSlidebar';
 import { formatDate, formatCallTime } from '../../../utils/timeFormat';
 import {
   countActiveZohoFilters,
   getSafeSessionItem,
   getSafeZohoFilters,
   removeSingleZohoFilterValue
-} from '../../../utils/zohoFilters';
-import { pageAgentsFromCallLogRows } from '../../../utils/pageAgentOptions';
-import { API_BASE_URL, getAuthHeaders } from '../../../api';
+} from '@shared/utils/zohoFilters';
+import { pageAgentsFromCallLogRows } from '@shared/utils/pageAgentOptions';
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
 
 interface CallFilters {
   dateRange: {

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { LeaveRequestService } from '../../../services/leaveRequestService'
 import { LeavePolicyService } from '../../../services/leavePolicyService'
 import { WorkingDayPlanService, DAY_LABELS } from '../../../services/workingDayPlanService'

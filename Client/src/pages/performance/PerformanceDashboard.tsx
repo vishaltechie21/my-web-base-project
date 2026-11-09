@@ -1,12 +1,12 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useNavigate } from "react-router-dom";
-import PageBanner from '../../components/ui/PageBanner'
-import { useProfile } from '../../hooks/useProfile'
+import PageBanner from '@shared/components/ui/PageBanner'
+import { useProfile } from '@shared/hooks/useProfile'
 import { TaskService } from '../../services/taskService'
-import { supabase } from '../../lib/supabase'
+import { supabase } from '@core/supabase/client'
 import type { TaskWithDetails, TaskStatus } from '../../types/timeline'
-import { mapToCrmUserProfile, type CrmUserProfile } from '../../types/user'
-import { formatRoleLabel } from '../../utils/permissions'
+import { mapToCrmUserProfile, type CrmUserProfile } from '@shared/types/user'
+import { formatRoleLabel } from '@shared/utils/permissions'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   PieChart, Pie, Cell, LineChart, Line
@@ -14,11 +14,11 @@ import {
 import TaskWidget from '../../components/TaskWidget'
 import CreateTaskModal from '../../components/CreateTaskModal'
 import Swal from 'sweetalert2'
-import StatCard from '../../components/StatCards'
-import { usePermissions } from '../../components/layout/permissions-context'
-import { useFeatures } from '../../hooks/useFeatures'
-import { canUserViewTaskPerformance } from '../../utils/crmAccess'
-import { fetchVisibleTeamUsers, hasTeamVisibility } from '../../utils/teamVisibility'
+import StatCard from '@shared/components/StatCards'
+import { usePermissions } from '@core/auth/permissions-context'
+import { useFeatures } from '@shared/hooks/useFeatures'
+import { canUserViewTaskPerformance } from '@shared/utils/crmAccess'
+import { fetchVisibleTeamUsers, hasTeamVisibility } from '@shared/utils/teamVisibility'
 import { taskBelongsToUser } from '../../utils/taskPerformance'
 
 // Define colors matching the theme

@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import Swal from 'sweetalert2'
-import PasswordInput from '../PasswordInput'
+import PasswordInput from '@shared/components/PasswordInput'
 import {
   sanitizeAlphabeticInput,
   validateNameInput,
@@ -11,7 +11,7 @@ import {
   MAX_EMAIL_LENGTH,
   MIN_PASSWORD_LENGTH,
   MAX_PASSWORD_LENGTH
-} from '../../utils/inputSanitizers'
+} from '@shared/utils/inputSanitizers'
 
 interface AddHrOtherModalProps {
   role: 'hr' | 'other'

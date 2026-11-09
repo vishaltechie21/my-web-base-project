@@ -1,8 +1,8 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import AccountsPageHeader from '../components/AccountsPageHeader';
-import AccountsActionButtons from '../components/AccountsActionButtons';
-import AccountsTableView, { type AccountsTableColumn } from '../components/AccountsTableView';
+import AccountsPageHeader from '@accounts/components/AccountsPageHeader';
+import AccountsActionButtons from '@accounts/components/AccountsActionButtons';
+import AccountsTableView, { type AccountsTableColumn } from '@accounts/components/AccountsTableView';
 
 interface RecentVoucher {
   id: string;

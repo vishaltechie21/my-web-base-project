@@ -1,19 +1,19 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase } from '@core/supabase/client'
 import { TaskService } from '../../services/taskService'
 import type { TaskWithDetails } from '../../types/timeline'
-import type { CrmUserProfile } from '../../types/user'
-import { mapToCrmUserProfile } from '../../types/user'
-import { formatRoleLabel } from '../../utils/permissions'
-import { formatDate } from '../../utils/dateFormat'
+import type { CrmUserProfile } from '@shared/types/user'
+import { mapToCrmUserProfile } from '@shared/types/user'
+import { formatRoleLabel } from '@shared/utils/permissions'
+import { formatDate } from '@shared/utils/dateFormat'
 import { 
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   PieChart, Pie, Cell, LineChart, Line
 } from 'recharts'
-import { StatCard } from '../../components/StatCards'
-import Loader from '../../components/Loader'
-import { useProfile } from '../../hooks/useProfile'
+import { StatCard } from '@shared/components/StatCards'
+import Loader from '@shared/components/Loader'
+import { useProfile } from '@shared/hooks/useProfile'
 import { taskBelongsToUser } from '../../utils/taskPerformance'
 
 const COLORS = {

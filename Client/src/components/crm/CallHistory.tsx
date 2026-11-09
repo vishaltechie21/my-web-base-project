@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import type { MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useProfile } from '../../hooks/useProfile';
+import { useProfile } from '@shared/hooks/useProfile';
 import { tataTeleAPI } from '../../lib/tata-tele-api';
 import { formatDateTime } from '../../utils/timeFormat';
-import Loader from '../Loader';
+import Loader from '@shared/components/Loader';
 import { CallLogService, type CallLog } from '../../services/callLogService';
 
 type CallStatus = 'initiated' | 'ringing' | 'answered' | 'completed' | 'failed' | 'busy' | 'no_answer' | 'missed';

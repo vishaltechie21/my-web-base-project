@@ -1,1 +1,1 @@
-export { StatCard } from '../../../../components/StatCards'
+export { StatCard } from '@shared/components/StatCards'

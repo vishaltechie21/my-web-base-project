@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react'
 import type { TimelineEvent as TimelineEventType, TimelineNote } from '../../types/timeline'
 import { timelineService } from '../../services/timelineService'
-import { useProfile } from '../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import Swal from 'sweetalert2'
-import { formatDate } from '../../utils/dateFormat'
+import { formatDate } from '@shared/utils/dateFormat'
 
 interface TimelineEventProps {
   event: TimelineEventType

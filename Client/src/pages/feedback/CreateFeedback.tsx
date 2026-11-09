@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useProfile } from '../../hooks/useProfile';
-import { useHRMSOrganization } from '../../hooks/useHRMSOrganization';
+import { useProfile } from '@shared/hooks/useProfile';
+import { useHRMSOrganization } from '@shared/hooks/useHRMSOrganization';
 import { FeedbackService } from '../../services/feedbackService';
 import { DocumentService } from '../../services/documentService';
 import type { CreateFeedbackDTO, FeedbackAttachment } from '../../types/feedback';

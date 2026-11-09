@@ -1,6 +1,6 @@
 import type { AttendanceRecord, AttendanceSummary, WorkingShift } from '../../../types/hrms'
 import { ShiftService } from '../../../services/shiftService'
-import type { ZohoFilterData, FieldFilter } from '../../../components/filters/FilterSlidebar'
+import type { ZohoFilterData, FieldFilter } from '@shared/components/filters/FilterSlidebar'
 
 interface MyAttendanceViewProps {
   /** Today's attendance record for the current user */

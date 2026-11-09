@@ -9,8 +9,8 @@ import type {
   SubscriptionStatus,
   SubscriptionType,
   UpdateSubscriptionInput,
-} from '../../types/subscription'
-import type { CRMFeature } from '../../types/user'
+} from '@shared/types/subscription'
+import type { CRMFeature } from '@shared/types/user'
 import {
   daysBetween,
   daysRemaining,
@@ -21,7 +21,7 @@ import {
   progressPercent,
   statusBadgeClass,
   subscriptionTypeBadgeClass,
-} from '../../utils/subscriptionUtils'
+} from '@shared/utils/subscriptionUtils'
 
 const statusFilters: Array<SubscriptionStatus | 'all'> = ['all', 'active', 'grace', 'expired', 'frozen', 'cancelled']
 

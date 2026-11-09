@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { NoticeService } from '../../../services/noticeService'
 import Swal from 'sweetalert2'
 import type { Notice } from '../../../types/hrms'
-import Loader from '../../../components/Loader'
+import Loader from '@shared/components/Loader'
 import { format } from 'date-fns'
 
 export default function ManageNotices() {

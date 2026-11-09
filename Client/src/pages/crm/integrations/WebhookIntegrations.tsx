@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useProfile } from '../../../hooks/useProfile';
-import { supabase } from '../../../lib/supabase';
+import { useProfile } from '@shared/hooks/useProfile';
+import { supabase } from '@core/supabase/client';
 import { RuleManagementService } from '../../../services/ruleManagementService';
-import { API_BASE_URL } from '../../../api';
+import { API_BASE_URL } from '@core/http/api';
 
 interface MetaWebhookConfig {
   id: string;

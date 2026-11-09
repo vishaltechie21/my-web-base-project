@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import type { CrmUserProfile } from '../../types/user';
-import { supabase } from '../../lib/supabase';
+import type { CrmUserProfile } from '@shared/types/user';
+import { supabase } from '@core/supabase/client';
 
 interface TransferAgentsModalProps {
   show: boolean;

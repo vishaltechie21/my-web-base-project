@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
-import { useProfile } from '../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { ProjectService } from '../../services/projectService'
 import { ProjectAgentService } from '../../services/projectAgentService'
 import type { Plot, CreatePlotData, UpdatePlotData, PlotStatus, HoldEntry } from '../../types/project'
-import { NumberInput } from '../NumberInput'
+import { NumberInput } from '@shared/components/NumberInput'
 import Swal from 'sweetalert2'
 import UnitTimelineModal from './UnitTimelineModal'
 import {
@@ -16,14 +16,14 @@ import {
   MAX_UNIT_LOCATION_LENGTH,
   MAX_UNIT_DESCRIPTION_LENGTH,
   MAX_PRICE_LENGTH
-} from '../../utils/inputSanitizers'
+} from '@shared/utils/inputSanitizers'
 import OtpVerificationModal from '../OtpVerificationModal'
-import { API_BASE_URL } from '../../api'
-import { UI_TERMINOLOGY } from '../../constants/terminology'
-import { notifyUnitEvent } from '../../utils/notifications'
-import { supabase } from '../../lib/supabase'
-import { usePermissions } from '../layout/permissions-context'
-import type { OrganizationPermission } from '../../types/user'
+import { API_BASE_URL } from '@core/http/api'
+import { UI_TERMINOLOGY } from '@shared/constants/terminology'
+import { notifyUnitEvent } from '@shared/utils/notifications'
+import { supabase } from '@core/supabase/client'
+import { usePermissions } from '@core/auth/permissions-context'
+import type { OrganizationPermission } from '@shared/types/user'
 
 
 interface PlotDetailsModalProps {

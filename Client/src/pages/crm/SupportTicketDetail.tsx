@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { format, formatDistanceToNow } from "date-fns";
 import { useNavigate, useParams } from "react-router-dom";
 import Swal from "sweetalert2";
-import { useProfile } from "../../hooks/useProfile";
-import { usePermissions } from "../../components/layout/permissions-context";
+import { useProfile } from "@shared/hooks/useProfile";
+import { usePermissions } from "@core/auth/permissions-context";
 import { SupportTicketService } from "../../services/supportTicketService";
 import type { TicketStatus, TicketWithMessages } from "../../types/supportTicket";
 

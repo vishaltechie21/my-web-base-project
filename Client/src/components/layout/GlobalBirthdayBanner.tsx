@@ -3,10 +3,10 @@ import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { NoticeService } from '../../services/noticeService'
 import type { Notice } from '../../types/hrms'
-import type { CrmUserProfile } from '../../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 import { format } from 'date-fns'
 import './GlobalBirthdayBanner.css'
-import VLogoLoader from '../VLogoLoader'
+import VLogoLoader from '@shared/components/VLogoLoader'
 
 interface GlobalBirthdayBannerProps {
   profile: CrmUserProfile

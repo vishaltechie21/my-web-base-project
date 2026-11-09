@@ -1,4 +1,4 @@
-import { getAuthHeaders } from '../api';
+import { getAuthHeaders } from '@core/http/api';
 import type {
   Feedback,
   CreateFeedbackDTO,
@@ -6,7 +6,7 @@ import type {
   FeedbackMessage,
   FeedbackStatus
 } from '../types/feedback';
-import type { CrmUserProfile } from '../types/user';
+import type { CrmUserProfile } from '@shared/types/user';
 
 export class FeedbackService {
   private baseUrl: string;

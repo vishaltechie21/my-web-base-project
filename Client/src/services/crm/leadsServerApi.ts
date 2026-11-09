@@ -1,4 +1,4 @@
-import { API_BASE_URL, getAuthHeaders } from '../../api'
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 
 async function readError(res: Response, body: { error?: string }): Promise<string> {
   return body.error || res.statusText || 'Request failed'

@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
-import { useActivityLog } from '../../hooks/useActivityLog'
+import { useActivityLog } from '@shared/hooks/useActivityLog'
 
 /**
  * Component that tracks page views AND API actions automatically.

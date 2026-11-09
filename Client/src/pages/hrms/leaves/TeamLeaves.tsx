@@ -1,25 +1,25 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { LeaveRequestService } from '../../../services/leaveRequestService'
 import { LeaveService } from '../../../services/leaveService'
 import { LeaveBalanceService } from '../../../services/leaveBalanceService'
 import { EmployeeService } from '../../../services/employeeService'
 import type { LeaveRequest, LeaveRequestStatus, LeaveType, LeaveBalance } from '../../../types/hrms'
-import type { CrmUserProfile } from '../../../types/user'
-import { formatDate } from '../../../utils/dateFormat'
+import type { CrmUserProfile } from '@shared/types/user'
+import { formatDate } from '@shared/utils/dateFormat'
 import Swal from 'sweetalert2'
-import Loader from '../../../components/Loader'
-import { hasPermissionSync } from '../../../utils/permissions'
-import { usePermissions } from '../../../components/layout/permissions-context'
+import Loader from '@shared/components/Loader'
+import { hasPermissionSync } from '@shared/utils/permissions'
+import { usePermissions } from '@core/auth/permissions-context'
 import { StatCard } from '../dashboard/components/StatCard'
-import { hasTeamVisibility } from '../../../utils/teamVisibility'
-import { filterHrmsRosterEmployees, isHrmsTeamOnly } from '../../../utils/hrmsTeamOnly'
+import { hasTeamVisibility } from '@shared/utils/teamVisibility'
+import { filterHrmsRosterEmployees, isHrmsTeamOnly } from '@shared/utils/hrmsTeamOnly'
 import FilterSlidebar, {
   type ZohoFilterData,
   type ZohoStyleFilterPanelHandle,
-} from '../../../components/filters/FilterSlidebar'
-import ActiveFiltersIndicator from '../../../components/filters/ActiveFiltersIndicator'
+} from '@shared/components/filters/FilterSlidebar'
+import ActiveFiltersIndicator from '@shared/components/filters/ActiveFiltersIndicator'
 import {
   LeaveBalanceTab,
   LeaveCalendarTab,

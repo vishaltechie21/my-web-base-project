@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { ZohoFilterData, FieldFilter } from '../components/filters/FilterSlidebar'
+import type { ZohoFilterData, FieldFilter } from '@shared/components/filters/FilterSlidebar'
 import type { InventoryFilterState } from '../constants/inventory'
 
 /**

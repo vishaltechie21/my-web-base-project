@@ -1,7 +1,7 @@
-import { mapToCrmUserProfile, type CrmUserProfile } from '../types/user'
-import { normalizeRole } from '../types/user'
-import type { Database } from '../types/db'
-import { API_BASE_URL, getAuthHeaders } from '../api'
+import { mapToCrmUserProfile, type CrmUserProfile } from '@shared/types/user'
+import { normalizeRole } from '@shared/types/user'
+import type { Database } from '@shared/types/db'
+import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 type UserRow = Database['public']['Tables']['users']['Row']

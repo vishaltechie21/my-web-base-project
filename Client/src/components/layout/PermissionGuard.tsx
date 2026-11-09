@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
-import { usePermissions } from './permissions-context'
-import type { OrganizationPermission } from '../../types/user'
-import Loader from '../Loader'
+import { usePermissions } from '@core/auth/permissions-context'
+import type { OrganizationPermission } from '@shared/types/user'
+import Loader from '@shared/components/Loader'
 
 interface PermissionGuardProps {
   permission: OrganizationPermission

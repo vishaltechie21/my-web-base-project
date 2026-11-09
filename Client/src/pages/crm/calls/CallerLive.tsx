@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import StatCard from '../../../components/StatCards';
+import StatCard from '@shared/components/StatCards';
 import { useNavigate } from 'react-router-dom';
-import PageBanner from '../../../components/ui/PageBanner';
-import { supabase } from '../../../lib/supabase';
-import { useProfile } from '../../../hooks/useProfile';
-import { useAuth } from '../../../components/layout/auth-context';
-import { metaSocket } from '../../../lib/socket';
+import PageBanner from '@shared/components/ui/PageBanner';
+import { supabase } from '@core/supabase/client';
+import { useProfile } from '@shared/hooks/useProfile';
+import { useAuth } from '@core/auth/auth-context';
+import { metaSocket } from '@core/realtime/socket';
 import { formatCallTime } from '../../../utils/timeFormat';
-import { fetchVisibleTeamUsers, hasTeamVisibility } from '../../../utils/teamVisibility';
+import { fetchVisibleTeamUsers, hasTeamVisibility } from '@shared/utils/teamVisibility';
 import Swal from 'sweetalert2';
 
 interface LiveCall {

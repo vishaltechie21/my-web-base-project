@@ -1,23 +1,23 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useDashboardData } from '../../../hooks/useDashboardData'
-import { useProfile } from '../../../hooks/useProfile'
-import { usePermissions } from '../../../components/layout/permissions-context'
-import { useFeatures } from '../../../hooks/useFeatures'
+import { useProfile } from '@shared/hooks/useProfile'
+import { usePermissions } from '@core/auth/permissions-context'
+import { useFeatures } from '@shared/hooks/useFeatures'
 import { DashboardService } from '../../../services/dashboardService'
 import { inventoryDashboardService } from '../../../services/inventoryDashboardService'
 import { LeadSourceStatsService } from '../../../services/leadSourceStatsService'
-import { getRoleBasedRoute } from '../../../utils/roleBasedRoutes'
+import { getRoleBasedRoute } from '@shared/utils/roleBasedRoutes'
 import {
   canUserViewDeals,
   canUserViewLeads,
   canUserViewOpenTasks,
   canUserViewCallerDesk,
   canUserViewCallHistory,
-} from '../../../utils/crmAccess'
-import { theme } from '../../../theme'
-import Loader from '../../../components/Loader'
-import StatCard from '../../../components/StatCards'
+} from '@shared/utils/crmAccess'
+import { theme } from '@shared/lib/theme'
+import Loader from '@shared/components/Loader'
+import StatCard from '@shared/components/StatCards'
 
 // Sub-components
 import WelcomeBanner from './components/WelcomeBanner'

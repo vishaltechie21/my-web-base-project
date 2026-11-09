@@ -1,11 +1,11 @@
 import { useState, useEffect, useCallback } from 'react'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { LeaveBalanceService } from '../../../services/leaveBalanceService'
 import { LeaveRequestService } from '../../../services/leaveRequestService'
 import type { LeaveBalance, LeaveRequest } from '../../../types/hrms'
-import { formatDate } from '../../../utils/dateFormat'
+import { formatDate } from '@shared/utils/dateFormat'
 import { useNavigate } from 'react-router-dom'
-import Loader from '../../../components/Loader'
+import Loader from '@shared/components/Loader'
 
 export default function LeaveBalance() {
   const { data: profile } = useProfile()

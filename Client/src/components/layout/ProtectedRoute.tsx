@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { useAuth } from './auth-context'
-import { useProfile } from '../../hooks/useProfile'
-import { supabase } from '../../lib/supabase'
-import Loader from '../Loader'
+import { useAuth } from '@core/auth/auth-context'
+import { useProfile } from '@shared/hooks/useProfile'
+import { supabase } from '@core/supabase/client'
+import Loader from '@shared/components/Loader'
 
 export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, loading } = useAuth()

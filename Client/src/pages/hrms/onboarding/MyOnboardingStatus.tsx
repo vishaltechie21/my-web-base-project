@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { OnboardingManagementService } from '../../../services/onboardingManagementService'
 import type { OnboardingListItem, ChecklistItem } from '../../../types/hrms'
-import Loader from '../../../components/Loader'
+import Loader from '@shared/components/Loader'
 
 export default function MyOnboardingStatus() {
   const { data: profile } = useProfile()

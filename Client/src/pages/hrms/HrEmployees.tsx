@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useProfile } from '../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import type { HrEmployee } from '../../services/hrManagementService'
 import { HrManagementService } from '../../services/hrManagementService'
 

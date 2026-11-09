@@ -1,18 +1,18 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase } from '@core/supabase/client'
 import Swal from 'sweetalert2'
-import { AI_AGENT_TYPE, getAgentType, mapToCrmUserProfile, type CrmUserProfile } from '../../types/user'
-import type { Database } from '../../types/db'
-import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '../../utils/notifications'
-import { useProfile } from '../../hooks/useProfile'
-import { hasPermission } from '../../utils/permissions'
+import { AI_AGENT_TYPE, getAgentType, mapToCrmUserProfile, type CrmUserProfile } from '@shared/types/user'
+import type { Database } from '@shared/types/db'
+import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '@shared/utils/notifications'
+import { useProfile } from '@shared/hooks/useProfile'
+import { hasPermission } from '@shared/utils/permissions'
 type Lead = Database['public']['Tables']['leads']['Row']
 
-import { UserService } from '../../services/userService'
-import { usePermissions } from '../../components/layout/permissions-context'
-import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
-import Loader from '../../components/Loader'
+import { UserService } from '@shared/api/userService'
+import { usePermissions } from '@core/auth/permissions-context'
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '@shared/utils/inputSanitizers'
+import Loader from '@shared/components/Loader'
 
 /**
  * Sanitize email input - removes invalid characters and trims whitespace
@@ -24,9 +24,9 @@ const sanitizeEmailInput = (value: string): string => {
   // Limit to MAX_EMAIL_LENGTH
   return sanitized.slice(0, MAX_EMAIL_LENGTH)
 }
-import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
-import PasswordInput from '../../components/PasswordInput'
-import { formatDate } from '../../utils/dateFormat'
+import { getRoleBasedRoute } from '@shared/utils/roleBasedRoutes'
+import PasswordInput from '@shared/components/PasswordInput'
+import { formatDate } from '@shared/utils/dateFormat'
 import OrganizationPasswordReset from '../../components/organizations/OrganizationPasswordReset'
 import LeadStatusManagement from '../../components/organizations/LeadStatusManagement'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'

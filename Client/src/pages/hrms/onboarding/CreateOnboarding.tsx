@@ -1,10 +1,10 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { OnboardingManagementService } from '../../../services/onboardingManagementService'
 import { HrManagementService } from '../../../services/hrManagementService'
 import { DepartmentService } from '../../../services/departmentService'
-import { supabase } from '../../../lib/supabase'
+import { supabase } from '@core/supabase/client'
 import type { HrUser } from '../../../services/hrManagementService'
 import type { CreateOnboardingData, EmploymentType, OnboardingSource } from '../../../types/hrms'
 import {
@@ -12,10 +12,10 @@ import {
   validateInputLength,
   MAX_NAME_LENGTH,
   MAX_ADDRESS_LENGTH
-} from '../../../utils/inputSanitizers'
-import Loader from '../../../components/Loader'
-import { useUnsavedChangesPrompt } from '../../../hooks/useUnsavedChangesPrompt'
-import { useNavigationGuard } from '../../../hooks/useNavigationGuard'
+} from '@shared/utils/inputSanitizers'
+import Loader from '@shared/components/Loader'
+import { useUnsavedChangesPrompt } from '@shared/hooks/useUnsavedChangesPrompt'
+import { useNavigationGuard } from '@shared/hooks/useNavigationGuard'
 
 const PHONE_LENGTH = 10
 const AADHAAR_LENGTH = 12

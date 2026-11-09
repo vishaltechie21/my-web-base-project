@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { OnboardingService } from '../../../services/onboardingService'
 import type { ChecklistItem, OffboardingChecklist } from '../../../types/hrms'
 import Swal from 'sweetalert2'

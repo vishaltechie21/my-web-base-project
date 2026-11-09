@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react'
 import Swal from 'sweetalert2'
-import type { CrmUserProfile } from '../../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 import {
   sanitizeAlphabeticInput,
   validateNameInput,
@@ -8,10 +8,10 @@ import {
   validateEmailFormat,
   MAX_NAME_LENGTH,
   MAX_EMAIL_LENGTH
-} from '../../utils/inputSanitizers'
+} from '@shared/utils/inputSanitizers'
 import OrganizationPasswordReset from './OrganizationPasswordReset'
-import { UserService } from '../../services/userService'
-import { useProfile } from '../../hooks/useProfile'
+import { UserService } from '@shared/api/userService'
+import { useProfile } from '@shared/hooks/useProfile'
 import { useNavigate } from 'react-router-dom'
 
 interface EditAgentModalProps {

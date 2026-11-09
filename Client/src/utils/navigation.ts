@@ -1,4 +1,4 @@
-import type { CrmUserProfile } from '../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 import type { ProjectWithPlots } from '../types/project'
 
 /**

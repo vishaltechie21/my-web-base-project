@@ -1,14 +1,14 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
-import { useProfile } from '../../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { OnboardingManagementService } from '../../../services/onboardingManagementService'
 import { DocumentService } from '../../../services/documentService'
 import Swal from 'sweetalert2'
 import type { OnboardingListItem, ChecklistItem, OnboardingStatus } from '../../../types/hrms'
 import type { HRMSDocument } from '../../../types/hrms'
-import { formatDate } from '../../../utils/dateFormat'
-import { MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../../utils/inputSanitizers'
-import Loader from '../../../components/Loader'
+import { formatDate } from '@shared/utils/dateFormat'
+import { MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '@shared/utils/inputSanitizers'
+import Loader from '@shared/components/Loader'
 
 export default function OnboardingDetail() {
   const { id } = useParams<{ id: string }>()

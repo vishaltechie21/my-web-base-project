@@ -1,6 +1,6 @@
 import React from 'react'
-import type { Database } from '../../../types/db'
-import type { CrmUserProfile } from '../../../types/user'
+import type { Database } from '@shared/types/db'
+import type { CrmUserProfile } from '@shared/types/user'
 
 /**
  * Redesigned Lead Owner Card with premium Neo-Aurora emerald theme.

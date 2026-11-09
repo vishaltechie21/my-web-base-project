@@ -3,7 +3,7 @@ import type { NavigateFunction } from 'react-router-dom'
 
 import { TaskService } from '../../../services/taskService'
 import type { TaskWithDetails } from '../../../types/timeline'
-import type { Database } from '../../../types/db'
+import type { Database } from '@shared/types/db'
 
 // Encapsulates task-related helpers for the lead profile page.
 

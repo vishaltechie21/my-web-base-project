@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import type { CrmUserProfile } from '../../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 import type { EmployeeProfile, EmployeeFormData } from '../../types/hrms'
 import {
     sanitizeAlphabeticInput,
@@ -12,7 +12,7 @@ import {
     MAX_NAME_LENGTH,
     MAX_EMAIL_LENGTH,
     MAX_PRICE_LENGTH
-} from '../../utils/inputSanitizers'
+} from '@shared/utils/inputSanitizers'
 
 type EditEmployeeModalProps = {
     employee: CrmUserProfile

@@ -1,6 +1,6 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import type { CrmUserProfile } from '../types/user';
+import type { CrmUserProfile } from '@shared/types/user';
 
 interface PayslipEmployee extends CrmUserProfile {
   pan_number?: string | null;

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
-import type { CrmUserProfile } from '../../../../types/user'
-import { formatRoleLabel } from '../../../../utils/permissions'
+import type { CrmUserProfile } from '@shared/types/user'
+import { formatRoleLabel } from '@shared/utils/permissions'
 
 function TeamMembersList({ members, navigate }: {
   members: Array<{ id: string; name: string; email: string; role: string; status: string; parent_id?: string | null }>

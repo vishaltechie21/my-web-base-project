@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { useProfile } from '../../hooks/useProfile'
+import { useProfile } from '@shared/hooks/useProfile'
 import { BiometricService } from '../../services/biometricService'
 import type { BiometricDevice, BiometricSyncLog } from '../../types/hrms'
 import Swal from 'sweetalert2'

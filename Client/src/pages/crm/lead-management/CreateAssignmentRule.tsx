@@ -3,7 +3,7 @@ import { useNavigate, useParams, type NavigateOptions, type To } from 'react-rou
 import { RuleManagementService } from '../../../services/ruleManagementService';
 import { ProjectService } from '../../../services/projectService';
 import { ProjectAgentService } from '../../../services/projectAgentService';
-import { useProfile } from '../../../hooks/useProfile';
+import { useProfile } from '@shared/hooks/useProfile';
 import type {
   AssignmentRule,
   AssignmentMethod,
@@ -15,12 +15,12 @@ import type {
 } from '../../../types/assignment';
 import type { Project } from '../../../types/project';
 import Swal from 'sweetalert2';
-import { useUnsavedChangesPrompt } from '../../../hooks/useUnsavedChangesPrompt';
-import { useNavigationGuard } from '../../../hooks/useNavigationGuard';
-import { useFormContext } from '../../../hooks/useFormContext';
-import { getLeadManagementListRoute } from '../../../utils/roleBasedRoutes';
+import { useUnsavedChangesPrompt } from '@shared/hooks/useUnsavedChangesPrompt';
+import { useNavigationGuard } from '@shared/hooks/useNavigationGuard';
+import { useFormContext } from '@shared/hooks/useFormContext';
+import { getLeadManagementListRoute } from '@shared/utils/roleBasedRoutes';
 import { validateInputLength, MAX_GENERAL_TEXT_LENGTH, MAX_NAME_LENGTH, sanitizeAlphabeticInput, validateNameInput
-} from '../../../utils/inputSanitizers';
+} from '@shared/utils/inputSanitizers';
 
 export default function CreateAssignmentRule() {
   const navigate = useNavigate();

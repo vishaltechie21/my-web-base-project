@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { type UserActivityLog } from '../../services/sessionManagementService'
-import { useSocketContext } from '../../hooks/useSocketContext'
+import { useSocketContext } from '@shared/hooks/useSocketContext'
 import { toast } from 'sonner'
-import { formatDate } from '../../utils/dateFormat'
+import { formatDate } from '@shared/utils/dateFormat'
 import { useSearchParams, NavLink } from 'react-router-dom'
 
 export default function ActivityLogsPage() {

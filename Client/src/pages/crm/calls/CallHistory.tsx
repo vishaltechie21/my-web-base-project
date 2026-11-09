@@ -1,29 +1,29 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import PageBanner from '../../../components/ui/PageBanner';
-import { supabase } from '../../../lib/supabase';
-import { useProfile } from '../../../hooks/useProfile';
-import { useAuth } from '../../../components/layout/auth-context';
-import { usePermissions } from '../../../components/layout/permissions-context';
-import { useDebounce } from '../../../hooks/useDebounce';
-import { buildPhoneVariants } from '../../../utils/phoneUtils';
-import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../../utils/pagination';
-import { getTeamScopeUserIds, hasTeamVisibility } from '../../../utils/teamVisibility';
+import PageBanner from '@shared/components/ui/PageBanner';
+import { supabase } from '@core/supabase/client';
+import { useProfile } from '@shared/hooks/useProfile';
+import { useAuth } from '@core/auth/auth-context';
+import { usePermissions } from '@core/auth/permissions-context';
+import { useDebounce } from '@shared/hooks/useDebounce';
+import { buildPhoneVariants } from '@shared/utils/phoneUtils';
+import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '@shared/utils/pagination';
+import { getTeamScopeUserIds, hasTeamVisibility } from '@shared/utils/teamVisibility';
 import Swal from 'sweetalert2';
-import StatCard from '../../../components/StatCards';
+import StatCard from '@shared/components/StatCards';
 import { formatCallTime } from '../../../utils/timeFormat';
-import { API_BASE_URL } from '../../../api';
+import { API_BASE_URL } from '@core/http/api';
 import { CALL_EXPORT_FIELDS, ExportUtils } from '../../../utils/exportUtils';
-import { FieldSelectionModal } from '../../../components/modals/FieldSelectionModal';
-import ZohoStyleFilterPanel from '../../../components/filters/FilterSlidebar';
-import type { ZohoFilterData, FieldFilter } from '../../../components/filters/FilterSlidebar';
+import { FieldSelectionModal } from '@shared/components/modals/FieldSelectionModal';
+import ZohoStyleFilterPanel from '@shared/components/filters/FilterSlidebar';
+import type { ZohoFilterData, FieldFilter } from '@shared/components/filters/FilterSlidebar';
 import {
     countActiveZohoFilters,
     getSafeZohoFilters,
     removeSingleZohoFilterValue
-} from '../../../utils/zohoFilters';
-import { pageAgentsFromCallLogRows } from '../../../utils/pageAgentOptions';
-import type { CrmUserProfile } from '../../../types/user';
+} from '@shared/utils/zohoFilters';
+import { pageAgentsFromCallLogRows } from '@shared/utils/pageAgentOptions';
+import type { CrmUserProfile } from '@shared/types/user';
 
 interface CallLog {
     id: string;

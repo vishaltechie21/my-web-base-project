@@ -1,11 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
-import { supabase } from '../../../lib/supabase';
-import { useProfile } from '../../../hooks/useProfile';
-import { metaSocket } from '../../../lib/socket';
+import { supabase } from '@core/supabase/client';
+import { useProfile } from '@shared/hooks/useProfile';
+import { metaSocket } from '@core/realtime/socket';
 import { timelineService } from '../../../services/timelineService';
 import { createWhatsAppTimelineEvent } from '../../../utils/timelineUtils';
 import axios from 'axios';
-import { API_BASE_URL } from '../../../api';
+import { API_BASE_URL } from '@core/http/api';
 
 interface Conversation {
   lead_id: string;

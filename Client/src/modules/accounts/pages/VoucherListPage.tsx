@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import AccountsPageHeader from '../components/AccountsPageHeader';
-import AccountsActionButtons from '../components/AccountsActionButtons';
-import AccountsTableView, { type AccountsTableColumn } from '../components/AccountsTableView';
-import AccountsFormModal, { type FormVoucherLine } from '../components/AccountsFormModal';
+import AccountsPageHeader from '@accounts/components/AccountsPageHeader';
+import AccountsActionButtons from '@accounts/components/AccountsActionButtons';
+import AccountsTableView, { type AccountsTableColumn } from '@accounts/components/AccountsTableView';
+import AccountsFormModal, { type FormVoucherLine } from '@accounts/components/AccountsFormModal';
 
 interface VoucherRecord {
   id: string;

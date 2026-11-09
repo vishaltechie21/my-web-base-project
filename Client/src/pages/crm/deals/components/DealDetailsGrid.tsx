@@ -1,6 +1,6 @@
 import React from 'react'
-import type { Database } from '../../../../types/db'
-import { formatDate } from '../../../../utils/dateFormat'
+import type { Database } from '@shared/types/db'
+import { formatDate } from '@shared/utils/dateFormat'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 

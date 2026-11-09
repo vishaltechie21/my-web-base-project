@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
-import { supabase } from '../../lib/supabase';
-import { API_BASE_URL } from '../../api';
+import { supabase } from '@core/supabase/client';
+import { API_BASE_URL } from '@core/http/api';
 import Swal from 'sweetalert2';
-import { useProfile } from '../../hooks/useProfile';
+import { useProfile } from '@shared/hooks/useProfile';
 import { RuleManagementService } from '../../services/ruleManagementService';
 
 interface AssignmentRule {

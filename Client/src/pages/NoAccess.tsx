@@ -1,10 +1,10 @@
 import { Navigate } from 'react-router-dom';
-import { useProfile } from '../hooks/useProfile';
-import { usePermissions } from '../components/layout/permissions-context';
-import { useFeatures } from '../hooks/useFeatures';
-import { useAuthorizationAccess } from '../components/layout/authorization-context';
-import { resolveHomeRoute } from '../utils/resolveHomeRoute';
-import Loader from '../components/Loader';
+import { useProfile } from '@shared/hooks/useProfile';
+import { usePermissions } from '@core/auth/permissions-context';
+import { useFeatures } from '@shared/hooks/useFeatures';
+import { useAuthorizationAccess } from '@core/auth/authorization-context';
+import { resolveHomeRoute } from '@shared/utils/resolveHomeRoute';
+import Loader from '@shared/components/Loader';
 
 export default function NoAccess() {
   const { data: profile, loading: profileLoading } = useProfile();

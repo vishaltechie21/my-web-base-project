@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useProfile } from '../../../hooks/useProfile'
-import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
+import { useProfile } from '@shared/hooks/useProfile'
+import { useHRMSOrganization } from '@shared/hooks/useHRMSOrganization'
 import { EmployeeService } from '../../../services/employeeService'
 import { OnboardingService } from '../../../services/onboardingService'
 import { OffboardingService, type CreateOffboardingRequest } from '../../../services/offboardingService'
 import { HrManagementService, type HrUser } from '../../../services/hrManagementService'
-import type { CrmUserProfile } from '../../../types/user'
+import type { CrmUserProfile } from '@shared/types/user'
 import type { OffboardingChecklist } from '../../../types/hrms'
-import Loader from '../../../components/Loader'
-import { useUnsavedChangesPrompt } from '../../../hooks/useUnsavedChangesPrompt'
-import { useNavigationGuard } from '../../../hooks/useNavigationGuard'
+import Loader from '@shared/components/Loader'
+import { useUnsavedChangesPrompt } from '@shared/hooks/useUnsavedChangesPrompt'
+import { useNavigationGuard } from '@shared/hooks/useNavigationGuard'
 
 type SelectableEmployee = CrmUserProfile & {
   department?: string | null

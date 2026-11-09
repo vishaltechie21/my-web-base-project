@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
-import { useFeatures } from '../../hooks/useFeatures'
-import { usePermissions } from './permissions-context'
-import { useProfile } from '../../hooks/useProfile'
-import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
-import type { CRMFeature, OrganizationPermission } from '../../types/user'
-import Loader from '../Loader'
+import { useFeatures } from '@shared/hooks/useFeatures'
+import { usePermissions } from '@core/auth/permissions-context'
+import { useProfile } from '@shared/hooks/useProfile'
+import { getRoleBasedRoute } from '@shared/utils/roleBasedRoutes'
+import type { CRMFeature, OrganizationPermission } from '@shared/types/user'
+import Loader from '@shared/components/Loader'
 
 interface FeatureGuardProps {
   feature: CRMFeature
