@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { useProfile } from '@shared/hooks/useProfile'
-import type { HrUser } from '../../../services/hrManagementService'
-import { HrManagementService } from '../../../services/hrManagementService'
+import type { HrUser } from '@hrms/employees/api/hrManagementService'
+import { HrManagementService } from '@hrms/employees/api/hrManagementService'
 import { HRMS_PERMISSIONS, PERMISSION_DESCRIPTIONS, type OrganizationPermission } from '@shared/utils/permissions'
 
 interface HrUiPermission {

@@ -1,4 +1,4 @@
-import { LeaveBalanceService } from '../services/leaveBalanceService'
+import { LeaveBalanceService } from '@hrms/leaves/api/leaveBalanceService'
 import type { CrmUserProfile } from '@shared/types/user'
 
 /**

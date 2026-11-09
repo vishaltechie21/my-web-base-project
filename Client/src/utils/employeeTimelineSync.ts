@@ -1,6 +1,6 @@
 import { createEmployeeTimelineEvent, type EmployeeTimelineEventType } from '@shared/utils/employeeTimelineUtils'
 import type { CrmUserProfile } from '@shared/types/user'
-import type { AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument } from '../types/hrms'
+import type { AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument } from '@hrms/types'
 import { formatDate } from '@shared/utils/dateFormat'
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 

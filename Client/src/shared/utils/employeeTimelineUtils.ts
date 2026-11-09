@@ -1,7 +1,7 @@
 import EmployeeTimelineService, { 
   type EmployeeTimelineEventType, 
   type CreateEmployeeTimelineEventData 
-} from '../../services/employeeTimelineService'
+} from '@hrms/employees/api/employeeTimelineService'
 import type { CrmUserProfile } from '@shared/types/user'
 
 // Exported types from EmployeeTimelineService

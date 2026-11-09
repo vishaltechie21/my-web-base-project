@@ -1,1 +1,1 @@
-export * from './hrms/leaveRequestService';
+export * from '@hrms/leaves/api/leaveRequestService';

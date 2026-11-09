@@ -1,2 +1,2 @@
-export * from '../hrms/notices/ManageNotices';
-export { default } from '../hrms/notices/ManageNotices';
+export * from '@hrms/notices/pages/ManageNotices';
+export { default } from '@hrms/notices/pages/ManageNotices';

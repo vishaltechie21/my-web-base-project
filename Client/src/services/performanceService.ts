@@ -1,1 +1,1 @@
-export * from './hrms/performanceService';
+export * from '@hrms/performance/api/performanceService';

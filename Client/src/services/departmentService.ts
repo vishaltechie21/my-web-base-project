@@ -1,1 +1,1 @@
-export * from './hrms/departmentService';
+export * from '@hrms/departments/api/departmentService';

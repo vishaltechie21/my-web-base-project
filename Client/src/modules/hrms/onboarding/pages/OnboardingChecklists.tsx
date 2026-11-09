@@ -1,0 +1,426 @@
+import { useEffect, useState } from 'react'
+import { useProfile } from '@shared/hooks/useProfile'
+import { OnboardingService } from '@hrms/onboarding/api/onboardingService'
+import type { ChecklistItem, OnboardingChecklist } from '@hrms/types'
+import Loader from '@shared/components/Loader'
+import Swal from 'sweetalert2'
+
+type ChecklistItemDraft = Omit<ChecklistItem, 'description'> & {
+  description?: string
+}
+
+export default function OnboardingChecklists() {
+  const { data: profile } = useProfile()
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [checklists, setChecklists] = useState<OnboardingChecklist[]>([])
+  const [name, setName] = useState('')
+  const [isDefault, setIsDefault] = useState(true)
+  const [items, setItems] = useState<ChecklistItem[]>([])
+  const [itemDraft, setItemDraft] = useState<Omit<ChecklistItemDraft, 'id'>>({
+    title: '',
+    description: '',
+    required: true,
+    assignee_role: 'hr'
+  })
+  const [submitting, setSubmitting] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const organizationId = profile?.organization_id || profile?.id || ''
+
+  useEffect(() => {
+    if (!profile || !['administrator', 'organization', 'hr'].includes(profile.role)) {
+      return
+    }
+
+    const load = async () => {
+      setLoading(true)
+      setError(null)
+      try {
+        const service = new OnboardingService(profile)
+        const data = await service.getOnboardingChecklists(organizationId)
+        setChecklists(data)
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to load checklists')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    load()
+  }, [profile, organizationId])
+
+  const canManage = profile && ['administrator', 'organization', 'hr'].includes(profile.role)
+
+  const addItem = () => {
+    if (!itemDraft.title.trim()) {
+      setError('Checklist item title is required')
+      return
+    }
+
+    const newItem: ChecklistItem = {
+      id: crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2),
+      title: itemDraft.title.trim(),
+      description: itemDraft.description?.trim() || '',
+      required: itemDraft.required,
+      assignee_role: itemDraft.assignee_role
+    }
+
+    setItems((prev) => [...prev, newItem])
+    setItemDraft({ title: '', description: '', required: true, assignee_role: 'hr' })
+    setError(null)
+  }
+
+  const removeItem = (id: string) => {
+    setItems((prev) => prev.filter((item) => item.id !== id))
+  }
+
+  const resetForm = () => {
+    setName('')
+    setIsDefault(checklists.length === 0)
+    setItems([])
+    setItemDraft({ title: '', description: '', required: true, assignee_role: 'hr' })
+    setEditingId(null)
+  }
+
+  const handleEdit = (checklist: OnboardingChecklist) => {
+    setEditingId(checklist.id)
+    setName(checklist.name)
+    setIsDefault(checklist.is_default)
+    setItems(checklist.items)
+    setError(null)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const handleDelete = async (checklistId: string) => {
+    if (!profile) return
+    const result = await Swal.fire({
+      title: 'Delete Checklist?',
+      text: 'Are you sure you want to delete this checklist? This action cannot be undone.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, delete it',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: '#ef4444'
+    })
+    if (!result.isConfirmed) return
+
+    try {
+      const service = new OnboardingService(profile)
+      await service.deleteOnboardingChecklist(checklistId)
+      const updated = await service.getOnboardingChecklists(organizationId)
+      setChecklists(updated)
+      if (editingId === checklistId) {
+        resetForm()
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete checklist')
+    }
+  }
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!profile) return
+
+    if (!name.trim()) {
+      setError('Checklist name is required')
+      return
+    }
+
+    if (items.length === 0) {
+      setError('Add at least one checklist item')
+      return
+    }
+
+    setSubmitting(true)
+    setError(null)
+    try {
+      const service = new OnboardingService(profile)
+      if (editingId) {
+        await service.updateOnboardingChecklist(editingId, {
+          name: name.trim(),
+          is_default: isDefault,
+          items
+        })
+      } else {
+        await service.createOnboardingChecklist(organizationId, {
+          name: name.trim(),
+          is_default: isDefault || checklists.length === 0,
+          items
+        })
+      }
+      const updated = await service.getOnboardingChecklists(organizationId)
+      setChecklists(updated)
+      resetForm()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save checklist')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleSetDefault = async (checklistId: string) => {
+    if (!profile) return
+    try {
+      const service = new OnboardingService(profile)
+      await service.setDefaultOnboardingChecklist(organizationId, checklistId)
+      const updated = await service.getOnboardingChecklists(organizationId)
+      setChecklists(updated)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update default checklist')
+    }
+  }
+
+  if (!canManage) {
+    return (
+      <div className="mx-auto w-full max-w-7xl p-6">
+        <div className="text-center py-12">
+          <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
+            <i className="fas fa-ban text-error text-2xl"></i>
+          </div>
+          <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
+          <p className="text-neutral-600">Only Organization accounts can manage onboarding checklists.</p>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-7xl p-6">
+      <div className="mb-8">
+        <div className="flex items-center mb-2">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-list-check text-white text-xl"></i>
+          </div>
+          <h1 className="text-4xl font-bold text-neutral-800">Onboarding Checklists</h1>
+        </div>
+        <p className="text-neutral-600 text-lg">Create reusable templates and mark the default onboarding checklist.</p>
+      </div>
+
+      {error && (
+        <div className="mb-6 rounded-lg border border-error/20 bg-error/10 px-4 py-3 text-error">
+          <i className="fas fa-exclamation-circle mr-2"></i>
+          {error}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <form onSubmit={handleSubmit} className="bg-background-secondary border rounded-lg shadow-lg p-6 space-y-6">
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">Checklist Name</label>
+            <input
+              type="text"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              className="w-full rounded-lg border border-neutral-300 px-4 py-3 focus:ring-2 focus:ring-primary outline-none text-neutral-900"
+              placeholder="e.g., Core HR Onboarding"
+              required
+            />
+          </div>
+
+          <div className="flex items-center gap-3">
+            <input
+              id="default-checklist"
+              type="checkbox"
+              checked={isDefault || checklists.length === 0}
+              onChange={(event) => setIsDefault(event.target.checked)}
+              disabled={checklists.length === 0}
+              className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
+            />
+            <label htmlFor="default-checklist" className="text-sm text-neutral-700">
+              Set as default checklist
+            </label>
+          </div>
+
+          <div className="rounded-lg border border-dashed border-neutral-300 p-4 space-y-4">
+            <p className="font-medium text-neutral-900">Checklist Items</p>
+
+            <div className="grid grid-cols-1 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-neutral-600 mb-1">Title</label>
+                <input
+                  type="text"
+                  value={itemDraft.title}
+                  onChange={(event) => setItemDraft((prev) => ({ ...prev, title: event.target.value }))}
+                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary outline-none text-neutral-900"
+                  placeholder="e.g., Collect documents"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-neutral-600 mb-1">Description</label>
+                <textarea
+                  value={itemDraft.description}
+                  onChange={(event) => setItemDraft((prev) => ({ ...prev, description: event.target.value }))}
+                  rows={2}
+                  className=" resize-none w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary outline-none text-neutral-900"
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-neutral-600 mb-1">Assignee Role</label>
+                  <select
+                    value={itemDraft.assignee_role}
+                    onChange={(event) =>
+                      setItemDraft((prev) => ({ ...prev, assignee_role: event.target.value as ChecklistItemDraft['assignee_role'] }))
+                    }
+                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary outline-none text-neutral-900 bg-white"
+                  >
+                    <option value="hr">HR</option>
+                    <option value="manager">Manager</option>
+                    <option value="agent">Employee</option>
+                  </select>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="item-required"
+                    type="checkbox"
+                    checked={itemDraft.required}
+                    onChange={(event) => setItemDraft((prev) => ({ ...prev, required: event.target.checked }))}
+                    className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
+                  />
+                  <label htmlFor="item-required" className="text-sm text-neutral-700">
+                    Required
+                  </label>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={addItem}
+                className="inline-flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-sm text-primary hover:bg-primary/20 transition-colors"
+              >
+                <i className="fas fa-plus"></i>
+                Add Item
+              </button>
+            </div>
+
+            {items.length > 0 && (
+              <div className="space-y-2">
+                {items.map((item) => (
+                  <div key={item.id} className="flex items-start justify-between rounded border border-neutral-200 px-3 py-2">
+                    <div>
+                      <p className="text-sm font-medium text-neutral-900">
+                        {item.title}{' '}
+                        {item.required && <span className="text-xs text-error font-normal">• Required</span>}
+                      </p>
+                      {item.description && <p className="text-xs text-neutral-600">{item.description}</p>}
+                      <p className="text-xs text-neutral-500 capitalize">Assigned to: {item.assignee_role}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeItem(item.id)}
+                      className="text-xs text-error hover:underline"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={resetForm}
+              className="rounded-lg border border-neutral-300 px-4 py-3 text-neutral-700 hover:bg-neutral-50 transition-colors"
+              disabled={submitting}
+            >
+              Reset
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-white shadow-lg hover:bg-primary-dark disabled:opacity-60"
+            >
+              {submitting ? (
+                <>
+                  <i className="fas fa-spinner fa-spin"></i>
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <i className="fas fa-save"></i>
+                  Save Checklist
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+
+        <div className="bg-background-secondary border rounded-lg shadow-lg p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold text-neutral-900">Existing Checklists</h2>
+            <p className="text-sm text-neutral-500">{checklists.length} template(s)</p>
+          </div>
+
+          {loading ? (
+            <Loader embedded />
+          ) : checklists.length === 0 ? (
+            <div className="py-12 text-center text-neutral-600">
+              <p className="text-lg font-semibold text-neutral-800 mb-2">No checklists yet</p>
+              <p>Create your first checklist using the form to the left.</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {checklists.map((checklist) => (
+                <div key={checklist.id} className="border border-neutral-200 rounded-lg p-4">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <h3 className="font-semibold text-neutral-900">
+                        {checklist.name}{' '}
+                        {checklist.is_default && (
+                          <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                            Default
+                          </span>
+                        )}
+                      </h3>
+                      <p className="text-sm text-neutral-500">{checklist.items.length} items</p>
+                    </div>
+                    {!checklist.is_default && (
+                      <button
+                        type="button"
+                        onClick={() => handleSetDefault(checklist.id)}
+                        className="text-sm text-primary hover:underline"
+                      >
+                        Set as default
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex gap-2 mt-2">
+                    <button
+                      type="button"
+                      onClick={() => handleEdit(checklist)}
+                      className="text-xs bg-primary/10 text-primary px-2 py-1 rounded hover:bg-primary/20"
+                    >
+                      <i className="fas fa-edit mr-1"></i> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(checklist.id)}
+                      className="text-xs bg-error/10 text-error px-2 py-1 rounded hover:bg-error/20"
+                    >
+                      <i className="fas fa-trash mr-1"></i> Delete
+                    </button>
+                  </div>
+                  <div className="mt-3 space-y-1 text-sm text-neutral-600">
+                    {checklist.items.slice(0, 4).map((item) => (
+                      <div key={item.id} className="flex items-center gap-2">
+                        <i className="fas fa-circle text-[6px] text-neutral-400"></i>
+                        <span>{item.title}</span>
+                      </div>
+                    ))}
+                    {checklist.items.length > 4 && (
+                      <p className="text-xs text-neutral-500">
+                        + {checklist.items.length - 4} more item(s)
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+

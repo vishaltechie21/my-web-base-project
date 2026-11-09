@@ -1,2 +1,2 @@
-export * from './crm/ApplicationSourceStats';
-export { default } from './crm/ApplicationSourceStats';
+export * from '@hrms/recruitment/components/ApplicationSourceStats';
+export { default } from '@hrms/recruitment/components/ApplicationSourceStats';

@@ -3,10 +3,10 @@ import { useNavigate } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { useProfile } from '@shared/hooks/useProfile'
 import type { CrmUserProfile } from '@shared/types/user'
-import { EmployeeService } from '../../../services/employeeService'
-import type { HrUser } from '../../../services/hrManagementService'
-import { HrManagementService } from '../../../services/hrManagementService'
-import { StatCard } from '../../hrms/dashboard/components/StatCard'
+import { EmployeeService } from '@hrms/employees/api/employeeService'
+import type { HrUser } from '@hrms/employees/api/hrManagementService'
+import { HrManagementService } from '@hrms/employees/api/hrManagementService'
+import { StatCard } from '@hrms/dashboard/components/StatCard'
 
 export default function AssignHr() {
   const navigate = useNavigate()

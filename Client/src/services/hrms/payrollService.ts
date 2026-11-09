@@ -3,7 +3,7 @@ import type { CrmUserProfile } from '@shared/types/user'
 import type {
   EmployeeSalaryStructure,
   EmployeePayroll
-} from '../../types/hrms'
+} from '@hrms/types'
 
 export class PayrollService {
   constructor(private user: CrmUserProfile) { }

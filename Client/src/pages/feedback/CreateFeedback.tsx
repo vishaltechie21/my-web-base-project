@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useProfile } from '@shared/hooks/useProfile';
 import { useHRMSOrganization } from '@shared/hooks/useHRMSOrganization';
 import { FeedbackService } from '../../services/feedbackService';
-import { DocumentService } from '../../services/documentService';
+import { DocumentService } from '@hrms/documents/api/documentService';
 import type { CreateFeedbackDTO, FeedbackAttachment } from '../../types/feedback';
 
 export default function CreateFeedback() {

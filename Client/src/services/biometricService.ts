@@ -1,1 +1,1 @@
-export * from './hrms/biometricService';
+export * from '@hrms/attendance/api/biometricService';

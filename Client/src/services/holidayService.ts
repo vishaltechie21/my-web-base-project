@@ -1,1 +1,1 @@
-export * from './hrms/holidayService';
+export * from '@hrms/leaves/api/holidayService';

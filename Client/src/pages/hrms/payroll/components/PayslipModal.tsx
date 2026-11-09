@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import type { EmployeePayroll } from '../../../../types/hrms';
+import type { EmployeePayroll } from '@hrms/types';
 import type { CrmUserProfile } from '@shared/types/user';
 import { generatePayslipPDF } from '../../../../utils/payslipGenerator';
 import Swal from 'sweetalert2';

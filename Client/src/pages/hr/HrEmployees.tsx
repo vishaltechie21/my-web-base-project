@@ -1,2 +1,2 @@
-export * from '../hrms/HrEmployees';
-export { default } from '../hrms/HrEmployees';
+export * from '@hrms/employees/pages/HrEmployees';
+export { default } from '@hrms/employees/pages/HrEmployees';

@@ -1,1 +1,1 @@
-export * from './hrms/workingDayPlanService';
+export * from '@hrms/attendance/api/workingDayPlanService';

@@ -3,12 +3,12 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useProfile } from '@shared/hooks/useProfile';
 import { usePermissions } from '@core/auth/permissions-context';
 import { PayrollService } from '../../services/payrollService';
-import type { EmployeePayroll } from '../../types/hrms';
+import type { EmployeePayroll } from '@hrms/types';
 import Loader from '@shared/components/Loader';
 import Swal from 'sweetalert2';
 import * as XLSX from 'xlsx';
 
-import { StatCard } from './dashboard/components/StatCard';
+import { StatCard } from '@hrms/dashboard/components/StatCard';
 import { SalaryComponentsTab } from './payroll/components/SalaryComponentsTab';
 import { SalaryCalculatorTab } from './payroll/components/SalaryCalculatorTab';
 import { PayslipModal } from './payroll/components/PayslipModal';

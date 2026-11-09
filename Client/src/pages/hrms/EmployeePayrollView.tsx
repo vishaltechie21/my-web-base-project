@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import type { EmployeePayroll } from '../../types/hrms';
+import type { EmployeePayroll } from '@hrms/types';
 import type { CrmUserProfile } from '@shared/types/user';
 import { PayrollService } from '../../services/payrollService';
 import { generatePayslipPDF } from '../../utils/payslipGenerator';
