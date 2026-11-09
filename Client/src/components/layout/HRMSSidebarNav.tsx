@@ -243,7 +243,6 @@ export default function HRMSSidebarNav({
   const [hrWorkforceOpen, setHrWorkforceOpen] = useState(false);
   const [boardingOpen, setBoardingOpen] = useState(false);
   const [documentsOpen, setDocumentsOpen] = useState(false);
-  const [departmentOpen, setDepartmentOpen] = useState(false);
   const [recruitmentOpen, setRecruitmentOpen] = useState(false);
   const [performanceOpen, setPerformanceOpen] = useState(false);
   const [payrollOpen, setPayrollOpen] = useState(false);
@@ -369,7 +368,7 @@ export default function HRMSSidebarNav({
   const showManageNotices = isAdministrator || isOrganization || isHr;
   const showTopLevelManageNotices = showManageNotices && !isOrganization;
 
-  type SectionKey = 'attendance' | 'hrAdmin' | 'hrWorkforce' | 'boarding' | 'documents' | 'department' | 'recruitment' | 'performance' | 'payroll';
+  type SectionKey = 'attendance' | 'hrAdmin' | 'hrWorkforce' | 'boarding' | 'documents' | 'recruitment' | 'performance' | 'payroll';
 
   const toggleSection = (section: SectionKey) => {
     setAttendanceOpen(section === 'attendance' ? !attendanceOpen : false);
@@ -377,7 +376,6 @@ export default function HRMSSidebarNav({
     setHrWorkforceOpen(section === 'hrWorkforce' ? !hrWorkforceOpen : false);
     setBoardingOpen(section === 'boarding' ? !boardingOpen : false);
     setDocumentsOpen(section === 'documents' ? !documentsOpen : false);
-    setDepartmentOpen(section === 'department' ? !departmentOpen : false);
     setRecruitmentOpen(section === 'recruitment' ? !recruitmentOpen : false);
     setPerformanceOpen(section === 'performance' ? !performanceOpen : false);
     setPayrollOpen(section === 'payroll' ? !payrollOpen : false);
@@ -400,7 +398,6 @@ export default function HRMSSidebarNav({
       setHrWorkforceOpen(false);
       setBoardingOpen(false);
       setDocumentsOpen(false);
-      setDepartmentOpen(false);
       setRecruitmentOpen(false);
       setPerformanceOpen(false);
       setPayrollOpen(false);
@@ -417,7 +414,6 @@ export default function HRMSSidebarNav({
         setHrWorkforceOpen(false);
         setBoardingOpen(false);
         setDocumentsOpen(false);
-        setDepartmentOpen(false);
         setRecruitmentOpen(false);
         setPerformanceOpen(false);
         setPayrollOpen(false);
@@ -432,7 +428,7 @@ export default function HRMSSidebarNav({
   const location = useLocation();
 
   const getCategoryFromPath = (path: string): string => {
-    if (path.startsWith('/hrms/employees')) return 'employees';
+    if (path.startsWith('/hrms/employees') || path.startsWith('/hrms/department')) return 'employees';
     if (path.startsWith('/hrms/today-attendance') || path.startsWith('/hrms/attendance/today') || path.startsWith('/hrms/payroll') || path.startsWith('/hrms/my-salary') || path.startsWith('/hrms/biometric')) return 'payroll';
     if (path.startsWith('/hrms/attendance') || path.startsWith('/hrms/shifts') || path.startsWith('/hr/attendance')) return 'attendance';
     if (path.startsWith('/hrms/leaves') || path.startsWith('/hr/leaves')) return 'leaves';
@@ -440,7 +436,6 @@ export default function HRMSSidebarNav({
     if (path.startsWith('/hrms/recruitment') || path.startsWith('/hrms/job-applications')) return 'recruitment';
     if (path.startsWith('/hrms/documents') || path.startsWith('/hrms/team-documents') || path.startsWith('/hrms/ManageDocuments')) return 'documents';
     if (path.startsWith('/hrms/tasks')) return 'tasks';
-    if (path.startsWith('/hrms/department')) return 'org';
     if (path.startsWith('/org/hr') || path.startsWith('/hr/') || path.startsWith('/hrms/onboarding') || path.startsWith('/hrms/offboarding')) return 'workforce';
     return 'dashboard';
   };
@@ -521,7 +516,6 @@ export default function HRMSSidebarNav({
     { id: 'documents', label: 'Document Vault', icon: 'fas fa-file' },
     { id: 'tasks', label: 'Task Center', icon: 'fas fa-list-check' },
     { id: 'payroll', label: 'Payroll & Salary', icon: 'fas fa-calculator' },
-    { id: 'org', label: 'Departments', icon: 'fas fa-building' },
   ];
 
   const visibleCategories = useMemo(() => {
@@ -530,7 +524,7 @@ export default function HRMSSidebarNav({
         case 'dashboard':
           return true;
         case 'employees':
-          return showEmployees;
+          return showEmployees || showDepartments;
         case 'attendance':
           return showAttendance;
         case 'leaves':
@@ -547,8 +541,6 @@ export default function HRMSSidebarNav({
           return showTasks;
         case 'payroll':
           return showPayroll;
-        case 'org':
-          return showDepartments;
         default:
           return false;
       }
@@ -611,19 +603,32 @@ export default function HRMSSidebarNav({
           </div>
         </div>
 
-        {showEmployees && (
+        {(showEmployees || showDepartments) && (
           <div>
             <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
-              <NavItem
-                to="/hrms/employees"
-                icon={<i className="fas fa-users" aria-hidden></i>}
-                label="Employees"
-                onClick={onNavigate}
-                collapsed={collapsed}
-                end={true}
-                iconColorClass="text-teal-600"
-                {...guardProps}
-              />
+              {showEmployees && (
+                <NavItem
+                  to="/hrms/employees"
+                  icon={<i className="fas fa-users" aria-hidden></i>}
+                  label="Employees"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                  end={true}
+                  iconColorClass="text-teal-600"
+                  {...guardProps}
+                />
+              )}
+              {showDepartments && (
+                <NavItem
+                  to="/hrms/department"
+                  icon={<i className="fas fa-sitemap" aria-hidden></i>}
+                  label="Department Management"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                  iconColorClass="text-lime-600"
+                  {...guardProps}
+                />
+              )}
             </div>
           </div>
         )}
@@ -1459,46 +1464,6 @@ export default function HRMSSidebarNav({
           </div>
         )}
 
-        {showDepartments && (
-          <div className="relative" onMouseEnter={() => handleMouseEnter('department')} onMouseLeave={handleMouseLeave}>
-            <SectionHeader
-              title="Department"
-              icon={<i className="fas fa-building"></i>}
-              isOpen={departmentOpen}
-              onClick={() => handleDropdownToggle('department')}
-              collapsed={collapsed}
-              iconColorClass="text-lime-600"
-              {...guardProps}
-            />
-            {!collapsed && departmentOpen && (
-              <div className="mt-1 space-y-1 pl-10">
-                <NavItem
-                  to="/hrms/department"
-                  icon={<i className="fas fa-sitemap text-xs" aria-hidden></i>}
-                  label="Department Management"
-                  onClick={onNavigate}
-                  collapsed={collapsed}
-                  iconColorClass="text-neutral-400"
-                  {...guardProps}
-                />
-              </div>
-            )}
-            {collapsed && departmentOpen && (
-              <CollapsedDropdown className="w-56">
-                <NavItem
-                  to="/hrms/department"
-                  icon={<i className="fas fa-sitemap text-xs" aria-hidden></i>}
-                  label="Department Management"
-                  onClick={() => { setDepartmentOpen(false); onNavigate?.(); }}
-                  collapsed={false}
-                  iconColorClass="text-neutral-400"
-                  {...guardProps}
-                />
-              </CollapsedDropdown>
-            )}
-          </div>
-        )}
-
         {showPayroll && (
           <div className="relative" onMouseEnter={() => handleMouseEnter('payroll')} onMouseLeave={handleMouseLeave}>
             <SectionHeader
@@ -1739,9 +1704,14 @@ export default function HRMSSidebarNav({
             </div>
           )}
 
-          {activeCategory === 'employees' && showEmployees && (
+          {activeCategory === 'employees' && (showEmployees || showDepartments) && (
             <div className="space-y-1">
-              <NavItem to="/hrms/employees" icon={<i className="fas fa-users" />} label="Employees" onClick={onNavigate} collapsed={false} end={true} iconColorClass="text-teal-600" {...guardProps} />
+              {showEmployees && (
+                <NavItem to="/hrms/employees" icon={<i className="fas fa-users" />} label="Employees" onClick={onNavigate} collapsed={false} end={true} iconColorClass="text-teal-600" {...guardProps} />
+              )}
+              {showDepartments && (
+                <NavItem to="/hrms/department" icon={<i className="fas fa-sitemap text-xs" />} label="Department Management" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+              )}
             </div>
           )}
 
@@ -1915,19 +1885,6 @@ export default function HRMSSidebarNav({
             </div>
           )}
 
-          {activeCategory === 'org' && showDepartments && (
-            <div className="space-y-1">
-              <NavItem
-                to="/hrms/department"
-                icon={<i className="fas fa-sitemap text-xs" />}
-                label="Department Management"
-                onClick={onNavigate}
-                collapsed={false}
-                iconColorClass="text-neutral-400"
-                {...guardProps}
-              />
-            </div>
-          )}
         </div>
 
         {/* Resize handle */}
