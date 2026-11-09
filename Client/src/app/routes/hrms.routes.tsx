@@ -4,7 +4,7 @@ import { AuthorizedRoute } from './guards/AuthorizedRoute';
 import { HrmsModuleGuard } from './guards/HrmsModuleGuard';
 
 const HrmsProfileSettings = lazy(() => import('@hrms/profile/pages/ProfileSettings'));
-const HRMSDashboard = lazy(() => import('@hrms/dashboard/pages/Dashboard'));
+const HRMSDashboard = lazy(() => import('@hrms/dashboard/pages/DashboardRouter'));
 const Employees = lazy(() => import('@hrms/employees/pages/Employees'));
 const EmployeeProfile = lazy(() => import('@hrms/employees/pages/EmployeeProfile'));
 const Attendance = lazy(() => import('@hrms/attendance/pages/Attendance'));
@@ -28,8 +28,6 @@ const RecruitmentDetail = lazy(() => import('@hrms/recruitment/pages/Recruitment
 const CreateApplication = lazy(() => import('@hrms/recruitment/pages/CreateApplication'));
 const OffboardingDetail = lazy(() => import('@hrms/offboarding/pages/OffboardingDetail'));
 const MyOffboardingStatus = lazy(() => import('@hrms/offboarding/pages/MyOffboardingStatus'));
-const NativePayrollDashboard = lazy(() => import('../../pages/hrms/NativePayrollDashboard'));
-const MySalary = lazy(() => import('../../pages/hrms/MySalary'));
 const BiometricIntegration = lazy(() => import('@hrms/attendance/pages/BiometricIntegration'));
 const MyPerformance = lazy(() => import('@hrms/performance/pages/MyPerformance'));
 const EmployeePerformancePage = lazy(() => import('@hrms/performance/pages/EmployeePerformancePage'));
@@ -450,21 +448,6 @@ export default function HrmsRoutes() {
           <RecruitmentDetail />
         </AuthorizedRoute>
       } />
-      <Route
-        path="/hrms/payroll"
-        element={
-          <AuthorizedRoute
-            feature="hrms_payroll"
-            permissionBypass={["manage_payroll_management", "view_payroll"]}
-          >
-            <NativePayrollDashboard />
-          </AuthorizedRoute>
-        }
-      />
-      <Route
-        path="/hrms/my-salary"
-        element={<MySalary />}
-      />
       <Route
         path="/hrms/biometric"
         element={

@@ -45,7 +45,7 @@ import FeaturePermissionsPanel from '@admin/organizations/components/FeaturePerm
 
 // Defaults mapping
 const ROLE_DEFAULT_FEATURES: Record<'hr' | 'manager' | 'agent' | 'other', CRMFeature[]> = {
-  hr: ['hrms_employees', 'hrms_attendance', 'hrms_leaves', 'hrms_performance', 'hrms_appraisal', 'hrms_documents', 'hrms_tasks', 'hrms_recruitment', 'hrms_onboarding', 'hrms_departments', 'hrms_payroll', 'personal_hrms'],
+  hr: ['hrms_employees', 'hrms_attendance', 'hrms_leaves', 'hrms_performance', 'hrms_appraisal', 'hrms_documents', 'hrms_tasks', 'hrms_recruitment', 'hrms_onboarding', 'hrms_departments', 'personal_hrms'],
   manager: ['leads', 'deals', 'calling', 'tasks', 'analytics', 'team_management', 'assignment_rules', 'personal_hrms'],
   agent: ['leads', 'deals', 'calling', 'tasks', 'analytics', 'personal_hrms'],
   other: ['personal_hrms']
@@ -624,17 +624,6 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
       toggle: (perms, checked) => checked
         ? Array.from(new Set([...perms, 'manage_departments' as OrganizationPermission]))
         : perms.filter((p) => p !== 'manage_departments')
-    }
-  ],
-  hrms_payroll: [
-    {
-      id: 'payroll_page',
-      label: 'Payroll Management page',
-      icon: 'fas fa-calculator',
-      checked: (perms) => perms.includes('manage_payroll_management'),
-      toggle: (perms, checked) => checked
-        ? Array.from(new Set([...perms, 'manage_payroll_management' as OrganizationPermission]))
-        : perms.filter((p) => p !== 'manage_payroll_management')
     }
   ],
   integrations: [

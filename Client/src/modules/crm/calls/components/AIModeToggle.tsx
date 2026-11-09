@@ -1,5 +1,5 @@
 import { useProfile } from '@shared/hooks/useProfile';
-import { useAIMode } from '../hooks/useAIMode';
+import { useAIMode } from '@crm/calls/hooks/useAIMode';
 
 interface AIModeToggleProps {
   className?: string;

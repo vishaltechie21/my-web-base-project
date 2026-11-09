@@ -63,12 +63,6 @@ export type OrganizationPermission =
   | 'manage_documents'
   | 'manage_onboarding'
   | 'manage_offboarding'
-  | 'configure_payroll'
-  | 'manage_payroll_management'
-  | 'view_payroll'
-  | 'generate_payroll'
-  | 'approve_payroll_admin'
-  | 'approve_payroll_org'
   | 'configure_biometric'
   | 'manage_hr_tasks'
   | 'manage_departments'
@@ -195,7 +189,6 @@ export type CRMFeature =
   | 'hrms_recruitment'
   | 'hrms_onboarding'
   | 'hrms_departments'
-  | 'hrms_payroll'
   | 'support_tickets'
 
 export interface CrmUserProfile {

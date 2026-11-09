@@ -6,7 +6,7 @@
  * 
  * This means: Lead Management, Deal Management, Call Management,
  * Task Management, Platform Integration, Rules Management, Team Management,
- * Inventory Management, HR, Payroll, Leave, Appraisal, Documents, Boarding,
+ * Inventory Management, HR, Leave, Appraisal, Documents, Boarding,
  * Feedback, Performance, Employee — EVERYTHING gets tracked automatically.
  */
 
@@ -96,12 +96,10 @@ const ENDPOINT_ACTION_MAP: Record<string, { action: string; module: string }> = 
   '/api/leave-balance': { action: 'Leave Balance Update', module: 'Leave Management' },
   '/api/holidays': { action: 'Holiday Config', module: 'Leave Management' },
 
-  // Payroll Management
-  '/api/payroll': { action: 'Payroll Operation', module: 'Payroll Management' },
-  '/api/salary': { action: 'Salary Operation', module: 'Payroll Management' },
-  '/api/working-day-plans': { action: 'Working Day Plan', module: 'Payroll Management' },
-  '/api/working-shifts': { action: 'Working Shift Config', module: 'Payroll Management' },
-  '/api/payments': { action: 'Payment Operation', module: 'Payroll Management' },
+  // Attendance Schedules
+  '/api/working-day-plans': { action: 'Working Day Plan', module: 'Attendance Management' },
+  '/api/working-shifts': { action: 'Working Shift Config', module: 'Attendance Management' },
+  '/api/payments': { action: 'Payment Operation', module: 'Accounts Management' },
 
   // Appraisal & Performance
   '/api/appraisal': { action: 'Appraisal Operation', module: 'Appraisal Centre' },

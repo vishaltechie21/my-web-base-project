@@ -8,7 +8,6 @@ import Loader from '@shared/components/Loader'
 import { AttendanceService } from '@hrms/attendance/api/attendanceService'
 import { EmployeeService } from '@shared/api/employeeService'
 import { ShiftService } from '@hrms/attendance/api/shiftService'
-import { PayrollService } from '../../../../services/payrollService'
 import { BiometricService } from '@hrms/attendance/api/biometricService'
 import { WorkingDayPlanService, DAY_LABELS } from '@hrms/attendance/api/workingDayPlanService'
 
@@ -16,7 +15,6 @@ import type {
   AttendanceRecord,
   AttendanceSummary,
   WorkingShift,
-  EmployeePayroll,
   WorkingDayPlan,
   WeekDay,
   LeaveRequest
@@ -85,7 +83,6 @@ export default function EmployeeAttendanceDetail() {
   const { organizationId, loading: organizationLoading } = useHRMSOrganization()
 
   const [loading, setLoading] = useState(true)
-  const [_updatingPayroll, setUpdatingPayroll] = useState(false)
   const [employee, setEmployee] = useState<CrmUserProfile | null>(null)
   const [records, setRecords] = useState<AttendanceRecord[]>([])
   const [summary, setSummary] = useState<AttendanceSummary | null>(null)
@@ -106,7 +103,6 @@ export default function EmployeeAttendanceDetail() {
   const [biometricReport, setBiometricReport] = useState<BiometricReport | null>(null)
   const [isSyncing, setIsSyncing] = useState(false)
   const [showBioDetails, setShowBioDetails] = useState(false)
-  const [payrollRecord, setPayrollRecord] = useState<EmployeePayroll | null>(null)
   const [activeFilter, setActiveFilter] = useState<'present' | 'absent' | 'leave' | 'late' | null>(null)
 
   // Generate month options (last 12 months)
@@ -129,34 +125,8 @@ export default function EmployeeAttendanceDetail() {
   useEffect(() => {
     if (!profile || !employeeId || !organizationId) return
     loadData()
-    loadPayrollData()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile, employeeId, organizationId, selectedMonth])
-
-  const loadPayrollData = async () => {
-    if (!profile || !employeeId || !organizationId) return
-    try {
-      const payrollService = new PayrollService(profile)
-      const [yearStr, monthStr] = selectedMonth.split('-')
-      const year = parseInt(yearStr, 10)
-      const month = parseInt(monthStr, 10)
-
-      const payrollRecords = await payrollService.getPayrollRecords({
-        organizationId,
-        month,
-        year,
-        userId: employeeId
-      })
-
-      if (payrollRecords && payrollRecords.length > 0) {
-        setPayrollRecord(payrollRecords[0])
-      } else {
-        setPayrollRecord(null)
-      }
-    } catch (error) {
-      console.error('Error loading payroll data:', error)
-    }
-  }
 
   const [editingRemarkId, setEditingRemarkId] = useState<string | null>(null)
   const [editedRemark, setEditedRemark] = useState('')
@@ -371,114 +341,13 @@ export default function EmployeeAttendanceDetail() {
           formValues.remark || undefined
         )
 
-        // 3. Refresh payroll if it exists
-        const [yearStr, monthStr] = selectedMonth.split('-')
-        const year = parseInt(yearStr, 10)
-        const month = parseInt(monthStr, 10)
-        
-        const payrollService = new PayrollService(profile)
-        await payrollService.generatePayroll({
-          organization_id: organizationId,
-          month,
-          year,
-          user_id: employeeId
-        })
-
-        await Swal.fire('Success', 'Working day added and salary updated.', 'success')
+        await Swal.fire('Success', 'Working day added.', 'success')
         loadData()
-        loadPayrollData()
       } catch (error) {
         console.error('Error adding working day:', error)
         Swal.fire('Error', 'Failed to add attendance record.', 'error')
       } finally {
         setLoading(false)
-      }
-    }
-  }
-
-  const _handleEditSalary = async () => {
-    if (!payrollRecord) {
-      Swal.fire('Error', 'No payroll record found for the selected month. Generate payroll first.', 'warning')
-      return
-    }
-
-    const { value: formValues } = await Swal.fire({
-      title: `Edit Salary - ${employee?.name}`,
-      html: `
-        <div class="text-left">
-          <div class="mb-4 p-3 bg-primary/5 rounded-lg border border-primary/10">
-            <p class="text-xs font-bold text-primary uppercase tracking-tight mb-1">Current Totals</p>
-            <div class="grid grid-cols-2 gap-4">
-              <div>
-                <span class="text-[10px] text-neutral-500 block">Gross Salary</span>
-                <span class="font-bold text-neutral-800">₹${payrollRecord.gross_salary.toLocaleString()}</span>
-              </div>
-              <div>
-                <span class="text-[10px] text-neutral-500 block">Net Salary</span>
-                <span class="font-bold text-success">₹${payrollRecord.net_salary.toLocaleString()}</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-4 mb-4">
-            <div>
-              <label class="block text-xs font-bold text-neutral-600 uppercase mb-1">Fine / Other Deduction</label>
-              <input id="swal-fine" type="number" class="w-full px-3 py-2 border rounded-lg" value="${payrollRecord.other_deductions_total || 0}">
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-neutral-600 uppercase mb-1">Other Allowance</label>
-              <input id="swal-allowance" type="number" class="w-full px-3 py-2 border rounded-lg" value="${payrollRecord.allowances_total || 0}">
-            </div>
-          </div>
-
-          <label class="block text-xs font-bold text-neutral-600 uppercase mb-1">Note (Reason for change)</label>
-          <textarea id="swal-note" class="w-full px-3 py-2 border rounded-lg h-20 text-sm" placeholder="Reason for salary edit...">${payrollRecord.metadata?.edit_reason || ''}</textarea>
-        </div>
-      `,
-      showCancelButton: true,
-      confirmButtonText: 'Update Salary',
-      preConfirm: () => {
-        const fine = parseFloat((document.getElementById('swal-fine') as HTMLInputElement).value) || 0
-        const allowance = parseFloat((document.getElementById('swal-allowance') as HTMLInputElement).value) || 0
-        const note = (document.getElementById('swal-note') as HTMLTextAreaElement).value
-
-        return { fine, allowance, note }
-      }
-    })
-
-    if (formValues) {
-      try {
-        setUpdatingPayroll(true)
-        
-        // Calculate new totals
-        const baseGross = payrollRecord.base_pay + payrollRecord.overtime_pay
-        const newGross = baseGross + formValues.allowance
-        const totalDeductions = payrollRecord.absent_deduction + payrollRecord.late_penalty_deduction + payrollRecord.statutory_deductions_total + formValues.fine
-        const newNet = newGross - totalDeductions
-
-        if (!profile) {
-          throw new Error('User profile not found')
-        }
-
-        const payrollService = new PayrollService(profile)
-        await payrollService.updatePayroll(payrollRecord.id, {
-          allowances_total: formValues.allowance,
-          other_deductions_total: formValues.fine,
-          gross_salary: newGross,
-          net_salary: newNet,
-          metadata: {
-            ...(payrollRecord.metadata || {}),
-            edit_reason: formValues.note
-          }
-        })
-
-        await Swal.fire('Updated', 'Salary record has been updated successfully.', 'success')
-        loadPayrollData()
-      } catch (error) {
-        console.error('Error updating salary:', error)
-        Swal.fire('Error', 'Failed to update salary record.', 'error')
-      } finally {
-        setUpdatingPayroll(false)
       }
     }
   }

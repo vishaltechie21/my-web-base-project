@@ -16,7 +16,6 @@ import type { CrmUserProfile, CRMFeature } from '@shared/types/user'
 import EmployeeProfileHeader from './EmployeeProfileHeader'
 import EmployeeProfileOverview from './EmployeeProfileOverview'
 import EmployeeTimelineView from './EmployeeTimelineView'
-import EmployeePayrollView from '../../../../pages/hrms/EmployeePayrollView'
 import Loader from '@shared/components/Loader'
 import EditEmployeeModal from './EditEmployeeModal'
 import TransferAgentsModal from '@shared/components/TransferAgentsModal'
@@ -26,7 +25,7 @@ export default function EmployeeProfile() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const { data: profile } = useProfile()
-  const [activeTab, setActiveTab] = useState<'overview' | 'timeline' | 'payroll'>('overview')
+  const [activeTab, setActiveTab] = useState<'overview' | 'timeline'>('overview')
   const [loading, setLoading] = useState(true)
   const [employee, setEmployee] = useState<CrmUserProfile | null>(null)
   const [employeeData, setEmployeeData] = useState<EmployeeProfile | null>(null)
@@ -295,16 +294,6 @@ export default function EmployeeProfile() {
               <i className="fas fa-history mr-2"></i>
               Timeline
             </button>
-            <button
-              onClick={() => setActiveTab('payroll')}
-              className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'payroll'
-                ? 'border-primary text-primary cursor-pointer'
-                : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
-                }`}
-            >
-              <i className="fas fa-money-check-alt mr-2"></i>
-              Payroll
-            </button>
           </nav>
         </div>
       </div>
@@ -463,16 +452,10 @@ export default function EmployeeProfile() {
             }
           }}
         />
-      ) : activeTab === 'timeline' ? (
+      ) : (
         /* Timeline Tab */
         <EmployeeTimelineView
           employeeId={employee?.id || ''}
-        />
-      ) : (
-        /* Payroll Tab */
-        <EmployeePayrollView 
-          employee={employee}
-          viewerProfile={profile}
         />
       )}
 

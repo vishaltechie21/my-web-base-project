@@ -127,7 +127,6 @@ export default function AddOrganization() {
     hrms_leaves: true,
     hrms_documents: true,
     hrms_departments: true,
-    hrms_payroll: true,
     hrms_performance: true,
     hrms_tasks: true,
     hrms_recruitment: true,
@@ -1617,20 +1616,6 @@ export default function AddOrganization() {
                         perms: [
                           'manage_departments',
                           'create_department_btn'
-                        ]
-                      },
-                      {
-                        key: 'hrms_payroll',
-                        label: 'Payroll Config & Overrides',
-                        icon: 'fas fa-calculator',
-                        requiredFeature: 'hrms_payroll',
-                        perms: [
-                          'manage_payroll_management',
-                          'configure_payroll',
-                          'view_payroll',
-                          'generate_payroll',
-                          'approve_payroll_org',
-                          'approve_payroll_admin'
                         ]
                       },
                       {

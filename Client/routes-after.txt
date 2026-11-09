@@ -189,8 +189,6 @@
 /hrms/recruitment/create-application | guards=[AuthorizedRoute(feature="hrms_recruitment")] | element=CreateApplication
 /hrms/recruitment | guards=[AuthorizedRoute(feature="hrms_recruitment")] | element=RecruitmentDashboard
 /hrms/recruitment/:id | guards=[AuthorizedRoute(feature="hrms_recruitment")] | element=RecruitmentDetail
-/hrms/payroll | guards=[AuthorizedRoute(feature="hrms_payroll" permissionBypass={["manage_payroll_management", "view_payroll"]})] | element=NativePayrollDashboard
-/hrms/my-salary | guards=[] | element=MySalary
 /hrms/biometric | guards=[AuthorizedRoute(feature="hrms_attendance")] | element=BiometricIntegration
 /hr/employees | guards=[AuthorizedRoute(feature="hrms_employees")] | element=HrEmployees
 /hr/leaves | guards=[AuthorizedRoute(feature="hrms_leaves")] | element=HrLeaves
