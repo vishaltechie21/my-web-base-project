@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { Plot, Block } from '@crm/projects/types'
+import type { Plot, Block } from '@shared/types/project'
 
 interface PlotDistributionIndicatorProps {
   plots: Plot[]

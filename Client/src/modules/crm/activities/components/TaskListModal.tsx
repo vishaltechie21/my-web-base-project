@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
-import { TaskService } from "@crm/activities/api/taskService";
-import type { TaskWithDetails, TaskStatus } from "@crm/activities/types";
+import { TaskService } from "@shared/api/taskService";
+import type { TaskWithDetails, TaskStatus } from "@shared/types/activities";
 
 interface TaskListModalProps {
   isOpen: boolean;

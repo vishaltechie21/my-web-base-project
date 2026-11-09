@@ -1,5 +1,5 @@
 import { useState, useRef, memo } from 'react'
-import type { Plot } from '@crm/projects/types'
+import type { Plot } from '@shared/types/project'
 import { PLOT_BOX_SIZE_PX } from '@crm/projects/constants/inventory'
 import { STATUS_LABELS } from '@crm/projects/constants/inventory'
 

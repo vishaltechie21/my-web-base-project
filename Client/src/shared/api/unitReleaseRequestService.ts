@@ -4,7 +4,7 @@ import type {
   CreateUnitReleaseRequestPayload,
   DecideUnitReleaseRequestPayload,
   UnitReleaseRequestWithRelations
-} from '@crm/deals/unitRelease.types'
+} from '@shared/types/unitRelease'
 
 class UnitReleaseRequestService {
   private getHeaders() {

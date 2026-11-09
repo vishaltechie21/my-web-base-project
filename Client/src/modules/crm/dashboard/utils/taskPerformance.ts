@@ -1,4 +1,4 @@
-import type { TaskWithDetails } from '@crm/activities/types'
+import type { TaskWithDetails } from '@shared/types/activities'
 
 /** Task counts toward a user if they created it or are assigned to it. */
 export const taskBelongsToUser = (task: TaskWithDetails, userId: string): boolean =>

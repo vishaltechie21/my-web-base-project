@@ -2,16 +2,16 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useNavigate } from "react-router-dom";
 import PageBanner from '@shared/components/ui/PageBanner'
 import { useProfile } from '@shared/hooks/useProfile'
-import { TaskService } from '@crm/activities/api/taskService'
+import { TaskService } from '@shared/api/taskService'
 import { supabase } from '@core/supabase/client'
-import type { TaskWithDetails, TaskStatus } from '@crm/activities/types'
+import type { TaskWithDetails, TaskStatus } from '@shared/types/activities'
 import { mapToCrmUserProfile, type CrmUserProfile } from '@shared/types/user'
 import { formatRoleLabel } from '@shared/utils/permissions'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   PieChart, Pie, Cell, LineChart, Line
 } from 'recharts'
-import TaskWidget from '@crm/activities/components/TaskWidget'
+import TaskWidget from '@shared/components/TaskWidget'
 import CreateTaskModal from '@crm/activities/components/CreateTaskModal'
 import Swal from 'sweetalert2'
 import StatCard from '@shared/components/StatCards'

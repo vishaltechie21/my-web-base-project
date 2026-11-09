@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useProfile } from '@shared/hooks/useProfile'
-import { DocumentService } from '@hrms/documents/api/documentService'
+import { DocumentService } from '@shared/api/documentService'
 import { UserService } from '@shared/api/userService'
 import { useActivityLog } from '@shared/hooks/useActivityLog'
 import Swal from 'sweetalert2'

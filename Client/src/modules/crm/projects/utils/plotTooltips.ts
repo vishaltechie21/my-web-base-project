@@ -1,4 +1,4 @@
-import type { Plot } from '@crm/projects/types'
+import type { Plot } from '@shared/types/project'
 import { STATUS_LABELS } from '@crm/projects/constants/inventory'
 import { formatDatePreserveInput } from '@shared/utils/dateFormat'
 import { UI_TERMINOLOGY } from '@shared/constants/terminology'

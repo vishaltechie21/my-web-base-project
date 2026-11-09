@@ -1,15 +1,15 @@
 import { useState, useEffect, useMemo } from 'react'
 import Swal from 'sweetalert2'
-import { fetchLeadByIdApi, updateLeadApi } from '@crm/leads/api/leadsServerApi'
-import { timelineService } from '@crm/activities/api/timelineService'
-import { ProjectService } from '@crm/projects/api/projectService'
+import { fetchLeadByIdApi, updateLeadApi } from '@shared/api/leadsServerApi'
+import { timelineService } from '@shared/api/timelineService'
+import { ProjectService } from '@shared/api/projectService'
 import { useProfile } from '@shared/hooks/useProfile'
 import { useFeatures } from '@shared/hooks/useFeatures'
 import { usePermissions } from '@core/auth/permissions-context'
 import { useAuthorizationAccess } from '@core/auth/authorization-context'
 import { canSelectProjectInDealStage } from '@shared/utils/unitsAccess'
 import { formatDate } from '@shared/utils/dateFormat'
-import type { Project } from '@crm/projects/types'
+import type { Project } from '@shared/types/project'
 
 const bringSwalToFront = () => {
   const container = document.querySelector('.swal2-container') as HTMLElement | null

@@ -10,9 +10,60 @@ import type {
 } from '@hrms/types'
 import type { CrmUserProfile } from '@shared/types/user'
 import { normalizeRole } from '@shared/types/user'
-import type { UpcomingBirthday } from '@hrms/dashboard/components/UpcomingBirthdaysWidget'
-import type { EmployeePerformanceSummary } from '@hrms/performance/components/EmployeePerformanceWidget'
-import type { AttendanceSummaryData } from '@hrms/attendance/components/AttendanceSummaryWidget'
+
+export interface UpcomingBirthday {
+  id: string
+  name: string
+  email: string | null
+  department: string | null
+  designation: string | null
+  date_of_birth: string
+  days_until: number
+  birthday_date: string
+}
+
+export interface EmployeePerformanceSummary {
+  topPerformers: Array<{
+    id: string
+    name: string
+    email: string | null
+    department: string | null
+    performance_rating: number
+    kpi_score: number | null
+    task_completion_rate: number | null
+  }>
+  ratingDistribution: {
+    excellent: number
+    good: number
+    average: number
+    needsImprovement: number
+  }
+  recentAppraisals: Array<{
+    id: string
+    user_id: string
+    user_name: string
+    appraisal_period: string
+    overall_rating: number | null
+    status: string
+    end_date: string
+  }>
+  totalEmployees: number
+}
+
+export interface AttendanceSummaryData {
+  presentToday: number
+  absentToday: number
+  onLeaveToday: number
+  lateArrivals: number
+  totalEmployees: number
+  attendancePercentage: number
+  last7DaysTrend: Array<{
+    date: string
+    present: number
+    absent: number
+    onLeave: number
+  }>
+}
 
 type DashboardSuccessResponse<T> = {
   success: true

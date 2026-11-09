@@ -1,14 +1,14 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import Swal from 'sweetalert2'
-import { fetchLeadByIdApi, updateLeadApi, fetchAssignableUsersForLeads, fetchUserForAssignment } from '@crm/leads/api/leadsServerApi'
+import { fetchLeadByIdApi, updateLeadApi, fetchAssignableUsersForLeads, fetchUserForAssignment } from '@shared/api/leadsServerApi'
 import {
   fetchPlotsByIdsForDeal,
   fetchProjectNameForDeal,
   fetchBlockNameForDeal,
   fetchPendingReleaseRequestsForPlots
 } from '@crm/deals/api/dealInventoryReadApi'
-import { timelineService } from '@crm/activities/api/timelineService'
-import { ProjectService } from '@crm/projects/api/projectService'
+import { timelineService } from '@shared/api/timelineService'
+import { ProjectService } from '@shared/api/projectService'
 import { SaleService } from '@crm/deals/api/saleService'
 import { QuotationService } from '@crm/deals/api/quotationService'
 import { NumberInput } from '@shared/components/NumberInput'
@@ -17,7 +17,7 @@ import { usePermissions } from '@core/auth/permissions-context'
 import { useAuthorizationAccess } from '@core/auth/authorization-context'
 import { canSelectProjectInDealStage } from '@shared/utils/unitsAccess'
 import { useProfile } from '@shared/hooks/useProfile'
-import type { HoldEntry } from '@crm/projects/types'
+import type { HoldEntry } from '@shared/types/project'
 import { hasPermissionSync } from '@shared/utils/permissions'
 import { DEAL_VALUE_DIGIT_LIMIT, formatDealValueInput, isDealValueWithinLimit } from '@crm/deals/utils/dealValue'
 import Loader from '@shared/components/Loader'

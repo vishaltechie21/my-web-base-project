@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { fetchLeadByIdApi, updateLeadApi } from '@crm/leads/api/leadsServerApi'
+import { fetchLeadByIdApi, updateLeadApi } from '@shared/api/leadsServerApi'
 import TimelineView from '@shared/components/TimelineView'
 import DealHeroHeader from '@crm/deals/components/DealHeroHeader'
 import DealPipelineTracker from '@crm/deals/components/DealPipelineTracker'

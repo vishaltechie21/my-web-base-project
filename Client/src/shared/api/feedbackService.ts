@@ -5,7 +5,7 @@ import type {
   CreateMessageDTO,
   FeedbackMessage,
   FeedbackStatus
-} from '@admin/feedback/types';
+} from '@shared/types/feedback';
 import type { CrmUserProfile } from '@shared/types/user';
 
 export class FeedbackService {

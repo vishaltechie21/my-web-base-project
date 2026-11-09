@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@core/supabase/client';
 import { useProfile } from '@shared/hooks/useProfile';
 import { RuleManagementService } from '@crm/integrations/api/ruleManagementService';
-import { DefaultRulesService } from '@crm/lead-management/api/defaultRulesService';
+import { DefaultRulesService } from '@shared/api/defaultRulesService';
 import { API_BASE_URL } from '@core/http/api';
 import PasswordInput from '@shared/components/PasswordInput';
 

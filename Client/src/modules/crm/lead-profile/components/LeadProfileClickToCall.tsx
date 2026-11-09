@@ -5,7 +5,7 @@ import Swal from 'sweetalert2';
 import { useCall } from '@crm/calls/hooks/useCall';
 import { AI_AGENT_TYPE, getAgentType } from '@shared/types/user';
 import { fetchActiveCallingPlatforms } from '@crm/calls/api/callingPlatformApi';
-import { fetchUserForAssignment } from '@crm/leads/api/leadsServerApi';
+import { fetchUserForAssignment } from '@shared/api/leadsServerApi';
 
 interface LeadProfileClickToCallProps {
     leadId: string;

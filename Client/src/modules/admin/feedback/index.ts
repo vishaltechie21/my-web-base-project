@@ -1,2 +1,2 @@
-export * from './api/feedbackService';
-export * from './types';
+export * from '@shared/api/feedbackService';
+export * from '@shared/types/feedback';

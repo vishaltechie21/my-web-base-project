@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Swal from 'sweetalert2'
 import { useProfile } from '@shared/hooks/useProfile'
-import { ProjectService } from '@crm/projects/api/projectService'
-import { timelineService } from '@crm/activities/api/timelineService'
-import { fetchLeadByIdApi, updateLeadApi } from '@crm/leads/api/leadsServerApi'
+import { ProjectService } from '@shared/api/projectService'
+import { timelineService } from '@shared/api/timelineService'
+import { fetchLeadByIdApi, updateLeadApi } from '@shared/api/leadsServerApi'
 import {
   fetchPlotsByIdsForDeal,
   fetchMyAssignedLeadPlotIds,
@@ -15,7 +15,7 @@ import {
 import { QuotationService } from '@crm/deals/api/quotationService'
 import { UnitSelectionList } from '@crm/inventory/components/UnitSelectionList'
 import { formatDate } from '@shared/utils/dateFormat'
-import type { Project, ProjectWithPlots, HoldEntry } from '@crm/projects/types'
+import type { Project, ProjectWithPlots, HoldEntry } from '@shared/types/project'
 import type { CrmUserProfile } from '@shared/types/user'
 import { hasPermissionSync } from '@shared/utils/permissions'
 import OtpVerificationModal from './OtpVerificationModal'

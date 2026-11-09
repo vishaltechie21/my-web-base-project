@@ -2,9 +2,9 @@ import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '@shared/hooks/useProfile';
 import { useHRMSOrganization } from '@shared/hooks/useHRMSOrganization';
-import { FeedbackService } from '@admin/feedback/api/feedbackService';
-import { DocumentService } from '@hrms/documents/api/documentService';
-import type { CreateFeedbackDTO, FeedbackAttachment } from '@admin/feedback/types';
+import { FeedbackService } from '@shared/api/feedbackService';
+import { DocumentService } from '@shared/api/documentService';
+import type { CreateFeedbackDTO, FeedbackAttachment } from '@shared/types/feedback';
 
 export default function CreateFeedback() {
   const navigate = useNavigate();

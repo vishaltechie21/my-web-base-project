@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { useProfile } from '@shared/hooks/useProfile'
 import type { CRMFeature } from '@shared/types/user'
 import { hasFeatureSync, getUserFeatures, checkFeatureMatching, validateFeatures } from '@shared/utils/features'
-import { FeatureContext } from './FeatureContext'
+import { FeatureContext } from '@shared/hooks/FeatureContext'
 import { useAuthorization } from '@core/auth/authorization-context'
 import { isEnforcedAuthMode } from '@core/auth/authorizationService'
 

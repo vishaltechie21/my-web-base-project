@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useProfile } from '@shared/hooks/useProfile'
-import { ProjectService } from '@crm/projects/api/projectService'
+import { ProjectService } from '@shared/api/projectService'
 import { formatDatePreserveInput } from '@shared/utils/dateFormat'
-import type { OverduePriceUnit } from '@crm/projects/types'
+import type { OverduePriceUnit } from '@shared/types/project'
 
 export default function OverduePriceUnits() {
     const { data: profile } = useProfile()

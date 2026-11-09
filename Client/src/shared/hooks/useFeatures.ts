@@ -1,5 +1,5 @@
 import { useContext } from 'react'
-import { FeatureContext } from '@app/providers/FeatureContext'
+import { FeatureContext } from './FeatureContext'
 
 export function useFeatures() {
   const context = useContext(FeatureContext)

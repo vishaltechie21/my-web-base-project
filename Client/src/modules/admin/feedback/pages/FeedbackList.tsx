@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '@shared/hooks/useProfile';
 import { useHRMSOrganization } from '@shared/hooks/useHRMSOrganization';
-import { FeedbackService } from '@admin/feedback/api/feedbackService';
-import type { Feedback, FeedbackPriority, FeedbackStatus } from '@admin/feedback/types';
+import { FeedbackService } from '@shared/api/feedbackService';
+import type { Feedback, FeedbackPriority, FeedbackStatus } from '@shared/types/feedback';
 import Swal from 'sweetalert2';
 
 export default function FeedbackList() {

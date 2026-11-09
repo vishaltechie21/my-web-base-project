@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
-import type { TimelineEvent as TimelineEventType, TimelineNote } from '@crm/activities/types'
-import { timelineService } from '@crm/activities/api/timelineService'
+import type { TimelineEvent as TimelineEventType, TimelineNote } from '@shared/types/activities'
+import { timelineService } from '@shared/api/timelineService'
 import { useProfile } from '@shared/hooks/useProfile'
 import Swal from 'sweetalert2'
 import { formatDate } from '@shared/utils/dateFormat'

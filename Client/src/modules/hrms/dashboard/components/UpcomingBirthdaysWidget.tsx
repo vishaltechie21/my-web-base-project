@@ -1,21 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { HrmsDashboardService } from '@hrms/dashboard/api/hrmsDashboardService'
+import { HrmsDashboardService, type UpcomingBirthday } from '@hrms/dashboard/api/hrmsDashboardService'
 import { useProfile } from '@shared/hooks/useProfile'
 import Loader from '@shared/components/Loader'
-import '@app/layout/GlobalBirthdayBanner.css'
+import '@shared/components/GlobalBirthdayBanner.css'
 
-
-export interface UpcomingBirthday {
-  id: string
-  name: string
-  email: string | null
-  department: string | null
-  designation: string | null
-  date_of_birth: string
-  days_until: number
-  birthday_date: string // The actual birthday date this year
-}
+export type { UpcomingBirthday }
 
 interface UpcomingBirthdaysWidgetProps {
   days?: number // Number of days to look ahead (default: 30)

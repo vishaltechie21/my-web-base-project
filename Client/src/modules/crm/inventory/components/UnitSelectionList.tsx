@@ -1,5 +1,5 @@
 import Tooltip from '@shared/components/Tooltip'
-import type { Plot, HoldEntry } from '@crm/projects/types'
+import type { Plot, HoldEntry } from '@shared/types/project'
 import { formatDatePreserveInput } from '@shared/utils/dateFormat'
 import { UI_TERMINOLOGY } from '@shared/constants/terminology'
 

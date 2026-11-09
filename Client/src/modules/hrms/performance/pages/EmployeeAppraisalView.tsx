@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { EmployeeService } from '@hrms/employees/api/employeeService';
+import { EmployeeService } from '@shared/api/employeeService';
 import { useProfile } from '@shared/hooks/useProfile';
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
 import { toast } from 'sonner';

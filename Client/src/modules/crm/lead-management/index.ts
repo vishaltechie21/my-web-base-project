@@ -1,2 +1,2 @@
-export * from './api/defaultRulesService';
+export * from '@shared/api/defaultRulesService';
 export * from './types';

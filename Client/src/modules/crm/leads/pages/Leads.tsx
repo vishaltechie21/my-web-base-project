@@ -28,13 +28,13 @@ import {
   fetchLeadsTotalCount,
   fetchUserForAssignment,
   updateLeadApi
-} from '@crm/leads/api/leadsServerApi'
+} from '@shared/api/leadsServerApi'
 import { withItemsPerPageInSearchParams, parseItemsPerPageParam } from '@shared/utils/pagination'
 import { removeSingleZohoFilterValue } from '@shared/utils/zohoFilters'
 import { FieldSelectionModal } from '@shared/components/modals/FieldSelectionModal'
 import Loader from '@shared/components/Loader'
 import { LEAD_EXPORT_FIELDS, ExportUtils } from '@crm/leads/utils/exportUtils'
-import TaskWidget from '@crm/activities/components/TaskWidget'
+import TaskWidget from '@shared/components/TaskWidget'
 import { CustomSelect } from '@shared/components/ui/CustomSelect'
 import { usePermissions } from '@core/auth/permissions-context'
 import { useFeatures } from '@shared/hooks/useFeatures'

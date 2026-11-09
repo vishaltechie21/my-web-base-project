@@ -6,7 +6,7 @@ import Swal from 'sweetalert2'
 import { mapToCrmUserProfile, type CrmUserProfile } from '@shared/types/user'
 import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '@shared/utils/notifications'
 import { UserService } from '@shared/api/userService'
-import { fetchLeadsTotalCount } from '@crm/leads/api/leadsServerApi'
+import { fetchLeadsTotalCount } from '@shared/api/leadsServerApi'
 import { hasPermission, formatRoleLabel } from '@shared/utils/permissions'
 import { usePermissions } from '@core/auth/permissions-context'
 import { useFilterClearGuard, useUnsavedChangesPrompt } from '@shared/hooks/useUnsavedChangesPrompt'
@@ -14,7 +14,7 @@ import { validatePasswordLength } from '@shared/utils/inputSanitizers'
 import ZohoStyleFilterPanel from '@shared/components/filters/FilterSlidebar'
 import { pageAgentsFromUserRows } from '@shared/utils/pageAgentOptions'
 import type { ZohoFilterData } from '@shared/components/filters/FilterSlidebar'
-import TransferAgentsModal from '../../../../components/TransferAgentsModal'
+import TransferAgentsModal from '@shared/components/TransferAgentsModal'
 import EditManagerModal from '@admin/organizations/components/EditManagerModal'
 import EditAgentModal from '@admin/organizations/components/EditAgentModal'
 import AddAgentModal from '@admin/organizations/components/AddAgentModal'
@@ -39,7 +39,7 @@ type Lead = {
   [key: string]: unknown
 }
 
-import TaskWidget from '@crm/activities/components/TaskWidget'
+import TaskWidget from '@shared/components/TaskWidget'
 import OrganizationHierarchyView from '@admin/users/components/OrganizationHierarchyView'
 import { getHierarchyRoots, paginateList } from '@admin/users/utils/teamHierarchy'
 import {

@@ -1,5 +1,5 @@
 import type { CrmUserProfile } from '@shared/types/user'
-import type { ProjectWithPlots } from '@crm/projects/types'
+import type { ProjectWithPlots } from '@shared/types/project'
 
 /**
  * Get back navigation URL with organization parameter preserved

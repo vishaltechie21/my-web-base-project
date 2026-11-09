@@ -1,1 +1,1 @@
-export * from '@crm/deals/api/unitReleaseRequestService';
+export * from '@shared/api/unitReleaseRequestService';

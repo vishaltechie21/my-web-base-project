@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import Swal from 'sweetalert2'
 import { useProfile } from '@shared/hooks/useProfile'
-import { ProjectService } from '@crm/projects/api/projectService'
-import { unitReleaseRequestService } from '@crm/deals/api/unitReleaseRequestService'
+import { ProjectService } from '@shared/api/projectService'
+import { unitReleaseRequestService } from '@shared/api/unitReleaseRequestService'
 import { formatDatePreserveInput } from '@shared/utils/dateFormat'
 
 interface LeadInfo {

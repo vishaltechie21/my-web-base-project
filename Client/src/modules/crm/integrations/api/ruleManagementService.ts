@@ -10,7 +10,7 @@ import type {
   RecruitmentHrUser,
 } from '@crm/lead-management/types';
 import type { CrmUserProfile, CrmRole } from '@shared/types/user';
-import { ProjectAgentService } from '@crm/projects/api/projectAgentService';
+import { ProjectAgentService } from '@shared/api/projectAgentService';
 
 const getHeaders = () => ({
   ...getAuthHeaders(),

@@ -5,7 +5,7 @@ import type {
   TaskStatus,
   TaskType,
   TaskMetadata,
-} from '@crm/activities/types';
+} from '@shared/types/activities';
 import type { CrmRole } from '@shared/types/user';
 
 const getHeaders = () => ({

@@ -9,7 +9,7 @@ import type { InitiateCallResponse as TataInitiateResponse } from '@crm/calls/ap
 import type { AICallInitiateResponse } from '@crm/calls/api/ai-calling-api';
 import type { InitiateCallResponse as CallerDeskInitiateResponse } from '@crm/calls/api/callerdesk-api';
 import Swal from 'sweetalert2';
-import { CallContext, type CallStatus, type ActiveCall } from './CallContextDef';
+import { CallContext, type CallStatus, type ActiveCall } from '@shared/hooks/CallContextDef';
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
 
 export function CallProvider({ children }: { children: ReactNode }) {

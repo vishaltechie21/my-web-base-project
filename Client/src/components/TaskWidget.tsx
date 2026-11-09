@@ -1,2 +1,2 @@
-export * from '@crm/activities/components/TaskWidget';
-export { default } from '@crm/activities/components/TaskWidget';
+export * from '@shared/components/TaskWidget';
+export { default } from '@shared/components/TaskWidget';

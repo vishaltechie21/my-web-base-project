@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import Swal from 'sweetalert2'
-import { timelineService } from '@crm/activities/api/timelineService'
-import { ProjectService } from '@crm/projects/api/projectService'
-import { fetchLeadByIdApi, updateLeadApi } from '@crm/leads/api/leadsServerApi'
+import { timelineService } from '@shared/api/timelineService'
+import { ProjectService } from '@shared/api/projectService'
+import { fetchLeadByIdApi, updateLeadApi } from '@shared/api/leadsServerApi'
 import {
   fetchPlotsByIdsForDeal,
   fetchMyAssignedLeadPlotIds,
@@ -20,7 +20,7 @@ import { useAuthorizationAccess } from '@core/auth/authorization-context'
 import { canSelectProjectInDealStage } from '@shared/utils/unitsAccess'
 import { formatDate } from '@shared/utils/dateFormat'
 import { validateNotesInput, sanitizeNotesInput } from '@shared/utils/inputSanitizers'
-import type { Project, ProjectWithPlots, Plot, HoldEntry } from '@crm/projects/types'
+import type { Project, ProjectWithPlots, Plot, HoldEntry } from '@shared/types/project'
 import type { Json } from '@shared/types/db'
 
 interface DealQuotationModalProps {

@@ -2,10 +2,10 @@ import { useState, useEffect, useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useProfile } from '@shared/hooks/useProfile'
 import { OnboardingManagementService } from '@hrms/onboarding/api/onboardingManagementService'
-import { HrManagementService } from '@hrms/employees/api/hrManagementService'
+import { HrManagementService } from '@shared/api/hrManagementService'
 import { DepartmentService } from '@hrms/departments/api/departmentService'
 import { supabase } from '@core/supabase/client'
-import type { HrUser } from '@hrms/employees/api/hrManagementService'
+import type { HrUser } from '@shared/api/hrManagementService'
 import type { CreateOnboardingData, EmploymentType, OnboardingSource } from '@hrms/types'
 import {
   sanitizeAlphabeticInput,

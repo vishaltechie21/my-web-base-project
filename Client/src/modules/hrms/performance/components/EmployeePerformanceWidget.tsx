@@ -1,35 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { HrmsDashboardService } from '@hrms/dashboard/api/hrmsDashboardService'
+import { HrmsDashboardService, type EmployeePerformanceSummary } from '@hrms/dashboard/api/hrmsDashboardService'
 import Loader from '@shared/components/Loader'
 
-export interface EmployeePerformanceSummary {
-  topPerformers: Array<{
-    id: string
-    name: string
-    email: string | null
-    department: string | null
-    performance_rating: number
-    kpi_score: number | null
-    task_completion_rate: number | null
-  }>
-  ratingDistribution: {
-    excellent: number // 4.5-5.0
-    good: number // 3.5-4.5
-    average: number // 2.5-3.5
-    needsImprovement: number // 1.0-2.5
-  }
-  recentAppraisals: Array<{
-    id: string
-    user_id: string
-    user_name: string
-    appraisal_period: string
-    overall_rating: number | null
-    status: string
-    end_date: string
-  }>
-  totalEmployees: number
-}
+export type { EmployeePerformanceSummary }
 
 interface EmployeePerformanceWidgetProps {
   organizationId?: string | null

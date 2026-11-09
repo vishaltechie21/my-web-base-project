@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useNavigate, useParams, type NavigateOptions, type To } from 'react-router-dom';
 import { RuleManagementService } from '@crm/integrations/api/ruleManagementService';
-import { ProjectService } from '@crm/projects/api/projectService';
-import { ProjectAgentService } from '@crm/projects/api/projectAgentService';
+import { ProjectService } from '@shared/api/projectService';
+import { ProjectAgentService } from '@shared/api/projectAgentService';
 import { useProfile } from '@shared/hooks/useProfile';
 import type {
   AssignmentRule,
@@ -13,7 +13,7 @@ import type {
   AssignmentAlgorithmOption,
   RecruitmentHrUser,
 } from '@crm/lead-management/types';
-import type { Project } from '@crm/projects/types';
+import type { Project } from '@shared/types/project';
 import Swal from 'sweetalert2';
 import { useUnsavedChangesPrompt } from '@shared/hooks/useUnsavedChangesPrompt';
 import { useNavigationGuard } from '@shared/hooks/useNavigationGuard';

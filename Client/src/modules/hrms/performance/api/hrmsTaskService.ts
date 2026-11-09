@@ -1,7 +1,7 @@
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 import type { CrmUserProfile } from '@shared/types/user'
 import type { HrmsTask, CreateHrmsTaskData, UpdateHrmsTaskData, HrmsTaskStatus } from '@hrms/types'
-import EmployeeTimelineService from '@hrms/employees/api/employeeTimelineService'
+import EmployeeTimelineService from '@shared/api/employeeTimelineService'
 import { notifyTaskAssigned } from '@hrms/performance/utils/hrmsNotifications'
 
 export class HrmsTaskService {

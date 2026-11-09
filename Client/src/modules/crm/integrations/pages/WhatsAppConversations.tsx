@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@core/supabase/client';
 import { useProfile } from '@shared/hooks/useProfile';
 import { metaSocket } from '@core/realtime/socket';
-import { timelineService } from '@crm/activities/api/timelineService';
+import { timelineService } from '@shared/api/timelineService';
 import { createWhatsAppTimelineEvent } from '@crm/activities/utils/timelineUtils';
 import axios from 'axios';
 import { API_BASE_URL } from '@core/http/api';

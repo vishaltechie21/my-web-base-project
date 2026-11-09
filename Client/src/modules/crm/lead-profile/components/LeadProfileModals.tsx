@@ -12,11 +12,11 @@ import DealQuotationModal from '@crm/deals/components/DealQuotationModal'
 import StatusChangeModal from '@crm/activities/components/StatusChangeModal'
 import CallDescriptionModal from '@crm/calls/components/CallDescriptionModal'
 import ReopenDealModal, { type ReopenRequest } from '@crm/deals/components/ReopenDealModal'
-import { timelineService } from '@crm/activities/api/timelineService'
+import { timelineService } from '@shared/api/timelineService'
 import type { Database } from '@shared/types/db'
 import type { CrmUserProfile } from '@shared/types/user'
 import { createCallTimelineEvent } from '@crm/activities/utils/timelineUtils'
-import type { TaskWithDetails } from '@crm/activities/types'
+import type { TaskWithDetails } from '@shared/types/activities'
 
 /**
  * Handles rendering of every modal used in the lead profile view to keep the container lean.

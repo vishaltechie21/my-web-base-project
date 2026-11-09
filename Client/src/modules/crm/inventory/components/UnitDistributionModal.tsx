@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import update from 'immutability-helper'
-import type { Block, CreateBlockData } from '@crm/projects/types'
+import type { Block, CreateBlockData } from '@shared/types/project'
 import { calculateGridDimensions } from '@crm/projects/utils/gridCalculations'
 
 interface UnitDistributionModalProps {

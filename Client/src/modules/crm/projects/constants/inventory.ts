@@ -97,7 +97,7 @@ export type QuotationHoldInfo = {
   holdDate?: string
 }
 
-import type { Plot } from '@crm/projects/types'
+import type { Plot } from '@shared/types/project'
 
 export type InventoryBlockSection = {
   blockId: string

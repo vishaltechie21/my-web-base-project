@@ -7,7 +7,7 @@ import {
   type CreateJobApplicationPayload,
 } from '@hrms/recruitment/api/recruitmentService'
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
-import { HrManagementService, type HrUser } from '@hrms/employees/api/hrManagementService'
+import { HrManagementService, type HrUser } from '@shared/api/hrManagementService'
 import Loader from '@shared/components/Loader'
 import Swal from 'sweetalert2'
 

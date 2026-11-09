@@ -7,6 +7,7 @@ import {
   useSeedDefaultComponents
 } from '../../../../hooks/payroll/usePayrollQueries';
 import { SalaryComponentModal } from './SalaryComponentModal';
+import { StatCard } from '@shared/components/StatCards';
 import Loader from '@shared/components/Loader';
 import Swal from 'sweetalert2';
 

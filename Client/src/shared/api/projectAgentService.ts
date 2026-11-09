@@ -1,6 +1,6 @@
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
 import type { CrmUserProfile } from '@shared/types/user';
-import type { ProjectAgent } from '@crm/projects/types';
+import type { ProjectAgent } from '@shared/types/project';
 
 const getHeaders = () => ({
   ...getAuthHeaders(),

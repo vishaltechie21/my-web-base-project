@@ -1,8 +1,8 @@
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 import type { CrmUserProfile } from '@shared/types/user'
 import type { HRMSDocument, DocumentType } from '@hrms/types'
-import EmployeeTimelineService from '@hrms/employees/api/employeeTimelineService'
-import { UploadService } from '@shared/api/uploadService'
+import EmployeeTimelineService from './employeeTimelineService'
+import { UploadService } from './uploadService'
 
 export class DocumentService {
   constructor(private user: CrmUserProfile) { }

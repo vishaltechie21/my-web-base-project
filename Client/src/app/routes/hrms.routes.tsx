@@ -1,7 +1,7 @@
 import { lazy } from 'react';
 import { Route, Routes } from 'react-router-dom';
-import { AuthorizedRoute } from '@app/routes/guards/AuthorizedRoute';
-import { HrmsModuleGuard } from '@app/routes/guards/HrmsModuleGuard';
+import { AuthorizedRoute } from './guards/AuthorizedRoute';
+import { HrmsModuleGuard } from './guards/HrmsModuleGuard';
 
 const HrmsProfileSettings = lazy(() => import('@hrms/profile/pages/ProfileSettings'));
 const HRMSDashboard = lazy(() => import('@hrms/dashboard/pages/Dashboard'));

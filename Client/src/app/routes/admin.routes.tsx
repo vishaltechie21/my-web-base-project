@@ -1,7 +1,7 @@
 import { lazy } from 'react';
 import { Route, Routes } from 'react-router-dom';
-import { AuthorizedRoute } from '@app/routes/guards/AuthorizedRoute';
-import { RoleOnlyRoute } from '@app/routes/guards/RoleOnlyRoute';
+import { AuthorizedRoute } from './guards/AuthorizedRoute';
+import { RoleOnlyRoute } from './guards/RoleOnlyRoute';
 import TeamPageRouter from '@app/layout/TeamPageRouter';
 
 const PermissionsPage = lazy(() => import('@admin/permissions/pages/PermissionsPage'));

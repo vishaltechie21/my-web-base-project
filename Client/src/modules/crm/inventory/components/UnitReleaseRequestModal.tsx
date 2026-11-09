@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import Swal from 'sweetalert2'
-import type { LeadUnitSummary } from '@crm/deals/unitRelease.types'
+import type { LeadUnitSummary } from '@shared/types/unitRelease'
 import type { CrmUserProfile } from '@shared/types/user'
 import type { Database } from '@shared/types/db'
-import { unitReleaseRequestService } from '@crm/deals/api/unitReleaseRequestService'
+import { unitReleaseRequestService } from '@shared/api/unitReleaseRequestService'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 

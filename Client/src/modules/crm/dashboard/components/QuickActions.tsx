@@ -1,4 +1,4 @@
-import type { TimelineEventType, TimelineEventSubtype } from '@crm/activities/types'
+import type { TimelineEventType, TimelineEventSubtype } from '@shared/types/activities'
 import { useProfile } from '@shared/hooks/useProfile'
 
 interface QuickActionsProps {

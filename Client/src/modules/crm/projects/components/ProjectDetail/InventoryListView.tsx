@@ -1,5 +1,5 @@
 import { useMemo, memo } from 'react'
-import type { Plot, HoldEntry } from '@crm/projects/types'
+import type { Plot, HoldEntry } from '@shared/types/project'
 import { PLOT_STATUS_COLORS, STATUS_LABELS, PLOT_BOX_SIZE_PX, GRID_GAP_PX, BLOCK_COLOR_FALLBACK } from '@crm/projects/constants/inventory'
 import type { InventoryBlockSection } from '@crm/projects/constants/inventory'
 import PlotBoxWithBlockMarker from './PlotBoxWithBlockMarker'

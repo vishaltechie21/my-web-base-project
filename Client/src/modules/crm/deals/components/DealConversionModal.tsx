@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Database } from '@shared/types/db'
 import Swal from 'sweetalert2'
-import { updateLeadApi } from '@crm/leads/api/leadsServerApi'
+import { updateLeadApi } from '@shared/api/leadsServerApi'
 import { createAutoTimelineEvent } from '@crm/activities/utils/timelineUtils'
 import { notifyDealConversion } from '@shared/utils/notifications'
 import { useActivityLog } from '@shared/hooks/useActivityLog'

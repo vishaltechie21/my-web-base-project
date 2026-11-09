@@ -18,7 +18,7 @@ import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from 
 import { removeSingleZohoFilterValue } from '@shared/utils/zohoFilters'
 import { FieldSelectionModal } from '@shared/components/modals/FieldSelectionModal'
 import { DEAL_EXPORT_FIELDS, ExportUtils } from '@crm/leads/utils/exportUtils'
-import TaskWidget from '@crm/activities/components/TaskWidget'
+import TaskWidget from '@shared/components/TaskWidget'
 import { StatCard } from '@shared/components/StatCards.tsx'
 import Loader from '@shared/components/Loader'
 import { useActivityLog } from '@shared/hooks/useActivityLog'

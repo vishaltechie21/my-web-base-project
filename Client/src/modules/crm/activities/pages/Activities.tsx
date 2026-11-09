@@ -9,10 +9,10 @@ import {
 } from "react-router-dom";
 import { useProfile } from "@shared/hooks/useProfile";
 import { usePermissions } from "@core/auth/permissions-context";
-import { TaskService } from "@crm/activities/api/taskService";
+import { TaskService } from "@shared/api/taskService";
 import type {
   TaskTypeCounts,
-} from "@crm/activities/api/taskService";
+} from "@shared/api/taskService";
 import TaskDetailsModal from "@crm/activities/components/TaskDetailsModal";
 import CreateTaskModal from "@crm/activities/components/CreateTaskModal";
 import { useDebounce } from "@shared/hooks/useDebounce";
@@ -25,7 +25,7 @@ import type {
   TaskWithDetails,
   TaskType,
   TaskStatus,
-} from "@crm/activities/types";
+} from "@shared/types/activities";
 import type {
   ZohoFilterData,
   FieldFilter,

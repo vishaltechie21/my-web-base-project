@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProfile } from '@shared/hooks/useProfile'
-import type { HrEmployee } from '@hrms/employees/api/hrManagementService'
-import { HrManagementService } from '@hrms/employees/api/hrManagementService'
+import type { HrEmployee } from '@shared/api/hrManagementService'
+import { HrManagementService } from '@shared/api/hrManagementService'
 
 export default function HrEmployees() {
   const navigate = useNavigate()

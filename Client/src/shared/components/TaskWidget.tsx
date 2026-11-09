@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef, type MouseEvent as ReactMouseEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { TaskService } from '@crm/activities/api/taskService'
-import type { TaskWithDetails, TaskStatus } from '@crm/activities/types'
+import { TaskService } from '@shared/api/taskService'
+import type { TaskWithDetails, TaskStatus } from '@shared/types/activities'
 import type { CrmUserProfile } from '@shared/types/user'
 import { formatDate } from '@shared/utils/dateFormat'
 import { 

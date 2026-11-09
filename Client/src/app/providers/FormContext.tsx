@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { FormContext } from './FormContextDef'
+import { FormContext } from '@shared/hooks/FormContextDef'
 
 export function FormProvider({ children }: { children: ReactNode }) {
   const [isFormActive, setIsFormActive] = useState(false)

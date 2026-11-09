@@ -4,9 +4,9 @@ import type {
   TimelineEventType,
   TimelineEventSubtype,
   TimelineEventOutcome,
-} from "@crm/activities/types";
+} from "@shared/types/activities";
 import { useProfile } from "@shared/hooks/useProfile";
-import { NumberInput } from "@shared/components/NumberInput";
+import { NumberInput } from "./NumberInput";
 
 interface AddTimelineEventProps {
   leadId: string;

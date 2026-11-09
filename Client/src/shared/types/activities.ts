@@ -1,5 +1,5 @@
-import type { Json } from '@shared/types/db'
-import type { CrmRole } from '@shared/types/user'
+import type { Json } from './db'
+import type { CrmRole } from './user'
 
 export type TimelineEventType =
   | 'call'

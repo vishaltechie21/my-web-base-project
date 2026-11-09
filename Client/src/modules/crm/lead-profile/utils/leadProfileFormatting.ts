@@ -1,4 +1,4 @@
-import { OrganizationLeadStatusService } from '@crm/leads/api/organizationLeadStatusService'
+import { OrganizationLeadStatusService } from '@shared/api/organizationLeadStatusService'
 
 // Formatting and status helper utilities shared across lead profile components.
 

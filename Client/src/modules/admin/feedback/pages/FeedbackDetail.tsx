@@ -2,9 +2,9 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useProfile } from '@shared/hooks/useProfile';
 import { useHRMSOrganization } from '@shared/hooks/useHRMSOrganization';
-import { FeedbackService } from '@admin/feedback/api/feedbackService';
-import { DocumentService } from '@hrms/documents/api/documentService';
-import type { Feedback, FeedbackStatus, FeedbackAttachment } from '@admin/feedback/types';
+import { FeedbackService } from '@shared/api/feedbackService';
+import { DocumentService } from '@shared/api/documentService';
+import type { Feedback, FeedbackStatus, FeedbackAttachment } from '@shared/types/feedback';
 import type { CrmUserProfile } from '@shared/types/user';
 import { supabase } from '@core/supabase/client';
 

@@ -11,9 +11,9 @@ import {
   hasTeamTransferPermission,
 } from '@shared/utils/teamAccess'
 import { formatRoleLabel } from '@shared/utils/permissions'
-import TransferAgentsModal from '../../../../components/TransferAgentsModal'
+import TransferAgentsModal from '@shared/components/TransferAgentsModal'
 import { supabase } from '@core/supabase/client'
-import TaskWidget from '@crm/activities/components/TaskWidget'
+import TaskWidget from '@shared/components/TaskWidget'
 import AddAgentModal from '@admin/organizations/components/AddAgentModal'
 import AddManagerModal from '@admin/organizations/components/AddManagerModal'
 import AddHrOtherModal from '@admin/organizations/components/AddHrOtherModal'

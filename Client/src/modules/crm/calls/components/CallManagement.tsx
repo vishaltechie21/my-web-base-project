@@ -23,7 +23,7 @@ import {
   removeSingleZohoFilterValue
 } from '@shared/utils/zohoFilters';
 import { pageAgentsFromCallLogRows } from '@shared/utils/pageAgentOptions';
-import TaskWidget from '@crm/activities/components/TaskWidget';
+import TaskWidget from '@shared/components/TaskWidget';
 import StatCard from '@shared/components/StatCards';
 import { CallLogService } from '@crm/calls/api/callLogService';
 import { fetchVisibleTeamUsers, hasTeamVisibility } from '@shared/utils/teamVisibility';

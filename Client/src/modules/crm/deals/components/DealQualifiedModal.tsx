@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback } from 'react'
 import Swal from 'sweetalert2'
-import { fetchLeadByIdApi, updateLeadApi } from '@crm/leads/api/leadsServerApi'
-import { timelineService } from '@crm/activities/api/timelineService'
-import { ProjectService } from '@crm/projects/api/projectService'
+import { fetchLeadByIdApi, updateLeadApi } from '@shared/api/leadsServerApi'
+import { timelineService } from '@shared/api/timelineService'
+import { ProjectService } from '@shared/api/projectService'
 import { useProfile } from '@shared/hooks/useProfile'
-import type { Project } from '@crm/projects/types'
+import type { Project } from '@shared/types/project'
 import { formatDate } from '@shared/utils/dateFormat'
 
 interface DealQualifiedModalProps {

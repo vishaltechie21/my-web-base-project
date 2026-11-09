@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react'
 import { EXPORTABLE_FIELDS } from '@crm/projects/utils/inventoryImportExport'
-import type { Block } from '@crm/projects/types'
+import type { Block } from '@shared/types/project'
 
 interface InventoryExportModalProps {
   isOpen: boolean

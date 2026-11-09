@@ -5,6 +5,7 @@ import { usePermissions } from '@core/auth/permissions-context';
 import { PayrollService } from '../../services/payrollService';
 import type { EmployeePayroll } from '@hrms/types';
 import Loader from '@shared/components/Loader';
+import PageBanner from '@shared/components/ui/PageBanner';
 import Swal from 'sweetalert2';
 import * as XLSX from 'xlsx';
 

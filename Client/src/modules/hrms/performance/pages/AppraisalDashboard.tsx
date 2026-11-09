@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { EmployeeService } from "@hrms/employees/api/employeeService";
+import { EmployeeService } from "@shared/api/employeeService";
 import { PerformanceService } from "@hrms/performance/api/performanceService";
 import { useProfile } from "@shared/hooks/useProfile";
 import type { CrmUserProfile } from "@shared/types/user";

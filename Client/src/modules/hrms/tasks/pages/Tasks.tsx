@@ -2,8 +2,8 @@ import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useProfile } from "@shared/hooks/useProfile";
 import { hasFeatureSync } from "@shared/utils/features";
 import { HrmsTaskService } from "@hrms/performance/api/hrmsTaskService";
-import { EmployeeService } from "@hrms/employees/api/employeeService";
-import { DocumentService } from "@hrms/documents/api/documentService";
+import { EmployeeService } from "@shared/api/employeeService";
+import { DocumentService } from "@shared/api/documentService";
 import {
   isStructuralSupervisor,
   hasTeamVisibility,

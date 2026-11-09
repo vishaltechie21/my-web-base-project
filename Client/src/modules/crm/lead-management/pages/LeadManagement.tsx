@@ -7,7 +7,7 @@ import {
   getLeadManagementEditRoute,
 } from '@shared/utils/roleBasedRoutes';
 import { RuleManagementService } from '@crm/integrations/api/ruleManagementService';
-import { DefaultRulesService } from '@crm/lead-management/api/defaultRulesService';
+import { DefaultRulesService } from '@shared/api/defaultRulesService';
 import type { AssignmentRule, AssignmentMethod } from '@crm/lead-management/types';
 import Swal from 'sweetalert2';
 import { StatCard } from '@shared/components/StatCards';

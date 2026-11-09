@@ -1,11 +1,11 @@
 import { lazy } from 'react';
 import { Route, Routes } from 'react-router-dom';
-import { AuthorizedRoute } from '@app/routes/guards/AuthorizedRoute';
-import { CRMLeadGuard } from '@app/routes/guards/CRMLeadGuard';
-import { CRMTaskGuard } from '@app/routes/guards/CRMTaskGuard';
-import { CRMCallGuard } from '@app/routes/guards/CRMCallGuard';
-import { CRMDealGuard } from '@app/routes/guards/CRMDealGuard';
-import { RoleBasedRedirect } from '@app/routes/guards/RoleBasedRedirect';
+import { AuthorizedRoute } from './guards/AuthorizedRoute';
+import { CRMLeadGuard } from './guards/CRMLeadGuard';
+import { CRMTaskGuard } from './guards/CRMTaskGuard';
+import { CRMCallGuard } from './guards/CRMCallGuard';
+import { CRMDealGuard } from './guards/CRMDealGuard';
+import { RoleBasedRedirect } from './guards/RoleBasedRedirect';
 import UnitReleaseRequestsRouter from '@app/layout/UnitReleaseRequestsRouter';
 
 const Dashboard = lazy(() => import('@crm/dashboard/pages/Dashboard'));

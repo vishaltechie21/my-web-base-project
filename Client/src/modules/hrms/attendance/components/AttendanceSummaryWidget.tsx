@@ -1,21 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { HrmsDashboardService } from '@hrms/dashboard/api/hrmsDashboardService'
+import { HrmsDashboardService, type AttendanceSummaryData } from '@hrms/dashboard/api/hrmsDashboardService'
 
-export interface AttendanceSummaryData {
-  presentToday: number
-  absentToday: number
-  onLeaveToday: number
-  lateArrivals: number
-  totalEmployees: number
-  attendancePercentage: number
-  last7DaysTrend: Array<{
-    date: string
-    present: number
-    absent: number
-    onLeave: number
-  }>
-}
+export type { AttendanceSummaryData }
 
 interface AttendanceSummaryWidgetProps {
   organizationId?: string | null

@@ -1,8 +1,8 @@
 import React from 'react'
 import type { NavigateFunction } from 'react-router-dom'
 
-import { TaskService } from '@crm/activities/api/taskService'
-import type { TaskWithDetails } from '@crm/activities/types'
+import { TaskService } from '@shared/api/taskService'
+import type { TaskWithDetails } from '@shared/types/activities'
 import type { Database } from '@shared/types/db'
 
 // Encapsulates task-related helpers for the lead profile page.

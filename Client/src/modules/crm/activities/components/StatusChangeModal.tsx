@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import Swal from 'sweetalert2'
 import { createLeadUpdateTimelineEvent } from '@crm/activities/utils/timelineUtils'
-import { updateLeadApi } from '@crm/leads/api/leadsServerApi'
+import { updateLeadApi } from '@shared/api/leadsServerApi'
 import type { Database } from '@shared/types/db'
 import { useProfile } from '@shared/hooks/useProfile'
 import { notifyLeadStatusChange } from '@shared/utils/notifications'

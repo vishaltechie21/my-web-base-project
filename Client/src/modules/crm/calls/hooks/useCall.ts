@@ -1,5 +1,5 @@
 import { useContext } from 'react';
-import { CallContext } from '@app/providers/CallContextDef';
+import { CallContext } from '@shared/hooks/CallContextDef';
 
 export function useCall() {
     const context = useContext(CallContext);

@@ -4,7 +4,7 @@ import axios from 'axios'
 import { API_BASE_URL } from '@core/http/api'
 import { createWhatsAppTimelineEvent } from '@crm/activities/utils/timelineUtils';
 import { whatsappService } from '@crm/integrations/api/whatsappService';
-import { timelineService } from '@crm/activities/api/timelineService';
+import { timelineService } from '@shared/api/timelineService';
 import { supabase } from '@core/supabase/client';
 import { metaSocket } from '@core/realtime/socket';
 import type { WhatsAppTemplate } from '@crm/integrations/api/whatsappService';

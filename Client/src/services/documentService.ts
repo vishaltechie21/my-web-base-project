@@ -1,1 +1,1 @@
-export * from '@hrms/documents/api/documentService';
+export * from '@shared/api/documentService';

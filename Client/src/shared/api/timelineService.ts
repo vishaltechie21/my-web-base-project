@@ -1,6 +1,6 @@
 import type { Database, Json } from '@shared/types/db';
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
-import type { TimelineEventType, TimelineEventSubtype, TimelineEventOutcome } from '@crm/activities/types';
+import type { TimelineEventType, TimelineEventSubtype, TimelineEventOutcome } from '@shared/types/activities';
 
 type TimelineEvent = Database['public']['Tables']['timeline_events']['Row'];
 type TimelineNote = Database['public']['Tables']['timeline_notes']['Row'];

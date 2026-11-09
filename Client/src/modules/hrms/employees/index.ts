@@ -1,4 +1,4 @@
-export * from './api/employeeService';
-export { default as employeeTimelineService } from './api/employeeTimelineService';
-export * from './api/employeeTimelineService';
-export * from './api/hrManagementService';
+export * from '@shared/api/employeeService';
+export { default as employeeTimelineService } from '@shared/api/employeeTimelineService';
+export * from '@shared/api/employeeTimelineService';
+export * from '@shared/api/hrManagementService';

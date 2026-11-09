@@ -1,7 +1,7 @@
-import { timelineService, type TimelineEventWithNotes } from '@crm/activities/api/timelineService'
+import { timelineService, type TimelineEventWithNotes } from '@shared/api/timelineService'
 import { UserService } from '@shared/api/userService'
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
-import type { TimelineEventType, TimelineEventSubtype, TimelineEventOutcome } from '@crm/activities/types'
+import type { TimelineEventType, TimelineEventSubtype, TimelineEventOutcome } from '@shared/types/activities'
 
 /** Resolve display name for timeline actor without users.view (uses session, then /api/users/me). */
 async function resolveCurrentActorName(): Promise<string> {

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '@crm/deals/unitRelease.types'
+import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '@shared/types/unitRelease'
 import type { CrmUserProfile } from '@shared/types/user'
 import type { Database } from '@shared/types/db'
 import { formatDatePreserveInput } from '@shared/utils/dateFormat'

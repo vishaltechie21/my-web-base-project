@@ -1,1 +1,1 @@
-export * from '@crm/leads/api/leadsServerApi';
+export * from '@shared/api/leadsServerApi';

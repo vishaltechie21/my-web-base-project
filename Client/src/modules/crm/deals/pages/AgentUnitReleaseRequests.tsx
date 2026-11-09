@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useProfile } from '@shared/hooks/useProfile'
-import { unitReleaseRequestService } from '@crm/deals/api/unitReleaseRequestService'
-import type { UnitReleaseRequestWithRelations } from '@crm/deals/unitRelease.types'
+import { unitReleaseRequestService } from '@shared/api/unitReleaseRequestService'
+import type { UnitReleaseRequestWithRelations } from '@shared/types/unitRelease'
 import { formatDate } from '@shared/utils/dateFormat'
 
 export default function AgentUnitReleaseRequests() {

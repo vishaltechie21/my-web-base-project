@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useTimeline } from '@shared/hooks/useTimeline';
-import type { CreateTimelineEventData } from '@crm/activities/api/timelineService';
-import type { TimelineEventType, TimelineEventSubtype } from '@crm/activities/types';
+import type { CreateTimelineEventData } from '@shared/api/timelineService';
+import type { TimelineEventType, TimelineEventSubtype } from '@shared/types/activities';
 import { formatDate } from '@shared/utils/dateFormat';
 
 interface TimelineProps {

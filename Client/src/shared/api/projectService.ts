@@ -1,7 +1,7 @@
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 import type { CrmUserProfile } from '@shared/types/user'
 import { metaSocket } from '@core/realtime/socket'
-import { UploadService } from '@shared/api/uploadService'
+import { UploadService } from './uploadService'
 import type {
   Project,
   Block,
@@ -16,7 +16,7 @@ import type {
   OverdueUnit,
   OverduePriceUnit,
   PlotHoldCleanupInput
-} from '@crm/projects/types'
+} from '@shared/types/project'
 
 /** Terminology for the UI */
 const UI_TERMINOLOGY = {

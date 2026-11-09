@@ -1,1 +1,1 @@
-export * from './api/documentService';
+export * from '@shared/api/documentService';

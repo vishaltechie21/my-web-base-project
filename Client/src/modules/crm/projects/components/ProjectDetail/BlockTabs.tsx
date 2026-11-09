@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { Block, Plot } from '@crm/projects/types'
+import type { Block, Plot } from '@shared/types/project'
 
 type BlockTabsProps = {
   blocks: Block[]

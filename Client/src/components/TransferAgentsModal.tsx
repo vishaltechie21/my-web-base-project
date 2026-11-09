@@ -1,2 +1,2 @@
-export * from '@crm/leads/components/TransferAgentsModal';
-export { default } from '@crm/leads/components/TransferAgentsModal';
+export * from '@shared/components/TransferAgentsModal';
+export { default } from '@shared/components/TransferAgentsModal';

@@ -9,7 +9,7 @@ import PasswordInput from '@shared/components/PasswordInput'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, MAX_PHONE_LENGTH } from '@shared/utils/inputSanitizers'
 import { normalizePhone } from '@shared/utils/phoneUtils'
 import { UploadService } from '@shared/api/uploadService'
-import { useTheme } from '@app/providers/useTheme'
+import { useTheme } from '@shared/hooks/useTheme'
 
 export default function ProfileSettings() {
   const { theme, setTheme } = useTheme()

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useProfile } from '@shared/hooks/useProfile'
 import { PerformanceService } from '@hrms/performance/api/performanceService'
-import { EmployeeService } from '@hrms/employees/api/employeeService'
+import { EmployeeService } from '@shared/api/employeeService'
 import type { KPITemplate, EmployeeKPI, Appraisal, KPIAssignmentData, AppraisalFormData, AppraisalStatus } from '@hrms/types'
 import type { CrmUserProfile } from '@shared/types/user'
 import Loader from '@shared/components/Loader'

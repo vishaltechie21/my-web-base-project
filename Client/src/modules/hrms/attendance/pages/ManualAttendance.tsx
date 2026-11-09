@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useProfile } from '@shared/hooks/useProfile'
 import { AttendanceService } from '@hrms/attendance/api/attendanceService'
-import { EmployeeService } from '@hrms/employees/api/employeeService'
+import { EmployeeService } from '@shared/api/employeeService'
 import { LeaveService } from '@hrms/leaves/api/leaveService'
 import { LeaveBalanceService } from '@hrms/leaves/api/leaveBalanceService'
 import type { AttendanceStatus, LeaveType, LeaveBalance } from '@hrms/types'

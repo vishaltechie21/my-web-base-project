@@ -1,11 +1,11 @@
-export * from './api/taskService';
-export { timelineService, type TimelineNoteWithAuthor, type AddTimelineNoteData } from './api/timelineService';
-export { default as AddTimelineEvent } from './components/AddTimelineEvent';
+export * from '@shared/api/taskService';
+export { timelineService, type TimelineNoteWithAuthor, type AddTimelineNoteData } from '@shared/api/timelineService';
+export { default as AddTimelineEvent } from '@shared/components/AddTimelineEvent';
 export { default as CreateTaskModal } from './components/CreateTaskModal';
 export { default as StatusChangeModal } from './components/StatusChangeModal';
 export { default as TaskDetailsModal } from './components/TaskDetailsModal';
 export { default as TaskListModal } from './components/TaskListModal';
-export { default as TaskWidget } from './components/TaskWidget';
+export { default as TaskWidget } from '@shared/components/TaskWidget';
 export * from './components/Timeline';
-export { default as TimelineEvent } from './components/TimelineEvent';
-export * from './types';
+export { default as TimelineEvent } from '@shared/components/TimelineEvent';
+export * from '@shared/types/activities';

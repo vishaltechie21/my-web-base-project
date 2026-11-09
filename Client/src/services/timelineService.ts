@@ -1,1 +1,1 @@
-export * from '@crm/activities/api/timelineService';
+export * from '@shared/api/timelineService';
