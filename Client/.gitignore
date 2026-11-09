@@ -28,3 +28,11 @@ dist-ssr
 
 # auto generated files
 *.tsbuildinfo
+
+# test coverage
+coverage/
+
+# audit scratch files
+src_tree.txt
+audit_utils.txt
+payroll-refs.txt
