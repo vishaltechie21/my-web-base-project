@@ -62,12 +62,14 @@ function resolveRouteInfo(pathname: string): { title: string; icon: string } {
     return { title: 'Employees', icon: 'fas fa-users' }
   }
   if (pathname.startsWith('/hrms/attendance') || pathname.startsWith('/hrms/today-attendance')) return { title: 'Attendance', icon: 'fas fa-calendar-check' }
+  if (pathname.startsWith('/hrms/shifts')) return { title: 'Working Schedules', icon: 'fas fa-business-time' }
   if (pathname.startsWith('/hrms/leaves')) return { title: 'Leaves', icon: 'fas fa-calendar-times' }
   if (pathname.startsWith('/hrms/tasks')) return { title: 'HR Tasks', icon: 'fas fa-clipboard-list' }
   if (pathname.startsWith('/hrms/performance') || pathname.startsWith('/hrms/appraisal')) return { title: 'Performance', icon: 'fas fa-chart-line' }
   if (pathname.startsWith('/hrms/recruitment') || pathname.startsWith('/hrms/job-applications')) return { title: 'Recruitment', icon: 'fas fa-briefcase' }
   if (pathname.startsWith('/hrms/documents')) return { title: 'Documents', icon: 'fas fa-folder-open' }
-  if (pathname.startsWith('/hrms/payroll')) return { title: 'Payroll', icon: 'fas fa-receipt' }
+  if (pathname.startsWith('/hrms/payroll')) return { title: 'Payroll', icon: 'fas fa-calculator' }
+  if (pathname.startsWith('/hrms/my-salary')) return { title: 'My Salary', icon: 'fas fa-wallet' }
   if (pathname.startsWith('/hrms/department')) return { title: 'Departments', icon: 'fas fa-building' }
   if (pathname.startsWith('/hr/notices')) return { title: 'Notices', icon: 'fas fa-bullhorn' }
 

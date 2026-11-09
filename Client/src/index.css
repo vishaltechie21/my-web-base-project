@@ -1531,3 +1531,92 @@ input[type="number"] {
   object-fit: cover;
   border-radius: 50%;
 }
+
+/* ── Global Compact Table View ── */
+table[data-table-compact="true"] thead th {
+  padding-top: 0.375rem !important;
+  padding-bottom: 0.375rem !important;
+  font-size: 11px !important;
+  line-height: 1.2 !important;
+}
+
+table[data-table-compact="true"] tbody {
+  min-height: 0 !important;
+}
+
+table[data-table-compact="true"] tbody tr {
+  min-height: 0 !important;
+  height: auto !important;
+}
+
+table[data-table-compact="true"] tbody td:not([colspan]) {
+  padding-top: 0.25rem !important;
+  padding-bottom: 0.25rem !important;
+  font-size: 12px !important;
+  line-height: 1.25 !important;
+}
+
+table[data-table-compact="true"] th[class*="px-3"],
+table[data-table-compact="true"] th[class*="px-4"],
+table[data-table-compact="true"] th[class*="px-5"],
+table[data-table-compact="true"] th[class*="px-6"],
+table[data-table-compact="true"] td:not([colspan])[class*="px-3"],
+table[data-table-compact="true"] td:not([colspan])[class*="px-4"],
+table[data-table-compact="true"] td:not([colspan])[class*="px-5"],
+table[data-table-compact="true"] td:not([colspan])[class*="px-6"] {
+  padding-left: 0.625rem !important;
+  padding-right: 0.625rem !important;
+}
+
+table[data-table-compact="true"] td:not([colspan]) .text-sm,
+table[data-table-compact="true"] td:not([colspan]) .text-base {
+  font-size: 12px !important;
+  line-height: 1.25 !important;
+}
+
+table[data-table-compact="true"] td:not([colspan]) .text-xs {
+  font-size: 11px !important;
+  line-height: 1.2 !important;
+}
+
+table[data-table-compact="true"] td:not([colspan]) img.rounded-full,
+table[data-table-compact="true"] td:not([colspan]) .w-10.h-10,
+table[data-table-compact="true"] td:not([colspan]) .h-10.w-10,
+table[data-table-compact="true"] td:not([colspan]) .w-9.h-9,
+table[data-table-compact="true"] td:not([colspan]) .h-9.w-9,
+table[data-table-compact="true"] td:not([colspan]) .w-8.h-8,
+table[data-table-compact="true"] td:not([colspan]) .h-8.w-8 {
+  width: 1.5rem !important;
+  height: 1.5rem !important;
+  font-size: 0.7rem !important;
+}
+
+table[data-table-compact="true"] td:not([colspan]) [class*="gap-"],
+table[data-table-compact="true"] td:not([colspan]) [class*="space-y-"] {
+  row-gap: 0.125rem !important;
+}
+
+table[data-table-compact="true"] td:not([colspan]) .flex-col > * + * {
+  margin-top: 0 !important;
+}
+
+table[data-table-compact="true"] td:not([colspan]) button:not(.no-compact-btn),
+table[data-table-compact="true"] td:not([colspan]) a[class*="px-"] {
+  padding-top: 0.2rem !important;
+  padding-bottom: 0.2rem !important;
+  padding-left: 0.5rem !important;
+  padding-right: 0.5rem !important;
+  font-size: 11px !important;
+  line-height: 1.2 !important;
+}
+
+table[data-table-compact="true"] td:not([colspan]) span.rounded-full[class*="px-"],
+table[data-table-compact="true"] td:not([colspan]) span.rounded-md[class*="px-"],
+table[data-table-compact="true"] td:not([colspan]) span.rounded-lg[class*="px-"] {
+  padding-top: 0.125rem !important;
+  padding-bottom: 0.125rem !important;
+  padding-left: 0.45rem !important;
+  padding-right: 0.45rem !important;
+  font-size: 11px !important;
+  line-height: 1.2 !important;
+}

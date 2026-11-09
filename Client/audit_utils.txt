@@ -1,0 +1,100 @@
+﻿=== UTILS / HOOKS / TYPES IMPORTER ANALYSIS ===
+[\utils\apiActivityInterceptor] -> SHARED (1 hits)
+[\utils\avatarUtils] -> SHARED (1 hits)
+[\utils\canonicalRoutes] -> SHARED (3 hits)
+[\utils\crmAccess] -> SHARED (15 hits)
+[\utils\cssVars] -> SHARED (2 hits)
+[\utils\dateFormat] -> SHARED (37 hits)
+[\utils\dealValue] -> SHARED (2 hits)
+[\utils\documentPreview] -> SHARED (1 hits)
+[\utils\employeeTimelineSync] ZERO importers
+[\utils\employeeTimelineUtils] -> SHARED (3 hits)
+[\utils\exportUtils] -> SHARED (8 hits)
+[\utils\featureAccess] -> SHARED (1 hits)
+[\utils\features] -> SHARED (11 hits)
+[\utils\filterConfig] ZERO importers
+[\utils\filterUtils] -> SHARED (1 hits)
+[\utils\gridCalculations] -> SHARED (3 hits)
+[\utils\hash] -> SHARED (3 hits)
+[\utils\hrmsNotifications] -> SHARED (1 hits)
+[\utils\hrmsTeamOnly] -> SHARED (7 hits)
+[\utils\inputSanitizers] -> SHARED (34 hits)
+[\utils\inventoryImportExport] -> SHARED (2 hits)
+[\utils\leaveBalanceAutoInit] ZERO importers
+[\utils\leaveBalanceMetrics] -> SHARED (2 hits)
+[\utils\moduleActionMap] -> SHARED (4 hits)
+[\utils\navAccess] -> SHARED (1 hits)
+[\utils\navigation] -> SHARED (2 hits)
+[\utils\notifications] -> SHARED (12 hits)
+[\utils\pageAgentOptions] -> SHARED (18 hits)
+[\utils\pagination] -> SHARED (16 hits)
+[\utils\payslipGenerator] -> SHARED (3 hits)
+[\utils\permissions] -> SHARED (32 hits)
+[\utils\phoneUtils] -> SHARED (8 hits)
+[\utils\plotTooltips] -> SHARED (1 hits)
+[\utils\projectValidation] -> SHARED (1 hits)
+[\utils\resolveHomeRoute] -> SHARED (11 hits)
+[\utils\roleBasedRoutes] -> SHARED (14 hits)
+[\utils\roleEntitlementDefaults] -> SHARED (1 hits)
+[\utils\routeAccessConfig] -> SHARED (1 hits)
+[\utils\sampleFileFormats] -> SHARED (2 hits)
+[\utils\subscriptionUtils] -> SHARED (7 hits)
+[\utils\taskPerformance] -> SHARED (2 hits)
+[\utils\teamAccess] -> SHARED (1 hits)
+[\utils\teamHierarchy] -> SHARED (4 hits)
+[\utils\teamSessionAccess] -> SHARED (3 hits)
+[\utils\teamVisibility] -> SHARED (20 hits)
+[\utils\timeFormat] -> SHARED (12 hits)
+[\utils\timelineUtils] -> SHARED (11 hits)
+[\utils\unitsAccess] -> SHARED (9 hits)
+[\utils\zohoFilters] -> SHARED (16 hits)
+[\hooks\useActivityLog] -> SHARED (13 hits)
+[\hooks\useAIMode] -> SHARED (1 hits)
+[\hooks\useCall] -> SHARED (3 hits)
+[\hooks\useDashboardData] -> SHARED (1 hits)
+[\hooks\useDebounce] -> SHARED (8 hits)
+[\hooks\useDynamicFilterOptions] ZERO importers
+[\hooks\useFeatures] -> SHARED (25 hits)
+[\hooks\useFormContext] -> SHARED (5 hits)
+[\hooks\useGoogleAdsData] -> SHARED (16 hits)
+[\hooks\useHRMSOrganization] -> SHARED (14 hits)
+[\hooks\useInventoryFilters] -> SHARED (1 hits)
+[\hooks\useNavigationGuard] -> SHARED (18 hits)
+[\hooks\useProfile] -> SHARED (194 hits)
+[\hooks\useProjectAgents] -> SHARED (1 hits)
+[\hooks\useQuotationHolds] -> SHARED (1 hits)
+[\hooks\useSocketContext] -> SHARED (2 hits)
+[\hooks\useTimeline] -> SHARED (3 hits)
+[\hooks\useUnsavedChangesPrompt] -> SHARED (29 hits)
+[\types\db\tables\call-logs] ZERO importers
+[\types\db\tables\employee-timeline-events] ZERO importers
+[\types\db\tables\lead-source-tracking] ZERO importers
+[\types\db\tables\leads] ZERO importers
+[\types\db\tables\org-subscriptions] ZERO importers
+[\types\db\tables\subscription-plans] ZERO importers
+[\types\db\tables\timeline-events] ZERO importers
+[\types\db\tables\timeline-notes] ZERO importers
+[\types\db\tables\unit-release-requests] ZERO importers
+[\types\db\tables\unit-timeline-events] ZERO importers
+[\types\db\tables\users] ZERO importers
+[\types\db\tables\whatsapp-workflow-steps] ZERO importers
+[\types\db\tables\whatsapp-workflows] ZERO importers
+[\types\db\database] ZERO importers
+[\types\db\enums] ZERO importers
+[\types\db\index] ZERO importers
+[\types\db\json] ZERO importers
+[\types\assignment] -> SHARED (5 hits)
+[\types\feedback] -> SHARED (5 hits)
+[\types\filter] -> SHARED (3 hits)
+[\types\google-ads] -> SHARED (8 hits)
+[\types\hierarchyVisibility] -> SHARED (2 hits)
+[\types\hrms] -> SHARED (78 hits)
+[\types\notification] -> SHARED (4 hits)
+[\types\project] -> SHARED (33 hits)
+[\types\quotation] -> SHARED (1 hits)
+[\types\sale] -> SHARED (1 hits)
+[\types\subscription] -> SHARED (9 hits)
+[\types\supportTicket] -> SHARED (4 hits)
+[\types\timeline] -> SHARED (18 hits)
+[\types\unitRelease] -> SHARED (7 hits)
+[\types\user] -> SHARED (173 hits)

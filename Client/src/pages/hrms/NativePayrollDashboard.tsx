@@ -9,12 +9,30 @@ import Swal from 'sweetalert2';
 import * as XLSX from 'xlsx';
 
 import { StatCard } from './dashboard/components/StatCard';
+import { SalaryComponentsTab } from './payroll/components/SalaryComponentsTab';
+import { SalaryCalculatorTab } from './payroll/components/SalaryCalculatorTab';
+import { PayslipModal } from './payroll/components/PayslipModal';
 
 export default function NativePayrollDashboard() {
   const { data: profile } = useProfile();
   const { hasPermission, isLoading: permissionsLoading } = usePermissions();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+
+  const activeTab = (searchParams.get('tab') as 'processing' | 'components' | 'calculator') || 'processing';
+  const setActiveTab = (tab: 'processing' | 'components' | 'calculator') => {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      if (tab === 'processing') {
+        next.delete('tab');
+      } else {
+        next.set('tab', tab);
+      }
+      return next;
+    });
+  };
+
+  const [selectedPayslipRecord, setSelectedPayslipRecord] = useState<EmployeePayroll | null>(null);
 
   const initialMonth = parseInt(searchParams.get('month') || (new Date().getMonth() + 1).toString());
   const initialYear = parseInt(searchParams.get('year') || new Date().getFullYear().toString());
@@ -265,9 +283,8 @@ export default function NativePayrollDashboard() {
     }
   };
 
-  const handleViewRecord = async (record: EmployeePayroll) => {
-    const monthStr = record.month < 10 ? `0${record.month}` : `${record.month}`;
-    navigate(`/hrms/attendance/employee/${record.user_id}?month=${record.year}-${monthStr}`);
+  const handleViewRecord = (record: EmployeePayroll) => {
+    setSelectedPayslipRecord(record);
   };
 
 
@@ -363,7 +380,9 @@ export default function NativePayrollDashboard() {
   };
 
   const isHrWithoutPayrollAccess =
-    profile?.role === 'hr' && !hasPermission('manage_payroll_management');
+    profile?.role === 'hr' &&
+    !hasPermission('manage_payroll_management') &&
+    !hasPermission('view_payroll');
 
   if (permissionsLoading) return <Loader />;
 
@@ -383,59 +402,110 @@ export default function NativePayrollDashboard() {
   if (loading && records.length === 0) return <Loader />;
 
   return (
-    <div className="mx-auto w-full max-w-7xl overflow-x-hidden p-4 sm:p-6">
+    <div className="mx-auto w-full max-w-7xl overflow-x-hidden p-4 sm:p-6 space-y-6">
       {/* Header */}
-      <div className="mb-8 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex items-center min-w-0">
           <div className="mr-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary shadow-lg">
-            <i className="fas fa-indian-rupee-sign text-white text-lg"></i>
+            <i className="fas fa-calculator text-white text-lg"></i>
           </div>
           <div className="min-w-0">
-            <h1 className="mb-1 text-3xl font-bold text-neutral-800 sm:text-4xl">Payroll Dashboard</h1>
-            <p className="text-base text-neutral-600 sm:text-lg">Manage salary generation, approvals and bank statements</p>
+            <h1 className="mb-0.5 text-2xl font-bold text-neutral-800 sm:text-3xl">Payroll Management</h1>
+            <p className="text-xs text-neutral-500 sm:text-sm">Manage salary components, interactive calculator, compilation, and approvals</p>
           </div>
         </div>
         
-        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 xl:w-auto xl:justify-end">
-          <div className="flex min-w-0 shrink items-center gap-2 rounded-lg border bg-white px-2.5 py-1.5 shadow-sm w-full sm:w-[220px]">
-            <i className="fas fa-search text-xs text-neutral-400"></i>
-            <input
-              type="text"
-              value={searchInput}
-              onChange={(e) => {
-                setSearchInput(e.target.value);
-                setSearchTerm(e.target.value);
-              }}
-              placeholder="Search..."
-              className="min-w-0 w-full bg-transparent text-xs outline-none"
-            />
+        {activeTab === 'processing' && (
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-2 xl:w-auto xl:justify-end">
+            <div className="flex min-w-0 shrink items-center gap-2 rounded-lg border bg-white px-2.5 py-1.5 shadow-sm w-full sm:w-[220px]">
+              <i className="fas fa-search text-xs text-neutral-400"></i>
+              <input
+                type="text"
+                value={searchInput}
+                onChange={(e) => {
+                  setSearchInput(e.target.value);
+                  setSearchTerm(e.target.value);
+                }}
+                placeholder="Search..."
+                className="min-w-0 w-full bg-transparent text-xs outline-none"
+              />
+            </div>
+            <select 
+              value={month} 
+              onChange={(e) => setMonth(parseInt(e.target.value))}
+              className="shrink-0 rounded-lg border bg-white px-2 py-1.5 text-xs font-semibold"
+            >
+              {months.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+            </select>
+            <select 
+              value={year} 
+              onChange={(e) => setYear(parseInt(e.target.value))}
+              className="shrink-0 rounded-lg border bg-white px-2 py-1.5 text-xs font-semibold"
+            >
+              {[2024, 2025, 2026].map(y => <option key={y} value={y}>{y}</option>)}
+            </select>
+            <button
+              onClick={handleGenerate}
+              disabled={generating}
+              title="Compile salary for the selected month and year"
+              aria-label="Compile Salary"
+              className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white shadow-md hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center gap-1.5"
+            >
+              {generating ? <i className="fas fa-spinner fa-spin"></i> : <i className="fas fa-bolt"></i>}
+              <span>Compile Salary</span>
+            </button>
           </div>
-          <select 
-            value={month} 
-            onChange={(e) => setMonth(parseInt(e.target.value))}
-            className="shrink-0 rounded-lg border bg-white px-2 py-1.5 text-xs"
-          >
-            {months.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
-          </select>
-          <select 
-            value={year} 
-            onChange={(e) => setYear(parseInt(e.target.value))}
-            className="shrink-0 rounded-lg border bg-white px-2 py-1.5 text-xs"
-          >
-            {[2024, 2025, 2026].map(y => <option key={y} value={y}>{y}</option>)}
-          </select>
-          <button
-            onClick={handleGenerate}
-            disabled={generating}
-            title="Compile salary for the selected month and year"
-            aria-label="Compile Salary"
-            className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs text-white shadow-lg transition-colors hover:bg-primary/90 disabled:opacity-50"
-          >
-            {generating ? <i className="fas fa-spinner fa-spin mr-2"></i> : <i className="fas fa-bolt mr-2"></i>}
-            Compile Salary
-          </button>
-        </div>
+        )}
       </div>
+
+      {/* Navigation Tabs */}
+      <div className="flex items-center space-x-2 border-b border-neutral-200 overflow-x-auto pb-1 text-xs font-bold">
+        <button
+          type="button"
+          onClick={() => setActiveTab('processing')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all ${
+            activeTab === 'processing'
+              ? 'bg-neutral-900 text-white shadow-sm'
+              : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
+          }`}
+        >
+          <i className="fas fa-file-invoice-dollar text-xs" />
+          <span>Monthly Processing & Approvals</span>
+          {records.length > 0 && (
+            <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-white/20 text-white">
+              {records.length}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('components')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all ${
+            activeTab === 'components'
+              ? 'bg-neutral-900 text-white shadow-sm'
+              : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
+          }`}
+        >
+          <i className="fas fa-puzzle-piece text-xs text-amber-500" />
+          <span>Salary Components (Income, Deductions, Contributions)</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('calculator')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all ${
+            activeTab === 'calculator'
+              ? 'bg-neutral-900 text-white shadow-sm'
+              : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
+          }`}
+        >
+          <i className="fas fa-calculator text-xs text-emerald-500" />
+          <span>Salary Calculator (CTC Simulator)</span>
+        </button>
+      </div>
+
+      {/* Tab 1: Monthly Processing */}
+      {activeTab === 'processing' && (
+        <div className="space-y-6">
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-6">
@@ -743,6 +813,26 @@ export default function NativePayrollDashboard() {
             </div>
         )}
       </div>
+        </div>
+      )}
+
+      {/* Tab 2: Salary Components */}
+      {activeTab === 'components' && (
+        <SalaryComponentsTab organizationId={profile?.organization_id || profile?.id || ''} />
+      )}
+
+      {/* Tab 3: Salary Calculator */}
+      {activeTab === 'calculator' && (
+        <SalaryCalculatorTab />
+      )}
+
+      {/* Interactive Payslip Modal */}
+      <PayslipModal
+        isOpen={!!selectedPayslipRecord}
+        onClose={() => setSelectedPayslipRecord(null)}
+        record={selectedPayslipRecord}
+        organization={profile}
+      />
     </div>
   );
 }

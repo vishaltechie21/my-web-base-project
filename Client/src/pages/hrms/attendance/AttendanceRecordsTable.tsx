@@ -65,6 +65,10 @@ interface AttendanceRecordsTableProps {
   totalPages: number
   totalItems: number
   onPageChange: (page: number) => void
+
+  // View mode toggle
+  viewMode?: 'sheet' | 'records'
+  onViewModeChange?: (mode: 'sheet' | 'records') => void
 }
 
 /** Truncate remarks helper */
@@ -129,6 +133,8 @@ export default function AttendanceRecordsTable({
   totalPages,
   totalItems,
   onPageChange,
+  viewMode = 'records',
+  onViewModeChange,
 }: AttendanceRecordsTableProps) {
   const navigate = useNavigate()
 
@@ -158,8 +164,39 @@ export default function AttendanceRecordsTable({
             </div>
           </div>
 
-          {totalRecordsCount > 0 && (
-            <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3">
+          <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3">
+            {/* View Mode Toggle Pill */}
+            {onViewModeChange && (
+              <div className="inline-flex bg-neutral-200/80 p-0.5 rounded-xl text-xs font-medium">
+                <button
+                  type="button"
+                  onClick={() => onViewModeChange('sheet')}
+                  className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
+                    viewMode === 'sheet'
+                      ? 'bg-white text-primary font-bold shadow-xs'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  <i className="fas fa-table-cells text-xs"></i>
+                  <span>Monthly Sheet</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onViewModeChange('records')}
+                  className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
+                    viewMode === 'records'
+                      ? 'bg-white text-primary font-bold shadow-xs'
+                      : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  <i className="fas fa-list text-xs"></i>
+                  <span>Daily Logs</span>
+                </button>
+              </div>
+            )}
+
+            {totalRecordsCount > 0 && (
+              <>
               {/* Items per page selector */}
               <div className="flex items-center space-x-1.5 sm:space-x-2 bg-primary/5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-primary/10">
                 <label className="text-[11px] sm:text-xs font-semibold text-neutral-700 flex items-center gap-1">
@@ -272,9 +309,10 @@ export default function AttendanceRecordsTable({
                   )}
                 </div>
               )}
-            </div>
+            </>
           )}
         </div>
+      </div>
 
         {filteredRecords.length === 0 ? (
           <div className="text-center py-12">

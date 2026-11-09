@@ -583,21 +583,6 @@ export interface OffboardingListItem extends EmployeeOffboarding {
   } | null
 }
 
-// Payroll Integration
-export interface PayrollConfig {
-  id: string
-  organization_id: string
-  payroll_provider: string
-  api_endpoint: string
-  api_key: string
-  api_secret: string
-  sync_enabled: boolean
-  last_sync_at: string | null
-  sync_frequency: PayrollSyncFrequency
-  metadata: Record<string, unknown>
-  created_at: string
-  updated_at: string
-}
 
 export type PayrollSyncFrequency = 'daily' | 'weekly' | 'monthly'
 export type PayrollSyncType = 'salary' | 'incentive' | 'attendance' | 'full'

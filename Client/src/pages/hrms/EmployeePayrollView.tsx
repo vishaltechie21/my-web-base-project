@@ -3,6 +3,8 @@ import type { EmployeePayroll } from '../../types/hrms';
 import type { CrmUserProfile } from '../../types/user';
 import { PayrollService } from '../../services/payrollService';
 import { generatePayslipPDF } from '../../utils/payslipGenerator';
+import { PayslipModal } from './payroll/components/PayslipModal';
+import { SalaryCalculatorTab } from './payroll/components/SalaryCalculatorTab';
 import Loader from '../../components/Loader';
 import Swal from 'sweetalert2';
 
@@ -14,6 +16,8 @@ interface EmployeePayrollViewProps {
 export default function EmployeePayrollView({ employee, viewerProfile }: EmployeePayrollViewProps) {
   const [loading, setLoading] = useState(true);
   const [payrollRecords, setPayrollRecords] = useState<EmployeePayroll[]>([]);
+  const [selectedSlip, setSelectedSlip] = useState<EmployeePayroll | null>(null);
+  const [activeTab, setActiveTab] = useState<'slips' | 'calculator'>('slips');
 
   const payrollService = React.useMemo(() => new PayrollService(viewerProfile!), [viewerProfile]);
 
@@ -107,30 +111,8 @@ export default function EmployeePayrollView({ employee, viewerProfile }: Employe
     }
   };
 
-  const handleViewSlip = async (record: EmployeePayroll) => {
-    try {
-      const monthLabel = new Date(0, record.month - 1).toLocaleString('default', { month: 'long' });
-      const mergedEmployee: CrmUserProfile = { ...employee, ...(record.user || {}) };
-      
-      const doc = await generatePayslipPDF({
-        employee: mergedEmployee,
-        month: monthLabel,
-        year: record.year,
-        workingDays: record.present_days,
-        totalDays: getMetadataNumber(record, 'total_days', 30),
-        leaveDays: record.paid_leaves,
-        baseSalary: record.base_pay,
-        generatedSalary: record.net_salary,
-        pfAmount: getMetadataNumber(record, 'pf_amount', 0),
-        esiAmount: getMetadataNumber(record, 'esi_amount', 0)
-      });
-      
-      const blob = doc.output('bloburl');
-      window.open(blob, '_blank');
-    } catch (error) {
-      console.error('Error viewing payslip:', error);
-      Swal.fire('Error', 'Failed to view salary slip', 'error');
-    }
+  const handleViewSlip = (record: EmployeePayroll) => {
+    setSelectedSlip(record);
   };
 
   useEffect(() => {
@@ -141,79 +123,147 @@ export default function EmployeePayrollView({ employee, viewerProfile }: Employe
 
   return (
     <div className="space-y-6">
-      <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
-        <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
-          <i className="fas fa-history w-5 h-5 mr-2 text-neutral-600"></i>
-          Monthly Salary Slips
-        </h2>
+      {/* Tab Switcher */}
+      <div className="flex items-center space-x-2 border-b border-neutral-200 pb-1 text-xs font-bold">
+        <button
+          type="button"
+          onClick={() => setActiveTab('slips')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all ${
+            activeTab === 'slips'
+              ? 'bg-neutral-900 text-white shadow-sm'
+              : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
+          }`}
+        >
+          <i className="fas fa-file-invoice text-xs" />
+          <span>Monthly Salary Slips ({payrollRecords.length})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('calculator')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all ${
+            activeTab === 'calculator'
+              ? 'bg-neutral-900 text-white shadow-sm'
+              : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
+          }`}
+        >
+          <i className="fas fa-calculator text-xs text-emerald-500" />
+          <span>Salary Calculator (CTC to In-Hand)</span>
+        </button>
+      </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-neutral-200">
-                <th className="text-left py-3 px-4 font-semibold text-neutral-900">Month/Year</th>
-                <th className="text-left py-3 px-4 font-semibold text-neutral-900">Present Days</th>
-                <th className="text-left py-3 px-4 font-semibold text-neutral-900">Gross Salary</th>
-                <th className="text-left py-3 px-4 font-semibold text-neutral-900">Net Payable</th>
-                <th className="text-left py-3 px-4 font-semibold text-neutral-900">Status</th>
-                <th className="text-right py-3 px-4 font-semibold text-neutral-900">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {payrollRecords.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-8 text-center text-neutral-500 italic">
-                    No payroll records found for this employee.
-                  </td>
+      {activeTab === 'slips' && (
+        <div className="bg-background-secondary rounded-xl shadow-sm border border-neutral-200/80 p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-neutral-900 flex items-center">
+              <i className="fas fa-history w-5 h-5 mr-2 text-neutral-500"></i>
+              Published Monthly Payslips
+            </h2>
+            <button
+              type="button"
+              onClick={() => setActiveTab('calculator')}
+              className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
+            >
+              <i className="fas fa-calculator text-xs" />
+              <span>Simulate In-Hand Salary</span>
+            </button>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-neutral-200 bg-neutral-50/50 text-neutral-600 font-bold uppercase tracking-wider text-[11px]">
+                  <th className="py-3 px-4">Month/Year</th>
+                  <th className="py-3 px-4">Present Days</th>
+                  <th className="py-3 px-4">Gross Salary</th>
+                  <th className="py-3 px-4">Net Payable</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="text-right py-3 px-4">Actions</th>
                 </tr>
-              ) : (
-                payrollRecords.map((record) => (
-                  <tr key={record.id} className="border-b border-neutral-200 hover:bg-neutral-50 transition-colors">
-                    <td className="py-3 px-4">
-                      <span className="font-medium text-neutral-900">
-                        {new Date(0, record.month - 1).toLocaleString('default', { month: 'long' })} {record.year}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4">{record.present_days} Days</td>
-                    <td className="py-3 px-4">₹{record.gross_salary.toLocaleString()}</td>
-                    <td className="py-3 px-4 font-bold text-primary">₹{record.net_salary.toLocaleString()}</td>
-                    <td className="py-3 px-4">
-                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                        record.status === 'paid' ? 'bg-success/10 text-success' :
-                        record.status === 'org_approved' ? 'bg-info/10 text-info' :
-                        record.status === 'admin_approved' ? 'bg-warning/10 text-warning' :
-                        'bg-neutral-100 text-neutral-600'
-                      }`}>
-                        {record.status.replace('_', ' ').toUpperCase()}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <button
-                        className="rounded-lg p-2 text-primary transition-colors hover:bg-primary/5"
-                        title="View Salary Slip"
-                        onClick={() => {
-                          void handleViewSlip(record);
-                        }}
-                      >
-                        <i className="fas fa-eye"></i>
-                      </button>
-                      <button
-                        className="ml-2 rounded-lg p-2 text-success transition-colors hover:bg-success/5"
-                        title="Download PDF"
-                        onClick={() => {
-                          void handleDownloadSlip(record);
-                        }}
-                      >
-                        <i className="fas fa-download"></i>
-                      </button>
+              </thead>
+              <tbody className="divide-y divide-neutral-100">
+                {payrollRecords.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-12 text-center text-neutral-400">
+                      <div className="flex flex-col items-center justify-center space-y-2">
+                        <i className="fas fa-receipt text-3xl text-neutral-300" />
+                        <p className="text-sm font-semibold text-neutral-700">No payroll records published yet</p>
+                        <p className="text-xs text-neutral-500 max-w-md">
+                          Your monthly payslips will appear here once the organization compiles and approves salary for the period.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('calculator')}
+                          className="mt-3 px-4 py-2 text-xs font-semibold text-white bg-primary hover:bg-primary/90 rounded-xl shadow-sm transition-all flex items-center gap-2"
+                        >
+                          <i className="fas fa-calculator" />
+                          <span>Estimate Take-Home in Salary Calculator</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : (
+                  payrollRecords.map((record) => (
+                    <tr key={record.id} className="hover:bg-neutral-50/70 transition-colors">
+                      <td className="py-3 px-4">
+                        <span className="font-semibold text-neutral-900">
+                          {new Date(0, record.month - 1).toLocaleString('default', { month: 'long' })} {record.year}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-neutral-700">{record.present_days} Days</td>
+                      <td className="py-3 px-4 text-neutral-700">₹{(record.gross_salary || record.base_pay || 0).toLocaleString()}</td>
+                      <td className="py-3 px-4 font-bold text-emerald-600">₹{record.net_salary.toLocaleString()}</td>
+                      <td className="py-3 px-4">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                          record.status === 'paid' ? 'bg-emerald-100 text-emerald-800' :
+                          record.status === 'org_approved' ? 'bg-blue-100 text-blue-800' :
+                          record.status === 'admin_approved' ? 'bg-amber-100 text-amber-800' :
+                          'bg-neutral-100 text-neutral-600'
+                        }`}>
+                          {record.status.replace(/_/g, ' ')}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <div className="flex items-center justify-end space-x-1">
+                          <button
+                            type="button"
+                            className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors flex items-center gap-1"
+                            title="View Interactive Payslip"
+                            onClick={() => handleViewSlip(record)}
+                          >
+                            <i className="fas fa-eye text-xs"></i>
+                            <span className="hidden sm:inline">View Slip</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-800 hover:bg-neutral-100 transition-colors"
+                            title="Download PDF"
+                            onClick={() => void handleDownloadSlip(record)}
+                          >
+                            <i className="fas fa-download text-xs"></i>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      )}
+
+      {activeTab === 'calculator' && (
+        <SalaryCalculatorTab />
+      )}
+
+      {/* Payslip Modal */}
+      <PayslipModal
+        isOpen={!!selectedSlip}
+        onClose={() => setSelectedSlip(null)}
+        record={selectedSlip}
+        employee={employee}
+        organization={viewerProfile}
+      />
     </div>
   );
 }

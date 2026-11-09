@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
@@ -155,10 +155,12 @@ export default function TodayAttendanceManagement() {
   }, [monthOptions, selectedMonth])
 
   const payrollService = useMemo(() => profile ? new PayrollService(profile) : null, [profile])
+  const loadRequestIdRef = useRef(0)
 
   const loadData = useCallback(async () => {
     if (!profile || !organizationId) return
 
+    const requestId = ++loadRequestIdRef.current
     setLoading(true)
     try {
       const orgId = profile.organization_id || profile.id
@@ -171,6 +173,8 @@ export default function TodayAttendanceManagement() {
       const employeeList = await employeeService.getEmployeesByOrganization(orgId, {
         roles: ['manager', 'agent', 'other']
       })
+
+      if (loadRequestIdRef.current !== requestId) return
 
       const scopedEmployees = selectedEmployeeId
         ? employeeList.filter((employee) => employee.id === selectedEmployeeId)
@@ -185,6 +189,8 @@ export default function TodayAttendanceManagement() {
       const monthlyAttendance = employeeIds.length > 0
         ? await attendanceService.getBulkAttendanceRecords(employeeIds, monthStart, monthEnd)
         : []
+      if (loadRequestIdRef.current !== requestId) return
+
       const attendanceMap = monthlyAttendance.reduce<Record<string, number>>((acc: Record<string, number>, record: AttendanceSummaryRecord) => {
         acc[record.user_id] = (acc[record.user_id] || 0) + 1
         return acc
@@ -200,17 +206,28 @@ export default function TodayAttendanceManagement() {
       }, {})
       setLateCountMap(lateMap)
 
-      const leaveRequestService = new LeaveRequestService(profile)
-      const { data: monthlyLeaves, success: leaveSuccess } = await leaveRequestService.getLeaveRequests({
-        userIds: employeeIds,
-        status: 'approved',
-        startDate: monthStartKey,
-        endDate: monthEndKey
-      })
+      let monthlyLeaves: { user_id: string; total_days: number }[] = []
+      if (employeeIds.length > 0) {
+        try {
+          const leaveRequestService = new LeaveRequestService(profile)
+          const { data, success: leaveSuccess } = await leaveRequestService.getLeaveRequests({
+            ...(selectedEmployeeId ? { userId: selectedEmployeeId } : { organizationId: orgId }),
+            status: 'approved',
+            startDate: monthStartKey,
+            endDate: monthEndKey
+          })
+          if (leaveSuccess && Array.isArray(data)) {
+            monthlyLeaves = data as { user_id: string; total_days: number }[]
+          } else {
+            console.warn('Could not load leave requests for monthly summary')
+          }
+        } catch (leaveError) {
+          console.warn('Error fetching leave requests for monthly summary:', leaveError)
+        }
+      }
+      if (loadRequestIdRef.current !== requestId) return
 
-      if (!leaveSuccess) throw new Error('Failed to fetch leave requests')
-
-      const leaveMap = (monthlyLeaves || []).reduce<Record<string, number>>((acc: Record<string, number>, leave: { user_id: string; total_days: number }) => {
+      const leaveMap = monthlyLeaves.reduce<Record<string, number>>((acc: Record<string, number>, leave) => {
         const userId = leave.user_id as string
         const totalDays = Number(leave.total_days || 0)
         acc[userId] = (acc[userId] || 0) + totalDays
@@ -218,15 +235,23 @@ export default function TodayAttendanceManagement() {
       }, {})
       setLeaveDaysMap(leaveMap)
 
-      const nextMonthStart = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1)
-      const hrmsTaskService = new HrmsTaskService(profile)
-      const monthlyTasks = await hrmsTaskService.getTasks({
-        assignedTo: employeeIds,
-        startDate: monthStart.toISOString(),
-        endDate: nextMonthStart.toISOString()
-      })
+      let monthlyTasks: { assigned_to: string; status: string }[] = []
+      if (employeeIds.length > 0) {
+        try {
+          const nextMonthStart = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1)
+          const hrmsTaskService = new HrmsTaskService(profile)
+          monthlyTasks = (await hrmsTaskService.getTasks({
+            ...(selectedEmployeeId ? { assignedTo: selectedEmployeeId } : { organizationId: orgId }),
+            startDate: monthStart.toISOString(),
+            endDate: nextMonthStart.toISOString()
+          })) || []
+        } catch (taskError) {
+          console.warn('Error fetching tasks for monthly summary:', taskError)
+        }
+      }
+      if (loadRequestIdRef.current !== requestId) return
 
-      const taskMap = (monthlyTasks || []).reduce<Record<string, TaskStats>>((acc: Record<string, TaskStats>, task: { assigned_to: string; status: string }) => {
+      const taskMap = monthlyTasks.reduce<Record<string, TaskStats>>((acc: Record<string, TaskStats>, task) => {
         const userId = task.assigned_to as string
         if (!acc[userId]) {
           acc[userId] = { total: 0, completed: 0, rate: 0 }
@@ -245,10 +270,13 @@ export default function TodayAttendanceManagement() {
 
       setTaskStatsMap(taskMap)
     } catch (error) {
+      if (loadRequestIdRef.current !== requestId) return
       console.error('Error loading monthly attendance management data:', error)
       await Swal.fire('Error', 'Failed to load monthly employee summary', 'error')
     } finally {
-      setLoading(false)
+      if (loadRequestIdRef.current === requestId) {
+        setLoading(false)
+      }
     }
   }, [organizationId, profile, selectedEmployeeId, selectedMonth])
 

@@ -284,7 +284,7 @@ export default function LeadSourceStats({
                 <div
                   key={stat.source}
                   onClick={() => handleCardClick(stat.source)}
-                  className={`group flex-none w-full md:w-[calc(50%-8px)] lg:w-[calc(33.333%-8px)] xl:w-[calc(20%-10px)] rounded-xl p-3 sm:p-3.5 border transition-all duration-200 cursor-pointer ${sourceGradient} ${activeFilter === stat.source
+                  className={`group flex-none w-full md:w-[calc(50%-8px)] lg:w-[calc(33.333%-8px)] xl:w-[calc(20%-10px)] rounded-xl p-2 sm:p-2.5 border transition-all duration-200 cursor-pointer ${sourceGradient} ${activeFilter === stat.source
                     ? 'border-primary shadow-sm ring-2 ring-primary-200'
                     : 'border-neutral-200 hover:shadow-md hover:border-primary-200'
                     }`}

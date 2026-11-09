@@ -25,6 +25,7 @@ import { ActivityTracker } from './ActivityTracker'
 import VLogoLoader from '../VLogoLoader'
 import { TabsProvider } from '../../context/TabsContext'
 import WorkspaceTabBar from './tabs/WorkspaceTabBar'
+import TableCompactEnhancer from './TableCompactEnhancer'
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -734,6 +735,7 @@ export default function AppLayout() {
             </div>
           </div>
           <CallOverlay />
+          <TableCompactEnhancer />
         </main>
       </div>
     </div>

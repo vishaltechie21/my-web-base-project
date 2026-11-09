@@ -144,7 +144,7 @@ const CreateApplication = lazy(() => import('./pages/hrms/recruitment/CreateAppl
 const OffboardingDetail = lazy(() => import("./pages/hrms/offboarding/OffboardingDetail"));
 const MyOffboardingStatus = lazy(() => import("./pages/hrms/offboarding/MyOffboardingStatus"));
 const NativePayrollDashboard = lazy(() => import("./pages/hrms/NativePayrollDashboard"));
-const PayrollIntegration = lazy(() => import("./pages/hrms/PayrollIntegration"));
+
 const MySalary = lazy(() => import("./pages/hrms/MySalary"));
 const BiometricIntegration = lazy(() => import("./pages/hrms/BiometricIntegration"));
 const MyPerformance = lazy(() => import("./pages/hrms/performance/MyPerformance"));
@@ -1363,6 +1363,16 @@ export default function App() {
                               }
                             />
                             <Route
+                              path="/hrms/today-attendance"
+                              element={
+                                <AuthorizedRoute
+                                  feature="hrms_attendance"
+                                >
+                                  <TodayAttendanceManagement />
+                                </AuthorizedRoute>
+                              }
+                            />
+                            <Route
                               path="/hrms/leaves"
                               element={
                                 <AuthorizedRoute
@@ -1632,6 +1642,7 @@ export default function App() {
                               element={
                                 <AuthorizedRoute
                                   feature="hrms_payroll"
+                                  permissionBypass={["manage_payroll_management", "view_payroll"]}
                                 >
                                   <NativePayrollDashboard />
                                 </AuthorizedRoute>
@@ -1641,16 +1652,7 @@ export default function App() {
                               path="/hrms/my-salary"
                               element={<MySalary />}
                             />
-                            <Route
-                              path="/hrms/payroll/integration"
-                              element={
-                                <AuthorizedRoute
-                                  feature="hrms_payroll"
-                                >
-                                  <PayrollIntegration />
-                                </AuthorizedRoute>
-                              }
-                            />
+
                             <Route
                               path="/hrms/biometric"
                               element={

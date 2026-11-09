@@ -17,7 +17,7 @@ import FilterSlidebar, {
 } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import Swal from 'sweetalert2'
-import type { AttendanceRecord, AttendanceSummary, AttendanceStatus, WorkingShift } from '../../types/hrms'
+import type { AttendanceRecord, AttendanceSummary, AttendanceStatus, WorkingShift, LeaveRequest } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import { LeaveRequestService } from '../../services/leaveRequestService'
 import { usePermissions } from '../../components/layout/permissions-context'
@@ -33,6 +33,8 @@ import { pageAgentsFromUserRows } from '../../utils/pageAgentOptions'
 // Sub-components
 import MyAttendanceView from './attendance/MyAttendanceView'
 import AttendanceRecordsTable, { type AttendanceDisplayRecord } from './attendance/AttendanceRecordsTable'
+import MonthlyAttendanceSpreadsheet from './attendance/MonthlyAttendanceSpreadsheet'
+import EmployeeMonthlyAttendanceView from './attendance/EmployeeMonthlyAttendanceView'
 
 // Debounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -84,6 +86,9 @@ export default function Attendance() {
   const [_todayLate, setTodayLate] = useState(0)
   const [todayLateIds, setTodayLateIds] = useState<Set<string>>(new Set())
   const [todayAttendance, setTodayAttendance] = useState<AttendanceRecord | null>(null)
+  const [allApprovedLeaves, setAllApprovedLeaves] = useState<LeaveRequest[]>([])
+  const [attendanceViewMode, setAttendanceViewMode] = useState<'sheet' | 'emp_monthly'>('sheet')
+  const [selectedEmpIdForMonthlyView, setSelectedEmpIdForMonthlyView] = useState<string>('')
 
   // Drag and drop states for metrics cards
   const [cardOrder, setCardOrder] = useState<string[]>(['present', 'late', 'leave', 'total', 'absent'])
@@ -402,13 +407,14 @@ export default function Attendance() {
         let endToQuery = monthEnd
 
         if (profile.role === 'organization' || profile.role === 'hr' || profile.role === 'administrator') {
-          // Defaults for Org/HR/Admin bulk history fetch (3 months)
-          startToQuery = new Date()
-          startToQuery.setMonth(startToQuery.getMonth() - 3)
-          startToQuery.setDate(1)
-          startToQuery.setHours(0, 0, 0, 0)
+          // Defaults for Org/HR/Admin bulk history fetch (ensuring selectedMonth + 3 months)
+          const threeMonthsAgo = new Date()
+          threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3)
+          threeMonthsAgo.setDate(1)
+          threeMonthsAgo.setHours(0, 0, 0, 0)
           
-          endToQuery = new Date()
+          startToQuery = monthStart < threeMonthsAgo ? monthStart : threeMonthsAgo
+          endToQuery = monthEnd > today ? monthEnd : today
           endToQuery.setHours(23, 59, 59, 999)
         }
 
@@ -796,7 +802,7 @@ export default function Attendance() {
           }
         }
 
-        // Load leaves for today
+        // Load leaves
         if (allEmpIds.length > 0) {
           const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
           try {
@@ -807,6 +813,7 @@ export default function Attendance() {
             })
 
             if (result.success && result.data) {
+              setAllApprovedLeaves(result.data)
               const activeLeaves = result.data.filter((leave) => {
                 if (!allEmpIds.includes(leave.user_id)) return false
 
@@ -826,12 +833,17 @@ export default function Attendance() {
               setTodayOnLeave(leaveIds.size)
               setTodayOnLeaveIds(leaveIds)
               setLeaveDataLoaded(true)
+            } else {
+              setAllApprovedLeaves([])
+              setLeaveDataLoaded(true)
             }
           } catch (error) {
-            console.error('Error loading today leaves:', error)
+            console.error('Error loading leaves:', error)
+            setAllApprovedLeaves([])
             setLeaveDataLoaded(true)
           }
         } else {
+          setAllApprovedLeaves([])
           setLeaveDataLoaded(true)
         }
 
@@ -1249,6 +1261,85 @@ export default function Attendance() {
     return recordsBeforeStatusFilter.filter((r) => r.isLate).length
   }, [recordsBeforeStatusFilter])
 
+  // Monthly metrics for selectedMonth (used in Monthly Sheet view dashboard cards)
+  const monthlyMetrics = useMemo(() => {
+    const [yStr, mStr] = selectedMonth.split('-')
+    const y = parseInt(yStr, 10) || new Date().getFullYear()
+    const m = parseInt(mStr, 10) || new Date().getMonth() + 1
+    const daysInSelectedMonth = new Date(y, m, 0).getDate()
+
+    let workingDays = 0
+    const today = new Date()
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+
+    let daysPassedWorking = 0
+    for (let d = 1; d <= daysInSelectedMonth; d++) {
+      const dt = new Date(y, m - 1, d)
+      const isSun = dt.getDay() === 0
+      if (!isSun) {
+        workingDays++
+        const dStr = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+        if (dStr <= todayStr) {
+          daysPassedWorking++
+        }
+      }
+    }
+
+    const monthPrefix = `${y}-${String(m).padStart(2, '0')}`
+    const recordsInMonth = attendanceRecords.filter((r) => r.date && r.date.startsWith(monthPrefix))
+
+    let monthlyPresentDays = 0
+    let monthlyLateDays = 0
+    let monthlyHalfDays = 0
+    for (const r of recordsInMonth) {
+      const st = (r.status || '').toLowerCase()
+      if (st === 'present') {
+        monthlyPresentDays++
+        const rem = (r.remarks || '').toLowerCase()
+        if (rem.includes('late')) monthlyLateDays++
+      } else if (st === 'half_day') {
+        monthlyHalfDays++
+        monthlyPresentDays += 0.5
+      }
+    }
+
+    let monthlyLeaveDays = 0
+    for (const l of allApprovedLeaves) {
+      if (l.status !== 'approved') continue
+      if (l.is_short_leave && l.sl_date && l.sl_date.startsWith(monthPrefix)) {
+        monthlyLeaveDays++
+      } else if (l.start_date && l.end_date) {
+        const cur = new Date(l.start_date)
+        const end = new Date(l.end_date)
+        while (cur <= end) {
+          const s = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}`
+          if (s === monthPrefix && cur.getDay() !== 0) {
+            monthlyLeaveDays++
+          }
+          cur.setDate(cur.getDate() + 1)
+        }
+      }
+    }
+
+    const totalActiveEmp = employees.length || uniqueEmployeesCount || 1
+    const potentialManDays = totalActiveEmp * (daysPassedWorking || workingDays || 1)
+    const attendanceRate = potentialManDays > 0
+      ? Math.min(100, Math.round(((monthlyPresentDays + monthlyLeaveDays) / potentialManDays) * 100))
+      : 0
+
+    const totalPresentAndLeave = monthlyPresentDays + monthlyLeaveDays
+    const monthlyAbsentDays = Math.max(0, potentialManDays - totalPresentAndLeave)
+
+    return {
+      totalEmployees: employees.length || uniqueEmployeesCount,
+      monthlyPresentDays: Math.round(monthlyPresentDays),
+      monthlyLeaveDays,
+      monthlyAbsentDays: Math.round(monthlyAbsentDays),
+      monthlyLateDays,
+      attendanceRate: isNaN(attendanceRate) ? 0 : attendanceRate,
+    }
+  }, [selectedMonth, attendanceRecords, allApprovedLeaves, employees, uniqueEmployeesCount])
+
   // Pagination
   const totalItems = filteredDisplayRecords.length
   const totalPages = Math.ceil(totalItems / itemsPerPage)
@@ -1524,16 +1615,17 @@ export default function Attendance() {
                 ) : undefined
               }
             >
-              {!isEmployeeView && (
+              {!isEmployeeView && attendanceViewMode === 'sheet' && (
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
                   {cardOrder.map((key, index) => {
+                    const isSheet = attendanceViewMode === 'sheet'
                     switch (key) {
                       case 'total':
                         return (
                           <StatCard
                             key={key}
-                            title={isDateRangeActive ? 'In Scope' : 'Total Employees'}
-                            value={uniqueEmployeesCount}
+                            title={isSheet ? 'Total Employees' : isDateRangeActive ? 'In Scope' : 'Total Employees'}
+                            value={isSheet ? monthlyMetrics.totalEmployees : uniqueEmployeesCount}
                             icon="fas fa-users"
                             variant="primary"
                             minimal={true}
@@ -1552,8 +1644,8 @@ export default function Attendance() {
                         return (
                           <StatCard
                             key={key}
-                            title={isDateRangeActive ? 'Present Records' : 'Today Present'}
-                            value={presentCount}
+                            title={isSheet ? 'Monthly Present' : isDateRangeActive ? 'Present Records' : 'Today Present'}
+                            value={isSheet ? `${monthlyMetrics.monthlyPresentDays} Days` : presentCount}
                             icon="fas fa-check-circle"
                             variant="success"
                             minimal={true}
@@ -1574,8 +1666,8 @@ export default function Attendance() {
                         return (
                           <StatCard
                             key={key}
-                            title={isDateRangeActive ? 'Absent Records' : 'Today Absent'}
-                            value={absentCount}
+                            title={isSheet ? 'Monthly Absent' : isDateRangeActive ? 'Absent Records' : 'Today Absent'}
+                            value={isSheet ? `${monthlyMetrics.monthlyAbsentDays} Days` : absentCount}
                             icon="fas fa-times-circle"
                             variant="error"
                             minimal={true}
@@ -1596,8 +1688,8 @@ export default function Attendance() {
                         return (
                           <StatCard
                             key={key}
-                            title={isDateRangeActive ? 'Leave Records' : 'On Leave Today'}
-                            value={leaveCount}
+                            title={isSheet ? 'Monthly Leaves' : isDateRangeActive ? 'Leave Records' : 'On Leave Today'}
+                            value={isSheet ? `${monthlyMetrics.monthlyLeaveDays} Days` : leaveCount}
                             icon="fas fa-calendar-times"
                             variant="warning"
                             minimal={true}
@@ -1618,10 +1710,10 @@ export default function Attendance() {
                         return (
                           <StatCard
                             key={key}
-                            title={isDateRangeActive ? 'Late Records' : 'Today Late'}
-                            value={lateCount}
-                            icon="fas fa-clock"
-                            variant="info"
+                            title={isSheet ? 'Avg Attendance' : isDateRangeActive ? 'Late Records' : 'Today Late'}
+                            value={isSheet ? `${monthlyMetrics.attendanceRate}%` : lateCount}
+                            icon={isSheet ? 'fas fa-chart-line' : 'fas fa-clock'}
+                            variant={isSheet ? 'success' : 'info'}
                             minimal={true}
                             onClick={() =>
                               setSelectedStatusFilter(selectedStatusFilter === 'late' ? 'all' : 'late')
@@ -1710,44 +1802,40 @@ export default function Attendance() {
 
             {/* Team / HR / Org View */}
             {!isEmployeeView && (
-              <AttendanceRecordsTable
-                paginatedRecords={paginatedRecords}
-                filteredRecords={filteredDisplayRecords}
-                totalRecordsCount={totalItems}
-                isDateRangeActive={isDateRangeActive}
-                totalEmployees={uniqueEmployeesCount}
-                todayPresent={presentCount}
-                todayAbsent={absentCount}
-                todayOnLeave={leaveCount}
-                todayLate={lateCount}
-                cardOrder={cardOrder}
-                draggedIndex={draggedIndex}
-                dragOverIndex={dragOverIndex}
-                onDragStart={handleDragStart}
-                onDragOver={handleDragOver}
-                onDragEnd={handleDragEnd}
-                onDrop={handleDrop}
-                selectedStatusFilter={selectedStatusFilter}
-                onStatusFilterChange={setSelectedStatusFilter}
-                itemsPerPage={itemsPerPage}
-                isPaginating={isPaginating}
-                onItemsPerPageChange={setItemsPerPage}
-                availableShifts={availableShifts}
-                selectedShiftIds={selectedShiftIds}
-                showShiftDropdown={showShiftDropdown}
-                shiftDropdownRef={shiftDropdownRef}
-                onShiftFilterToggle={() => setShowShiftDropdown((prev) => !prev)}
-                onShiftSelect={(shiftId) =>
-                  setSelectedShiftIds((prev) =>
-                    prev.includes(shiftId) ? prev.filter((id) => id !== shiftId) : [...prev, shiftId],
-                  )
-                }
-                onShiftClear={() => setSelectedShiftIds([])}
-                currentPage={currentPage}
-                totalPages={totalPages}
-                totalItems={totalItems}
-                onPageChange={handlePageChange}
-              />
+              attendanceViewMode === 'sheet' ? (
+                <MonthlyAttendanceSpreadsheet
+                  employees={employees}
+                  attendanceRecords={attendanceRecords}
+                  leaves={allApprovedLeaves}
+                  selectedMonth={selectedMonth}
+                  onMonthChange={setSelectedMonth}
+                  monthOptions={monthOptions}
+                  shifts={availableShifts}
+                  loading={loading}
+                  searchTerm={searchTerm}
+                  onSearchChange={setSearchTerm}
+                  viewMode={attendanceViewMode}
+                  onViewModeChange={setAttendanceViewMode}
+                  onSelectEmployee={(empId) => {
+                    setSelectedEmpIdForMonthlyView(empId)
+                    setAttendanceViewMode('emp_monthly')
+                  }}
+                />
+              ) : (
+                <EmployeeMonthlyAttendanceView
+                  employees={employees}
+                  selectedEmployeeId={selectedEmpIdForMonthlyView || (employees[0]?.id || '')}
+                  onSelectEmployee={setSelectedEmpIdForMonthlyView}
+                  attendanceRecords={attendanceRecords}
+                  leaves={allApprovedLeaves}
+                  selectedMonth={selectedMonth}
+                  onMonthChange={setSelectedMonth}
+                  monthOptions={monthOptions}
+                  shifts={availableShifts}
+                  viewMode={attendanceViewMode}
+                  onViewModeChange={setAttendanceViewMode}
+                />
+              )
             )}
           </div>
         </div>

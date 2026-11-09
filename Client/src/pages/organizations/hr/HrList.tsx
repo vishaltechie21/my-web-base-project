@@ -74,12 +74,7 @@ const HR_UI_PERMISSIONS: HrUiPermission[] = [
     description: 'Allow creating and configuring departments.',
     mappedDbPermissions: ['manage_departments', 'create_department_btn']
   },
-  {
-    id: 'payroll_manage',
-    label: 'Manage payroll and salaries',
-    description: 'Allow configuring payroll integration, generating payroll, and viewing salary records.',
-    mappedDbPermissions: ['manage_payroll_management', 'configure_payroll', 'view_payroll', 'generate_payroll', 'approve_payroll_org', 'approve_payroll_admin']
-  },
+
   {
     id: 'recruitment_manage',
     label: 'Manage recruitment and jobs',

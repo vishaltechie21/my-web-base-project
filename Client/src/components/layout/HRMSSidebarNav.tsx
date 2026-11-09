@@ -246,6 +246,7 @@ export default function HRMSSidebarNav({
   const [departmentOpen, setDepartmentOpen] = useState(false);
   const [recruitmentOpen, setRecruitmentOpen] = useState(false);
   const [performanceOpen, setPerformanceOpen] = useState(false);
+  const [payrollOpen, setPayrollOpen] = useState(false);
 
   const isAdministrator = profile?.role === "administrator";
   const isOrganization = profile?.role === "organization";
@@ -306,11 +307,17 @@ export default function HRMSSidebarNav({
     isOrganization ||
     hasPermissionSync(profile, "manage_offboarding", contextPermissions);
   const canViewPayrollNative =
-    !isAgent && (
+    !isAgent &&
+    !isOther &&
+    (
       isAdministrator ||
       isOrganization ||
-      hasPermissionSync(profile, "manage_payroll_management", contextPermissions)
-    ) && hasFeatureSync(profile, "hrms_payroll");
+      isHr ||
+      hasPermissionSync(profile, "manage_payroll_management", contextPermissions) ||
+      hasPermissionSync(profile, "view_payroll", contextPermissions) ||
+      hasPermissionSync(profile, "generate_payroll", contextPermissions) ||
+      hasFeatureSync(profile, "hrms_payroll")
+    );
   const canManageDepartments =
     !isAgent && (
       isAdministrator ||
@@ -348,6 +355,7 @@ export default function HRMSSidebarNav({
   const showAppraisal = (isAdministrator || isOrganization || isHr) && hasFeatureSync(profile, "hrms_appraisal");
   const showDocuments = hasFullHrms && (canManageDocuments || isOrganization || isHr || isManager || isAgent || isOther) && hasFeatureSync(profile, "hrms_documents");
   const showTasks = (isAdministrator || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_tasks") || hasPersonalHrms);
+  const showPayroll = canViewPayrollNative || !isTeamOnlyHrms;
   const showBoarding =
     (canManageOnboarding || canManageOffboarding) &&
     !isAgent &&
@@ -361,7 +369,7 @@ export default function HRMSSidebarNav({
   const showManageNotices = isAdministrator || isOrganization || isHr;
   const showTopLevelManageNotices = showManageNotices && !isOrganization;
 
-  type SectionKey = 'attendance' | 'hrAdmin' | 'hrWorkforce' | 'boarding' | 'documents' | 'department' | 'recruitment' | 'performance';
+  type SectionKey = 'attendance' | 'hrAdmin' | 'hrWorkforce' | 'boarding' | 'documents' | 'department' | 'recruitment' | 'performance' | 'payroll';
 
   const toggleSection = (section: SectionKey) => {
     setAttendanceOpen(section === 'attendance' ? !attendanceOpen : false);
@@ -372,6 +380,7 @@ export default function HRMSSidebarNav({
     setDepartmentOpen(section === 'department' ? !departmentOpen : false);
     setRecruitmentOpen(section === 'recruitment' ? !recruitmentOpen : false);
     setPerformanceOpen(section === 'performance' ? !performanceOpen : false);
+    setPayrollOpen(section === 'payroll' ? !payrollOpen : false);
   };
 
   const handleDropdownToggle = (section: SectionKey) => {
@@ -394,6 +403,7 @@ export default function HRMSSidebarNav({
       setDepartmentOpen(false);
       setRecruitmentOpen(false);
       setPerformanceOpen(false);
+      setPayrollOpen(false);
     }
   };
 
@@ -410,6 +420,7 @@ export default function HRMSSidebarNav({
         setDepartmentOpen(false);
         setRecruitmentOpen(false);
         setPerformanceOpen(false);
+        setPayrollOpen(false);
       }
     };
 
@@ -418,18 +429,24 @@ export default function HRMSSidebarNav({
   }, []);
 
   // --- TWO-LEVEL SIDEBAR STATES FOR DESKTOP ---
-  const [activeCategory, setActiveCategory] = useState<string>(() => {
-    const path = window.location.pathname;
+  const location = useLocation();
+
+  const getCategoryFromPath = (path: string): string => {
     if (path.startsWith('/hrms/employees')) return 'employees';
-    if (path.startsWith('/hrms/attendance')) return 'attendance';
-    if (path.startsWith('/hrms/leaves')) return 'leaves';
+    if (path.startsWith('/hrms/today-attendance') || path.startsWith('/hrms/attendance/today') || path.startsWith('/hrms/payroll') || path.startsWith('/hrms/my-salary') || path.startsWith('/hrms/biometric')) return 'payroll';
+    if (path.startsWith('/hrms/attendance') || path.startsWith('/hrms/shifts') || path.startsWith('/hr/attendance')) return 'attendance';
+    if (path.startsWith('/hrms/leaves') || path.startsWith('/hr/leaves')) return 'leaves';
     if (path.startsWith('/hrms/performance') || path.startsWith('/hrms/team-performance') || path.startsWith('/hrms/appraisal')) return 'performance';
     if (path.startsWith('/hrms/recruitment') || path.startsWith('/hrms/job-applications')) return 'recruitment';
     if (path.startsWith('/hrms/documents') || path.startsWith('/hrms/team-documents') || path.startsWith('/hrms/ManageDocuments')) return 'documents';
     if (path.startsWith('/hrms/tasks')) return 'tasks';
-    if (path.startsWith('/hrms/department') || path.startsWith('/hrms/payroll')) return 'org';
+    if (path.startsWith('/hrms/department')) return 'org';
     if (path.startsWith('/org/hr') || path.startsWith('/hr/') || path.startsWith('/hrms/onboarding') || path.startsWith('/hrms/offboarding')) return 'workforce';
     return 'dashboard';
+  };
+
+  const [activeCategory, setActiveCategory] = useState<string>(() => {
+    return getCategoryFromPath(window.location.pathname);
   });
 
   const [secondarySidebarOpen, setSecondarySidebarOpen] = useState(true);
@@ -453,18 +470,8 @@ export default function HRMSSidebarNav({
 
   // Sync activeCategory with pathname on route changes
   useEffect(() => {
-    const path = window.location.pathname;
-    if (path.startsWith('/hrms/employees')) setActiveCategory('employees');
-    else if (path.startsWith('/hrms/attendance')) setActiveCategory('attendance');
-    else if (path.startsWith('/hrms/leaves')) setActiveCategory('leaves');
-    else if (path.startsWith('/hrms/performance') || path.startsWith('/hrms/team-performance') || path.startsWith('/hrms/appraisal')) setActiveCategory('performance');
-    else if (path.startsWith('/hrms/recruitment') || path.startsWith('/hrms/job-applications')) setActiveCategory('recruitment');
-    else if (path.startsWith('/hrms/documents') || path.startsWith('/hrms/team-documents') || path.startsWith('/hrms/ManageDocuments')) setActiveCategory('documents');
-    else if (path.startsWith('/hrms/tasks')) setActiveCategory('tasks');
-    else if (path.startsWith('/hrms/department') || path.startsWith('/hrms/payroll')) setActiveCategory('org');
-    else if (path.startsWith('/org/hr') || path.startsWith('/hr/') || path.startsWith('/hrms/onboarding') || path.startsWith('/hrms/offboarding')) setActiveCategory('workforce');
-    else if (path.startsWith('/hrms')) setActiveCategory('dashboard');
-  }, [window.location.pathname]);
+    setActiveCategory(getCategoryFromPath(location.pathname));
+  }, [location.pathname]);
 
   // Width persistence
   useEffect(() => {
@@ -513,7 +520,8 @@ export default function HRMSSidebarNav({
     { id: 'recruitment', label: 'Recruitment Hub', icon: 'fas fa-user-tie' },
     { id: 'documents', label: 'Document Vault', icon: 'fas fa-file' },
     { id: 'tasks', label: 'Task Center', icon: 'fas fa-list-check' },
-    { id: 'org', label: 'Org & Payroll', icon: 'fas fa-building' },
+    { id: 'payroll', label: 'Payroll & Salary', icon: 'fas fa-calculator' },
+    { id: 'org', label: 'Departments', icon: 'fas fa-building' },
   ];
 
   const visibleCategories = useMemo(() => {
@@ -537,8 +545,10 @@ export default function HRMSSidebarNav({
           return showDocuments;
         case 'tasks':
           return showTasks;
+        case 'payroll':
+          return showPayroll;
         case 'org':
-          return showDepartments || !!canViewPayrollNative;
+          return showDepartments;
         default:
           return false;
       }
@@ -554,8 +564,8 @@ export default function HRMSSidebarNav({
     canManageRecruitment,
     showDocuments,
     showTasks,
-    showDepartments,
-    canViewPayrollNative
+    showPayroll,
+    showDepartments
   ]);
 
   // Render Mobile single-column drawer accordion layout
@@ -1489,19 +1499,93 @@ export default function HRMSSidebarNav({
           </div>
         )}
 
-        {canViewPayrollNative && (
-          <div>
-            <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
-              <NavItem
-                to="/hrms/payroll"
-                icon={<i className="fas fa-calculator text-xs"></i>}
-                label="Payroll Management"
-                onClick={onNavigate}
-                collapsed={collapsed}
-                iconColorClass="text-green-600"
-                {...guardProps}
-              />
-            </div>
+        {showPayroll && (
+          <div className="relative" onMouseEnter={() => handleMouseEnter('payroll')} onMouseLeave={handleMouseLeave}>
+            <SectionHeader
+              title="Payroll & Salary"
+              icon={<i className="fas fa-calculator" aria-hidden></i>}
+              isOpen={payrollOpen}
+              onClick={() => handleDropdownToggle('payroll')}
+              collapsed={collapsed}
+              iconColorClass="text-emerald-500"
+              {...guardProps}
+            />
+            {!collapsed && payrollOpen && (
+              <div className="mt-1 space-y-1 pl-10">
+                {canViewPayrollNative && (
+                  <NavItem
+                    to="/hrms/payroll"
+                    icon={<i className="fas fa-calculator text-xs" aria-hidden></i>}
+                    label="Payroll Management"
+                    onClick={onNavigate}
+                    collapsed={collapsed}
+                    iconColorClass="text-neutral-400"
+                    {...guardProps}
+                  />
+                )}
+                {canViewPayrollNative && (
+                  <NavItem
+                    to="/hrms/today-attendance"
+                    icon={<i className="fas fa-calendar-check text-xs" aria-hidden></i>}
+                    label="Attendance Summary"
+                    onClick={onNavigate}
+                    collapsed={collapsed}
+                    iconColorClass="text-neutral-400"
+                    {...guardProps}
+                  />
+                )}
+             
+                {!isTeamOnlyHrms && (
+                  <NavItem
+                    to="/hrms/my-salary"
+                    icon={<i className="fas fa-wallet text-xs" aria-hidden></i>}
+                    label="My Monthly Salary"
+                    onClick={onNavigate}
+                    collapsed={collapsed}
+                    iconColorClass="text-neutral-400"
+                    {...guardProps}
+                  />
+                )}
+              </div>
+            )}
+            {collapsed && payrollOpen && (
+              <CollapsedDropdown className="w-56">
+                {canViewPayrollNative && (
+                  <NavItem
+                    to="/hrms/payroll"
+                    icon={<i className="fas fa-calculator text-xs" aria-hidden></i>}
+                    label="Payroll Management"
+                    onClick={() => { setPayrollOpen(false); onNavigate?.(); }}
+                    collapsed={false}
+                    iconColorClass="text-neutral-400"
+                    {...guardProps}
+                  />
+                )}
+                {canViewPayrollNative && (
+                  <NavItem
+                    to="/hrms/today-attendance"
+                    icon={<i className="fas fa-calendar-check text-xs" aria-hidden></i>}
+                    label="Attendance Summary"
+                    onClick={() => { setPayrollOpen(false); onNavigate?.(); }}
+                    collapsed={false}
+                    iconColorClass="text-neutral-400"
+                    {...guardProps}
+                  />
+                )}
+           
+                {!isTeamOnlyHrms && (
+                  <NavItem
+                    to="/hrms/my-salary"
+                    icon={<i className="fas fa-wallet text-xs" aria-hidden></i>}
+                    label="My Monthly Salary"
+                    onClick={() => { setPayrollOpen(false); onNavigate?.(); }}
+                    collapsed={false}
+                    iconColorClass="text-neutral-400"
+                    {...guardProps}
+                  />
+                )}
+              </CollapsedDropdown>
+            )}
           </div>
         )}
       </div>
@@ -1792,15 +1876,56 @@ export default function HRMSSidebarNav({
             </div>
           )}
 
-          {activeCategory === 'org' && (
+          {activeCategory === 'payroll' && showPayroll && (
             <div className="space-y-1">
-              {showDepartments && (
-                <NavItem to="/hrms/department" icon={<i className="fas fa-sitemap text-xs" />} label="Department Management" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+              {canViewPayrollNative && (
+                <NavItem
+                  to="/hrms/payroll"
+                  icon={<i className="fas fa-calculator text-xs" />}
+                  label="Payroll Management"
+                  onClick={onNavigate}
+                  collapsed={false}
+                  iconColorClass="text-emerald-500"
+                  {...guardProps}
+                />
               )}
               {canViewPayrollNative && (
-                <NavItem to="/hrms/payroll" icon={<i className="fas fa-calculator text-xs" />} label="Payroll Management" onClick={onNavigate} collapsed={false} iconColorClass="text-green-600" {...guardProps} />
+                <NavItem
+                  to="/hrms/today-attendance"
+                  icon={<i className="fas fa-calendar-check text-xs" />}
+                  label="Attendance Summary"
+                  onClick={onNavigate}
+                  collapsed={false}
+                  iconColorClass="text-neutral-400"
+                  {...guardProps}
+                />
               )}
-              <NavItem to="/hrms/my-salary" icon={<i className="fas fa-wallet text-xs" />} label="My Monthly Salary" onClick={onNavigate} collapsed={false} iconColorClass="text-emerald-500" {...guardProps} />
+        
+              {!isTeamOnlyHrms && (
+                <NavItem
+                  to="/hrms/my-salary"
+                  icon={<i className="fas fa-wallet text-xs" />}
+                  label="My Monthly Salary"
+                  onClick={onNavigate}
+                  collapsed={false}
+                  iconColorClass="text-neutral-400"
+                  {...guardProps}
+                />
+              )}
+            </div>
+          )}
+
+          {activeCategory === 'org' && showDepartments && (
+            <div className="space-y-1">
+              <NavItem
+                to="/hrms/department"
+                icon={<i className="fas fa-sitemap text-xs" />}
+                label="Department Management"
+                onClick={onNavigate}
+                collapsed={false}
+                iconColorClass="text-neutral-400"
+                {...guardProps}
+              />
             </div>
           )}
         </div>
