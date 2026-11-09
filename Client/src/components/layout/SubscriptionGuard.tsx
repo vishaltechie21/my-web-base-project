@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { SubscriptionService } from '../../services/subscriptionService'
+import { SubscriptionService } from '@admin/subscriptions/api/subscriptionService'
 import type { OrgSubscription } from '@shared/types/subscription'
 import { daysRemaining } from '@shared/utils/subscriptionUtils'
 import { useAuth } from '@core/auth/auth-context'

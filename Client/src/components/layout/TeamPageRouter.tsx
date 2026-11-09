@@ -1,4 +1,4 @@
-import MyTeam from '../../pages/manager/MyTeam';
+import MyTeam from '@admin/manager/pages/MyTeam';
 
 /**
  * Manager / agent / other team routes always use the scoped My Team page.

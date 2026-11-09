@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { supabase } from '@core/supabase/client';
 import { useProfile } from '@shared/hooks/useProfile';
-import { FeedbackService } from '../../../../services/feedbackService';
-import type { FeedbackType } from '../../../../types/feedback';
+import { FeedbackService } from '@admin/feedback/api/feedbackService';
+import type { FeedbackType } from '@admin/feedback/types';
 import type { TataTeleCallLog } from '@crm/calls/api/tata-tele-api';
 
 interface CallReviewModalProps {

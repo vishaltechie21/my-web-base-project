@@ -117,8 +117,19 @@ export default function NativePayrollDashboard() {
   };
 
   useEffect(() => {
-    setSearchParams({ month: month.toString(), year: year.toString() }, { replace: true });
-  }, [month, year, setSearchParams]);
+    const nextMonth = month.toString();
+    const nextYear = year.toString();
+    if (searchParams.get('month') === nextMonth && searchParams.get('year') === nextYear) {
+      return;
+    }
+
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      next.set('month', nextMonth);
+      next.set('year', nextYear);
+      return next;
+    }, { replace: true });
+  }, [month, year, searchParams, setSearchParams]);
 
   const months = [
     { value: 1, label: 'January' },

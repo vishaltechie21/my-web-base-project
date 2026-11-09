@@ -30,6 +30,56 @@ const TabsContext = createContext<TabsContextType | undefined>(undefined)
 
 const MAX_TABS_PER_MODULE = 10
 
+function normalizePathname(path: string): string {
+  const [pathnameOnly] = path.split(/[?#]/)
+  if (!pathnameOnly || pathnameOnly === '/') return '/'
+  return pathnameOnly.replace(/\/+$/, '') || '/'
+}
+
+function getTabRouteKey(path: string): string {
+  const pathname = normalizePathname(path)
+  if (pathname === '/hrms/attendance/today' || pathname === '/hrms/today-attendance') {
+    return '/hrms/today-attendance'
+  }
+  return pathname
+}
+
+function dedupeModuleTabs(tabs: WorkspaceTab[], homeTab: WorkspaceTab): WorkspaceTab[] {
+  const homeKey = getTabRouteKey(homeTab.path)
+  const deduped: WorkspaceTab[] = []
+  const keyToIndex = new Map<string, number>()
+
+  for (const tab of tabs) {
+    if (!tab || typeof tab.path !== 'string') continue
+    const key = getTabRouteKey(tab.path)
+    const existingIdx = keyToIndex.get(key)
+
+    if (existingIdx === undefined) {
+      keyToIndex.set(key, deduped.length)
+      deduped.push(tab)
+    } else {
+      const prevTab = deduped[existingIdx]
+      const takeIncomingMeta = (tab.updatedAt ?? 0) >= (prevTab.updatedAt ?? 0)
+      deduped[existingIdx] = {
+        ...prevTab,
+        title: takeIncomingMeta ? tab.title : prevTab.title,
+        icon: takeIncomingMeta ? tab.icon : prevTab.icon,
+        path:
+          key === homeKey && (prevTab.isPinned || tab.isPinned)
+            ? homeTab.path
+            : takeIncomingMeta
+              ? tab.path
+              : prevTab.path,
+        isPinned: Boolean(prevTab.isPinned || tab.isPinned),
+        closable: prevTab.isPinned || tab.isPinned ? false : prevTab.closable,
+        updatedAt: Math.max(prevTab.updatedAt ?? 0, tab.updatedAt ?? 0)
+      }
+    }
+  }
+
+  return deduped.length > 0 ? deduped : [homeTab]
+}
+
 function resolveModuleFromPath(pathname: string): 'crm' | 'hrms' | 'accounts' {
   if (pathname.startsWith('/hrms') || pathname.startsWith('/hr/') || pathname.startsWith('/org/hr')) {
     return 'hrms'
@@ -41,43 +91,48 @@ function resolveModuleFromPath(pathname: string): 'crm' | 'hrms' | 'accounts' {
 }
 
 function resolveRouteInfo(pathname: string): { title: string; icon: string } {
+  const normalizedPath = normalizePathname(pathname)
+
   // CRM Routes
-  if (pathname === '/dashboard') return { title: 'Dashboard', icon: 'fas fa-chart-pie' }
-  if (pathname.startsWith('/deals') || pathname.startsWith('/crm/deals')) return { title: 'Deals', icon: 'fas fa-handshake' }
-  if (pathname.startsWith('/leads') || pathname.startsWith('/crm/leads')) {
-    if (pathname.includes('/profile/')) return { title: 'Lead Profile', icon: 'fas fa-user' }
+  if (normalizedPath === '/dashboard') return { title: 'Dashboard', icon: 'fas fa-chart-pie' }
+  if (normalizedPath.startsWith('/deals') || normalizedPath.startsWith('/crm/deals')) return { title: 'Deals', icon: 'fas fa-handshake' }
+  if (normalizedPath.startsWith('/leads') || normalizedPath.startsWith('/crm/leads')) {
+    if (normalizedPath.includes('/profile/')) return { title: 'Lead Profile', icon: 'fas fa-user' }
     return { title: 'Leads', icon: 'fas fa-users' }
   }
-  if (pathname.startsWith('/activities') || pathname.startsWith('/crm/activities')) return { title: 'Activities', icon: 'fas fa-tasks' }
-  if (pathname.startsWith('/calls') || pathname.startsWith('/callerdesk') || pathname.startsWith('/crm/calls')) return { title: 'CallerDesk', icon: 'fas fa-phone-alt' }
-  if (pathname.startsWith('/call-history')) return { title: 'Call History', icon: 'fas fa-history' }
-  if (pathname.startsWith('/reports') || pathname.startsWith('/crm/reports')) return { title: 'Reports', icon: 'fas fa-chart-line' }
-  if (pathname.startsWith('/inventory')) return { title: 'Inventory', icon: 'fas fa-warehouse' }
-  if (pathname.startsWith('/settings') || pathname.startsWith('/crm/settings')) return { title: 'Settings', icon: 'fas fa-cog' }
+  if (normalizedPath.startsWith('/activities') || normalizedPath.startsWith('/crm/activities')) return { title: 'Activities', icon: 'fas fa-tasks' }
+  if (normalizedPath.startsWith('/calls') || normalizedPath.startsWith('/callerdesk') || normalizedPath.startsWith('/crm/calls')) return { title: 'CallerDesk', icon: 'fas fa-phone-alt' }
+  if (normalizedPath.startsWith('/call-history')) return { title: 'Call History', icon: 'fas fa-history' }
+  if (normalizedPath.startsWith('/reports') || normalizedPath.startsWith('/crm/reports')) return { title: 'Reports', icon: 'fas fa-chart-line' }
+  if (normalizedPath.startsWith('/inventory')) return { title: 'Inventory', icon: 'fas fa-warehouse' }
+  if (normalizedPath.startsWith('/settings') || normalizedPath.startsWith('/crm/settings')) return { title: 'Settings', icon: 'fas fa-cog' }
 
   // HRMS Routes
-  if (pathname === '/hrms') return { title: 'HRMS Dashboard', icon: 'fas fa-chart-pie' }
-  if (pathname.startsWith('/hrms/employees')) {
-    if (pathname.match(/\/hrms\/employees\/.+/)) return { title: 'Employee Profile', icon: 'fas fa-user-tie' }
+  if (normalizedPath === '/hrms') return { title: 'HRMS Dashboard', icon: 'fas fa-chart-pie' }
+  if (normalizedPath.startsWith('/hrms/employees')) {
+    if (normalizedPath.match(/\/hrms\/employees\/.+/)) return { title: 'Employee Profile', icon: 'fas fa-user-tie' }
     return { title: 'Employees', icon: 'fas fa-users' }
   }
-  if (pathname.startsWith('/hrms/attendance') || pathname.startsWith('/hrms/today-attendance')) return { title: 'Attendance', icon: 'fas fa-calendar-check' }
-  if (pathname.startsWith('/hrms/shifts')) return { title: 'Working Schedules', icon: 'fas fa-business-time' }
-  if (pathname.startsWith('/hrms/leaves')) return { title: 'Leaves', icon: 'fas fa-calendar-times' }
-  if (pathname.startsWith('/hrms/tasks')) return { title: 'HR Tasks', icon: 'fas fa-clipboard-list' }
-  if (pathname.startsWith('/hrms/performance') || pathname.startsWith('/hrms/appraisal')) return { title: 'Performance', icon: 'fas fa-chart-line' }
-  if (pathname.startsWith('/hrms/recruitment') || pathname.startsWith('/hrms/job-applications')) return { title: 'Recruitment', icon: 'fas fa-briefcase' }
-  if (pathname.startsWith('/hrms/documents')) return { title: 'Documents', icon: 'fas fa-folder-open' }
-  if (pathname.startsWith('/hrms/payroll')) return { title: 'Payroll', icon: 'fas fa-calculator' }
-  if (pathname.startsWith('/hrms/my-salary')) return { title: 'My Salary', icon: 'fas fa-wallet' }
-  if (pathname.startsWith('/hrms/department')) return { title: 'Departments', icon: 'fas fa-building' }
-  if (pathname.startsWith('/hr/notices')) return { title: 'Notices', icon: 'fas fa-bullhorn' }
+  if (normalizedPath.startsWith('/hrms/attendance/manual')) return { title: 'Manual Attendance', icon: 'fas fa-edit' }
+  if (normalizedPath.startsWith('/hrms/attendance/today') || normalizedPath.startsWith('/hrms/today-attendance')) return { title: 'Attendance Summary', icon: 'fas fa-calendar-check' }
+  if (normalizedPath.startsWith('/hrms/attendance/employee/')) return { title: 'Attendance Detail', icon: 'fas fa-user-clock' }
+  if (normalizedPath.startsWith('/hrms/attendance')) return { title: 'Attendance', icon: 'fas fa-calendar-check' }
+  if (normalizedPath.startsWith('/hrms/shifts')) return { title: 'Working Schedules', icon: 'fas fa-business-time' }
+  if (normalizedPath.startsWith('/hrms/leaves')) return { title: 'Leaves', icon: 'fas fa-calendar-times' }
+  if (normalizedPath.startsWith('/hrms/tasks')) return { title: 'HR Tasks', icon: 'fas fa-clipboard-list' }
+  if (normalizedPath.startsWith('/hrms/performance') || normalizedPath.startsWith('/hrms/appraisal')) return { title: 'Performance', icon: 'fas fa-chart-line' }
+  if (normalizedPath.startsWith('/hrms/recruitment') || normalizedPath.startsWith('/hrms/job-applications')) return { title: 'Recruitment', icon: 'fas fa-briefcase' }
+  if (normalizedPath.startsWith('/hrms/documents')) return { title: 'Documents', icon: 'fas fa-folder-open' }
+  if (normalizedPath.startsWith('/hrms/payroll')) return { title: 'Payroll', icon: 'fas fa-calculator' }
+  if (normalizedPath.startsWith('/hrms/my-salary')) return { title: 'My Salary', icon: 'fas fa-wallet' }
+  if (normalizedPath.startsWith('/hrms/department')) return { title: 'Departments', icon: 'fas fa-building' }
+  if (normalizedPath.startsWith('/hr/notices')) return { title: 'Notices', icon: 'fas fa-bullhorn' }
 
   // Accounts Routes
-  if (pathname.startsWith('/accounts')) return { title: 'Accounts', icon: 'fas fa-file-invoice-dollar' }
+  if (normalizedPath.startsWith('/accounts')) return { title: 'Accounts', icon: 'fas fa-file-invoice-dollar' }
 
   // Fallback: format path segment
-  const segment = pathname.split('/').filter(Boolean).pop() || 'Workspace'
+  const segment = normalizedPath.split('/').filter(Boolean).pop() || 'Workspace'
   const title = segment.charAt(0).toUpperCase() + segment.slice(1).replace(/[-_]/g, ' ')
   return { title, icon: 'fas fa-folder' }
 }
@@ -138,7 +193,7 @@ export function TabsProvider({ children }: { children: React.ReactNode }) {
         if (stored) {
           const parsed = JSON.parse(stored)
           if (Array.isArray(parsed) && parsed.length > 0) {
-            initial[mod] = parsed
+            initial[mod] = dedupeModuleTabs(parsed, getDefaultHomeTab(mod))
           }
         }
       })
@@ -148,12 +203,27 @@ export function TabsProvider({ children }: { children: React.ReactNode }) {
     return initial
   })
 
-  const [activeTabId, setActiveTabId] = useState<string>('')
-
-  // Current active tabs for the visible module
+  // Current active tabs for the visible module (deduped by canonical route key)
   const currentTabs = useMemo(() => {
-    return tabsByModule[currentModule] || [getDefaultHomeTab(currentModule)]
+    const homeTab = getDefaultHomeTab(currentModule)
+    return dedupeModuleTabs(tabsByModule[currentModule] || [homeTab], homeTab)
   }, [tabsByModule, currentModule])
+
+  // Derive activeTabId deterministically from current location and currentTabs
+  const activeTabId = useMemo(() => {
+    const routeKey = getTabRouteKey(location.pathname)
+    const homeTab = getDefaultHomeTab(currentModule)
+    const homeKey = getTabRouteKey(homeTab.path)
+
+    const matched = currentTabs.find(t => getTabRouteKey(t.path) === routeKey)
+    if (matched) return matched.id
+
+    if (routeKey === homeKey) {
+      return (currentTabs.find(t => t.isPinned) || homeTab).id
+    }
+
+    return ''
+  }, [currentTabs, currentModule, location.pathname])
 
   // Sync to sessionStorage whenever tabs change
   useEffect(() => {
@@ -170,32 +240,53 @@ export function TabsProvider({ children }: { children: React.ReactNode }) {
   // Synchronize tabs with location changes
   useEffect(() => {
     const fullPath = location.pathname + location.search
+    const normalizedPath = normalizePathname(location.pathname)
+    const routeKey = getTabRouteKey(location.pathname)
     const mod = resolveModuleFromPath(location.pathname)
     const homeTab = getDefaultHomeTab(mod)
+    const homeKey = getTabRouteKey(homeTab.path)
 
     setTabsByModule(prev => {
-      const moduleTabs = [...(prev[mod] || [homeTab])]
-      const existingTab = moduleTabs.find(t => t.path === fullPath || (t.isPinned && (t.path === location.pathname || t.path === fullPath)))
+      const moduleTabs = dedupeModuleTabs(prev[mod] || [homeTab], homeTab)
+      const matchedIndex = moduleTabs.findIndex(t => getTabRouteKey(t.path) === routeKey)
 
-      if (existingTab) {
-        existingTab.updatedAt = Date.now()
-        setActiveTabId(existingTab.id)
+      if (matchedIndex !== -1) {
+        const currentTab = moduleTabs[matchedIndex]
+        const nextPath =
+          currentTab.isPinned && routeKey === homeKey
+            ? homeTab.path
+            : fullPath
+        const nextTabs = moduleTabs.map((t, idx) =>
+          idx === matchedIndex
+            ? { ...t, path: nextPath, updatedAt: Date.now() }
+            : t
+        )
         return {
           ...prev,
-          [mod]: moduleTabs
+          [mod]: nextTabs
         }
       }
 
       // Check if it's the home dashboard path
-      if (location.pathname === homeTab.path) {
-        const pinnedHome = moduleTabs.find(t => t.isPinned) || homeTab
-        setActiveTabId(pinnedHome.id)
-        return prev
+      if (routeKey === homeKey) {
+        const pinnedIndex = moduleTabs.findIndex(t => t.isPinned)
+        if (pinnedIndex !== -1) {
+          return {
+            ...prev,
+            [mod]: moduleTabs.map((t, idx) =>
+              idx === pinnedIndex ? { ...t, updatedAt: Date.now() } : t
+            )
+          }
+        }
+        return {
+          ...prev,
+          [mod]: [{ ...homeTab, updatedAt: Date.now() }, ...moduleTabs]
+        }
       }
 
       // Create a new tab
-      const { title, icon } = resolveRouteInfo(location.pathname)
-      const newTabId = `tab-${mod}-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`
+      const { title, icon } = resolveRouteInfo(normalizedPath)
+      const newTabId = `tab-${mod}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
       const newTab: WorkspaceTab = {
         id: newTabId,
         title,
@@ -207,7 +298,7 @@ export function TabsProvider({ children }: { children: React.ReactNode }) {
         updatedAt: Date.now()
       }
 
-      let updatedList = [...moduleTabs, newTab]
+      const updatedList = [...moduleTabs, newTab]
 
       // Evict oldest unpinned tab if over limit
       if (updatedList.length > MAX_TABS_PER_MODULE) {
@@ -226,7 +317,6 @@ export function TabsProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      setActiveTabId(newTabId)
       return {
         ...prev,
         [mod]: updatedList
@@ -236,36 +326,43 @@ export function TabsProvider({ children }: { children: React.ReactNode }) {
 
   const switchTab = useCallback((id: string) => {
     const tab = currentTabs.find(t => t.id === id)
-    if (tab) {
-      setActiveTabId(id)
+    if (!tab) return
+    const currentFullPath = location.pathname + location.search
+    if (tab.path !== currentFullPath) {
       navigate(tab.path)
     }
-  }, [currentTabs, navigate])
+  }, [currentTabs, location.pathname, location.search, navigate])
 
   const openTab = useCallback((tabInput: Partial<WorkspaceTab> & { path: string }) => {
     const mod = tabInput.module || resolveModuleFromPath(tabInput.path)
+    const homeTab = getDefaultHomeTab(mod)
+    const routeKey = getTabRouteKey(tabInput.path)
     const { title, icon } = resolveRouteInfo(tabInput.path)
     const tabId = tabInput.id || `tab-${mod}-${Date.now()}`
 
-    const newTab: WorkspaceTab = {
-      id: tabId,
-      title: tabInput.title || title,
-      path: tabInput.path,
-      icon: tabInput.icon || icon,
-      module: mod,
-      closable: tabInput.closable !== false,
-      isPinned: Boolean(tabInput.isPinned),
-      badge: tabInput.badge,
-      updatedAt: Date.now()
-    }
-
     setTabsByModule(prev => {
-      const moduleTabs = [...(prev[mod] || [getDefaultHomeTab(mod)])]
-      const existing = moduleTabs.find(t => t.path === tabInput.path)
-      if (existing) {
-        existing.updatedAt = Date.now()
-        setActiveTabId(existing.id)
-        return prev
+      const moduleTabs = dedupeModuleTabs(prev[mod] || [homeTab], homeTab)
+      const existingIndex = moduleTabs.findIndex(t => getTabRouteKey(t.path) === routeKey)
+      if (existingIndex !== -1) {
+        return {
+          ...prev,
+          [mod]: moduleTabs.map((t, idx) =>
+            idx === existingIndex
+              ? { ...t, path: tabInput.path, updatedAt: Date.now() }
+              : t
+          )
+        }
+      }
+      const newTab: WorkspaceTab = {
+        id: tabId,
+        title: tabInput.title || title,
+        path: tabInput.path,
+        icon: tabInput.icon || icon,
+        module: mod,
+        closable: tabInput.closable !== false,
+        isPinned: Boolean(tabInput.isPinned),
+        badge: tabInput.badge,
+        updatedAt: Date.now()
       }
       return {
         ...prev,
@@ -273,76 +370,73 @@ export function TabsProvider({ children }: { children: React.ReactNode }) {
       }
     })
 
-    setActiveTabId(tabId)
-    navigate(tabInput.path)
-  }, [navigate])
+    if (tabInput.path !== location.pathname + location.search) {
+      navigate(tabInput.path)
+    }
+  }, [location.pathname, location.search, navigate])
 
   const closeTab = useCallback((id: string) => {
-    setTabsByModule(prev => {
-      const moduleTabs = prev[currentModule] || []
-      const indexToClose = moduleTabs.findIndex(t => t.id === id)
-      if (indexToClose === -1) return prev
+    const indexToClose = currentTabs.findIndex(t => t.id === id)
+    if (indexToClose === -1) return
 
-      const tabToClose = moduleTabs[indexToClose]
-      if (tabToClose.isPinned) return prev // Cannot close pinned tab
+    const tabToClose = currentTabs[indexToClose]
+    if (tabToClose.isPinned) return // Cannot close pinned tab
 
-      const nextTabs = moduleTabs.filter(t => t.id !== id)
+    const nextTabs = currentTabs.filter(t => t.id !== id)
+    const nextActive =
+      id === activeTabId
+        ? (nextTabs[indexToClose - 1] || nextTabs[indexToClose] || nextTabs[0])
+        : undefined
 
-      // If closing the active tab, switch to adjacent tab
-      if (id === activeTabId) {
-        const nextActive = nextTabs[indexToClose - 1] || nextTabs[indexToClose] || nextTabs[0]
-        if (nextActive) {
-          setActiveTabId(nextActive.id)
-          navigate(nextActive.path)
-        }
-      }
+    setTabsByModule(prev => ({
+      ...prev,
+      [currentModule]: (prev[currentModule] || []).filter(t => t.id !== id)
+    }))
 
-      return {
-        ...prev,
-        [currentModule]: nextTabs
-      }
-    })
-  }, [currentModule, activeTabId, navigate])
+    if (nextActive) {
+      navigate(nextActive.path)
+    }
+  }, [currentTabs, currentModule, activeTabId, navigate])
 
   const closeOtherTabs = useCallback((id: string) => {
+    const target = currentTabs.find(t => t.id === id)
+    if (!target) return
+
     setTabsByModule(prev => {
       const moduleTabs = prev[currentModule] || []
-      const target = moduleTabs.find(t => t.id === id)
-      if (!target) return prev
-
       const preserved = moduleTabs.filter(t => t.isPinned || t.id === id)
-      setActiveTabId(target.id)
-      navigate(target.path)
-
       return {
         ...prev,
         [currentModule]: preserved
       }
     })
-  }, [currentModule, navigate])
+
+    if (target.path !== location.pathname + location.search) {
+      navigate(target.path)
+    }
+  }, [currentTabs, currentModule, location.pathname, location.search, navigate])
 
   const closeRightTabs = useCallback((id: string) => {
+    const targetIndex = currentTabs.findIndex(t => t.id === id)
+    if (targetIndex === -1) return
+
+    const preservedPreview = currentTabs.filter((t, idx) => t.isPinned || idx <= targetIndex)
+    const target = currentTabs[targetIndex]
+    const activeStillExists = preservedPreview.some(t => t.id === activeTabId)
+
     setTabsByModule(prev => {
       const moduleTabs = prev[currentModule] || []
-      const targetIndex = moduleTabs.findIndex(t => t.id === id)
-      if (targetIndex === -1) return prev
-
       const preserved = moduleTabs.filter((t, idx) => t.isPinned || idx <= targetIndex)
-
-      // If active tab was to the right, activate target
-      const target = moduleTabs[targetIndex]
-      const activeStillExists = preserved.some(t => t.id === activeTabId)
-      if (!activeStillExists && target) {
-        setActiveTabId(target.id)
-        navigate(target.path)
-      }
-
       return {
         ...prev,
         [currentModule]: preserved
       }
     })
-  }, [currentModule, activeTabId, navigate])
+
+    if (!activeStillExists && target && target.path !== location.pathname + location.search) {
+      navigate(target.path)
+    }
+  }, [currentTabs, currentModule, activeTabId, location.pathname, location.search, navigate])
 
   const pinTab = useCallback((id: string) => {
     setTabsByModule(prev => {
