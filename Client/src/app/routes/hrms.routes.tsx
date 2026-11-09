@@ -49,6 +49,8 @@ const AppraisalDashboard = lazy(() => import('@hrms/performance/pages/AppraisalD
 const EmployeeAppraisalView = lazy(() => import('@hrms/performance/pages/EmployeeAppraisalView'));
 const CreateNotice = lazy(() => import('@hrms/notices/pages/CreateNotice'));
 const Departments = lazy(() => import('@hrms/departments/pages/Departments'));
+const NativePayrollDashboard = lazy(() => import('@hrms/payroll/pages/NativePayrollDashboard'));
+const MySalary = lazy(() => import('@hrms/payroll/pages/MySalary'));
 
 export default function HrmsRoutes() {
   return (
@@ -517,6 +519,24 @@ export default function HrmsRoutes() {
           >
             <Departments />
           </AuthorizedRoute>
+        }
+      />
+      <Route
+        path="/hrms/payroll"
+        element={
+          <AuthorizedRoute
+            feature="hrms_payroll"
+          >
+            <NativePayrollDashboard />
+          </AuthorizedRoute>
+        }
+      />
+      <Route
+        path="/hrms/my-salary"
+        element={
+          <HrmsModuleGuard>
+            <MySalary />
+          </HrmsModuleGuard>
         }
       />
     </Routes>

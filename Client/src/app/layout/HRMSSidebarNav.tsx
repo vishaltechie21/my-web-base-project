@@ -193,7 +193,9 @@ export default function HRMSSidebarNav({
             setProfileImageOverride(parsed.profile_image);
           }
         }
-      } catch {}
+      } catch {
+        // ignore invalid stored session JSON
+      }
     };
     window.addEventListener('profile-image-preview', handleProfilePreview as EventListener);
     window.addEventListener('sessionUpdated', handleSessionUpdate as EventListener);
@@ -508,7 +510,7 @@ export default function HRMSSidebarNav({
     setIsResizingSecondary(true);
   };
 
-  const CATEGORY_DEFINITIONS = [
+  const CATEGORY_DEFINITIONS = useMemo(() => [
     { id: 'dashboard', label: 'Dashboard & Notice', icon: 'fas fa-chart-pie' },
     { id: 'employees', label: 'Employees', icon: 'fas fa-users' },
     { id: 'attendance', label: 'Attendance Records', icon: 'fas fa-calendar-check' },
@@ -519,7 +521,7 @@ export default function HRMSSidebarNav({
     { id: 'documents', label: 'Document Vault', icon: 'fas fa-file' },
     { id: 'tasks', label: 'Task Center', icon: 'fas fa-list-check' },
     { id: 'payroll', label: 'Payroll & Salary', icon: 'fas fa-calculator' },
-  ];
+  ], []);
 
   const visibleCategories = useMemo(() => {
     return CATEGORY_DEFINITIONS.filter(category => {
@@ -549,6 +551,7 @@ export default function HRMSSidebarNav({
       }
     });
   }, [
+    CATEGORY_DEFINITIONS,
     showEmployees,
     showAttendance,
     showLeaves,

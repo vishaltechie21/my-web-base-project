@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useProfile } from '@shared/hooks/useProfile'
+import { usePermissions } from '@core/auth/permissions-context'
 import { EmployeeService } from '@shared/api/employeeService'
 import { AttendanceService } from '@hrms/attendance/api/attendanceService'
 import { LeaveService } from '@hrms/leaves/api/leaveService'
@@ -16,6 +17,7 @@ import type { CrmUserProfile, CRMFeature } from '@shared/types/user'
 import EmployeeProfileHeader from './EmployeeProfileHeader'
 import EmployeeProfileOverview from './EmployeeProfileOverview'
 import EmployeeTimelineView from './EmployeeTimelineView'
+import EmployeePayrollView from '@hrms/payroll/pages/EmployeePayrollView'
 import Loader from '@shared/components/Loader'
 import EditEmployeeModal from './EditEmployeeModal'
 import TransferAgentsModal from '@shared/components/TransferAgentsModal'
@@ -25,7 +27,8 @@ export default function EmployeeProfile() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const { data: profile } = useProfile()
-  const [activeTab, setActiveTab] = useState<'overview' | 'timeline'>('overview')
+  const { hasPermission } = usePermissions()
+  const [activeTab, setActiveTab] = useState<'overview' | 'timeline' | 'payroll'>('overview')
   const [loading, setLoading] = useState(true)
   const [employee, setEmployee] = useState<CrmUserProfile | null>(null)
   const [employeeData, setEmployeeData] = useState<EmployeeProfile | null>(null)
@@ -261,6 +264,18 @@ export default function EmployeeProfile() {
     )
   }
 
+  const canViewPayrollTab = Boolean(
+    profile?.id === employee.id ||
+      profile?.role === 'administrator' ||
+      profile?.role === 'organization' ||
+      hasPermission('view_payroll') ||
+      hasPermission('manage_payroll_management') ||
+      hasPermission('generate_payroll') ||
+      hasPermission('configure_payroll') ||
+      hasPermission('approve_payroll_admin') ||
+      hasPermission('approve_payroll_org')
+  )
+
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
       
@@ -294,6 +309,18 @@ export default function EmployeeProfile() {
               <i className="fas fa-history mr-2"></i>
               Timeline
             </button>
+            {canViewPayrollTab && (
+              <button
+                onClick={() => setActiveTab('payroll')}
+                className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'payroll'
+                  ? 'border-primary text-primary cursor-pointer'
+                  : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
+                  }`}
+              >
+                <i className="fas fa-money-check-alt mr-2"></i>
+                Payroll &amp; Salary
+              </button>
+            )}
           </nav>
         </div>
       </div>
@@ -452,10 +479,15 @@ export default function EmployeeProfile() {
             }
           }}
         />
-      ) : (
+      ) : activeTab === 'timeline' ? (
         /* Timeline Tab */
         <EmployeeTimelineView
           employeeId={employee?.id || ''}
+        />
+      ) : (
+        <EmployeePayrollView
+          employee={employee}
+          viewerProfile={profile}
         />
       )}
 
