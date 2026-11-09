@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { RuleManagementService } from '../../../services/ruleManagementService';
+import { RuleManagementService } from '@crm/integrations/api/ruleManagementService';
 import { useProfile } from '@shared/hooks/useProfile';
 import Swal from 'sweetalert2';
 

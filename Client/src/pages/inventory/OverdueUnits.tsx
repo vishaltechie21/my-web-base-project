@@ -1,2 +1,2 @@
-export * from '../crm/inventory/OverdueUnits';
-export { default } from '../crm/inventory/OverdueUnits';
+export * from '@crm/inventory/pages/OverdueUnits';
+export { default } from '@crm/inventory/pages/OverdueUnits';

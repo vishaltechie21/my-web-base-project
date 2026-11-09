@@ -1,2 +1,2 @@
-export * from './crm/QuickActions';
-export { default } from './crm/QuickActions';
+export * from '@crm/dashboard/components/QuickActions';
+export { default } from '@crm/dashboard/components/QuickActions';

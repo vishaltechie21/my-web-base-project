@@ -1,2 +1,2 @@
-export * from '../crm/dashboard/Dashboard';
-export { default } from '../crm/dashboard/Dashboard';
+export * from '@crm/dashboard/pages/Dashboard';
+export { default } from '@crm/dashboard/pages/Dashboard';

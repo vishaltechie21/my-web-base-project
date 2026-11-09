@@ -1,1 +1,1 @@
-export * from '../crm/lead_profile/leadProfileFormatting';
+export * from '@crm/lead-profile/utils/leadProfileFormatting';

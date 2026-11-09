@@ -1,2 +1,2 @@
-export * from './crm/LeadsPreviewTable';
-export { default } from './crm/LeadsPreviewTable';
+export * from '@crm/leads/components/LeadsPreviewTable';
+export { default } from '@crm/leads/components/LeadsPreviewTable';

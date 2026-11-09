@@ -1,1 +1,1 @@
-export * from './crm/whatsappService';
+export * from '@crm/integrations/api/whatsappService';

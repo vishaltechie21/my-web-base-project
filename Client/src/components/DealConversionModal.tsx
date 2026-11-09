@@ -1,2 +1,2 @@
-export * from './crm/DealConversionModal';
-export { default } from './crm/DealConversionModal';
+export * from '@crm/deals/components/DealConversionModal';
+export { default } from '@crm/deals/components/DealConversionModal';

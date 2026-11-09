@@ -1,6 +1,6 @@
 import { useState, useRef, memo } from 'react'
-import type { Plot } from '../../../../types/project'
-import { STATUS_LABELS } from '../../../../constants/inventory'
+import type { Plot } from '@crm/projects/types'
+import { STATUS_LABELS } from '@crm/projects/constants/inventory'
 
 type PlotBoxWithBlockMarkerProps = {
   isEmpty: boolean

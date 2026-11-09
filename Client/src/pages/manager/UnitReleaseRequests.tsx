@@ -1,8 +1,8 @@
 import { useEffect, useState, useCallback } from 'react'
 import Swal from 'sweetalert2'
 import { useProfile } from '@shared/hooks/useProfile'
-import { unitReleaseRequestService } from '../../services/unitReleaseRequestService'
-import type { UnitReleaseRequestWithRelations } from '../../types/unitRelease'
+import { unitReleaseRequestService } from '@crm/deals/api/unitReleaseRequestService'
+import type { UnitReleaseRequestWithRelations } from '@crm/deals/unitRelease.types'
 
 export default function UnitReleaseRequests() {
   const { data: profile } = useProfile()

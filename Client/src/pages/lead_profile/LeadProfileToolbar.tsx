@@ -1,2 +1,2 @@
-export * from '../crm/lead_profile/LeadProfileToolbar';
-export { default } from '../crm/lead_profile/LeadProfileToolbar';
+export * from '@crm/lead-profile/components/LeadProfileToolbar';
+export { default } from '@crm/lead-profile/components/LeadProfileToolbar';

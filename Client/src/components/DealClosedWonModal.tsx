@@ -1,2 +1,2 @@
-export * from './crm/DealClosedWonModal';
-export { default } from './crm/DealClosedWonModal';
+export * from '@crm/deals/components/DealClosedWonModal';
+export { default } from '@crm/deals/components/DealClosedWonModal';

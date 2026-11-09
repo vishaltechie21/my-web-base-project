@@ -1,2 +1,2 @@
-export * from './crm/LeadSourceStats';
-export { default } from './crm/LeadSourceStats';
+export * from '@crm/leads/components/LeadSourceStats';
+export { default } from '@crm/leads/components/LeadSourceStats';

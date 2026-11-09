@@ -1,2 +1,2 @@
-export * from '../crm/integrations/WebsiteFormInspector';
-export { default } from '../crm/integrations/WebsiteFormInspector';
+export * from '@crm/integrations/pages/WebsiteFormInspector';
+export { default } from '@crm/integrations/pages/WebsiteFormInspector';

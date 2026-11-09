@@ -1,2 +1,2 @@
-export * from '../crm/integrations/LinkedInAdsCallback';
-export { default } from '../crm/integrations/LinkedInAdsCallback';
+export * from '@crm/integrations/pages/LinkedInAdsCallback';
+export { default } from '@crm/integrations/pages/LinkedInAdsCallback';

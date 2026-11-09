@@ -1,2 +1,2 @@
-export * from './crm/DealNegotiationPlotModal';
-export { default } from './crm/DealNegotiationPlotModal';
+export * from '@crm/deals/components/DealNegotiationPlotModal';
+export { default } from '@crm/deals/components/DealNegotiationPlotModal';

@@ -1,2 +1,2 @@
-export * from './crm/SupportTickets';
-export { default } from './crm/SupportTickets';
+export * from '@crm/support/pages/SupportTickets';
+export { default } from '@crm/support/pages/SupportTickets';

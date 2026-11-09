@@ -1,2 +1,2 @@
-export * from '../crm/calls/CallerLive';
-export { default } from '../crm/calls/CallerLive';
+export * from '@crm/calls/pages/CallerLive';
+export { default } from '@crm/calls/pages/CallerLive';

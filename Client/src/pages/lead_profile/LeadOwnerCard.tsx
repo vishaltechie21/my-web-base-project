@@ -1,2 +1,2 @@
-export * from '../crm/lead_profile/LeadOwnerCard';
-export { default } from '../crm/lead_profile/LeadOwnerCard';
+export * from '@crm/lead-profile/components/LeadOwnerCard';
+export { default } from '@crm/lead-profile/components/LeadOwnerCard';

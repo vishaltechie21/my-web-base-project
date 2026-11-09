@@ -1,1 +1,1 @@
-export * from './crm/Timeline';
+export * from '@crm/activities/components/Timeline';

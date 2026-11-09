@@ -1,1 +1,1 @@
-export * from './crm/leadSourceStatsService';
+export * from '@crm/dashboard/api/leadSourceStatsService';

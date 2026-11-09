@@ -1,5 +1,5 @@
-import type { FilterField, FilterPreset } from '../types/filter'
-import type { FilterOptions } from '../services/filterOptionsService'
+import type { FilterField, FilterPreset } from '@crm/leads/filter.types'
+import type { FilterOptions } from '@crm/leads/api/filterOptionsService'
 
 export const FILTER_FIELDS: Record<string, FilterField> = {
   // Basic Info

@@ -1,2 +1,2 @@
-export * from './crm/CreateSupportTicketModal';
-export { default } from './crm/CreateSupportTicketModal';
+export * from '@crm/support/components/CreateSupportTicketModal';
+export { default } from '@crm/support/components/CreateSupportTicketModal';

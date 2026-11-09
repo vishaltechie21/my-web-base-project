@@ -29,7 +29,7 @@ import PasswordInput from '@shared/components/PasswordInput'
 import { formatDate } from '@shared/utils/dateFormat'
 import OrganizationPasswordReset from '../../components/organizations/OrganizationPasswordReset'
 import LeadStatusManagement from '../../components/organizations/LeadStatusManagement'
-import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
+import { OrganizationLeadStatusService } from '@crm/leads/api/organizationLeadStatusService'
 
 export default function OrganizationDetails() {
   const { id } = useParams<{ id: string }>()

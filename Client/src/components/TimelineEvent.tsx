@@ -1,2 +1,2 @@
-export * from './crm/TimelineEvent';
-export { default } from './crm/TimelineEvent';
+export * from '@crm/activities/components/TimelineEvent';
+export { default } from '@crm/activities/components/TimelineEvent';

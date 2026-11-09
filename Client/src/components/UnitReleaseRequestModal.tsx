@@ -1,2 +1,2 @@
-export * from './crm/UnitReleaseRequestModal';
-export { default } from './crm/UnitReleaseRequestModal';
+export * from '@crm/inventory/components/UnitReleaseRequestModal';
+export { default } from '@crm/inventory/components/UnitReleaseRequestModal';

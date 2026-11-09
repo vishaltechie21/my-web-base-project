@@ -13,7 +13,7 @@ import {
 import { formatRoleLabel } from '@shared/utils/permissions'
 import TransferAgentsModal from '../../components/TransferAgentsModal'
 import { supabase } from '@core/supabase/client'
-import TaskWidget from '../../components/TaskWidget'
+import TaskWidget from '@crm/activities/components/TaskWidget'
 import AddAgentModal from '../../components/organizations/AddAgentModal'
 import AddManagerModal from '../../components/organizations/AddManagerModal'
 import AddHrOtherModal from '../../components/organizations/AddHrOtherModal'

@@ -1,2 +1,2 @@
-export * from './crm/StatusChangeModal';
-export { default } from './crm/StatusChangeModal';
+export * from '@crm/activities/components/StatusChangeModal';
+export { default } from '@crm/activities/components/StatusChangeModal';

@@ -1,2 +1,2 @@
-export * from '../crm/projects/CreateProject';
-export { default } from '../crm/projects/CreateProject';
+export * from '@crm/projects/pages/CreateProject';
+export { default } from '@crm/projects/pages/CreateProject';

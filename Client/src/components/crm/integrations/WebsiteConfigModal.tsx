@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { WebsiteManagementService } from '../../../services/websiteManagementService';
+import { WebsiteManagementService } from '@crm/inventory/api/websiteManagementService';
 import { supabase } from '@core/supabase/client';
 import { API_BASE_URL } from '@core/http/api';
 

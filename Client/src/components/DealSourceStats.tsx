@@ -1,2 +1,2 @@
-export * from './crm/DealSourceStats';
-export { default } from './crm/DealSourceStats';
+export * from '@crm/dashboard/components/DealSourceStats';
+export { default } from '@crm/dashboard/components/DealSourceStats';

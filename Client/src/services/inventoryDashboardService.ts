@@ -1,1 +1,1 @@
-export * from './crm/inventoryDashboardService';
+export * from '@crm/inventory/api/inventoryDashboardService';

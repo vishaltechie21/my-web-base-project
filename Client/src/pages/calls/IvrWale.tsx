@@ -1,2 +1,2 @@
-export * from '../crm/calls/IvrWale';
-export { default } from '../crm/calls/IvrWale';
+export * from '@crm/calls/pages/IvrWale';
+export { default } from '@crm/calls/pages/IvrWale';

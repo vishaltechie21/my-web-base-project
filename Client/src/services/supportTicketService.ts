@@ -1,1 +1,1 @@
-export * from './crm/supportTicketService';
+export * from '@crm/support/api/supportTicketService';

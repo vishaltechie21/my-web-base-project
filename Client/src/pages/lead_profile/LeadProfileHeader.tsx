@@ -1,2 +1,2 @@
-export * from '../crm/lead_profile/LeadProfileHeader';
-export { default } from '../crm/lead_profile/LeadProfileHeader';
+export * from '@crm/lead-profile/components/LeadProfileHeader';
+export { default } from '@crm/lead-profile/components/LeadProfileHeader';

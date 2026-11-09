@@ -1,2 +1,2 @@
-export * from '../crm/leads/Leads';
-export { default } from '../crm/leads/Leads';
+export * from '@crm/leads/pages/Leads';
+export { default } from '@crm/leads/pages/Leads';

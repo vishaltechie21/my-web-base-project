@@ -1,2 +1,2 @@
-export * from '../crm/integrations/WebhookIntegrations';
-export { default } from '../crm/integrations/WebhookIntegrations';
+export * from '@crm/integrations/pages/WebhookIntegrations';
+export { default } from '@crm/integrations/pages/WebhookIntegrations';

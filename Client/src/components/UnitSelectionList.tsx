@@ -1,1 +1,1 @@
-export * from './crm/UnitSelectionList';
+export * from '@crm/inventory/components/UnitSelectionList';

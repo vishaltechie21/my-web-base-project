@@ -1,2 +1,2 @@
-export * from './crm/UnitTimeline';
-export { default } from './crm/UnitTimeline';
+export * from '@crm/inventory/components/UnitTimeline';
+export { default } from '@crm/inventory/components/UnitTimeline';

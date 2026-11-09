@@ -1,2 +1,2 @@
-export * from './crm/PlotReassignmentWizard';
-export { default } from './crm/PlotReassignmentWizard';
+export * from '@crm/projects/components/PlotReassignmentWizard';
+export { default } from '@crm/projects/components/PlotReassignmentWizard';

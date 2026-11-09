@@ -1,2 +1,2 @@
-export * from './crm/TaskListModal';
-export { default } from './crm/TaskListModal';
+export * from '@crm/activities/components/TaskListModal';
+export { default } from '@crm/activities/components/TaskListModal';

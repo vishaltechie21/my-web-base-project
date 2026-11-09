@@ -8,7 +8,7 @@ import { FEATURE_DESCRIPTIONS } from '@shared/utils/features'
 import { sendUserCreationNotification } from '@shared/utils/notifications'
 
 import { UserService } from '@shared/api/userService'
-import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
+import { OrganizationLeadStatusService } from '@crm/leads/api/organizationLeadStatusService'
 import { UploadService } from '@shared/api/uploadService'
 import { hasPermission } from '@shared/utils/permissions'
 import Swal from 'sweetalert2'

@@ -1,1 +1,1 @@
-export * from '../crm/lead_profile/LeadProfileEditableField';
+export * from '@crm/lead-profile/components/LeadProfileEditableField';

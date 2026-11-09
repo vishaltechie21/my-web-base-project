@@ -1,2 +1,2 @@
-export * from '../crm/integrations/WhatsAppHistory';
-export { default } from '../crm/integrations/WhatsAppHistory';
+export * from '@crm/integrations/pages/WhatsAppHistory';
+export { default } from '@crm/integrations/pages/WhatsAppHistory';

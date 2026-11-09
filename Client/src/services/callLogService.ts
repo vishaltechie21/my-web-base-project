@@ -1,1 +1,1 @@
-export * from './crm/callLogService';
+export * from '@crm/calls/api/callLogService';

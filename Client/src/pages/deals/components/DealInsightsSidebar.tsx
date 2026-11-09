@@ -1,2 +1,2 @@
-export * from '../../crm/deals/components/DealInsightsSidebar';
-export { default } from '../../crm/deals/components/DealInsightsSidebar';
+export * from '@crm/deals/components/DealInsightsSidebar';
+export { default } from '@crm/deals/components/DealInsightsSidebar';

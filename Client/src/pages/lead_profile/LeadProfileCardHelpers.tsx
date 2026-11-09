@@ -1,1 +1,1 @@
-export * from '../crm/lead_profile/LeadProfileCardHelpers';
+export * from '@crm/lead-profile/components/LeadProfileCardHelpers';

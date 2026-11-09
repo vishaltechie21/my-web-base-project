@@ -1,2 +1,2 @@
-export * from '../crm/integrations/AdPlatforms';
-export { default } from '../crm/integrations/AdPlatforms';
+export * from '@crm/integrations/pages/AdPlatforms';
+export { default } from '@crm/integrations/pages/AdPlatforms';

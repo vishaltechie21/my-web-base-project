@@ -1,2 +1,2 @@
-export * from '../crm/google-ads/ConversionDetails';
-export { default } from '../crm/google-ads/ConversionDetails';
+export * from '@crm/google-ads/pages/ConversionDetails';
+export { default } from '@crm/google-ads/pages/ConversionDetails';

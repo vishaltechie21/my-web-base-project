@@ -1,1 +1,1 @@
-export * from './crm/quotationService';
+export * from '@crm/deals/api/quotationService';

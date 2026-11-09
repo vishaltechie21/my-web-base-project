@@ -1,2 +1,2 @@
-export * from '../crm/messages/LiveMessages';
-export { default } from '../crm/messages/LiveMessages';
+export * from '@crm/messages/pages/LiveMessages';
+export { default } from '@crm/messages/pages/LiveMessages';

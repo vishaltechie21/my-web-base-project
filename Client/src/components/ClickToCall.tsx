@@ -1,2 +1,2 @@
-export * from './crm/ClickToCall';
-export { default } from './crm/ClickToCall';
+export * from '@crm/calls/components/ClickToCall';
+export { default } from '@crm/calls/components/ClickToCall';

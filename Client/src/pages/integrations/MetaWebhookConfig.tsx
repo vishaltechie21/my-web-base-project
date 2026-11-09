@@ -1,2 +1,2 @@
-export * from '../crm/integrations/MetaWebhookConfig';
-export { default } from '../crm/integrations/MetaWebhookConfig';
+export * from '@crm/integrations/pages/MetaWebhookConfig';
+export { default } from '@crm/integrations/pages/MetaWebhookConfig';

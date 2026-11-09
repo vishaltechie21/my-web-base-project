@@ -1,1 +1,1 @@
-export * from '../crm/lead_profile/leadProfileWhatsappUtils';
+export * from '@crm/lead-profile/utils/leadProfileWhatsappUtils';

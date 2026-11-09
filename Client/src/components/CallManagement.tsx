@@ -1,2 +1,2 @@
-export * from './crm/CallManagement';
-export { default } from './crm/CallManagement';
+export * from '@crm/calls/components/CallManagement';
+export { default } from '@crm/calls/components/CallManagement';

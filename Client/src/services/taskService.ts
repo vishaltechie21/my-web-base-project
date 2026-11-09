@@ -1,1 +1,1 @@
-export * from './crm/taskService';
+export * from '@crm/activities/api/taskService';

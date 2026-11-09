@@ -1,2 +1,2 @@
-export * from '../crm/integrations/MetaAdsCallback';
-export { default } from '../crm/integrations/MetaAdsCallback';
+export * from '@crm/integrations/pages/MetaAdsCallback';
+export { default } from '@crm/integrations/pages/MetaAdsCallback';

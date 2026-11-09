@@ -1,2 +1,2 @@
-export * from '../crm/integrations/WebsiteIntegrations';
-export { default } from '../crm/integrations/WebsiteIntegrations';
+export * from '@crm/integrations/pages/WebsiteIntegrations';
+export { default } from '@crm/integrations/pages/WebsiteIntegrations';

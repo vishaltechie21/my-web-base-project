@@ -1,2 +1,2 @@
-export * from './crm/MissedCallNotifications';
-export { default } from './crm/MissedCallNotifications';
+export * from '@crm/calls/components/MissedCallNotifications';
+export { default } from '@crm/calls/components/MissedCallNotifications';

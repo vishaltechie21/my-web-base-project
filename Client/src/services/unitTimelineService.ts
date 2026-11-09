@@ -1,1 +1,1 @@
-export * from './crm/unitTimelineService';
+export * from '@crm/inventory/api/unitTimelineService';

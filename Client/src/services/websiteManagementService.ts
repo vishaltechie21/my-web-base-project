@@ -1,1 +1,1 @@
-export * from './crm/websiteManagementService';
+export * from '@crm/inventory/api/websiteManagementService';

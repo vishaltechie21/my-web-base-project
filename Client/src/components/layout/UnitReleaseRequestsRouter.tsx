@@ -1,6 +1,6 @@
 import { useProfile } from '@shared/hooks/useProfile'
 import Loader from '@shared/components/Loader'
-import AgentUnitReleaseRequests from '../../pages/deals/AgentUnitReleaseRequests'
+import AgentUnitReleaseRequests from '@crm/deals/pages/AgentUnitReleaseRequests'
 import UnitReleaseRequests from '../../pages/manager/UnitReleaseRequests'
 
 /**

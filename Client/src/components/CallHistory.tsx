@@ -1,2 +1,2 @@
-export * from './crm/CallHistory';
-export { default } from './crm/CallHistory';
+export * from '@crm/calls/components/CallHistory';
+export { default } from '@crm/calls/components/CallHistory';

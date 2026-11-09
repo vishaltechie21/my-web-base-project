@@ -1,2 +1,2 @@
-export * from '../crm/calls/MissedCalls';
-export { default } from '../crm/calls/MissedCalls';
+export * from '@crm/calls/pages/MissedCalls';
+export { default } from '@crm/calls/pages/MissedCalls';

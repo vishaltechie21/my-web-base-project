@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { timelineService, type TimelineEventWithNotes, type CreateTimelineEventData, type AddTimelineNoteData } from '../../services/timelineService';
+import { timelineService, type TimelineEventWithNotes, type CreateTimelineEventData, type AddTimelineNoteData } from '@crm/activities/api/timelineService';
 
 interface UseTimelineResult {
   events: TimelineEventWithNotes[];

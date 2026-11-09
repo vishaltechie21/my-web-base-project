@@ -1,2 +1,2 @@
-export * from './crm/CallOverlay';
-export { default } from './crm/CallOverlay';
+export * from '@crm/calls/components/CallOverlay';
+export { default } from '@crm/calls/components/CallOverlay';

@@ -1,2 +1,2 @@
-export * from '../crm/integrations/CallingPlatforms';
-export { default } from '../crm/integrations/CallingPlatforms';
+export * from '@crm/integrations/pages/CallingPlatforms';
+export { default } from '@crm/integrations/pages/CallingPlatforms';

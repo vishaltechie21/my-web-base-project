@@ -1,2 +1,2 @@
-export * from '../crm/google-ads/AdGroups';
-export { default } from '../crm/google-ads/AdGroups';
+export * from '@crm/google-ads/pages/AdGroups';
+export { default } from '@crm/google-ads/pages/AdGroups';

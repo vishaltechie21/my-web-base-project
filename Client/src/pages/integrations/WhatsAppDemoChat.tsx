@@ -1,2 +1,2 @@
-export * from '../crm/integrations/WhatsAppDemoChat';
-export { default } from '../crm/integrations/WhatsAppDemoChat';
+export * from '@crm/integrations/pages/WhatsAppDemoChat';
+export { default } from '@crm/integrations/pages/WhatsAppDemoChat';

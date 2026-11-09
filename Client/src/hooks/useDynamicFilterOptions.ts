@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { FilterOptionsService, type FilterOptions, type UserContext } from '../services/filterOptionsService'
+import { FilterOptionsService, type FilterOptions, type UserContext } from '@crm/leads/api/filterOptionsService'
 
 // Cache for filter options to avoid refetching
 const optionsCache = new Map<string, { data: FilterOptions; timestamp: number }>()

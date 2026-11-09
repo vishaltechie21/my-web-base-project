@@ -1,2 +1,2 @@
-export * from '../crm/integrations/Callerdeskconfig';
-export { default } from '../crm/integrations/Callerdeskconfig';
+export * from '@crm/integrations/pages/Callerdeskconfig';
+export { default } from '@crm/integrations/pages/Callerdeskconfig';

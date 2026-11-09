@@ -1,1 +1,1 @@
-export * from './crm/callingPlatformApi';
+export * from '@crm/calls/api/callingPlatformApi';

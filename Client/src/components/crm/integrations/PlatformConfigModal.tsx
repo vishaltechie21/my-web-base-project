@@ -3,7 +3,7 @@ import { supabase } from '@core/supabase/client';
 import { API_BASE_URL } from '@core/http/api';
 import Swal from 'sweetalert2';
 import { useProfile } from '@shared/hooks/useProfile';
-import { RuleManagementService } from '../../../services/ruleManagementService';
+import { RuleManagementService } from '@crm/integrations/api/ruleManagementService';
 
 interface AssignmentRule {
   id: string;

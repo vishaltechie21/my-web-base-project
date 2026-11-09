@@ -1,1 +1,1 @@
-export * from './crm/dealInventoryReadApi';
+export * from '@crm/deals/api/dealInventoryReadApi';

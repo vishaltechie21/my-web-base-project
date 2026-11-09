@@ -1,1 +1,1 @@
-export * from '../crm/integrations/demo';
+export * from '@crm/integrations/pages/demo';

@@ -1,1 +1,1 @@
-export * from '../crm/lead_profile/leadProfileTaskHandlers';
+export * from '@crm/lead-profile/utils/leadProfileTaskHandlers';

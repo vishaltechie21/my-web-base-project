@@ -1,1 +1,1 @@
-export * from './crm/GoogleAdsManagementService';
+export * from '@crm/google-ads/api/GoogleAdsManagementService';

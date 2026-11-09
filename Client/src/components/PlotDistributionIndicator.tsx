@@ -1,2 +1,2 @@
-export * from './crm/PlotDistributionIndicator';
-export { default } from './crm/PlotDistributionIndicator';
+export * from '@crm/projects/components/PlotDistributionIndicator';
+export { default } from '@crm/projects/components/PlotDistributionIndicator';

@@ -1,2 +1,2 @@
-export * from '../crm/deals/DealProfile';
-export { default } from '../crm/deals/DealProfile';
+export * from '@crm/deals/pages/DealProfile';
+export { default } from '@crm/deals/pages/DealProfile';

@@ -1,2 +1,2 @@
-export * from './crm/CallOutcomeUpdate';
-export { default } from './crm/CallOutcomeUpdate';
+export * from '@crm/calls/components/CallOutcomeUpdate';
+export { default } from '@crm/calls/components/CallOutcomeUpdate';

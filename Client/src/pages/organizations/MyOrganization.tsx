@@ -6,7 +6,7 @@ import Swal from 'sweetalert2'
 import { mapToCrmUserProfile, type CrmUserProfile } from '@shared/types/user'
 import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '@shared/utils/notifications'
 import { UserService } from '@shared/api/userService'
-import { fetchLeadsTotalCount } from '../../services/leadsServerApi'
+import { fetchLeadsTotalCount } from '@crm/leads/api/leadsServerApi'
 import { hasPermission, formatRoleLabel } from '@shared/utils/permissions'
 import { usePermissions } from '@core/auth/permissions-context'
 import { useFilterClearGuard, useUnsavedChangesPrompt } from '@shared/hooks/useUnsavedChangesPrompt'
@@ -39,7 +39,7 @@ type Lead = {
   [key: string]: unknown
 }
 
-import TaskWidget from '../../components/TaskWidget'
+import TaskWidget from '@crm/activities/components/TaskWidget'
 import OrganizationHierarchyView from '../../components/team/OrganizationHierarchyView'
 import { getHierarchyRoots, paginateList } from '../../utils/teamHierarchy'
 import {

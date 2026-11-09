@@ -1,2 +1,2 @@
-export * from './crm/CallDescriptionModal';
-export { default } from './crm/CallDescriptionModal';
+export * from '@crm/calls/components/CallDescriptionModal';
+export { default } from '@crm/calls/components/CallDescriptionModal';

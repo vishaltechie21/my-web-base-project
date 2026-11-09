@@ -1,2 +1,2 @@
-export * from './crm/InventoryExportModal';
-export { default } from './crm/InventoryExportModal';
+export * from '@crm/inventory/components/InventoryExportModal';
+export { default } from '@crm/inventory/components/InventoryExportModal';

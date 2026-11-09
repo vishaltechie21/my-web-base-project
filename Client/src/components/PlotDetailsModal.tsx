@@ -1,2 +1,2 @@
-export * from './crm/PlotDetailsModal';
-export { default } from './crm/PlotDetailsModal';
+export * from '@crm/projects/components/PlotDetailsModal';
+export { default } from '@crm/projects/components/PlotDetailsModal';

@@ -1,2 +1,2 @@
-export * from '../crm/integrations/MetaManualLinkPage';
-export { default } from '../crm/integrations/MetaManualLinkPage';
+export * from '@crm/integrations/pages/MetaManualLinkPage';
+export { default } from '@crm/integrations/pages/MetaManualLinkPage';
