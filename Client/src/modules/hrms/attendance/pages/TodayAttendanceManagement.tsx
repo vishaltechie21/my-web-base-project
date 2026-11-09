@@ -13,7 +13,7 @@ import { HrmsTaskService } from '@hrms/performance/api/hrmsTaskService'
 import { generatePayslipPDF } from '../../../../utils/payslipGenerator'
 import type { CrmUserProfile } from '@shared/types/user'
 import type { EmployeeSalaryStructure } from '@hrms/types'
-import { StatCard } from '@hrms/dashboard/components/StatCard'
+import { StatCard } from '@shared/components/StatCards'
 
 interface TaskStats {
   total: number

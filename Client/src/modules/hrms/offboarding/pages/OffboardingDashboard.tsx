@@ -7,7 +7,7 @@ import ActiveFiltersIndicator from '@shared/components/filters/ActiveFiltersIndi
 import type { OffboardingListItem, OnboardingStatus } from '@hrms/types'
 import { formatDate } from '@shared/utils/dateFormat'
 import Loader from '@shared/components/Loader'
-import { StatCard } from '@hrms/dashboard/components/StatCard'
+import { StatCard } from '@shared/components/StatCards'
 
 const STATUS_BADGE: Record<OnboardingStatus, string> = {
   pending: 'bg-warning/10 text-warning',

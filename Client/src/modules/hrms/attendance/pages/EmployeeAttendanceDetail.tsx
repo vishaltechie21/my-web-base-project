@@ -44,7 +44,7 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002
 import type { CrmUserProfile } from '@shared/types/user'
 import { getAuthHeaders } from '@core/http/api'
 import { LeaveRequestService } from '@hrms/leaves/api/leaveRequestService'
-import { StatCard } from '@hrms/dashboard/components/StatCard'
+import { StatCard } from '@shared/components/StatCards'
 
 /** A virtual row representing an off-day (holiday) in the table */
 interface HolidayRow {

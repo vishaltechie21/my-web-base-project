@@ -10,7 +10,7 @@ import UpcomingBirthdaysWidget from '@hrms/dashboard/components/UpcomingBirthday
 import Loader from '@shared/components/Loader'
 import { hasTeamVisibility } from '@shared/utils/teamVisibility'
 import { isHrmsTeamOnly } from '@shared/utils/hrmsTeamOnly'
-import { StatCard } from '@hrms/dashboard/components/StatCard'
+import { StatCard } from '@shared/components/StatCards'
 
 interface OtherDashboardProps {
   profile: CrmUserProfile

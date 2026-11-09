@@ -12,7 +12,7 @@ import type { HRMSDocument, DocumentType } from '@hrms/types'
 import type { CrmUserProfile } from '@shared/types/user'
 import Loader from '@shared/components/Loader'
 import { validateInputLength, sanitizeTitleInput, validateTitleInput } from '@shared/utils/inputSanitizers'
-import { StatCard } from '@hrms/dashboard/components/StatCard'
+import { StatCard } from '@shared/components/StatCards'
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {

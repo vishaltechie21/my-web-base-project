@@ -5,7 +5,7 @@ import { PerformanceService } from "@hrms/performance/api/performanceService";
 import { useProfile } from "@shared/hooks/useProfile";
 import type { CrmUserProfile } from "@shared/types/user";
 import type { Appraisal } from "@hrms/types";
-import { StatCard } from "@hrms/dashboard/components/StatCard";
+import { StatCard } from "@shared/components/StatCards";
 
 export default function AppraisalDashboard() {
   const navigate = useNavigate();

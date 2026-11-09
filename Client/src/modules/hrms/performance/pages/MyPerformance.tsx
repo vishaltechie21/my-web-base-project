@@ -10,7 +10,7 @@ import { startOfDay, startOfWeek, startOfMonth, isAfter } from 'date-fns'
 import { type CrmUserProfile } from '@shared/types/user'
 import { useHRMSOrganization } from '@shared/hooks/useHRMSOrganization'
 import EmployeePerformancePage from './EmployeePerformancePage'
-import { StatCard } from '@hrms/dashboard/components/StatCard'
+import { StatCard } from '@shared/components/StatCards'
 import InfoTooltip from '@shared/components/Tooltip'
 
 export default function MyPerformance() {

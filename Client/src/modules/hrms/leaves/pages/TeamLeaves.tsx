@@ -12,7 +12,7 @@ import Swal from 'sweetalert2'
 import Loader from '@shared/components/Loader'
 import { hasPermissionSync } from '@shared/utils/permissions'
 import { usePermissions } from '@core/auth/permissions-context'
-import { StatCard } from '@hrms/dashboard/components/StatCard'
+import { StatCard } from '@shared/components/StatCards'
 import { hasTeamVisibility } from '@shared/utils/teamVisibility'
 import { filterHrmsRosterEmployees, isHrmsTeamOnly } from '@shared/utils/hrmsTeamOnly'
 import FilterSlidebar, {

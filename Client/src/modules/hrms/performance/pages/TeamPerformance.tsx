@@ -6,7 +6,7 @@ import { HrmsTaskService } from '@hrms/performance/api/hrmsTaskService'
 import type { CrmUserProfile } from '@shared/types/user'
 import type { HrmsTask } from '@hrms/types'
 import Loader from '@shared/components/Loader'
-import { StatCard } from '@hrms/dashboard/components/StatCard'
+import { StatCard } from '@shared/components/StatCards'
 
 interface EmployeePerformanceSummary {
     employeeId: string

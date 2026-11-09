@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService, type ManagerDashboardStats } from '@hrms/dashboard/api/hrmsDashboardService'
-import { StatCard } from '@hrms/dashboard/components/StatCard'
+import { StatCard } from '@shared/components/StatCards'
 import { useProfile } from '@shared/hooks/useProfile'
 import type { CrmUserProfile } from '@shared/types/user'
 import Loader from '@shared/components/Loader'

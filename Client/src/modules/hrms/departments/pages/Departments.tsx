@@ -6,7 +6,7 @@ import Loader from "@shared/components/Loader";
 import Swal from "sweetalert2";
 import type { CrmUserProfile } from "@shared/types/user";
 import { mapToCrmUserProfile } from "@shared/types/user";
-import { StatCard } from "@hrms/dashboard/components/StatCard";
+import { StatCard } from "@shared/components/StatCards";
 import { supabase } from "@core/supabase/client";
 import { useProfile } from "@shared/hooks/useProfile";
 

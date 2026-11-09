@@ -11,7 +11,7 @@ import type { CrmUserProfile } from '@shared/types/user'
 import Loader from '@shared/components/Loader'
 import { validateInputLength, sanitizeTitleInput, validateTitleInput, MAX_TITLE_LENGTH } from '@shared/utils/inputSanitizers'
 import { format, parseISO } from 'date-fns'
-import { StatCard } from '@hrms/dashboard/components/StatCard'
+import { StatCard } from '@shared/components/StatCards'
 
 export default function EmployeeDocuments() {
   const { data: profile } = useProfile()

@@ -6,7 +6,7 @@ import Loader from '@shared/components/Loader'
 import { useProfile } from '@shared/hooks/useProfile'
 import NoticeBoard from '@hrms/notices/components/NoticeBoard'
 import UpcomingBirthdaysWidget from '@hrms/dashboard/components/UpcomingBirthdaysWidget'
-import { StatCard } from '@hrms/dashboard/components/StatCard'
+import { StatCard } from '@shared/components/StatCards'
 
 function SectionWrapper({ title, icon, children }: { title: string; icon: string; children: ReactNode }) {
   return (

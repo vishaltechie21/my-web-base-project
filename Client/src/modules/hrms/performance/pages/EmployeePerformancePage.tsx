@@ -6,7 +6,7 @@ import type { HrmsTask } from '@hrms/types'
 import type { CrmUserProfile } from '@shared/types/user'
 import { supabase } from '@core/supabase/client'
 import Loader from '@shared/components/Loader'
-import { StatCard } from '@hrms/dashboard/components/StatCard'
+import { StatCard } from '@shared/components/StatCards'
 import InfoTooltip from '@shared/components/Tooltip'
 import { format, parseISO, subDays, startOfDay } from 'date-fns'
 import {

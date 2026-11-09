@@ -14,7 +14,7 @@ import ActiveFiltersIndicator from '@shared/components/filters/ActiveFiltersIndi
 import type { CrmUserProfile } from '@shared/types/user'
 import Loader from '@shared/components/Loader'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '@shared/utils/pagination'
-import { StatCard } from '@hrms/dashboard/components/StatCard'
+import { StatCard } from '@shared/components/StatCards'
 import '@shared/components/GlobalBirthdayBanner.css'
 import { Confetti } from '@shared/components/CelebrationEffects'
 

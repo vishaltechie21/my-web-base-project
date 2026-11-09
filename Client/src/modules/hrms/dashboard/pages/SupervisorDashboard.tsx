@@ -10,7 +10,7 @@ import NoticeBoard from '@hrms/notices/components/NoticeBoard'
 import UpcomingBirthdaysWidget from '@hrms/dashboard/components/UpcomingBirthdaysWidget'
 import EmployeePerformanceWidget from '@hrms/performance/components/EmployeePerformanceWidget'
 import Loader from '@shared/components/Loader'
-import { StatCard } from '@hrms/dashboard/components/StatCard'
+import { StatCard } from '@shared/components/StatCards'
 
 import { NoticeService } from '@hrms/notices/api/noticeService'
 import type { Notice } from '@hrms/types'

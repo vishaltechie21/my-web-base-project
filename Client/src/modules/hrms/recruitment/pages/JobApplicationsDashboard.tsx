@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProfile } from '@shared/hooks/useProfile'
 import Loader from '@shared/components/Loader'
-import { StatCard } from '@hrms/dashboard/components/StatCard'
+import { StatCard } from '@shared/components/StatCards'
 import {
   fetchJobApplications,
   fetchJobApplicationStats,
