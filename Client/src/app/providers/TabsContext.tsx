@@ -30,21 +30,60 @@ const TabsContext = createContext<TabsContextType | undefined>(undefined)
 
 const MAX_TABS_PER_MODULE = 10
 
+function parseRoutePath(path: string): { pathname: string; searchParams: URLSearchParams } {
+  const [withoutHash] = path.split('#')
+  const queryIdx = withoutHash.indexOf('?')
+  const rawPathname = queryIdx === -1 ? withoutHash : withoutHash.slice(0, queryIdx)
+  const rawSearch = queryIdx === -1 ? '' : withoutHash.slice(queryIdx + 1)
+  const pathname = !rawPathname || rawPathname === '/' ? '/' : rawPathname.replace(/\/+$/, '') || '/'
+  return {
+    pathname,
+    searchParams: new URLSearchParams(rawSearch)
+  }
+}
+
 function normalizePathname(path: string): string {
-  const [pathnameOnly] = path.split(/[?#]/)
-  if (!pathnameOnly || pathnameOnly === '/') return '/'
-  return pathnameOnly.replace(/\/+$/, '') || '/'
+  return parseRoutePath(path).pathname
 }
 
 function getTabRouteKey(path: string): string {
-  const pathname = normalizePathname(path)
+  const { pathname, searchParams } = parseRoutePath(path)
   if (pathname === '/hrms/attendance/today' || pathname === '/hrms/today-attendance') {
     return '/hrms/today-attendance'
   }
   if (pathname === '/hrms/payroll' || pathname === '/hrms/payroll/dashboard') {
     return '/hrms/payroll/dashboard'
   }
+  if (pathname === '/hrms/leaves/policy') {
+    return '/hrms/leaves/types'
+  }
+  if (pathname === '/hrms/leaves' || pathname === '/hrms/leaves/team') {
+    const legacyTab = searchParams.get('tab')
+    if (legacyTab === 'balance') return '/hrms/leaves/balance'
+    if (legacyTab === 'calendar' || (pathname === '/hrms/leaves' && legacyTab === 'todayLeaves')) {
+      return '/hrms/leaves/calendar'
+    }
+    if (legacyTab === 'types') return '/hrms/leaves/types'
+    if (pathname === '/hrms/leaves' && searchParams.get('mode') === 'control') {
+      return '/hrms/leaves?mode=control'
+    }
+  }
   return pathname
+}
+
+function normalizeLeaveTabMeta(tab: WorkspaceTab): WorkspaceTab {
+  const pathname = normalizePathname(tab.path)
+  if (pathname === '/hr/leaves' || pathname.startsWith('/hrms/leaves')) {
+    const resolved = resolveRouteInfo(tab.path)
+    if (tab.title !== resolved.title || tab.icon !== resolved.icon) {
+      return {
+        ...tab,
+        title: resolved.title,
+        icon: resolved.icon
+      }
+    }
+  }
+  return tab
 }
 
 function dedupeModuleTabs(tabs: WorkspaceTab[], homeTab: WorkspaceTab): WorkspaceTab[] {
@@ -52,8 +91,9 @@ function dedupeModuleTabs(tabs: WorkspaceTab[], homeTab: WorkspaceTab): Workspac
   const deduped: WorkspaceTab[] = []
   const keyToIndex = new Map<string, number>()
 
-  for (const tab of tabs) {
-    if (!tab || typeof tab.path !== 'string') continue
+  for (const rawTab of tabs) {
+    if (!rawTab || typeof rawTab.path !== 'string') continue
+    const tab = normalizeLeaveTabMeta(rawTab)
     const key = getTabRouteKey(tab.path)
     const existingIdx = keyToIndex.get(key)
 
@@ -93,8 +133,8 @@ function resolveModuleFromPath(pathname: string): 'crm' | 'hrms' | 'accounts' {
   return 'crm'
 }
 
-function resolveRouteInfo(pathname: string): { title: string; icon: string } {
-  const normalizedPath = normalizePathname(pathname)
+function resolveRouteInfo(path: string): { title: string; icon: string } {
+  const { pathname: normalizedPath, searchParams } = parseRoutePath(path)
 
   // CRM Routes
   if (normalizedPath === '/dashboard') return { title: 'Dashboard', icon: 'fas fa-chart-pie' }
@@ -121,7 +161,28 @@ function resolveRouteInfo(pathname: string): { title: string; icon: string } {
   if (normalizedPath.startsWith('/hrms/attendance/employee/')) return { title: 'Attendance Detail', icon: 'fas fa-user-clock' }
   if (normalizedPath.startsWith('/hrms/attendance')) return { title: 'Attendance', icon: 'fas fa-calendar-check' }
   if (normalizedPath.startsWith('/hrms/shifts')) return { title: 'Working Schedules', icon: 'fas fa-business-time' }
-  if (normalizedPath.startsWith('/hrms/leaves')) return { title: 'Leaves', icon: 'fas fa-calendar-times' }
+  if (normalizedPath === '/hr/leaves') return { title: 'HR Leaves', icon: 'fas fa-calendar-check' }
+  if (normalizedPath === '/hrms/leaves' || normalizedPath === '/hrms/leaves/team') {
+    const legacyTab = searchParams.get('tab')
+    if (legacyTab === 'balance') return { title: 'Leave Balance', icon: 'fas fa-chart-pie' }
+    if (legacyTab === 'calendar' || (normalizedPath === '/hrms/leaves' && legacyTab === 'todayLeaves')) {
+      return { title: 'Leave Calendar', icon: 'fas fa-calendar-alt' }
+    }
+    if (legacyTab === 'types') return { title: 'Leave Types', icon: 'fas fa-sliders-h' }
+    if (normalizedPath === '/hrms/leaves' && searchParams.get('mode') === 'control') {
+      return { title: 'Leave Control', icon: 'fas fa-clipboard-check' }
+    }
+  }
+  if (normalizedPath === '/hrms/leaves/apply') return { title: 'Apply Leave', icon: 'fas fa-paper-plane' }
+  if (normalizedPath === '/hrms/leaves/balance') return { title: 'Leave Balance', icon: 'fas fa-chart-pie' }
+  if (normalizedPath === '/hrms/leaves/team') return { title: 'Team Requests', icon: 'fas fa-users-cog' }
+  if (normalizedPath === '/hrms/leaves/approvals') return { title: 'Leave Approvals', icon: 'fas fa-clipboard-check' }
+  if (normalizedPath === '/hrms/leaves/calendar') return { title: 'Leave Calendar', icon: 'fas fa-calendar-alt' }
+  if (normalizedPath === '/hrms/leaves/holidays') return { title: 'Holidays', icon: 'fas fa-umbrella-beach' }
+  if (normalizedPath === '/hrms/leaves/types' || normalizedPath === '/hrms/leaves/policy') {
+    return { title: 'Leave Types', icon: 'fas fa-sliders-h' }
+  }
+  if (normalizedPath.startsWith('/hrms/leaves')) return { title: 'My Leaves', icon: 'fas fa-calendar-minus' }
   if (normalizedPath.startsWith('/hrms/tasks')) return { title: 'HR Tasks', icon: 'fas fa-clipboard-list' }
   if (normalizedPath.startsWith('/hrms/performance') || normalizedPath.startsWith('/hrms/appraisal')) return { title: 'Performance', icon: 'fas fa-chart-line' }
   if (normalizedPath.startsWith('/hrms/recruitment') || normalizedPath.startsWith('/hrms/job-applications')) return { title: 'Recruitment', icon: 'fas fa-briefcase' }
@@ -235,7 +296,8 @@ export function TabsProvider({ children }: { children: React.ReactNode }) {
 
   // Derive activeTabId deterministically from current location and currentTabs
   const activeTabId = useMemo(() => {
-    const routeKey = getTabRouteKey(location.pathname)
+    const fullPath = location.pathname + location.search
+    const routeKey = getTabRouteKey(fullPath)
     const homeTab = getDefaultHomeTab(currentModule)
     const homeKey = getTabRouteKey(homeTab.path)
 
@@ -247,7 +309,7 @@ export function TabsProvider({ children }: { children: React.ReactNode }) {
     }
 
     return ''
-  }, [currentTabs, currentModule, location.pathname])
+  }, [currentTabs, currentModule, location.pathname, location.search])
 
   // Sync to sessionStorage whenever tabs change
   useEffect(() => {
@@ -258,14 +320,15 @@ export function TabsProvider({ children }: { children: React.ReactNode }) {
           sessionStorage.setItem(`workspace_tabs_${mod}`, JSON.stringify(list))
         }
       })
-    } catch {}
+    } catch {
+      // ignore sessionStorage errors
+    }
   }, [tabsByModule])
 
   // Synchronize tabs with location changes
   useEffect(() => {
     const fullPath = location.pathname + location.search
-    const normalizedPath = normalizePathname(location.pathname)
-    const routeKey = getTabRouteKey(location.pathname)
+    const routeKey = getTabRouteKey(fullPath)
     const mod = resolveModuleFromPath(location.pathname)
     const homeTab = getDefaultHomeTab(mod)
     const homeKey = getTabRouteKey(homeTab.path)
@@ -282,7 +345,7 @@ export function TabsProvider({ children }: { children: React.ReactNode }) {
             : fullPath
         const nextTabs = moduleTabs.map((t, idx) =>
           idx === matchedIndex
-            ? { ...t, path: nextPath, updatedAt: Date.now() }
+            ? normalizeLeaveTabMeta({ ...t, path: nextPath, updatedAt: Date.now() })
             : t
         )
         return {
@@ -309,7 +372,7 @@ export function TabsProvider({ children }: { children: React.ReactNode }) {
       }
 
       // Create a new tab
-      const { title, icon } = resolveRouteInfo(normalizedPath)
+      const { title, icon } = resolveRouteInfo(fullPath)
       const newTabId = `tab-${mod}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
       const newTab: WorkspaceTab = {
         id: newTabId,
@@ -372,7 +435,7 @@ export function TabsProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           [mod]: moduleTabs.map((t, idx) =>
             idx === existingIndex
-              ? { ...t, path: tabInput.path, updatedAt: Date.now() }
+              ? normalizeLeaveTabMeta({ ...t, path: tabInput.path, updatedAt: Date.now() })
               : t
           )
         }
@@ -514,6 +577,7 @@ export function TabsProvider({ children }: { children: React.ReactNode }) {
   )
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useWorkspaceTabs() {
   const context = useContext(TabsContext)
   if (!context) {
