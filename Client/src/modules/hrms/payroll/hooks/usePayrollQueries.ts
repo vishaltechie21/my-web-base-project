@@ -6,7 +6,11 @@ import { SalaryAssignmentService, type AssignSalaryPayload } from '../api/salary
 import { StatutoryConfigService, type StatutoryConfigsMap } from '../api/statutoryConfigService';
 import { PayrollAdjustmentService } from '../api/payrollAdjustmentService';
 import { LoanService } from '../api/loanService';
-import { PayrollRunService, type PrecheckReport } from '../api/payrollRunService';
+import {
+  PayrollRunService,
+  type MonthlyAttendancePreviewRow,
+  type PrecheckReport,
+} from '../api/payrollRunService';
 import { PayslipService } from '../api/payslipService';
 import type {
   PayrollSettings,
@@ -51,6 +55,8 @@ export function useUpdatePayrollSettings() {
     }) => PayrollSettingsService.updateSettings(organizationId, updates, userId),
     onSuccess: (_, vars) => {
       queryClient.invalidateQueries({ queryKey: ['payroll', 'settings', vars.organizationId] });
+      queryClient.invalidateQueries({ queryKey: ['payroll', 'pre-checks', vars.organizationId] });
+      queryClient.invalidateQueries({ queryKey: ['payroll', 'attendance-preview', vars.organizationId] });
       queryClient.invalidateQueries({ queryKey: ['payroll', 'audit-logs', vars.organizationId] });
     },
   });
@@ -147,6 +153,7 @@ export function useSaveSalaryStructure() {
     onSuccess: (_, vars) => {
       queryClient.invalidateQueries({ queryKey: ['payroll', 'structures', vars.organizationId] });
       queryClient.invalidateQueries({ queryKey: ['payroll', 'assignments', vars.organizationId] });
+      queryClient.invalidateQueries({ queryKey: ['payroll', 'attendance-preview', vars.organizationId] });
     },
   });
 }
@@ -237,6 +244,7 @@ export function useAssignSalary() {
         queryKey: ['payroll', 'assignment-history', vars.organizationId, vars.payload.employee_id],
       });
       queryClient.invalidateQueries({ queryKey: ['payroll', 'pre-checks', vars.organizationId] });
+      queryClient.invalidateQueries({ queryKey: ['payroll', 'attendance-preview', vars.organizationId] });
       queryClient.invalidateQueries({ queryKey: ['payroll', 'audit-logs', vars.organizationId] });
     },
   });
@@ -255,6 +263,7 @@ export function useBulkAssignSalary() {
     onSuccess: (_, vars) => {
       queryClient.invalidateQueries({ queryKey: ['payroll', 'assignments', vars.organizationId] });
       queryClient.invalidateQueries({ queryKey: ['payroll', 'pre-checks', vars.organizationId] });
+      queryClient.invalidateQueries({ queryKey: ['payroll', 'attendance-preview', vars.organizationId] });
       queryClient.invalidateQueries({ queryKey: ['payroll', 'audit-logs', vars.organizationId] });
     },
   });
@@ -287,6 +296,7 @@ export function useApproveSalaryAssignment() {
       queryClient.invalidateQueries({ queryKey: ['payroll', 'assignments', vars.organizationId] });
       queryClient.invalidateQueries({ queryKey: ['payroll', 'assignment-history', vars.organizationId] });
       queryClient.invalidateQueries({ queryKey: ['payroll', 'pre-checks', vars.organizationId] });
+      queryClient.invalidateQueries({ queryKey: ['payroll', 'attendance-preview', vars.organizationId] });
       queryClient.invalidateQueries({ queryKey: ['payroll', 'audit-logs', vars.organizationId] });
     },
   });
@@ -319,6 +329,7 @@ export function useRejectSalaryAssignment() {
       queryClient.invalidateQueries({ queryKey: ['payroll', 'assignments', vars.organizationId] });
       queryClient.invalidateQueries({ queryKey: ['payroll', 'assignment-history', vars.organizationId] });
       queryClient.invalidateQueries({ queryKey: ['payroll', 'pre-checks', vars.organizationId] });
+      queryClient.invalidateQueries({ queryKey: ['payroll', 'attendance-preview', vars.organizationId] });
       queryClient.invalidateQueries({ queryKey: ['payroll', 'audit-logs', vars.organizationId] });
     },
   });
@@ -350,6 +361,7 @@ export function useResubmitSalaryAssignment() {
     onSuccess: (_, vars) => {
       queryClient.invalidateQueries({ queryKey: ['payroll', 'assignments', vars.organizationId] });
       queryClient.invalidateQueries({ queryKey: ['payroll', 'pre-checks', vars.organizationId] });
+      queryClient.invalidateQueries({ queryKey: ['payroll', 'attendance-preview', vars.organizationId] });
       queryClient.invalidateQueries({ queryKey: ['payroll', 'audit-logs', vars.organizationId] });
     },
   });
@@ -368,6 +380,7 @@ export function useDeleteSalaryAssignment() {
     onSuccess: (_, vars) => {
       queryClient.invalidateQueries({ queryKey: ['payroll', 'assignments', vars.organizationId] });
       queryClient.invalidateQueries({ queryKey: ['payroll', 'pre-checks', vars.organizationId] });
+      queryClient.invalidateQueries({ queryKey: ['payroll', 'attendance-preview', vars.organizationId] });
     },
   });
 }
@@ -613,7 +626,7 @@ export function useMonthlyAttendancePreview(
   month?: number,
   year?: number
 ) {
-  return useQuery({
+  return useQuery<MonthlyAttendancePreviewRow[]>({
     queryKey: ['payroll', 'attendance-preview', organizationId, month, year],
     queryFn: () =>
       organizationId && month && year

@@ -7,6 +7,7 @@ import type {
   PayrollAuditLog,
   EmployeeSalaryAssignment,
   MonthlyAttendanceAggregate,
+  AssignmentApprovalStatus,
 } from '../types';
 import { calculateSalary } from '../engine/calculator';
 import {
@@ -42,6 +43,7 @@ export interface PrecheckReport {
   blockers: PrecheckItem[];
   warnings: PrecheckItem[];
   totalEmployees: number;
+  assignedEmployeesCount: number;
   eligibleEmployees: number;
   approvedAssignedCount: number;
   pendingApprovalCount: number;
@@ -49,7 +51,19 @@ export interface PrecheckReport {
   holidayCount: number;
 }
 
-function getMonthBounds(month: number, year: number): {
+export interface MonthlyAttendancePreviewRow {
+  employee: PayrollUserBasic;
+  assignment: {
+    id: string;
+    structureName: string;
+    approvalStatus: AssignmentApprovalStatus;
+    ctcAnnual: number;
+  };
+  aggregate: MonthlyAttendanceAggregate;
+  pendingLeavesCount: number;
+}
+
+export function getMonthBounds(month: number, year: number): {
   daysInMonth: number;
   monthStart: string;
   monthEnd: string;
@@ -61,7 +75,7 @@ function getMonthBounds(month: number, year: number): {
   return { daysInMonth, monthStart, monthEnd };
 }
 
-function findAssignmentForPeriod(
+export function findAssignmentForPeriod(
   assignments: EmployeeSalaryAssignment[],
   employeeId: string,
   monthStart: string,
@@ -70,21 +84,26 @@ function findAssignmentForPeriod(
   const empAssignments = assignments.filter((a) => a.employee_id === employeeId);
   if (empAssignments.length === 0) return null;
 
-  // Prefer approved assignment active in the month
-  const approvedInPeriod = empAssignments.find((a) => {
-    if (a.approval_status !== 'approved') return false;
+  const overlapsMonth = (a: EmployeeSalaryAssignment) => {
     const from = a.effective_from.slice(0, 10);
     const to = a.effective_to ? a.effective_to.slice(0, 10) : null;
     return from <= monthEnd && (!to || to >= monthStart);
-  });
+  };
+
+  // Prefer approved assignment active in the month
+  const approvedInPeriod = empAssignments.find(
+    (a) => a.approval_status === 'approved' && overlapsMonth(a)
+  );
   if (approvedInPeriod) return approvedInPeriod;
 
-  // Otherwise return any assignment covering the period so precheck can report pending/rejected status
-  const anyInPeriod = empAssignments.find((a) => {
-    const from = a.effective_from.slice(0, 10);
-    const to = a.effective_to ? a.effective_to.slice(0, 10) : null;
-    return from <= monthEnd && (!to || to >= monthStart);
-  });
+  // Next prefer pending assignment over rejected
+  const pendingInPeriod = empAssignments.find(
+    (a) => a.approval_status === 'pending' && overlapsMonth(a)
+  );
+  if (pendingInPeriod) return pendingInPeriod;
+
+  // Otherwise return rejected/other assignment covering the period so precheck can report it
+  const anyInPeriod = empAssignments.find(overlapsMonth);
   return anyInPeriod || null;
 }
 
@@ -218,31 +237,33 @@ export class PayrollRunService {
 
     const assignments = await SalaryAssignmentService.getAssignments(organizationId);
 
-    const missingAssignments: typeof employees = [];
+    const approvedEmployees: typeof employees = [];
     const pendingApprovals: typeof employees = [];
     const rejectedApprovals: typeof employees = [];
-    let approvedCount = 0;
 
     for (const emp of employees) {
       const active = findAssignmentForPeriod(assignments, emp.id, monthStart, monthEnd);
       if (!active) {
-        missingAssignments.push(emp);
+        continue;
       } else if (active.approval_status === 'pending') {
         pendingApprovals.push(emp);
       } else if (active.approval_status === 'rejected') {
         rejectedApprovals.push(emp);
       } else {
-        approvedCount += 1;
+        approvedEmployees.push(emp);
       }
     }
 
-    if (missingAssignments.length > 0) {
+    const assignedCount = approvedEmployees.length + pendingApprovals.length + rejectedApprovals.length;
+    const eligibleEmployeesList = [...approvedEmployees, ...pendingApprovals];
+
+    if (assignedCount === 0) {
       blockers.push({
         code: 'MISSING_SALARY_ASSIGNMENT',
-        message: `${missingAssignments.length} active employee${missingAssignments.length > 1 ? 's' : ''} do not have a salary structure assigned for ${month}/${year}.`,
-        count: missingAssignments.length,
-        employeeIds: missingAssignments.map((e) => e.id),
-        employeeNames: missingAssignments.map((e) => e.name),
+        message: `No employees have a salary structure assigned for ${month}/${year}. Assign at least one salary structure in Employee Salary first.`,
+        count: totalCount,
+        employeeIds: employees.map((e) => e.id),
+        employeeNames: employees.map((e) => e.name),
       });
     }
 
@@ -266,33 +287,33 @@ export class PayrollRunService {
       });
     }
 
-    const missingBank = employees.filter((e) => !e.bank_account_number || !e.bank_ifsc);
+    const missingBank = eligibleEmployeesList.filter((e) => !e.bank_account_number || !e.bank_ifsc);
     if (missingBank.length > 0) {
       warnings.push({
         code: 'MISSING_BANK_DETAILS',
-        message: `${missingBank.length} employees are missing bank account or IFSC details (required for Bank Advice CSV).`,
+        message: `${missingBank.length} payroll-assigned employee${missingBank.length > 1 ? 's are' : ' is'} missing bank account or IFSC details (required for Bank Advice CSV).`,
         count: missingBank.length,
         employeeIds: missingBank.map((e) => e.id),
         employeeNames: missingBank.map((e) => e.name),
       });
     }
 
-    const missingPan = employees.filter((e) => !e.pan_number);
+    const missingPan = eligibleEmployeesList.filter((e) => !e.pan_number);
     if (missingPan.length > 0) {
       warnings.push({
         code: 'MISSING_PAN',
-        message: `${missingPan.length} employees do not have a PAN number on file.`,
+        message: `${missingPan.length} payroll-assigned employee${missingPan.length > 1 ? 's do' : ' does'} not have a PAN number on file.`,
         count: missingPan.length,
         employeeIds: missingPan.map((e) => e.id),
       });
     }
 
-    const empIds = employees.map((e) => e.id);
-    if (empIds.length > 0) {
+    const eligibleEmpIds = eligibleEmployeesList.map((e) => e.id);
+    if (eligibleEmpIds.length > 0) {
       const { data: pendingLeaves } = await supabase
         .from('leave_requests')
         .select('user_id')
-        .in('user_id', empIds)
+        .in('user_id', eligibleEmpIds)
         .eq('status', 'pending')
         .lte('start_date', monthEnd)
         .gte('end_date', monthStart);
@@ -303,7 +324,7 @@ export class PayrollRunService {
         );
         warnings.push({
           code: 'PENDING_LEAVE_APPROVALS',
-          message: `${pendingLeaveEmpIds.length} employees have pending leave requests in ${month}/${year} awaiting manager approval.`,
+          message: `${pendingLeaveEmpIds.length} payroll-assigned employee${pendingLeaveEmpIds.length > 1 ? 's have' : ' has'} pending leave requests in ${month}/${year} awaiting manager approval.`,
           count: pendingLeaveEmpIds.length,
           employeeIds: pendingLeaveEmpIds,
         });
@@ -328,14 +349,15 @@ export class PayrollRunService {
       });
     }
 
-    const eligibleEmployees = approvedCount + pendingApprovals.length;
+    const eligibleEmployees = eligibleEmployeesList.length;
 
     return {
       blockers,
       warnings,
       totalEmployees: totalCount,
+      assignedEmployeesCount: assignedCount,
       eligibleEmployees,
-      approvedAssignedCount: approvedCount,
+      approvedAssignedCount: approvedEmployees.length,
       pendingApprovalCount: pendingApprovals.length,
       rejectedApprovalCount: rejectedApprovals.length,
       holidayCount: monthHolidays.length,
@@ -1169,32 +1191,41 @@ export class PayrollRunService {
   }
 
   /**
-   * Preview attendance, leaves, holidays & weekly offs across active roster for a month
-   * before or alongside processing payroll (Step 1 of Monthly Run).
+   * Preview attendance, leaves, holidays & weekly offs across employees with an assigned
+   * salary structure for the selected month/year (Step 1 of Monthly Run).
    */
   static async getMonthlyAttendancePreview(
     organizationId: string,
     month: number,
     year: number
-  ): Promise<
-    Array<{
-      employee: PayrollUserBasic;
-      aggregate: MonthlyAttendanceAggregate;
-      pendingLeavesCount: number;
-    }>
-  > {
+  ): Promise<MonthlyAttendancePreviewRow[]> {
     if (!organizationId) return [];
     const { monthStart, monthEnd } = getMonthBounds(month, year);
 
-    const [settings, employees, holidaysRes, leaveTypesRes, plansRes] = await Promise.all([
-      PayrollSettingsService.getSettings(organizationId),
-      fetchHrmsRosterEmployees(organizationId),
-      supabase.from('holidays').select('id, name, date, is_recurring').eq('organization_id', organizationId),
-      supabase.from('leave_types').select('id, name, is_paid, is_short_leave').eq('organization_id', organizationId),
-      supabase.from('working_day_plans').select('id, working_days').eq('organization_id', organizationId),
-    ]);
+    const [settings, employees, assignments, holidaysRes, leaveTypesRes, plansRes] =
+      await Promise.all([
+        PayrollSettingsService.getSettings(organizationId),
+        fetchHrmsRosterEmployees(organizationId),
+        SalaryAssignmentService.getAssignments(organizationId),
+        supabase.from('holidays').select('id, name, date, is_recurring').eq('organization_id', organizationId),
+        supabase.from('leave_types').select('id, name, is_paid, is_short_leave').eq('organization_id', organizationId),
+        supabase.from('working_day_plans').select('id, working_days').eq('organization_id', organizationId),
+      ]);
 
-    const empIds = employees.map((e) => e.id);
+    const assignedEntries: Array<{
+      employee: PayrollUserBasic;
+      empAssignment: EmployeeSalaryAssignment;
+    }> = [];
+
+    for (const emp of employees) {
+      const empAssignment = findAssignmentForPeriod(assignments, emp.id, monthStart, monthEnd);
+      if (!empAssignment || empAssignment.approval_status === 'rejected') {
+        continue;
+      }
+      assignedEntries.push({ employee: emp, empAssignment });
+    }
+
+    const empIds = assignedEntries.map((entry) => entry.employee.id);
     if (empIds.length === 0) return [];
 
     const [attRes, leaveRes, pendingLeaveRes] = await Promise.all([
@@ -1255,8 +1286,14 @@ export class PayrollRunService {
 
     const holidays = (holidaysRes.data || []) as HolidayInput[];
 
-    return employees.map((emp) => ({
+    return assignedEntries.map(({ employee: emp, empAssignment }) => ({
       employee: emp,
+      assignment: {
+        id: empAssignment.id,
+        structureName: empAssignment.structure?.name || 'Assigned Structure',
+        approvalStatus: empAssignment.approval_status || 'approved',
+        ctcAnnual: Number(empAssignment.ctc_annual || 0),
+      },
       aggregate: computeEmployeeMonthlyAttendance({
         month,
         year,

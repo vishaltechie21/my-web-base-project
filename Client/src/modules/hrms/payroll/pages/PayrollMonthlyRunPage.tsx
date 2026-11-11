@@ -143,7 +143,8 @@ export default function PayrollMonthlyRunPage() {
       (item) =>
         item.employee.name.toLowerCase().includes(q) ||
         (item.employee.employee_id || '').toLowerCase().includes(q) ||
-        (item.employee.department || '').toLowerCase().includes(q)
+        (item.employee.department || '').toLowerCase().includes(q) ||
+        item.assignment.structureName.toLowerCase().includes(q)
     );
   }, [attendancePreview, attendanceSearch]);
 
@@ -350,7 +351,13 @@ export default function PayrollMonthlyRunPage() {
         {activeStep === 'attendance' && (
           <div className="space-y-4">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              <StatCard minimal title="Roster Staff" value={attendancePreview.length} color="primary" />
+              <StatCard
+                minimal
+                title="Assigned Staff"
+                value={attendancePreview.length}
+                subtext="Salary structure assigned"
+                color="primary"
+              />
               <StatCard
                 minimal
                 title="Public Holidays"
@@ -430,7 +437,7 @@ export default function PayrollMonthlyRunPage() {
                   type="text"
                   value={attendanceSearch}
                   onChange={(e) => setAttendanceSearch(e.target.value)}
-                  placeholder="Search staff by name, ID or department..."
+                  placeholder="Search staff by name, ID, structure or department..."
                   className="w-full pl-8 pr-3 py-1.5 text-xs border border-neutral-200 rounded-lg focus:outline-none focus:border-[#0D9488]"
                 />
               </div>
@@ -462,9 +469,38 @@ export default function PayrollMonthlyRunPage() {
                   Aggregating attendance, leaves, holidays &amp; weekly offs...
                 </div>
               ) : filteredAttendanceRows.length === 0 ? (
-                <div className="p-8 text-center text-xs text-neutral-500">
-                  No employees found for {MONTH_NAMES[month - 1]} {year}.
-                </div>
+                attendancePreview.length === 0 ? (
+                  <div className="p-8 text-center space-y-2.5">
+                    <div className="w-10 h-10 rounded-xl bg-[#F4FBF9] border border-[#E2F2EE] text-[#0D9488] flex items-center justify-center mx-auto">
+                      <i className="fas fa-user-slash text-sm" />
+                    </div>
+                    <div className="text-xs font-semibold text-neutral-800">
+                      No employees have a salary structure assigned for {MONTH_NAMES[month - 1]} {year}.
+                    </div>
+                    <p className="text-[11px] text-neutral-500 max-w-md mx-auto">
+                      Only employees with an assigned salary structure appear in Monthly Payroll Run.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/hrms/payroll/employee-salary')}
+                      className="px-3.5 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span>Assign Salary Structure</span>
+                      <i className="fas fa-arrow-right text-[10px]" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="p-8 text-center space-y-2 text-xs text-neutral-500">
+                    <div>No assigned employees match &ldquo;{attendanceSearch}&rdquo;.</div>
+                    <button
+                      type="button"
+                      onClick={() => setAttendanceSearch('')}
+                      className="text-[#0D9488] font-semibold hover:underline cursor-pointer"
+                    >
+                      Clear search
+                    </button>
+                  </div>
+                )
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
@@ -481,11 +517,16 @@ export default function PayrollMonthlyRunPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-neutral-100 text-xs">
-                      {filteredAttendanceRows.map(({ employee, aggregate, pendingLeavesCount }) => (
+                      {filteredAttendanceRows.map(({ employee, assignment, aggregate, pendingLeavesCount }) => (
                         <tr key={employee.id} className="hover:bg-neutral-50/70">
                           <td className="py-2.5 px-3.5">
-                            <div className="font-semibold text-neutral-900 flex items-center gap-1.5">
+                            <div className="font-semibold text-neutral-900 flex flex-wrap items-center gap-1.5">
                               <span>{employee.name}</span>
+                              {assignment.approvalStatus === 'pending' && (
+                                <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
+                                  Pending Approval
+                                </span>
+                              )}
                               {pendingLeavesCount > 0 && (
                                 <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
                                   {pendingLeavesCount} pending leave
@@ -495,6 +536,7 @@ export default function PayrollMonthlyRunPage() {
                             <div className="text-[11px] text-neutral-500">
                               {employee.employee_id || employee.id.slice(0, 8)}
                               {employee.department ? ` • ${employee.department}` : ''}
+                              {` • ${assignment.structureName}`}
                             </div>
                           </td>
                           <td className="py-2.5 px-2.5 text-center font-mono">

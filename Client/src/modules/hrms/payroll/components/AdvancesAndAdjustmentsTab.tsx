@@ -3,11 +3,13 @@ import Swal from 'sweetalert2';
 import { StatCard } from '@shared/components/StatCards';
 import type { CrmUserProfile } from '@shared/types/user';
 import type { AdjustmentType, EmployeeLoan } from '../types';
+import { findAssignmentForPeriod, getMonthBounds } from '../api/payrollRunService';
 import { fetchHrmsRosterEmployees, type PayrollUserBasic } from '../api/payrollUsersHelper';
 import {
   useCreateEmployeeLoan,
   useCreatePayrollAdjustment,
   useDeletePayrollAdjustment,
+  useEmployeeAssignments,
   useEmployeeLoans,
   useLoanRepayments,
   usePayrollAdjustments,
@@ -50,6 +52,7 @@ export default function AdvancesAndAdjustmentsTab({
   const [roster, setRoster] = useState<PayrollUserBasic[]>([]);
 
   const { data: loans = [], isLoading: loadingLoans } = useEmployeeLoans(organizationId);
+  const { data: assignments = [] } = useEmployeeAssignments(organizationId);
   const { data: adjustments = [], isLoading: loadingAdjustments } = usePayrollAdjustments(
     organizationId,
     month,
@@ -78,14 +81,56 @@ export default function AdvancesAndAdjustmentsTab({
   const [adjReason, setAdjReason] = useState('');
 
   useEffect(() => {
+    let active = true;
     fetchHrmsRosterEmployees(organizationId)
       .then((list) => {
-        setRoster(list);
-        if (list.length > 0 && !loanEmpId) setLoanEmpId(list[0].id);
-        if (list.length > 0 && !adjEmpId) setAdjEmpId(list[0].id);
+        if (active) setRoster(list);
       })
       .catch((e) => console.error(e));
-  }, [organizationId, loanEmpId, adjEmpId]);
+    return () => {
+      active = false;
+    };
+  }, [organizationId]);
+
+  const adjEligibleRoster = useMemo(() => {
+    const { monthStart, monthEnd } = getMonthBounds(month, year);
+    return roster.filter((emp) => {
+      const a = findAssignmentForPeriod(assignments, emp.id, monthStart, monthEnd);
+      return Boolean(a && a.approval_status !== 'rejected');
+    });
+  }, [roster, assignments, month, year]);
+
+  const loanEligibleRoster = useMemo(() => {
+    const runBounds = getMonthBounds(month, year);
+    const startBounds = getMonthBounds(loanStartMonth, loanStartYear);
+    return roster.filter((emp) => {
+      const aRun = findAssignmentForPeriod(assignments, emp.id, runBounds.monthStart, runBounds.monthEnd);
+      if (aRun && aRun.approval_status !== 'rejected') return true;
+      const aStart = findAssignmentForPeriod(
+        assignments,
+        emp.id,
+        startBounds.monthStart,
+        startBounds.monthEnd
+      );
+      return Boolean(aStart && aStart.approval_status !== 'rejected');
+    });
+  }, [roster, assignments, month, year, loanStartMonth, loanStartYear]);
+
+  useEffect(() => {
+    if (loanEligibleRoster.length === 0) {
+      setLoanEmpId('');
+    } else if (!loanEligibleRoster.some((e) => e.id === loanEmpId)) {
+      setLoanEmpId(loanEligibleRoster[0].id);
+    }
+  }, [loanEligibleRoster, loanEmpId]);
+
+  useEffect(() => {
+    if (adjEligibleRoster.length === 0) {
+      setAdjEmpId('');
+    } else if (!adjEligibleRoster.some((e) => e.id === adjEmpId)) {
+      setAdjEmpId(adjEligibleRoster[0].id);
+    }
+  }, [adjEligibleRoster, adjEmpId]);
 
   const { data: repayments = [], isLoading: loadingRepayments } = useLoanRepayments(
     repaymentLoan?.id || null
@@ -266,7 +311,11 @@ export default function AdvancesAndAdjustmentsTab({
           {canManagePayroll && subTab === 'loans' && (
             <button
               type="button"
-              onClick={() => setLoanModalOpen(true)}
+              onClick={() => {
+                setLoanStartMonth(month);
+                setLoanStartYear(year);
+                setLoanModalOpen(true);
+              }}
               className="px-3.5 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <i className="fas fa-plus" />
@@ -563,18 +612,25 @@ export default function AdvancesAndAdjustmentsTab({
             </div>
             <form onSubmit={handleCreateLoan} className="p-5 space-y-3 text-xs overflow-y-auto">
               <div>
-                <label className="block font-semibold text-neutral-700 mb-1">Employee</label>
+                <label className="block font-semibold text-neutral-700 mb-1">
+                  Employee (Salary Structure Assigned)
+                </label>
                 <select
                   value={loanEmpId}
                   onChange={(e) => setLoanEmpId(e.target.value)}
                   required
-                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-white"
+                  disabled={loanEligibleRoster.length === 0}
+                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-white disabled:bg-neutral-50"
                 >
-                  {roster.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.name} {e.employee_id ? `(${e.employee_id})` : ''}
-                    </option>
-                  ))}
+                  {loanEligibleRoster.length === 0 ? (
+                    <option value="">No employees with assigned salary structure</option>
+                  ) : (
+                    loanEligibleRoster.map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {e.name} {e.employee_id ? `(${e.employee_id})` : ''}
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -648,8 +704,8 @@ export default function AdvancesAndAdjustmentsTab({
                 </button>
                 <button
                   type="submit"
-                  disabled={createLoanMutation.isPending}
-                  className="px-4 py-2 rounded-xl bg-[#0D9488] text-white font-semibold cursor-pointer"
+                  disabled={createLoanMutation.isPending || loanEligibleRoster.length === 0}
+                  className="px-4 py-2 rounded-xl bg-[#0D9488] text-white font-semibold cursor-pointer disabled:opacity-50"
                 >
                   Save Advance
                 </button>
@@ -677,18 +733,25 @@ export default function AdvancesAndAdjustmentsTab({
             </div>
             <form onSubmit={handleCreateAdjustment} className="p-5 space-y-3 text-xs overflow-y-auto">
               <div>
-                <label className="block font-semibold text-neutral-700 mb-1">Employee</label>
+                <label className="block font-semibold text-neutral-700 mb-1">
+                  Employee (Salary Structure Assigned)
+                </label>
                 <select
                   value={adjEmpId}
                   onChange={(e) => setAdjEmpId(e.target.value)}
                   required
-                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-white"
+                  disabled={adjEligibleRoster.length === 0}
+                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-white disabled:bg-neutral-50"
                 >
-                  {roster.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.name} {e.employee_id ? `(${e.employee_id})` : ''}
-                    </option>
-                  ))}
+                  {adjEligibleRoster.length === 0 ? (
+                    <option value="">No employees with assigned salary structure</option>
+                  ) : (
+                    adjEligibleRoster.map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {e.name} {e.employee_id ? `(${e.employee_id})` : ''}
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -749,8 +812,8 @@ export default function AdvancesAndAdjustmentsTab({
                 </button>
                 <button
                   type="submit"
-                  disabled={createAdjMutation.isPending}
-                  className="px-4 py-2 rounded-xl bg-[#0D9488] text-white font-semibold cursor-pointer"
+                  disabled={createAdjMutation.isPending || adjEligibleRoster.length === 0}
+                  className="px-4 py-2 rounded-xl bg-[#0D9488] text-white font-semibold cursor-pointer disabled:opacity-50"
                 >
                   Save Adjustment
                 </button>
