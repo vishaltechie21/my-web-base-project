@@ -5,6 +5,48 @@ import type { Holiday, CreateHolidayData } from '@hrms/types'
 export class HolidayService {
   constructor(private user: CrmUserProfile) { }
 
+  static buildFixedHolidaysForYear(year: number, organizationId: string): Holiday[] {
+    const fixedHolidayDefinitions = [
+      { name: 'Republic Day', month: 1, day: 26 },
+      { name: 'Independence Day', month: 8, day: 15 },
+      { name: 'Gandhi Jayanti', month: 10, day: 2 },
+    ]
+
+    return fixedHolidayDefinitions.map((holiday) => {
+      const month = String(holiday.month).padStart(2, '0')
+      const day = String(holiday.day).padStart(2, '0')
+      const date = `${year}-${month}-${day}`
+
+      return {
+        id: `fixed-${organizationId}-${date}`,
+        organization_id: organizationId,
+        name: holiday.name,
+        date,
+        description: 'Fixed public holiday (all employees)',
+        is_recurring: true,
+        created_by: 'system-fixed',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      }
+    })
+  }
+
+  static mergeWithFixedHolidays(
+    orgHolidays: Holiday[],
+    years: number[],
+    organizationId: string
+  ): Holiday[] {
+    const uniqueYears = Array.from(new Set(years))
+    const fixedHolidays = uniqueYears.flatMap((yr) =>
+      HolidayService.buildFixedHolidaysForYear(yr, organizationId)
+    )
+    const orgDates = new Set(orgHolidays.map((h) => h.date))
+    return [
+      ...orgHolidays,
+      ...fixedHolidays.filter((h) => !orgDates.has(h.date)),
+    ].sort((a, b) => a.date.localeCompare(b.date))
+  }
+
   private getHeaders() {
     return getAuthHeaders()
   }

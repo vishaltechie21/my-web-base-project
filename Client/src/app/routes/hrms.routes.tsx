@@ -40,7 +40,6 @@ const ManualAttendance = lazy(() => import('@hrms/attendance/pages/ManualAttenda
 const WorkingShifts = lazy(() => import('@hrms/attendance/pages/WorkingShifts'));
 const EmployeeAttendanceDetail = lazy(() => import('@hrms/attendance/pages/EmployeeAttendanceDetail'));
 const TodayAttendanceManagement = lazy(() => import('@hrms/attendance/pages/TodayAttendanceManagement'));
-const LeavePolicy = lazy(() => import('@hrms/leaves/pages/LeavePolicy'));
 const LeaveApprovals = lazy(() => import('@hrms/leaves/pages/LeaveApprovals'));
 const LeaveApply = lazy(() => import('@hrms/leaves/pages/LeaveApply'));
 const LeaveBalance = lazy(() => import('@hrms/leaves/pages/LeaveBalance'));
@@ -210,7 +209,7 @@ export default function HrmsRoutes() {
           <AuthorizedRoute
             feature="hrms_leaves"
           >
-            <LeavePolicy />
+            <Navigate to="/hrms/leaves/types" replace />
           </AuthorizedRoute>
         }
       />

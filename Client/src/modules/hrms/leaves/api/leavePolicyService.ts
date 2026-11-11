@@ -5,16 +5,32 @@ import type { LeaveType } from '@hrms/types'
 export interface CreateLeaveTypeData {
   name: string
   max_days_per_year: number
+  max_days_per_month?: number | null
   carry_forward_allowed: boolean
+  max_carry_forward_days?: number | null
+  is_encashable?: boolean
+  probation_eligible?: boolean
+  probation_months_required?: number
   requires_approval?: boolean
+  is_short_leave?: boolean
+  max_hours_per_leave?: number | null
+  max_leaves_per_month?: number | null
 }
 
 export interface UpdateLeaveTypeData {
   name?: string
   max_days_per_year?: number
+  max_days_per_month?: number | null
   carry_forward_allowed?: boolean
+  max_carry_forward_days?: number | null
+  is_encashable?: boolean
+  probation_eligible?: boolean
+  probation_months_required?: number
   requires_approval?: boolean
   is_active?: boolean
+  is_short_leave?: boolean
+  max_hours_per_leave?: number | null
+  max_leaves_per_month?: number | null
 }
 
 export interface StandardResponse<T = unknown> {
