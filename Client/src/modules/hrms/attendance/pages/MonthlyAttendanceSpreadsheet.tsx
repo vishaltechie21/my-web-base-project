@@ -13,7 +13,6 @@ interface MonthlyAttendanceSpreadsheetProps {
   shifts?: WorkingShift[]
   loading?: boolean
   searchTerm?: string
-  onSearchChange?: (term: string) => void
   viewMode: 'sheet' | 'emp_monthly'
   onViewModeChange: (mode: 'sheet' | 'emp_monthly') => void
   onSelectEmployee?: (empId: string) => void
@@ -35,22 +34,11 @@ export default function MonthlyAttendanceSpreadsheet({
   shifts = [],
   loading = false,
   searchTerm = '',
-  onSearchChange,
   viewMode,
   onViewModeChange,
   onSelectEmployee,
 }: MonthlyAttendanceSpreadsheetProps) {
-  const [localSearch, setLocalSearch] = useState('')
   const [selectedShiftFilter, setSelectedShiftFilter] = useState<string>('all')
-
-  const effectiveSearch = onSearchChange ? searchTerm : localSearch
-  const handleSearchChange = (val: string) => {
-    if (onSearchChange) {
-      onSearchChange(val)
-    } else {
-      setLocalSearch(val)
-    }
-  }
 
   // Parse Year and Month
   const { year, month, daysInMonth, dayList } = useMemo(() => {
@@ -140,9 +128,9 @@ export default function MonthlyAttendanceSpreadsheet({
 
   // Filter employees by search and shift
   const filteredEmployees = useMemo(() => {
+    const query = searchTerm.trim().toLowerCase()
     return employees.filter((emp) => {
-      if (effectiveSearch) {
-        const query = effectiveSearch.toLowerCase()
+      if (query) {
         const name = (emp.name || '').toLowerCase()
         const email = (emp.email || '').toLowerCase()
         const empId = (emp.employee_id || '').toLowerCase()
@@ -165,7 +153,7 @@ export default function MonthlyAttendanceSpreadsheet({
 
       return true
     })
-  }, [employees, effectiveSearch, selectedShiftFilter])
+  }, [employees, searchTerm, selectedShiftFilter])
 
   // Helper to determine status of a single day cell for an employee
   const getCellStatus = (empId: string, dateStr: string, isSunday: boolean): CellStatus => {
@@ -480,26 +468,6 @@ export default function MonthlyAttendanceSpreadsheet({
 
         {/* Right: Controls & View Switcher */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-          {/* Quick Search */}
-          <div className="relative min-w-[150px] sm:min-w-[180px]">
-            <i className="fas fa-search absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-400 text-[10px]"></i>
-            <input
-              type="text"
-              value={effectiveSearch}
-              onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Search emp name or ID..."
-              className="w-full pl-7 pr-3 py-1 text-xs bg-white border border-neutral-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary shadow-xs"
-            />
-            {effectiveSearch && (
-              <button
-                onClick={() => handleSearchChange('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 text-xs"
-              >
-                <i className="fas fa-times"></i>
-              </button>
-            )}
-          </div>
-
           {/* Shift Filter Dropdown */}
           {shifts.length > 0 && (
             <select

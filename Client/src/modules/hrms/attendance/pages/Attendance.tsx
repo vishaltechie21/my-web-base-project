@@ -1813,7 +1813,6 @@ export default function Attendance() {
                   shifts={availableShifts}
                   loading={loading}
                   searchTerm={searchTerm}
-                  onSearchChange={setSearchTerm}
                   viewMode={attendanceViewMode}
                   onViewModeChange={setAttendanceViewMode}
                   onSelectEmployee={(empId) => {
