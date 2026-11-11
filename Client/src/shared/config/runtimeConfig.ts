@@ -28,9 +28,16 @@ export async function loadRuntimePublicConfig(): Promise<void> {
   if (typeof window === 'undefined') return
   if (window.__VISHRAY_PUBLIC_CONFIG__) return
 
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 8000)
+
   try {
-    const response = await fetch(`${API_BASE_URL}/api/public-config`)
+    const response = await fetch(`${API_BASE_URL}/api/public-config`, {
+      signal: controller.signal,
+    })
     if (!response.ok) {
+      console.warn(`[runtimeConfig] Failed to fetch public config: HTTP ${response.status}`)
+      applyFallbackConfig()
       return
     }
 
@@ -40,13 +47,42 @@ export async function loadRuntimePublicConfig(): Promise<void> {
     }
 
     if (body.success && body.data) {
-      window.__VISHRAY_PUBLIC_CONFIG__ = {
-        supabaseUrl: body.data.supabaseUrl,
-        supabaseAnonKey: body.data.supabaseAnonKey,
-        firebase: body.data.firebase
+      const supabaseUrl = body.data.supabaseUrl || (import.meta.env.VITE_SUPABASE_URL as string | undefined) || null
+      const supabaseAnonKey = body.data.supabaseAnonKey || (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || null
+
+      if (!supabaseUrl || !supabaseAnonKey) {
+        console.warn('[runtimeConfig] Backend returned empty Supabase credentials; falling back to build-time env if present')
       }
+
+      window.__VISHRAY_PUBLIC_CONFIG__ = {
+        supabaseUrl,
+        supabaseAnonKey,
+        firebase: body.data.firebase,
+      }
+    } else {
+      applyFallbackConfig()
     }
-  } catch {
-    // Ignore runtime config fetch errors and fall back to Vite env when present.
+  } catch (err) {
+    console.warn('[runtimeConfig] Error loading runtime config, using build-time fallback:', err)
+    applyFallbackConfig()
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+function applyFallbackConfig() {
+  if (typeof window === 'undefined') return
+  if (window.__VISHRAY_PUBLIC_CONFIG__) return
+
+  const fallbackUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || null
+  const fallbackKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || null
+
+  if (!fallbackUrl || !fallbackKey) {
+    console.warn('[runtimeConfig] No build-time VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY found in fallback')
+  }
+
+  window.__VISHRAY_PUBLIC_CONFIG__ = {
+    supabaseUrl: fallbackUrl,
+    supabaseAnonKey: fallbackKey,
   }
 }

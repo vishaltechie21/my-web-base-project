@@ -53,7 +53,7 @@ async function bootstrap() {
   } catch (error) {
     console.error('App failed to start:', error)
     rootEl.innerHTML =
-      '<div style="padding:24px;font-family:sans-serif">App load nahi ho payi. Page refresh karo ya thodi der baad try karo.</div>'
+      '<div style="padding:24px;font-family:sans-serif;text-align:center;margin-top:40px;"><h2>App failed to load</h2><p>Please refresh the page or try again later.</p></div>'
   }
 }
 
