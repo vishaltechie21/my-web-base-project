@@ -15,6 +15,14 @@ import RecentLeaveRequestsWidget from '@hrms/dashboard/components/RecentLeaveReq
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 import type { LeaveRequest } from '@hrms/types'
 
+type CardVariant = React.ComponentProps<typeof StatCard>['variant']
+
+const DEFAULT_METRIC_ORDER = [
+  'totalEmployees', 'presentToday', 'onLeave', 'pendingLeaveRequests',
+  'upcomingAppraisals', 'activeOnboardings', 'activeOffboardings',
+  'birthdaysThisMonth'
+]
+
 export default function OrganizationDashboard() {
   const navigate = useNavigate()
   const { data: profile, loading: profileLoading } = useProfile()
@@ -24,52 +32,38 @@ export default function OrganizationDashboard() {
   const [error, setError] = useState<string | null>(null)
   const loadedOrgIdRef = useRef<string | null | undefined>(stats ? organizationId : undefined)
 
-  // Leave requests for the new widgets
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([])
   const [leaveLoading, setLeaveLoading] = useState(false)
 
-  // Attendance data for new widget
   const [attendanceData, setAttendanceData] = useState<AttendanceSummaryData | null>(null)
   const [attendanceLoading, setAttendanceLoading] = useState(false)
 
-  // Drag and drop states for metrics cards
-  const [cardOrder, setCardOrder] = useState<string[]>([
-    'totalEmployees', 'presentToday', 'onLeave', 'pendingLeaveRequests',
-    'upcomingAppraisals', 'activeOnboardings', 'activeOffboardings',
-    'birthdaysThisMonth'
-  ])
+  // Drag and drop state for metric cards
+  const [cardOrder, setCardOrder] = useState<string[]>(DEFAULT_METRIC_ORDER)
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
 
-  // Load card order from localStorage or default on user role load
+  // Load saved card order for the user's role
   useEffect(() => {
-    if (profile?.role) {
-      const savedOrder = localStorage.getItem(`hrms_org_dashboard_metrics_order_${profile.role}`)
-      if (savedOrder) {
-        try {
-          const parsed = JSON.parse(savedOrder)
-          const defaultOrder = [
-            'totalEmployees', 'presentToday', 'onLeave', 'pendingLeaveRequests',
-            'upcomingAppraisals', 'activeOnboardings', 'activeOffboardings',
-            'birthdaysThisMonth'
-          ]
-          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
-            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
-            if (hasSameKeys) {
-              setCardOrder(parsed)
-              return
-            }
-          }
-        } catch (e) {
-          console.error('Error loading hrms organization dashboard metrics order:', e)
+    if (!profile?.role) return
+    const storageKey = `hrms_org_dashboard_metrics_order_${profile.role}`
+    try {
+      const saved = localStorage.getItem(storageKey)
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        const isValid =
+          Array.isArray(parsed) &&
+          parsed.length === DEFAULT_METRIC_ORDER.length &&
+          parsed.every((key: string) => DEFAULT_METRIC_ORDER.includes(key))
+        if (isValid) {
+          setCardOrder(parsed)
+          return
         }
       }
-      setCardOrder([
-        'totalEmployees', 'presentToday', 'onLeave', 'pendingLeaveRequests',
-        'upcomingAppraisals', 'activeOnboardings', 'activeOffboardings',
-        'birthdaysThisMonth'
-      ])
+    } catch (e) {
+      console.error('Error loading hrms organization dashboard metrics order:', e)
     }
+    setCardOrder(DEFAULT_METRIC_ORDER)
   }, [profile?.role])
 
   const handleDragStart = (e: React.DragEvent, index: number) => {
@@ -81,9 +75,7 @@ export default function OrganizationDashboard() {
   const handleDragOver = (e: React.DragEvent, index: number) => {
     e.preventDefault()
     if (draggedIndex === null || draggedIndex === index) return
-    if (dragOverIndex !== index) {
-      setDragOverIndex(index)
-    }
+    if (dragOverIndex !== index) setDragOverIndex(index)
   }
 
   const handleDrop = (e: React.DragEvent, index: number) => {
@@ -91,16 +83,13 @@ export default function OrganizationDashboard() {
     if (draggedIndex === null) return
 
     const newOrder = [...cardOrder]
-    const draggedKey = newOrder[draggedIndex]
-
-    newOrder.splice(draggedIndex, 1)
+    const [draggedKey] = newOrder.splice(draggedIndex, 1)
     newOrder.splice(index, 0, draggedKey)
 
     setCardOrder(newOrder)
     if (profile?.role) {
       localStorage.setItem(`hrms_org_dashboard_metrics_order_${profile.role}`, JSON.stringify(newOrder))
     }
-
     setDraggedIndex(null)
     setDragOverIndex(null)
   }
@@ -110,14 +99,8 @@ export default function OrganizationDashboard() {
     setDragOverIndex(null)
   }
 
-  // Memoize navigation handlers to prevent unnecessary re-renders
-  const handleNavigateEmployees = useCallback(() => {
-    navigate('/hrms/employees')
-  }, [navigate])
-
-  const handleNavigateDocuments = useCallback(() => {
-    navigate('/hrms/ManageDocuments')
-  }, [navigate])
+  const handleNavigateEmployees = useCallback(() => navigate('/hrms/employees'), [navigate])
+  const handleNavigateDocuments = useCallback(() => navigate('/hrms/ManageDocuments'), [navigate])
 
   // Load dashboard stats
   useEffect(() => {
@@ -128,11 +111,8 @@ export default function OrganizationDashboard() {
     let isMounted = true
 
     const loadStats = async () => {
-      if (loadedOrgIdRef.current === undefined) {
-        setLoading(true)
-      }
+      if (loadedOrgIdRef.current === undefined) setLoading(true)
       setError(null)
-
       try {
         const data = await HrmsDashboardService.getOrganizationDashboard(organizationId || undefined)
         if (isMounted) {
@@ -141,15 +121,12 @@ export default function OrganizationDashboard() {
         }
       } catch (err) {
         console.error('Error loading dashboard:', err)
-        const message = err instanceof Error ? err.message : 'Failed to load dashboard'
         if (isMounted) {
-          setError(message)
+          setError(err instanceof Error ? err.message : 'Failed to load dashboard')
           loadedOrgIdRef.current = organizationId
         }
       } finally {
-        if (isMounted) {
-          setLoading(false)
-        }
+        if (isMounted) setLoading(false)
       }
     }
 
@@ -157,7 +134,7 @@ export default function OrganizationDashboard() {
     return () => { isMounted = false }
   }, [organizationId, profileLoading, organizationLoading, profile?.role, stats])
 
-  // Load leave requests for the new widgets
+  // Load leave requests
   useEffect(() => {
     if (!organizationId || organizationLoading) return
     let isMounted = true
@@ -179,7 +156,7 @@ export default function OrganizationDashboard() {
     return () => { isMounted = false }
   }, [organizationId, organizationLoading])
 
-  // Load attendance data for the new widget
+  // Load attendance summary
   useEffect(() => {
     if (!organizationId || organizationLoading) return
     let isMounted = true
@@ -198,7 +175,6 @@ export default function OrganizationDashboard() {
     return () => { isMounted = false }
   }, [organizationId, organizationLoading])
 
-  // Handle approve / reject from table
   const handleApproveLeave = useCallback(async (id: string) => {
     try {
       await fetch(`${API_BASE_URL}/api/leaves/approve`, {
@@ -225,7 +201,6 @@ export default function OrganizationDashboard() {
     }
   }, [])
 
-  // Show loader only during initial load when no stats are available
   const isHooksLoading = !profile && (profileLoading || organizationLoading)
   const shouldShowLoader = !stats && (isHooksLoading || loading)
 
@@ -238,7 +213,7 @@ export default function OrganizationDashboard() {
       <div className="mx-auto w-full max-w-7xl p-6">
         <div className="bg-white rounded-2xl shadow-lg border border-neutral-200 p-12 text-center">
           <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-6">
-            <i className="fas fa-building text-primary text-3xl"></i>
+            <i className="fas fa-building text-primary text-3xl" />
           </div>
           <h2 className="text-2xl font-bold text-neutral-900 mb-4">Select an Organization</h2>
           <p className="text-neutral-600 mb-8 max-w-md mx-auto">
@@ -261,26 +236,46 @@ export default function OrganizationDashboard() {
 
   const canApprove = profile?.role === 'hr' || profile?.role === 'organization' || profile?.role === 'administrator'
 
+  // Metric card definitions. Add or change a card here only.
+  const metricCards: Record<string, {
+    title: string
+    value: number
+    icon: string
+    variant: CardVariant
+    onClick?: () => void
+  }> = {
+    totalEmployees: { title: 'Total Employees', value: stats.totalEmployees, icon: 'fas fa-users', variant: 'primary', onClick: handleNavigateEmployees },
+    presentToday: { title: 'Present Today', value: stats.presentToday, icon: 'fas fa-check-circle', variant: 'success', onClick: () => navigate('/hrms/attendance?status=present') },
+    onLeave: { title: 'On Leave', value: stats.onLeave, icon: 'fas fa-calendar-minus', variant: 'warning', onClick: () => navigate('/hrms/leaves?tab=todayLeaves') },
+    pendingLeaveRequests: { title: 'Pending Leave Requests', value: stats.pendingLeaveRequests, icon: 'fas fa-clock', variant: 'info', onClick: () => navigate('/hrms/leaves?tab=requests&status=pending') },
+    upcomingAppraisals: { title: 'Upcoming Appraisals', value: stats.upcomingAppraisals, icon: 'fas fa-star', variant: 'primary', onClick: () => navigate('/hrms/performance') },
+    activeOnboardings: { title: 'Active Onboardings', value: stats.activeOnboardings, icon: 'fas fa-user-plus', variant: 'success', onClick: () => navigate('/hrms/onboarding') },
+    activeOffboardings: { title: 'Active Offboardings', value: stats.activeOffboardings, icon: 'fas fa-user-minus', variant: 'error', onClick: () => navigate('/hrms/offboarding') },
+    birthdaysThisMonth: { title: 'Birthdays This Month', value: stats.birthdaysThisMonth, icon: 'fas fa-birthday-cake', variant: 'info', onClick: () => navigate('/hrms/employees?highlight=birthdays') },
+    contractsExpiring: { title: 'Contracts Expiring', value: stats.contractsExpiring, icon: 'fas fa-file-contract', variant: 'warning', onClick: handleNavigateDocuments },
+  }
+
   return (
-    <div className="mx-auto w-full max-w-7xl p-6 space-y-6">
+    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 space-y-8">
 
-      {/* ─── Page header ─── */}
-      <div className="flex items-center gap-4">
-        <div className="w-11 h-11 bg-primary rounded-xl flex items-center justify-center shadow-md flex-shrink-0">
-          <i className="fas fa-building text-white text-lg" />
+      {/* Page header */}
+      <header className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-11 h-11 bg-primary rounded-xl flex items-center justify-center shadow-md flex-shrink-0">
+            <i className="fas fa-building text-white text-lg" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-2xl font-extrabold text-neutral-800 leading-tight truncate">Organization HRMS Dashboard</h1>
+            <p className="hrms-section-subtitle">Complete visibility across the organization</p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-2xl font-extrabold text-neutral-800 leading-tight">Organization HRMS Dashboard</h1>
-          <p className="hrms-section-subtitle">Complete visibility across the organization</p>
-        </div>
-      </div>
+      </header>
 
-      {/* ─── Notice board ─── */}
       {profile && <NoticeBoard profile={profile} />}
 
-      {/* ─── Metrics grid (draggable StatCards) ─── */}
-      <section>
-        <div className="flex items-center justify-between mb-3">
+      {/* Key metrics */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
           <h2 className="hrms-section-title flex items-center gap-2">
             <i className="fas fa-th-large text-primary text-sm" />
             Key Metrics
@@ -290,193 +285,69 @@ export default function OrganizationDashboard() {
           </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 sm:gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4 items-stretch">
           {cardOrder.map((key, index) => {
-            switch (key) {
-              case 'totalEmployees':
-                return (
-                  <StatCard
-                    key={key} title="Total Employees" value={stats.totalEmployees}
-                    icon="fas fa-users" variant="primary" onClick={handleNavigateEmployees}
-                    draggable={true}
-                    onDragStart={(e) => handleDragStart(e, index)}
-                    onDragOver={(e) => handleDragOver(e, index)}
-                    onDragEnd={handleDragEnd}
-                    onDrop={(e) => handleDrop(e, index)}
-                    isDragging={draggedIndex === index}
-                    isDragOver={dragOverIndex === index}
-                  />
-                )
-              case 'presentToday':
-                return (
-                  <StatCard
-                    key={key} title="Present Today" value={stats.presentToday}
-                    icon="fas fa-check-circle" variant="success"
-                    onClick={() => navigate('/hrms/attendance?status=present')}
-                    draggable={true}
-                    onDragStart={(e) => handleDragStart(e, index)}
-                    onDragOver={(e) => handleDragOver(e, index)}
-                    onDragEnd={handleDragEnd}
-                    onDrop={(e) => handleDrop(e, index)}
-                    isDragging={draggedIndex === index}
-                    isDragOver={dragOverIndex === index}
-                  />
-                )
-              case 'onLeave':
-                return (
-                  <StatCard
-                    key={key} title="On Leave" value={stats.onLeave}
-                    icon="fas fa-calendar-minus" variant="warning"
-                    onClick={() => navigate('/hrms/leaves?tab=todayLeaves')}
-                    draggable={true}
-                    onDragStart={(e) => handleDragStart(e, index)}
-                    onDragOver={(e) => handleDragOver(e, index)}
-                    onDragEnd={handleDragEnd}
-                    onDrop={(e) => handleDrop(e, index)}
-                    isDragging={draggedIndex === index}
-                    isDragOver={dragOverIndex === index}
-                  />
-                )
-              case 'pendingLeaveRequests':
-                return (
-                  <StatCard
-                    key={key} title="Pending Leave Requests" value={stats.pendingLeaveRequests}
-                    icon="fas fa-clock" variant="info"
-                    onClick={() => navigate('/hrms/leaves?tab=requests&status=pending')}
-                    draggable={true}
-                    onDragStart={(e) => handleDragStart(e, index)}
-                    onDragOver={(e) => handleDragOver(e, index)}
-                    onDragEnd={handleDragEnd}
-                    onDrop={(e) => handleDrop(e, index)}
-                    isDragging={draggedIndex === index}
-                    isDragOver={dragOverIndex === index}
-                  />
-                )
-              case 'upcomingAppraisals':
-                return (
-                  <StatCard
-                    key={key} title="Upcoming Appraisals" value={stats.upcomingAppraisals}
-                    icon="fas fa-star" variant="primary"
-                    onClick={() => navigate('/hrms/performance')}
-                    draggable={true}
-                    onDragStart={(e) => handleDragStart(e, index)}
-                    onDragOver={(e) => handleDragOver(e, index)}
-                    onDragEnd={handleDragEnd}
-                    onDrop={(e) => handleDrop(e, index)}
-                    isDragging={draggedIndex === index}
-                    isDragOver={dragOverIndex === index}
-                  />
-                )
-              case 'activeOnboardings':
-                return (
-                  <StatCard
-                    key={key} title="Active Onboardings" value={stats.activeOnboardings}
-                    icon="fas fa-user-plus" variant="success"
-                    onClick={() => navigate('/hrms/onboarding')}
-                    draggable={true}
-                    onDragStart={(e) => handleDragStart(e, index)}
-                    onDragOver={(e) => handleDragOver(e, index)}
-                    onDragEnd={handleDragEnd}
-                    onDrop={(e) => handleDrop(e, index)}
-                    isDragging={draggedIndex === index}
-                    isDragOver={dragOverIndex === index}
-                  />
-                )
-              case 'activeOffboardings':
-                return (
-                  <StatCard
-                    key={key} title="Active Offboardings" value={stats.activeOffboardings}
-                    icon="fas fa-user-minus" variant="error"
-                    onClick={() => navigate('/hrms/offboarding')}
-                    draggable={true}
-                    onDragStart={(e) => handleDragStart(e, index)}
-                    onDragOver={(e) => handleDragOver(e, index)}
-                    onDragEnd={handleDragEnd}
-                    onDrop={(e) => handleDrop(e, index)}
-                    isDragging={draggedIndex === index}
-                    isDragOver={dragOverIndex === index}
-                  />
-                )
-              case 'birthdaysThisMonth':
-                return (
-                  <StatCard
-                    key={key} title="Birthdays This Month" value={stats.birthdaysThisMonth}
-                    icon="fas fa-birthday-cake" variant="info"
-                    onClick={() => navigate('/hrms/employees?highlight=birthdays')}
-                    draggable={true}
-                    onDragStart={(e) => handleDragStart(e, index)}
-                    onDragOver={(e) => handleDragOver(e, index)}
-                    onDragEnd={handleDragEnd}
-                    onDrop={(e) => handleDrop(e, index)}
-                    isDragging={draggedIndex === index}
-                    isDragOver={dragOverIndex === index}
-                  />
-                )
-              case 'contractsExpiring':
-                return (
-                  <StatCard
-                    key={key} title="Contracts Expiring" value={stats.contractsExpiring}
-                    icon="fas fa-file-contract" variant="warning"
-                    onClick={handleNavigateDocuments}
-                    draggable={true}
-                    onDragStart={(e) => handleDragStart(e, index)}
-                    onDragOver={(e) => handleDragOver(e, index)}
-                    onDragEnd={handleDragEnd}
-                    onDrop={(e) => handleDrop(e, index)}
-                    isDragging={draggedIndex === index}
-                    isDragOver={dragOverIndex === index}
-                  />
-                )
-              default:
-                return null
-            }
+            const card = metricCards[key]
+            if (!card) return null
+            return (
+              <div key={key} className="h-full">
+                <StatCard
+                  title={card.title}
+                  value={card.value}
+                  icon={card.icon}
+                  variant={card.variant}
+                  onClick={card.onClick}
+                  draggable
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              </div>
+            )
           })}
         </div>
       </section>
 
-      {/* ─── Analytics row: Distribution + Leave + Attendance ─── */}
-      <section>
-        <h2 className="hrms-section-title flex items-center gap-2 mb-3">
+      {/* Analytics */}
+      <section className="space-y-3">
+        <h2 className="hrms-section-title flex items-center gap-2">
           <i className="fas fa-chart-pie text-primary text-sm" />
           Analytics Overview
         </h2>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <EmployeeDistributionWidget
-            organizationId={organizationId}
-            totalEmployees={stats.totalEmployees}
-          />
-          <LeaveOverviewWidget
-            leaveRequests={leaveRequests}
-            loading={leaveLoading}
-          />
-          <AttendanceOverviewWidget
-            attendance={attendanceData}
-            loading={attendanceLoading}
-          />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 items-stretch">
+          <div className="h-full min-w-0">
+            <EmployeeDistributionWidget organizationId={organizationId} totalEmployees={stats.totalEmployees} />
+          </div>
+          <div className="h-full min-w-0">
+            <LeaveOverviewWidget leaveRequests={leaveRequests} loading={leaveLoading} />
+          </div>
+          <div className="h-full min-w-0">
+            <AttendanceOverviewWidget attendance={attendanceData} loading={attendanceLoading} />
+          </div>
         </div>
       </section>
 
-      {/* ─── Birthdays & Leave requests table ─── */}
-      <section>
-        <h2 className="hrms-section-title flex items-center gap-2 mb-3">
+      {/* Recent activity */}
+      <section className="space-y-3">
+        <h2 className="hrms-section-title flex items-center gap-2">
           <i className="fas fa-list-alt text-primary text-sm" />
           Recent Activity
         </h2>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          {/* Birthdays – takes 1 col */}
-          <div className="lg:col-span-1">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 items-stretch">
+          <div className="h-full min-w-0 lg:col-span-1">
             <UpcomingBirthdaysWidget days={30} organizationId={organizationId} />
           </div>
-
-          {/* Attendance Summary Widget (existing) – visible on lg+ */}
-          <div className="lg:col-span-2">
+          <div className="h-full min-w-0 lg:col-span-2">
             <AttendanceSummaryWidget organizationId={organizationId} />
           </div>
         </div>
       </section>
 
-      {/* ─── Leave requests table ─── */}
-      <section>
+      {/* Leave requests */}
+      <section className="space-y-3">
         <RecentLeaveRequestsWidget
           leaveRequests={leaveRequests}
           loading={leaveLoading}
