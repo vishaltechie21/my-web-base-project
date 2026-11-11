@@ -1,0 +1,258 @@
+/ | guards=[] | element=RootRedirect
+/login | guards=[] | element=Login
+/privacy | guards=[] | element=PrivacyPolicy
+/terms | guards=[] | element=TermsOfService
+/support | guards=[] | element=Support
+/dashboard | guards=[] | element=DashboardRoute
+/no-access | guards=[] | element=NoAccess
+/permission | guards=[AuthorizedRoute(feature="team_management" permissionBypass={["module_access_team"]} permissionExemptRoles={[ "organization", "administrator", "other", ]})] | element=PermissionsPage
+/leads | guards=[CRMLeadGuard] | element=Leads
+/leads/agent/:agentId | guards=[CRMLeadGuard] | element=Leads
+/leads/profile/:id | guards=[CRMLeadGuard(requireProfile={true})] | element=LeadProfile
+/lead_whatsapp/:phoneNumber | guards=[CRMLeadGuard] | element=LeadWhatsapp
+/live-messages | guards=[AuthorizedRoute(feature="live_messages")] | element=LiveMessages
+/deals | guards=[CRMDealGuard(type="all")] | element=Deals
+/deals/profile/:id | guards=[CRMDealGuard(type="all")] | element=LeadProfile
+/deals/won | guards=[CRMDealGuard(type="won")] | element=Deals
+/deals/lost | guards=[CRMDealGuard(type="lost")] | element=Deals
+/deals/reopen | guards=[CRMDealGuard(type="reopen")] | element=Deals
+/deals/unit-release-requests | guards=[AuthorizedRoute(feature="deals")] | element=UnitReleaseRequestsRouter
+/hrms/performance | guards=[AuthorizedRoute(feature="hrms")] | element=MyPerformance
+/hrms/team-performance | guards=[AuthorizedRoute(feature="hrms")] | element=TeamPerformance
+/hrms/performance/employee/:employeeId | guards=[AuthorizedRoute(feature="hrms")] | element=EmployeePerformancePage
+/hrms/performance/analytics | guards=[AuthorizedRoute(feature="hrms")] | element=OrganizationAnalytics
+/performance | guards=[CRMTaskGuard(type="performance")] | element=PerformanceDashboard
+/performance/agent/:agentId | guards=[CRMTaskGuard(type="performance")] | element=AgentPerformanceReport
+/my-team | guards=[AuthorizedRoute(feature="team_management" permissionBypass={["module_access_team"]})] | element=TeamPageRouter
+/team/create | guards=[AuthorizedRoute(feature="team_management" permissionBypass={[ "add_agents", "add_managers", "create_employees", ]})] | element=CreateUser
+/inventory/overdue-units | guards=[AuthorizedRoute(feature="units")] | element=OverdueUnits
+/inventory/overdue-price-units | guards=[AuthorizedRoute(feature="units")] | element=OverduePriceUnits
+/tools/notification | guards=[AuthorizedRoute(permissionExemptRoles={["administrator"]})] | element=CommunicationsTest
+/organizations | guards=[] | element=Organizations
+/organizations/updateAdmin | guards=[] | element=AddOrganization
+/organizations/:id | guards=[] | element=OrganizationDetails
+/organizations/tokens | guards=[] | element=OrganizationTokens
+/my-organization | guards=[AuthorizedRoute(feature="team_management")] | element=MyOrganization
+/my-organization/:id | guards=[AuthorizedRoute(feature="team_management")] | element=MyOrganization
+/organizations/:id/team | guards=[AuthorizedRoute(feature="team_management")] | element=MyOrganization
+/organization/team/create | guards=[AuthorizedRoute(feature="team_management" permissionBypass={[ "add_agents", "add_managers", "create_employees", ]})] | element=CreateUser
+/lead-management | guards=[AuthorizedRoute(feature="assignment_rules" permissionBypass={["manage_assignment_rules"]})] | element=LeadManagement
+/lead-management/create | guards=[AuthorizedRoute(feature="assignment_rules" permissionBypass={["manage_assignment_rules"]})] | element=CreateAssignmentRule
+/lead-management/edit/:ruleId | guards=[AuthorizedRoute(feature="assignment_rules" permissionBypass={["manage_assignment_rules"]})] | element=CreateAssignmentRule
+/leads/new | guards=[] | element=RoleBasedRedirect
+/leads/create-leads | guards=[AuthorizedRoute(feature="leads" permissionBypass={["access_leads"]})] | element=LeadForm
+/leads/import | guards=[AuthorizedRoute(feature="leads" permissionBypass={["export_leads"]})] | element=ImportLeads
+/leads/import/create-sample | guards=[AuthorizedRoute(feature="leads" permissionBypass={["export_leads"]})] | element=CreateSampleFilePage
+/integrations | guards=[AuthorizedRoute(feature="integrations")] | element=AdPlatforms
+/integrations/google-ads/callback | guards=[AuthorizedRoute(feature="integrations")] | element=GoogleAdsCallback
+/integrations/meta-ads/callback | guards=[AuthorizedRoute(feature="integrations")] | element=MetaAdsCallback
+/integrations/linkedin-ads/callback | guards=[AuthorizedRoute(feature="integrations")] | element=LinkedInAdsCallback
+/integrations/x-ads/callback | guards=[AuthorizedRoute(feature="integrations")] | element=XAdsCallback
+/integrations/tata-tele | guards=[AuthorizedRoute(feature="integrations")] | element=TataTeleConfig
+/integrations/caller-desk | guards=[AuthorizedRoute(feature="integrations")] | element=CallerDeskConfig
+/integrations/ivr-wale | guards=[AuthorizedRoute(feature="integrations")] | element=IvrWaleConfig
+/integrations/meta-webhook-config | guards=[AuthorizedRoute(feature="integrations")] | element=MetaWebhookConfig
+/integrations/setup/ad-platforms | guards=[AuthorizedRoute(feature="integrations")] | element=AdPlatforms
+/integrations/meta-ads/manual | guards=[AuthorizedRoute(feature="integrations")] | element=MetaManualLinkPage
+/integrations/setup/calling | guards=[AuthorizedRoute(feature="integrations")] | element=CallingPlatforms
+/integrations/setup/website | guards=[AuthorizedRoute(feature="integrations")] | element=WebsiteIntegrations
+/integrations/setup/webhook | guards=[AuthorizedRoute(feature="integrations")] | element=WebhookIntegrations
+/integrations/whatsapp/templates | guards=[AuthorizedRoute(feature="integrations" permissions="access_whatsapp" permissionExemptRoles={["organization"]})] | element=WhatsAppTemplates
+/integrations/whatsapp/conversations | guards=[AuthorizedRoute(feature="integrations" permissions="access_whatsapp" permissionExemptRoles={["organization"]})] | element=WhatsAppConversations
+/integrations/whatsapp/data | guards=[AuthorizedRoute(feature="integrations" permissions="access_whatsapp" permissionExemptRoles={["organization"]})] | element=WhatsAppHistory
+/integrations/whatsapp/workflow | guards=[AuthorizedRoute(feature="integrations" permissions="access_whatsapp" permissionExemptRoles={["organization"]})] | element=WhatsAppWorkflow
+/integrations/whatsapp/workflow/:id | guards=[AuthorizedRoute(feature="integrations" permissions="access_whatsapp" permissionExemptRoles={["organization"]})] | element=WhatsAppWorkflowBuilder
+/integrations/whatsapp/demo-chat | guards=[AuthorizedRoute(feature="integrations" permissions="access_whatsapp" permissionExemptRoles={["organization"]})] | element=WhatsAppDemoChat
+/google-ads/dashboard | guards=[AuthorizedRoute(feature="integrations" permissions="access_google_ads" permissionExemptRoles={["organization"]})] | element=GoogleAdsDashboard
+/google-ads/campaigns | guards=[AuthorizedRoute(feature="integrations" permissions="access_google_ads" permissionExemptRoles={["organization"]})] | element=GoogleAdsCampaigns
+/google-ads/campaigns/:campaignId | guards=[AuthorizedRoute(feature="integrations" permissions="access_google_ads" permissionExemptRoles={["organization"]})] | element=GoogleAdsCampaignDetails
+/google-ads/ad-groups | guards=[AuthorizedRoute(feature="integrations" permissions="access_google_ads" permissionExemptRoles={["organization"]})] | element=GoogleAdsAdGroups
+/google-ads/ad-groups/:adGroupId | guards=[AuthorizedRoute(feature="integrations" permissions="access_google_ads" permissionExemptRoles={["organization"]})] | element=GoogleAdsAdGroupDetails
+/google-ads/keywords | guards=[AuthorizedRoute(feature="integrations" permissions="access_google_ads" permissionExemptRoles={["organization"]})] | element=GoogleAdsKeywords
+/google-ads/keywords/:criterionId | guards=[AuthorizedRoute(feature="integrations" permissions="access_google_ads" permissionExemptRoles={["organization"]})] | element=GoogleAdsKeywordDetails
+/google-ads/ads | guards=[AuthorizedRoute(feature="integrations" permissions="access_google_ads" permissionExemptRoles={["organization"]})] | element=GoogleAdsAds
+/google-ads/ads/:adId | guards=[AuthorizedRoute(feature="integrations" permissions="access_google_ads" permissionExemptRoles={["organization"]})] | element=GoogleAdsAdDetails
+/google-ads/reports | guards=[AuthorizedRoute(feature="integrations" permissions="access_google_ads" permissionExemptRoles={["organization"]})] | element=GoogleAdsReports
+/google-ads/conversions | guards=[AuthorizedRoute(feature="integrations" permissions="access_google_ads" permissionExemptRoles={["organization"]})] | element=GoogleAdsConversions
+/google-ads/conversions/:conversionId | guards=[AuthorizedRoute(feature="integrations" permissions="access_google_ads" permissionExemptRoles={["organization"]})] | element=GoogleAdsConversionDetails
+/google-ads/audiences | guards=[AuthorizedRoute(feature="integrations" permissions="access_google_ads" permissionExemptRoles={["organization"]})] | element=GoogleAdsAudiences
+/google-ads/bidding | guards=[AuthorizedRoute(feature="integrations" permissions="access_google_ads" permissionExemptRoles={["organization"]})] | element=GoogleAdsBiddingStrategies
+/google-ads/optimization | guards=[AuthorizedRoute(feature="integrations" permissions="access_google_ads" permissionExemptRoles={["organization"]})] | element=GoogleAdsOptimization
+/google-ads/search-terms | guards=[AuthorizedRoute(feature="integrations" permissions="access_google_ads" permissionExemptRoles={["organization"]})] | element=GoogleAdsSearchTerms
+/calls | guards=[CRMCallGuard(type="ivrwale")] | element=IvrWalePage
+/calls/history | guards=[CRMCallGuard(type="history")] | element=CallHistoryPage
+/calls/live | guards=[CRMCallGuard(type="live")] | element=CallerLivePage
+/calls/:callId | guards=[CRMCallGuard(type="history")] | element=CallDetails
+/calls/missed | guards=[CRMCallGuard(type="history")] | element=MissedCalls
+/calls/completed | guards=[CRMCallGuard(type="history")] | element=CompletedCalls
+/calls/caller-desk | guards=[CRMCallGuard(type="caller-desk")] | element=CallerDeskPage
+/calls/ivr-wale | guards=[CRMCallGuard(type="ivrwale")] | element=IvrWalePage
+/organization/calls/tata-tele | guards=[CRMCallGuard(type="history")] | element=TataTelePage
+/organization/calls/history | guards=[CRMCallGuard(type="history")] | element=CallHistoryPage
+/organization/calls/caller-desk | guards=[CRMCallGuard(type="caller-desk")] | element=CallerDeskPage
+/organization/calls/ivr-wale | guards=[CRMCallGuard(type="ivrwale")] | element=IvrWalePage
+/organization/calls/live | guards=[CRMCallGuard(type="live")] | element=CallerLivePage
+/activities | guards=[CRMTaskGuard(type="open")] | element=Activities
+/activities/closed | guards=[CRMTaskGuard(type="closed")] | element=Activities
+/activities/:taskId | guards=[CRMTaskGuard(type="open")] | element=Activities
+/activities/new | guards=[CRMTaskGuard(type="open")] | element=Activities
+/activities/new/:taskType | guards=[CRMTaskGuard(type="open")] | element=Activities
+/support-tickets | guards=[AuthorizedRoute(feature="support_tickets")] | element=SupportTickets
+/support-tickets/view/:ticketId | guards=[AuthorizedRoute(feature="support_tickets")] | element=SupportTicketDetail
+/inventory/dashboard | guards=[AuthorizedRoute(feature="units" permissions="access_inventory_dashboard" permissionExemptRoles={['organization', 'administrator']} module="units" action="dashboard")] | element=InventoryDashboard
+/inventory/details | guards=[AuthorizedRoute(feature="units")] | element=InventoryStatusDetails
+/projects | guards=[AuthorizedRoute(feature="units")] | element=Projects
+/manage-inventory | guards=[AuthorizedRoute(feature="units")] | element=ManageInventory
+/projects/new | guards=[AuthorizedRoute(feature="units" permissions="can_add_projects")] | element=CreateProject
+/projects/:id | guards=[AuthorizedRoute(feature="units")] | element=ProjectDetail
+/projects/:id/edit | guards=[AuthorizedRoute(feature="units" permissions="can_edit_projects")] | element=EditProject
+/subscriptions/plans | guards=[RoleOnlyRoute(roles={["administrator"]})] | element=PlanManagement
+/subscriptions/active | guards=[RoleOnlyRoute(roles={["administrator"]})] | element=ClientSubscriptions
+/subscriptions/create | guards=[RoleOnlyRoute(roles={["administrator"]})] | element=CreateSubscription
+/subscriptions/requests | guards=[RoleOnlyRoute(roles={["administrator"]})] | element=SubscriptionRequests
+/my-subscription | guards=[RoleOnlyRoute(roles={["organization"]})] | element=MySubscription
+/profile | guards=[] | element=ProfileSettings
+/hrms | guards=[HrmsModuleGuard] | element=HRMSDashboard
+/hrms/employees | guards=[AuthorizedRoute(feature="hrms_employees")] | element=Employees
+/hrms/employees/:id | guards=[AuthorizedRoute(feature="hrms_employees")] | element=EmployeeProfile
+/hrms/attendance | guards=[AuthorizedRoute(feature="hrms_attendance" permissions="manage_attendance")] | element=Attendance
+/hrms/attendance/manual | guards=[AuthorizedRoute(feature="hrms_attendance" permissions="manage_manual_attendance")] | element=ManualAttendance
+/hrms/shifts | guards=[AuthorizedRoute(feature="hrms_attendance")] | element=WorkingShifts
+/hrms/attendance/employee/:employeeId | guards=[AuthorizedRoute(feature="hrms_attendance")] | element=EmployeeAttendanceDetail
+/hrms/attendance/today | guards=[AuthorizedRoute(feature="hrms_attendance")] | element=TodayAttendanceManagement
+/hrms/today-attendance | guards=[AuthorizedRoute(feature="hrms_attendance")] | element=TodayAttendanceManagement
+/hrms/leaves | guards=[AuthorizedRoute(feature="hrms_leaves")] | element=Leaves
+/hrms/leaves/policy | guards=[AuthorizedRoute(feature="hrms_leaves")] | element=LeavePolicy
+/hrms/leaves/approvals | guards=[AuthorizedRoute(feature="hrms_leaves")] | element=LeaveApprovals
+/hrms/leaves/apply | guards=[AuthorizedRoute(feature="hrms_leaves")] | element=LeaveApply
+/hrms/leaves/balance | guards=[AuthorizedRoute(feature="hrms_leaves")] | element=LeaveBalance
+/hrms/leaves/team | guards=[AuthorizedRoute(feature="hrms_leaves")] | element=TeamLeaves
+/hrms/performance-management | guards=[AuthorizedRoute(feature="hrms_performance")] | element=Performance
+/hrms/documents | guards=[AuthorizedRoute(feature="hrms_documents")] | element=Documents
+/hrms/ManageDocuments | guards=[AuthorizedRoute(feature="hrms_documents")] | element=ManageDocuments
+/hrms/team-documents | guards=[AuthorizedRoute(feature="hrms_documents")] | element=TeamDocuments
+/hrms/tasks | guards=[AuthorizedRoute(feature="hrms_tasks")] | element=Tasks
+/hrms/appraisal | guards=[AuthorizedRoute(feature="hrms_appraisal")] | element=AppraisalDashboard
+/hrms/appraisal/:id | guards=[AuthorizedRoute(feature="hrms_appraisal")] | element=EmployeeAppraisalView
+/hrms/profile | guards=[AuthorizedRoute(feature="hrms_attendance")] | element=HrmsProfileSettings
+/hrms/onboarding | guards=[AuthorizedRoute(feature="hrms_onboarding")] | element=Onboarding
+/hrms/onboarding/create | guards=[AuthorizedRoute(feature="hrms_onboarding")] | element=CreateOnboarding
+/hrms/onboarding/checklists | guards=[AuthorizedRoute(feature="hrms_onboarding")] | element=OnboardingChecklists
+/hrms/onboarding/:id | guards=[AuthorizedRoute(feature="hrms_onboarding")] | element=OnboardingDetail
+/hrms/offboarding | guards=[AuthorizedRoute(feature="hrms_onboarding")] | element=Offboarding
+/hrms/offboarding/create | guards=[AuthorizedRoute(feature="hrms_onboarding")] | element=CreateOffboarding
+/hrms/offboarding/checklists | guards=[AuthorizedRoute(feature="hrms_onboarding")] | element=OffboardingChecklists
+/hrms/offboarding/:id | guards=[AuthorizedRoute(feature="hrms_onboarding")] | element=OffboardingDetail
+/hrms/offboarding/my | guards=[AuthorizedRoute(feature="hrms_onboarding")] | element=MyOffboardingStatus
+/hrms/job-applications | guards=[AuthorizedRoute(feature="hrms_recruitment")] | element=JobApplicationsDashboard
+/hrms/job-applications/:id | guards=[AuthorizedRoute(feature="hrms_recruitment")] | element=JobApplicationDetail
+/hrms/recruitment/create-application | guards=[AuthorizedRoute(feature="hrms_recruitment")] | element=CreateApplication
+/hrms/recruitment | guards=[AuthorizedRoute(feature="hrms_recruitment")] | element=RecruitmentDashboard
+/hrms/recruitment/:id | guards=[AuthorizedRoute(feature="hrms_recruitment")] | element=RecruitmentDetail
+/hrms/payroll | guards=[AuthorizedRoute(feature="hrms_payroll" permissionBypass={["manage_payroll_management", "view_payroll"]})] | element=NativePayrollDashboard
+/hrms/my-salary | guards=[] | element=MySalary
+/hrms/biometric | guards=[AuthorizedRoute(feature="hrms_attendance")] | element=BiometricIntegration
+/org/hr/list | guards=[AuthorizedRoute(feature="hrms_employees")] | element=OrganizationHrList
+/org/hr/create | guards=[AuthorizedRoute(feature="hrms_employees")] | element=CreateHr
+/org/hr/assign | guards=[AuthorizedRoute(feature="hrms_employees")] | element=AssignHr
+/hr/employees | guards=[AuthorizedRoute(feature="hrms_employees")] | element=HrEmployees
+/hr/leaves | guards=[AuthorizedRoute(feature="hrms_leaves")] | element=HrLeaves
+/hr/attendance | guards=[AuthorizedRoute(feature="hrms_attendance" permissions="manage_attendance")] | element=Attendance
+/hr/notices | guards=[AuthorizedRoute(feature="hrms_attendance")] | element=ManageNotices
+/hr/notices/create | guards=[AuthorizedRoute(feature="hrms_attendance")] | element=CreateNotice
+/hrms/department | guards=[AuthorizedRoute(feature="hrms_departments")] | element=Departments
+/feedback | guards=[] | element=FeedbackList
+/feedback/create | guards=[] | element=CreateFeedback
+/feedback/:id | guards=[] | element=FeedbackDetail
+/channel-partner/dashboard | guards=[AuthorizedRoute] | element=Dashboard
+/channel-partner/leads | guards=[AuthorizedRoute(feature="leads")] | element=Leads
+/channel-partner/leads/create | guards=[AuthorizedRoute(feature="leads")] | element=LeadForm
+/channel-partner/deals | guards=[AuthorizedRoute(feature="deals")] | element=Deals
+/channel-partner/deals/won | guards=[AuthorizedRoute(feature="deals")] | element=Deals
+/channel-partner/deals/lost | guards=[AuthorizedRoute(feature="deals")] | element=Deals
+/channel-partner/deals/reopen-requests | guards=[AuthorizedRoute(feature="deals")] | element=Deals
+/channel-partner/deals/unit-release-requests | guards=[AuthorizedRoute(feature="deals")] | element=AgentUnitReleaseRequests
+/channel-partner/inventory/overdue-units | guards=[AuthorizedRoute(feature="units")] | element=OverdueUnits
+/channel-partner/inventory/overdue-price-units | guards=[AuthorizedRoute(feature="units")] | element=OverduePriceUnits
+/channel-partner/calls/history | guards=[AuthorizedRoute(feature="calling")] | element=IvrWalePage
+/channel-partner/calls/completed | guards=[AuthorizedRoute(feature="calling")] | element=CompletedCalls
+/channel-partner/calls/missed | guards=[AuthorizedRoute(feature="calling")] | element=MissedCalls
+/channel-partner/tasks/open | guards=[AuthorizedRoute(feature="tasks")] | element=Activities
+/channel-partner/tasks/closed | guards=[AuthorizedRoute(feature="tasks")] | element=Activities
+/organization/dashboard | guards=[AuthorizedRoute] | element=Dashboard
+/organization/leads | guards=[AuthorizedRoute(feature="leads")] | element=Leads
+/organization/leads/create | guards=[AuthorizedRoute(feature="leads")] | element=LeadForm
+/organization/leads/import | guards=[AuthorizedRoute(feature="leads")] | element=ImportLeads
+/organization/leads/import/create-sample | guards=[AuthorizedRoute(feature="leads")] | element=CreateSampleFilePage
+/organization/deals | guards=[AuthorizedRoute(feature="deals")] | element=Deals
+/organization/deals/won | guards=[AuthorizedRoute(feature="deals")] | element=Deals
+/organization/deals/lost | guards=[AuthorizedRoute(feature="deals")] | element=Deals
+/organization/deals/reopen | guards=[AuthorizedRoute(feature="deals")] | element=Deals
+/organization/calls | guards=[AuthorizedRoute(feature="calling")] | element=IvrWalePage
+/organization/calls/completed | guards=[AuthorizedRoute(feature="calling")] | element=CompletedCalls
+/organization/calls/missed | guards=[AuthorizedRoute(feature="calling")] | element=MissedCalls
+/organization/calls/:callId | guards=[AuthorizedRoute(feature="calling")] | element=CallDetails
+/organization/tasks/open | guards=[AuthorizedRoute(feature="tasks")] | element=Activities
+/organization/tasks/closed | guards=[AuthorizedRoute(feature="tasks")] | element=Activities
+/organization/integrations/ad-platforms | guards=[AuthorizedRoute(feature="integrations")] | element=AdPlatforms
+/organization/integrations/calling | guards=[AuthorizedRoute(feature="integrations")] | element=CallingPlatforms
+/organization/integrations/website | guards=[AuthorizedRoute(feature="integrations")] | element=WebsiteIntegrations
+/organization/integrations/webhook | guards=[AuthorizedRoute(feature="integrations")] | element=WebhookIntegrations
+/organization/integrations/whatsapp/templates | guards=[AuthorizedRoute(feature="integrations")] | element=WhatsAppTemplates
+/organization/integrations/whatsapp/conversations | guards=[AuthorizedRoute(feature="integrations")] | element=WhatsAppConversations
+/organization/integrations/whatsapp/workflow | guards=[AuthorizedRoute(feature="integrations")] | element=WhatsAppWorkflow
+/organization/integrations/whatsapp/demo-chat | guards=[AuthorizedRoute(feature="integrations")] | element=WhatsAppDemoChat
+/organization/integrations/whatsapp/data | guards=[AuthorizedRoute(feature="integrations")] | element=WhatsAppHistory
+/organization/rules/lead | guards=[AuthorizedRoute(feature="assignment_rules" permissionBypass={["manage_assignment_rules"]})] | element=LeadManagement
+/organization/rules/lead/create | guards=[AuthorizedRoute(feature="assignment_rules" permissionBypass={["manage_assignment_rules"]})] | element=CreateAssignmentRule
+/organization/rules/lead/edit/:ruleId | guards=[AuthorizedRoute(feature="assignment_rules" permissionBypass={["manage_assignment_rules"]})] | element=CreateAssignmentRule
+/organization/team | guards=[AuthorizedRoute(feature="team_management")] | element=MyOrganization
+/organization/team/create | guards=[AuthorizedRoute(feature="team_management" permissionBypass={[ "add_agents", "add_managers", "create_employees", ]})] | element=CreateUser
+/organization/projects | guards=[AuthorizedRoute(feature="units")] | element=Projects
+/organization/inventory/overdue-units | guards=[AuthorizedRoute(feature="units")] | element=OverdueUnits
+/organization/inventory/overdue-price-units | guards=[AuthorizedRoute(feature="units")] | element=OverduePriceUnits
+/organization/analytics | guards=[AuthorizedRoute(feature="analytics")] | element=OrganizationAnalyticsCRM
+/organization/analytics/property/:id | guards=[AuthorizedRoute(feature="analytics")] | element=PropertyAnalyticsDetail
+/organization/analytics/metric/:type | guards=[AuthorizedRoute(feature="analytics")] | element=AnalyticsMetricDetail
+/superadmin/dashboard | guards=[AuthorizedRoute] | element=Dashboard
+/superadmin/leads | guards=[AuthorizedRoute(feature="leads")] | element=Leads
+/superadmin/deals | guards=[AuthorizedRoute(feature="deals")] | element=Deals
+/superadmin/deals/won | guards=[AuthorizedRoute(feature="deals")] | element=Deals
+/superadmin/deals/lost | guards=[AuthorizedRoute(feature="deals")] | element=Deals
+/superadmin/deals/reopen | guards=[AuthorizedRoute(feature="deals")] | element=Deals
+/superadmin/organizations | guards=[AuthorizedRoute] | element=Organizations
+/superadmin/organizations/alsdmlaiwwo4gdfogoenereo | guards=[AuthorizedRoute] | element=AddOrganization
+/superadmin/organizations/tokens | guards=[AuthorizedRoute] | element=OrganizationTokens
+/superadmin/users | guards=[AuthorizedRoute] | element=UsersList
+/superadmin/channel-partners | guards=[AuthorizedRoute] | element=ManageChannelPartners
+/superadmin/independent-team | guards=[AuthorizedRoute] | element=ManageIndependentTeam
+/organization/channel-partners | guards=[AuthorizedRoute] | element=ManageChannelPartners
+/organization/independent-team | guards=[AuthorizedRoute] | element=ManageIndependentTeam
+/superadmin/inventory/overdue-units | guards=[AuthorizedRoute(feature="units")] | element=OverdueUnits
+/superadmin/inventory/overdue-price-units | guards=[AuthorizedRoute(feature="units")] | element=OverduePriceUnits
+/superadmin/analytics | guards=[AuthorizedRoute(feature="analytics")] | element=OrganizationAnalyticsCRM
+/superadmin/inventory/dashboard | guards=[AuthorizedRoute(feature="units")] | element=InventoryDashboard
+/active-sessions | guards=[AuthorizedRoute(permissions="access_team_sessions" permissionExemptRoles={['organization', 'administrator']} module="sessions" action="view")] | element=ActiveSessions
+/performance-reports | guards=[AuthorizedRoute(permissions="access_performance_reports" permissionExemptRoles={['organization', 'administrator']} module="sessions" action="reports")] | element=ReportsPage
+/settings/database-studio | guards=[RoleOnlyRoute(roles={['administrator']})] | element=DatabaseStudio
+/activity-logs | guards=[AuthorizedRoute] | element=ActivityLogs
+/accounts | guards=[] | element=Navigate(to="/accounts/dashboard" replace)
+/accounts/dashboard | guards=[] | element=AccountsDashboard
+/accounts/vouchers/:type | guards=[] | element=VoucherListPage
+/accounts/sales/:type | guards=[] | element=VoucherListPage
+/accounts/purchase/:type | guards=[] | element=VoucherListPage
+/accounts/automation/:type | guards=[] | element=VoucherListPage
+/accounts/banking/:subpage | guards=[] | element=VoucherListPage
+/accounts/gst/:subpage | guards=[] | element=VoucherListPage
+/accounts/budgets/:subpage | guards=[] | element=VoucherListPage
+/accounts/period-close/:subpage | guards=[] | element=VoucherListPage
+/accounts/audit/:subpage | guards=[] | element=VoucherListPage
+/accounts/controls/:subpage | guards=[] | element=VoucherListPage
+/accounts/approvals/:type | guards=[] | element=VoucherListPage
+/accounts/masters/:entity | guards=[] | element=MastersListPage
+/accounts/reports/:reportId | guards=[] | element=AccountsReportsPage
+/accounts/settings/:subpage | guards=[] | element=MastersListPage
+/agent/* | guards=[] | element=RoleBasedRedirect
+/manager/* | guards=[] | element=RoleBasedRedirect
+/other/* | guards=[] | element=RoleBasedRedirect
+* | guards=[] | element=RoleBasedRedirect

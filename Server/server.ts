@@ -53,7 +53,6 @@ import toolsRoutes from './src/routes/tools.js';
 import allUserRoutes from './src/routes/users.js';
 import databaseStudioRoutes from './src/routes/databaseStudio.js';
 import sessionContextRoutes from './src/routes/sessionContext.js';
-import payrollRoutes from './src/routes/payroll.js';
 import biometricRoutes from './src/routes/biometric.js';
 import hrRoutes from './src/routes/hr.js';
 import hrmsDashboardRoutes from './src/routes/hrmsDashboard.js';
@@ -489,7 +488,6 @@ app.use('/api/ai-calling', aiCallingRoutes);
 app.use('/', tataTeleRoutes);
 app.use('/', callerdeskRoutes);
 app.use('/', ivrWaleRoutes);
-app.use('/', payrollRoutes);
 app.use('/', biometricRoutes);
 app.use('/', hrmsDocumentRoutes);
 app.use('/', employeeTimelineRoutes);
@@ -942,24 +940,24 @@ server.listen(SERVER_CONFIG.PORT, () => {
     console.log('ℹ️ Biometric Sync Scheduler is disabled via environment configuration');
   }
 
-  // Sync code-owned subscription catalog before subscription jobs run.
-  void (async () => {
-    try {
-      const result = await OrgSubscriptionService.syncDefaultCatalog();
-      console.log(
-        `[Subscription] Catalog synced: ${result.insertedPlans} plans inserted, ${result.insertedAddons} add-ons inserted, ${result.updatedAddonMetadata} add-on metadata rows refreshed`
-      );
-    } catch (error) {
-      console.error('[Subscription] Failed to sync default catalog:', error);
-    }
+  // Sync code-owned subscription catalog & initialize jobs — only when subscriptions are enabled.
+  if (process.env.ENABLE_SUBSCRIPTIONS === 'true' || process.env.ENABLE_SUBSCRIPTION_JOBS === 'true') {
+    void (async () => {
+      try {
+        const result = await OrgSubscriptionService.syncDefaultCatalog();
+        console.log(
+          `[Subscription] Catalog synced: ${result.insertedPlans} plans inserted, ${result.insertedAddons} add-ons inserted, ${result.updatedAddonMetadata} add-on metadata rows refreshed`
+        );
+      } catch (error) {
+        console.error('[Subscription] Failed to sync default catalog:', error);
+      }
 
-    initializeSubscriptionJobs();
-  })();
-  // Initialize Subscription SaaS Jobs
-  if (process.env.ENABLE_SUBSCRIPTION_JOBS === 'true') {
-    initializeSubscriptionJobs();
+      if (process.env.ENABLE_SUBSCRIPTION_JOBS === 'true') {
+        initializeSubscriptionJobs();
+      }
+    })();
   } else {
-    console.log('ℹ️ Subscription SaaS Jobs are disabled via environment configuration');
+    console.log('ℹ️ Subscriptions are disabled via environment configuration; skipping catalog sync and jobs.');
   }
 
   // Initialize IVRWale Fallback Sync Jobs

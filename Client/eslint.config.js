@@ -38,4 +38,100 @@ export default defineConfig([
       ],
     },
   },
+  {
+    files: ['src/modules/crm/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            '@hrms',
+            '@hrms/*',
+            '@accounts',
+            '@accounts/*',
+            '@admin',
+            '@admin/*',
+            '@app',
+            '@app/*',
+            '**/modules/hrms/**',
+            '**/modules/accounts/**',
+            '**/modules/admin/**',
+            '**/src/app/**',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/modules/hrms/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            '@crm',
+            '@crm/*',
+            '@accounts',
+            '@accounts/*',
+            '@admin',
+            '@admin/*',
+            '@app',
+            '@app/*',
+            '**/modules/crm/**',
+            '**/modules/accounts/**',
+            '**/modules/admin/**',
+            '**/src/app/**',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/modules/accounts/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            '@crm',
+            '@crm/*',
+            '@hrms',
+            '@hrms/*',
+            '@admin',
+            '@admin/*',
+            '@app',
+            '@app/*',
+            '**/modules/crm/**',
+            '**/modules/hrms/**',
+            '**/modules/admin/**',
+            '**/src/app/**',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/modules/admin/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            '@crm',
+            '@crm/*',
+            '@hrms',
+            '@hrms/*',
+            '@accounts',
+            '@accounts/*',
+            '@app',
+            '@app/*',
+            '**/modules/crm/**',
+            '**/modules/hrms/**',
+            '**/modules/accounts/**',
+            '**/src/app/**',
+          ],
+        },
+      ],
+    },
+  },
 ])

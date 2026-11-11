@@ -20,7 +20,19 @@
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true,
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+
+    /* Path aliases – refactor/client-structure */
+    "baseUrl": ".",
+    "paths": {
+      "@app/*":      ["src/app/*"],
+      "@core/*":     ["src/core/*"],
+      "@shared/*":   ["src/shared/*"],
+      "@crm/*":      ["src/modules/crm/*"],
+      "@hrms/*":     ["src/modules/hrms/*"],
+      "@accounts/*": ["src/modules/accounts/*"],
+      "@admin/*":    ["src/modules/admin/*"]
+    }
   },
   "include": ["src"]
 }
