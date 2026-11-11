@@ -46,6 +46,8 @@ jobs:
           VITE_BACKEND_URL: https://hrms-api-hhfedphyfahzgehb.eastasia-01.azurewebsites.net
           VITE_SOCKET_URL: https://hrms-api-hhfedphyfahzgehb.eastasia-01.azurewebsites.net
           VITE_APP_URL: https://hrms-api-hhfedphyfahzgehb.eastasia-01.azurewebsites.net
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 
         with:
           azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_PURPLE_DESERT_0424C6E00 }}
