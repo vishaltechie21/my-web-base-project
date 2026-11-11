@@ -6,6 +6,7 @@ import type {
   RunEmployeeStatus,
   PayrollAuditLog,
   EmployeeSalaryAssignment,
+  MonthlyAttendanceAggregate,
 } from '../types';
 import { calculateSalary } from '../engine/calculator';
 import {
@@ -23,7 +24,11 @@ import { StatutoryConfigService } from './statutoryConfigService';
 import { PayrollSettingsService } from './payrollSettingsService';
 import { PayrollAdjustmentService } from './payrollAdjustmentService';
 import { LoanService } from './loanService';
-import { fetchHrmsRosterEmployees, fetchPayrollUsersMap } from './payrollUsersHelper';
+import {
+  fetchHrmsRosterEmployees,
+  fetchPayrollUsersMap,
+  type PayrollUserBasic,
+} from './payrollUsersHelper';
 
 export interface PrecheckItem {
   code: string;
@@ -1161,6 +1166,118 @@ export class PayrollRunService {
       return b.run.month - a.run.month;
     });
     return rows;
+  }
+
+  /**
+   * Preview attendance, leaves, holidays & weekly offs across active roster for a month
+   * before or alongside processing payroll (Step 1 of Monthly Run).
+   */
+  static async getMonthlyAttendancePreview(
+    organizationId: string,
+    month: number,
+    year: number
+  ): Promise<
+    Array<{
+      employee: PayrollUserBasic;
+      aggregate: MonthlyAttendanceAggregate;
+      pendingLeavesCount: number;
+    }>
+  > {
+    if (!organizationId) return [];
+    const { monthStart, monthEnd } = getMonthBounds(month, year);
+
+    const [settings, employees, holidaysRes, leaveTypesRes, plansRes] = await Promise.all([
+      PayrollSettingsService.getSettings(organizationId),
+      fetchHrmsRosterEmployees(organizationId),
+      supabase.from('holidays').select('id, name, date, is_recurring').eq('organization_id', organizationId),
+      supabase.from('leave_types').select('id, name, is_paid, is_short_leave').eq('organization_id', organizationId),
+      supabase.from('working_day_plans').select('id, working_days').eq('organization_id', organizationId),
+    ]);
+
+    const empIds = employees.map((e) => e.id);
+    if (empIds.length === 0) return [];
+
+    const [attRes, leaveRes, pendingLeaveRes] = await Promise.all([
+      supabase
+        .from('attendance')
+        .select('user_id, date, status, total_work_hours, remarks')
+        .in('user_id', empIds)
+        .gte('date', monthStart)
+        .lte('date', monthEnd),
+      supabase
+        .from('leave_requests')
+        .select('user_id, start_date, end_date, total_days, leave_type_id, is_short_leave, sl_date, status')
+        .in('user_id', empIds)
+        .eq('status', 'approved')
+        .or(
+          `and(start_date.lte.${monthEnd},end_date.gte.${monthStart}),and(is_short_leave.eq.true,sl_date.gte.${monthStart},sl_date.lte.${monthEnd})`
+        ),
+      supabase
+        .from('leave_requests')
+        .select('user_id')
+        .in('user_id', empIds)
+        .eq('status', 'pending')
+        .lte('start_date', monthEnd)
+        .gte('end_date', monthStart),
+    ]);
+
+    const attByEmp = new Map<string, AttendanceRowInput[]>();
+    for (const row of (attRes.data || []) as AttendanceRowInput[]) {
+      if (!row.user_id) continue;
+      const list = attByEmp.get(row.user_id) || [];
+      list.push(row);
+      attByEmp.set(row.user_id, list);
+    }
+
+    const leavesByEmp = new Map<string, LeaveRequestInput[]>();
+    for (const lr of (leaveRes.data || []) as LeaveRequestInput[]) {
+      if (!lr.user_id) continue;
+      const list = leavesByEmp.get(lr.user_id) || [];
+      list.push(lr);
+      leavesByEmp.set(lr.user_id, list);
+    }
+
+    const pendingCountMap = new Map<string, number>();
+    for (const row of (pendingLeaveRes.data || []) as Array<{ user_id: string }>) {
+      if (!row.user_id) continue;
+      pendingCountMap.set(row.user_id, (pendingCountMap.get(row.user_id) || 0) + 1);
+    }
+
+    const leaveTypesMap = new Map<string, LeaveTypeInput>();
+    for (const lt of (leaveTypesRes.data || []) as LeaveTypeInput[]) {
+      leaveTypesMap.set(lt.id, lt);
+    }
+
+    const plansMap = new Map<string, WorkingDayPlanInput>();
+    for (const p of (plansRes.data || []) as WorkingDayPlanInput[]) {
+      if (p.id) plansMap.set(p.id, p);
+    }
+
+    const holidays = (holidaysRes.data || []) as HolidayInput[];
+
+    return employees.map((emp) => ({
+      employee: emp,
+      aggregate: computeEmployeeMonthlyAttendance({
+        month,
+        year,
+        employee: {
+          id: emp.id,
+          date_of_joining: emp.date_of_joining,
+          date_of_exit: emp.date_of_exit,
+          working_day_plan_id: emp.working_day_plan_id,
+        },
+        attendanceRecords: attByEmp.get(emp.id) || [],
+        approvedLeaves: leavesByEmp.get(emp.id) || [],
+        leaveTypesMap,
+        holidays,
+        workingDayPlan: emp.working_day_plan_id ? plansMap.get(emp.working_day_plan_id) || null : null,
+        settings: {
+          include_weekly_off_as_paid: settings?.include_weekly_off_as_paid ?? true,
+          lop_from_attendance: settings?.lop_from_attendance ?? true,
+        },
+      }),
+      pendingLeavesCount: pendingCountMap.get(emp.id) || 0,
+    }));
   }
 
   /**

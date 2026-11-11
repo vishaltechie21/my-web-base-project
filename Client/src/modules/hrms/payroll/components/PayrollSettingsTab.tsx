@@ -22,10 +22,14 @@ import {
   useUpdatePayslipTemplate,
 } from '../hooks/usePayrollQueries';
 
+export type SettingsSection = 'statutory' | 'general' | 'templates';
+
 interface PayrollSettingsTabProps {
   organizationId: string;
   viewerProfile: CrmUserProfile | null;
   canConfigure: boolean;
+  activeSection?: SettingsSection;
+  onSectionChange?: (section: SettingsSection) => void;
 }
 
 const DEFAULT_LAYOUT: PayslipTemplateLayout = {
@@ -61,8 +65,15 @@ export default function PayrollSettingsTab({
   organizationId,
   viewerProfile,
   canConfigure,
+  activeSection,
+  onSectionChange,
 }: PayrollSettingsTabProps) {
-  const [section, setSection] = useState<'general' | 'statutory' | 'templates'>('general');
+  const [internalSection, setInternalSection] = useState<SettingsSection>('statutory');
+  const section = activeSection ?? internalSection;
+  const setSection = (next: SettingsSection) => {
+    setInternalSection(next);
+    onSectionChange?.(next);
+  };
 
   const { data: settings } = usePayrollSettings(organizationId);
   const { data: statutory } = useStatutoryConfigs(organizationId);
@@ -270,20 +281,20 @@ export default function PayrollSettingsTab({
   return (
     <div className="space-y-4">
       {/* Sub-navigation */}
-      <div className="bg-white rounded-xl border border-neutral-200/80 p-2 flex flex-wrap gap-1.5 shadow-2xs">
+      <div className="bg-white rounded-2xl border border-neutral-200/80 p-1.5 inline-flex flex-wrap gap-1 shadow-2xs">
         {[
-          { id: 'general', label: 'General Calculation & Attendance Rules', icon: 'fas fa-cogs' },
-          { id: 'statutory', label: 'Statutory Compliance (PF, ESI, PT)', icon: 'fas fa-landmark' },
-          { id: 'templates', label: 'Payslip Templates & Branding', icon: 'fas fa-file-invoice' },
+          { id: 'statutory', label: 'Statutory (PF, ESI, PT)', icon: 'fas fa-landmark' },
+          { id: 'general', label: 'Pay Rules', icon: 'fas fa-cogs' },
+          { id: 'templates', label: 'Payslip Template', icon: 'fas fa-file-invoice' },
         ].map((item) => (
           <button
             key={item.id}
             type="button"
-            onClick={() => setSection(item.id as 'general' | 'statutory' | 'templates')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
+            onClick={() => setSection(item.id as SettingsSection)}
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
               section === item.id
-                ? 'bg-[#0D9488] text-white shadow-2xs'
-                : 'text-neutral-700 hover:bg-[#F4FBF9]'
+                ? 'bg-[#0D9488] text-white shadow-xs'
+                : 'text-neutral-700 hover:bg-[#F4FBF9] hover:text-[#0D9488]'
             }`}
           >
             <i className={item.icon} />

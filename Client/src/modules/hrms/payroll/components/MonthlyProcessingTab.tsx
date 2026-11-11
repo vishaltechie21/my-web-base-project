@@ -28,6 +28,8 @@ interface MonthlyProcessingTabProps {
   viewerProfile: CrmUserProfile | null;
   isAdminApprover: boolean;
   canProcessPayroll: boolean;
+  embeddedStepMode?: boolean;
+  onProceedToApprove?: () => void;
 }
 
 const MONTH_NAMES = [
@@ -63,6 +65,8 @@ export default function MonthlyProcessingTab({
   viewerProfile,
   isAdminApprover,
   canProcessPayroll,
+  embeddedStepMode = false,
+  onProceedToApprove,
 }: MonthlyProcessingTabProps) {
   const { data: allRuns = [] } = usePayrollRuns(organizationId);
   const currentRunSummary = useMemo(
@@ -322,51 +326,74 @@ export default function MonthlyProcessingTab({
       {/* Period Selector & Compile Action Bar */}
       <div className="bg-white rounded-2xl border border-neutral-200/80 p-3.5 space-y-3 shadow-2xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Month Switcher */}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => stepMonth(-1)}
-              className="w-8 h-8 rounded-lg border border-neutral-200 hover:bg-[#F4FBF9] flex items-center justify-center text-neutral-600 cursor-pointer"
-            >
-              <i className="fas fa-chevron-left text-xs" />
-            </button>
-            <select
-              value={month}
-              onChange={(e) => onMonthYearChange(Number(e.target.value), year)}
-              className="px-3 py-1.5 text-xs font-bold border border-neutral-200 rounded-lg bg-white text-neutral-900"
-            >
-              {MONTH_NAMES.map((m, i) => (
-                <option key={m} value={i + 1}>
-                  {m}
-                </option>
-              ))}
-            </select>
-            <select
-              value={year}
-              onChange={(e) => onMonthYearChange(month, Number(e.target.value))}
-              className="px-3 py-1.5 text-xs font-bold border border-neutral-200 rounded-lg bg-white text-neutral-900"
-            >
-              {[year - 1, year, year + 1].map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => stepMonth(1)}
-              className="w-8 h-8 rounded-lg border border-neutral-200 hover:bg-[#F4FBF9] flex items-center justify-center text-neutral-600 cursor-pointer"
-            >
-              <i className="fas fa-chevron-right text-xs" />
-            </button>
+          {/* Month Switcher (hidden in stepper mode where parent owns period header) */}
+          {!embeddedStepMode ? (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => stepMonth(-1)}
+                className="w-8 h-8 rounded-lg border border-neutral-200 hover:bg-[#F4FBF9] flex items-center justify-center text-neutral-600 cursor-pointer"
+              >
+                <i className="fas fa-chevron-left text-xs" />
+              </button>
+              <select
+                value={month}
+                onChange={(e) => onMonthYearChange(Number(e.target.value), year)}
+                className="px-3 py-1.5 text-xs font-bold border border-neutral-200 rounded-lg bg-white text-neutral-900"
+              >
+                {MONTH_NAMES.map((m, i) => (
+                  <option key={m} value={i + 1}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={year}
+                onChange={(e) => onMonthYearChange(month, Number(e.target.value))}
+                className="px-3 py-1.5 text-xs font-bold border border-neutral-200 rounded-lg bg-white text-neutral-900"
+              >
+                {[year - 1, year, year + 1].map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => stepMonth(1)}
+                className="w-8 h-8 rounded-lg border border-neutral-200 hover:bg-[#F4FBF9] flex items-center justify-center text-neutral-600 cursor-pointer"
+              >
+                <i className="fas fa-chevron-right text-xs" />
+              </button>
 
-            {run && (
-              <span className="ml-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-[#F4FBF9] text-[#0D9488] border border-[#E2F2EE]">
-                {run.status.replace(/_/g, ' ')}
-              </span>
-            )}
-          </div>
+              {run && (
+                <span className="ml-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-[#F4FBF9] text-[#0D9488] border border-[#E2F2EE]">
+                  {run.status.replace(/_/g, ' ')}
+                </span>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-[#F4FBF9] border border-[#E2F2EE] flex items-center justify-center text-[#0D9488]">
+                <i className="fas fa-calculator text-xs" />
+              </div>
+              <div>
+                <div className="text-xs font-bold text-neutral-900 flex items-center gap-2">
+                  <span>
+                    Salary Computation — {MONTH_NAMES[month - 1]} {year}
+                  </span>
+                  {run && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[#F4FBF9] text-[#0D9488] border border-[#E2F2EE]">
+                      {run.status.replace(/_/g, ' ')}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-neutral-500">
+                  Compute salaries using attendance, leaves, holidays, advances &amp; adjustments; fine-tune Paid/LOP days or hold payouts before Admin approval.
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Workflow & Export Buttons */}
           <div className="flex items-center flex-wrap gap-2">
@@ -382,7 +409,33 @@ export default function MonthlyProcessingTab({
               </button>
             )}
 
-            {run && run.status === 'calculated' && canProcessPayroll && (
+            {embeddedStepMode && run && run.status === 'calculated' && canProcessPayroll && (
+              <button
+                type="button"
+                onClick={async () => {
+                  await handleTransition('under_review');
+                  onProceedToApprove?.();
+                }}
+                disabled={statusMutation.isPending}
+                className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>Submit &amp; Proceed to Approve</span>
+                <i className="fas fa-arrow-right text-[10px]" />
+              </button>
+            )}
+
+            {embeddedStepMode && run && run.status !== 'calculated' && onProceedToApprove && (
+              <button
+                type="button"
+                onClick={onProceedToApprove}
+                className="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>Next: Approve</span>
+                <i className="fas fa-arrow-right text-[10px]" />
+              </button>
+            )}
+
+            {!embeddedStepMode && run && run.status === 'calculated' && canProcessPayroll && (
               <button
                 type="button"
                 onClick={() => handleTransition('under_review')}
@@ -393,7 +446,7 @@ export default function MonthlyProcessingTab({
               </button>
             )}
 
-            {run && (run.status === 'calculated' || run.status === 'under_review') && isAdminApprover && (
+            {!embeddedStepMode && run && (run.status === 'calculated' || run.status === 'under_review') && isAdminApprover && (
               <button
                 type="button"
                 onClick={() => handleTransition('approved')}
@@ -410,7 +463,7 @@ export default function MonthlyProcessingTab({
               </button>
             )}
 
-            {run && run.status === 'approved' && isAdminApprover && (
+            {!embeddedStepMode && run && run.status === 'approved' && isAdminApprover && (
               <button
                 type="button"
                 onClick={() => handleTransition('locked')}
@@ -422,7 +475,7 @@ export default function MonthlyProcessingTab({
               </button>
             )}
 
-            {run && run.status === 'locked' && isAdminApprover && (
+            {!embeddedStepMode && run && run.status === 'locked' && isAdminApprover && (
               <button
                 type="button"
                 onClick={() => handleTransition('paid')}
@@ -434,7 +487,7 @@ export default function MonthlyProcessingTab({
               </button>
             )}
 
-            {run && isLockedOrPaid && isAdminApprover && (
+            {!embeddedStepMode && run && isLockedOrPaid && isAdminApprover && (
               <button
                 type="button"
                 onClick={handleReopen}
@@ -530,30 +583,32 @@ export default function MonthlyProcessingTab({
           </div>
         </div>
 
-        {/* Visual Stage Stepper */}
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 pt-2 border-t border-neutral-100">
-          {WORKFLOW_STEPS.map((st, idx) => {
-            const reached = idx <= currentStepIdx && Boolean(run);
-            const active = idx === currentStepIdx && Boolean(run);
-            return (
-              <div
-                key={st.key}
-                className={`px-2 py-1.5 rounded-lg text-[10px] font-bold flex items-center gap-1.5 border ${
-                  active
-                    ? 'bg-[#0D9488] text-white border-[#0D9488]'
-                    : reached
-                    ? 'bg-[#F4FBF9] text-[#0D9488] border-[#E2F2EE]'
-                    : 'bg-neutral-50 text-neutral-400 border-neutral-200/70'
-                }`}
-              >
-                <span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-[9px] shrink-0">
-                  {idx + 1}
-                </span>
-                <span className="truncate">{st.label}</span>
-              </div>
-            );
-          })}
-        </div>
+        {/* Visual Stage Stepper (hidden when embedded in 6-step Monthly Run stepper) */}
+        {!embeddedStepMode && (
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 pt-2 border-t border-neutral-100">
+            {WORKFLOW_STEPS.map((st, idx) => {
+              const reached = idx <= currentStepIdx && Boolean(run);
+              const active = idx === currentStepIdx && Boolean(run);
+              return (
+                <div
+                  key={st.key}
+                  className={`px-2 py-1.5 rounded-lg text-[10px] font-bold flex items-center gap-1.5 border ${
+                    active
+                      ? 'bg-[#0D9488] text-white border-[#0D9488]'
+                      : reached
+                      ? 'bg-[#F4FBF9] text-[#0D9488] border-[#E2F2EE]'
+                      : 'bg-neutral-50 text-neutral-400 border-neutral-200/70'
+                  }`}
+                >
+                  <span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-[9px] shrink-0">
+                    {idx + 1}
+                  </span>
+                  <span className="truncate">{st.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         {/* Calculation Progress Bar */}
         {calcProgress && (

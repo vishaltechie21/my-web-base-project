@@ -28,6 +28,7 @@ interface SalaryAssignmentsTabProps {
   canManagePayroll: boolean;
   statutoryConfig?: StatutoryConfigsMap;
   settings?: PayrollSettings | null;
+  initialStatusFilter?: StatusFilter;
 }
 
 type StatusFilter = 'all' | 'approved' | 'pending' | 'rejected' | 'unassigned';
@@ -64,6 +65,7 @@ export default function SalaryAssignmentsTab({
   canManagePayroll,
   statutoryConfig,
   settings,
+  initialStatusFilter = 'all',
 }: SalaryAssignmentsTabProps) {
   const { data: assignments = [], isLoading } = useEmployeeAssignments(organizationId);
   const { data: structures = [] } = useSalaryStructures(organizationId);
@@ -77,7 +79,7 @@ export default function SalaryAssignmentsTab({
   const [roster, setRoster] = useState<PayrollUserBasic[]>([]);
   const [loadingRoster, setLoadingRoster] = useState(true);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(initialStatusFilter);
 
   // Modals / Drawers
   const [assignModalOpen, setAssignModalOpen] = useState(false);

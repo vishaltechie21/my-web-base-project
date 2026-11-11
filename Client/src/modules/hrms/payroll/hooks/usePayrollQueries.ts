@@ -608,6 +608,21 @@ export function usePayrollAuditLogs(organizationId?: string | null, limit = 50) 
   });
 }
 
+export function useMonthlyAttendancePreview(
+  organizationId?: string | null,
+  month?: number,
+  year?: number
+) {
+  return useQuery({
+    queryKey: ['payroll', 'attendance-preview', organizationId, month, year],
+    queryFn: () =>
+      organizationId && month && year
+        ? PayrollRunService.getMonthlyAttendancePreview(organizationId, month, year)
+        : [],
+    enabled: !!organizationId && !!month && !!year,
+  });
+}
+
 // ----------------------------------------------------
 // Payroll Adjustments Hooks
 // ----------------------------------------------------

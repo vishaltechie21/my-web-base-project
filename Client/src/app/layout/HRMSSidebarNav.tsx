@@ -19,6 +19,7 @@ function NavItem({
   onClick,
   collapsed,
   end,
+  activePaths,
   disabled = false,
   guardActive = false,
   onDisabledAttempt,
@@ -31,6 +32,7 @@ function NavItem({
   onClick?: () => void;
   collapsed?: boolean;
   end?: boolean;
+  activePaths?: string[];
   disabled?: boolean;
   guardActive?: boolean;
   onDisabledAttempt?: DisabledAttemptHandler;
@@ -38,7 +40,8 @@ function NavItem({
   isSubItem?: boolean;
 }) {
   const location = useLocation();
-  const isActive = end ? location.pathname === to : location.pathname.startsWith(to);
+  const normalizedPathname = location.pathname.replace(/\/+$/, "") || "/";
+  const customActive = activePaths ? activePaths.includes(normalizedPathname) : undefined;
 
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (disabled || guardActive) {
@@ -56,30 +59,45 @@ function NavItem({
       end={end}
       onClick={handleClick}
       tabIndex={disabled ? -1 : undefined}
-      className={({ isActive }) =>
-        `flex items-center ${collapsed ? "h-14 w-14 justify-center px-0" : "px-4"} ${collapsed ? "gap-0" : "gap-3"} ${collapsed ? "rounded-full" : "rounded-xl"} ${collapsed ? "py-0" : "py-3"} text-sm transition-all duration-200 cursor-pointer border focus:outline-none ${
-          isActive
-            ? "bg-primary/10 text-primary font-semibold border-[#20AE9B]"
-            : "bg-transparent text-neutral-700 hover:bg-neutral-50 hover:text-primary border-transparent"
-        }`
-      }
       title={label}
       aria-disabled={disabled}
+      className={({ isActive }) => {
+        const effectiveActive = customActive !== undefined ? customActive : isActive;
+        return collapsed
+          ? `flex items-center h-14 w-14 justify-center px-0 gap-0 rounded-full py-0 text-sm transition-all duration-200 cursor-pointer border focus:outline-none ${effectiveActive
+            ? "bg-primary/10 text-primary font-semibold border-[#20AE9B]"
+            : "bg-transparent text-neutral-700 hover:bg-neutral-50 hover:text-primary border-transparent"
+          }`
+          : `relative flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${effectiveActive
+            ? "bg-primary/10 text-primary"
+            : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+          }`;
+      }}
     >
-      <span
-        className={`transition-colors duration-200 ${
-          collapsed
-            ? "text-lg w-10 h-10 p-6 flex items-center shadow-sm justify-center border border-neutral-100 rounded-full bg-white"
-            : "p-0 text-lg"
-        } ${isActive ? "text-primary" : iconColorClass}`}
-        aria-hidden
-      >
-        {icon}
-      </span>
-      {!collapsed && <span className={`font-semibold tracking-wide ${isSubItem ? "text-[13px]" : "text-sm"}`}>{label}</span>}
-      {!collapsed && !isSubItem && (
-        <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-primary rounded-r-full opacity-0 group-[.sidebar-active-item]:opacity-100 transition-opacity duration-300" />
-      )}
+      {({ isActive: linkActive }) => {
+        const effectiveActive = customActive !== undefined ? customActive : linkActive;
+        return (
+          <>
+            {!collapsed && effectiveActive && (
+              <span aria-hidden className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-primary" />
+            )}
+            <span
+              aria-hidden
+              className={`transition-colors duration-150 ${collapsed
+                ? "text-lg w-10 h-10 p-6 flex items-center shadow-sm justify-center border border-neutral-100 rounded-full bg-white"
+                : "flex h-5 w-5 shrink-0 items-center justify-center text-[15px] [&_i]:!text-[15px]"
+                } ${effectiveActive ? "text-primary" : iconColorClass}`}
+            >
+              {icon}
+            </span>
+            {!collapsed && (
+              <span className={`min-w-0 flex-1 truncate leading-snug ${isSubItem ? "text-[13px]" : "text-[14px]"} ${effectiveActive ? "font-semibold" : "font-medium"}`}>
+                {label}
+              </span>
+            )}
+          </>
+        );
+      }}
     </NavLink>
   );
 }
@@ -133,11 +151,10 @@ function SectionHeader({
         className={`flex items-center ${collapsed ? "justify-center" : ""} ${collapsed ? "gap-0" : "gap-3"}`}
       >
         <span
-          className={`transition-colors duration-200 ${
-            collapsed
-              ? "text-lg p-6 w-10 h-10 flex items-center justify-center border shadow-sm border-neutral-100 rounded-full bg-white"
-              : "p-0 text-lg"
-          } ${isOpen ? "text-primary" : iconColorClass}`}
+          className={`transition-colors duration-200 ${collapsed
+            ? "text-lg p-6 w-10 h-10 flex items-center justify-center border shadow-sm border-neutral-100 rounded-full bg-white"
+            : "p-0 text-lg"
+            } ${isOpen ? "text-primary" : iconColorClass}`}
           aria-hidden
         >
           {icon}
@@ -232,7 +249,7 @@ export default function HRMSSidebarNav({
       }
     };
     void fetchOrg();
-    
+
     // Listen for organization changes if administrator changes it
     window.addEventListener('hrmsOrgChanged', fetchOrg);
     return () => {
@@ -248,6 +265,7 @@ export default function HRMSSidebarNav({
   const [recruitmentOpen, setRecruitmentOpen] = useState(false);
   const [performanceOpen, setPerformanceOpen] = useState(false);
   const [payrollOpen, setPayrollOpen] = useState(false);
+  const [payrollMastersOpen, setPayrollMastersOpen] = useState(true);
 
   const isAdministrator = profile?.role === "administrator";
   const isOrganization = profile?.role === "organization";
@@ -471,6 +489,9 @@ export default function HRMSSidebarNav({
   // Sync activeCategory with pathname on route changes
   useEffect(() => {
     setActiveCategory(getCategoryFromPath(location.pathname));
+    if (location.pathname.startsWith('/hrms/payroll/masters')) {
+      setPayrollMastersOpen(true);
+    }
   }, [location.pathname]);
 
   // Width persistence
@@ -520,7 +541,7 @@ export default function HRMSSidebarNav({
     { id: 'recruitment', label: 'Recruitment Hub', icon: 'fas fa-user-tie' },
     { id: 'documents', label: 'Document Vault', icon: 'fas fa-file' },
     { id: 'tasks', label: 'Task Center', icon: 'fas fa-list-check' },
-    { id: 'payroll', label: 'Payroll & Salary', icon: 'fas fa-calculator' },
+    { id: 'payroll', label: 'Payroll', icon: 'fas fa-calculator' },
   ], []);
 
   const visibleCategories = useMemo(() => {
@@ -566,11 +587,125 @@ export default function HRMSSidebarNav({
     showDepartments
   ]);
 
+  const renderPayrollMenuItems = (handleItemClick?: () => void) => (
+    <div className="space-y-1">
+      {canViewPayrollNative && (
+        <>
+          <NavItem
+            to="/hrms/payroll/dashboard"
+            end={true}
+            activePaths={["/hrms/payroll", "/hrms/payroll/dashboard"]}
+            icon={<i className="fas fa-chart-pie text-xs" aria-hidden />}
+            label="Dashboard"
+            onClick={handleItemClick}
+            collapsed={false}
+            iconColorClass="text-emerald-500"
+            {...guardProps}
+          />
+          <NavItem
+            to="/hrms/payroll/monthly-run"
+            icon={<i className="fas fa-play-circle text-xs" aria-hidden />}
+            label="Monthly Run"
+            onClick={handleItemClick}
+            collapsed={false}
+            iconColorClass="text-neutral-400"
+            {...guardProps}
+          />
+          <NavItem
+            to="/hrms/payroll/employee-salary"
+            icon={<i className="fas fa-user-check text-xs" aria-hidden />}
+            label="Employee Salary"
+            onClick={handleItemClick}
+            collapsed={false}
+            iconColorClass="text-neutral-400"
+            {...guardProps}
+          />
+          <NavItem
+            to="/hrms/payroll/payslips"
+            icon={<i className="fas fa-file-invoice-dollar text-xs" aria-hidden />}
+            label="Payslips"
+            onClick={handleItemClick}
+            collapsed={false}
+            iconColorClass="text-neutral-400"
+            {...guardProps}
+          />
+          <NavItem
+            to="/hrms/payroll/reports"
+            icon={<i className="fas fa-chart-line text-xs" aria-hidden />}
+            label="Reports"
+            onClick={handleItemClick}
+            collapsed={false}
+            iconColorClass="text-neutral-400"
+            {...guardProps}
+          />
+
+          <div className="pt-2 mt-1 border-t border-neutral-100/80">
+            <button
+              type="button"
+              onClick={() => setPayrollMastersOpen((prev) => !prev)}
+              aria-expanded={payrollMastersOpen}
+              className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-400 hover:text-neutral-700 hover:bg-neutral-50 transition-colors cursor-pointer"
+            >
+              <span>Masters</span>
+              <i
+                className={`fas fa-chevron-down text-[9px] transition-transform duration-200 ${
+                  payrollMastersOpen ? "rotate-180 text-primary" : "text-neutral-400"
+                }`}
+                aria-hidden
+              />
+            </button>
+            {payrollMastersOpen && (
+              <div className="mt-1 ml-3 border-l border-neutral-200/70 pl-2 py-0.5 space-y-0.5">
+                <NavItem
+                  to="/hrms/payroll/masters/salary-setup"
+                  icon={<i className="fas fa-layer-group text-xs" aria-hidden />}
+                  label="Salary Setup"
+                  onClick={handleItemClick}
+                  collapsed={false}
+                  isSubItem={true}
+                  iconColorClass="text-neutral-400"
+                  {...guardProps}
+                />
+                <NavItem
+                  to="/hrms/payroll/masters/settings"
+                  icon={<i className="fas fa-cog text-xs" aria-hidden />}
+                  label="Settings"
+                  onClick={handleItemClick}
+                  collapsed={false}
+                  isSubItem={true}
+                  iconColorClass="text-neutral-400"
+                  {...guardProps}
+                />
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {!isTeamOnlyHrms && (
+        <div className={canViewPayrollNative ? "pt-2 mt-2 border-t border-neutral-100/80 space-y-1" : "space-y-1"}>
+          <div className="px-3 pt-1 text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-400">
+            My Salary
+          </div>
+          <NavItem
+            to="/hrms/my-salary"
+            icon={<i className="fas fa-wallet text-xs" aria-hidden />}
+            label="My Salary"
+            onClick={handleItemClick}
+            collapsed={false}
+            iconColorClass="text-teal-600"
+            {...guardProps}
+          />
+        </div>
+      )}
+    </div>
+  );
+
   // Render Mobile single-column drawer accordion layout
   if (isMobile) {
     return (
       <div ref={containerRef} className="h-full overflow-y-auto p-3 space-y-1.5 flex flex-col sidebar-scrollbar bg-white">
-        
+
         <div>
           <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
             <NavItem
@@ -1495,7 +1630,7 @@ export default function HRMSSidebarNav({
         {showPayroll && (
           <div className="relative" onMouseEnter={() => handleMouseEnter('payroll')} onMouseLeave={handleMouseLeave}>
             <SectionHeader
-              title="Payroll & Salary"
+              title="Payroll"
               icon={<i className="fas fa-calculator" aria-hidden></i>}
               isOpen={payrollOpen}
               onClick={() => handleDropdownToggle('payroll')}
@@ -1504,55 +1639,13 @@ export default function HRMSSidebarNav({
               {...guardProps}
             />
             {!collapsed && payrollOpen && (
-              <div className="mt-1 space-y-1 pl-10">
-                {canViewPayrollNative && (
-                  <NavItem
-                    to="/hrms/payroll"
-                    icon={<i className="fas fa-calculator text-xs" aria-hidden></i>}
-                    label="Payroll Management"
-                    onClick={onNavigate}
-                    collapsed={collapsed}
-                    iconColorClass="text-neutral-400"
-                    {...guardProps}
-                  />
-                )}
-                {!isTeamOnlyHrms && (
-                  <NavItem
-                    to="/hrms/my-salary"
-                    icon={<i className="fas fa-wallet text-xs" aria-hidden></i>}
-                    label="My Monthly Salary"
-                    onClick={onNavigate}
-                    collapsed={collapsed}
-                    iconColorClass="text-neutral-400"
-                    {...guardProps}
-                  />
-                )}
+              <div className="mt-1 pl-6">
+                {renderPayrollMenuItems(onNavigate)}
               </div>
             )}
             {collapsed && payrollOpen && (
-              <CollapsedDropdown className="w-56">
-                {canViewPayrollNative && (
-                  <NavItem
-                    to="/hrms/payroll"
-                    icon={<i className="fas fa-calculator text-xs" aria-hidden></i>}
-                    label="Payroll Management"
-                    onClick={() => { setPayrollOpen(false); onNavigate?.(); }}
-                    collapsed={false}
-                    iconColorClass="text-neutral-400"
-                    {...guardProps}
-                  />
-                )}
-                {!isTeamOnlyHrms && (
-                  <NavItem
-                    to="/hrms/my-salary"
-                    icon={<i className="fas fa-wallet text-xs" aria-hidden></i>}
-                    label="My Monthly Salary"
-                    onClick={() => { setPayrollOpen(false); onNavigate?.(); }}
-                    collapsed={false}
-                    iconColorClass="text-neutral-400"
-                    {...guardProps}
-                  />
-                )}
+              <CollapsedDropdown className="w-64">
+                {renderPayrollMenuItems(() => { setPayrollOpen(false); onNavigate?.(); })}
               </CollapsedDropdown>
             )}
           </div>
@@ -1618,11 +1711,10 @@ export default function HRMSSidebarNav({
                       setSecondarySidebarOpen(true);
                     }
                   }}
-                  className={`w-12 h-12 flex items-center justify-center rounded-xl transition-all duration-200 border border-transparent shadow-sm ${
-                    isActive
-                      ? 'bg-primary text-white shadow-md shadow-teal-200/50 scale-105 font-bold border-teal-500'
-                      : 'text-neutral-500 bg-white/70 hover:bg-neutral-50 hover:text-primary hover:border-neutral-100'
-                  }`}
+                  className={`w-12 h-12 flex items-center justify-center rounded-xl transition-all duration-200 border border-transparent shadow-sm ${isActive
+                    ? 'bg-primary text-white shadow-md shadow-teal-200/50 scale-105 font-bold border-teal-500'
+                    : 'text-neutral-500 bg-white/70 hover:bg-neutral-50 hover:text-primary hover:border-neutral-100'
+                    }`}
                   aria-label={category.label}
                 >
                   <i className={`${category.icon} text-lg`} />
@@ -1643,9 +1735,8 @@ export default function HRMSSidebarNav({
             <button
               type="button"
               onClick={() => setSidebarPinned(!sidebarPinned)}
-              className={`w-10 h-10 flex items-center justify-center rounded-xl transition-colors border border-transparent ${
-                sidebarPinned ? 'text-primary bg-primary/10 border-primary/20' : 'text-neutral-400 bg-white/50 hover:bg-neutral-50 hover:text-neutral-600'
-              }`}
+              className={`w-10 h-10 flex items-center justify-center rounded-xl transition-colors border border-transparent ${sidebarPinned ? 'text-primary bg-primary/10 border-primary/20' : 'text-neutral-400 bg-white/50 hover:bg-neutral-50 hover:text-neutral-600'
+                }`}
               aria-label={sidebarPinned ? 'Unpin sidebar' : 'Pin sidebar'}
             >
               <i className={`fas ${sidebarPinned ? 'fa-thumbtack-slash' : 'fa-thumbtack'}`} />
@@ -1675,9 +1766,8 @@ export default function HRMSSidebarNav({
 
       {/* Secondary Sidebar - Detail panel */}
       <aside
-        className={`h-full flex flex-col bg-gradient-to-b from-white via-primary-50/10 to-primary-50/30 border-r border-primary-100/30 transition-all duration-300 relative overflow-visible ${
-          secondarySidebarOpen ? 'opacity-100 z-40' : 'opacity-0 pointer-events-none -z-10'
-        }`}
+        className={`h-full flex flex-col bg-gradient-to-b from-white via-primary-50/10 to-primary-50/30 border-r border-primary-100/30 transition-all duration-300 relative overflow-visible ${secondarySidebarOpen ? 'opacity-100 z-40' : 'opacity-0 pointer-events-none -z-10'
+          }`}
         style={{ width: secondarySidebarOpen ? secondarySidebarWidth : 0 }}
         onMouseLeave={() => {
           if (!sidebarPinned && secondarySidebarOpen) {
@@ -1692,8 +1782,8 @@ export default function HRMSSidebarNav({
         </div>
 
         {/* Scrollable menu contents */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-3 sidebar-scrollbar">
-          <div className="text-xs font-bold text-neutral-500 uppercase tracking-wider mb-2">
+        <div className="flex-1 overflow-y-auto p-3 space-y-3 sidebar-scrollbar">
+          <div className="px-3 pt-1 text-[11px] font-semibold text-neutral-400 uppercase tracking-[0.08em] mb-1">
             {visibleCategories.find(c => c.id === activeCategory)?.label}
           </div>
 
@@ -1854,32 +1944,7 @@ export default function HRMSSidebarNav({
             </div>
           )}
 
-          {activeCategory === 'payroll' && showPayroll && (
-            <div className="space-y-1">
-              {canViewPayrollNative && (
-                <NavItem
-                  to="/hrms/payroll"
-                  icon={<i className="fas fa-calculator text-xs" />}
-                  label="Payroll Management"
-                  onClick={onNavigate}
-                  collapsed={false}
-                  iconColorClass="text-emerald-500"
-                  {...guardProps}
-                />
-              )}
-              {!isTeamOnlyHrms && (
-                <NavItem
-                  to="/hrms/my-salary"
-                  icon={<i className="fas fa-wallet text-xs" />}
-                  label="My Monthly Salary"
-                  onClick={onNavigate}
-                  collapsed={false}
-                  iconColorClass="text-neutral-400"
-                  {...guardProps}
-                />
-              )}
-            </div>
-          )}
+          {activeCategory === 'payroll' && showPayroll && renderPayrollMenuItems(onNavigate)}
 
         </div>
 

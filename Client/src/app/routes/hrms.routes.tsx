@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { AuthorizedRoute } from './guards/AuthorizedRoute';
 import { HrmsModuleGuard } from './guards/HrmsModuleGuard';
 
@@ -50,6 +50,12 @@ const EmployeeAppraisalView = lazy(() => import('@hrms/performance/pages/Employe
 const CreateNotice = lazy(() => import('@hrms/notices/pages/CreateNotice'));
 const Departments = lazy(() => import('@hrms/departments/pages/Departments'));
 const NativePayrollDashboard = lazy(() => import('@hrms/payroll/pages/NativePayrollDashboard'));
+const PayrollMonthlyRunPage = lazy(() => import('@hrms/payroll/pages/PayrollMonthlyRunPage'));
+const EmployeeSalaryPage = lazy(() => import('@hrms/payroll/pages/EmployeeSalaryPage'));
+const PayrollPayslipsPage = lazy(() => import('@hrms/payroll/pages/PayrollPayslipsPage'));
+const PayrollReportsPage = lazy(() => import('@hrms/payroll/pages/PayrollReportsPage'));
+const SalarySetupPage = lazy(() => import('@hrms/payroll/pages/SalarySetupPage'));
+const PayrollSettingsPage = lazy(() => import('@hrms/payroll/pages/PayrollSettingsPage'));
 const MySalary = lazy(() => import('@hrms/payroll/pages/MySalary'));
 
 export default function HrmsRoutes() {
@@ -528,6 +534,86 @@ export default function HrmsRoutes() {
             feature="hrms_payroll"
           >
             <NativePayrollDashboard />
+          </AuthorizedRoute>
+        }
+      />
+      <Route
+        path="/hrms/payroll/dashboard"
+        element={
+          <AuthorizedRoute
+            feature="hrms_payroll"
+          >
+            <NativePayrollDashboard />
+          </AuthorizedRoute>
+        }
+      />
+      <Route
+        path="/hrms/payroll/monthly-run"
+        element={
+          <AuthorizedRoute
+            feature="hrms_payroll"
+          >
+            <PayrollMonthlyRunPage />
+          </AuthorizedRoute>
+        }
+      />
+      <Route
+        path="/hrms/payroll/employee-salary"
+        element={
+          <AuthorizedRoute
+            feature="hrms_payroll"
+          >
+            <EmployeeSalaryPage />
+          </AuthorizedRoute>
+        }
+      />
+      <Route
+        path="/hrms/payroll/payslips"
+        element={
+          <AuthorizedRoute
+            feature="hrms_payroll"
+          >
+            <PayrollPayslipsPage />
+          </AuthorizedRoute>
+        }
+      />
+      <Route
+        path="/hrms/payroll/reports"
+        element={
+          <AuthorizedRoute
+            feature="hrms_payroll"
+          >
+            <PayrollReportsPage />
+          </AuthorizedRoute>
+        }
+      />
+      <Route
+        path="/hrms/payroll/masters"
+        element={
+          <AuthorizedRoute
+            feature="hrms_payroll"
+          >
+            <Navigate to="/hrms/payroll/masters/salary-setup" replace />
+          </AuthorizedRoute>
+        }
+      />
+      <Route
+        path="/hrms/payroll/masters/salary-setup"
+        element={
+          <AuthorizedRoute
+            feature="hrms_payroll"
+          >
+            <SalarySetupPage />
+          </AuthorizedRoute>
+        }
+      />
+      <Route
+        path="/hrms/payroll/masters/settings"
+        element={
+          <AuthorizedRoute
+            feature="hrms_payroll"
+          >
+            <PayrollSettingsPage />
           </AuthorizedRoute>
         }
       />

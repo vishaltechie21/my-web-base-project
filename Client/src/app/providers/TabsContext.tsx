@@ -41,6 +41,9 @@ function getTabRouteKey(path: string): string {
   if (pathname === '/hrms/attendance/today' || pathname === '/hrms/today-attendance') {
     return '/hrms/today-attendance'
   }
+  if (pathname === '/hrms/payroll' || pathname === '/hrms/payroll/dashboard') {
+    return '/hrms/payroll/dashboard'
+  }
   return pathname
 }
 
@@ -123,6 +126,27 @@ function resolveRouteInfo(pathname: string): { title: string; icon: string } {
   if (normalizedPath.startsWith('/hrms/performance') || normalizedPath.startsWith('/hrms/appraisal')) return { title: 'Performance', icon: 'fas fa-chart-line' }
   if (normalizedPath.startsWith('/hrms/recruitment') || normalizedPath.startsWith('/hrms/job-applications')) return { title: 'Recruitment', icon: 'fas fa-briefcase' }
   if (normalizedPath.startsWith('/hrms/documents')) return { title: 'Documents', icon: 'fas fa-folder-open' }
+  if (normalizedPath === '/hrms/payroll' || normalizedPath === '/hrms/payroll/dashboard') {
+    return { title: 'Payroll Dashboard', icon: 'fas fa-chart-pie' }
+  }
+  if (normalizedPath.startsWith('/hrms/payroll/monthly-run')) {
+    return { title: 'Monthly Run', icon: 'fas fa-play-circle' }
+  }
+  if (normalizedPath.startsWith('/hrms/payroll/employee-salary')) {
+    return { title: 'Employee Salary', icon: 'fas fa-user-check' }
+  }
+  if (normalizedPath.startsWith('/hrms/payroll/payslips')) {
+    return { title: 'Payslips', icon: 'fas fa-file-invoice-dollar' }
+  }
+  if (normalizedPath.startsWith('/hrms/payroll/reports')) {
+    return { title: 'Payroll Reports', icon: 'fas fa-chart-line' }
+  }
+  if (normalizedPath.startsWith('/hrms/payroll/masters/salary-setup')) {
+    return { title: 'Salary Setup', icon: 'fas fa-layer-group' }
+  }
+  if (normalizedPath.startsWith('/hrms/payroll/masters/settings')) {
+    return { title: 'Payroll Settings', icon: 'fas fa-cog' }
+  }
   if (normalizedPath.startsWith('/hrms/payroll')) return { title: 'Payroll', icon: 'fas fa-calculator' }
   if (normalizedPath.startsWith('/hrms/my-salary')) return { title: 'My Salary', icon: 'fas fa-wallet' }
   if (normalizedPath.startsWith('/hrms/department')) return { title: 'Departments', icon: 'fas fa-building' }
