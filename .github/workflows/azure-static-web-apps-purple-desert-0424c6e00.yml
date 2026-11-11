@@ -37,7 +37,6 @@ jobs:
         id: idtoken
         with:
           script: |
-            const core = require('@actions/core');
             return await core.getIDToken();
           result-encoding: string
 
@@ -58,7 +57,6 @@ jobs:
 
           app_location: "./Client"
           api_location: ""
-
           output_location: "dist"
           app_build_command: "npm run build"
 
