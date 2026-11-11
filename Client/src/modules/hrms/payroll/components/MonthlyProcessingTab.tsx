@@ -900,8 +900,8 @@ export default function MonthlyProcessingTab({
       {/* Edit Paid Days / LOP / OT Modal */}
       {editingRow && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xl w-full max-w-md overflow-hidden">
-            <div className="bg-[#F4FBF9] border-b border-[#E2F2EE] px-5 py-3.5 flex items-center justify-between">
+          <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="bg-[#F4FBF9] border-b border-[#E2F2EE] px-5 py-3.5 flex items-center justify-between shrink-0">
               <div>
                 <h3 className="text-sm font-bold text-neutral-900">
                   Adjust Days & Overtime — {editingRow.employee?.name}
@@ -919,7 +919,7 @@ export default function MonthlyProcessingTab({
               </button>
             </div>
 
-            <form onSubmit={handleSaveOverrides} className="p-5 space-y-3 text-xs">
+            <form onSubmit={handleSaveOverrides} className="p-5 space-y-3 text-xs overflow-y-auto">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-neutral-700 mb-1">

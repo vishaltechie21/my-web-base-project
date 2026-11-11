@@ -550,8 +550,8 @@ export default function AdvancesAndAdjustmentsTab({
       {/* Create Loan Modal */}
       {loanModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xl w-full max-w-md overflow-hidden">
-            <div className="bg-[#F4FBF9] border-b border-[#E2F2EE] px-5 py-3.5 flex items-center justify-between">
+          <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="bg-[#F4FBF9] border-b border-[#E2F2EE] px-5 py-3.5 flex items-center justify-between shrink-0">
               <h3 className="text-sm font-bold text-neutral-900">Issue Employee Salary Advance / Loan</h3>
               <button
                 type="button"
@@ -561,7 +561,7 @@ export default function AdvancesAndAdjustmentsTab({
                 <i className="fas fa-times" />
               </button>
             </div>
-            <form onSubmit={handleCreateLoan} className="p-5 space-y-3 text-xs">
+            <form onSubmit={handleCreateLoan} className="p-5 space-y-3 text-xs overflow-y-auto">
               <div>
                 <label className="block font-semibold text-neutral-700 mb-1">Employee</label>
                 <select
@@ -662,8 +662,8 @@ export default function AdvancesAndAdjustmentsTab({
       {/* Create Adjustment Modal */}
       {adjModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xl w-full max-w-md overflow-hidden">
-            <div className="bg-[#F4FBF9] border-b border-[#E2F2EE] px-5 py-3.5 flex items-center justify-between">
+          <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="bg-[#F4FBF9] border-b border-[#E2F2EE] px-5 py-3.5 flex items-center justify-between shrink-0">
               <h3 className="text-sm font-bold text-neutral-900">
                 Add Adjustment ({MONTH_NAMES[month - 1]} {year})
               </h3>
@@ -675,7 +675,7 @@ export default function AdvancesAndAdjustmentsTab({
                 <i className="fas fa-times" />
               </button>
             </div>
-            <form onSubmit={handleCreateAdjustment} className="p-5 space-y-3 text-xs">
+            <form onSubmit={handleCreateAdjustment} className="p-5 space-y-3 text-xs overflow-y-auto">
               <div>
                 <label className="block font-semibold text-neutral-700 mb-1">Employee</label>
                 <select

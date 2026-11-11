@@ -90,7 +90,7 @@ export default function WorkspaceTabBar() {
   }
 
   return (
-    <div className="hidden lg:flex items-center h-8 bg-[#F0F4F4] border-b border-[#DDE7E5] px-2 select-none shrink-0 relative z-40">
+    <div className="hidden lg:flex items-center h-8 bg-[#F0F4F4] border-b border-[#DDE7E5] px-2 select-none shrink-0 relative z-[41]">
       {/* Scroll Left Button */}
       {showLeftArrow && (
         <button

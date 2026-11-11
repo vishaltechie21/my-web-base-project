@@ -459,7 +459,7 @@ export default function AppLayout() {
         
         {activeModule === 'crm' && (
           <aside
-            className={`hidden lg:flex lg:flex-col shrink-0 h-dvh sticky top-0 z-[60] overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
+            className={`hidden lg:flex lg:flex-col shrink-0 h-dvh sticky top-0 z-[45] overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
           >
             <SidebarNav isMobile={false} />
           </aside>
@@ -468,7 +468,7 @@ export default function AppLayout() {
         
         {activeModule === 'hrms' && (
           <aside
-            className={`hidden lg:flex lg:flex-col shrink-0 h-dvh sticky top-0 z-[60] overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
+            className={`hidden lg:flex lg:flex-col shrink-0 h-dvh sticky top-0 z-[45] overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
           >
             <HRMSSidebarNav isMobile={false} />
           </aside>
@@ -476,7 +476,7 @@ export default function AppLayout() {
 
         {activeModule === 'accounts' && (
           <aside
-            className={`hidden lg:flex lg:flex-col shrink-0 h-dvh sticky top-0 z-[60] overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
+            className={`hidden lg:flex lg:flex-col shrink-0 h-dvh sticky top-0 z-[45] overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
           >
             <AccountsSidebarNav isMobile={false} />
           </aside>
@@ -540,7 +540,7 @@ export default function AppLayout() {
 
         
         <main className="flex-1 flex flex-col h-dvh overflow-x-hidden min-w-0">
-          <header className="relative z-50 flex h-11 shrink-0 w-full items-center justify-between gap-2 sm:gap-3 bg-gradient-to-r from-primary-50/30 via-white to-primary-50/20 border-b border-primary-100/40 shadow-2xs px-3 lg:px-5">
+          <header className="relative z-[42] flex h-11 shrink-0 w-full items-center justify-between gap-2 sm:gap-3 bg-gradient-to-r from-primary-50/30 via-white to-primary-50/20 border-b border-primary-100/40 shadow-2xs px-3 lg:px-5">
 
             {/* ── Left: hamburger + logo/user info ── */}
             <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
