@@ -1,6 +1,8 @@
 import { supabase } from '@core/supabase/client';
 import type { StatutoryConfig, StatutoryType, PFConfig, ESIConfig, PTConfig } from '../types';
 import { StatutoryConfigInputSchema } from '../engine/validation';
+import { PayrollSettingsService } from './payrollSettingsService';
+import { createPayrollId } from '../utils/id';
 
 export type StatutoryConfigsMap = {
   PF: StatutoryConfig<PFConfig> | null;
@@ -10,9 +12,33 @@ export type StatutoryConfigsMap = {
   TDS: StatutoryConfig<Record<string, unknown>> | null;
 };
 
+function normalizeStatutoryEntry<T>(
+  raw: unknown,
+  organizationId: string,
+  type: StatutoryType
+): StatutoryConfig<T> | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const nowIso = new Date().toISOString();
+  const hasEnvelope = 'config' in obj && obj.config && typeof obj.config === 'object';
+  return {
+    id: typeof obj.id === 'string' && obj.id ? obj.id : `${organizationId}:${type}`,
+    organization_id: typeof obj.organization_id === 'string' ? obj.organization_id : organizationId,
+    type,
+    config: (hasEnvelope ? obj.config : obj) as T,
+    effective_from:
+      typeof obj.effective_from === 'string' && obj.effective_from
+        ? obj.effective_from
+        : nowIso.split('T')[0],
+    effective_to: typeof obj.effective_to === 'string' ? obj.effective_to : null,
+    created_at: typeof obj.created_at === 'string' && obj.created_at ? obj.created_at : nowIso,
+    updated_at: typeof obj.updated_at === 'string' && obj.updated_at ? obj.updated_at : nowIso,
+  };
+}
+
 export class StatutoryConfigService {
   /**
-   * Fetch latest statutory configurations for an organization.
+   * Fetch latest statutory configurations stored in payroll_settings.statutory_configs.
    */
   static async getConfigs(organizationId: string): Promise<StatutoryConfigsMap> {
     const result: StatutoryConfigsMap = {
@@ -26,33 +52,28 @@ export class StatutoryConfigService {
     if (!organizationId) return result;
 
     const { data, error } = await supabase
-      .from('statutory_config')
-      .select('*')
+      .from('payroll_settings')
+      .select('statutory_configs')
       .eq('organization_id', organizationId)
-      .order('effective_from', { ascending: false })
-      .order('created_at', { ascending: false });
+      .maybeSingle();
 
     if (error) {
       console.error('Error fetching statutory configs:', error);
       return result;
     }
 
-    if (data) {
-      for (const row of data) {
-        const type = row.type as StatutoryType;
-        if (type === 'PF' && !result.PF) result.PF = row as StatutoryConfig<PFConfig>;
-        if (type === 'ESI' && !result.ESI) result.ESI = row as StatutoryConfig<ESIConfig>;
-        if (type === 'PT' && !result.PT) result.PT = row as StatutoryConfig<PTConfig>;
-        if (type === 'LWF' && !result.LWF) result.LWF = row as StatutoryConfig<Record<string, unknown>>;
-        if (type === 'TDS' && !result.TDS) result.TDS = row as StatutoryConfig<Record<string, unknown>>;
-      }
-    }
+    const rawMap = (data?.statutory_configs || {}) as Partial<Record<StatutoryType, unknown>>;
+    result.PF = normalizeStatutoryEntry<PFConfig>(rawMap.PF, organizationId, 'PF');
+    result.ESI = normalizeStatutoryEntry<ESIConfig>(rawMap.ESI, organizationId, 'ESI');
+    result.PT = normalizeStatutoryEntry<PTConfig>(rawMap.PT, organizationId, 'PT');
+    result.LWF = normalizeStatutoryEntry<Record<string, unknown>>(rawMap.LWF, organizationId, 'LWF');
+    result.TDS = normalizeStatutoryEntry<Record<string, unknown>>(rawMap.TDS, organizationId, 'TDS');
 
     return result;
   }
 
   /**
-   * Save statutory config revision for PF, ESI, PT, LWF, or TDS.
+   * Save statutory config revision for PF, ESI, PT, LWF, or TDS into payroll_settings.statutory_configs.
    */
   static async saveConfig(
     organizationId: string,
@@ -68,34 +89,54 @@ export class StatutoryConfigService {
       effective_from: effectiveFrom,
     });
 
-    const { data, error } = await supabase
-      .from('statutory_config')
-      .insert([
-        {
-          organization_id: validated.organization_id,
-          type: validated.type,
-          config: validated.config,
-          effective_from: validated.effective_from,
-        },
-      ])
-      .select()
-      .single();
+    const settingsRow = await PayrollSettingsService.getSettings(organizationId);
+    const existingMap = (settingsRow?.statutory_configs || {}) as Record<string, unknown>;
+    const previousEntry = existingMap[validated.type] as Record<string, unknown> | undefined;
+
+    const nowIso = new Date().toISOString();
+    const nextEntry: StatutoryConfig<Record<string, unknown>> = {
+      id: createPayrollId(),
+      organization_id: validated.organization_id,
+      type: validated.type,
+      config: validated.config,
+      effective_from: validated.effective_from,
+      effective_to: null,
+      created_at:
+        typeof previousEntry?.created_at === 'string' && previousEntry.created_at
+          ? previousEntry.created_at
+          : nowIso,
+      updated_at: nowIso,
+    };
+
+    const nextMap = {
+      ...existingMap,
+      [validated.type]: nextEntry,
+    };
+
+    const { error } = await supabase
+      .from('payroll_settings')
+      .update({
+        statutory_configs: nextMap,
+        updated_at: nowIso,
+      })
+      .eq('organization_id', organizationId);
 
     if (error) throw new Error(error.message || `Failed to update ${type} config`);
 
-    if (userId && data?.id) {
+    if (userId) {
       await supabase.from('payroll_audit_log').insert([
         {
           organization_id: organizationId,
           entity: 'statutory_config',
-          entity_id: data.id,
+          entity_id: nextEntry.id,
           action: `STATUTORY_${type}_UPDATED`,
+          old_value: previousEntry ? (previousEntry as Record<string, unknown>) : null,
           new_value: { effective_from: validated.effective_from, config: validated.config },
           user_id: userId,
         },
       ]);
     }
 
-    return data as StatutoryConfig<Record<string, unknown>>;
+    return nextEntry;
   }
 }

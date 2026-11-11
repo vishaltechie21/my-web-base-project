@@ -1,6 +1,13 @@
 import { supabase } from '@core/supabase/client';
-import type { SalaryStructure, ComponentCalcType, SalaryStructureComponent } from '../types';
+import type {
+  SalaryStructure,
+  ComponentCalcType,
+  SalaryStructureComponent,
+  SalaryComponent,
+} from '../types';
 import { SalaryStructureInputSchema } from '../engine/validation';
+import { SalaryComponentService } from './salaryComponentService';
+import { createPayrollId } from '../utils/id';
 
 export interface SaveStructureInput {
   id?: string;
@@ -16,31 +23,65 @@ export interface SaveStructureInput {
   }>;
 }
 
+function hydrateStructureComponents(
+  structure: SalaryStructure,
+  compMap: Map<string, SalaryComponent>
+): SalaryStructure {
+  const rawComps = Array.isArray(structure.components) ? structure.components : [];
+  const hydrated: SalaryStructureComponent[] = rawComps
+    .filter((sc) => sc && compMap.has(sc.component_id))
+    .map((sc, idx) => ({
+      id: sc.id || `${structure.id}:${sc.component_id}`,
+      structure_id: sc.structure_id || structure.id,
+      component_id: sc.component_id,
+      sort_order: Number(sc.sort_order ?? idx + 1),
+      override_calc_type: sc.override_calc_type || null,
+      override_value:
+        sc.override_value !== null && sc.override_value !== undefined
+          ? Number(sc.override_value)
+          : null,
+      override_formula: sc.override_formula || null,
+      component: compMap.get(sc.component_id),
+      created_at: sc.created_at || structure.created_at,
+      updated_at: sc.updated_at || structure.updated_at,
+    }))
+    .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+
+  return {
+    ...structure,
+    components: hydrated,
+  };
+}
+
 export class SalaryStructureService {
   /**
-   * Fetch all salary structures for an organization with bound components.
+   * Fetch all salary structures for an organization with hydrated bound components.
    */
   static async getStructures(organizationId: string): Promise<SalaryStructure[]> {
     if (!organizationId) return [];
 
-    const { data, error } = await supabase
-      .from('salary_structures')
-      .select('*, components:salary_structure_components(*, component:salary_components(*))')
-      .eq('organization_id', organizationId)
-      .order('created_at', { ascending: false });
+    const [structRes, componentsCatalog] = await Promise.all([
+      supabase
+        .from('salary_structures')
+        .select('*')
+        .eq('organization_id', organizationId)
+        .order('created_at', { ascending: false }),
+      SalaryComponentService.getComponents(organizationId),
+    ]);
 
-    if (error) {
-      console.error('Error fetching salary structures:', error);
-      throw new Error(error.message || 'Failed to fetch structures');
+    if (structRes.error) {
+      console.error('Error fetching salary structures:', structRes.error);
+      throw new Error(structRes.error.message || 'Failed to fetch structures');
     }
 
-    return ((data || []) as SalaryStructure[]).map((s) => ({
-      ...s,
-      components: [...(s.components || [])].sort(
-        (a: SalaryStructureComponent, b: SalaryStructureComponent) =>
-          (a.sort_order || 0) - (b.sort_order || 0)
-      ),
-    }));
+    const compMap = new Map<string, SalaryComponent>();
+    for (const c of componentsCatalog) {
+      compMap.set(c.id, c);
+    }
+
+    return ((structRes.data || []) as SalaryStructure[]).map((s) =>
+      hydrateStructureComponents(s, compMap)
+    );
   }
 
   /**
@@ -50,28 +91,31 @@ export class SalaryStructureService {
     organizationId: string,
     structureId: string
   ): Promise<SalaryStructure | null> {
-    const { data, error } = await supabase
-      .from('salary_structures')
-      .select('*, components:salary_structure_components(*, component:salary_components(*))')
-      .eq('id', structureId)
-      .eq('organization_id', organizationId)
-      .single();
+    const [structRes, componentsCatalog] = await Promise.all([
+      supabase
+        .from('salary_structures')
+        .select('*')
+        .eq('id', structureId)
+        .eq('organization_id', organizationId)
+        .maybeSingle(),
+      SalaryComponentService.getComponents(organizationId),
+    ]);
 
-    if (error) {
-      console.error('Error fetching structure:', error);
+    if (structRes.error || !structRes.data) {
+      if (structRes.error) console.error('Error fetching structure:', structRes.error);
       return null;
     }
 
-    const structure = data as SalaryStructure;
-    if (structure?.components) {
-      structure.components.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+    const compMap = new Map<string, SalaryComponent>();
+    for (const c of componentsCatalog) {
+      compMap.set(c.id, c);
     }
 
-    return structure;
+    return hydrateStructureComponents(structRes.data as SalaryStructure, compMap);
   }
 
   /**
-   * Create or update salary structure and its component bindings.
+   * Create or update salary structure and its embedded JSONB component bindings.
    */
   static async saveStructure(
     organizationId: string,
@@ -84,65 +128,55 @@ export class SalaryStructureService {
     };
 
     const validated = SalaryStructureInputSchema.parse(payload);
-    let structureId = validated.id;
+    const structureId = validated.id || createPayrollId();
+    const nowIso = new Date().toISOString();
 
-    if (structureId) {
-      const { error: headerErr } = await supabase
+    const componentsJson = validated.components.map((c, idx) => ({
+      id: createPayrollId(),
+      structure_id: structureId,
+      component_id: c.component_id,
+      sort_order: c.sort_order ?? idx + 1,
+      override_calc_type: c.override_calc_type || null,
+      override_value: c.override_value !== undefined ? c.override_value : null,
+      override_formula: c.override_formula || null,
+      created_at: nowIso,
+      updated_at: nowIso,
+    }));
+
+    if (validated.id) {
+      const { error: updErr } = await supabase
         .from('salary_structures')
         .update({
           name: validated.name,
-          description: validated.description,
+          description: validated.description || null,
           is_active: validated.is_active,
-          updated_at: new Date().toISOString(),
+          components: componentsJson,
+          updated_at: nowIso,
         })
         .eq('id', structureId)
         .eq('organization_id', organizationId);
 
-      if (headerErr) throw new Error(headerErr.message || 'Failed to update structure');
-
-      const { error: delErr } = await supabase
-        .from('salary_structure_components')
-        .delete()
-        .eq('structure_id', structureId);
-      if (delErr) throw new Error(delErr.message || 'Failed to replace structure components');
+      if (updErr) throw new Error(updErr.message || 'Failed to update structure');
     } else {
-      const { data: newStruct, error: insertErr } = await supabase
+      const { error: insertErr } = await supabase
         .from('salary_structures')
         .insert([
           {
+            id: structureId,
             organization_id: organizationId,
             name: validated.name,
-            description: validated.description,
+            description: validated.description || null,
             is_active: validated.is_active,
+            components: componentsJson,
           },
-        ])
-        .select()
-        .single();
+        ]);
 
-      if (insertErr || !newStruct) {
-        throw new Error(insertErr?.message || 'Failed to create structure');
+      if (insertErr) {
+        throw new Error(insertErr.message || 'Failed to create structure');
       }
-      structureId = newStruct.id;
     }
 
-    if (structureId && validated.components.length > 0) {
-      const junctionRows = validated.components.map((c) => ({
-        structure_id: structureId,
-        component_id: c.component_id,
-        sort_order: c.sort_order,
-        override_calc_type: c.override_calc_type || null,
-        override_value: c.override_value !== undefined ? c.override_value : null,
-        override_formula: c.override_formula || null,
-      }));
-
-      const { error: juncErr } = await supabase
-        .from('salary_structure_components')
-        .insert(junctionRows);
-
-      if (juncErr) throw new Error(juncErr.message || 'Failed to save structure components');
-    }
-
-    const saved = await this.getStructureById(organizationId, structureId!);
+    const saved = await this.getStructureById(organizationId, structureId);
     return saved!;
   }
 

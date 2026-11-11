@@ -1,12 +1,18 @@
 import { supabase } from '@core/supabase/client';
 import type {
   EmployeeSalaryAssignment,
+  EmployeeComponentOverride,
   AssignmentApprovalMeta,
   AssignmentApprovalStatus,
   PayrollAuditLog,
+  SalaryComponent,
+  SalaryStructure,
 } from '../types';
 import { SalaryAssignmentInputSchema } from '../engine/validation';
+import { SalaryComponentService } from './salaryComponentService';
+import { SalaryStructureService } from './salaryStructureService';
 import { fetchPayrollUsersMap } from './payrollUsersHelper';
+import { createPayrollId } from '../utils/id';
 
 export interface AssignSalaryPayload {
   id?: string;
@@ -71,7 +77,7 @@ function deriveApprovalFromLogs(
 export class SalaryAssignmentService {
   /**
    * Fetch salary assignments for organization (optionally filtered by employee),
-   * enriched with employee details and Admin Approval status from payroll_audit_log.
+   * hydrating structure, component overrides, employee metadata, and Admin Approval status.
    */
   static async getAssignments(
     organizationId: string,
@@ -81,26 +87,38 @@ export class SalaryAssignmentService {
 
     let query = supabase
       .from('employee_salary_assignments')
-      .select(
-        '*, structure:salary_structures(*, components:salary_structure_components(*, component:salary_components(*))), overrides:employee_component_overrides(*, component:salary_components(*))'
-      )
+      .select('*')
       .eq('organization_id', organizationId);
 
     if (employeeId) {
       query = query.eq('employee_id', employeeId);
     }
 
-    const { data, error } = await query
-      .order('effective_from', { ascending: false })
-      .order('created_at', { ascending: false });
+    const [assignRes, structures, components] = await Promise.all([
+      query
+        .order('effective_from', { ascending: false })
+        .order('created_at', { ascending: false }),
+      SalaryStructureService.getStructures(organizationId),
+      SalaryComponentService.getComponents(organizationId),
+    ]);
 
-    if (error) {
-      console.error('Error fetching salary assignments:', error);
-      throw new Error(error.message || 'Failed to fetch assignments');
+    if (assignRes.error) {
+      console.error('Error fetching salary assignments:', assignRes.error);
+      throw new Error(assignRes.error.message || 'Failed to fetch assignments');
     }
 
-    const rawAssignments = (data || []) as EmployeeSalaryAssignment[];
+    const rawAssignments = (assignRes.data || []) as EmployeeSalaryAssignment[];
     if (rawAssignments.length === 0) return [];
+
+    const structMap = new Map<string, SalaryStructure>();
+    for (const s of structures) {
+      structMap.set(s.id, s);
+    }
+
+    const compMap = new Map<string, SalaryComponent>();
+    for (const c of components) {
+      compMap.set(c.id, c);
+    }
 
     const assignmentIds = rawAssignments.map((a) => a.id);
     const [userMap, auditRes] = await Promise.all([
@@ -124,13 +142,31 @@ export class SalaryAssignmentService {
     return rawAssignments.map((a) => {
       const { status, meta } = deriveApprovalFromLogs(logsByAssignment.get(a.id) || []);
       const emp = userMap.get(a.employee_id);
-      if (a.structure?.components) {
-        a.structure.components.sort((x, y) => (x.sort_order || 0) - (y.sort_order || 0));
-      }
+      const rawOverrides = Array.isArray(a.overrides) ? a.overrides : [];
+      const hydratedOverrides: EmployeeComponentOverride[] = rawOverrides
+        .filter((ov) => ov && compMap.has(ov.component_id))
+        .map((ov) => ({
+          id: ov.id || `${a.id}:${ov.component_id}`,
+          assignment_id: ov.assignment_id || a.id,
+          component_id: ov.component_id,
+          fixed_value:
+            ov.fixed_value !== null && ov.fixed_value !== undefined
+              ? Number(ov.fixed_value)
+              : null,
+          percentage:
+            ov.percentage !== null && ov.percentage !== undefined ? Number(ov.percentage) : null,
+          component: compMap.get(ov.component_id),
+          created_at: ov.created_at || a.created_at,
+          updated_at: ov.updated_at || a.updated_at,
+        }));
+
       return {
         ...a,
         ctc_annual: Number(a.ctc_annual || 0),
-        gross_monthly: a.gross_monthly !== null && a.gross_monthly !== undefined ? Number(a.gross_monthly) : null,
+        gross_monthly:
+          a.gross_monthly !== null && a.gross_monthly !== undefined ? Number(a.gross_monthly) : null,
+        structure: structMap.get(a.structure_id),
+        overrides: hydratedOverrides,
         employee: emp,
         approval_status: status,
         approval_meta: meta,
@@ -166,7 +202,7 @@ export class SalaryAssignmentService {
   }
 
   /**
-   * Create or Revise a salary assignment.
+   * Create or Revise a salary assignment with embedded overrides JSONB.
    * Caps overlapping previous open assignments cleanly to prevent DB overlap trigger errors,
    * and logs submission (or immediate Admin approval if autoApprove=true) in payroll_audit_log.
    */
@@ -223,10 +259,26 @@ export class SalaryAssignmentService {
       }
     }
 
-    let assignmentId = validated.id;
+    const assignmentId = validated.id || createPayrollId();
     const nowIso = new Date().toISOString();
 
-    if (assignmentId) {
+    const overrideRows = (validated.overrides || [])
+      .filter(
+        (o) =>
+          (o.fixed_value !== null && o.fixed_value !== undefined) ||
+          (o.percentage !== null && o.percentage !== undefined)
+      )
+      .map((o) => ({
+        id: createPayrollId(),
+        assignment_id: assignmentId,
+        component_id: o.component_id,
+        fixed_value: o.fixed_value !== undefined ? o.fixed_value : null,
+        percentage: o.percentage !== undefined ? o.percentage : null,
+        created_at: nowIso,
+        updated_at: nowIso,
+      }));
+
+    if (validated.id) {
       const { error } = await supabase
         .from('employee_salary_assignments')
         .update({
@@ -236,19 +288,19 @@ export class SalaryAssignmentService {
           effective_from: newFrom,
           effective_to: newTo,
           revision_reason: validated.revision_reason || null,
+          overrides: overrideRows,
           updated_at: nowIso,
         })
         .eq('id', assignmentId)
         .eq('organization_id', organizationId);
 
       if (error) throw new Error(error.message || 'Failed to update assignment');
-
-      await supabase.from('employee_component_overrides').delete().eq('assignment_id', assignmentId);
     } else {
-      const { data, error } = await supabase
+      const { error } = await supabase
         .from('employee_salary_assignments')
         .insert([
           {
+            id: assignmentId,
             organization_id: organizationId,
             employee_id: validated.employee_id,
             structure_id: validated.structure_id,
@@ -258,31 +310,11 @@ export class SalaryAssignmentService {
             effective_to: newTo,
             revision_reason: validated.revision_reason || null,
             created_by: validated.created_by || null,
+            overrides: overrideRows,
           },
-        ])
-        .select('id')
-        .single();
+        ]);
 
-      if (error || !data) throw new Error(error?.message || 'Failed to create salary assignment');
-      assignmentId = data.id;
-    }
-
-    if (assignmentId && validated.overrides && validated.overrides.length > 0) {
-      const overrideRows = validated.overrides
-        .filter((o) => o.fixed_value !== null && o.fixed_value !== undefined || o.percentage !== null && o.percentage !== undefined)
-        .map((o) => ({
-          assignment_id: assignmentId!,
-          component_id: o.component_id,
-          fixed_value: o.fixed_value !== undefined ? o.fixed_value : null,
-          percentage: o.percentage !== undefined ? o.percentage : null,
-        }));
-
-      if (overrideRows.length > 0) {
-        const { error: ovErr } = await supabase
-          .from('employee_component_overrides')
-          .insert(overrideRows);
-        if (ovErr) throw new Error(ovErr.message || 'Failed to save component overrides');
-      }
+      if (error) throw new Error(error.message || 'Failed to create salary assignment');
     }
 
     // Record submission or immediate Admin approval in audit log
@@ -310,7 +342,7 @@ export class SalaryAssignmentService {
       {
         organization_id: organizationId,
         entity: 'employee_salary_assignment',
-        entity_id: assignmentId!,
+        entity_id: assignmentId,
         action: auditAction,
         new_value: auditPayload,
         user_id: payload.created_by || null,

@@ -34,7 +34,7 @@ function hexToRgb(hex?: string): [number, number, number] {
 }
 
 /**
- * Generates an interactive/downloadable dynamic Payslip PDF directly from payroll_run_lines,
+ * Generates an interactive/downloadable dynamic Payslip PDF directly from payroll_run_employees.lines,
  * honoring PayslipTemplate layout flags, attendance/leave/holiday counts, and employer contributions.
  */
 export async function generateDynamicPayslipPDF(payload: PayslipDetailPayload): Promise<jsPDF> {

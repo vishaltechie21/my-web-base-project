@@ -1,7 +1,6 @@
 /**
  * Comprehensive TypeScript definitions for the Vishray HRMS Native Payroll Module.
- * Aligned with Supabase migrations 091_payroll_core_schema, 092_payroll_processing_schema,
- * 093_payslip_schema_and_seeds, and 094_add_user_payroll_fields.
+ * Aligned with Supabase consolidated 9-table schema (096_consolidate_payroll_schema).
  */
 
 export type PayCycle = 'monthly' | 'bi_weekly' | 'weekly';
@@ -20,6 +19,8 @@ export interface PayrollSettings {
   lop_from_attendance: boolean;
   include_weekly_off_as_paid: boolean;
   currency: string;
+  statutory_configs?: Partial<Record<StatutoryType, StatutoryConfig<Record<string, unknown>>>> | null;
+  payslip_templates?: PayslipTemplate[] | null;
   created_at: string;
   updated_at: string;
 }
@@ -235,6 +236,7 @@ export interface PayrollRunEmployee {
   hold_reason?: string | null;
   notes?: string | null;
   lines?: PayrollRunLine[];
+  payslip_meta?: Payslip | null;
   employee?: {
     id: string;
     name: string;
@@ -322,6 +324,7 @@ export interface EmployeeLoan {
   outstanding: number;
   status: LoanStatus;
   reason?: string | null;
+  repayments?: EmployeeLoanRepayment[];
   employee?: {
     id: string;
     name: string;

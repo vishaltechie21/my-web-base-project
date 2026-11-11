@@ -3,6 +3,22 @@ import type { EmployeeLoan, EmployeeLoanRepayment } from '../types';
 import { EmployeeLoanInputSchema } from '../engine/validation';
 import { fetchPayrollUsersMap } from './payrollUsersHelper';
 
+function normalizeRepayments(raw: unknown, loanId: string): EmployeeLoanRepayment[] {
+  if (!Array.isArray(raw)) return [];
+  return (raw as EmployeeLoanRepayment[])
+    .map((r, idx) => ({
+      ...r,
+      id: r.id || `${loanId}:rep:${idx}`,
+      loan_id: r.loan_id || loanId,
+      amount: Number(r.amount || 0),
+    }))
+    .sort((a, b) => {
+      const dateDiff = String(b.repayment_date || '').localeCompare(String(a.repayment_date || ''));
+      if (dateDiff !== 0) return dateDiff;
+      return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+    });
+}
+
 export class LoanService {
   /**
    * Fetch salary advances / loans for organization (optionally filtered by employee).
@@ -34,6 +50,7 @@ export class LoanService {
       principal: Number(r.principal || 0),
       emi: Number(r.emi || 0),
       outstanding: Number(r.outstanding || 0),
+      repayments: normalizeRepayments(r.repayments, r.id),
       employee: userMap.get(r.employee_id),
     }));
   }
@@ -68,6 +85,7 @@ export class LoanService {
           outstanding: validated.outstanding,
           reason: validated.reason || null,
           status: 'active',
+          repayments: [],
         },
       ])
       .select('*')
@@ -82,6 +100,7 @@ export class LoanService {
       principal: Number(created.principal || 0),
       emi: Number(created.emi || 0),
       outstanding: Number(created.outstanding || 0),
+      repayments: [],
       employee: userMap.get(created.employee_id),
     };
   }
@@ -94,7 +113,7 @@ export class LoanService {
     loanId: string,
     updates: Partial<EmployeeLoan>
   ): Promise<void> {
-    const { employee: _ignoreEmp, ...cleanUpdates } = updates;
+    const { employee: _ignoreEmp, repayments: _ignoreRepayments, ...cleanUpdates } = updates;
     const { error } = await supabase
       .from('employee_loans')
       .update({
@@ -108,26 +127,22 @@ export class LoanService {
   }
 
   /**
-   * Fetch repayment ledger history for a specific loan.
+   * Fetch repayment ledger history stored inside employee_loans.repayments.
    */
   static async getRepayments(loanId: string): Promise<EmployeeLoanRepayment[]> {
     if (!loanId) return [];
 
     const { data, error } = await supabase
-      .from('employee_loan_repayments')
-      .select('*')
-      .eq('loan_id', loanId)
-      .order('repayment_date', { ascending: false })
-      .order('created_at', { ascending: false });
+      .from('employee_loans')
+      .select('id, repayments')
+      .eq('id', loanId)
+      .maybeSingle();
 
     if (error) {
       console.error('Error fetching loan repayments:', error);
       throw new Error(error.message || 'Failed to fetch repayment history');
     }
 
-    return (data || []).map((r: EmployeeLoanRepayment) => ({
-      ...r,
-      amount: Number(r.amount || 0),
-    }));
+    return normalizeRepayments(data?.repayments, loanId);
   }
 }

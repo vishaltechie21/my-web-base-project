@@ -7,23 +7,53 @@ import type {
   PayrollRun,
   PayslipDetailPayload,
 } from '../types';
+import { PayrollSettingsService } from './payrollSettingsService';
 import { PAYROLL_USER_SELECT, type PayrollUserBasic } from './payrollUsersHelper';
+import { createPayrollId } from '../utils/id';
+
+function normalizeTemplates(
+  raw: unknown,
+  organizationId: string
+): PayslipTemplate[] {
+  if (!Array.isArray(raw)) return [];
+  const nowIso = new Date().toISOString();
+  return raw
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .map((item) => ({
+      id: typeof item.id === 'string' && item.id ? item.id : createPayrollId(),
+      organization_id:
+        typeof item.organization_id === 'string' && item.organization_id
+          ? item.organization_id
+          : organizationId,
+      name: typeof item.name === 'string' ? item.name : 'Payslip Template',
+      layout: (item.layout && typeof item.layout === 'object'
+        ? item.layout
+        : {}) as PayslipTemplate['layout'],
+      is_default: Boolean(item.is_default),
+      created_at: typeof item.created_at === 'string' ? item.created_at : nowIso,
+      updated_at: typeof item.updated_at === 'string' ? item.updated_at : nowIso,
+    }))
+    .sort((a, b) => {
+      if (a.is_default !== b.is_default) return a.is_default ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    });
+}
 
 export class PayslipService {
   /**
-   * Fetch all payslip templates for the organization.
+   * Fetch all payslip templates for the organization (from payroll_settings.payslip_templates).
    */
   static async getTemplates(organizationId: string): Promise<PayslipTemplate[]> {
     if (!organizationId) return [];
-    const { data, error } = await supabase
-      .from('payslip_templates')
-      .select('*')
-      .eq('organization_id', organizationId)
-      .order('is_default', { ascending: false })
-      .order('name', { ascending: true });
 
-    if (error) throw error;
-    return (data || []) as PayslipTemplate[];
+    const { data, error } = await supabase
+      .from('payroll_settings')
+      .select('payslip_templates')
+      .eq('organization_id', organizationId)
+      .maybeSingle();
+
+    if (error) throw new Error(error.message || 'Failed to fetch payslip templates');
+    return normalizeTemplates(data?.payslip_templates, organizationId);
   }
 
   /**
@@ -31,99 +61,132 @@ export class PayslipService {
    */
   static async getDefaultTemplate(organizationId: string): Promise<PayslipTemplate | null> {
     if (!organizationId) return null;
-    const { data, error } = await supabase
-      .from('payslip_templates')
-      .select('*')
-      .eq('organization_id', organizationId)
-      .eq('is_default', true)
-      .maybeSingle();
-
-    if (error) throw error;
-    return data as PayslipTemplate | null;
+    const templates = await this.getTemplates(organizationId);
+    return templates.find((t) => t.is_default) || templates[0] || null;
   }
 
   /**
-   * Create a new payslip template.
+   * Create a new payslip template in payroll_settings.payslip_templates.
    */
   static async createTemplate(
     organizationId: string,
     payload: Omit<PayslipTemplate, 'id' | 'organization_id' | 'created_at' | 'updated_at'>
   ): Promise<PayslipTemplate> {
-    if (payload.is_default) {
-      await supabase
-        .from('payslip_templates')
-        .update({ is_default: false })
-        .eq('organization_id', organizationId);
+    const settingsRow = await PayrollSettingsService.getSettings(organizationId);
+    const existing = normalizeTemplates(settingsRow?.payslip_templates, organizationId);
+
+    const trimmedName = payload.name.trim();
+    if (existing.some((t) => t.name.toLowerCase() === trimmedName.toLowerCase())) {
+      throw new Error(`A payslip template named "${trimmedName}" already exists.`);
     }
 
-    const { data, error } = await supabase
-      .from('payslip_templates')
-      .insert({
-        organization_id: organizationId,
-        name: payload.name,
-        layout: payload.layout || {},
-        is_default: !!payload.is_default,
-      })
-      .select()
-      .single();
+    const nowIso = new Date().toISOString();
+    const makeDefault = Boolean(payload.is_default) || existing.length === 0;
+    const updatedList = existing.map((t) =>
+      makeDefault ? { ...t, is_default: false, updated_at: nowIso } : t
+    );
 
-    if (error) throw error;
-    return data as PayslipTemplate;
+    const created: PayslipTemplate = {
+      id: createPayrollId(),
+      organization_id: organizationId,
+      name: trimmedName,
+      layout: payload.layout || {},
+      is_default: makeDefault,
+      created_at: nowIso,
+      updated_at: nowIso,
+    };
+
+    const nextList = [...updatedList, created];
+    const { error } = await supabase
+      .from('payroll_settings')
+      .update({
+        payslip_templates: nextList,
+        updated_at: nowIso,
+      })
+      .eq('organization_id', organizationId);
+
+    if (error) throw new Error(error.message || 'Failed to create payslip template');
+    return created;
   }
 
   /**
-   * Update an existing payslip template.
+   * Update an existing payslip template in payroll_settings.payslip_templates.
    */
   static async updateTemplate(
     id: string,
     organizationId: string,
     updates: Partial<Omit<PayslipTemplate, 'id' | 'organization_id' | 'created_at' | 'updated_at'>>
   ): Promise<PayslipTemplate> {
-    if (updates.is_default) {
-      await supabase
-        .from('payslip_templates')
-        .update({ is_default: false })
-        .eq('organization_id', organizationId)
-        .neq('id', id);
+    const settingsRow = await PayrollSettingsService.getSettings(organizationId);
+    const existing = normalizeTemplates(settingsRow?.payslip_templates, organizationId);
+    const target = existing.find((t) => t.id === id);
+
+    if (!target) {
+      throw new Error('Payslip template not found');
     }
 
-    const { data, error } = await supabase
-      .from('payslip_templates')
-      .update({
-        ...updates,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', id)
-      .eq('organization_id', organizationId)
-      .select()
-      .single();
+    if (
+      updates.name &&
+      existing.some(
+        (t) => t.id !== id && t.name.toLowerCase() === updates.name!.trim().toLowerCase()
+      )
+    ) {
+      throw new Error(`A payslip template named "${updates.name.trim()}" already exists.`);
+    }
 
-    if (error) throw error;
-    return data as PayslipTemplate;
+    const nowIso = new Date().toISOString();
+    let updatedTemplate: PayslipTemplate = target;
+
+    const nextList = existing.map((t) => {
+      if (t.id === id) {
+        updatedTemplate = {
+          ...t,
+          ...updates,
+          name: updates.name !== undefined ? updates.name.trim() : t.name,
+          updated_at: nowIso,
+        };
+        return updatedTemplate;
+      }
+      if (updates.is_default) {
+        return { ...t, is_default: false, updated_at: nowIso };
+      }
+      return t;
+    });
+
+    const { error } = await supabase
+      .from('payroll_settings')
+      .update({
+        payslip_templates: nextList,
+        updated_at: nowIso,
+      })
+      .eq('organization_id', organizationId);
+
+    if (error) throw new Error(error.message || 'Failed to update payslip template');
+    return updatedTemplate;
   }
 
   /**
    * Delete a payslip template (blocks deleting active default template).
    */
   static async deleteTemplate(id: string, organizationId: string): Promise<void> {
-    const { data: existing } = await supabase
-      .from('payslip_templates')
-      .select('is_default')
-      .eq('id', id)
-      .eq('organization_id', organizationId)
-      .single();
+    const existing = await this.getTemplates(organizationId);
+    const target = existing.find((t) => t.id === id);
 
-    if (existing?.is_default) {
+    if (!target) return;
+    if (target.is_default) {
       throw new Error('Cannot delete the default template. Set another template as default first.');
     }
 
+    const nextList = existing.filter((t) => t.id !== id);
     const { error } = await supabase
-      .from('payslip_templates')
-      .delete()
-      .eq('id', id)
+      .from('payroll_settings')
+      .update({
+        payslip_templates: nextList,
+        updated_at: new Date().toISOString(),
+      })
       .eq('organization_id', organizationId);
 
-    if (error) throw error;
+    if (error) throw new Error(error.message || 'Failed to delete payslip template');
   }
 
   /**
@@ -144,39 +207,49 @@ export class PayslipService {
     const run = (runEmpRow as { run: PayrollRun }).run;
     const orgId = run?.organization_id;
 
-    const [linesRes, empRes, orgRes, payslipRes] = await Promise.all([
-      supabase
-        .from('payroll_run_lines')
-        .select('*')
-        .eq('run_employee_id', runEmployeeId)
-        .order('sort_order', { ascending: true }),
+    const [empRes, orgRes, settingsRes] = await Promise.all([
       supabase.from('users').select(PAYROLL_USER_SELECT).eq('id', runEmpRow.employee_id).maybeSingle(),
       orgId
         ? supabase.from('users').select('id, name, address, city, state').eq('id', orgId).maybeSingle()
         : Promise.resolve({ data: null }),
-      supabase.from('payslips').select('*').eq('run_employee_id', runEmployeeId).maybeSingle(),
+      orgId
+        ? supabase
+            .from('payroll_settings')
+            .select('payslip_templates')
+            .eq('organization_id', orgId)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
     ]);
 
-    if (linesRes.error) throw new Error(linesRes.error.message || 'Failed to load payslip lines');
+    const payslipRecord = (runEmpRow.payslip_meta as Payslip | null) || null;
+    const templates = orgId
+      ? normalizeTemplates(
+          (settingsRes.data as { payslip_templates?: unknown } | null)?.payslip_templates,
+          orgId
+        )
+      : [];
 
-    const payslipRecord = (payslipRes.data as Payslip) || null;
-    let template: PayslipTemplate | null = null;
-
-    if (payslipRecord?.template_id) {
-      const { data: tpl } = await supabase
-        .from('payslip_templates')
-        .select('*')
-        .eq('id', payslipRecord.template_id)
-        .maybeSingle();
-      template = tpl as PayslipTemplate | null;
-    }
-
-    if (!template && orgId) {
-      template = await this.getDefaultTemplate(orgId);
-    }
+    const template =
+      (payslipRecord?.template_id
+        ? templates.find((t) => t.id === payslipRecord.template_id)
+        : null) ||
+      templates.find((t) => t.is_default) ||
+      templates[0] ||
+      null;
 
     const orgData = orgRes.data as { name?: string; address?: string; city?: string; state?: string } | null;
     const addressParts = [orgData?.address, orgData?.city, orgData?.state].filter(Boolean);
+
+    const rawLines = Array.isArray(runEmpRow.lines) ? (runEmpRow.lines as PayrollRunLine[]) : [];
+    const normalizedLines: PayrollRunLine[] = rawLines
+      .map((l, idx) => ({
+        ...l,
+        id: l.id || `${runEmployeeId}:${l.component_code}:${idx}`,
+        run_employee_id: l.run_employee_id || runEmployeeId,
+        amount: Number(l.amount || 0),
+        sort_order: Number(l.sort_order ?? idx),
+      }))
+      .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
 
     const enrichedRunEmployee: PayrollRunEmployee = {
       ...(runEmpRow as PayrollRunEmployee),
@@ -193,10 +266,8 @@ export class PayslipService {
       total_contributions: Number(runEmpRow.total_contributions || 0),
       net_pay: Number(runEmpRow.net_pay || 0),
       employee: (empRes.data as PayrollUserBasic | null) || undefined,
-      lines: ((linesRes.data || []) as PayrollRunLine[]).map((l) => ({
-        ...l,
-        amount: Number(l.amount || 0),
-      })),
+      lines: normalizedLines,
+      payslip_meta: payslipRecord,
     };
 
     return {
@@ -233,11 +304,24 @@ export class PayslipService {
       .neq('status', 'on_hold')
       .order('created_at', { ascending: false });
 
-    if (error) throw error;
+    if (error) throw new Error(error.message || 'Failed to load payslip history');
 
-    const list = (data || []) as Array<
+    const list = ((data || []) as Array<
       PayrollRunEmployee & { run: { id: string; month: number; year: number; status: string } }
-    >;
+    >).map((row) => ({
+      ...row,
+      lines: Array.isArray(row.lines)
+        ? (row.lines as PayrollRunLine[])
+            .map((l, idx) => ({
+              ...l,
+              id: l.id || `${row.id}:${l.component_code}:${idx}`,
+              run_employee_id: l.run_employee_id || row.id,
+              amount: Number(l.amount || 0),
+              sort_order: Number(l.sort_order ?? idx),
+            }))
+            .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
+        : [],
+    }));
 
     list.sort((a, b) => {
       if (b.run.year !== a.run.year) return b.run.year - a.run.year;
@@ -248,49 +332,54 @@ export class PayslipService {
   }
 
   /**
-   * Record payslip PDF download / generation audit version in payslips table.
+   * Record payslip PDF download / generation audit version inside payroll_run_employees.payslip_meta.
    */
   static async recordPayslipGeneration(
     runEmployeeId: string,
     templateId?: string | null,
     pdfPath?: string | null
   ): Promise<Payslip> {
-    const { data: existing } = await supabase
-      .from('payslips')
-      .select('*')
-      .eq('run_employee_id', runEmployeeId)
+    const { data: row, error: fetchErr } = await supabase
+      .from('payroll_run_employees')
+      .select('id, payslip_meta')
+      .eq('id', runEmployeeId)
       .maybeSingle();
 
-    if (existing) {
-      const { data, error } = await supabase
-        .from('payslips')
-        .update({
-          template_id: templateId || existing.template_id,
-          pdf_path: pdfPath || existing.pdf_path,
-          generated_at: new Date().toISOString(),
+    if (fetchErr) throw new Error(fetchErr.message || 'Failed to read payslip metadata');
+
+    const nowIso = new Date().toISOString();
+    const existing = (row?.payslip_meta as Payslip | null) || null;
+
+    const nextMeta: Payslip = existing
+      ? {
+          ...existing,
+          template_id: templateId || existing.template_id || null,
+          pdf_path: pdfPath || existing.pdf_path || null,
+          generated_at: nowIso,
           version: (existing.version || 1) + 1,
-        })
-        .eq('id', existing.id)
-        .select()
-        .single();
+          updated_at: nowIso,
+        }
+      : {
+          id: createPayrollId(),
+          run_employee_id: runEmployeeId,
+          template_id: templateId || null,
+          pdf_path: pdfPath || null,
+          generated_at: nowIso,
+          emailed_at: null,
+          version: 1,
+          created_at: nowIso,
+          updated_at: nowIso,
+        };
 
-      if (error) throw error;
-      return data as Payslip;
-    }
-
-    const { data, error } = await supabase
-      .from('payslips')
-      .insert({
-        run_employee_id: runEmployeeId,
-        template_id: templateId || null,
-        pdf_path: pdfPath || null,
-        generated_at: new Date().toISOString(),
-        version: 1,
+    const { error: updErr } = await supabase
+      .from('payroll_run_employees')
+      .update({
+        payslip_meta: nextMeta,
+        updated_at: nowIso,
       })
-      .select()
-      .single();
+      .eq('id', runEmployeeId);
 
-    if (error) throw error;
-    return data as Payslip;
+    if (updErr) throw new Error(updErr.message || 'Failed to record payslip generation');
+    return nextMeta;
   }
 }

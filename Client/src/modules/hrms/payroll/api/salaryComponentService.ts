@@ -1,8 +1,14 @@
 import { supabase } from '@core/supabase/client';
-import type { SalaryComponent } from '../types';
+import type {
+  PayslipTemplateLayout,
+  SalaryComponent,
+  SalaryStructureComponent,
+} from '../types';
 import { SalaryComponentInputSchema } from '../engine/validation';
 import { PayrollSettingsService } from './payrollSettingsService';
 import { StatutoryConfigService } from './statutoryConfigService';
+import { PayslipService } from './payslipService';
+import { createPayrollId } from '../utils/id';
 
 const DEFAULT_INDIAN_COMPONENTS: Array<Partial<SalaryComponent>> = [
   {
@@ -422,54 +428,71 @@ export class SalaryComponentService {
       }
     }
 
-    // Ensure Standard Indian CTC Structure exists
+    // Ensure Standard Indian CTC Structure exists with embedded components JSONB
+    const nowIso = new Date().toISOString();
     const { data: existingStruct } = await supabase
       .from('salary_structures')
-      .select('id')
+      .select('id, components')
       .eq('organization_id', organizationId)
       .eq('name', 'Standard Indian CTC Structure')
       .maybeSingle();
 
-    let structureId = existingStruct?.id;
-    if (!structureId) {
-      const { data: createdStruct } = await supabase
-        .from('salary_structures')
-        .insert([
-          {
-            organization_id: organizationId,
-            name: 'Standard Indian CTC Structure',
-            description:
-              'Standard Indian salary breakdown with PF, ESI, Gratuity and balancing Special Allowance.',
-            is_active: true,
-          },
-        ])
-        .select('id')
-        .single();
-      structureId = createdStruct?.id;
-    }
-
-    if (structureId) {
-      const { data: existingLinks } = await supabase
-        .from('salary_structure_components')
-        .select('component_id')
-        .eq('structure_id', structureId);
-
-      const linkedIds = new Set((existingLinks || []).map((l: { component_id: string }) => l.component_id));
-      const linksToInsert: Array<{ structure_id: string; component_id: string; sort_order: number }> = [];
-
-      STANDARD_STRUCTURE_CODE_ORDER.forEach((code, idx) => {
+    const buildStandardBindings = (structureId: string): SalaryStructureComponent[] =>
+      STANDARD_STRUCTURE_CODE_ORDER.map((code, idx): SalaryStructureComponent | null => {
         const comp = compByCode.get(code);
-        if (comp && !linkedIds.has(comp.id)) {
-          linksToInsert.push({
-            structure_id: structureId!,
-            component_id: comp.id,
-            sort_order: idx + 1,
-          });
-        }
-      });
+        if (!comp) return null;
+        return {
+          id: createPayrollId(),
+          structure_id: structureId,
+          component_id: comp.id,
+          sort_order: idx + 1,
+          override_calc_type: null,
+          override_value: null,
+          override_formula: null,
+          created_at: nowIso,
+          updated_at: nowIso,
+        };
+      }).filter((item): item is SalaryStructureComponent => item !== null);
 
-      if (linksToInsert.length > 0) {
-        await supabase.from('salary_structure_components').insert(linksToInsert);
+    if (!existingStruct) {
+      const newStructureId = createPayrollId();
+      await supabase.from('salary_structures').insert([
+        {
+          id: newStructureId,
+          organization_id: organizationId,
+          name: 'Standard Indian CTC Structure',
+          description:
+            'Standard Indian salary breakdown with PF, ESI, Gratuity and balancing Special Allowance.',
+          is_active: true,
+          components: buildStandardBindings(newStructureId),
+        },
+      ]);
+    } else {
+      const existingList = Array.isArray(existingStruct.components)
+        ? (existingStruct.components as SalaryStructureComponent[])
+        : [];
+      const linkedIds = new Set(existingList.map((c) => c.component_id));
+      const missingBindings = buildStandardBindings(existingStruct.id).filter(
+        (b) => !linkedIds.has(b.component_id)
+      );
+
+      if (missingBindings.length > 0) {
+        const maxOrder = existingList.reduce(
+          (max, item) => Math.max(max, Number(item.sort_order || 0)),
+          0
+        );
+        const appended = missingBindings.map((item, idx) => ({
+          ...item,
+          sort_order: existingList.length === 0 ? item.sort_order : maxOrder + idx + 1,
+        }));
+        await supabase
+          .from('salary_structures')
+          .update({
+            components: [...existingList, ...appended],
+            updated_at: nowIso,
+          })
+          .eq('id', existingStruct.id)
+          .eq('organization_id', organizationId);
       }
     }
 
@@ -528,24 +551,41 @@ export class SalaryComponentService {
       });
     }
 
-    // Ensure a default payslip template exists
-    const { data: existingTpl } = await supabase
-      .from('payslip_templates')
-      .select('id')
-      .eq('organization_id', organizationId)
-      .limit(1)
-      .maybeSingle();
+    // Ensure a default payslip template exists inside payroll_settings.payslip_templates
+    const existingTemplates = await PayslipService.getTemplates(organizationId);
+    if (existingTemplates.length === 0) {
+      const defaultLayout: PayslipTemplateLayout = {
+        header: { showLogo: true, companyName: true, showAddress: true, primaryColor: '#0D9488' },
+        employeeDetails: {
+          showPan: true,
+          showUan: true,
+          showEsi: true,
+          showBank: true,
+          showDoj: true,
+          showDepartment: true,
+          showDesignation: true,
+        },
+        attendance: {
+          showPresent: true,
+          showLop: true,
+          showHolidays: true,
+          showWeeklyOffs: true,
+        },
+        earnings: { title: 'Earnings', showArrears: true },
+        deductions: { title: 'Deductions' },
+        contributions: { title: 'Employer Contributions', show: false },
+        netPay: { showInWords: true, currencySymbol: '₹' },
+        footer: {
+          note: 'This is a computer-generated payslip and does not require a signature.',
+          showSignatory: false,
+        },
+      };
 
-    if (!existingTpl) {
-      await supabase
-        .from('payslip_templates')
-        .insert([
-          {
-            organization_id: organizationId,
-            name: 'Standard Payslip Template',
-            is_default: true,
-          },
-        ]);
+      await PayslipService.createTemplate(organizationId, {
+        name: 'Standard Payslip Template',
+        is_default: true,
+        layout: defaultLayout,
+      });
     }
   }
 }

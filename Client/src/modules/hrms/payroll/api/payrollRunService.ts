@@ -2,10 +2,12 @@ import { supabase } from '@core/supabase/client';
 import type {
   PayrollRun,
   PayrollRunEmployee,
+  PayrollRunLine,
   PayrollRunStatus,
   RunEmployeeStatus,
   PayrollAuditLog,
   EmployeeSalaryAssignment,
+  EmployeeLoanRepayment,
   MonthlyAttendanceAggregate,
   AssignmentApprovalStatus,
 } from '../types';
@@ -30,6 +32,7 @@ import {
   fetchPayrollUsersMap,
   type PayrollUserBasic,
 } from './payrollUsersHelper';
+import { createPayrollId } from '../utils/id';
 
 export interface PrecheckItem {
   code: string;
@@ -115,6 +118,19 @@ function holidayFallsInMonth(h: HolidayInput, month: number, year: number): bool
   return Boolean(h.is_recurring && dateStr.slice(5, 7) === mm);
 }
 
+function normalizeRunLines(rawLines: unknown, runEmployeeId: string): PayrollRunLine[] {
+  if (!Array.isArray(rawLines)) return [];
+  return (rawLines as PayrollRunLine[])
+    .map((l, idx) => ({
+      ...l,
+      id: l.id || `${runEmployeeId}:${l.component_code}:${idx}`,
+      run_employee_id: l.run_employee_id || runEmployeeId,
+      amount: Number(l.amount || 0),
+      sort_order: Number(l.sort_order ?? idx),
+    }))
+    .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+}
+
 export class PayrollRunService {
   /**
    * Fetch all payroll runs for an organization.
@@ -150,7 +166,7 @@ export class PayrollRunService {
   }
 
   /**
-   * Fetch single run details with employee rows and dynamic calculation lines.
+   * Fetch single run details with employee rows and embedded calculation lines.
    */
   static async getRunById(
     organizationId: string,
@@ -167,7 +183,7 @@ export class PayrollRunService {
 
     const { data: empRows, error: empErr } = await supabase
       .from('payroll_run_employees')
-      .select('*, lines:payroll_run_lines(*)')
+      .select('*')
       .eq('run_id', runId)
       .order('gross', { ascending: false });
 
@@ -200,7 +216,7 @@ export class PayrollRunService {
       total_contributions: Number(e.total_contributions || 0),
       net_pay: Number(e.net_pay || 0),
       employee: userMap.get(e.employee_id),
-      lines: [...(e.lines || [])].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)),
+      lines: normalizeRunLines(e.lines, e.id),
     }));
 
     const run: PayrollRun = {
@@ -524,6 +540,13 @@ export class PayrollRunService {
       const pct = Math.min(90, Math.round(35 + ((b + 1) / totalBatches) * 55));
       onProgress?.(pct, `Processing payroll batch ${b + 1} of ${totalBatches}...`);
 
+      const batchRows: Array<Record<string, unknown>> = [];
+      let batchGross = 0;
+      let batchDeductions = 0;
+      let batchContributions = 0;
+      let batchNet = 0;
+      const nowIso = new Date().toISOString();
+
       for (const emp of batch) {
         const empAssignment = findAssignmentForPeriod(assignments, emp.id, monthStart, monthEnd);
         if (!empAssignment || empAssignment.approval_status === 'rejected') {
@@ -636,59 +659,62 @@ export class PayrollRunService {
           noteParts.push(`Holidays: ${agg.holidays}`);
         }
 
-        const { data: runEmpRecord, error: empInsertErr } = await supabase
+        const runEmpId = createPayrollId();
+        const linesJson: PayrollRunLine[] = calcResult.lines.map((l) => ({
+          id: createPayrollId(),
+          run_employee_id: runEmpId,
+          component_id: l.componentId || null,
+          component_code: l.componentCode,
+          component_name: l.componentName,
+          type: l.type,
+          amount: l.amount,
+          calculation_trace: l.trace,
+          sort_order: l.sortOrder,
+          created_at: nowIso,
+        }));
+
+        batchRows.push({
+          id: runEmpId,
+          run_id: runId,
+          employee_id: emp.id,
+          days_in_month: daysInMonth,
+          paid_days: calcResult.paidDays,
+          lop_days: calcResult.lopDays,
+          present_days: agg.presentDays,
+          leave_days: Number((agg.paidLeaveDays + agg.unpaidLeaveDays).toFixed(2)),
+          holidays: agg.holidays,
+          weekly_offs: agg.weeklyOffs,
+          overtime_hours: agg.overtimeHours,
+          gross: calcResult.gross,
+          total_deductions: calcResult.totalDeductions,
+          total_contributions: calcResult.totalContributions,
+          net_pay: calcResult.netPay,
+          status: 'ok',
+          notes: noteParts.length > 0 ? noteParts.join(' | ') : null,
+          lines: linesJson,
+        });
+
+        batchGross += calcResult.gross;
+        batchDeductions += calcResult.totalDeductions;
+        batchContributions += calcResult.totalContributions;
+        batchNet += calcResult.netPay;
+      }
+
+      if (batchRows.length > 0) {
+        const { error: empInsertErr } = await supabase
           .from('payroll_run_employees')
-          .insert([
-            {
-              run_id: runId,
-              employee_id: emp.id,
-              days_in_month: daysInMonth,
-              paid_days: calcResult.paidDays,
-              lop_days: calcResult.lopDays,
-              present_days: agg.presentDays,
-              leave_days: Number((agg.paidLeaveDays + agg.unpaidLeaveDays).toFixed(2)),
-              holidays: agg.holidays,
-              weekly_offs: agg.weeklyOffs,
-              overtime_hours: agg.overtimeHours,
-              gross: calcResult.gross,
-              total_deductions: calcResult.totalDeductions,
-              total_contributions: calcResult.totalContributions,
-              net_pay: calcResult.netPay,
-              status: 'ok',
-              notes: noteParts.length > 0 ? noteParts.join(' | ') : null,
-            },
-          ])
-          .select('*')
-          .single();
+          .insert(batchRows);
 
-        if (empInsertErr || !runEmpRecord) {
-          console.error('Failed to insert run employee:', empInsertErr);
-          continue;
+        if (empInsertErr) {
+          console.error('Failed to insert run employees batch:', empInsertErr);
+          throw new Error(empInsertErr.message || 'Failed to save calculated payroll records');
         }
 
-        if (calcResult.lines.length > 0) {
-          const lineRows = calcResult.lines.map((l) => ({
-            run_employee_id: runEmpRecord.id,
-            component_id: l.componentId || null,
-            component_code: l.componentCode,
-            component_name: l.componentName,
-            type: l.type,
-            amount: l.amount,
-            calculation_trace: l.trace,
-            sort_order: l.sortOrder,
-          }));
-
-          const { error: lineErr } = await supabase.from('payroll_run_lines').insert(lineRows);
-          if (lineErr) {
-            console.error('Failed to insert run lines:', lineErr);
-          }
-        }
-
-        totalGrossSum += calcResult.gross;
-        totalDeductionsSum += calcResult.totalDeductions;
-        totalContributionsSum += calcResult.totalContributions;
-        totalNetSum += calcResult.netPay;
-        employeeCount += 1;
+        totalGrossSum += batchGross;
+        totalDeductionsSum += batchDeductions;
+        totalContributionsSum += batchContributions;
+        totalNetSum += batchNet;
+        employeeCount += batchRows.length;
       }
     }
 
@@ -833,22 +859,19 @@ export class PayrollRunService {
       year: run.year,
     });
 
-    await supabase.from('payroll_run_lines').delete().eq('run_employee_id', runEmployeeId);
-
-    if (calcResult.lines.length > 0) {
-      await supabase.from('payroll_run_lines').insert(
-        calcResult.lines.map((l) => ({
-          run_employee_id: runEmployeeId,
-          component_id: l.componentId || null,
-          component_code: l.componentCode,
-          component_name: l.componentName,
-          type: l.type,
-          amount: l.amount,
-          calculation_trace: l.trace,
-          sort_order: l.sortOrder,
-        }))
-      );
-    }
+    const nowIso = new Date().toISOString();
+    const linesJson: PayrollRunLine[] = calcResult.lines.map((l) => ({
+      id: createPayrollId(),
+      run_employee_id: runEmployeeId,
+      component_id: l.componentId || null,
+      component_code: l.componentCode,
+      component_name: l.componentName,
+      type: l.type,
+      amount: l.amount,
+      calculation_trace: l.trace,
+      sort_order: l.sortOrder,
+      created_at: nowIso,
+    }));
 
     const { error: updEmpErr } = await supabase
       .from('payroll_run_employees')
@@ -861,8 +884,9 @@ export class PayrollRunService {
         total_deductions: calcResult.totalDeductions,
         total_contributions: calcResult.totalContributions,
         net_pay: calcResult.netPay,
+        lines: linesJson,
         notes: overrides.notes !== undefined ? overrides.notes : runEmp.notes,
-        updated_at: new Date().toISOString(),
+        updated_at: nowIso,
       })
       .eq('id', runEmployeeId)
       .eq('run_id', runId);
@@ -991,7 +1015,12 @@ export class PayrollRunService {
         .in('employee_id', activeEmpIds);
     }
 
-    // 2. Apply Loan/Advance EMI repayments idempotently
+    // 2. Apply Loan/Advance EMI repayments idempotently inside employee_loans.repayments
+    const pendingRecoveries = new Map<
+      string,
+      Array<{ runEmployeeId: string; amount: number }>
+    >();
+
     for (const runEmp of activeEmployees) {
       const emiLines = (runEmp.lines || []).filter(
         (l) => l.component_code.startsWith('ADV_EMI_') && l.amount > 0
@@ -1000,49 +1029,75 @@ export class PayrollRunService {
       for (const line of emiLines) {
         const loanId = (line.calculation_trace?.inputs?.loanId as string) || '';
         if (!loanId) continue;
+        const list = pendingRecoveries.get(loanId) || [];
+        list.push({ runEmployeeId: runEmp.id, amount: Number(line.amount || 0) });
+        pendingRecoveries.set(loanId, list);
+      }
+    }
 
-        // Check if repayment already logged for this loan & run_employee_id
-        const { data: existingRepay } = await supabase
-          .from('employee_loan_repayments')
-          .select('id')
-          .eq('loan_id', loanId)
-          .eq('run_employee_id', runEmp.id)
-          .maybeSingle();
+    const loanIds = Array.from(pendingRecoveries.keys());
+    if (loanIds.length > 0) {
+      const { data: loanRows, error: loanFetchErr } = await supabase
+        .from('employee_loans')
+        .select('id, outstanding, status, repayments')
+        .eq('organization_id', organizationId)
+        .in('id', loanIds);
 
-        if (existingRepay) continue;
-
+      if (loanFetchErr) {
+        console.error('Error fetching loans for EMI recovery:', loanFetchErr);
+      } else {
+        const nowIso = new Date().toISOString();
+        const repaymentDate = nowIso.split('T')[0];
         const monthLabel = new Date(run.year, run.month - 1, 1).toLocaleString('default', {
           month: 'short',
           year: 'numeric',
         });
 
-        const { error: repErr } = await supabase.from('employee_loan_repayments').insert([
-          {
-            loan_id: loanId,
-            run_employee_id: runEmp.id,
-            amount: line.amount,
-            repayment_date: new Date().toISOString().split('T')[0],
-            notes: `Recovered in ${monthLabel} payroll run`,
-          },
-        ]);
+        for (const loanRow of (loanRows || []) as Array<{
+          id: string;
+          outstanding: number;
+          status: string;
+          repayments?: unknown;
+        }>) {
+          const existingRepayments: EmployeeLoanRepayment[] = Array.isArray(loanRow.repayments)
+            ? (loanRow.repayments as EmployeeLoanRepayment[])
+            : [];
 
-        if (!repErr) {
-          const { data: loanRow } = await supabase
-            .from('employee_loans')
-            .select('outstanding')
-            .eq('id', loanId)
-            .maybeSingle();
+          let nextOutstanding = Number(loanRow.outstanding || 0);
+          const nextRepayments = [...existingRepayments];
+          let changed = false;
 
-          if (loanRow) {
-            const nextOutstanding = Math.max(0, Number(loanRow.outstanding || 0) - line.amount);
+          for (const rec of pendingRecoveries.get(loanRow.id) || []) {
+            const alreadyLogged = nextRepayments.some(
+              (r) => r.run_employee_id === rec.runEmployeeId
+            );
+            if (alreadyLogged) continue;
+
+            nextRepayments.push({
+              id: createPayrollId(),
+              loan_id: loanRow.id,
+              run_employee_id: rec.runEmployeeId,
+              amount: rec.amount,
+              repayment_date: repaymentDate,
+              notes: `Recovered in ${monthLabel} payroll run`,
+              created_at: nowIso,
+            });
+            nextOutstanding = Math.max(0, nextOutstanding - rec.amount);
+            changed = true;
+          }
+
+          if (changed) {
+            const roundedOutstanding = Number(nextOutstanding.toFixed(2));
             await supabase
               .from('employee_loans')
               .update({
-                outstanding: Number(nextOutstanding.toFixed(2)),
-                status: nextOutstanding <= 0.01 ? 'closed' : 'active',
-                updated_at: new Date().toISOString(),
+                repayments: nextRepayments,
+                outstanding: roundedOutstanding,
+                status: roundedOutstanding <= 0.01 ? 'closed' : 'active',
+                updated_at: nowIso,
               })
-              .eq('id', loanId);
+              .eq('id', loanRow.id)
+              .eq('organization_id', organizationId);
           }
         }
       }
@@ -1083,31 +1138,45 @@ export class PayrollRunService {
     // Reverse loan repayments linked to this run's run_employee_id rows
     const runEmpIds = detailed.employees.map((e) => e.id);
     if (runEmpIds.length > 0) {
-      const { data: repays } = await supabase
-        .from('employee_loan_repayments')
-        .select('id, loan_id, amount')
-        .in('run_employee_id', runEmpIds);
+      const runEmpIdSet = new Set(runEmpIds);
+      const { data: orgLoans } = await supabase
+        .from('employee_loans')
+        .select('id, outstanding, repayments')
+        .eq('organization_id', organizationId);
 
-      for (const rep of repays || []) {
-        const { data: loanRow } = await supabase
+      const nowIso = new Date().toISOString();
+      for (const loanRow of (orgLoans || []) as Array<{
+        id: string;
+        outstanding: number;
+        repayments?: unknown;
+      }>) {
+        const currentReps: EmployeeLoanRepayment[] = Array.isArray(loanRow.repayments)
+          ? (loanRow.repayments as EmployeeLoanRepayment[])
+          : [];
+
+        const matched = currentReps.filter(
+          (r) => r.run_employee_id && runEmpIdSet.has(r.run_employee_id)
+        );
+        if (matched.length === 0) continue;
+
+        const reversedTotal = matched.reduce((sum, r) => sum + Number(r.amount || 0), 0);
+        const remainingReps = currentReps.filter(
+          (r) => !r.run_employee_id || !runEmpIdSet.has(r.run_employee_id)
+        );
+        const restoredOutstanding = Number(
+          (Number(loanRow.outstanding || 0) + reversedTotal).toFixed(2)
+        );
+
+        await supabase
           .from('employee_loans')
-          .select('outstanding')
-          .eq('id', rep.loan_id)
-          .maybeSingle();
-
-        if (loanRow) {
-          const restored = Number(loanRow.outstanding || 0) + Number(rep.amount || 0);
-          await supabase
-            .from('employee_loans')
-            .update({
-              outstanding: Number(restored.toFixed(2)),
-              status: 'active',
-              updated_at: new Date().toISOString(),
-            })
-            .eq('id', rep.loan_id);
-        }
-
-        await supabase.from('employee_loan_repayments').delete().eq('id', rep.id);
+          .update({
+            repayments: remainingReps,
+            outstanding: restoredOutstanding,
+            status: 'active',
+            updated_at: nowIso,
+          })
+          .eq('id', loanRow.id)
+          .eq('organization_id', organizationId);
       }
 
       // Restore applied adjustments for the period back to pending so recalculation picks them up
@@ -1182,7 +1251,10 @@ export class PayrollRunService {
       throw new Error(error.message || 'Failed to load employee payroll history');
     }
 
-    const rows = (data || []) as Array<PayrollRunEmployee & { run: PayrollRun }>;
+    const rows = ((data || []) as Array<PayrollRunEmployee & { run: PayrollRun }>).map((row) => ({
+      ...row,
+      lines: normalizeRunLines(row.lines, row.id),
+    }));
     rows.sort((a, b) => {
       if (b.run.year !== a.run.year) return b.run.year - a.run.year;
       return b.run.month - a.run.month;
