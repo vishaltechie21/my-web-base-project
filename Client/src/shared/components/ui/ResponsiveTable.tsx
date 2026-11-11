@@ -53,12 +53,91 @@ export interface ResponsiveTableProps<T> {
   onRowClick?: (item: T, index: number) => void
 }
 
+function readTableField<T>(item: T, key: string): React.ReactNode {
+  return ((item as Record<string, unknown>)[key] as React.ReactNode) ?? '-'
+}
+
+/**
+ * Reusable mobile card renderer extracted from ResponsiveTable so DataTable
+ * and ResponsiveTable share a single mobile card presentation.
+ */
+export function ResponsiveMobileCards<T>({
+  data,
+  columns,
+  keyExtractor,
+  renderMobileCard,
+  onRowClick,
+}: Pick<
+  ResponsiveTableProps<T>,
+  'data' | 'columns' | 'keyExtractor' | 'renderMobileCard' | 'onRowClick'
+>) {
+  const titleCol = columns.find((c) => c.isTitle) ?? columns[0]
+  const badgeCol = columns.find((c) => c.isBadge)
+  const dlCols = columns.filter((c) => c.inDl)
+
+  return (
+    <div className="md:hidden space-y-2.5 p-3">
+      {data.map((item, index) => {
+        if (renderMobileCard) {
+          return (
+            <React.Fragment key={keyExtractor(item, index)}>
+              {renderMobileCard(item, index)}
+            </React.Fragment>
+          )
+        }
+
+        return (
+          <div
+            key={keyExtractor(item, index)}
+            onClick={() => onRowClick?.(item, index)}
+            className={`p-3 bg-white rounded-xl border border-neutral-200 shadow-2xs transition-colors ${
+              onRowClick ? 'active:bg-neutral-50 cursor-pointer' : ''
+            }`}
+          >
+            {/* Header: Title + Badge */}
+            <div className="flex items-start justify-between gap-2 mb-2">
+              <div className="font-semibold text-neutral-900 text-xs min-w-0 flex-1">
+                {titleCol ? (titleCol.render ? titleCol.render(item, index) : readTableField(item, titleCol.key)) : '-'}
+              </div>
+              {badgeCol && (
+                <div className="shrink-0 text-xs">
+                  {badgeCol.render ? badgeCol.render(item, index) : ((item as Record<string, unknown>)[badgeCol.key] as React.ReactNode) ?? null}
+                </div>
+              )}
+            </div>
+
+            {/* 3-column / multi-column DL */}
+            {dlCols.length > 0 && (
+              <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 border-t border-neutral-100 text-xs">
+                {dlCols.map((col) => (
+                  <div key={col.key} className="min-w-0">
+                    <dt className="text-neutral-600 text-[10px] uppercase font-bold tracking-wider mb-0.5 truncate">
+                      {col.header}
+                    </dt>
+                    <dd className="font-medium text-neutral-800 text-xs truncate">
+                      {col.renderDl
+                        ? col.renderDl(item, index)
+                        : col.render
+                        ? col.render(item, index)
+                        : readTableField(item, col.key)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 /**
  * ResponsiveTable:
  * Renders a full desktop <table> on medium-and-up screens (`hidden md:block overflow-x-auto`),
  * and a compact, touch-friendly card list on mobile screens (`md:hidden space-y-2.5`).
  */
-export function ResponsiveTable<T extends Record<string, any>>({
+export function ResponsiveTable<T extends object>({
   data,
   columns,
   keyExtractor,
@@ -71,17 +150,13 @@ export function ResponsiveTable<T extends Record<string, any>>({
     return (
       <div className={className}>
         {emptyState ?? (
-          <div className="py-8 text-center text-xs text-neutral-500">
+          <div className="py-8 text-center text-xs text-neutral-600">
             No records found
           </div>
         )}
       </div>
     )
   }
-
-  const titleCol = columns.find((c) => c.isTitle) ?? columns[0]
-  const badgeCol = columns.find((c) => c.isBadge)
-  const dlCols = columns.filter((c) => c.inDl)
 
   return (
     <div className={className}>
@@ -116,7 +191,7 @@ export function ResponsiveTable<T extends Record<string, any>>({
                     key={col.key}
                     className={`py-3 px-4 text-sm text-neutral-800 ${col.className || ''}`}
                   >
-                    {col.render ? col.render(item, index) : item[col.key] ?? '-'}
+                    {col.render ? col.render(item, index) : readTableField(item, col.key)}
                   </td>
                 ))}
               </tr>
@@ -126,59 +201,13 @@ export function ResponsiveTable<T extends Record<string, any>>({
       </div>
 
       {/* ── Mobile Card List (< md) ── */}
-      <div className="md:hidden space-y-2.5">
-        {data.map((item, index) => {
-          if (renderMobileCard) {
-            return (
-              <React.Fragment key={keyExtractor(item, index)}>
-                {renderMobileCard(item, index)}
-              </React.Fragment>
-            )
-          }
-
-          return (
-            <div
-              key={keyExtractor(item, index)}
-              onClick={() => onRowClick?.(item, index)}
-              className={`p-3 bg-white rounded-xl border border-neutral-200 shadow-xs transition-colors ${
-                onRowClick ? 'active:bg-neutral-50 cursor-pointer' : ''
-              }`}
-            >
-              {/* Header: Title + Badge */}
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <div className="font-semibold text-neutral-900 text-xs min-w-0 truncate">
-                  {titleCol.render ? titleCol.render(item, index) : item[titleCol.key] ?? '-'}
-                </div>
-                {badgeCol && (
-                  <div className="shrink-0 text-xs">
-                    {badgeCol.render ? badgeCol.render(item, index) : item[badgeCol.key] ?? null}
-                  </div>
-                )}
-              </div>
-
-              {/* 3-column / multi-column DL */}
-              {dlCols.length > 0 && (
-                <dl className="grid grid-cols-3 gap-2 pt-2 border-t border-neutral-100 text-xs">
-                  {dlCols.map((col) => (
-                    <div key={col.key} className="min-w-0">
-                      <dt className="text-neutral-400 text-[10px] uppercase font-bold tracking-wider mb-0.5 truncate">
-                        {col.header}
-                      </dt>
-                      <dd className="font-medium text-neutral-800 text-xs truncate">
-                        {col.renderDl
-                          ? col.renderDl(item, index)
-                          : col.render
-                          ? col.render(item, index)
-                          : item[col.key] ?? '-'}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-            </div>
-          )
-        })}
-      </div>
+      <ResponsiveMobileCards
+        data={data}
+        columns={columns}
+        keyExtractor={keyExtractor}
+        renderMobileCard={renderMobileCard}
+        onRowClick={onRowClick}
+      />
     </div>
   )
 }

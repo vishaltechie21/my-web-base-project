@@ -344,4 +344,100 @@ export function PageStatCard(props: StatCardProps) {
   return <StatCard minimal {...props} />;
 }
 
+export interface StatCardRowItem {
+  key: string;
+  title: React.ReactNode;
+  value: React.ReactNode;
+  subtext?: React.ReactNode;
+  icon?: string;
+  variant?: 'primary' | 'success' | 'warning' | 'error' | 'info';
+  color?: string;
+  isActive?: boolean;
+  onClick?: () => void;
+  ariaLabel?: string;
+}
+
+export interface StatCardRowProps {
+  items: StatCardRowItem[];
+  columns?: 2 | 3 | 4 | 5;
+  minimal?: boolean;
+  loading?: boolean;
+  className?: string;
+}
+
+const STAT_ROW_GRID_COLS: Record<2 | 3 | 4 | 5, string> = {
+  2: 'grid-cols-1 sm:grid-cols-2',
+  3: 'grid-cols-1 sm:grid-cols-3',
+  4: 'grid-cols-2 lg:grid-cols-4',
+  5: 'grid-cols-2 md:grid-cols-3 lg:grid-cols-5',
+};
+
+export function StatCardRow({
+  items,
+  columns = 4,
+  minimal = true,
+  loading = false,
+  className = '',
+}: StatCardRowProps) {
+  const gridClass = STAT_ROW_GRID_COLS[columns] || STAT_ROW_GRID_COLS[4];
+
+  if (loading) {
+    return (
+      <div className={`grid ${gridClass} gap-3 sm:gap-4 ${className}`} aria-busy="true">
+        {Array.from({ length: columns }).map((_, idx) => (
+          <div
+            key={idx}
+            className="h-[64px] rounded-xl bg-white border border-neutral-200 px-3.5 py-2.5 animate-pulse flex flex-col justify-between"
+          >
+            <div className="h-2.5 w-20 bg-neutral-200 rounded" />
+            <div className="h-5 w-12 bg-neutral-200 rounded" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className={`grid ${gridClass} gap-3 sm:gap-4 ${className}`}>
+      {items.map((item) => {
+        const card = (
+          <StatCard
+            title={item.title}
+            value={item.value}
+            subtext={item.subtext}
+            icon={item.icon}
+            variant={item.variant}
+            color={item.color}
+            isActive={item.isActive}
+            minimal={minimal}
+            hoverEffect={Boolean(item.onClick)}
+            className="h-full w-full"
+          />
+        );
+
+        if (item.onClick) {
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={item.onClick}
+              aria-pressed={Boolean(item.isActive)}
+              aria-label={item.ariaLabel || (typeof item.title === 'string' ? `Filter by ${item.title}` : undefined)}
+              className="w-full h-full text-left rounded-xl transition-transform duration-200 hover:-translate-y-0.5 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+            >
+              {card}
+            </button>
+          );
+        }
+
+        return (
+          <div key={item.key} className="w-full h-full">
+            {card}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default StatCard;

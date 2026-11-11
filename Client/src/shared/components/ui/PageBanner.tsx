@@ -1,9 +1,11 @@
 import React from 'react'
 
-interface PageBannerProps {
+export interface PageBannerProps {
   title: string
   subtitle?: string
   icon?: React.ReactNode
+  badge?: React.ReactNode
+  titleSize?: 'compact' | 'lg'
   
   // Search options
   showSearch?: boolean
@@ -32,10 +34,12 @@ interface PageBannerProps {
   className?: string
 }
 
-export default function PageBanner({
+export function PageBanner({
   title,
   subtitle,
   icon,
+  badge,
+  titleSize = 'compact',
   showSearch = false,
   searchValue = '',
   onSearchChange,
@@ -51,6 +55,11 @@ export default function PageBanner({
   children,
   className = ''
 }: PageBannerProps) {
+  const headingClass =
+    titleSize === 'lg'
+      ? 'text-2xl font-semibold tracking-tight text-neutral-900 truncate leading-tight'
+      : 'text-base sm:text-lg md:text-xl font-bold tracking-tight text-neutral-900 truncate leading-snug'
+
   return (
     <div className={`bg-[#F4FBF9] border border-[#E2F2EE] rounded-xl sm:rounded-2xl p-3 sm:p-4 mb-3 sm:mb-4 shadow-2xs relative overflow-hidden transition-all duration-200 ${className}`}>
       {/* Top Header Row */}
@@ -58,16 +67,19 @@ export default function PageBanner({
         {/* Left-hand side: Title & Subtitle */}
         <div className="flex items-center gap-2.5 sm:gap-3 relative z-10 min-w-0">
           {icon && (
-            <div className="bg-white p-1.5 sm:p-2 rounded-lg sm:rounded-xl flex items-center justify-center border border-[#E2F2EE] shadow-2xs text-primary shrink-0">
+            <div className="bg-white p-1.5 sm:p-2 rounded-lg sm:rounded-xl flex items-center justify-center border border-[#E2F2EE] shadow-2xs text-primary shrink-0" aria-hidden="true">
               <span className="text-base sm:text-lg text-primary">{icon}</span>
             </div>
           )}
           <div className="min-w-0">
-            <h1 className="text-base sm:text-lg md:text-xl font-bold tracking-tight text-neutral-900 truncate leading-snug">
-              {title}
-            </h1>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className={headingClass}>
+                {title}
+              </h1>
+              {badge}
+            </div>
             {subtitle && (
-              <p className="text-neutral-500 text-xs mt-0 font-normal truncate">
+              <p className="text-neutral-600 text-xs sm:text-sm mt-0.5 font-normal truncate">
                 {subtitle}
               </p>
             )}
@@ -78,13 +90,14 @@ export default function PageBanner({
         <div className="flex items-center flex-wrap gap-2 relative z-10 w-full sm:w-auto justify-start sm:justify-end">
           {showSearch && (
             <div className="relative flex-1 sm:flex-initial min-w-[150px] sm:min-w-[180px] md:min-w-[210px]">
-              <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-cyan-600 text-xs pointer-events-none" />
+              <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-cyan-700 text-xs pointer-events-none" aria-hidden="true" />
               <input
                 type="text"
                 value={searchValue}
                 onChange={(e) => onSearchChange?.(e.target.value)}
                 placeholder={searchPlaceholder}
-                className="w-full pl-8 pr-3 py-1 sm:py-1.5 bg-white border border-neutral-200/90 hover:border-neutral-300 focus:border-primary rounded-lg text-xs sm:text-sm text-neutral-800 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-2xs transition-all duration-200"
+                aria-label={searchPlaceholder}
+                className="w-full pl-8 pr-3 py-1 sm:py-1.5 bg-white border border-neutral-200/90 hover:border-neutral-300 focus:border-primary rounded-lg text-xs sm:text-sm text-neutral-800 placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-2xs transition-all duration-200"
               />
             </div>
           )}
@@ -93,16 +106,17 @@ export default function PageBanner({
             <button
               type="button"
               onClick={onFilterClick}
-              className={`flex items-center justify-center gap-1.5 text-xs font-medium px-3 py-1 sm:py-1.5 rounded-lg transition-all duration-200 shadow-2xs cursor-pointer ${
+              aria-pressed={isFilterActive}
+              className={`flex items-center justify-center gap-1.5 text-xs font-medium px-3 py-1 sm:py-1.5 rounded-lg transition-all duration-200 shadow-2xs cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
                 isFilterActive
-                  ? 'bg-primary text-white hover:bg-primary-600 font-semibold shadow-xs'
+                  ? 'bg-[#0B7F74] text-white hover:bg-[#096A61] font-semibold shadow-xs'
                   : 'bg-[#0D9488] hover:bg-[#0B7F74] text-white'
               }`}
             >
-              <i className="fas fa-sliders-h text-[11px]" />
+              <i className="fas fa-sliders-h text-[11px]" aria-hidden="true" />
               <span>Filters</span>
               {activeFiltersCount > 0 && (
-                <span className="text-[10px] px-1 py-0.2 rounded-full font-bold ml-0.5 bg-white text-primary">
+                <span className="text-[10px] px-1 py-0.2 rounded-full font-bold ml-0.5 bg-white text-[#0D9488]">
                   {activeFiltersCount}
                 </span>
               )}
@@ -114,9 +128,10 @@ export default function PageBanner({
               type="button"
               onClick={onRefreshClick}
               disabled={isRefreshing}
-              className="flex items-center justify-center gap-1.5 border border-neutral-200/90 bg-white hover:bg-neutral-50 active:bg-neutral-100 text-neutral-700 px-2.5 py-1 sm:py-1.5 rounded-lg text-xs font-medium transition-all duration-200 shadow-2xs cursor-pointer disabled:opacity-50"
+              aria-label="Refresh"
+              className="flex items-center justify-center gap-1.5 border border-neutral-200/90 bg-white hover:bg-neutral-50 active:bg-neutral-100 text-neutral-700 px-2.5 py-1 sm:py-1.5 rounded-lg text-xs font-medium transition-all duration-200 shadow-2xs cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
             >
-              <i className={`fas fa-sync-alt text-[11px] text-neutral-500 ${isRefreshing ? 'animate-spin' : ''}`} />
+              <i className={`fas fa-sync-alt text-[11px] text-neutral-600 ${isRefreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
               <span className="hidden sm:inline">Refresh</span>
             </button>
           )}
@@ -134,3 +149,5 @@ export default function PageBanner({
     </div>
   )
 }
+
+export default PageBanner
