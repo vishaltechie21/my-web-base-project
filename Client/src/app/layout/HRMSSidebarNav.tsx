@@ -1,6 +1,8 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { useState, useEffect, useRef, type MouseEvent, useMemo } from "react";
 import { useProfile } from "@shared/hooks/useProfile";
+import { useHRMSOrganization } from "@shared/hooks/useHRMSOrganization";
+import { LeaveService } from "@hrms/leaves/api/leaveService";
 import { hasPermissionSync } from "@shared/utils/permissions";
 import { hasFeatureSync } from "@shared/utils/features";
 import { usePermissions } from "@core/auth/permissions-context";
@@ -20,6 +22,8 @@ function NavItem({
   collapsed,
   end,
   activePaths,
+  isActiveOverride,
+  badge,
   disabled = false,
   guardActive = false,
   onDisabledAttempt,
@@ -33,6 +37,8 @@ function NavItem({
   collapsed?: boolean;
   end?: boolean;
   activePaths?: string[];
+  isActiveOverride?: boolean;
+  badge?: number | string;
   disabled?: boolean;
   guardActive?: boolean;
   onDisabledAttempt?: DisabledAttemptHandler;
@@ -42,6 +48,13 @@ function NavItem({
   const location = useLocation();
   const normalizedPathname = location.pathname.replace(/\/+$/, "") || "/";
   const customActive = activePaths ? activePaths.includes(normalizedPathname) : undefined;
+  const resolvedCustomActive = isActiveOverride !== undefined ? isActiveOverride : customActive;
+  const numericBadge = typeof badge === "number" ? badge : Number(badge);
+  const showBadge =
+    !collapsed &&
+    badge !== undefined &&
+    badge !== "" &&
+    (!Number.isNaN(numericBadge) ? numericBadge > 0 : true);
 
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (disabled || guardActive) {
@@ -62,7 +75,7 @@ function NavItem({
       title={label}
       aria-disabled={disabled}
       className={({ isActive }) => {
-        const effectiveActive = customActive !== undefined ? customActive : isActive;
+        const effectiveActive = resolvedCustomActive !== undefined ? resolvedCustomActive : isActive;
         return collapsed
           ? `flex items-center h-14 w-14 justify-center px-0 gap-0 rounded-full py-0 text-sm transition-all duration-200 cursor-pointer border focus:outline-none ${effectiveActive
             ? "bg-primary/10 text-primary font-semibold border-[#20AE9B]"
@@ -75,7 +88,7 @@ function NavItem({
       }}
     >
       {({ isActive: linkActive }) => {
-        const effectiveActive = customActive !== undefined ? customActive : linkActive;
+        const effectiveActive = resolvedCustomActive !== undefined ? resolvedCustomActive : linkActive;
         return (
           <>
             {!collapsed && effectiveActive && (
@@ -93,6 +106,14 @@ function NavItem({
             {!collapsed && (
               <span className={`min-w-0 flex-1 truncate leading-snug ${isSubItem ? "text-[13px]" : "text-[14px]"} ${effectiveActive ? "font-semibold" : "font-medium"}`}>
                 {label}
+              </span>
+            )}
+            {showBadge && (
+              <span
+                className="ml-auto inline-flex min-w-[20px] shrink-0 items-center justify-center rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-amber-800"
+                aria-label={`${badge} pending requests`}
+              >
+                {!Number.isNaN(numericBadge) && numericBadge > 99 ? "99+" : badge}
               </span>
             )}
           </>
@@ -258,6 +279,8 @@ export default function HRMSSidebarNav({
   }, [profile]);
 
   const [attendanceOpen, setAttendanceOpen] = useState(true);
+  const [leavesOpen, setLeavesOpen] = useState(true);
+  const [leaveSetupOpen, setLeaveSetupOpen] = useState(true);
   const [hrAdminOpen, setHrAdminOpen] = useState(false);
   const [hrWorkforceOpen, setHrWorkforceOpen] = useState(false);
   const [boardingOpen, setBoardingOpen] = useState(false);
@@ -266,6 +289,9 @@ export default function HRMSSidebarNav({
   const [performanceOpen, setPerformanceOpen] = useState(false);
   const [payrollOpen, setPayrollOpen] = useState(false);
   const [payrollMastersOpen, setPayrollMastersOpen] = useState(true);
+
+  const { organizationId: effectiveOrgId } = useHRMSOrganization();
+  const [pendingLeaveCount, setPendingLeaveCount] = useState<number>(0);
 
   const isAdministrator = profile?.role === "administrator";
   const isOrganization = profile?.role === "organization";
@@ -369,7 +395,52 @@ export default function HRMSSidebarNav({
   const canManageTeamLeaves =
     (isManager || hasTeamVisibility(profile)) &&
     hasPermissionSync(profile, "approve_leaves", contextPermissions);
+  const canViewTeamRequests =
+    isAdministrator ||
+    isOrganization ||
+    isHr ||
+    isManager ||
+    canManageTeamLeaves ||
+    canApproveLeaves ||
+    hasPermissionSync(profile, "accept_leave_request", contextPermissions);
+  const canManageLeaveSetup = isAdministrator || isOrganization || isHr;
   const isTeamOnlyHrms = isHrmsTeamOnly(profile);
+
+  useEffect(() => {
+    let active = true;
+    const loadPendingCount = async () => {
+      if (!profile || !canViewTeamRequests || !effectiveOrgId) {
+        if (active) setPendingLeaveCount(0);
+        return;
+      }
+      try {
+        const leaveService = new LeaveService(profile);
+        const pending = await leaveService.getLeaveRequests({
+          status: "pending",
+          organizationId: effectiveOrgId,
+        });
+        if (!active) return;
+        const teamPending = Array.isArray(pending)
+          ? pending.filter((req) => req.user_id !== profile.id)
+          : [];
+        setPendingLeaveCount(teamPending.length);
+      } catch {
+        if (active) setPendingLeaveCount(0);
+      }
+    };
+
+    void loadPendingCount();
+    const handleRefresh = () => {
+      void loadPendingCount();
+    };
+    window.addEventListener("hrms-leaves-updated", handleRefresh);
+    window.addEventListener("hrmsOrgChanged", handleRefresh);
+    return () => {
+      active = false;
+      window.removeEventListener("hrms-leaves-updated", handleRefresh);
+      window.removeEventListener("hrmsOrgChanged", handleRefresh);
+    };
+  }, [profile, canViewTeamRequests, effectiveOrgId]);
   const showEmployees = (isAdministrator || isOrganization || isHr || isManager || hasTeamVisibility(profile)) && canViewEmployees && hasFeatureSync(profile, "hrms_employees");
   const showAttendance = (canManageAttendance || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_attendance") || hasPersonalHrms);
   const showLeaves = (canApproveLeaves || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_leaves") || hasPersonalHrms);
@@ -391,10 +462,11 @@ export default function HRMSSidebarNav({
   const showManageNotices = isAdministrator || isOrganization || isHr;
   const showTopLevelManageNotices = showManageNotices && !isOrganization;
 
-  type SectionKey = 'attendance' | 'hrAdmin' | 'hrWorkforce' | 'boarding' | 'documents' | 'recruitment' | 'performance' | 'payroll';
+  type SectionKey = 'attendance' | 'leaves' | 'hrAdmin' | 'hrWorkforce' | 'boarding' | 'documents' | 'recruitment' | 'performance' | 'payroll';
 
   const toggleSection = (section: SectionKey) => {
     setAttendanceOpen(section === 'attendance' ? !attendanceOpen : false);
+    setLeavesOpen(section === 'leaves' ? !leavesOpen : false);
     setHrAdminOpen(section === 'hrAdmin' ? !hrAdminOpen : false);
     setHrWorkforceOpen(section === 'hrWorkforce' ? !hrWorkforceOpen : false);
     setBoardingOpen(section === 'boarding' ? !boardingOpen : false);
@@ -417,6 +489,7 @@ export default function HRMSSidebarNav({
   const handleMouseLeave = () => {
     if (collapsed) {
       setAttendanceOpen(false);
+      setLeavesOpen(false);
       setHrAdminOpen(false);
       setHrWorkforceOpen(false);
       setBoardingOpen(false);
@@ -433,6 +506,7 @@ export default function HRMSSidebarNav({
       if (!containerRef.current) return;
       if (!containerRef.current.contains(target)) {
         setAttendanceOpen(false);
+        setLeavesOpen(false);
         setHrAdminOpen(false);
         setHrWorkforceOpen(false);
         setBoardingOpen(false);
@@ -492,7 +566,15 @@ export default function HRMSSidebarNav({
     if (location.pathname.startsWith('/hrms/payroll/masters')) {
       setPayrollMastersOpen(true);
     }
-  }, [location.pathname]);
+    const mode = new URLSearchParams(location.search).get('mode');
+    if (
+      location.pathname.startsWith('/hrms/leaves/types') ||
+      location.pathname.startsWith('/hrms/leaves/policy') ||
+      mode === 'control'
+    ) {
+      setLeaveSetupOpen(true);
+    }
+  }, [location.pathname, location.search]);
 
   // Width persistence
   useEffect(() => {
@@ -535,7 +617,7 @@ export default function HRMSSidebarNav({
     { id: 'dashboard', label: 'Dashboard & Notice', icon: 'fas fa-chart-pie' },
     { id: 'employees', label: 'Employees', icon: 'fas fa-users' },
     { id: 'attendance', label: 'Attendance Records', icon: 'fas fa-calendar-check' },
-    { id: 'leaves', label: 'Leaves Space', icon: 'fas fa-calendar-times' },
+    { id: 'leaves', label: 'Leaves', icon: 'fas fa-calendar-times' },
     { id: 'workforce', label: 'Workforce & Boarding', icon: 'fas fa-users-cog' },
     { id: 'performance', label: 'Performance Tracker', icon: 'fas fa-chart-line' },
     { id: 'recruitment', label: 'Recruitment Hub', icon: 'fas fa-user-tie' },
@@ -586,6 +668,129 @@ export default function HRMSSidebarNav({
     showPayroll,
     showDepartments
   ]);
+
+  const normalizedCurrentPath = location.pathname.replace(/\/+$/, "") || "/";
+  const currentSearchMode = new URLSearchParams(location.search).get("mode");
+
+  const renderLeavesMenuItems = (handleItemClick?: () => void) => (
+    <div className="space-y-1">
+      {!isTeamOnlyHrms && (
+        <>
+          <NavItem
+            to="/hrms/leaves/apply"
+            end={true}
+            icon={<i className="fas fa-paper-plane text-xs" aria-hidden />}
+            label="Apply Leave"
+            onClick={handleItemClick}
+            collapsed={false}
+            iconColorClass="text-primary"
+            {...guardProps}
+          />
+          <NavItem
+            to="/hrms/leaves"
+            end={true}
+            isActiveOverride={normalizedCurrentPath === "/hrms/leaves" && currentSearchMode !== "control"}
+            icon={<i className="fas fa-calendar-minus text-xs" aria-hidden />}
+            label="My Leaves"
+            onClick={handleItemClick}
+            collapsed={false}
+            iconColorClass="text-neutral-400"
+            {...guardProps}
+          />
+        </>
+      )}
+
+      <NavItem
+        to="/hrms/leaves/balance"
+        end={true}
+        icon={<i className="fas fa-chart-pie text-xs" aria-hidden />}
+        label="Leave Balance"
+        onClick={handleItemClick}
+        collapsed={false}
+        iconColorClass="text-neutral-400"
+        {...guardProps}
+      />
+
+      {canViewTeamRequests && (
+        <NavItem
+          to="/hrms/leaves/team"
+          activePaths={["/hrms/leaves/team", "/hrms/leaves/approvals", "/hr/leaves"]}
+          icon={<i className="fas fa-users-cog text-xs" aria-hidden />}
+          label="Team Requests"
+          badge={pendingLeaveCount > 0 ? pendingLeaveCount : undefined}
+          onClick={handleItemClick}
+          collapsed={false}
+          iconColorClass="text-neutral-400"
+          {...guardProps}
+        />
+      )}
+
+      <NavItem
+        to="/hrms/leaves/calendar"
+        icon={<i className="fas fa-calendar-alt text-xs" aria-hidden />}
+        label="Leave Calendar"
+        onClick={handleItemClick}
+        collapsed={false}
+        iconColorClass="text-neutral-400"
+        {...guardProps}
+      />
+
+      <NavItem
+        to="/hrms/leaves/holidays"
+        icon={<i className="fas fa-umbrella-beach text-xs" aria-hidden />}
+        label="Holidays"
+        onClick={handleItemClick}
+        collapsed={false}
+        iconColorClass="text-neutral-400"
+        {...guardProps}
+      />
+
+      {canManageLeaveSetup && (
+        <div className="pt-2 mt-1 border-t border-neutral-100/80">
+          <button
+            type="button"
+            onClick={() => setLeaveSetupOpen((prev) => !prev)}
+            aria-expanded={leaveSetupOpen}
+            className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-400 hover:text-neutral-700 hover:bg-neutral-50 transition-colors cursor-pointer"
+          >
+            <span>Leave Setup</span>
+            <i
+              className={`fas fa-chevron-down text-[9px] transition-transform duration-200 ${
+                leaveSetupOpen ? "rotate-180 text-primary" : "text-neutral-400"
+              }`}
+              aria-hidden
+            />
+          </button>
+          {leaveSetupOpen && (
+            <div className="mt-1 ml-3 border-l border-neutral-200/70 pl-2 py-0.5 space-y-0.5">
+              <NavItem
+                to="/hrms/leaves/types"
+                activePaths={["/hrms/leaves/types", "/hrms/leaves/policy"]}
+                icon={<i className="fas fa-sliders-h text-xs" aria-hidden />}
+                label="Leave Types & Policies"
+                onClick={handleItemClick}
+                collapsed={false}
+                isSubItem={true}
+                iconColorClass="text-neutral-400"
+                {...guardProps}
+              />
+              <NavItem
+                to="/hrms/leaves?mode=control"
+                isActiveOverride={normalizedCurrentPath === "/hrms/leaves" && currentSearchMode === "control"}
+                icon={<i className="fas fa-clipboard-check text-xs" aria-hidden />}
+                label="Leave Control"
+                onClick={handleItemClick}
+                collapsed={false}
+                isSubItem={true}
+                iconColorClass="text-neutral-400"
+                {...guardProps}
+              />
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
 
   const renderPayrollMenuItems = (handleItemClick?: () => void) => (
     <div className="space-y-1">
@@ -897,89 +1102,25 @@ export default function HRMSSidebarNav({
         )}
 
         {showLeaves && (
-          <div>
-            {canManageTeamLeaves ? (
-              isTeamOnlyHrms ? (
-                <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
-                  <NavItem
-                    to="/hrms/leaves/team"
-                    icon={<i className="fas fa-calendar-times" aria-hidden></i>}
-                    label="Team Leaves"
-                    onClick={onNavigate}
-                    collapsed={collapsed}
-                    iconColorClass="text-rose-500"
-                    {...guardProps}
-                  />
-                </div>
-              ) : (
-                <div className="relative" onMouseEnter={() => handleMouseEnter('hrAdmin')} onMouseLeave={handleMouseLeave}>
-                  <SectionHeader
-                    title="Leaves"
-                    icon={<i className="fas fa-calendar-times" aria-hidden></i>}
-                    isOpen={hrAdminOpen}
-                    onClick={() => handleDropdownToggle('hrAdmin')}
-                    collapsed={collapsed}
-                    iconColorClass="text-rose-500"
-                    {...guardProps}
-                  />
-                  {!collapsed && hrAdminOpen && (
-                    <div className="mt-1 space-y-1 pl-10">
-                      <NavItem
-                        to="/hrms/leaves"
-                        icon={<i className="fas fa-calendar-minus text-xs" aria-hidden></i>}
-                        label="My Leaves"
-                        onClick={onNavigate}
-                        collapsed={collapsed}
-                        iconColorClass="text-neutral-400"
-                        {...guardProps}
-                      />
-                      <NavItem
-                        to="/hrms/leaves/team"
-                        icon={<i className="fas fa-users-cog text-xs" aria-hidden></i>}
-                        label="Team Leaves"
-                        onClick={onNavigate}
-                        collapsed={collapsed}
-                        iconColorClass="text-neutral-400"
-                        {...guardProps}
-                      />
-                    </div>
-                  )}
-                  {collapsed && hrAdminOpen && (
-                    <CollapsedDropdown className="w-52">
-                      <NavItem
-                        to="/hrms/leaves"
-                        icon={<i className="fas fa-calendar-minus text-xs" aria-hidden></i>}
-                        label="My Leaves"
-                        onClick={() => { setHrAdminOpen(false); onNavigate?.(); }}
-                        collapsed={false}
-                        iconColorClass="text-neutral-400"
-                        {...guardProps}
-                      />
-                      <NavItem
-                        to="/hrms/leaves/team"
-                        icon={<i className="fas fa-users-cog text-xs" aria-hidden></i>}
-                        label="Team Leaves"
-                        onClick={() => { setHrAdminOpen(false); onNavigate?.(); }}
-                        collapsed={false}
-                        iconColorClass="text-neutral-400"
-                        {...guardProps}
-                      />
-                    </CollapsedDropdown>
-                  )}
-                </div>
-              )
-            ) : (
-              <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
-                <NavItem
-                  to="/hrms/leaves"
-                  icon={<i className="fas fa-calendar-times" aria-hidden></i>}
-                  label={isHr || isManager || isAgent || isOther ? "My Leaves" : "Leaves"}
-                  onClick={onNavigate}
-                  collapsed={collapsed}
-                  iconColorClass="text-rose-500"
-                  {...guardProps}
-                />
+          <div className="relative" onMouseEnter={() => handleMouseEnter('leaves')} onMouseLeave={handleMouseLeave}>
+            <SectionHeader
+              title="Leaves"
+              icon={<i className="fas fa-calendar-times" aria-hidden></i>}
+              isOpen={leavesOpen}
+              onClick={() => handleDropdownToggle('leaves')}
+              collapsed={collapsed}
+              iconColorClass="text-rose-500"
+              {...guardProps}
+            />
+            {!collapsed && leavesOpen && (
+              <div className="mt-1 pl-6">
+                {renderLeavesMenuItems(onNavigate)}
               </div>
+            )}
+            {collapsed && leavesOpen && (
+              <CollapsedDropdown className="w-64">
+                {renderLeavesMenuItems(() => { setLeavesOpen(false); onNavigate?.(); })}
+              </CollapsedDropdown>
             )}
           </div>
         )}
@@ -1575,6 +1716,7 @@ export default function HRMSSidebarNav({
                 />
                 <NavItem
                   to="/hrms/leaves?mode=control"
+                  isActiveOverride={normalizedCurrentPath === "/hrms/leaves" && currentSearchMode === "control"}
                   icon={<i className="fas fa-clipboard-check text-xs" aria-hidden></i>}
                   label="Leave Control"
                   onClick={onNavigate}
@@ -1606,6 +1748,7 @@ export default function HRMSSidebarNav({
                 />
                 <NavItem
                   to="/hrms/leaves?mode=control"
+                  isActiveOverride={normalizedCurrentPath === "/hrms/leaves" && currentSearchMode === "control"}
                   icon={<i className="fas fa-clipboard-check text-xs" aria-hidden></i>}
                   label="Leave Control"
                   onClick={() => { setHrWorkforceOpen(false); onNavigate?.(); }}
@@ -1831,20 +1974,7 @@ export default function HRMSSidebarNav({
             </div>
           )}
 
-          {activeCategory === 'leaves' && showLeaves && (
-            <div className="space-y-1">
-              {canManageTeamLeaves ? (
-                <>
-                  {!isTeamOnlyHrms && (
-                    <NavItem to="/hrms/leaves" icon={<i className="fas fa-calendar-minus text-xs" />} label="My Leaves" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
-                  )}
-                  <NavItem to="/hrms/leaves/team" icon={<i className="fas fa-users-cog text-xs" />} label="Team Leaves" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
-                </>
-              ) : (
-                <NavItem to="/hrms/leaves" icon={<i className="fas fa-calendar-times" />} label={isHr || isManager || isAgent || isOther ? "My Leaves" : "Leaves"} onClick={onNavigate} collapsed={false} iconColorClass="text-rose-500" {...guardProps} />
-              )}
-            </div>
-          )}
+          {activeCategory === 'leaves' && showLeaves && renderLeavesMenuItems(onNavigate)}
 
           {activeCategory === 'workforce' && (
             <div className="space-y-1">
@@ -1859,7 +1989,7 @@ export default function HRMSSidebarNav({
               {isHr && (
                 <>
                   <NavItem to="/hr/employees" icon={<i className="fas fa-users text-xs" />} label="Assigned Team" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
-                  <NavItem to="/hrms/leaves?mode=control" icon={<i className="fas fa-clipboard-check text-xs" />} label="Leave Control" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  <NavItem to="/hrms/leaves?mode=control" isActiveOverride={normalizedCurrentPath === "/hrms/leaves" && currentSearchMode === "control"} icon={<i className="fas fa-clipboard-check text-xs" />} label="Leave Control" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
                   <NavItem to="/hr/attendance" icon={<i className="fas fa-clock text-xs" />} label="Attendance Monitor" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
                 </>
               )}

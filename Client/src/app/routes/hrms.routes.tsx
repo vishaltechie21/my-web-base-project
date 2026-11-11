@@ -45,6 +45,9 @@ const LeaveApprovals = lazy(() => import('@hrms/leaves/pages/LeaveApprovals'));
 const LeaveApply = lazy(() => import('@hrms/leaves/pages/LeaveApply'));
 const LeaveBalance = lazy(() => import('@hrms/leaves/pages/LeaveBalance'));
 const TeamLeaves = lazy(() => import('@hrms/leaves/pages/TeamLeaves'));
+const LeaveCalendarPage = lazy(() => import('@hrms/leaves/pages/LeaveCalendarPage'));
+const LeaveTypesPage = lazy(() => import('@hrms/leaves/pages/LeaveTypesPage'));
+const HolidaysPage = lazy(() => import('@hrms/leaves/pages/HolidaysPage'));
 const AppraisalDashboard = lazy(() => import('@hrms/performance/pages/AppraisalDashboard'));
 const EmployeeAppraisalView = lazy(() => import('@hrms/performance/pages/EmployeeAppraisalView'));
 const CreateNotice = lazy(() => import('@hrms/notices/pages/CreateNotice'));
@@ -248,6 +251,36 @@ export default function HrmsRoutes() {
             feature="hrms_leaves"
           >
             <TeamLeaves />
+          </AuthorizedRoute>
+        }
+      />
+      <Route
+        path="/hrms/leaves/calendar"
+        element={
+          <AuthorizedRoute
+            feature="hrms_leaves"
+          >
+            <LeaveCalendarPage />
+          </AuthorizedRoute>
+        }
+      />
+      <Route
+        path="/hrms/leaves/holidays"
+        element={
+          <AuthorizedRoute
+            feature="hrms_leaves"
+          >
+            <HolidaysPage />
+          </AuthorizedRoute>
+        }
+      />
+      <Route
+        path="/hrms/leaves/types"
+        element={
+          <AuthorizedRoute
+            feature="hrms_leaves"
+          >
+            <LeaveTypesPage />
           </AuthorizedRoute>
         }
       />
