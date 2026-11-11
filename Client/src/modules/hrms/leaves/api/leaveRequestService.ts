@@ -221,4 +221,37 @@ export class LeaveRequestService {
   async rejectLeave(requestId: string, _rejectedByUserId: string, reason: string): Promise<StandardResponse<LeaveRequest>> {
     return this.rejectLeaveRequest(requestId, reason)
   }
+
+  /**
+   * Cancel a leave request
+   */
+  async cancelLeaveRequest(requestId: string): Promise<StandardResponse<LeaveRequest>> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/leaves/cancel/${requestId}`, {
+        method: 'POST',
+        headers: this.getHeaders()
+      })
+
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}))
+        return {
+          success: false,
+          message: result.error || 'Failed to cancel leave request'
+        }
+      }
+
+      const result = await response.json()
+      return {
+        success: true,
+        message: 'Leave request cancelled successfully',
+        data: result.data
+      }
+    } catch (error) {
+      console.error('Error in cancelLeaveRequest:', error)
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : 'Failed to cancel leave request'
+      }
+    }
+  }
 }

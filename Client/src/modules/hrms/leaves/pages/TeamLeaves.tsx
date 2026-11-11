@@ -1,356 +1,53 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import { useProfile } from '@shared/hooks/useProfile'
+import { useHRMSOrganization } from '@shared/hooks/useHRMSOrganization'
 import { LeaveRequestService } from '@hrms/leaves/api/leaveRequestService'
-import { LeaveService } from '@hrms/leaves/api/leaveService'
-import { LeaveBalanceService } from '@hrms/leaves/api/leaveBalanceService'
+import { LeavePolicyService } from '@hrms/leaves/api/leavePolicyService'
 import { EmployeeService } from '@shared/api/employeeService'
-import type { LeaveRequest, LeaveRequestStatus, LeaveType, LeaveBalance } from '@hrms/types'
+import type { LeaveRequest, LeaveRequestStatus, LeaveType } from '@hrms/types'
 import type { CrmUserProfile } from '@shared/types/user'
-import { formatDate } from '@shared/utils/dateFormat'
+import { formatLeaveDate } from '@shared/utils/dateFormat'
 import Swal from 'sweetalert2'
-import Loader from '@shared/components/Loader'
 import { hasPermissionSync } from '@shared/utils/permissions'
 import { usePermissions } from '@core/auth/permissions-context'
-import { StatCard } from '@shared/components/StatCards'
 import { hasTeamVisibility } from '@shared/utils/teamVisibility'
-import { filterHrmsRosterEmployees, isHrmsTeamOnly } from '@shared/utils/hrmsTeamOnly'
+import { filterHrmsRosterEmployees } from '@shared/utils/hrmsTeamOnly'
+import { PageBanner } from '@shared/components/ui/PageBanner'
+import { StatCardRow, type StatCardRowItem } from '@shared/components/StatCards'
+import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable'
+import StatusBadge from '@shared/components/ui/StatusBadge'
+import EmployeeCell from '@shared/components/ui/EmployeeCell'
+import DateRangeCell from '@shared/components/ui/DateRangeCell'
+import { FilterBar, type FilterSelectConfig } from '@shared/components/ui/FilterBar'
+import { LeaveTypeChip } from '@hrms/leaves/components/LeaveTypeChip'
 import FilterSlidebar, {
   type ZohoFilterData,
   type ZohoStyleFilterPanelHandle,
 } from '@shared/components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '@shared/components/filters/ActiveFiltersIndicator'
-import {
-  LeaveBalanceTab,
-  LeaveCalendarTab,
-  LeaveTypesTab,
-} from './LeaveTabs'
-
-type TeamLeavesTab = 'requests' | 'calendar' | 'balance' | 'types'
+import { LeaveDetailsModal } from './LeaveModals'
 
 type StatusFilter = LeaveRequestStatus | 'all'
 
-function getStatusBadgeClass(status: LeaveRequestStatus): string {
-  switch (status) {
-    case 'approved':
-      return 'bg-success/10 text-success border-success/20'
-    case 'rejected':
-      return 'bg-error/10 text-error border-error/20'
-    case 'cancelled':
-      return 'bg-neutral-200 text-neutral-600 border-neutral-300'
-    default:
-      return 'bg-warning/10 text-warning border-warning/20'
-  }
-}
-
-function TeamLeaveRequestsTable({
-  paginatedRequests,
-  filteredRequests,
-  totalCount,
-  pendingCount,
-  canApproveLeaves,
-  onApprove,
-  onReject,
-  title = 'Leave Requests',
-  currentPage,
-  itemsPerPage,
-  onPageChange,
-  onItemsPerPageChange,
-}: {
-  paginatedRequests: LeaveRequest[]
-  filteredRequests: LeaveRequest[]
-  totalCount: number
-  pendingCount: number
-  canApproveLeaves: boolean
-  onApprove: (requestId: string) => void
-  onReject: (requestId: string) => void
-  title?: string
-  currentPage: number
-  itemsPerPage: number
-  onPageChange: (page: number) => void
-  onItemsPerPageChange: (size: number) => void
-}) {
-  const totalPages = Math.ceil(filteredRequests.length / itemsPerPage)
-
-  return (
-    <div className="bg-background-secondary rounded-lg shadow-lg border">
-      <div className="p-6 border-b border-neutral-200">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-            <i className="fas fa-list-alt mr-2 text-neutral-600"></i>
-            {title}
-            <span className="ml-2 text-sm font-normal text-neutral-500">
-              ({filteredRequests.length}
-              {filteredRequests.length !== totalCount ? ` of ${totalCount}` : ''})
-            </span>
-          </h2>
-          {pendingCount > 0 && (
-            <span className="inline-flex items-center px-3 py-1 bg-warning/10 text-warning text-sm font-semibold rounded-full">
-              <i className="fas fa-bell mr-1.5 animate-bounce"></i>
-              {pendingCount} pending action{pendingCount !== 1 ? 's' : ''}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {filteredRequests.length === 0 ? (
-        <div className="text-center py-16">
-          <div className="w-20 h-20 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <i className="fas fa-calendar-check text-neutral-400 text-3xl"></i>
-          </div>
-          <h3 className="text-lg font-semibold text-neutral-700 mb-2">
-            {totalCount === 0 ? 'No team leave requests' : 'No results found'}
-          </h3>
-          <p className="text-sm text-neutral-500">
-            {totalCount === 0
-              ? 'Your team members have not submitted any leave requests yet'
-              : 'Try adjusting your search or filter criteria'}
-          </p>
-        </div>
-      ) : (
-        <>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px]">
-              <thead>
-                <tr className="border-b-2 border-neutral-200 bg-neutral-50">
-                  <th className="text-left py-4 px-5 font-semibold text-neutral-700 text-sm whitespace-nowrap">Employee</th>
-                  <th className="text-left py-4 px-5 font-semibold text-neutral-700 text-sm whitespace-nowrap">Leave Type</th>
-                  <th className="text-left py-4 px-5 font-semibold text-neutral-700 text-sm whitespace-nowrap">Date Range</th>
-                  <th className="text-left py-4 px-5 font-semibold text-neutral-700 text-sm whitespace-nowrap">Days</th>
-                  <th className="text-left py-4 px-5 font-semibold text-neutral-700 text-sm whitespace-nowrap">Reason</th>
-                  <th className="text-left py-4 px-5 font-semibold text-neutral-700 text-sm whitespace-nowrap">Status</th>
-                  <th className="text-left py-4 px-5 font-semibold text-neutral-700 text-sm whitespace-nowrap">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {paginatedRequests.map((request, index) => (
-                  <tr
-                    key={request.id}
-                    className={`border-b border-neutral-100 hover:bg-neutral-50 transition-colors ${
-                      request.status === 'pending'
-                        ? 'bg-warning/5'
-                        : index % 2 === 0
-                          ? 'bg-white'
-                          : 'bg-neutral-50/30'
-                    }`}
-                  >
-                    <td className="py-4 px-5">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-                          <i className="fas fa-user text-primary text-sm"></i>
-                        </div>
-                        <div className="min-w-0">
-                          <div className="font-semibold text-neutral-900 truncate">
-                            {request.user?.name || 'Unknown'}
-                          </div>
-                          <div className="text-xs text-neutral-500 truncate">
-                            {request.user?.email || ''}
-                          </div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-4 px-5">
-                      <span className="inline-flex items-center px-2.5 py-1 bg-primary/10 text-primary rounded-lg text-sm font-medium">
-                        <i className="fas fa-tag mr-1.5 text-xs"></i>
-                        {request.leave_type?.name || 'N/A'}
-                      </span>
-                    </td>
-                    <td className="py-4 px-5">
-                      <div className="text-sm text-neutral-700">
-                        <div className="font-medium">{formatDate(new Date(request.start_date))}</div>
-                        <div className="text-xs text-neutral-400 my-0.5">to</div>
-                        <div className="font-medium">{formatDate(new Date(request.end_date))}</div>
-                      </div>
-                    </td>
-                    <td className="py-4 px-5">
-                      <span className="px-3 py-1.5 bg-primary/10 text-primary rounded-md text-sm font-semibold">
-                        {request.total_days} {request.total_days === 1 ? 'day' : 'days'}
-                      </span>
-                    </td>
-                    <td className="py-4 px-5 text-sm text-neutral-600 max-w-[200px]">
-                      <span className="truncate block" title={request.reason}>
-                        {request.reason || <span className="italic text-neutral-400">No reason provided</span>}
-                      </span>
-                    </td>
-                    <td className="py-4 px-5">
-                      <span
-                        className={`inline-flex items-center px-3 py-1.5 rounded-md text-xs font-semibold border capitalize ${getStatusBadgeClass(request.status)}`}
-                      >
-                        <i
-                          className={`fas ${
-                            request.status === 'approved'
-                              ? 'fa-check-circle'
-                              : request.status === 'rejected'
-                                ? 'fa-times-circle'
-                                : request.status === 'cancelled'
-                                  ? 'fa-ban'
-                                  : 'fa-clock'
-                          } mr-1.5`}
-                        ></i>
-                        {request.status}
-                      </span>
-                    </td>
-                    <td className="py-4 px-5">
-                      {request.status === 'pending' ? (
-                        canApproveLeaves ? (
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => void onApprove(request.id)}
-                              className="inline-flex items-center px-3 py-1.5 bg-success text-white rounded-lg text-xs font-semibold hover:bg-success/90 transition-colors"
-                            >
-                              <i className="fas fa-check mr-1.5"></i>
-                              Approve
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void onReject(request.id)}
-                              className="inline-flex items-center px-3 py-1.5 bg-error text-white rounded-lg text-xs font-semibold hover:bg-error/90 transition-colors"
-                            >
-                              <i className="fas fa-times mr-1.5"></i>
-                              Reject
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="text-xs text-neutral-400">View only</span>
-                        )
-                      ) : (
-                        <div className="text-xs text-neutral-500">
-                          {request.status === 'approved' && request.approver && (
-                            <div>
-                              <div className="font-medium text-success">
-                                <i className="fas fa-user-check mr-1"></i>
-                                {request.approver.name}
-                              </div>
-                              {request.approved_at && (
-                                <div className="text-neutral-400 mt-0.5">
-                                  {formatDate(new Date(request.approved_at))}
-                                </div>
-                              )}
-                            </div>
-                          )}
-                          {request.status === 'rejected' && request.rejection_reason && (
-                            <div>
-                              <div className="font-medium text-error mb-0.5">
-                                <i className="fas fa-comment-slash mr-1"></i>
-                                Rejection reason:
-                              </div>
-                              <div
-                                className="truncate max-w-[140px] text-neutral-500"
-                                title={request.rejection_reason}
-                              >
-                                {request.rejection_reason}
-                              </div>
-                            </div>
-                          )}
-                          {request.status === 'cancelled' && (
-                            <span className="text-neutral-400 italic">Cancelled by employee</span>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Pagination Footer */}
-          <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex items-center justify-between flex-wrap gap-4 rounded-b-lg">
-            <div className="flex items-center space-x-4">
-              <span className="text-sm text-neutral-600 font-medium">
-                Showing {Math.min(filteredRequests.length, (currentPage - 1) * itemsPerPage + 1)} to{' '}
-                {Math.min(filteredRequests.length, currentPage * itemsPerPage)} of {filteredRequests.length}
-              </span>
-              <div className="flex items-center space-x-2">
-                <span className="text-sm text-neutral-500">Show:</span>
-                <select
-                  value={itemsPerPage}
-                  onChange={(e) => onItemsPerPageChange(Number(e.target.value))}
-                  className="rounded border border-neutral-300 bg-white px-2.5 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer text-neutral-700"
-                >
-                  <option value={10}>10</option>
-                  <option value={25}>25</option>
-                  <option value={50}>50</option>
-                  <option value={100}>100</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="flex items-center space-x-3">
-              <div className="flex items-center space-x-2">
-                <span className="text-sm text-neutral-500">Go to:</span>
-                <select
-                  value={currentPage}
-                  onChange={(e) => onPageChange(Number(e.target.value))}
-                  className="rounded border border-neutral-300 bg-white px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer text-neutral-700 font-medium min-w-[90px]"
-                >
-                  {Array.from({ length: totalPages }, (_, i) => {
-                    const pageNum = i + 1
-                    const start = i * itemsPerPage + 1
-                    const end = Math.min(pageNum * itemsPerPage, filteredRequests.length)
-                    return (
-                      <option key={pageNum} value={pageNum}>
-                        {start} to {end}
-                      </option>
-                    )
-                  })}
-                </select>
-              </div>
-
-              <div className="flex items-center space-x-1.5">
-                <button
-                  onClick={() => onPageChange(1)}
-                  disabled={currentPage === 1}
-                  className="px-2 py-1 text-sm border border-neutral-300 rounded hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-neutral-600 bg-white"
-                  title="First Page"
-                >
-                  <i className="fas fa-angle-double-left"></i>
-                </button>
-                <button
-                  onClick={() => onPageChange(Math.max(currentPage - 1, 1))}
-                  disabled={currentPage === 1}
-                  className="px-2.5 py-1 text-sm border border-neutral-300 rounded hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-neutral-600 bg-white"
-                  title="Previous Page"
-                >
-                  <i className="fas fa-angle-left"></i>
-                </button>
-                <button
-                  onClick={() => onPageChange(Math.min(currentPage + 1, totalPages))}
-                  disabled={currentPage === totalPages}
-                  className="px-2.5 py-1 text-sm border border-neutral-300 rounded hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-neutral-600 bg-white"
-                  title="Next Page"
-                >
-                  <i className="fas fa-angle-right"></i>
-                </button>
-                <button
-                  onClick={() => onPageChange(totalPages)}
-                  disabled={currentPage === totalPages}
-                  className="px-2 py-1 text-sm border border-neutral-300 rounded hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-neutral-600 bg-white"
-                  title="Last Page"
-                >
-                  <i className="fas fa-angle-double-right"></i>
-                </button>
-              </div>
-            </div>
-          </div>
-        </>
-      )}
-    </div>
-  )
-}
-
 /**
- * Team Leaves page — visible to managers/supervisors who have `approve_leaves` permission.
- * Shows all leave requests from the team members, and allows approve/reject.
+ * Team Requests page — visible to managers/supervisors with team visibility or approval rights,
+ * as well as HR, organization admins, and administrators.
  */
 export default function TeamLeaves() {
   const { data: profile } = useProfile()
+  const { organizationId: effectiveOrgId } = useHRMSOrganization()
   const { permissions: contextPermissions } = usePermissions()
   const [searchParams, setSearchParams] = useSearchParams()
+
+  const legacyTab = searchParams.get('tab')
+  const legacyMemberId = searchParams.get('teamMemberId')
+
   const [loading, setLoading] = useState(true)
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([])
   const [teamMembers, setTeamMembers] = useState<CrmUserProfile[]>([])
+  const [leaveTypes, setLeaveTypes] = useState<LeaveType[]>([])
+
   const [statusFilter, setStatusFilter] = useState<StatusFilter>(() => {
     const statusParam = searchParams.get('status') as StatusFilter | null
     if (statusParam && ['all', 'pending', 'approved', 'rejected', 'cancelled'].includes(statusParam)) {
@@ -359,101 +56,50 @@ export default function TeamLeaves() {
     return 'all'
   })
   const [searchTerm, setSearchTerm] = useState('')
-  const isTeamOnlyHrms = isHrmsTeamOnly(profile)
-  const tabFromUrl = searchParams.get('tab') as TeamLeavesTab | null
-  const [activeTab, setActiveTab] = useState<TeamLeavesTab>(
-    tabFromUrl && ['requests', 'calendar', 'balance', 'types'].includes(tabFromUrl)
-      ? tabFromUrl
-      : 'requests'
+  const [leaveTypeFilter, setLeaveTypeFilter] = useState<string>('all')
+  const [filteredTeamMemberId, setFilteredTeamMemberId] = useState<string>(
+    searchParams.get('teamMemberId') || 'all'
   )
-  const [leaveTypes, setLeaveTypes] = useState<LeaveType[]>([])
-  const [leaveBalances, setLeaveBalances] = useState<LeaveBalance[]>([])
-  const [filteredTeamMemberId, setFilteredTeamMemberId] = useState<string | null>(
-    searchParams.get('teamMemberId')
-  )
-  const [employeeSearchQuery, setEmployeeSearchQuery] = useState('')
-  const [showSearchDropdown, setShowSearchDropdown] = useState(false)
-  const [refreshKey, setRefreshKey] = useState(0)
-  const searchContainerRef = useRef<HTMLDivElement>(null)
-  const currentYear = new Date().getFullYear()
+  const [startDateFilter, setStartDateFilter] = useState('')
+  const [endDateFilter, setEndDateFilter] = useState('')
 
-  // Filter & Pagination States
+  const [selectedLeave, setSelectedLeave] = useState<LeaveRequest | null>(null)
+  const [actioningId, setActioningId] = useState<string | null>(null)
+
   const [showFilters, setShowFilters] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
   const filterPanelRef = useRef<ZohoStyleFilterPanelHandle | null>(null)
-  const [currentPage, setCurrentPage] = useState(1)
-  const [itemsPerPage, setItemsPerPage] = useState(10)
 
-  const handleApplyFilters = (filters: ZohoFilterData, isAutoApply = false) => {
-    setZohoFilters(filters)
-    if (!isAutoApply) {
-      setShowFilters(false)
-    }
-  }
-
-  const handleClearFilters = () => {
-    setZohoFilters(null)
-    localStorage.removeItem('filters-leaves')
-    if (filterPanelRef.current) {
-      filterPanelRef.current.clearFilters()
-    }
-  }
-
-  const activeFilterCount = useMemo(() => {
-    if (!zohoFilters?.fieldFilters) return 0
-    return zohoFilters.fieldFilters.filter((f) => {
-      if (f.type === 'multiselect') {
-        return f.active && Array.isArray(f.value) && f.value.length > 0
-      }
-      if (
-        f.type === 'daterange' &&
-        f.value &&
-        typeof f.value === 'object' &&
-        'from' in f.value &&
-        'to' in f.value
-      ) {
-        return f.active && (f.value.from || f.value.to)
-      }
-      return f.active && f.value
-    }).length
-  }, [zohoFilters])
-
-  // Reset page when filters or page size change
-  useEffect(() => {
-    setCurrentPage(1)
-  }, [searchTerm, statusFilter, filteredTeamMemberId, zohoFilters, itemsPerPage])
-
-  /**
-   * Permission gate: only managers/supervisors with `approve_leaves`
-   * OR organization/admin/hr can access this page.
-   */
   const canViewTeamLeaves = useMemo(() => {
     if (!profile) return false
     if (
       profile.role === 'administrator' ||
       profile.role === 'organization' ||
       profile.role === 'hr'
-    ) return true
-    return profile.role === 'manager' || hasTeamVisibility(profile)
-  }, [profile])
+    ) {
+      return true
+    }
+    return (
+      profile.role === 'manager' ||
+      hasTeamVisibility(profile) ||
+      hasPermissionSync(profile, 'approve_leaves', contextPermissions) ||
+      hasPermissionSync(profile, 'accept_leave_request', contextPermissions)
+    )
+  }, [profile, contextPermissions])
 
   const canApproveLeaves = useMemo(() => {
     if (!profile || !canViewTeamLeaves) return false
-    return hasPermissionSync(profile, 'accept_leave_request', contextPermissions)
+    return (
+      profile.role === 'administrator' ||
+      profile.role === 'organization' ||
+      hasPermissionSync(profile, 'accept_leave_request', contextPermissions) ||
+      hasPermissionSync(profile, 'approve_leaves', contextPermissions)
+    )
   }, [profile, contextPermissions, canViewTeamLeaves])
 
   useEffect(() => {
-    const tab = searchParams.get('tab') as TeamLeavesTab | null
-    if (tab && ['requests', 'calendar', 'balance', 'types'].includes(tab)) {
-      setActiveTab(tab)
-    }
-  }, [searchParams])
-
-  useEffect(() => {
     const teamMemberId = searchParams.get('teamMemberId')
-    if (teamMemberId) {
-      setFilteredTeamMemberId(teamMemberId)
-    }
+    setFilteredTeamMemberId(teamMemberId || 'all')
   }, [searchParams])
 
   useEffect(() => {
@@ -465,71 +111,37 @@ export default function TeamLeaves() {
     }
   }, [searchParams])
 
-  useEffect(() => {
-    if (filteredTeamMemberId && teamMembers.length > 0 && employeeSearchQuery === '') {
-      const emp = teamMembers.find((member) => member.id === filteredTeamMemberId)
-      if (emp) {
-        setEmployeeSearchQuery(emp.name)
-      }
-    }
-  }, [filteredTeamMemberId, teamMembers, employeeSearchQuery])
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
-        setShowSearchDropdown(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
-
-  const displayBalances = useMemo<LeaveBalance[]>(() => {
-    if (leaveBalances.length > 0) {
-      return leaveBalances
-    }
-    if (!filteredTeamMemberId || leaveTypes.length === 0) {
-      return []
-    }
-    const fallbackTimestamp = new Date().toISOString()
-    return leaveTypes.map((type) => ({
-      id: `fallback-${type.id}`,
-      user_id: filteredTeamMemberId,
-      leave_type_id: type.id,
-      year: currentYear,
-      allocated_days: type.max_days_per_year ?? 0,
-      used_days: 0,
-      carried_forward_days: 0,
-      available_days: type.max_days_per_year ?? 0,
-      updated_at: fallbackTimestamp,
-      leave_type: type,
-    }))
-  }, [leaveBalances, leaveTypes, filteredTeamMemberId, currentYear])
-
   const loadTeamLeaves = useCallback(async () => {
     if (!profile || !canViewTeamLeaves) return
+    const targetOrgId = effectiveOrgId || profile.organization_id || profile.id
+    if (!targetOrgId) return
 
     setLoading(true)
     try {
       const employeeService = new EmployeeService(profile)
       const leaveRequestService = new LeaveRequestService(profile)
-      const organizationId = profile.organization_id || profile.id
+      const policyService = new LeavePolicyService(profile)
 
-      const rawMembers = await employeeService.getEmployeesByOrganization(organizationId, {
-        for_hrms_roster: true,
-      })
+      const [rawMembers, typesResponse] = await Promise.all([
+        employeeService.getEmployeesByOrganization(targetOrgId, {
+          for_hrms_roster: true,
+        }),
+        policyService.getLeaveTypesByOrg(targetOrgId, true),
+      ])
+
       const members = filterHrmsRosterEmployees(rawMembers).filter((m) => m.id !== profile.id)
       setTeamMembers(members)
+      setLeaveTypes(typesResponse.success && typesResponse.data ? typesResponse.data : [])
 
       if (members.length === 0) {
         setLeaveRequests([])
         return
       }
 
-      const memberIds = members.map(m => m.id)
+      const memberIds = members.map((m) => m.id)
       const response = await leaveRequestService.getLeaveRequests({
         userIds: memberIds,
-        organizationId
+        organizationId: targetOrgId,
       })
 
       if (response.success && response.data) {
@@ -548,53 +160,76 @@ export default function TeamLeaves() {
     } finally {
       setLoading(false)
     }
-  }, [profile, canViewTeamLeaves])
-
-  const loadTeamOnlyExtras = useCallback(async () => {
-    if (!profile || !isTeamOnlyHrms) return
-
-    const organizationId = profile.organization_id || profile.id
-    if (!organizationId) return
-
-    try {
-      const leaveService = new LeaveService(profile)
-      const types = await leaveService.getLeaveTypes(organizationId)
-      setLeaveTypes(types)
-
-      if (filteredTeamMemberId) {
-        const balanceService = new LeaveBalanceService(profile)
-        await balanceService.initializeLeaveBalanceForEmployee(
-          filteredTeamMemberId,
-          organizationId,
-          currentYear
-        )
-        const balanceResponse = await balanceService.calculateLeaveBalance(
-          filteredTeamMemberId,
-          currentYear
-        )
-        setLeaveBalances(balanceResponse.success && balanceResponse.data ? balanceResponse.data : [])
-      } else {
-        setLeaveBalances([])
-      }
-    } catch (error) {
-      console.error('Error loading team leave extras:', error)
-      setLeaveBalances([])
-    }
-  }, [profile, isTeamOnlyHrms, filteredTeamMemberId, currentYear])
+  }, [profile, canViewTeamLeaves, effectiveOrgId])
 
   useEffect(() => {
     void loadTeamLeaves()
-  }, [loadTeamLeaves, refreshKey])
+  }, [loadTeamLeaves])
 
-  useEffect(() => {
-    if (isTeamOnlyHrms) {
-      void loadTeamOnlyExtras()
+  const handleApplyFilters = (filters: ZohoFilterData, isAutoApply = false) => {
+    setZohoFilters(filters)
+    if (!isAutoApply) {
+      setShowFilters(false)
     }
-  }, [isTeamOnlyHrms, loadTeamOnlyExtras, refreshKey])
+  }
 
-  const reloadAll = useCallback(() => {
-    setRefreshKey((prev) => prev + 1)
-  }, [])
+  const handleClearZohoFilters = () => {
+    setZohoFilters(null)
+    localStorage.removeItem('filters-leaves')
+    filterPanelRef.current?.clearFilters()
+  }
+
+  const activeZohoFilterCount = useMemo(() => {
+    if (!zohoFilters?.fieldFilters) return 0
+    return zohoFilters.fieldFilters.filter((f) => {
+      if (f.type === 'multiselect') {
+        return f.active && Array.isArray(f.value) && f.value.length > 0
+      }
+      if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+        return f.active && (f.value.from || f.value.to)
+      }
+      return f.active && f.value
+    }).length
+  }, [zohoFilters])
+
+  const handleStatusChange = (nextStatus: string) => {
+    const normalized = (['all', 'pending', 'approved', 'rejected', 'cancelled'].includes(nextStatus)
+      ? nextStatus
+      : 'all') as StatusFilter
+    setStatusFilter(normalized)
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      if (normalized === 'all') {
+        next.delete('status')
+      } else {
+        next.set('status', normalized)
+      }
+      return next
+    }, { replace: true })
+  }
+
+  const handleEmployeeFilterChange = (memberId: string) => {
+    setFilteredTeamMemberId(memberId)
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      if (memberId && memberId !== 'all') {
+        next.set('teamMemberId', memberId)
+      } else {
+        next.delete('teamMemberId')
+      }
+      return next
+    }, { replace: true })
+  }
+
+  const handleResetAllFilters = () => {
+    setSearchTerm('')
+    setLeaveTypeFilter('all')
+    setStartDateFilter('')
+    setEndDateFilter('')
+    handleEmployeeFilterChange('all')
+    handleStatusChange('all')
+    handleClearZohoFilters()
+  }
 
   const handleApprove = async (requestId: string) => {
     if (!profile || !canApproveLeaves) return
@@ -604,40 +239,43 @@ export default function TeamLeaves() {
       text: 'This will deduct the leave balance and approve the request.',
       icon: 'question',
       showCancelButton: true,
-      confirmButtonColor: '#10b981',
+      confirmButtonColor: '#059669',
       cancelButtonColor: '#6b7280',
       confirmButtonText: 'Yes, Approve',
-      cancelButtonText: 'Cancel'
+      cancelButtonText: 'Cancel',
     })
 
-    if (result.isConfirmed) {
-      try {
-        const leaveRequestService = new LeaveRequestService(profile)
-        const response = await leaveRequestService.approveLeave(requestId, profile.id)
+    if (!result.isConfirmed) return
 
-        if (response.success) {
-          void Swal.fire({
-            title: 'Approved!',
-            text: response.message,
-            icon: 'success',
-            timer: 2000,
-            showConfirmButton: false,
-            toast: true,
-            position: 'top-end'
-          })
-          void loadTeamLeaves()
-          reloadAll()
-        } else {
-          await Swal.fire({ title: 'Error', text: response.message, icon: 'error' })
-        }
-      } catch (error) {
-        console.error('Error approving leave:', error)
-        await Swal.fire({
-          title: 'Error',
-          text: error instanceof Error ? error.message : 'Failed to approve leave request',
-          icon: 'error'
+    try {
+      setActioningId(requestId)
+      const leaveRequestService = new LeaveRequestService(profile)
+      const response = await leaveRequestService.approveLeave(requestId, profile.id)
+
+      if (response.success) {
+        window.dispatchEvent(new Event('hrms-leaves-updated'))
+        void Swal.fire({
+          title: 'Approved',
+          text: response.message,
+          icon: 'success',
+          timer: 2000,
+          showConfirmButton: false,
+          toast: true,
+          position: 'top-end',
         })
+        await loadTeamLeaves()
+      } else {
+        await Swal.fire({ title: 'Error', text: response.message, icon: 'error' })
       }
+    } catch (error) {
+      console.error('Error approving leave:', error)
+      await Swal.fire({
+        title: 'Error',
+        text: error instanceof Error ? error.message : 'Failed to approve leave request',
+        icon: 'error',
+      })
+    } finally {
+      setActioningId(null)
     }
   }
 
@@ -651,7 +289,7 @@ export default function TeamLeaves() {
       inputPlaceholder: 'Enter the reason for rejection...',
       inputAttributes: { 'aria-label': 'Enter rejection reason' },
       showCancelButton: true,
-      confirmButtonColor: '#ef4444',
+      confirmButtonColor: '#e11d48',
       cancelButtonColor: '#6b7280',
       confirmButtonText: 'Reject',
       cancelButtonText: 'Cancel',
@@ -660,195 +298,31 @@ export default function TeamLeaves() {
           return 'Rejection reason is required'
         }
         return null
-      }
+      },
     })
 
-    if (reason) {
-      try {
-        const leaveRequestService = new LeaveRequestService(profile)
-        const response = await leaveRequestService.rejectLeave(requestId, profile.id, reason)
+    if (!reason) return
 
-        if (response.success) {
-          void Swal.fire({
-            title: 'Rejected',
-            text: response.message,
-            icon: 'success',
-            timer: 2000,
-            showConfirmButton: false,
-            toast: true,
-            position: 'top-end'
-          })
-          void loadTeamLeaves()
-          reloadAll()
-        } else {
-          await Swal.fire({ title: 'Error', text: response.message, icon: 'error' })
-        }
-      } catch (error) {
-        console.error('Error rejecting leave:', error)
-        await Swal.fire({
-          title: 'Error',
-          text: error instanceof Error ? error.message : 'Failed to reject leave request',
-          icon: 'error'
+    try {
+      setActioningId(requestId)
+      const leaveRequestService = new LeaveRequestService(profile)
+      const response = await leaveRequestService.rejectLeave(requestId, profile.id, reason.trim())
+
+      if (response.success) {
+        window.dispatchEvent(new Event('hrms-leaves-updated'))
+        void Swal.fire({
+          title: 'Rejected',
+          text: response.message,
+          icon: 'success',
+          timer: 2000,
+          showConfirmButton: false,
+          toast: true,
+          position: 'top-end',
         })
+        await loadTeamLeaves()
+      } else {
+        await Swal.fire({ title: 'Error', text: response.message, icon: 'error' })
       }
-    }
-  }
-
-  const requestsBeforeStatusFilter = useMemo(() => {
-    let requests = [...leaveRequests]
-
-    // 1. Employee filter
-    if (filteredTeamMemberId) {
-      requests = requests.filter((r) => r.user_id === filteredTeamMemberId)
-    }
-
-    // 2. Search Term Filter
-    if (searchTerm) {
-      const searchLower = searchTerm.toLowerCase()
-      requests = requests.filter((r) => {
-        const name = r.user?.name?.toLowerCase() || ''
-        const email = r.user?.email?.toLowerCase() || ''
-        const leaveType = r.leave_type?.name?.toLowerCase() || ''
-        return name.includes(searchLower) || email.includes(searchLower) || leaveType.includes(searchLower)
-      })
-    }
-
-    // 3. Zoho Filters (except status)
-    if (zohoFilters && zohoFilters.fieldFilters) {
-      zohoFilters.fieldFilters.forEach((filter) => {
-        if (!filter.active) return
-
-        if (filter.type === 'multiselect' && Array.isArray(filter.value) && filter.value.length > 0) {
-          const filterValues = filter.value as string[]
-          
-          if (filter.field === 'user_id') {
-            requests = filter.operator === 'include'
-              ? requests.filter((r) => filterValues.includes(r.user_id))
-              : requests.filter((r) => !filterValues.includes(r.user_id))
-          } else if (filter.field === 'leave_type_id') {
-            requests = filter.operator === 'include'
-              ? requests.filter((r) => filterValues.includes(r.leave_type_id))
-              : requests.filter((r) => !filterValues.includes(r.leave_type_id))
-          }
-        }
-
-        if (filter.id === 'date_range' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
-          const fromDate = filter.value.from ? filter.value.from : null
-          const toDate = filter.value.to ? filter.value.to : null
-          if (fromDate) {
-            requests = requests.filter((r) => r.end_date >= fromDate)
-          }
-          if (toDate) {
-            requests = requests.filter((r) => r.start_date <= toDate)
-          }
-        }
-      })
-    }
-
-    return requests
-  }, [leaveRequests, searchTerm, filteredTeamMemberId, zohoFilters])
-
-  const pendingCount = useMemo(() => requestsBeforeStatusFilter.filter(r => r.status === 'pending').length, [requestsBeforeStatusFilter])
-  const approvedCount = useMemo(() => requestsBeforeStatusFilter.filter(r => r.status === 'approved').length, [requestsBeforeStatusFilter])
-  const rejectedCount = useMemo(() => requestsBeforeStatusFilter.filter(r => r.status === 'rejected').length, [requestsBeforeStatusFilter])
-
-  const filteredRequests = useMemo(() => {
-    let requests = [...requestsBeforeStatusFilter]
-
-    // 1. Status Filter (local/inline selection)
-    if (statusFilter !== 'all') {
-      requests = requests.filter((r) => r.status === statusFilter)
-    }
-
-    // 2. Zoho Status Filter (if active)
-    if (zohoFilters && zohoFilters.fieldFilters) {
-      const statusFilterObj = zohoFilters.fieldFilters.find(f => f.id === 'status' && f.active)
-      if (statusFilterObj && Array.isArray(statusFilterObj.value) && statusFilterObj.value.length > 0) {
-        const filterValues = statusFilterObj.value as string[]
-        requests = statusFilterObj.operator === 'include'
-          ? requests.filter((r) => filterValues.includes(r.status))
-          : requests.filter((r) => !filterValues.includes(r.status))
-      }
-    }
-
-    return requests
-  }, [requestsBeforeStatusFilter, statusFilter, zohoFilters])
-
-  // Extract filter start date if a date range filter is active
-  const filterDate = useMemo(() => {
-    if (zohoFilters && zohoFilters.fieldFilters) {
-      const dateRangeFilter = zohoFilters.fieldFilters.find(
-        (f) => f.id === 'date_range' && f.active
-      )
-      if (
-        dateRangeFilter &&
-        dateRangeFilter.value &&
-        typeof dateRangeFilter.value === 'object' &&
-        'from' in dateRangeFilter.value &&
-        dateRangeFilter.value.from
-      ) {
-        const parsed = new Date(dateRangeFilter.value.from as string)
-        if (!isNaN(parsed.getTime())) {
-          return parsed
-        }
-      }
-    }
-    return null
-  }, [zohoFilters])
-
-  // Paginated Requests
-  const startIndex = (currentPage - 1) * itemsPerPage
-  const endIndex = startIndex + itemsPerPage
-  const paginatedRequests = useMemo(() => {
-    return filteredRequests.slice(startIndex, endIndex)
-  }, [filteredRequests, startIndex, endIndex])
-
-  const handleTabApprove = async (requestId: string) => {
-    if (!profile || !canApproveLeaves) return
-    try {
-      const leaveService = new LeaveService(profile)
-      await leaveService.approveLeaveRequest(requestId, profile.id)
-      await Swal.fire({
-        title: 'Success',
-        text: 'Leave request approved successfully',
-        icon: 'success',
-        timer: 1500,
-        showConfirmButton: false,
-      })
-      reloadAll()
-    } catch (error) {
-      console.error('Error approving leave:', error)
-      await Swal.fire({
-        title: 'Error',
-        text: error instanceof Error ? error.message : 'Failed to approve leave request',
-        icon: 'error',
-      })
-    }
-  }
-
-  const handleTabReject = async (requestId: string) => {
-    if (!profile || !canApproveLeaves) return
-    const result = await Swal.fire({
-      title: 'Confirm Rejection',
-      text: 'Are you sure you want to reject this leave request?',
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#d33',
-      confirmButtonText: 'Yes, reject it',
-    })
-    if (!result.isConfirmed) return
-
-    try {
-      const leaveService = new LeaveService(profile)
-      await leaveService.rejectLeaveRequest(requestId, profile.id, 'Rejected')
-      await Swal.fire({
-        title: 'Success',
-        text: 'Leave request rejected',
-        icon: 'success',
-        timer: 1500,
-        showConfirmButton: false,
-      })
-      reloadAll()
     } catch (error) {
       console.error('Error rejecting leave:', error)
       await Swal.fire({
@@ -856,309 +330,402 @@ export default function TeamLeaves() {
         text: error instanceof Error ? error.message : 'Failed to reject leave request',
         icon: 'error',
       })
+    } finally {
+      setActioningId(null)
     }
   }
 
-  const handleEmployeeSelect = (member: CrmUserProfile) => {
-    setFilteredTeamMemberId(member.id)
-    setEmployeeSearchQuery(member.name)
-    setShowSearchDropdown(false)
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev)
-      next.set('teamMemberId', member.id)
-      return next
-    })
+  const requestsBeforeStatusFilter = useMemo(() => {
+    let requests = [...leaveRequests]
+
+    if (filteredTeamMemberId && filteredTeamMemberId !== 'all') {
+      requests = requests.filter((r) => r.user_id === filteredTeamMemberId)
+    }
+
+    if (leaveTypeFilter && leaveTypeFilter !== 'all') {
+      requests = requests.filter((r) => r.leave_type_id === leaveTypeFilter)
+    }
+
+    if (startDateFilter) {
+      requests = requests.filter((r) => {
+        const refEnd = r.is_short_leave && r.sl_date ? r.sl_date : r.end_date
+        return refEnd >= startDateFilter
+      })
+    }
+
+    if (endDateFilter) {
+      requests = requests.filter((r) => {
+        const refStart = r.is_short_leave && r.sl_date ? r.sl_date : r.start_date
+        return refStart <= endDateFilter
+      })
+    }
+
+    if (searchTerm.trim()) {
+      const searchLower = searchTerm.toLowerCase().trim()
+      requests = requests.filter((r) => {
+        const name = r.user?.name?.toLowerCase() || ''
+        const email = r.user?.email?.toLowerCase() || ''
+        const leaveType = r.leave_type?.name?.toLowerCase() || ''
+        const reason = r.reason?.toLowerCase() || ''
+        return (
+          name.includes(searchLower) ||
+          email.includes(searchLower) ||
+          leaveType.includes(searchLower) ||
+          reason.includes(searchLower)
+        )
+      })
+    }
+
+    if (zohoFilters?.fieldFilters) {
+      zohoFilters.fieldFilters.forEach((filter) => {
+        if (!filter.active) return
+
+        if (filter.type === 'multiselect' && Array.isArray(filter.value) && filter.value.length > 0) {
+          const filterValues = filter.value as string[]
+          if (filter.field === 'user_id') {
+            requests =
+              filter.operator === 'include'
+                ? requests.filter((r) => filterValues.includes(r.user_id))
+                : requests.filter((r) => !filterValues.includes(r.user_id))
+          } else if (filter.field === 'leave_type_id') {
+            requests =
+              filter.operator === 'include'
+                ? requests.filter((r) => filterValues.includes(r.leave_type_id))
+                : requests.filter((r) => !filterValues.includes(r.leave_type_id))
+          }
+        }
+
+        if (
+          filter.id === 'date_range' &&
+          filter.value &&
+          typeof filter.value === 'object' &&
+          'from' in filter.value &&
+          'to' in filter.value
+        ) {
+          const fromDate = filter.value.from ? String(filter.value.from) : null
+          const toDate = filter.value.to ? String(filter.value.to) : null
+          if (fromDate) requests = requests.filter((r) => r.end_date >= fromDate)
+          if (toDate) requests = requests.filter((r) => r.start_date <= toDate)
+        }
+      })
+    }
+
+    return requests
+  }, [
+    leaveRequests,
+    filteredTeamMemberId,
+    leaveTypeFilter,
+    startDateFilter,
+    endDateFilter,
+    searchTerm,
+    zohoFilters,
+  ])
+
+  const pendingCount = useMemo(
+    () => requestsBeforeStatusFilter.filter((r) => r.status === 'pending').length,
+    [requestsBeforeStatusFilter]
+  )
+  const approvedCount = useMemo(
+    () => requestsBeforeStatusFilter.filter((r) => r.status === 'approved').length,
+    [requestsBeforeStatusFilter]
+  )
+  const rejectedCount = useMemo(
+    () => requestsBeforeStatusFilter.filter((r) => r.status === 'rejected').length,
+    [requestsBeforeStatusFilter]
+  )
+
+  const filteredRequests = useMemo(() => {
+    let requests = [...requestsBeforeStatusFilter]
+
+    if (statusFilter !== 'all') {
+      requests = requests.filter((r) => r.status === statusFilter)
+    }
+
+    if (zohoFilters?.fieldFilters) {
+      const statusFilterObj = zohoFilters.fieldFilters.find((f) => f.id === 'status' && f.active)
+      if (statusFilterObj && Array.isArray(statusFilterObj.value) && statusFilterObj.value.length > 0) {
+        const filterValues = statusFilterObj.value as string[]
+        requests =
+          statusFilterObj.operator === 'include'
+            ? requests.filter((r) => filterValues.includes(r.status))
+            : requests.filter((r) => !filterValues.includes(r.status))
+      }
+    }
+
+    return requests
+  }, [requestsBeforeStatusFilter, statusFilter, zohoFilters])
+
+  const statItems = useMemo<StatCardRowItem[]>(
+    () => [
+      {
+        key: 'team-members',
+        title: 'Team Members',
+        value: teamMembers.length,
+        icon: 'fas fa-users',
+        variant: 'primary',
+        isActive: statusFilter === 'all',
+        onClick: () => handleStatusChange('all'),
+        ariaLabel: 'Show all leave requests',
+      },
+      {
+        key: 'pending',
+        title: 'Pending Requests',
+        value: pendingCount,
+        icon: 'fas fa-clock',
+        variant: 'warning',
+        isActive: statusFilter === 'pending',
+        onClick: () => handleStatusChange(statusFilter === 'pending' ? 'all' : 'pending'),
+      },
+      {
+        key: 'approved',
+        title: 'Approved',
+        value: approvedCount,
+        icon: 'fas fa-check-circle',
+        variant: 'success',
+        isActive: statusFilter === 'approved',
+        onClick: () => handleStatusChange(statusFilter === 'approved' ? 'all' : 'approved'),
+      },
+      {
+        key: 'rejected',
+        title: 'Rejected',
+        value: rejectedCount,
+        icon: 'fas fa-times-circle',
+        variant: 'error',
+        isActive: statusFilter === 'rejected',
+        onClick: () => handleStatusChange(statusFilter === 'rejected' ? 'all' : 'rejected'),
+      },
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [teamMembers.length, pendingCount, approvedCount, rejectedCount, statusFilter]
+  )
+
+  const selectFilters = useMemo<FilterSelectConfig[]>(() => {
+    const typeOptions = leaveTypes
+      .filter((t) => Boolean(t.name))
+      .map((t) => ({ value: t.id, label: t.name }))
+
+    const employeeOptions = [...teamMembers]
+      .sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+      .map((m) => ({ value: m.id, label: m.name || m.email || 'Unknown' }))
+
+    return [
+      {
+        id: 'leave_type_id',
+        label: 'Leave Type',
+        value: leaveTypeFilter,
+        onChange: setLeaveTypeFilter,
+        options: typeOptions,
+        allLabel: 'All Leave Types',
+      },
+      {
+        id: 'user_id',
+        label: 'Employee',
+        value: filteredTeamMemberId,
+        onChange: handleEmployeeFilterChange,
+        options: employeeOptions,
+        allLabel: 'All Employees',
+      },
+    ]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leaveTypes, teamMembers, leaveTypeFilter, filteredTeamMemberId])
+
+  const columns = useMemo<DataTableColumn<LeaveRequest>[]>(
+    () => [
+      {
+        key: 'employee',
+        header: 'Employee',
+        widthClassName: 'w-[22%]',
+        isTitle: true,
+        render: (_, row) => (
+          <EmployeeCell
+            name={row.user?.name || 'Unknown'}
+            email={row.user?.email}
+            imageSrc={row.user?.profileimage}
+          />
+        ),
+      },
+      {
+        key: 'leave_type',
+        header: 'Leave Type',
+        widthClassName: 'w-[15%]',
+        inDl: true,
+        render: (_, row) => (
+          <LeaveTypeChip name={row.leave_type?.name || 'N/A'} isShortLeave={row.is_short_leave} />
+        ),
+      },
+      {
+        key: 'dates',
+        header: 'Dates',
+        widthClassName: 'w-[17%]',
+        inDl: true,
+        render: (_, row) => (
+          <DateRangeCell
+            startDate={row.start_date}
+            endDate={row.end_date}
+            isShortLeave={row.is_short_leave}
+            slDate={row.sl_date}
+            slStartTime={row.sl_start_time}
+            slHours={row.sl_hours}
+          />
+        ),
+      },
+      {
+        key: 'days',
+        header: 'Days',
+        align: 'right',
+        widthClassName: 'w-[7%]',
+        inDl: true,
+        render: (_, row) => (
+          <span className="inline-block font-semibold text-neutral-800 tabular-nums">
+            {row.is_short_leave ? `${row.sl_hours ?? 0}h` : row.total_days}
+          </span>
+        ),
+      },
+      {
+        key: 'reason',
+        header: 'Reason',
+        widthClassName: 'w-[14%]',
+        inDl: true,
+        render: (_, row) => (
+          <span
+            className="block truncate text-xs text-neutral-600"
+            title={row.reason || undefined}
+          >
+            {row.reason?.trim() ? row.reason : <span className="text-neutral-400 italic">—</span>}
+          </span>
+        ),
+      },
+      {
+        key: 'status',
+        header: 'Status',
+        widthClassName: 'w-[10%]',
+        isBadge: true,
+        render: (_, row) => <StatusBadge status={row.status} />,
+      },
+    ],
+    []
+  )
+
+  const renderRowActions = (row: LeaveRequest) => {
+    const isBusy = actioningId === row.id
+
+    if (row.status === 'pending') {
+      if (!canApproveLeaves || row.user_id === profile?.id) {
+        return <span className="text-xs text-neutral-500">Awaiting review</span>
+      }
+      return (
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={(e) => {
+              e.stopPropagation()
+              void handleApprove(row.id)
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
+          >
+            <i className="fas fa-check text-[10px]" aria-hidden="true" />
+            <span>Approve</span>
+          </button>
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={(e) => {
+              e.stopPropagation()
+              void handleReject(row.id)
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
+          >
+            <i className="fas fa-times text-[10px]" aria-hidden="true" />
+            <span>Reject</span>
+          </button>
+        </div>
+      )
+    }
+
+    if (row.status === 'approved') {
+      const roleLabel = row.approver?.role?.trim()
+      return (
+        <div className="text-xs leading-tight">
+          {row.approver?.name ? (
+            <p className="font-medium text-neutral-700 truncate" title={row.approver.name}>
+              Approved by {row.approver.name}
+              {roleLabel ? <span className="text-neutral-500 capitalize"> ({roleLabel})</span> : null}
+            </p>
+          ) : (
+            <p className="font-medium text-neutral-700">Approved</p>
+          )}
+          {row.approved_at && (
+            <p className="text-[11px] text-neutral-500 mt-0.5">{formatLeaveDate(row.approved_at)}</p>
+          )}
+        </div>
+      )
+    }
+
+    if (row.status === 'rejected') {
+      return (
+        <div className="text-xs leading-tight max-w-[175px]">
+          <p className="font-medium text-rose-700 truncate">
+            Rejected{row.approver?.name ? ` by ${row.approver.name}` : ''}
+          </p>
+          {row.rejection_reason && (
+            <p
+              className="text-[11px] text-neutral-600 truncate mt-0.5"
+              title={row.rejection_reason}
+            >
+              {row.rejection_reason}
+            </p>
+          )}
+        </div>
+      )
+    }
+
+    return <span className="text-xs text-neutral-500 italic">Cancelled</span>
   }
 
-  const clearEmployeeFilter = () => {
-    setFilteredTeamMemberId(null)
-    setEmployeeSearchQuery('')
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev)
-      next.delete('teamMemberId')
-      return next
-    })
+  // Legacy query-param tab redirects (preserve teamMemberId when present)
+  if (legacyTab === 'balance') {
+    const query = legacyMemberId ? `?teamMemberId=${encodeURIComponent(legacyMemberId)}` : ''
+    return <Navigate to={`/hrms/leaves/balance${query}`} replace />
+  }
+  if (legacyTab === 'calendar') {
+    const query = legacyMemberId ? `?teamMemberId=${encodeURIComponent(legacyMemberId)}` : ''
+    return <Navigate to={`/hrms/leaves/calendar${query}`} replace />
+  }
+  if (legacyTab === 'types') {
+    return <Navigate to="/hrms/leaves/types" replace />
   }
 
-  if (!profile) return <Loader />
-
-  // Access denied
-  if (!canViewTeamLeaves) {
+  if (profile && !canViewTeamLeaves) {
     return (
       <div className="mx-auto w-full max-w-7xl p-6">
         <div className="flex flex-col items-center justify-center py-24">
-          <div className="w-20 h-20 bg-error/10 rounded-full flex items-center justify-center mb-6">
-            <i className="fas fa-lock text-error text-3xl"></i>
+          <div className="w-20 h-20 bg-rose-50 rounded-full flex items-center justify-center mb-6 border border-rose-200">
+            <i className="fas fa-lock text-rose-600 text-3xl" aria-hidden="true"></i>
           </div>
-          <h2 className="text-2xl font-bold text-neutral-800 mb-2">Access Restricted</h2>
-          <p className="text-neutral-500 text-center max-w-md">
-            You do not have visibility into any team leave requests.
-            Please contact your administrator if you need delegated team access.
+          <h2 className="text-2xl font-semibold text-neutral-900 mb-2">Access Restricted</h2>
+          <p className="text-neutral-600 text-center max-w-md text-sm">
+            You do not have visibility into team leave requests. Contact your administrator if you need delegated team access.
           </p>
         </div>
       </div>
     )
   }
 
-  if (loading) return <Loader />
-
-  if (isTeamOnlyHrms) {
-    const teamOnlyTabs: Array<{ id: TeamLeavesTab; label: string; icon: string }> = [
-      { id: 'requests', label: 'All Leaves', icon: 'fas fa-list' },
-      { id: 'balance', label: 'Leave Balance', icon: 'fas fa-chart-pie' },
-      { id: 'calendar', label: 'Calendar', icon: 'fas fa-calendar' },
-      { id: 'types', label: 'Leave Types', icon: 'fas fa-cog' },
-    ]
-
-    const filteredTeamMembers = teamMembers.filter((member) => {
-      if (!employeeSearchQuery.trim()) return true
-      const query = employeeSearchQuery.toLowerCase()
-      return (
-        member.name.toLowerCase().includes(query) ||
-        member.email.toLowerCase().includes(query)
-      )
-    })
-
-    return (
-      <div className="flex flex-col min-h-screen bg-neutral-50/50">
-        <div className="flex flex-1 overflow-hidden">
-          {/* Filter Sidebar */}
-          {showFilters && (
-            <div className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative bg-white self-start h-[calc(100vh-100px)] sticky top-[80px] z-10">
-              <FilterSlidebar
-                ref={filterPanelRef}
-                entityType="leaves"
-                userRole={profile?.role || 'agent'}
-                userId={profile?.id || ''}
-                organizationId={profile?.organization_id || undefined}
-                onApplyFilters={handleApplyFilters}
-                onClearFilters={handleClearFilters}
-                activeFilterCount={activeFilterCount}
-                isCollapsed={false}
-                onClose={() => setShowFilters(false)}
-              />
-            </div>
-          )}
-
-          <div className="flex-1 overflow-y-auto">
-            <div className="mx-auto w-full max-w-7xl p-6">
-              <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                <div className="flex items-center">
-                  <div className="mr-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary shadow-lg">
-                    <i className="fas fa-users-cog text-xl text-white"></i>
-                  </div>
-                  <div>
-                    <h1 className="mb-2 text-4xl font-bold text-neutral-800">Team Leaves</h1>
-                    <p className="text-lg text-neutral-600">
-                      Manage team leave requests, balances, and calendar ({teamMembers.length} members)
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-3">
-                  {/* Search Bar */}
-                  <div className="relative w-full md:w-[300px]" ref={searchContainerRef}>
-                    <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"></i>
-                    <input
-                      type="text"
-                      placeholder="Search team member..."
-                      value={employeeSearchQuery}
-                      onChange={(e) => {
-                        setEmployeeSearchQuery(e.target.value)
-                        if (e.target.value === '') {
-                          clearEmployeeFilter()
-                        } else {
-                          setShowSearchDropdown(true)
-                        }
-                      }}
-                      onFocus={() => {
-                        if (employeeSearchQuery.length > 0) setShowSearchDropdown(true)
-                      }}
-                      className="w-full rounded-lg border border-neutral-300 py-2 pl-10 pr-10 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-primary"
-                    />
-                    {employeeSearchQuery && (
-                      <button
-                        type="button"
-                        onClick={clearEmployeeFilter}
-                        className="absolute inset-y-0 right-0 flex items-center pr-3 text-neutral-400 hover:text-neutral-600"
-                      >
-                        <i className="fas fa-times-circle text-xs"></i>
-                      </button>
-                    )}
-                    {showSearchDropdown && filteredTeamMembers.length > 0 && (
-                      <div className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-neutral-200 bg-white shadow-lg">
-                        {filteredTeamMembers.map((member) => (
-                          <button
-                            key={member.id}
-                            type="button"
-                            onClick={() => handleEmployeeSelect(member)}
-                            className="flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-neutral-50"
-                          >
-                            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10">
-                              <i className="fas fa-user text-xs text-primary"></i>
-                            </div>
-                            <div className="min-w-0">
-                              <div className="truncate text-sm font-medium text-neutral-900">{member.name}</div>
-                              <div className="truncate text-xs text-neutral-500">{member.email}</div>
-                            </div>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Filters Button */}
-                  <button
-                    type="button"
-                    onClick={() => setShowFilters(!showFilters)}
-                    className={`inline-flex items-center rounded-lg border bg-white px-4 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 transition-all duration-200 shadow-sm ${
-                      showFilters ? 'border-primary text-primary font-semibold' : 'border-neutral-300'
-                    }`}
-                  >
-                    <i className="fas fa-filter mr-2"></i>
-                    Filters
-                    {activeFilterCount > 0 && (
-                      <span className="ml-1.5 px-2 py-0.5 text-xs font-bold bg-primary text-white rounded-full">
-                        {activeFilterCount}
-                      </span>
-                    )}
-                  </button>
-
-                  {/* Refresh Button */}
-                  <button
-                    type="button"
-                    onClick={() => reloadAll()}
-                    disabled={loading}
-                    className="inline-flex items-center rounded-lg border-2 border-primary bg-white px-4 py-2 text-sm font-semibold text-primary transition-all duration-200 hover:bg-primary/5 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <i className={`fas fa-sync-alt ${loading ? 'fa-spin' : ''}`}></i>
-                    <span className="ml-2 hidden sm:inline">Refresh</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="mb-4 grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <StatCard title="Team Members" value={teamMembers.length} icon="fas fa-users" variant="primary" minimal={true} />
-                <StatCard title="Pending Requests" value={pendingCount} icon="fas fa-clock" variant="warning" minimal={true} />
-                <StatCard title="Approved" value={approvedCount} icon="fas fa-check-circle" variant="success" minimal={true} />
-                <StatCard title="Rejected" value={rejectedCount} icon="fas fa-times-circle" variant="error" minimal={true} />
-              </div>
-
-              <div className="mb-6 border-b border-neutral-200">
-                <div className="flex space-x-1">
-                  {teamOnlyTabs.map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveTab(tab.id)
-                        setSearchParams((prev) => {
-                          const next = new URLSearchParams(prev)
-                          next.set('tab', tab.id)
-                          if (tab.id !== 'requests') {
-                            next.delete('status')
-                          }
-                          return next
-                        })
-                      }}
-                      className={`cursor-pointer border-b-2 px-4 py-3 text-sm font-medium transition-colors ${
-                        activeTab === tab.id
-                          ? 'border-primary text-primary'
-                          : 'border-transparent text-neutral-600 hover:text-neutral-900'
-                      }`}
-                    >
-                      <i className={`${tab.icon} mr-2`}></i>
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Active Filters Indicator */}
-              {activeFilterCount > 0 && (
-                <div className="mb-4">
-                  <ActiveFiltersIndicator
-                    filterCount={activeFilterCount}
-                    onClear={handleClearFilters}
-                    onToggleFilters={() => setShowFilters(!showFilters)}
-                    filtersVisible={showFilters}
-                  />
-                </div>
-              )}
-
-              <div className="rounded-lg border bg-background-secondary p-6 shadow-lg">
-                {activeTab === 'requests' && (
-                  <TeamLeaveRequestsTable
-                    paginatedRequests={paginatedRequests}
-                    filteredRequests={filteredRequests}
-                    totalCount={leaveRequests.length}
-                    pendingCount={pendingCount}
-                    canApproveLeaves={canApproveLeaves}
-                    onApprove={handleApprove}
-                    onReject={handleReject}
-                    title="All Leaves"
-                    currentPage={currentPage}
-                    itemsPerPage={itemsPerPage}
-                    onPageChange={setCurrentPage}
-                    onItemsPerPageChange={setItemsPerPage}
-                  />
-                )}
-                {activeTab === 'balance' && (
-                  <>
-                    {!filteredTeamMemberId && (
-                      <p className="mb-4 text-sm text-neutral-500">
-                        Search and select a team member above to view their leave balance.
-                      </p>
-                    )}
-                    <LeaveBalanceTab balances={displayBalances} year={currentYear} />
-                  </>
-                )}
-                {activeTab === 'calendar' && (
-                  <LeaveCalendarTab
-                    leaveRequests={filteredRequests}
-                    leaveTypes={leaveTypes}
-                    profile={profile}
-                    onApprove={(id) => void handleTabApprove(id)}
-                    onReject={(id) => void handleTabReject(id)}
-                    canApprove={canApproveLeaves}
-                    globalSelectedEmployee={filteredTeamMemberId}
-                    onGlobalEmployeeChange={(id) => {
-                      if (id) {
-                        const member = teamMembers.find((m) => m.id === id)
-                        if (member) {
-                          handleEmployeeSelect(member)
-                        }
-                      } else {
-                        clearEmployeeFilter()
-                      }
-                    }}
-                    globalEmployees={teamMembers}
-                    loadingGlobalEmployees={loading}
-                    hideLocalFilters={true}
-                    filterDate={filterDate}
-                  />
-                )}
-                {activeTab === 'types' && (
-                  <LeaveTypesTab
-                    types={leaveTypes}
-                    profile={profile}
-                    onReload={() => reloadAll()}
-                  />
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    )
-  }
+  const hasAnyFilters =
+    Boolean(searchTerm.trim()) ||
+    statusFilter !== 'all' ||
+    leaveTypeFilter !== 'all' ||
+    filteredTeamMemberId !== 'all' ||
+    Boolean(startDateFilter) ||
+    Boolean(endDateFilter) ||
+    activeZohoFilterCount > 0
 
   return (
-    <div className="flex flex-col min-h-screen bg-neutral-50/50">
-      <div className="flex flex-1 overflow-hidden">
-        {/* Filter Sidebar */}
+    <div className="mx-auto w-full max-w-7xl pb-6">
+      <div className="flex flex-1 gap-4 items-start">
         {showFilters && (
-          <div className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative bg-white self-start h-[calc(100vh-100px)] sticky top-[80px] z-10">
+          <div className="w-80 shrink-0 overflow-hidden border border-neutral-200 shadow-md rounded-xl bg-white sticky top-4 z-10">
             <FilterSlidebar
               ref={filterPanelRef}
               entityType="leaves"
@@ -1166,164 +733,126 @@ export default function TeamLeaves() {
               userId={profile?.id || ''}
               organizationId={profile?.organization_id || undefined}
               onApplyFilters={handleApplyFilters}
-              onClearFilters={handleClearFilters}
-              activeFilterCount={activeFilterCount}
+              onClearFilters={handleClearZohoFilters}
+              activeFilterCount={activeZohoFilterCount}
               isCollapsed={false}
               onClose={() => setShowFilters(false)}
             />
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-7xl p-6">
-            {/* Page Header */}
-            <div className="mb-8">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="flex items-center">
-                  <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                    <i className="fas fa-users-cog text-white text-xl"></i>
-                  </div>
-                  <div>
-                    <h1 className="text-4xl font-bold text-neutral-800 mb-2">Team Leaves</h1>
-                    <p className="text-neutral-600 text-lg">
-                      Review and manage leave requests from your team members ({teamMembers.length} members)
-                    </p>
-                  </div>
-                </div>
+        <div className="flex-1 min-w-0">
+          <PageBanner
+            title="Team Requests"
+            titleSize="lg"
+            subtitle={`Review and manage leave requests from your team (${teamMembers.length} member${teamMembers.length === 1 ? '' : 's'})`}
+            icon={<i className="fas fa-users-cog" aria-hidden="true" />}
+            badge={
+              pendingCount > 0 ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                  <i className="fas fa-clock text-[10px]" aria-hidden="true" />
+                  {pendingCount} pending
+                </span>
+              ) : undefined
+            }
+            showFilterBtn={true}
+            onFilterClick={() => setShowFilters((prev) => !prev)}
+            isFilterActive={showFilters || activeZohoFilterCount > 0}
+            activeFiltersCount={activeZohoFilterCount}
+            showRefreshBtn={true}
+            onRefreshClick={() => void loadTeamLeaves()}
+            isRefreshing={loading}
+          >
+            <StatCardRow items={statItems} columns={4} loading={loading && leaveRequests.length === 0} />
+          </PageBanner>
 
-                {/* Top Right Filters */}
-                <div className="flex flex-wrap items-center gap-3">
-                  {/* Search Bar */}
-                  <div className="relative w-full sm:w-[250px] md:w-[300px]">
-                    <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400 text-sm"></i>
-                    <input
-                      type="text"
-                      placeholder="Search leaves by employee, type, or reason..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="w-full rounded-lg border border-neutral-300 py-2 pl-10 pr-10 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-primary bg-white text-neutral-800"
-                    />
-                    {searchTerm && (
-                      <button
-                        type="button"
-                        onClick={() => setSearchTerm('')}
-                        className="absolute inset-y-0 right-0 flex items-center pr-3 text-neutral-400 hover:text-neutral-600 cursor-pointer border-none bg-transparent"
-                      >
-                        <i className="fas fa-times-circle text-xs"></i>
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Filters Button */}
-                  <button
-                    type="button"
-                    onClick={() => setShowFilters(!showFilters)}
-                    className={`inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-200 bg-white border hover:bg-neutral-50 shadow-sm ${
-                      showFilters ? 'border-primary text-primary font-semibold' : 'border-neutral-300 text-neutral-700'
-                    }`}
-                  >
-                    <i className="fas fa-filter mr-2"></i>
-                    Filters
-                    {activeFilterCount > 0 && (
-                      <span className="ml-1.5 px-2 py-0.5 text-xs font-bold bg-primary text-white rounded-full">
-                        {activeFilterCount}
-                      </span>
-                    )}
-                  </button>
-
-                  {/* Refresh button */}
-                  <button
-                    onClick={() => void loadTeamLeaves()}
-                    disabled={loading}
-                    className="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary/5 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <i className={`fas fa-sync-alt ${loading ? 'fa-spin' : ''}`}></i>
-                    <span className="hidden sm:inline ml-2">Refresh</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Active Filters Indicator */}
-            {activeFilterCount > 0 && (
-              <div className="mb-6">
-                <ActiveFiltersIndicator
-                  filterCount={activeFilterCount}
-                  onClear={handleClearFilters}
-                  onToggleFilters={() => setShowFilters(!showFilters)}
-                  filtersVisible={showFilters}
-                />
-              </div>
-            )}
-
-            {/* Summary Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-4">
-              <StatCard
-                title="Team Members"
-                value={teamMembers.length}
-                icon="fas fa-users"
-                variant="primary"
-                minimal={true}
-                onClick={() => {
-                  setStatusFilter('all')
-                }}
-                isActive={statusFilter === 'all'}
-              />
-
-              <StatCard
-                title="Pending Requests"
-                value={pendingCount}
-                icon="fas fa-clock"
-                variant="warning"
-                minimal={true}
-                onClick={() => {
-                  setStatusFilter(statusFilter === 'pending' ? 'all' : 'pending')
-                }}
-                isActive={statusFilter === 'pending'}
-              />
-
-              <StatCard
-                title="Approved"
-                value={approvedCount}
-                icon="fas fa-check-circle"
-                variant="success"
-                minimal={true}
-                onClick={() => {
-                  setStatusFilter(statusFilter === 'approved' ? 'all' : 'approved')
-                }}
-                isActive={statusFilter === 'approved'}
-              />
-
-              <StatCard
-                title="Rejected"
-                value={rejectedCount}
-                icon="fas fa-times-circle"
-                variant="error"
-                minimal={true}
-                onClick={() => {
-                  setStatusFilter(statusFilter === 'rejected' ? 'all' : 'rejected')
-                }}
-                isActive={statusFilter === 'rejected'}
+          {activeZohoFilterCount > 0 && (
+            <div className="mb-4">
+              <ActiveFiltersIndicator
+                filterCount={activeZohoFilterCount}
+                onClear={handleClearZohoFilters}
+                onToggleFilters={() => setShowFilters((prev) => !prev)}
+                filtersVisible={showFilters}
               />
             </div>
+          )}
 
-            {/* Leave Requests Table */}
-            <TeamLeaveRequestsTable
-              paginatedRequests={paginatedRequests}
-              filteredRequests={filteredRequests}
-              totalCount={leaveRequests.length}
-              pendingCount={pendingCount}
-              canApproveLeaves={canApproveLeaves}
-              onApprove={handleApprove}
-              onReject={handleReject}
-              currentPage={currentPage}
-              itemsPerPage={itemsPerPage}
-              onPageChange={setCurrentPage}
-              onItemsPerPageChange={setItemsPerPage}
-            />
-          </div>
+          <FilterBar
+            searchValue={searchTerm}
+            onSearchChange={setSearchTerm}
+            searchPlaceholder="Search employee, type, or reason..."
+            statusValue={statusFilter}
+            onStatusChange={handleStatusChange}
+            selectFilters={selectFilters}
+            startDate={startDateFilter}
+            onStartDateChange={setStartDateFilter}
+            endDate={endDateFilter}
+            onEndDateChange={setEndDateFilter}
+            hasActiveFilters={hasAnyFilters}
+            onReset={handleResetAllFilters}
+          />
+
+          <DataTable<LeaveRequest>
+            title="Team Leave Requests"
+            titleBadge={
+              pendingCount > 0 ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                  <i className="fas fa-bell text-[10px]" aria-hidden="true" />
+                  {pendingCount} pending action{pendingCount === 1 ? '' : 's'}
+                </span>
+              ) : undefined
+            }
+            rows={filteredRequests}
+            columns={columns}
+            rowActions={renderRowActions}
+            rowActionsHeader="Actions"
+            rowActionsClassName="w-[15%]"
+            fixedLayout={true}
+            stickyHeader={true}
+            striped={true}
+            defaultDensity="compact"
+            showDensityToggle={true}
+            showSearch={false}
+            loading={loading}
+            defaultItemsPerPage={10}
+            itemsPerPageOptions={[10, 25, 50, 100]}
+            mobileFallback={true}
+            emptyIcon="fa-calendar-check"
+            emptyTitle={leaveRequests.length === 0 ? 'No team leave requests' : 'No matching leave requests'}
+            emptyDescription={
+              leaveRequests.length === 0
+                ? 'Your team members have not submitted any leave requests yet.'
+                : 'Try adjusting your search or filter criteria.'
+            }
+            onRowClick={(row) => setSelectedLeave(row)}
+          />
         </div>
       </div>
+
+      {selectedLeave && (
+        <LeaveDetailsModal
+          leave={selectedLeave}
+          onClose={() => setSelectedLeave(null)}
+          onApprove={
+            canApproveLeaves && selectedLeave.status === 'pending' && selectedLeave.user_id !== profile?.id
+              ? () => {
+                  const id = selectedLeave.id
+                  setSelectedLeave(null)
+                  void handleApprove(id)
+                }
+              : undefined
+          }
+          onReject={
+            canApproveLeaves && selectedLeave.status === 'pending' && selectedLeave.user_id !== profile?.id
+              ? () => {
+                  const id = selectedLeave.id
+                  setSelectedLeave(null)
+                  void handleReject(id)
+                }
+              : undefined
+          }
+        />
+      )}
     </div>
   )
 }

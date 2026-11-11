@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo } from 'react'
-import type { LeaveRequest, LeaveRequestStatus, Holiday, CreateHolidayData } from '@hrms/types'
+import type { LeaveRequest, Holiday, CreateHolidayData } from '@hrms/types'
 import { format, parseISO } from 'date-fns'
+import { formatLeaveDate, formatLeaveDateRange } from '@shared/utils/dateFormat'
+import StatusBadge from '@shared/components/ui/StatusBadge'
 import Swal from 'sweetalert2'
 
 // Leave Details Modal Component
@@ -15,43 +17,37 @@ export function LeaveDetailsModal({
   onApprove?: () => void
   onReject?: () => void
 }) {
-  const getStatusColor = (status: LeaveRequestStatus) => {
-    switch (status) {
-      case 'approved':
-        return 'bg-success-light text-success'
-      case 'pending':
-        return 'bg-warning-light text-warning'
-      case 'rejected':
-        return 'bg-error-light text-error'
-      case 'cancelled':
-        return 'bg-neutral-100 text-neutral-600'
-      default:
-        return 'bg-neutral-100 text-neutral-700'
-    }
-  }
+  const approverRole = leave.approver?.role?.trim()
 
   return (
     <div
       className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
       onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="leave-details-modal-title"
     >
       <div
-        className="bg-white rounded-lg p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto"
+        className="bg-white rounded-xl p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto shadow-xl border border-neutral-200"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-2xl font-bold text-neutral-900">Leave Details</h2>
+          <h2 id="leave-details-modal-title" className="text-xl font-semibold text-neutral-900">
+            Leave Details
+          </h2>
           <button
+            type="button"
             onClick={onClose}
-            className="text-neutral-500 hover:text-neutral-700 cursor-pointer"
+            aria-label="Close modal"
+            className="text-neutral-500 hover:text-neutral-700 cursor-pointer p-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
-            <i className="fas fa-times text-xl"></i>
+            <i className="fas fa-times text-lg" aria-hidden></i>
           </button>
         </div>
 
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-neutral-600 mb-1">Employee</label>
+            <label className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1">Employee</label>
             <p className="text-neutral-900 font-medium">{leave.user?.name || 'Unknown'}</p>
             {leave.user?.email && (
               <p className="text-sm text-neutral-500">{leave.user.email}</p>
@@ -59,48 +55,51 @@ export function LeaveDetailsModal({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-neutral-600 mb-1">Leave Type</label>
-            <p className="text-neutral-900">{leave.leave_type?.name || 'Unknown'}</p>
+            <label className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1">Leave Type</label>
+            <p className="text-neutral-900 font-medium">{leave.leave_type?.name || 'Unknown'}</p>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-neutral-600 mb-1">Dates</label>
-            <p className="text-neutral-900">
-              {leave.is_short_leave && leave.sl_date
-                ? `${format(parseISO(leave.sl_date), 'MMM dd, yyyy')}`
-                : `${format(parseISO(leave.start_date), 'MMM dd, yyyy')} - ${format(parseISO(leave.end_date), 'MMM dd, yyyy')}`
-              }
+            <label className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1">Dates</label>
+            <p className="text-neutral-900 font-medium">
+              {formatLeaveDateRange(leave.start_date, leave.end_date, {
+                isShortLeave: leave.is_short_leave,
+                slDate: leave.sl_date
+              })}
             </p>
             <p className="text-sm text-neutral-500">
-              {leave.is_short_leave ? `${leave.sl_hours} hour(s)` : `${leave.total_days} day(s)`}
+              {leave.is_short_leave
+                ? `${leave.sl_hours || 0} hour(s)${leave.sl_start_time ? ` • From ${leave.sl_start_time}` : ''}`
+                : `${leave.total_days} ${leave.total_days === 1 ? 'day' : 'days'}`}
             </p>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-neutral-600 mb-1">Status</label>
-            <span className={`px-3 py-1 rounded-md text-sm font-medium inline-block ${getStatusColor(leave.status)}`}>
-              {leave.status.charAt(0).toUpperCase() + leave.status.slice(1)}
-            </span>
+            <label className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1">Status</label>
+            <StatusBadge status={leave.status} />
           </div>
 
           {leave.reason && (
             <div>
-              <label className="block text-sm font-medium text-neutral-600 mb-1">Reason</label>
-              <p className="text-neutral-900 whitespace-pre-wrap">{leave.reason}</p>
+              <label className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1">Reason</label>
+              <p className="text-neutral-900 text-sm whitespace-pre-wrap">{leave.reason}</p>
             </div>
           )}
 
           {leave.approved_by && leave.approver && (
             <div>
-              <label className="block text-sm font-medium text-neutral-600 mb-1">
+              <label className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1">
                 {leave.status === 'rejected' ? 'Rejected By' : 'Approved By'}
               </label>
-              <p className="text-neutral-900">
-                {leave.approver.name} <span className="text-neutral-500 capitalize">({leave.approver.role})</span>
+              <p className="text-neutral-900 text-sm">
+                <span className="font-medium">{leave.approver.name}</span>
+                {approverRole ? (
+                  <span className="text-neutral-500 capitalize"> ({approverRole})</span>
+                ) : null}
               </p>
               {leave.approved_at && (
-                <p className="text-sm text-neutral-500">
-                  {format(parseISO(leave.approved_at), 'MMM dd, yyyy HH:mm')}
+                <p className="text-xs text-neutral-500 mt-0.5">
+                  {format(parseISO(leave.approved_at), 'dd MMM yyyy, HH:mm')}
                 </p>
               )}
             </div>
@@ -108,10 +107,12 @@ export function LeaveDetailsModal({
 
           {leave.rejection_reason && (
             <div>
-              <label className="block text-sm font-medium text-neutral-600 mb-1">
+              <label className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1">
                 Rejection Reason
               </label>
-              <p className="text-neutral-900">{leave.rejection_reason}</p>
+              <p className="text-rose-700 text-sm bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+                {leave.rejection_reason}
+              </p>
             </div>
           )}
 
@@ -119,16 +120,18 @@ export function LeaveDetailsModal({
             <div className="flex justify-end gap-3 pt-4 border-t border-neutral-200">
               {onReject && (
                 <button
+                  type="button"
                   onClick={onReject}
-                  className="px-4 py-2 bg-error text-white rounded-lg hover:bg-error/90 transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-rose-600 text-white text-sm font-medium rounded-lg hover:bg-rose-700 transition-colors cursor-pointer"
                 >
                   Reject
                 </button>
               )}
               {onApprove && (
                 <button
+                  type="button"
                   onClick={onApprove}
-                  className="px-4 py-2 bg-success text-white rounded-lg hover:bg-success/90 transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-emerald-600 text-white text-sm font-medium rounded-lg hover:bg-emerald-700 transition-colors cursor-pointer"
                 >
                   Approve
                 </button>
@@ -157,31 +160,38 @@ export function HolidayDetailsModal({
     <div
       className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
       onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="holiday-details-modal-title"
     >
       <div
-        className="bg-white rounded-lg p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto"
+        className="bg-white rounded-xl p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto shadow-xl border border-neutral-200"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-2xl font-bold text-neutral-900">Holiday Details</h2>
+          <h2 id="holiday-details-modal-title" className="text-xl font-semibold text-neutral-900">
+            Holiday Details
+          </h2>
           <button
+            type="button"
             onClick={onClose}
-            className="text-neutral-500 hover:text-neutral-700 cursor-pointer"
+            aria-label="Close modal"
+            className="text-neutral-500 hover:text-neutral-700 cursor-pointer p-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
-            <i className="fas fa-times text-xl"></i>
+            <i className="fas fa-times text-lg" aria-hidden></i>
           </button>
         </div>
 
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-neutral-600 mb-1">Holiday Name</label>
+            <label className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1">Holiday Name</label>
             <p className="text-neutral-900 font-medium">{holiday.name}</p>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-neutral-600 mb-1">Date</label>
-            <p className="text-neutral-900">
-              {format(parseISO(holiday.date), 'MMM dd, yyyy')}
+            <label className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1">Date</label>
+            <p className="text-neutral-900 font-medium">
+              {formatLeaveDate(holiday.date)}
             </p>
             <p className="text-sm text-neutral-500">
               {format(parseISO(holiday.date), 'EEEE')}
@@ -190,16 +200,16 @@ export function HolidayDetailsModal({
 
           {holiday.description && (
             <div>
-              <label className="block text-sm font-medium text-neutral-600 mb-1">Description</label>
-              <p className="text-neutral-900 whitespace-pre-wrap">{holiday.description}</p>
+              <label className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1">Description</label>
+              <p className="text-neutral-900 text-sm whitespace-pre-wrap">{holiday.description}</p>
             </div>
           )}
 
           <div>
-            <label className="block text-sm font-medium text-neutral-600 mb-1">Recurring</label>
-            <span className={`px-3 py-1 rounded-md text-sm font-medium inline-block ${holiday.is_recurring
-              ? 'bg-success/10 text-success'
-              : 'bg-neutral-100 text-neutral-600'
+            <label className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1">Recurring</label>
+            <span className={`px-3 py-1 rounded-full text-xs font-semibold inline-block ${holiday.is_recurring
+              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+              : 'bg-neutral-100 text-neutral-700 border border-neutral-200'
               }`}>
               {holiday.is_recurring ? 'Yes' : 'No'}
             </span>
@@ -207,10 +217,10 @@ export function HolidayDetailsModal({
 
           {holiday.created_by_user && (
             <div>
-              <label className="block text-sm font-medium text-neutral-600 mb-1">Created By</label>
-              <p className="text-neutral-900">{holiday.created_by_user.name}</p>
-              <p className="text-sm text-neutral-500">
-                {format(parseISO(holiday.created_at), 'MMM dd, yyyy')}
+              <label className="block text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-1">Created By</label>
+              <p className="text-neutral-900 text-sm">{holiday.created_by_user.name}</p>
+              <p className="text-xs text-neutral-500">
+                {formatLeaveDate(holiday.created_at)}
               </p>
             </div>
           )}
@@ -219,16 +229,18 @@ export function HolidayDetailsModal({
             <div className="flex justify-end gap-3 pt-4 border-t border-neutral-200">
               {onDelete && (
                 <button
+                  type="button"
                   onClick={onDelete}
-                  className="px-4 py-2 bg-error text-white rounded-lg hover:bg-error/90 transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-rose-600 text-white text-sm font-medium rounded-lg hover:bg-rose-700 transition-colors cursor-pointer"
                 >
                   Delete
                 </button>
               )}
               {onEdit && (
                 <button
+                  type="button"
                   onClick={onEdit}
-                  className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-lg hover:bg-primary/90 transition-colors cursor-pointer"
                 >
                   Edit
                 </button>
@@ -376,20 +388,25 @@ export function HolidayFormModal({
     <div
       className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
       onClick={handleClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="holiday-form-modal-title"
     >
       <div
-        className="bg-white rounded-lg p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto"
+        className="bg-white rounded-xl p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto shadow-xl border border-neutral-200"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-2xl font-bold text-neutral-900">
+          <h2 id="holiday-form-modal-title" className="text-xl font-semibold text-neutral-900">
             {holiday ? 'Edit Holiday' : 'Add Holiday'}
           </h2>
           <button
+            type="button"
             onClick={handleClose}
-            className="text-neutral-500 hover:text-neutral-700 cursor-pointer"
+            aria-label="Close modal"
+            className="text-neutral-500 hover:text-neutral-700 cursor-pointer p-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
-            <i className="fas fa-times text-xl"></i>
+            <i className="fas fa-times text-lg" aria-hidden></i>
           </button>
         </div>
 

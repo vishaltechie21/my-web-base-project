@@ -1,10 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { useProfile } from '@shared/hooks/useProfile'
 import type { HrLeaveRequest } from '@shared/api/hrManagementService'
 import { HrManagementService } from '@shared/api/hrManagementService'
-import { StatCard } from '@shared/components/StatCards'
+import { PageBanner } from '@shared/components/ui/PageBanner'
+import { StatCardRow, type StatCardRowItem } from '@shared/components/StatCards'
+import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable'
+import StatusBadge from '@shared/components/ui/StatusBadge'
+import EmployeeCell from '@shared/components/ui/EmployeeCell'
+import DateRangeCell from '@shared/components/ui/DateRangeCell'
+import { FilterBar } from '@shared/components/ui/FilterBar'
+import { LeaveTypeChip } from '@hrms/leaves/components/LeaveTypeChip'
 
 type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected'
 
@@ -13,75 +20,10 @@ export default function HrLeaves() {
   const { data: profile, loading: profileLoading } = useProfile()
   const [leaves, setLeaves] = useState<HrLeaveRequest[]>([])
   const [filter, setFilter] = useState<StatusFilter>('pending')
+  const [searchTerm, setSearchTerm] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
-
-  // Drag and drop states for metrics cards
-  const [cardOrder, setCardOrder] = useState<string[]>(['totalRequests', 'pending', 'approved', 'rejected'])
-  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
-  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
-
-  // Load card order from localStorage or default on user role load
-  useEffect(() => {
-    if (profile?.role) {
-      const savedOrder = localStorage.getItem(`hr_leaves_metrics_order_${profile.role}`)
-      if (savedOrder) {
-        try {
-          const parsed = JSON.parse(savedOrder)
-          const defaultOrder = ['totalRequests', 'pending', 'approved', 'rejected']
-          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
-            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
-            if (hasSameKeys) {
-              setCardOrder(parsed)
-              return
-            }
-          }
-        } catch (e) {
-          console.error('Error loading hr leaves metrics card order:', e)
-        }
-      }
-      setCardOrder(['totalRequests', 'pending', 'approved', 'rejected'])
-    }
-  }, [profile?.role])
-
-  const handleDragStart = (e: React.DragEvent, index: number) => {
-    setDraggedIndex(index)
-    e.dataTransfer.effectAllowed = 'move'
-    e.dataTransfer.setData('text/plain', index.toString())
-  }
-
-  const handleDragOver = (e: React.DragEvent, index: number) => {
-    e.preventDefault()
-    if (draggedIndex === null || draggedIndex === index) return
-    if (dragOverIndex !== index) {
-      setDragOverIndex(index)
-    }
-  }
-
-  const handleDrop = (e: React.DragEvent, index: number) => {
-    e.preventDefault()
-    if (draggedIndex === null) return
-
-    const newOrder = [...cardOrder]
-    const draggedKey = newOrder[draggedIndex]
-    
-    newOrder.splice(draggedIndex, 1)
-    newOrder.splice(index, 0, draggedKey)
-
-    setCardOrder(newOrder)
-    if (profile?.role) {
-      localStorage.setItem(`hr_leaves_metrics_order_${profile.role}`, JSON.stringify(newOrder))
-    }
-
-    setDraggedIndex(null)
-    setDragOverIndex(null)
-  }
-
-  const handleDragEnd = () => {
-    setDraggedIndex(null)
-    setDragOverIndex(null)
-  }
 
   useEffect(() => {
     if (profileLoading) {
@@ -92,60 +34,68 @@ export default function HrLeaves() {
     }
   }, [profile, profileLoading, navigate])
 
-  useEffect(() => {
+  const loadLeaves = useCallback(async () => {
     if (!profile || profile.role !== 'hr') {
       return
     }
-    let isMounted = true
-
-    const loadLeaves = async () => {
-      setLoading(true)
-      setError(null)
-      try {
-        const data = await HrManagementService.getHrLeaveRequests()
-        if (isMounted) {
-          setLeaves(data)
-        }
-      } catch (err) {
-        console.error('Failed to load leave requests:', err)
-        if (isMounted) {
-          setError(err instanceof Error ? err.message : 'Failed to load leave requests')
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false)
-        }
-      }
-    }
-
-    void loadLeaves()
-    return () => {
-      isMounted = false
+    setLoading(true)
+    setError(null)
+    try {
+      const data = await HrManagementService.getHrLeaveRequests()
+      setLeaves(data)
+    } catch (err) {
+      console.error('Failed to load leave requests:', err)
+      setError(err instanceof Error ? err.message : 'Failed to load leave requests')
+    } finally {
+      setLoading(false)
     }
   }, [profile])
 
+  useEffect(() => {
+    void loadLeaves()
+  }, [loadLeaves])
+
+  const searchedLeaves = useMemo(() => {
+    if (!searchTerm.trim()) return leaves
+    const q = searchTerm.toLowerCase().trim()
+    return leaves.filter((leave) => {
+      const name = leave.user?.name?.toLowerCase() || ''
+      const email = leave.user?.email?.toLowerCase() || ''
+      const type = leave.leave_types?.name?.toLowerCase() || ''
+      const reason = leave.reason?.toLowerCase() || ''
+      return name.includes(q) || email.includes(q) || type.includes(q) || reason.includes(q)
+    })
+  }, [leaves, searchTerm])
+
   const filteredLeaves = useMemo(() => {
     if (filter === 'all') {
-      return leaves
+      return searchedLeaves
     }
-    return leaves.filter((leave) => leave.status === filter)
-  }, [filter, leaves])
+    return searchedLeaves.filter((leave) => leave.status === filter)
+  }, [filter, searchedLeaves])
 
   const handleStatusUpdate = async (requestId: string, status: 'approved' | 'rejected') => {
     let reason: string | undefined
     if (status === 'rejected') {
       const { value: rejectionReason } = await Swal.fire({
         title: 'Reject leave request',
-        input: 'text',
+        input: 'textarea',
         inputLabel: 'Reason for rejection',
         inputPlaceholder: 'Enter reason',
+        inputAttributes: { 'aria-label': 'Enter reason for rejection' },
         showCancelButton: true,
-        confirmButtonColor: '#d3322f'
+        confirmButtonColor: '#e11d48',
+        inputValidator: (value) => {
+          if (!value || !value.trim()) {
+            return 'Rejection reason is required'
+          }
+          return null
+        },
       })
-      if (rejectionReason === undefined) {
+      if (!rejectionReason) {
         return
       }
-      reason = rejectionReason || 'Rejected by HR'
+      reason = rejectionReason.trim()
     }
 
     try {
@@ -156,10 +106,14 @@ export default function HrLeaves() {
           leave.id === requestId ? { ...leave, status, rejection_reason: reason ?? null } : leave
         )
       )
-      await Swal.fire({
+      window.dispatchEvent(new Event('hrms-leaves-updated'))
+      void Swal.fire({
         icon: 'success',
         title: `Request ${status}`,
-        confirmButtonColor: '#2d65bc'
+        timer: 1800,
+        showConfirmButton: false,
+        toast: true,
+        position: 'top-end',
       })
     } catch (err) {
       console.error('Failed to update leave status:', err)
@@ -167,224 +121,225 @@ export default function HrLeaves() {
         icon: 'error',
         title: 'Update failed',
         text: err instanceof Error ? err.message : 'Unable to update leave status',
-        confirmButtonColor: '#d3322f'
+        confirmButtonColor: '#d3322f',
       })
     } finally {
       setUpdatingId(null)
     }
   }
 
-  if (loading || profileLoading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl">
-        <div className="bg-background-secondary p-8 rounded-lg shadow-lg border text-center">
-          <p className="text-neutral-600">Loading leave requests...</p>
+  const pendingCount = useMemo(() => searchedLeaves.filter((l) => l.status === 'pending').length, [searchedLeaves])
+  const approvedCount = useMemo(() => searchedLeaves.filter((l) => l.status === 'approved').length, [searchedLeaves])
+  const rejectedCount = useMemo(() => searchedLeaves.filter((l) => l.status === 'rejected').length, [searchedLeaves])
+
+  const statItems = useMemo<StatCardRowItem[]>(
+    () => [
+      {
+        key: 'all',
+        title: 'Total Requests',
+        value: searchedLeaves.length,
+        icon: 'fas fa-list',
+        variant: 'primary',
+        isActive: filter === 'all',
+        onClick: () => setFilter('all'),
+      },
+      {
+        key: 'pending',
+        title: 'Pending',
+        value: pendingCount,
+        icon: 'fas fa-clock',
+        variant: 'warning',
+        isActive: filter === 'pending',
+        onClick: () => setFilter(filter === 'pending' ? 'all' : 'pending'),
+      },
+      {
+        key: 'approved',
+        title: 'Approved',
+        value: approvedCount,
+        icon: 'fas fa-check-circle',
+        variant: 'success',
+        isActive: filter === 'approved',
+        onClick: () => setFilter(filter === 'approved' ? 'all' : 'approved'),
+      },
+      {
+        key: 'rejected',
+        title: 'Rejected',
+        value: rejectedCount,
+        icon: 'fas fa-times-circle',
+        variant: 'error',
+        isActive: filter === 'rejected',
+        onClick: () => setFilter(filter === 'rejected' ? 'all' : 'rejected'),
+      },
+    ],
+    [searchedLeaves.length, pendingCount, approvedCount, rejectedCount, filter]
+  )
+
+  const columns = useMemo<DataTableColumn<HrLeaveRequest>[]>(
+    () => [
+      {
+        key: 'employee',
+        header: 'Employee',
+        widthClassName: 'w-[22%]',
+        isTitle: true,
+        render: (_, row) => (
+          <EmployeeCell name={row.user?.name || 'Unknown Employee'} email={row.user?.email} />
+        ),
+      },
+      {
+        key: 'leave_type',
+        header: 'Leave Type',
+        widthClassName: 'w-[15%]',
+        inDl: true,
+        render: (_, row) => <LeaveTypeChip name={row.leave_types?.name || 'Leave'} />,
+      },
+      {
+        key: 'dates',
+        header: 'Dates',
+        widthClassName: 'w-[17%]',
+        inDl: true,
+        render: (_, row) => <DateRangeCell startDate={row.start_date} endDate={row.end_date} />,
+      },
+      {
+        key: 'days',
+        header: 'Days',
+        align: 'right',
+        widthClassName: 'w-[7%]',
+        inDl: true,
+        render: (_, row) => (
+          <span className="inline-block font-semibold text-neutral-800 tabular-nums">
+            {row.total_days}
+          </span>
+        ),
+      },
+      {
+        key: 'reason',
+        header: 'Reason',
+        widthClassName: 'w-[14%]',
+        inDl: true,
+        render: (_, row) => (
+          <span className="block truncate text-xs text-neutral-600" title={row.reason || undefined}>
+            {row.reason?.trim() ? row.reason : <span className="text-neutral-400 italic">—</span>}
+          </span>
+        ),
+      },
+      {
+        key: 'status',
+        header: 'Status',
+        widthClassName: 'w-[10%]',
+        isBadge: true,
+        render: (_, row) => <StatusBadge status={row.status} />,
+      },
+    ],
+    []
+  )
+
+  const renderRowActions = (leave: HrLeaveRequest) => {
+    const isBusy = updatingId === leave.id
+    if (leave.status === 'pending') {
+      return (
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => void handleStatusUpdate(leave.id, 'approved')}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <i className="fas fa-check text-[10px]" aria-hidden="true" />
+            <span>Approve</span>
+          </button>
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => void handleStatusUpdate(leave.id, 'rejected')}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <i className="fas fa-times text-[10px]" aria-hidden="true" />
+            <span>Reject</span>
+          </button>
         </div>
-      </div>
-    )
+      )
+    }
+
+    if (leave.status === 'rejected' && leave.rejection_reason) {
+      return (
+        <span className="text-xs text-rose-700 truncate block max-w-[175px]" title={leave.rejection_reason}>
+          {leave.rejection_reason}
+        </span>
+      )
+    }
+
+    return <StatusBadge status={leave.status} size="sm" />
   }
 
-  const pendingCount = leaves.filter((leave) => leave.status === 'pending').length
-  const approvedCount = leaves.filter((leave) => leave.status === 'approved').length
-
   return (
-    <div className="mx-auto w-full max-w-7xl">
-      <div className="mb-8 flex items-center">
-        <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-          <i className="fas fa-calendar-times text-white text-xl"></i>
+    <div className="mx-auto w-full max-w-7xl pb-6">
+      <PageBanner
+        title="Leave Approvals"
+        titleSize="lg"
+        subtitle="Review and act on leave requests from your team"
+        icon={<i className="fas fa-calendar-check" aria-hidden="true" />}
+        badge={
+          pendingCount > 0 ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+              <i className="fas fa-clock text-[10px]" aria-hidden="true" />
+              {pendingCount} pending
+            </span>
+          ) : undefined
+        }
+        showRefreshBtn={true}
+        onRefreshClick={() => void loadLeaves()}
+        isRefreshing={loading}
+      >
+        <StatCardRow items={statItems} columns={4} loading={(loading || profileLoading) && leaves.length === 0} />
+      </PageBanner>
+
+      {error && (
+        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 flex items-center gap-2">
+          <i className="fas fa-circle-exclamation" aria-hidden="true" />
+          <span>{error}</span>
         </div>
-        <div>
-          <h1 className="text-4xl font-bold text-neutral-800 mb-2">Leave Approvals</h1>
-          <p className="text-neutral-600 text-lg">Review and act on leave requests from your team</p>
-        </div>
-      </div>
+      )}
 
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
-        {cardOrder.map((key, index) => {
-          switch (key) {
-            case 'totalRequests':
-              return (
-                <StatCard
-                  key={key}
-                  title="Total Requests"
-                  value={leaves.length}
-                  icon="fas fa-list"
-                  color="primary"
-                  minimal={true}
-                  isActive={filter === 'all'}
-                  onClick={() => setFilter('all')}
-                  draggable={true}
-                  onDragStart={(e) => handleDragStart(e, index)}
-                  onDragOver={(e) => handleDragOver(e, index)}
-                  onDragEnd={handleDragEnd}
-                  onDrop={(e) => handleDrop(e, index)}
-                  isDragging={draggedIndex === index}
-                  isDragOver={dragOverIndex === index}
-                />
-              )
-            case 'pending':
-              return (
-                <StatCard
-                  key={key}
-                  title="Pending"
-                  value={pendingCount}
-                  icon="fas fa-clock"
-                  color="warning"
-                  minimal={true}
-                  isActive={filter === 'pending'}
-                  onClick={() => setFilter('pending')}
-                  draggable={true}
-                  onDragStart={(e) => handleDragStart(e, index)}
-                  onDragOver={(e) => handleDragOver(e, index)}
-                  onDragEnd={handleDragEnd}
-                  onDrop={(e) => handleDrop(e, index)}
-                  isDragging={draggedIndex === index}
-                  isDragOver={dragOverIndex === index}
-                />
-              )
-            case 'approved':
-              return (
-                <StatCard
-                  key={key}
-                  title="Approved"
-                  value={approvedCount}
-                  icon="fas fa-check-circle"
-                  color="success"
-                  minimal={true}
-                  isActive={filter === 'approved'}
-                  onClick={() => setFilter('approved')}
-                  draggable={true}
-                  onDragStart={(e) => handleDragStart(e, index)}
-                  onDragOver={(e) => handleDragOver(e, index)}
-                  onDragEnd={handleDragEnd}
-                  onDrop={(e) => handleDrop(e, index)}
-                  isDragging={draggedIndex === index}
-                  isDragOver={dragOverIndex === index}
-                />
-              )
-            case 'rejected':
-              return (
-                <StatCard
-                  key={key}
-                  title="Rejected"
-                  value={leaves.filter((leave) => leave.status === 'rejected').length}
-                  icon="fas fa-times-circle"
-                  color="error"
-                  minimal={true}
-                  isActive={filter === 'rejected'}
-                  onClick={() => setFilter('rejected')}
-                  draggable={true}
-                  onDragStart={(e) => handleDragStart(e, index)}
-                  onDragOver={(e) => handleDragOver(e, index)}
-                  onDragEnd={handleDragEnd}
-                  onDrop={(e) => handleDrop(e, index)}
-                  isDragging={draggedIndex === index}
-                  isDragOver={dragOverIndex === index}
-                />
-              )
-            default:
-              return null
-          }
-        })}
-      </div>
+      <FilterBar
+        searchValue={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchPlaceholder="Search by employee, leave type, or reason..."
+        statusValue={filter}
+        onStatusChange={(val) => setFilter(val as StatusFilter)}
+        statusOptions={[
+          { value: 'all', label: 'All Statuses' },
+          { value: 'pending', label: 'Pending' },
+          { value: 'approved', label: 'Approved' },
+          { value: 'rejected', label: 'Rejected' },
+        ]}
+        hasActiveFilters={Boolean(searchTerm.trim() || filter !== 'all')}
+        onReset={() => {
+          setSearchTerm('')
+          setFilter('all')
+        }}
+      />
 
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-        <div className="flex flex-wrap gap-3 mb-6">
-          {(['all', 'pending', 'approved', 'rejected'] as StatusFilter[]).map((status) => (
-            <button
-              key={status}
-              type="button"
-              onClick={() => setFilter(status)}
-              className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors cursor-pointer ${filter === status
-                ? 'bg-primary text-white border-primary'
-                : 'border-neutral-200 text-neutral-600 hover:bg-neutral-50'
-                }`}
-            >
-              {status === 'all' ? 'All' : status.charAt(0).toUpperCase() + status.slice(1)}
-            </button>
-          ))}
-        </div>
-
-        {error && (
-          <div className="mb-6 rounded-lg border border-error/40 bg-error/10 px-4 py-3 text-error">
-            <div className="flex items-center gap-2">
-              <i className="fas fa-circle-exclamation"></i>
-              <span>{error}</span>
-            </div>
-          </div>
-        )}
-
-        {filteredLeaves.length === 0 ? (
-          <div className="text-center py-12 text-neutral-600">
-            <i className="fas fa-inbox text-3xl text-neutral-400 mb-3"></i>
-            <p>No leave requests under this filter.</p>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {filteredLeaves.map((leave) => (
-              <div key={leave.id} className="border border-neutral-200 rounded-lg p-4 shadow-sm">
-                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                  <div>
-                    <p className="text-lg font-semibold text-neutral-900">
-                      {leave.user?.name ?? 'Unknown Employee'}
-                    </p>
-                    <p className="text-sm text-neutral-500">{leave.user?.email}</p>
-                    <p className="text-sm text-neutral-600 mt-1">
-                      {leave.leave_types?.name} • {leave.total_days} day(s)
-                    </p>
-                    <p className="text-xs text-neutral-500 mt-1">
-                      {new Date(leave.start_date).toLocaleDateString()} →{' '}
-                      {new Date(leave.end_date).toLocaleDateString()}
-                    </p>
-                  </div>
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    {leave.status === 'pending' ? (
-                      <>
-                        <button
-                          type="button"
-                          disabled={updatingId === leave.id}
-                          onClick={() => void handleStatusUpdate(leave.id, 'approved')}
-                          className="px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors disabled:opacity-50"
-                        >
-                          Approve
-                        </button>
-                        <button
-                          type="button"
-                          disabled={updatingId === leave.id}
-                          onClick={() => void handleStatusUpdate(leave.id, 'rejected')}
-                          className="px-4 py-2 bg-error text-white rounded-lg hover:bg-error-dark transition-colors disabled:opacity-50"
-                        >
-                          Reject
-                        </button>
-                      </>
-                    ) : (
-                      <span
-                        className={`px-4 py-2 rounded-lg text-sm font-semibold ${leave.status === 'approved'
-                          ? 'bg-success/10 text-success'
-                          : leave.status === 'rejected'
-                            ? 'bg-error/10 text-error'
-                            : 'bg-warning/10 text-warning'
-                          }`}
-                      >
-                        {leave.status}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <p className="text-sm text-neutral-600 mt-3">
-                  <span className="font-semibold text-neutral-800">Reason:</span> {leave.reason}
-                </p>
-                {leave.rejection_reason && (
-                  <p className="text-sm text-error mt-1">
-                    <span className="font-semibold">Rejection note:</span> {leave.rejection_reason}
-                  </p>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      <DataTable<HrLeaveRequest>
+        title="HR Leave Queue"
+        rows={filteredLeaves}
+        columns={columns}
+        rowActions={renderRowActions}
+        rowActionsHeader="Actions"
+        rowActionsClassName="w-[15%]"
+        fixedLayout={true}
+        stickyHeader={true}
+        striped={true}
+        defaultDensity="compact"
+        showDensityToggle={true}
+        showSearch={false}
+        loading={loading || profileLoading}
+        defaultItemsPerPage={10}
+        itemsPerPageOptions={[10, 25, 50, 100]}
+        mobileFallback={true}
+        emptyIcon="fa-inbox"
+        emptyTitle="No leave requests"
+        emptyDescription="No leave requests match this filter."
+      />
     </div>
   )
 }
-

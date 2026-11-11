@@ -177,6 +177,28 @@ export class LeaveService {
   }
 
   /**
+   * Cancel own leave request
+   */
+  async cancelLeaveRequest(requestId: string): Promise<LeaveRequest> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/leaves/cancel/${requestId}`, {
+        method: 'POST',
+        headers: getAuthHeaders()
+      })
+
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}))
+        throw new Error(error.error || 'Failed to cancel leave request')
+      }
+      const result = await response.json()
+      return result.data
+    } catch (error) {
+      console.error('Error in cancelLeaveRequest:', error)
+      throw error
+    }
+  }
+
+  /**
    * Get leave balance for user
    */
   async getLeaveBalance(

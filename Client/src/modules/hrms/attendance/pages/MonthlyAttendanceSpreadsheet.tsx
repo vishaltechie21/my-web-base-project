@@ -376,37 +376,37 @@ export default function MonthlyAttendanceSpreadsheet({
     switch (badge) {
       case 'P':
         return (
-          <span className="inline-flex items-center justify-center w-5 h-5 rounded-xs bg-emerald-500 text-white font-bold text-[9px] leading-none select-none">
+          <span className="flex items-center justify-center w-full h-full min-h-[22px] rounded-[3px] bg-emerald-500 text-white font-bold text-[9px] leading-none select-none">
             P
           </span>
         )
       case 'A':
         return (
-          <span className="inline-flex items-center justify-center w-5 h-5 rounded-xs bg-rose-500 text-white font-bold text-[9px] leading-none select-none">
+          <span className="flex items-center justify-center w-full h-full min-h-[22px] rounded-[3px] bg-rose-500 text-white font-bold text-[9px] leading-none select-none">
             A
           </span>
         )
       case 'L':
         return (
-          <span className="inline-flex items-center justify-center w-5 h-5 rounded-xs bg-amber-500 text-white font-bold text-[9px] leading-none select-none">
+          <span className="flex items-center justify-center w-full h-full min-h-[22px] rounded-[3px] bg-amber-500 text-white font-bold text-[9px] leading-none select-none">
             L
           </span>
         )
       case 'HD':
         return (
-          <span className="inline-flex items-center justify-center w-5 h-5 rounded-xs bg-sky-500 text-white font-bold text-[8px] leading-none select-none">
+          <span className="flex items-center justify-center w-full h-full min-h-[22px] rounded-[3px] bg-sky-500 text-white font-bold text-[8px] leading-none select-none">
             HD
           </span>
         )
       case 'LT':
         return (
-          <span className="inline-flex items-center justify-center w-5 h-5 rounded-xs bg-yellow-500 text-neutral-900 font-bold text-[8px] leading-none select-none">
+          <span className="flex items-center justify-center w-full h-full min-h-[22px] rounded-[3px] bg-yellow-500 text-neutral-900 font-bold text-[8px] leading-none select-none">
             LT
           </span>
         )
       case 'WO':
         return (
-          <span className="inline-flex items-center justify-center w-5 h-5 rounded-xs bg-neutral-200 text-neutral-600 font-semibold text-[8px] leading-none select-none">
+          <span className="flex items-center justify-center w-full h-full min-h-[22px] rounded-[3px] bg-neutral-200 text-neutral-600 font-semibold text-[8px] leading-none select-none">
             WO
           </span>
         )
@@ -500,11 +500,10 @@ export default function MonthlyAttendanceSpreadsheet({
             <button
               type="button"
               onClick={() => onViewModeChange('sheet')}
-              className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                viewMode === 'sheet'
-                  ? 'bg-white text-primary font-bold shadow-xs'
-                  : 'text-neutral-600 hover:text-neutral-900'
-              }`}
+              className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${viewMode === 'sheet'
+                ? 'bg-white text-primary font-bold shadow-xs'
+                : 'text-neutral-600 hover:text-neutral-900'
+                }`}
             >
               <i className="fas fa-table-cells text-xs"></i>
               <span>Monthly Sheet</span>
@@ -512,11 +511,10 @@ export default function MonthlyAttendanceSpreadsheet({
             <button
               type="button"
               onClick={() => onViewModeChange('emp_monthly')}
-              className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                viewMode === 'emp_monthly'
-                  ? 'bg-white text-primary font-bold shadow-xs'
-                  : 'text-neutral-600 hover:text-neutral-900'
-              }`}
+              className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${viewMode === 'emp_monthly'
+                ? 'bg-white text-primary font-bold shadow-xs'
+                : 'text-neutral-600 hover:text-neutral-900'
+                }`}
             >
               <i className="fas fa-calendar-alt text-xs"></i>
               <span>Emp Monthly View</span>
@@ -617,13 +615,12 @@ export default function MonthlyAttendanceSpreadsheet({
                     <th
                       key={day.dayNum}
                       scope="col"
-                      className={`min-w-[28px] max-w-[28px] w-[28px] p-0 py-0.5 text-center border-r border-neutral-200/80 transition-colors ${
-                        isCurrentDay
-                          ? 'bg-primary/10 text-primary font-black ring-1 ring-inset ring-primary/40'
-                          : day.isSunday
-                            ? 'bg-amber-50/60 text-amber-800 font-semibold'
-                            : 'text-neutral-700'
-                      }`}
+                      className={`min-w-[24px] max-w-[24px] w-[24px] p-0 py-0.5 text-center border-r border-neutral-200/80 transition-colors ${isCurrentDay
+                        ? 'bg-primary/10 text-primary font-black ring-1 ring-inset ring-primary/40'
+                        : day.isSunday
+                          ? 'bg-amber-50/60 text-amber-800 font-semibold'
+                          : 'text-neutral-700'
+                        }`}
                     >
                       <div className="text-[10px] font-bold leading-tight">{day.dayNum}</div>
                       <div className="text-[8px] uppercase tracking-tighter opacity-75 font-semibold leading-none">
@@ -690,17 +687,15 @@ export default function MonthlyAttendanceSpreadsheet({
                 return (
                   <tr
                     key={emp.id}
-                    className={`hover:bg-neutral-50/90 transition-colors ${
-                      index % 2 === 0 ? 'bg-white' : 'bg-neutral-50/30'
-                    }`}
+                    className={`hover:bg-neutral-50/90 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-neutral-50/30'
+                      }`}
                   >
                     {/* 1st Col: Name Only (Role Removed, Decreased Font, Sticky Left) */}
                     <td
                       onClick={() => handleEmployeeClick(emp.id)}
                       title={`View ${emp.name}'s monthly attendance calendar`}
-                      className={`sticky left-0 z-20 px-2 py-1 min-w-[145px] max-w-[165px] border-r border-neutral-200 cursor-pointer ${
-                        index % 2 === 0 ? 'bg-white' : 'bg-[#fafafa]'
-                      }`}
+                      className={`sticky left-0 z-20 px-2 py-1 min-w-[145px] max-w-[165px] border-r border-neutral-200 cursor-pointer ${index % 2 === 0 ? 'bg-white' : 'bg-[#fafafa]'
+                        }`}
                     >
                       <div className="flex items-center gap-2">
                         <div className="w-5 h-5 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-[10px] flex-shrink-0">
@@ -714,9 +709,8 @@ export default function MonthlyAttendanceSpreadsheet({
 
                     {/* 2nd Col: Emp ID (Sticky Left) */}
                     <td
-                      className={`sticky left-[145px] z-20 px-1 py-1 min-w-[75px] max-w-[85px] border-r-2 border-neutral-300 text-center ${
-                        index % 2 === 0 ? 'bg-white' : 'bg-[#fafafa]'
-                      }`}
+                      className={`sticky left-[145px] z-20 px-1 py-1 min-w-[75px] max-w-[85px] border-r-2 border-neutral-300 text-center ${index % 2 === 0 ? 'bg-white' : 'bg-[#fafafa]'
+                        }`}
                     >
                       <span className="font-mono text-[10px] font-semibold text-neutral-600 bg-neutral-100 px-1.5 py-0.2 rounded border border-neutral-200/80 inline-block">
                         {displayEmpId}
@@ -732,13 +726,12 @@ export default function MonthlyAttendanceSpreadsheet({
                         <td
                           key={day.dayNum}
                           title={cell.tooltip}
-                          className={`min-w-[28px] max-w-[28px] w-[28px] p-0 h-6.5 text-center align-middle border-r border-neutral-100/70 ${
-                            isCurrentDay
-                              ? 'bg-primary/5 font-bold'
-                              : day.isSunday
-                                ? 'bg-amber-50/20'
-                                : ''
-                          }`}
+                          className={`min-w-[24px] max-w-[24px] w-[24px] p-0 h-[24px] text-center align-middle border-r border-white ${isCurrentDay
+                            ? 'bg-primary/5 font-bold'
+                            : day.isSunday
+                              ? 'bg-amber-50/20'
+                              : ''
+                            }`}
                         >
                           <div className="flex items-center justify-center w-full h-full">
                             {renderBadge(cell.badge)}
@@ -790,12 +783,11 @@ export default function MonthlyAttendanceSpreadsheet({
                 {dailyAggregates.map((agg) => (
                   <td
                     key={agg.dateStr}
-                    className="min-w-[28px] max-w-[28px] w-[28px] p-0 py-1 text-center border-r border-neutral-200"
+                    className="min-w-[24px] max-w-[24px] w-[24px] p-0 py-1 text-center border-r border-neutral-200"
                   >
                     <span
-                      className={`inline-block text-[10px] font-bold ${
-                        agg.present > 0 ? 'text-emerald-700' : 'text-neutral-400'
-                      }`}
+                      className={`inline-block text-[10px] font-bold ${agg.present > 0 ? 'text-emerald-700' : 'text-neutral-400'
+                        }`}
                     >
                       {agg.present}
                     </span>
