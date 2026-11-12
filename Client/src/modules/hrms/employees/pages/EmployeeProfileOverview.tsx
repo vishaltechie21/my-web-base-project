@@ -936,7 +936,9 @@ function ManagerSection({
 
 /* ----------------------------- Working days ----------------------------- */
 
-function DayChips({ days, tone }: { days: number[]; tone: 'success' | 'warning' }) {
+type WeekDayKey = keyof typeof DAY_LABELS
+
+function DayChips({ days, tone }: { days: WeekDayKey[]; tone: 'success' | 'warning' }) {
   const cls =
     tone === 'success' ? 'bg-success-light text-success' : 'bg-warning-light text-warning'
   return (
