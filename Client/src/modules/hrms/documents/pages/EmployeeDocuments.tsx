@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useProfile } from '@shared/hooks/useProfile'
 import { DocumentService } from '@shared/api/documentService'
 import { EmployeeService } from '@shared/api/employeeService'
@@ -9,9 +9,171 @@ import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '@hrms/types'
 import type { CrmUserProfile } from '@shared/types/user'
 import Loader from '@shared/components/Loader'
-import { validateInputLength, sanitizeTitleInput, validateTitleInput, MAX_TITLE_LENGTH } from '@shared/utils/inputSanitizers'
+import {
+  validateInputLength,
+  sanitizeTitleInput,
+  validateTitleInput,
+  MAX_TITLE_LENGTH
+} from '@shared/utils/inputSanitizers'
 import { format, parseISO } from 'date-fns'
 import { StatCard } from '@shared/components/StatCards'
+
+type StatVariant = React.ComponentProps<typeof StatCard>['variant']
+type DocWithUser = HRMSDocument & { user?: { name?: string; email?: string } }
+
+interface UploadFormState {
+  employee_id: string
+  document_type: DocumentType
+  title: string
+  file: File | null
+  expiry_date: string
+  is_confidential: boolean
+}
+
+const EMPTY_UPLOAD_FORM: UploadFormState = {
+  employee_id: '',
+  document_type: '' as DocumentType,
+  title: '',
+  file: null,
+  expiry_date: '',
+  is_confidential: false
+}
+
+/* ============================================================================
+ * Constants & helpers
+ * ========================================================================== */
+
+// The "Others" card groups several types together
+const OTHER_TYPES = ['address_proof', 'experience_certificate', 'salary_slip', 'other']
+
+const matchesTypeFilter = (type: string, filter: string) => {
+  if (filter === 'all') return true
+  if (filter === 'other') return OTHER_TYPES.includes(type)
+  return type === filter
+}
+
+const STAT_CARDS: { key: string; title: string; icon: string; variant: StatVariant }[] = [
+  { key: 'all', title: 'Total Documents', icon: 'fas fa-file', variant: 'primary' },
+  { key: 'offer_letter', title: 'Offer Letters', icon: 'fas fa-file-contract', variant: 'info' },
+  { key: 'id_proof', title: 'ID Proofs', icon: 'fas fa-id-card', variant: 'success' },
+  { key: 'policy', title: 'Policies', icon: 'fas fa-file-alt', variant: 'primary' },
+  { key: 'other', title: 'Others', icon: 'fas fa-folder', variant: 'warning' }
+]
+
+// text-base on mobile stops iOS from zooming into the field on focus
+const inputClass =
+  'w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-base text-neutral-800 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 sm:text-sm'
+
+function useDebounce<T>(value: T, delay: number): T {
+  const [debounced, setDebounced] = useState<T>(value)
+  useEffect(() => {
+    const handler = setTimeout(() => setDebounced(value), delay)
+    return () => clearTimeout(handler)
+  }, [value, delay])
+  return debounced
+}
+
+const getExpiryState = (doc: HRMSDocument): 'expired' | 'soon' | null => {
+  if (!doc.expiry_date) return null
+  const expiry = new Date(doc.expiry_date)
+  const now = new Date()
+  if (expiry < now) return 'expired'
+  if (expiry <= new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)) return 'soon'
+  return null
+}
+
+const formatDocType = (type: string) => type.replace(/_/g, ' ')
+const formatSize = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`
+
+/* ============================================================================
+ * Reusable UI pieces
+ * ========================================================================== */
+
+function ExpiryBadge({ state }: { state: 'expired' | 'soon' | null }) {
+  if (!state) return null
+  return state === 'expired' ? (
+    <span className="text-[10px] font-semibold uppercase text-error">Expired</span>
+  ) : (
+    <span className="text-[10px] font-semibold uppercase text-warning">Expiring Soon</span>
+  )
+}
+
+function DocActions({
+  doc,
+  canDelete,
+  onPreview,
+  onDownload,
+  onDelete
+}: {
+  doc: HRMSDocument
+  canDelete: boolean
+  onPreview: () => void
+  onDownload: () => void
+  onDelete: () => void
+}) {
+  const btn =
+    'flex h-10 w-10 items-center justify-center rounded-full shadow-sm transition-all cursor-pointer'
+  const canPreview = doc.mime_type.startsWith('image/') || doc.mime_type === 'application/pdf'
+
+  return (
+    <div className="flex items-center justify-end gap-2">
+      {canPreview && (
+        <button
+          onClick={onPreview}
+          className={`${btn} bg-primary/10 text-primary hover:text-primary-dark`}
+          title="View document"
+          aria-label="View document"
+        >
+          <i className="fas fa-eye text-sm"></i>
+        </button>
+      )}
+      <button
+        onClick={onDownload}
+        className={`${btn} bg-success/10 text-success hover:text-success-dark`}
+        title="Download document"
+        aria-label="Download document"
+      >
+        <i className="fas fa-download text-sm"></i>
+      </button>
+      {canDelete && (
+        <button
+          onClick={onDelete}
+          className={`${btn} bg-error/10 text-error hover:text-error-dark`}
+          title="Delete document"
+          aria-label="Delete document"
+        >
+          <i className="fas fa-trash text-sm"></i>
+        </button>
+      )}
+    </div>
+  )
+}
+
+function FormField({
+  label,
+  required,
+  hint,
+  children
+}: {
+  label: string
+  required?: boolean
+  hint?: React.ReactNode
+  children: React.ReactNode
+}) {
+  return (
+    <div>
+      <label className="mb-1.5 block text-sm font-medium text-neutral-700">
+        {label} {required && <span className="text-error">*</span>}
+      </label>
+      {children}
+      {hint}
+    </div>
+  )
+}
+
+/* ============================================================================
+ * Page
+ * ========================================================================== */
 
 export default function EmployeeDocuments() {
   const { data: profile } = useProfile()
@@ -21,121 +183,96 @@ export default function EmployeeDocuments() {
   const [employees, setEmployees] = useState<CrmUserProfile[]>([])
   const [showUploadForm, setShowUploadForm] = useState(false)
   const [isUploading, setIsUploading] = useState(false)
-  const [uploadForm, setUploadForm] = useState({
-    employee_id: '',
-    document_type: '' as DocumentType,
-    title: '',
-    file: null as File | null,
-    expiry_date: '',
-    is_confidential: false
-  })
+  const [uploadForm, setUploadForm] = useState<UploadFormState>({ ...EMPTY_UPLOAD_FORM })
   const [titleError, setTitleError] = useState<string | null>(null)
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
 
-  // Filter state
   const [showFilters, setShowFilters] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
-
-  // Debounce search term
-  const useDebounce = <T,>(value: T, delay: number): T => {
-    const [debouncedValue, setDebouncedValue] = useState<T>(value)
-    useEffect(() => {
-      const handler = setTimeout(() => setDebouncedValue(value), delay)
-      return () => clearTimeout(handler)
-    }, [value, delay])
-    return debouncedValue
-  }
-
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
-
-  // Document type filter state for stat cards
   const [selectedDocTypeFilter, setSelectedDocTypeFilter] = useState<string>('all')
 
-  useEffect(() => {
+  const isOrgOrAdmin = profile?.role === 'organization' || profile?.role === 'administrator'
+  const showEmployeeColumn = isOrgOrAdmin || profile?.role === 'manager'
+  const canUpload =
+    profile?.role === 'administrator' ||
+    profile?.role === 'organization' ||
+    profile?.role === 'manager' ||
+    profile?.role === 'agent' ||
+    profile?.role === 'other'
+  const canDelete = isOrgOrAdmin
+
+  /* ----------------------------- Data ----------------------------- */
+
+  const loadData = useCallback(async () => {
     if (!profile) return
+    setLoading(true)
+    try {
+      const documentService = new DocumentService(profile)
+      const employeeService = new EmployeeService(profile)
 
-    const loadData = async () => {
-      setLoading(true)
-      try {
-        const documentService = new DocumentService(profile)
-        const employeeService = new EmployeeService(profile)
-
-        // Load employees if organization or admin
-        if (profile.role === 'organization' || profile.role === 'administrator') {
-          const orgId = profile.organization_id || profile.id
-          if (orgId) {
-            const loadedEmployees = await employeeService.getEmployeesByOrganization(orgId, {
-              roles: ['manager', 'agent', 'hr', 'organization', 'other']
-            })
-            setEmployees(loadedEmployees)
-          }
+      if (profile.role === 'organization' || profile.role === 'administrator') {
+        const orgId = profile.organization_id || profile.id
+        if (orgId) {
+          const loaded = await employeeService.getEmployeesByOrganization(orgId, {
+            roles: ['manager', 'agent', 'hr', 'organization', 'other']
+          })
+          setEmployees(loaded)
         }
+      }
 
-        // Determine which documents to load based on role
-        let docs: HRMSDocument[] = []
-        if (profile.role === 'organization') {
-          const orgId = profile.organization_id || profile.id
-          docs = await documentService.getDocuments(undefined, undefined, orgId)
-        } else if (profile.role === 'administrator') {
-          docs = await documentService.getDocuments()
-        } else if (profile.role === 'manager') {
-          // Manager can see their team's documents and their own
-          try {
-            const teamData = await employeeService.getEmployeesByOrganization(profile.organization_id || profile.id, {
-              reporting_manager_id: profile.id,
-              roles: ['agent']
-            })
-            const teamMemberIds = teamData.map(m => m.id)
-            const userIds = [profile.id, ...teamMemberIds]
-            docs = await documentService.getDocuments(userIds)
-          } catch (teamError) {
-            console.error('Error loading team member IDs:', teamError)
-            docs = await documentService.getDocuments(profile.id)
-          }
-        } else {
-          // Agent and other roles can only see their own documents
+      let docs: HRMSDocument[] = []
+      if (profile.role === 'organization') {
+        const orgId = profile.organization_id || profile.id
+        docs = await documentService.getDocuments(undefined, undefined, orgId)
+      } else if (profile.role === 'administrator') {
+        docs = await documentService.getDocuments()
+      } else if (profile.role === 'manager') {
+        // Manager sees own + team documents
+        try {
+          const teamData = await employeeService.getEmployeesByOrganization(
+            profile.organization_id || profile.id,
+            { reporting_manager_id: profile.id, roles: ['agent'] }
+          )
+          const userIds = [profile.id, ...teamData.map((m) => m.id)]
+          docs = await documentService.getDocuments(userIds)
+        } catch (teamError) {
+          console.error('Error loading team member IDs:', teamError)
           docs = await documentService.getDocuments(profile.id)
         }
-        setDocuments(docs)
-      } catch (error) {
-        console.error('Error loading documents:', error)
-      } finally {
-        setLoading(false)
+      } else {
+        docs = await documentService.getDocuments(profile.id)
       }
+      setDocuments(docs)
+    } catch (error) {
+      console.error('Error loading documents:', error)
+    } finally {
+      setLoading(false)
     }
-
-    loadData()
   }, [profile])
 
-  // Calculate document counts
-  const documentCounts = useMemo(() => {
-    return {
-      total: documents.length,
-      offer_letter: documents.filter(doc => doc.document_type === 'offer_letter').length,
-      id_proof: documents.filter(doc => doc.document_type === 'id_proof').length,
-      policy: documents.filter(doc => doc.document_type === 'policy').length,
-      other: documents.filter(doc => ['address_proof', 'experience_certificate', 'salary_slip', 'other'].includes(doc.document_type)).length,
-    }
-  }, [documents])
+  useEffect(() => {
+    void loadData()
+  }, [loadData])
 
-  const handleApplyFilters = (filters: ZohoFilterData, isAutoApply = false) => {
-    setZohoFilters(filters)
-    if (!isAutoApply) {
-      setShowFilters(false)
-    }
-  }
+  /* ----------------------------- Derived ----------------------------- */
 
-  const handleClearFilters = () => {
-    setZohoFilters(null)
-  }
+  const documentCounts = useMemo(
+    () => ({
+      all: documents.length,
+      offer_letter: documents.filter((d) => d.document_type === 'offer_letter').length,
+      id_proof: documents.filter((d) => d.document_type === 'id_proof').length,
+      policy: documents.filter((d) => d.document_type === 'policy').length,
+      other: documents.filter((d) => OTHER_TYPES.includes(d.document_type)).length
+    }),
+    [documents]
+  )
 
   const activeFilterCount = useMemo(() => {
     if (!zohoFilters?.fieldFilters) return 0
-    return zohoFilters.fieldFilters.filter(f => {
-      if (f.type === 'multiselect') {
-        return f.active && Array.isArray(f.value) && f.value.length > 0
-      }
+    return zohoFilters.fieldFilters.filter((f) => {
+      if (f.type === 'multiselect') return f.active && Array.isArray(f.value) && f.value.length > 0
       if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
         return f.active && (f.value.from || f.value.to)
       }
@@ -143,51 +280,48 @@ export default function EmployeeDocuments() {
     }).length
   }, [zohoFilters])
 
-  // Apply filters to documents
   const filteredDocuments = useMemo(() => {
     let filtered = [...documents]
 
-    // Apply search filter
     if (debouncedSearchTerm) {
-      const searchLower = debouncedSearchTerm.toLowerCase()
-      filtered = filtered.filter(doc => {
+      const q = debouncedSearchTerm.toLowerCase()
+      filtered = filtered.filter((doc) => {
         const title = doc.title?.toLowerCase() || ''
         const docType = doc.document_type?.toLowerCase().replace(/_/g, ' ') || ''
         const fileName = doc.file_name?.toLowerCase() || ''
-
-        return title.includes(searchLower) ||
-          docType.includes(searchLower) ||
-          fileName.includes(searchLower)
+        return title.includes(q) || docType.includes(q) || fileName.includes(q)
       })
     }
 
-    // Apply document type filter from stat cards
-    if (selectedDocTypeFilter !== 'all') {
-      filtered = filtered.filter(doc => doc.document_type === selectedDocTypeFilter)
-    }
+    filtered = filtered.filter((doc) => matchesTypeFilter(doc.document_type, selectedDocTypeFilter))
 
-    // Apply Zoho filters
-    if (zohoFilters && zohoFilters.fieldFilters) {
+    if (zohoFilters?.fieldFilters) {
       zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
         if (!filter.active) return
 
         if (filter.type === 'multiselect' && Array.isArray(filter.value) && filter.value.length > 0) {
-          const filterValues = filter.value as string[]
+          const values = filter.value as string[]
           if (filter.field === 'document_type') {
-            const match = filter.operator === 'include'
-              ? filtered.filter(d => filterValues.includes(d.document_type))
-              : filtered.filter(d => !filterValues.includes(d.document_type))
-            filtered = match
+            filtered = filtered.filter((d) =>
+              filter.operator === 'include'
+                ? values.includes(d.document_type)
+                : !values.includes(d.document_type)
+            )
           }
-        } else if (filter.type === 'daterange' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
-          const fromDate = filter.value.from ? new Date(filter.value.from) : null
-          const toDate = filter.value.to ? new Date(filter.value.to) : null
-
-          if (fromDate || toDate) {
-            filtered = filtered.filter(d => {
+        } else if (
+          filter.type === 'daterange' &&
+          filter.value &&
+          typeof filter.value === 'object' &&
+          'from' in filter.value &&
+          'to' in filter.value
+        ) {
+          const from = filter.value.from ? new Date(filter.value.from) : null
+          const to = filter.value.to ? new Date(filter.value.to) : null
+          if (from || to) {
+            filtered = filtered.filter((d) => {
               const docDate = new Date(d.created_at)
-              if (fromDate && docDate < fromDate) return false
-              if (toDate && docDate > toDate) return false
+              if (from && docDate < from) return false
+              if (to && docDate > to) return false
               return true
             })
           }
@@ -198,6 +332,16 @@ export default function EmployeeDocuments() {
     return filtered
   }, [documents, zohoFilters, selectedDocTypeFilter, debouncedSearchTerm])
 
+  /* ----------------------------- Filter handlers ----------------------------- */
+
+  const handleApplyFilters = (filters: ZohoFilterData, isAutoApply = false) => {
+    setZohoFilters(filters)
+    if (!isAutoApply) setShowFilters(false)
+  }
+
+  const handleClearFilters = () => setZohoFilters(null)
+
+  /* ----------------------------- Document actions ----------------------------- */
 
   const handleDownload = async (documentId: string) => {
     if (!profile) return
@@ -205,10 +349,9 @@ export default function EmployeeDocuments() {
       const documentService = new DocumentService(profile)
       const blob = await documentService.downloadDocument(documentId)
 
-      const docData = filteredDocuments.find(d => d.id === documentId)
+      const docData = filteredDocuments.find((d) => d.id === documentId)
       let fileName = docData?.title || docData?.file_name || 'document'
 
-      // Ensure file has correct extension
       if (docData?.file_name || docData?.file_path) {
         const sourceName = docData.file_path || docData.file_name || ''
         const extMatch = sourceName.match(/\.([a-zA-Z0-9]+)$/)
@@ -217,7 +360,6 @@ export default function EmployeeDocuments() {
         }
       }
 
-      // Open in new tab or download
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
@@ -237,14 +379,14 @@ export default function EmployeeDocuments() {
     }
   }
 
-  const handlePreview = async (document: HRMSDocument) => {
+  const handlePreview = async (doc: HRMSDocument) => {
     if (!profile) return
     try {
       const documentService = new DocumentService(profile)
-      const dataUrl = await documentService.getDocumentDataUrl(document.id)
+      const dataUrl = await documentService.getDocumentDataUrl(doc.id)
 
       const { previewDocument } = await import('@hrms/documents/utils/documentPreview')
-      await previewDocument(dataUrl, document.mime_type, document.title || document.file_name || 'Document Preview')
+      await previewDocument(dataUrl, doc.mime_type, doc.title || doc.file_name || 'Document Preview')
     } catch (error) {
       console.error('Error previewing document:', error)
       await Swal.fire({
@@ -256,23 +398,33 @@ export default function EmployeeDocuments() {
     }
   }
 
+  const resetUploadForm = () => {
+    setShowUploadForm(false)
+    setUploadForm({ ...EMPTY_UPLOAD_FORM })
+    setTitleError(null)
+    setHasUnsavedChanges(false)
+  }
+
+  const canSubmitUpload =
+    !isUploading &&
+    !!uploadForm.file &&
+    !!uploadForm.document_type &&
+    !!uploadForm.title &&
+    !titleError &&
+    !(isOrgOrAdmin && !uploadForm.employee_id)
+
   const handleUpload = async () => {
     if (!profile || !uploadForm.file) return
     try {
       setIsUploading(true)
       const documentService = new DocumentService(profile)
-      const targetUserId = uploadForm.employee_id || profile.id // Default to self if no employee_id selected
+      const targetUserId = uploadForm.employee_id || profile.id
 
-      await documentService.uploadDocument(
-        targetUserId,
-        uploadForm.file,
-        uploadForm.document_type,
-        {
-          title: uploadForm.title,
-          is_confidential: uploadForm.is_confidential,
-          expiry_date: uploadForm.expiry_date || undefined
-        }
-      )
+      await documentService.uploadDocument(targetUserId, uploadForm.file, uploadForm.document_type, {
+        title: uploadForm.title,
+        is_confidential: uploadForm.is_confidential,
+        expiry_date: uploadForm.expiry_date || undefined
+      })
 
       await Swal.fire({
         title: 'Success!',
@@ -281,25 +433,15 @@ export default function EmployeeDocuments() {
         confirmButtonText: 'OK'
       })
 
-      // Log activity before reload so it appears in reports
       logActivity('document_uploaded', 'action', {
         document_type: uploadForm.document_type,
         title: uploadForm.title || uploadForm.file?.name
       })
       await flushLogs()
 
-      setShowUploadForm(false)
-      setUploadForm({
-        employee_id: '',
-        document_type: '' as DocumentType,
-        title: '',
-        file: null,
-        expiry_date: '',
-        is_confidential: false
-      })
-      setHasUnsavedChanges(false)
-      // Reload data
-      window.location.reload()
+      resetUploadForm()
+      // Refetch instead of a full page reload
+      await loadData()
     } catch (error) {
       console.error('Error uploading document:', error)
       await Swal.fire({
@@ -315,16 +457,7 @@ export default function EmployeeDocuments() {
 
   const handleCloseUploadModal = async () => {
     if (!hasUnsavedChanges) {
-      setShowUploadForm(false)
-      setUploadForm({
-        employee_id: '',
-        document_type: '' as DocumentType,
-        title: '',
-        file: null,
-        expiry_date: '',
-        is_confidential: false
-      })
-      setTitleError(null)
+      resetUploadForm()
       return
     }
 
@@ -334,22 +467,16 @@ export default function EmployeeDocuments() {
       icon: 'warning',
       showDenyButton: true,
       denyButtonText: 'Save changes',
-      confirmButtonText: 'Discard',
+      confirmButtonText: 'Discard'
     })
 
     if (result.isConfirmed) {
-      setShowUploadForm(false)
-      setUploadForm({
-        employee_id: '',
-        document_type: '' as DocumentType,
-        title: '',
-        file: null,
-        expiry_date: '',
-        is_confidential: false
-      })
-      setTitleError(null)
-      setHasUnsavedChanges(false)
+      resetUploadForm()
     } else if (result.isDenied) {
+      if (!canSubmitUpload) {
+        await Swal.fire('Incomplete form', 'Please fill in all required fields before saving.', 'info')
+        return
+      }
       await handleUpload()
     }
   }
@@ -366,15 +493,13 @@ export default function EmployeeDocuments() {
       cancelButtonText: 'Cancel',
       confirmButtonColor: '#ef4444'
     })
-
     if (!result.isConfirmed) return
 
     try {
       const documentService = new DocumentService(profile)
       await documentService.deleteDocument(documentId)
 
-      // Log activity before reload so it appears in reports
-      const deletedDoc = documents.find(d => d.id === documentId)
+      const deletedDoc = documents.find((d) => d.id === documentId)
       logActivity('document_deleted', 'action', {
         document_id: documentId,
         title: deletedDoc?.title || 'Unknown',
@@ -389,8 +514,7 @@ export default function EmployeeDocuments() {
         confirmButtonText: 'OK'
       })
 
-      // Reload data
-      window.location.reload()
+      await loadData()
     } catch (error) {
       console.error('Error deleting document:', error)
       await Swal.fire({
@@ -402,77 +526,80 @@ export default function EmployeeDocuments() {
     }
   }
 
-  // Determine if user can upload
-  const canUpload = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'agent' || profile?.role === 'other'
-
-  // Determine if user can delete
-  const canDelete = profile?.role === 'administrator' || profile?.role === 'organization'
-
-  if (loading) {
-    return <Loader />
+  const markDirty = () => {
+    if (!hasUnsavedChanges) setHasUnsavedChanges(true)
   }
+
+  /* ----------------------------- Render ----------------------------- */
+
+  if (loading) return <Loader />
+
+  const pageTitle = isOrgOrAdmin ? 'Organization Documents' : 'My Documents'
+  const pageSubtitle = isOrgOrAdmin
+    ? 'View and manage organization documents'
+    : 'View and download your documents'
 
   return (
     <div className="flex min-h-full">
-      {/* Filter Sidebar */}
+      {/* Filter sidebar: slide-in drawer on mobile, inline column on desktop */}
       {showFilters && (
-        <div
-          className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative"
-        >
-          <FilterSlidebar
-            entityType="documents"
-            userRole={profile?.role || 'agent'}
-            userId={profile?.id || ''}
-            organizationId={profile?.role === 'administrator' ? undefined : profile?.organization_id || undefined}
-            onApplyFilters={handleApplyFilters}
-            onClearFilters={handleClearFilters}
-            activeFilterCount={activeFilterCount}
-            isCollapsed={false}
-            onClose={() => setShowFilters(false)}
+        <>
+          <div
+            className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+            onClick={() => setShowFilters(false)}
+            aria-hidden="true"
           />
-        </div>
+          <aside className="fixed inset-y-0 left-0 z-40 w-[88%] max-w-sm overflow-y-auto bg-white shadow-xl lg:static lg:z-auto lg:mr-5 lg:w-80 lg:max-w-none lg:flex-shrink-0 lg:overflow-hidden lg:rounded-lg lg:border-r lg:border-neutral-200 lg:shadow-lg">
+            <FilterSlidebar
+              entityType="documents"
+              userRole={profile?.role || 'agent'}
+              userId={profile?.id || ''}
+              organizationId={profile?.role === 'administrator' ? undefined : profile?.organization_id || undefined}
+              onApplyFilters={handleApplyFilters}
+              onClearFilters={handleClearFilters}
+              activeFilterCount={activeFilterCount}
+              isCollapsed={false}
+              onClose={() => setShowFilters(false)}
+            />
+          </aside>
+        </>
       )}
 
-      {/* Main Content */}
-      <div className="flex-1">
-        <div className="mx-auto w-full max-w-7xl p-6">
-
-          <div className="mb-8">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                  <i className="fas fa-file text-white text-xl"></i>
+      {/* min-w-0 stops wide content from stretching the page on mobile */}
+      <div className="min-w-0 flex-1">
+        <div className="mx-auto w-full max-w-7xl px-3 py-4 sm:p-6">
+          {/* Header */}
+          <div className="mb-5 sm:mb-8">
+            <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+              <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-primary shadow-lg sm:h-12 sm:w-12">
+                  <i className="fas fa-file text-lg text-white sm:text-xl"></i>
                 </div>
-                <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">
-                    {profile?.role === 'organization' || profile?.role === 'administrator' ? 'Organization Documents' : 'My Documents'}
+                <div className="min-w-0">
+                  <h1 className="truncate text-xl font-bold text-neutral-800 sm:text-3xl lg:text-4xl">
+                    {pageTitle}
                   </h1>
-                  <p className="text-neutral-600 text-lg">
-                    {profile?.role === 'organization' || profile?.role === 'administrator' ? 'View and manage organization documents' : 'View and download your documents'}
-                  </p>
+                  <p className="mt-0.5 text-sm text-neutral-600 sm:text-base lg:text-lg">{pageSubtitle}</p>
                 </div>
               </div>
 
-
-              <div className="flex items-center gap-3">
-                {/* Search Bar */}
-                <div className="relative">
-                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                <div className="relative w-full sm:w-64">
+                  <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"></i>
                   <input
                     type="text"
                     placeholder="Search by title or type..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-10 pr-4 py-2.5 border-2 border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64 text-sm font-medium transition-all duration-200 focus:border-primary"
+                    className="w-full rounded-lg border-2 border-neutral-200 py-2.5 pl-10 pr-4 text-base font-medium transition-all duration-200 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 sm:text-sm"
                   />
                 </div>
 
-                {/* Filter Toggle Button */}
                 <div className="flex items-center gap-2">
                   {activeFilterCount > 0 && (
                     <button
                       onClick={handleClearFilters}
-                      className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-error/10 text-error hover:bg-error/20"
+                      className="inline-flex items-center rounded-lg bg-error/10 px-4 py-2.5 text-sm font-semibold text-error transition-all hover:bg-error/20 cursor-pointer"
                       title="Clear all active filters"
                     >
                       <i className="fas fa-times mr-1.5"></i>
@@ -485,26 +612,30 @@ export default function EmployeeDocuments() {
                       e.stopPropagation()
                       setShowFilters(!showFilters)
                     }}
-                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 border-2 ${showFilters
-                      ? 'bg-primary text-white border-primary'
-                      : 'bg-white text-primary border-primary hover:bg-primary/5'
-                      } relative`}
+                    className={`relative inline-flex flex-1 items-center justify-center rounded-lg border-2 px-4 py-2.5 text-sm font-semibold transition-all duration-200 cursor-pointer sm:flex-none ${
+                      showFilters
+                        ? 'border-primary bg-primary text-white'
+                        : 'border-primary bg-white text-primary hover:bg-primary/5'
+                    }`}
                   >
-                    <i className={`fas fa-filter mr-2 ${showFilters ? 'text-white' : 'text-primary'}`}></i>
+                    <i className="fas fa-filter mr-2"></i>
                     {showFilters ? 'Hide Filters' : 'Show Filters'}
                     {activeFilterCount > 0 && (
-                      <span className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showFilters ? 'bg-white text-primary' : 'bg-primary text-white'}`}>
+                      <span
+                        className={`ml-2 rounded-full px-2 py-0.5 text-xs font-bold ${
+                          showFilters ? 'bg-white text-primary' : 'bg-primary text-white'
+                        }`}
+                      >
                         {activeFilterCount}
                       </span>
                     )}
                   </button>
                 </div>
 
-                {/* Upload Button - Show if user can upload */}
                 {canUpload && (
                   <button
                     onClick={() => setShowUploadForm(true)}
-                    className="px-4 py-2.5 bg-primary text-white rounded-lg hover:bg-primary/90 transition-all duration-200 shadow-md hover:shadow-lg font-semibold text-sm"
+                    className="inline-flex items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-md transition-all duration-200 hover:bg-primary/90 hover:shadow-lg cursor-pointer"
                   >
                     <i className="fas fa-upload mr-2"></i>
                     Upload Document
@@ -514,92 +645,55 @@ export default function EmployeeDocuments() {
             </div>
           </div>
 
-
           {activeFilterCount > 0 && (
-            <ActiveFiltersIndicator
-              filterCount={activeFilterCount}
-              onClear={handleClearFilters}
-              onToggleFilters={() => setShowFilters(!showFilters)}
-              filtersVisible={showFilters}
-            />
+            <div className="mb-4">
+              <ActiveFiltersIndicator
+                filterCount={activeFilterCount}
+                onClear={handleClearFilters}
+                onToggleFilters={() => setShowFilters(!showFilters)}
+                filtersVisible={showFilters}
+              />
+            </div>
           )}
 
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 mb-4">
-            <StatCard
-              title="Total Documents"
-              value={documentCounts.total}
-              icon="fas fa-file"
-              onClick={() => setSelectedDocTypeFilter('all')}
-              isActive={selectedDocTypeFilter === 'all'}
-              variant="primary"
-              minimal={true}
-            />
-
-            <StatCard
-              title="Offer Letters"
-              value={documentCounts.offer_letter}
-              icon="fas fa-file-contract"
-              onClick={() => setSelectedDocTypeFilter('offer_letter')}
-              isActive={selectedDocTypeFilter === 'offer_letter'}
-              variant="info"
-              minimal={true}
-            />
-
-            <StatCard
-              title="ID Proofs"
-              value={documentCounts.id_proof}
-              icon="fas fa-id-card"
-              onClick={() => setSelectedDocTypeFilter('id_proof')}
-              isActive={selectedDocTypeFilter === 'id_proof'}
-              variant="success"
-              minimal={true}
-            />
-
-            <StatCard
-              title="Policies"
-              value={documentCounts.policy}
-              icon="fas fa-file-alt"
-              onClick={() => setSelectedDocTypeFilter('policy')}
-              isActive={selectedDocTypeFilter === 'policy'}
-              variant="primary"
-              minimal={true}
-            />
-
-            <StatCard
-              title="Others"
-              value={documentCounts.other}
-              icon="fas fa-folder"
-              onClick={() => setSelectedDocTypeFilter('other')}
-              isActive={selectedDocTypeFilter === 'other'}
-              variant="warning"
-              minimal={true}
-            />
+          {/* Stat cards */}
+          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
+            {STAT_CARDS.map((card) => (
+              <StatCard
+                key={card.key}
+                title={card.title}
+                value={documentCounts[card.key as keyof typeof documentCounts]}
+                icon={card.icon}
+                onClick={() => setSelectedDocTypeFilter(card.key)}
+                isActive={selectedDocTypeFilter === card.key}
+                variant={card.variant}
+                minimal={true}
+              />
+            ))}
           </div>
 
-          {/* Documents Table Container */}
-          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+          {/* Documents */}
+          <div className="overflow-hidden rounded-xl border bg-background-secondary shadow-lg">
+            <div className="flex items-center justify-between gap-2 border-b border-neutral-100 px-4 py-4 sm:px-6">
+              <h2 className="flex items-center text-lg font-semibold text-neutral-900">
                 <i className="fas fa-file-alt mr-2 text-primary"></i>
                 Documents
               </h2>
               {filteredDocuments.length > 0 && (
-                <div className="text-sm text-neutral-600">
-                  Total: {filteredDocuments.length}
-                </div>
+                <span className="text-sm text-neutral-600">Total: {filteredDocuments.length}</span>
               )}
             </div>
+
             {filteredDocuments.length === 0 ? (
-              <div className="text-center py-12">
-                <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <i className="fas fa-file text-neutral-400 text-2xl"></i>
+              <div className="px-4 py-12 text-center">
+                <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-neutral-100">
+                  <i className="fas fa-file text-2xl text-neutral-400"></i>
                 </div>
-                <p className="text-neutral-600 text-lg mb-2">No documents found</p>
+                <p className="mb-2 text-lg text-neutral-600">No documents found</p>
                 {canUpload && (
                   <button
                     onClick={() => setShowUploadForm(true)}
-                    className="mt-4 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors"
+                    className="mt-4 rounded-lg bg-primary px-4 py-2.5 text-sm text-white transition-colors hover:bg-primary/90 cursor-pointer"
                   >
                     <i className="fas fa-upload mr-2"></i>
                     Upload Your First Document
@@ -607,144 +701,187 @@ export default function EmployeeDocuments() {
                 )}
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
-                    <tr className="border-b border-neutral-200">
-                      {(profile?.role === 'manager' || profile?.role === 'organization' || profile?.role === 'administrator') && (
-                        <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">Employee</th>
-                      )}
-                      <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">Document</th>
-                      <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">Type</th>
-                      <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">Date</th>
-                      <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">Size</th>
-                      <th className="text-right py-3 px-4 text-sm font-semibold text-neutral-700">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredDocuments.map((doc) => {
-                      const documentWithUser = doc as HRMSDocument & { user?: { name?: string; email?: string } }
-                      const isExpiringSoon = doc.expiry_date && new Date(doc.expiry_date) <= new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) && new Date(doc.expiry_date) > new Date()
-                      const isExpired = doc.expiry_date && new Date(doc.expiry_date) < new Date()
-                      const employeeName = documentWithUser.user?.name || 'Unknown'
-                      const employeeEmail = documentWithUser.user?.email || ''
+              <>
+                {/* Mobile: cards */}
+                <div className="divide-y divide-neutral-100 bg-white md:hidden">
+                  {filteredDocuments.map((doc) => {
+                    const withUser = doc as DocWithUser
+                    const expiry = getExpiryState(doc)
+                    return (
+                      <div key={doc.id} className="space-y-3 p-4">
+                        <div className="flex items-start gap-3">
+                          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500">
+                            <i
+                              className={`fas ${
+                                doc.mime_type?.includes('pdf')
+                                  ? 'fa-file-pdf text-error'
+                                  : doc.mime_type?.includes('image')
+                                    ? 'fa-file-image text-primary'
+                                    : 'fa-file-alt'
+                              }`}
+                            ></i>
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="flex items-center gap-1.5 text-sm font-semibold text-neutral-900">
+                              {doc.is_confidential && (
+                                <i className="fas fa-lock flex-shrink-0 text-xs text-error" title="Confidential"></i>
+                              )}
+                              <span className="truncate">{doc.title}</span>
+                            </p>
+                            <p className="text-xs capitalize text-neutral-500">
+                              {formatDocType(doc.document_type)}
+                            </p>
+                          </div>
+                        </div>
 
-                      return (
-                        <tr key={doc.id} className="border-b border-neutral-100 hover:bg-neutral-50 transition-colors">
-                          {(profile?.role === 'manager' || profile?.role === 'organization' || profile?.role === 'administrator') && (
-                            <td className="py-3 px-4">
-                              <div className="flex flex-col">
-                                <span className="font-medium text-neutral-900">{employeeName}</span>
-                                <span className="text-xs text-neutral-500">{employeeEmail}</span>
+                        <div className="grid grid-cols-2 gap-3 rounded-lg bg-neutral-50 p-3 text-sm">
+                          {showEmployeeColumn && (
+                            <div className="col-span-2 min-w-0">
+                              <p className="text-xs text-neutral-500">Employee</p>
+                              <p className="truncate font-medium text-neutral-900">
+                                {withUser.user?.name || 'Unknown'}
+                              </p>
+                              {withUser.user?.email && (
+                                <p className="truncate text-xs text-neutral-500">{withUser.user.email}</p>
+                              )}
+                            </div>
+                          )}
+                          <div>
+                            <p className="text-xs text-neutral-500">Date</p>
+                            <p className="text-neutral-700">{format(parseISO(doc.created_at), 'dd MMM yyyy')}</p>
+                            <ExpiryBadge state={expiry} />
+                          </div>
+                          <div>
+                            <p className="text-xs text-neutral-500">Size</p>
+                            <p className="text-neutral-700">{formatSize(doc.file_size)}</p>
+                          </div>
+                        </div>
+
+                        <DocActions
+                          doc={doc}
+                          canDelete={canDelete}
+                          onPreview={() => handlePreview(doc)}
+                          onDownload={() => handleDownload(doc.id)}
+                          onDelete={() => handleDelete(doc.id)}
+                        />
+                      </div>
+                    )
+                  })}
+                </div>
+
+                {/* Tablet / desktop: table */}
+                <div className="hidden overflow-x-auto px-2 pb-2 md:block">
+                  <table className="w-full min-w-[720px]">
+                    <thead>
+                      <tr className="border-b border-neutral-200">
+                        {showEmployeeColumn && (
+                          <th className="px-4 py-3 text-left text-sm font-semibold text-neutral-700">Employee</th>
+                        )}
+                        <th className="px-4 py-3 text-left text-sm font-semibold text-neutral-700">Document</th>
+                        <th className="px-4 py-3 text-left text-sm font-semibold text-neutral-700">Type</th>
+                        <th className="px-4 py-3 text-left text-sm font-semibold text-neutral-700">Date</th>
+                        <th className="px-4 py-3 text-left text-sm font-semibold text-neutral-700">Size</th>
+                        <th className="px-4 py-3 text-right text-sm font-semibold text-neutral-700">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredDocuments.map((doc) => {
+                        const withUser = doc as DocWithUser
+                        const expiry = getExpiryState(doc)
+                        return (
+                          <tr
+                            key={doc.id}
+                            className="border-b border-neutral-100 transition-colors hover:bg-neutral-50"
+                          >
+                            {showEmployeeColumn && (
+                              <td className="px-4 py-3">
+                                <div className="flex flex-col">
+                                  <span className="font-medium text-neutral-900">
+                                    {withUser.user?.name || 'Unknown'}
+                                  </span>
+                                  <span className="text-xs text-neutral-500">{withUser.user?.email || ''}</span>
+                                </div>
+                              </td>
+                            )}
+                            <td className="max-w-[260px] px-4 py-3">
+                              <div className="flex items-center gap-2">
+                                {doc.is_confidential && (
+                                  <i className="fas fa-lock flex-shrink-0 text-xs text-error" title="Confidential"></i>
+                                )}
+                                <span className="truncate font-medium text-neutral-900" title={doc.title}>
+                                  {doc.title}
+                                </span>
                               </div>
                             </td>
-                          )}
-                          <td className="py-3 px-4">
-                            <div className="flex items-center gap-2">
-                              {doc.is_confidential && (
-                                <i className="fas fa-lock text-error text-xs" title="Confidential"></i>
-                              )}
-                              <span className="font-medium text-neutral-900">{doc.title}</span>
-                            </div>
-                          </td>
-                          <td className="py-3 px-4">
-                            <span className="capitalize text-neutral-700 text-sm">
-                              {doc.document_type.replace(/_/g, ' ')}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4">
-                            <div className="flex flex-col">
-                              <span className="text-sm text-neutral-700">
-                                {format(parseISO(doc.created_at), 'dd MMM yyyy')}
+                            <td className="px-4 py-3">
+                              <span className="text-sm capitalize text-neutral-700">
+                                {formatDocType(doc.document_type)}
                               </span>
-                              {isExpired ? (
-                                <span className="text-[10px] text-error font-semibold uppercase">Expired</span>
-                              ) : isExpiringSoon ? (
-                                <span className="text-[10px] text-warning font-semibold uppercase">Expiring Soon</span>
-                              ) : null}
-                            </div>
-                          </td>
-                          <td className="py-3 px-4 text-sm text-neutral-500">
-                            {(doc.file_size / 1024).toFixed(1)} KB
-                          </td>
-                          <td className="py-3 px-4">
-                            <div className="flex items-center justify-end gap-2">
-                              {(doc.mime_type.startsWith('image/') || doc.mime_type === 'application/pdf') && (
-                                <button
-                                  onClick={() => handlePreview(doc)}
-                                  className="w-10 h-10 flex items-center justify-center rounded-full bg-primary/10 text-primary hover:text-primary-dark transition-all shadow-sm"
-                                  title="View document"
-                                >
-                                  <i className="fas fa-eye text-sm"></i>
-                                </button>
-                              )}
-                              <button
-                                onClick={() => handleDownload(doc.id)}
-                                className="w-10 h-10 flex items-center justify-center rounded-full bg-success/10 text-success hover:text-success-dark transition-all shadow-sm"
-                                title="Download document"
-                              >
-                                <i className="fas fa-download text-sm"></i>
-                              </button>
-                              {canDelete && (
-                                <button
-                                  onClick={() => handleDelete(doc.id)}
-                                  className="w-10 h-10 flex items-center justify-center rounded-full bg-error/10 text-error hover:text-error-dark transition-all shadow-sm"
-                                  title="Delete document"
-                                >
-                                  <i className="fas fa-trash text-sm"></i>
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex flex-col">
+                                <span className="whitespace-nowrap text-sm text-neutral-700">
+                                  {format(parseISO(doc.created_at), 'dd MMM yyyy')}
+                                </span>
+                                <ExpiryBadge state={expiry} />
+                              </div>
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-sm text-neutral-500">
+                              {formatSize(doc.file_size)}
+                            </td>
+                            <td className="px-4 py-3">
+                              <DocActions
+                                doc={doc}
+                                canDelete={canDelete}
+                                onPreview={() => handlePreview(doc)}
+                                onDownload={() => handleDownload(doc.id)}
+                                onDelete={() => handleDelete(doc.id)}
+                              />
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         </div>
       </div>
 
-
+      {/* Upload modal: bottom sheet on mobile, centered dialog on desktop */}
       {showUploadForm && (
         <div
-          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
-          onClick={async () => {
-            await handleCloseUploadModal()
-          }}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+          onClick={handleCloseUploadModal}
         >
           <div
-            className="bg-white rounded-lg p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto"
+            className="flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl sm:max-w-md sm:rounded-lg"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-2xl font-bold text-neutral-900">Upload Document</h2>
+            <div className="flex flex-shrink-0 items-center justify-between gap-3 border-b border-neutral-200 px-4 py-4 sm:px-6">
+              <h2 className="text-xl font-bold text-neutral-900 sm:text-2xl">Upload Document</h2>
               <button
                 type="button"
-                onClick={async () => {
-                  await handleCloseUploadModal()
-                }}
-                className="text-neutral-500 hover:text-neutral-700"
+                onClick={handleCloseUploadModal}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-100 hover:text-neutral-700 cursor-pointer"
                 aria-label="Close upload form"
               >
                 <i className="fas fa-times text-lg"></i>
               </button>
             </div>
-             <div className="space-y-4">
-              {(profile?.role === 'organization' || profile?.role === 'administrator') && (
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">Employee <span className="text-error">*</span></label>
+
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
+              {isOrgOrAdmin && (
+                <FormField label="Employee" required>
                   <select
                     value={uploadForm.employee_id}
                     onChange={(e) => {
                       setUploadForm({ ...uploadForm, employee_id: e.target.value })
-                      if (!hasUnsavedChanges) {
-                        setHasUnsavedChanges(true)
-                      }
+                      markDirty()
                     }}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-white text-neutral-800"
+                    className={inputClass}
                     required
                   >
                     <option value="">Select employee</option>
@@ -754,20 +891,17 @@ export default function EmployeeDocuments() {
                       </option>
                     ))}
                   </select>
-                </div>
+                </FormField>
               )}
 
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Document Type <span className="text-error">*</span></label>
+              <FormField label="Document Type" required>
                 <select
                   value={uploadForm.document_type}
                   onChange={(e) => {
                     setUploadForm({ ...uploadForm, document_type: e.target.value as DocumentType })
-                    if (!hasUnsavedChanges) {
-                      setHasUnsavedChanges(true)
-                    }
+                    markDirty()
                   }}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                  className={inputClass}
                   required
                 >
                   <option value="">Select type</option>
@@ -779,10 +913,13 @@ export default function EmployeeDocuments() {
                   <option value="policy">Policy</option>
                   <option value="other">Other</option>
                 </select>
-              </div>
+              </FormField>
 
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Title <span className="text-error">*</span></label>
+              <FormField
+                label="Title"
+                required
+                hint={titleError ? <p className="mt-1 text-xs text-error">{titleError}</p> : undefined}
+              >
                 <input
                   type="text"
                   value={uploadForm.title}
@@ -793,117 +930,93 @@ export default function EmployeeDocuments() {
                     const invalidMsg = validateTitleInput(original)
                     setTitleError(lengthMsg || invalidMsg)
                     setUploadForm({ ...uploadForm, title: sanitized })
-                    if (!hasUnsavedChanges) {
-                      setHasUnsavedChanges(true)
-                    }
+                    markDirty()
                   }}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                  className={inputClass}
                   placeholder="Enter document title"
                   maxLength={MAX_TITLE_LENGTH}
                   required
                 />
-                {titleError && (
-                  <p className="mt-1 text-xs text-error">{titleError}</p>
-                )}
-              </div>
+              </FormField>
 
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">File <span className="text-error">*</span></label>
+              <FormField
+                label="File"
+                required
+                hint={
+                  uploadForm.file ? (
+                    <p className="mt-1 break-all text-xs text-neutral-500">
+                      Selected: {uploadForm.file.name} ({formatSize(uploadForm.file.size)})
+                    </p>
+                  ) : undefined
+                }
+              >
                 <input
                   type="file"
                   onChange={(e) => {
                     const file = e.target.files?.[0] || null
-                    const derivedTitle = file ? (uploadForm.title || file.name) : uploadForm.title
+                    const derivedTitle = file ? uploadForm.title || file.name : uploadForm.title
                     const sanitizedTitle = derivedTitle ? sanitizeTitleInput(derivedTitle) : derivedTitle
                     const lengthMsg = sanitizedTitle ? validateInputLength(sanitizedTitle, 'title') : null
                     const invalidMsg = derivedTitle ? validateTitleInput(derivedTitle) : null
                     setTitleError(lengthMsg || invalidMsg)
-                    setUploadForm({
-                      ...uploadForm,
-                      file,
-                      title: sanitizedTitle || ''
-                    })
-                    if (!hasUnsavedChanges) {
-                      setHasUnsavedChanges(true)
-                    }
+                    setUploadForm({ ...uploadForm, file, title: sanitizedTitle || '' })
+                    markDirty()
                   }}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                  className={`${inputClass} file:mr-3 file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-primary`}
                   required
                 />
-                {uploadForm.file && (
-                  <p className="mt-1 text-xs text-neutral-500">
-                    Selected: {uploadForm.file.name} ({(uploadForm.file.size / 1024).toFixed(1)} KB)
-                  </p>
-                )}
-              </div>
+              </FormField>
 
-              {(profile?.role === 'organization' || profile?.role === 'administrator') && (
-                <div className="flex items-center">
+              {isOrgOrAdmin && (
+                <label className="flex cursor-pointer select-none items-center gap-2 text-sm font-medium text-neutral-700">
                   <input
                     type="checkbox"
-                    id="is_confidential"
                     checked={uploadForm.is_confidential}
                     onChange={(e) => {
                       setUploadForm({ ...uploadForm, is_confidential: e.target.checked })
-                      if (!hasUnsavedChanges) {
-                        setHasUnsavedChanges(true)
-                      }
+                      markDirty()
                     }}
-                    className="mr-2 rounded text-primary focus:ring-primary"
+                    className="h-4 w-4 rounded text-primary focus:ring-primary"
                   />
-                  <label htmlFor="is_confidential" className="text-sm font-medium text-neutral-700 select-none">
-                    Mark as confidential
-                  </label>
-                </div>
+                  Mark as confidential
+                </label>
               )}
 
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Expiry Date (Optional)</label>
+              <FormField label="Expiry Date (Optional)">
                 <input
                   type="date"
                   value={uploadForm.expiry_date}
                   onChange={(e) => {
                     setUploadForm({ ...uploadForm, expiry_date: e.target.value })
-                    if (!hasUnsavedChanges) {
-                      setHasUnsavedChanges(true)
-                    }
+                    markDirty()
                   }}
                   min={new Date().toISOString().split('T')[0]}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                  className={inputClass}
                 />
-              </div>
+              </FormField>
+            </div>
 
-              <div className="flex justify-end space-x-3 pt-4 border-t border-neutral-200">
-                <button
-                  onClick={async () => {
-                    await handleCloseUploadModal()
-                  }}
-                  className="px-4 py-2 border border-neutral-300 rounded-lg hover:bg-neutral-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleUpload}
-                  disabled={
-                    isUploading ||
-                    !uploadForm.file || 
-                    !uploadForm.document_type || 
-                    !uploadForm.title || 
-                    !!titleError ||
-                    ((profile?.role === 'organization' || profile?.role === 'administrator') && !uploadForm.employee_id)
-                  }
-                  className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
-                >
-                  {isUploading ? (
-                    <>
-                      <i className="fas fa-spinner fa-spin mr-2"></i>
-                      Uploading...
-                    </>
-                  ) : (
-                    'Upload'
-                  )}
-                </button>
-              </div>
+            <div className="flex flex-shrink-0 flex-col-reverse gap-2 border-t border-neutral-200 bg-neutral-50 px-4 py-3 sm:flex-row sm:justify-end sm:gap-3 sm:px-6 sm:py-4">
+              <button
+                onClick={handleCloseUploadModal}
+                className="rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-sm font-medium text-neutral-700 hover:bg-neutral-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleUpload}
+                disabled={!canSubmitUpload}
+                className="flex items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+              >
+                {isUploading ? (
+                  <>
+                    <i className="fas fa-spinner fa-spin mr-2"></i>
+                    Uploading...
+                  </>
+                ) : (
+                  'Upload'
+                )}
+              </button>
             </div>
           </div>
         </div>
@@ -911,5 +1024,3 @@ export default function EmployeeDocuments() {
     </div>
   )
 }
-
-
