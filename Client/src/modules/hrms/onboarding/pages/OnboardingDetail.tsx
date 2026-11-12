@@ -378,16 +378,16 @@ export default function OnboardingDetail() {
 
   if (!onboarding) {
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="text-center py-12">
-          <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
-            <i className="fas fa-exclamation-triangle text-error text-2xl"></i>
+      <div className="mx-auto w-full max-w-7xl py-10 px-2 sm:p-6">
+        <div className="text-center py-8 sm:py-12">
+          <div className="w-14 h-14 sm:w-16 sm:h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
+            <i className="fas fa-exclamation-triangle text-error text-xl sm:text-2xl"></i>
           </div>
-          <h2 className="text-2xl font-bold text-neutral-900 mb-2">Onboarding Not Found</h2>
-          <p className="text-neutral-600 mb-4">The onboarding you're looking for doesn't exist.</p>
+          <h2 className="text-xl sm:text-2xl font-bold text-neutral-900 mb-2">Onboarding Not Found</h2>
+          <p className="text-sm sm:text-base text-neutral-600 mb-4">The onboarding you're looking for doesn't exist.</p>
           <button
             onClick={() => navigate('/hrms/onboarding')}
-            className="px-6 py-3 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors"
+            className="w-full sm:w-auto px-6 py-2.5 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors text-sm font-medium cursor-pointer"
           >
             Back to Dashboard
           </button>
@@ -404,91 +404,93 @@ export default function OnboardingDetail() {
   const canManage = profile && (['administrator', 'organization'].includes(profile.role) || (profile.role === 'hr' && onboarding.assigned_hr_id === profile.id))
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-6">
+    <div className="mx-auto w-full max-w-7xl pb-6 pt-2 sm:pt-4">
       
-      <div className="mb-8 flex items-center justify-between">
-        <div className="flex items-center">
+      <div className="mb-5 sm:mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
           <button
+            type="button"
             onClick={() => navigate('/hrms/onboarding')}
-            className="mr-4 text-neutral-600 hover:text-neutral-900"
+            aria-label="Back to onboarding dashboard"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 cursor-pointer"
           >
-            <i className="fas fa-arrow-left text-xl"></i>
+            <i className="fas fa-arrow-left text-lg"></i>
           </button>
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-user-check text-white text-xl"></i>
+          <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary rounded-xl flex items-center justify-center shrink-0 shadow-lg">
+            <i className="fas fa-user-check text-white text-lg sm:text-xl"></i>
           </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-xl sm:text-3xl lg:text-4xl font-bold text-neutral-800 truncate">
               {onboarding.employee_name || onboarding.user?.name || 'Onboarding Details'}
             </h1>
-            <p className="text-neutral-600 text-lg">Onboarding process tracking</p>
+            <p className="text-xs sm:text-base text-neutral-600 mt-0.5">Onboarding process tracking</p>
           </div>
         </div>
-        <div className={`px-4 py-2 rounded-lg border ${getStatusColor(onboarding.status)}`}>
-          <i className={`fas ${getStatusIcon(onboarding.status)} mr-2`}></i>
+        <div className={`self-start sm:self-auto shrink-0 inline-flex items-center px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg border text-xs sm:text-sm font-semibold ${getStatusColor(onboarding.status)}`}>
+          <i className={`fas ${getStatusIcon(onboarding.status)} mr-1.5 sm:mr-2`}></i>
           {onboarding.status.replace('_', ' ').toUpperCase()}
         </div>
       </div>
 
       {successMessage && (
-        <div className="mb-6 p-4 bg-success/10 border border-success/20 rounded-lg text-success">
+        <div className="mb-4 sm:mb-6 p-3 sm:p-4 bg-success/10 border border-success/20 rounded-lg text-sm text-success">
           <i className="fas fa-check-circle mr-2"></i>
           {successMessage}
         </div>
       )}
 
       {error && (
-        <div className="mb-6 p-4 bg-error/10 border border-error/20 rounded-lg text-error">
+        <div className="mb-4 sm:mb-6 p-3 sm:p-4 bg-error/10 border border-error/20 rounded-lg text-sm text-error">
           <i className="fas fa-exclamation-circle mr-2"></i>
           {error}
         </div>
       )}
 
       
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
-        <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
+      <div className="bg-background-secondary p-4 sm:p-6 rounded-xl shadow-sm border border-neutral-200 mb-4 sm:mb-6">
+        <h2 className="text-base sm:text-lg font-semibold text-neutral-900 mb-3 sm:mb-4 flex items-center">
           <i className="fas fa-user w-5 h-5 mr-2 text-neutral-600"></i>
           Employee Information
         </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <p className="text-sm text-neutral-600">Name</p>
-            <p className="font-medium text-neutral-900">{onboarding.employee_name || onboarding.user?.name || 'N/A'}</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm text-neutral-500">Name</p>
+            <p className="font-medium text-sm sm:text-base text-neutral-900 break-words">{onboarding.employee_name || onboarding.user?.name || 'N/A'}</p>
           </div>
-          <div>
-            <p className="text-sm text-neutral-600">Email</p>
-            <p className="font-medium text-neutral-900">{onboarding.employee_email || onboarding.user?.email || 'N/A'}</p>
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm text-neutral-500">Email</p>
+            <p className="font-medium text-sm sm:text-base text-neutral-900 break-all">{onboarding.employee_email || onboarding.user?.email || 'N/A'}</p>
           </div>
-          <div>
-            <p className="text-sm text-neutral-600">Phone</p>
-            <p className="font-medium text-neutral-900">{onboarding.employee_phone || onboarding.user?.phone || 'N/A'}</p>
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm text-neutral-500">Phone</p>
+            <p className="font-medium text-sm sm:text-base text-neutral-900 break-words">{onboarding.employee_phone || onboarding.user?.phone || 'N/A'}</p>
           </div>
-          <div>
-            <p className="text-sm text-neutral-600">Department</p>
-            <p className="font-medium text-neutral-900">{onboarding.department || onboarding.user?.department || 'N/A'}</p>
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm text-neutral-500">Department</p>
+            <p className="font-medium text-sm sm:text-base text-neutral-900 capitalize break-words">{onboarding.department || onboarding.user?.department || 'N/A'}</p>
           </div>
           {onboarding.user?.role === 'other' && onboarding.user?.profile_type && (
-            <div>
-              <p className="text-sm text-neutral-600">Designation</p>
-              <p className="font-medium text-neutral-900">{onboarding.user.profile_type}</p>
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm text-neutral-500">Designation</p>
+              <p className="font-medium text-sm sm:text-base text-neutral-900 break-words">{onboarding.user.profile_type}</p>
             </div>
           )}
-          <div>
-            <p className="text-sm text-neutral-600">Date of Joining</p>
-            <p className="font-medium text-neutral-900">
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm text-neutral-500">Date of Joining</p>
+            <p className="font-medium text-sm sm:text-base text-neutral-900">
               {onboarding.date_of_joining ? formatDate(onboarding.date_of_joining) : 
                onboarding.user?.date_of_joining ? formatDate(onboarding.user.date_of_joining) : 'N/A'}
             </p>
           </div>
-          <div>
-            <p className="text-sm text-neutral-600">Assigned HR</p>
-            <p className="font-medium text-neutral-900">
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm text-neutral-500">Assigned HR</p>
+            <p className="font-medium text-sm sm:text-base text-neutral-900 break-words">
               {onboarding.assigned_hr?.name || 'N/A'}
             </p>
           </div>
-          <div>
-            <p className="text-sm text-neutral-600">Source</p>
-            <p className="font-medium text-neutral-900">
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm text-neutral-500">Source</p>
+            <p className="font-medium text-sm sm:text-base text-neutral-900 capitalize">
               {onboarding.user?.source || 'N/A'}
             </p>
           </div>
@@ -496,8 +498,8 @@ export default function OnboardingDetail() {
       </div>
 
       
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
-        <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
+      <div className="bg-background-secondary p-4 sm:p-6 rounded-xl shadow-sm border border-neutral-200 mb-4 sm:mb-6">
+        <h2 className="text-base sm:text-lg font-semibold text-neutral-900 mb-3 sm:mb-4 flex items-center">
           <i className="fas fa-tasks w-5 h-5 mr-2 text-neutral-600"></i>
           Onboarding Progress
         </h2>
@@ -525,36 +527,32 @@ export default function OnboardingDetail() {
             return (
               <div
                 key={item.id}
-                className={`p-4 border rounded-lg ${
+                className={`p-3 sm:p-4 border rounded-lg ${
                   isCompleted ? 'bg-success/5 border-success/20' : 'bg-neutral-50 border-neutral-200'
                 }`}
               >
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="checkbox"
-                        checked={isCompleted}
-                        onChange={(e) => handleChecklistToggle(item.id, e.target.checked)}
-                        disabled={!canManage || updating}
-                        className="w-5 h-5 text-primary rounded focus:ring-primary"
-                      />
-                      <div className="flex-1">
-                        <h3 className={`font-medium ${isCompleted ? 'text-success line-through' : 'text-neutral-900'}`}>
-                          {item.title}
-                        </h3>
-                        {item.description && (
-                          <p className="text-sm text-neutral-600 mt-1">{item.description}</p>
-                        )}
-                        {isCompleted && progress?.completed_at && (
-                          <p className="text-xs text-neutral-500 mt-1">
-                            Completed on {`${formatDate(progress.completed_at)} ${new Date(progress.completed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}
-                          </p>
-                        )}
-                      </div>
-                    </div>
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isCompleted}
+                    onChange={(e) => handleChecklistToggle(item.id, e.target.checked)}
+                    disabled={!canManage || updating}
+                    className="w-5 h-5 mt-0.5 shrink-0 text-primary rounded focus:ring-primary cursor-pointer disabled:cursor-not-allowed"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <h3 className={`text-sm sm:text-base font-medium break-words ${isCompleted ? 'text-success line-through' : 'text-neutral-900'}`}>
+                      {item.title}
+                    </h3>
+                    {item.description && (
+                      <p className="text-xs sm:text-sm text-neutral-600 mt-1 break-words">{item.description}</p>
+                    )}
+                    {isCompleted && progress?.completed_at && (
+                      <p className="text-[11px] sm:text-xs text-neutral-500 mt-1">
+                        Completed on {`${formatDate(progress.completed_at)} ${new Date(progress.completed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}
+                      </p>
+                    )}
                   </div>
-                </div>
+                </label>
               </div>
             )
           })}
@@ -563,14 +561,14 @@ export default function OnboardingDetail() {
 
       
       {onboarding.user?.resume_path && (
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
-          <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
+        <div className="bg-background-secondary p-4 sm:p-6 rounded-xl shadow-sm border border-neutral-200 mb-4 sm:mb-6">
+          <h2 className="text-base sm:text-lg font-semibold text-neutral-900 mb-3 sm:mb-4 flex items-center">
             <i className="fas fa-file-pdf w-5 h-5 mr-2 text-neutral-600"></i>
             Resume
           </h2>
-          <div className="p-4 bg-neutral-50 rounded-lg">
-            <p className="text-sm text-neutral-600 mb-3">Resume uploaded</p>
-            <div className="flex gap-3">
+          <div className="p-3 sm:p-4 bg-neutral-50 rounded-lg">
+            <p className="text-xs sm:text-sm text-neutral-600 mb-3">Resume uploaded</p>
+            <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3">
               <button
                 onClick={async () => {
                   if (!profile || !onboarding.user?.resume_path) return
@@ -597,7 +595,7 @@ export default function OnboardingDetail() {
                   }
                 }}
                 disabled={updating}
-                className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full sm:w-auto inline-flex items-center justify-center px-4 py-2.5 sm:py-2 bg-primary text-white text-sm font-medium rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 <i className="fas fa-eye mr-2"></i>
                 View Resume
@@ -640,7 +638,7 @@ export default function OnboardingDetail() {
                   }
                 }}
                 disabled={updating}
-                className="px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full sm:w-auto inline-flex items-center justify-center px-4 py-2.5 sm:py-2 bg-success text-white text-sm font-medium rounded-lg hover:bg-success-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 <i className="fas fa-download mr-2"></i>
                 Download Resume
@@ -651,24 +649,24 @@ export default function OnboardingDetail() {
       )}
 
       
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
-        <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
+      <div className="bg-background-secondary p-4 sm:p-6 rounded-xl shadow-sm border border-neutral-200 mb-4 sm:mb-6">
+        <h2 className="text-base sm:text-lg font-semibold text-neutral-900 mb-3 sm:mb-4 flex items-center">
           <i className="fas fa-folder w-5 h-5 mr-2 text-neutral-600"></i>
           Uploaded Documents
         </h2>
         {documents.length === 0 ? (
-          <p className="text-neutral-600">No documents uploaded yet</p>
+          <p className="text-sm text-neutral-600">No documents uploaded yet</p>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
             {documents.map((doc) => (
-              <div key={doc.id} className="p-4 border border-neutral-200 rounded-lg">
-                <div className="flex items-start justify-between mb-2">
-                  <div className="flex-1">
-                    <h3 className="font-medium text-neutral-900">{doc.title}</h3>
-                    <p className="text-sm text-neutral-600">{doc.document_type}</p>
+              <div key={doc.id} className="p-3 sm:p-4 border border-neutral-200 rounded-lg min-w-0">
+                <div className="flex items-start justify-between gap-2 mb-2">
+                  <div className="flex-1 min-w-0">
+                    <h3 className="font-medium text-sm sm:text-base text-neutral-900 truncate">{doc.title}</h3>
+                    <p className="text-xs sm:text-sm text-neutral-600 truncate">{doc.document_type}</p>
                   </div>
-                  <div className="flex flex-col items-end gap-2">
-                    <i className="fas fa-file text-primary text-xl"></i>
+                  <div className="flex flex-col items-end gap-1.5 shrink-0">
+                    <i className="fas fa-file text-primary text-lg sm:text-xl"></i>
                     <button
                       onClick={async () => {
                         if (!profile) return
@@ -686,7 +684,7 @@ export default function OnboardingDetail() {
                           })
                         }
                       }}
-                      className="text-sm px-2 py-1 bg-primary/10 text-primary rounded hover:bg-primary hover:text-white transition-colors"
+                      className="text-xs px-2.5 py-1 bg-primary/10 text-primary rounded hover:bg-primary hover:text-white transition-colors cursor-pointer"
                     >
                       <i className="fas fa-eye mr-1"></i>
                       View
@@ -704,17 +702,17 @@ export default function OnboardingDetail() {
 
       
       {canManage && (
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
+        <div className="bg-background-secondary p-4 sm:p-6 rounded-xl shadow-sm border border-neutral-200">
+          <h2 className="text-base sm:text-lg font-semibold text-neutral-900 mb-3 sm:mb-4 flex items-center">
             <i className="fas fa-cog w-5 h-5 mr-2 text-neutral-600"></i>
             Actions
           </h2>
-          <div className="flex flex-wrap gap-4">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2.5 sm:gap-3">
             {onboarding.status === 'pending' && (
               <button
                 onClick={handleStartOnboarding}
                 disabled={updating}
-                className="px-6 py-3 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-2.5 sm:py-3 bg-primary text-white text-sm font-medium rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 <i className="fas fa-play mr-2"></i>
                 Start Onboarding
@@ -724,7 +722,7 @@ export default function OnboardingDetail() {
               <button
                 onClick={handleApprove}
                 disabled={updating}
-                className="px-6 py-3 bg-success text-white rounded-lg hover:bg-success-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-2.5 sm:py-3 bg-success text-white text-sm font-medium rounded-lg hover:bg-success-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 <i className="fas fa-check mr-2"></i>
                 Approve Onboarding
@@ -734,7 +732,7 @@ export default function OnboardingDetail() {
               <button
                 onClick={handleReject}
                 disabled={updating}
-                className="px-6 py-3 bg-error text-white rounded-lg hover:bg-error-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-2.5 sm:py-3 bg-error text-white text-sm font-medium rounded-lg hover:bg-error-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 <i className="fas fa-times mr-2"></i>
                 Reject Onboarding
@@ -743,7 +741,7 @@ export default function OnboardingDetail() {
             <button
               onClick={handleResetPassword}
               disabled={updating}
-              className="px-6 py-3 bg-warning text-white rounded-lg hover:bg-warning-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-2.5 sm:py-3 bg-warning text-white text-sm font-medium rounded-lg hover:bg-warning-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               <i className="fas fa-key mr-2"></i>
               Set/Reset Password

@@ -428,7 +428,7 @@ export default function CreateOnboarding() {
   const canEditReportingManager = ['administrator', 'organization', 'hr'].includes(profile?.role || '')
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-3 py-4 sm:p-6">
+    <div className="mx-auto w-full max-w-7xl pb-6 pt-2 sm:pt-4">
       {/* Header */}
       <div className="mb-5 flex items-center gap-3 sm:mb-8 sm:gap-4">
         <button
@@ -945,14 +945,14 @@ export default function CreateOnboarding() {
           <button
             type="button"
             onClick={() => void attemptNavigation('/hrms/onboarding')}
-            className="rounded-lg border border-neutral-300 bg-white px-6 py-3 text-neutral-700 transition-colors hover:bg-neutral-50 cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center rounded-lg border border-neutral-300 bg-white px-6 py-3 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-50 cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="rounded-lg bg-primary px-6 py-3 text-white transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center rounded-lg bg-primary px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
           >
             {submitting ? (
               <>

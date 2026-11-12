@@ -164,14 +164,12 @@ export default function CreateOffboarding() {
   // Early returns AFTER all hooks
   if (!profile || !canAccess) {
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="text-center py-12">
-          <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
-            <i className="fas fa-ban text-error text-2xl"></i>
-          </div>
-          <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
-          <p className="text-neutral-600">Only Administrator, Organization, and HR roles can create offboarding.</p>
+      <div className="mx-auto w-full max-w-7xl py-12 text-center">
+        <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
+          <i className="fas fa-ban text-error text-2xl" aria-hidden="true"></i>
         </div>
+        <h2 className="text-xl sm:text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
+        <p className="text-sm sm:text-base text-neutral-600">Only Administrator, Organization, and HR roles can create offboarding.</p>
       </div>
     )
   }
@@ -214,52 +212,51 @@ export default function CreateOffboarding() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-6">
-      
-      <div className="mb-8 flex items-center">
+    <div className="mx-auto w-full max-w-7xl pb-6 pt-2 sm:pt-4">
+      <div className="mb-5 sm:mb-8 flex items-center gap-3">
         <button
           type="button"
           onClick={() => void attemptNavigation('/hrms/offboarding')}
-          className="mr-4 text-neutral-600 hover:text-neutral-900"
+          aria-label="Back to Offboarding"
+          className="h-10 w-10 rounded-lg border border-neutral-200 bg-white flex items-center justify-center text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50 shrink-0 cursor-pointer"
         >
-          <i className="fas fa-arrow-left text-xl"></i>
+          <i className="fas fa-arrow-left text-base" aria-hidden="true"></i>
         </button>
-        <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-          <i className="fas fa-user-minus text-white text-xl"></i>
+        <div className="hidden sm:flex w-11 h-11 bg-primary rounded-xl items-center justify-center shadow-sm shrink-0">
+          <i className="fas fa-user-minus text-white text-lg" aria-hidden="true"></i>
         </div>
-        <div>
-          <h1 className="text-4xl font-bold text-neutral-800 mb-2">Create Offboarding</h1>
-          <p className="text-neutral-600 text-lg">Plan exit workflow and assign ownership</p>
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-3xl lg:text-4xl font-bold text-neutral-800 truncate">Create Offboarding</h1>
+          <p className="text-neutral-600 text-sm sm:text-base mt-0.5">Plan exit workflow and assign ownership</p>
         </div>
       </div>
 
       {error && (
-        <div className="mb-6 rounded-lg border border-error/20 bg-error/10 px-4 py-3 text-error">
-          <i className="fas fa-exclamation-circle mr-2"></i>
+        <div className="mb-4 sm:mb-6 rounded-lg border border-error/20 bg-error/10 px-4 py-3 text-sm text-error">
+          <i className="fas fa-exclamation-circle mr-2" aria-hidden="true"></i>
           {error}
         </div>
       )}
 
       {(showNoEmployees || showNoChecklists) && (
-        <div className="mb-6 rounded-lg border border-warning/20 bg-warning/10 px-4 py-3 text-warning">
-          <i className="fas fa-info-circle mr-2"></i>
+        <div className="mb-4 sm:mb-6 rounded-lg border border-warning/20 bg-warning/10 px-4 py-3 text-sm text-warning">
+          <i className="fas fa-info-circle mr-2" aria-hidden="true"></i>
           {showNoEmployees
             ? 'No eligible employees found for offboarding.'
             : 'No offboarding checklists available. Please create one first.'}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="bg-background-secondary border rounded-lg shadow-lg p-6">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          
+      <form onSubmit={handleSubmit} className="bg-background-secondary border border-neutral-200 rounded-xl shadow-sm p-4 sm:p-6">
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
           <div className="lg:col-span-2">
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
+            <label className="block text-sm font-medium text-neutral-700 mb-1.5 sm:mb-2">
               Employee <span className="text-error">*</span>
             </label>
             <select
               value={formData.userId}
               onChange={(event) => setFormData((prev) => ({ ...prev, userId: event.target.value }))}
-              className="w-full rounded-lg border border-neutral-300 px-4 py-3 focus:ring-2 focus:ring-primary outline-none text-neutral-900 bg-white"
+              className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 sm:px-4 sm:py-3 text-base sm:text-sm focus:ring-2 focus:ring-primary outline-none text-neutral-900 bg-white"
               required
               disabled={showNoEmployees}
             >
@@ -271,39 +268,37 @@ export default function CreateOffboarding() {
               ))}
             </select>
             {selectedEmployee && (
-              <div className="mt-3 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-700">
-                <p className="font-medium text-neutral-900">{selectedEmployee.name}</p>
-                <p className="text-neutral-600">{selectedEmployee.email}</p>
-                <p className="text-neutral-600">
+              <div className="mt-3 rounded-lg border border-neutral-200 bg-neutral-50 p-3 sm:p-4 text-sm text-neutral-700 min-w-0">
+                <p className="font-medium text-neutral-900 break-words">{selectedEmployee.name}</p>
+                <p className="text-neutral-600 text-xs sm:text-sm break-all">{selectedEmployee.email}</p>
+                <p className="text-neutral-600 text-xs sm:text-sm mt-0.5 break-words">
                   {selectedEmployee.designation || 'Role N/A'} • {selectedEmployee.department || 'Department N/A'}
                 </p>
               </div>
             )}
           </div>
 
-          
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
+            <label className="block text-sm font-medium text-neutral-700 mb-1.5 sm:mb-2">
               Exit Date <span className="text-error">*</span>
             </label>
             <input
               type="date"
               value={formData.exitDate}
               onChange={(event) => setFormData((prev) => ({ ...prev, exitDate: event.target.value }))}
-              className="w-full rounded-lg border border-neutral-300 px-4 py-3 focus:ring-2 focus:ring-primary outline-none text-neutral-900"
+              className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 sm:px-4 sm:py-3 text-base sm:text-sm focus:ring-2 focus:ring-primary outline-none text-neutral-900"
               required
             />
           </div>
 
-          
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
+            <label className="block text-sm font-medium text-neutral-700 mb-1.5 sm:mb-2">
               Offboarding Checklist <span className="text-error">*</span>
             </label>
             <select
               value={formData.checklistTemplateId}
               onChange={(event) => setFormData((prev) => ({ ...prev, checklistTemplateId: event.target.value }))}
-              className="w-full rounded-lg border border-neutral-300 px-4 py-3 focus:ring-2 focus:ring-primary outline-none text-neutral-900 bg-white"
+              className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 sm:px-4 sm:py-3 text-base sm:text-sm focus:ring-2 focus:ring-primary outline-none text-neutral-900 bg-white"
               required
               disabled={showNoChecklists}
             >
@@ -316,9 +311,8 @@ export default function CreateOffboarding() {
             </select>
           </div>
 
-          
           <div className="lg:col-span-2">
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
+            <label className="block text-sm font-medium text-neutral-700 mb-1.5 sm:mb-2">
               Exit Reason <span className="text-error">*</span>
             </label>
             <textarea
@@ -332,7 +326,7 @@ export default function CreateOffboarding() {
                 setFormData((prev) => ({ ...prev, exitReason: value }))
               }}
               rows={4}
-              className="w-full rounded-lg border border-neutral-300 px-4 py-3 focus:ring-2 focus:ring-primary outline-none text-neutral-900"
+              className="resize-none w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 sm:px-4 sm:py-3 text-base sm:text-sm focus:ring-2 focus:ring-primary outline-none text-neutral-900"
               placeholder="Describe the reason for exit..."
               required
             />
@@ -342,16 +336,15 @@ export default function CreateOffboarding() {
             </p>
           </div>
 
-          
           <div className="lg:col-span-2">
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
+            <label className="block text-sm font-medium text-neutral-700 mb-1.5 sm:mb-2">
               Assigned HR <span className="text-error">*</span>
             </label>
             {profile.role === 'hr' ? (
-              <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-neutral-800">
-                <p className="font-semibold">{profile.name}</p>
-                <p className="text-sm text-neutral-600">{profile.email}</p>
-                <p className="text-sm text-neutral-500 mt-2">
+              <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3 sm:p-4 text-neutral-800 min-w-0">
+                <p className="font-semibold text-sm sm:text-base break-words">{profile.name}</p>
+                <p className="text-xs sm:text-sm text-neutral-600 break-all">{profile.email}</p>
+                <p className="text-xs sm:text-sm text-neutral-500 mt-1.5">
                   HR assignments are locked because you are creating this offboarding as the assigned HR.
                 </p>
               </div>
@@ -359,7 +352,7 @@ export default function CreateOffboarding() {
               <select
                 value={formData.assignedHrId}
                 onChange={(event) => setFormData((prev) => ({ ...prev, assignedHrId: event.target.value }))}
-                className="w-full rounded-lg border border-neutral-300 px-4 py-3 focus:ring-2 focus:ring-primary outline-none text-neutral-900 bg-white"
+                className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 sm:px-4 sm:py-3 text-base sm:text-sm focus:ring-2 focus:ring-primary outline-none text-neutral-900 bg-white"
                 required
               >
                 <option value="">Select HR manager</option>
@@ -373,28 +366,27 @@ export default function CreateOffboarding() {
           </div>
         </div>
 
-        
-        <div className="mt-8 flex justify-end gap-4">
+        <div className="mt-6 sm:mt-8 flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 sm:gap-4">
           <button
             type="button"
             onClick={() => void attemptNavigation('/hrms/offboarding')}
-            className="rounded-lg border border-neutral-300 px-6 py-3 text-neutral-700 hover:bg-neutral-50 transition-colors"
+            className="w-full sm:w-auto inline-flex items-center justify-center rounded-lg border border-neutral-300 px-6 py-2.5 sm:py-3 text-sm font-medium text-neutral-700 hover:bg-neutral-50 transition-colors cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting || showNoEmployees || showNoChecklists}
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-6 py-3 text-white shadow-lg transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-6 py-2.5 sm:py-3 text-sm font-medium text-white shadow-sm transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
           >
             {submitting ? (
               <>
-                <i className="fas fa-spinner fa-spin"></i>
+                <i className="fas fa-spinner fa-spin" aria-hidden="true"></i>
                 Creating...
               </>
             ) : (
               <>
-                <i className="fas fa-check"></i>
+                <i className="fas fa-check" aria-hidden="true"></i>
                 Create Offboarding
               </>
             )}

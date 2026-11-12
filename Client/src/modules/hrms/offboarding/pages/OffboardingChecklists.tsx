@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useProfile } from '@shared/hooks/useProfile'
 import { OnboardingService } from '@hrms/onboarding/api/onboardingService'
 import type { ChecklistItem, OffboardingChecklist } from '@hrms/types'
+import Loader from '@shared/components/Loader'
+import { PageBanner } from '@shared/components/ui/PageBanner'
 import Swal from 'sweetalert2'
 
 type ChecklistItemDraft = Omit<ChecklistItem, 'description'> & {
@@ -174,46 +176,41 @@ export default function OffboardingChecklists() {
 
   if (!canManage) {
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="text-center py-12">
-          <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
-            <i className="fas fa-ban text-error text-2xl"></i>
-          </div>
-          <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
-          <p className="text-neutral-600">Only Organization accounts can manage offboarding checklists.</p>
+      <div className="mx-auto w-full max-w-7xl py-12 text-center">
+        <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
+          <i className="fas fa-ban text-error text-2xl" aria-hidden="true"></i>
         </div>
+        <h2 className="text-xl sm:text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
+        <p className="text-sm sm:text-base text-neutral-600">Only Organization accounts can manage offboarding checklists.</p>
       </div>
     )
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-6">
-      <div className="mb-8">
-        <div className="flex items-center mb-2">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-list-check text-white text-xl"></i>
-          </div>
-          <h1 className="text-4xl font-bold text-neutral-800">Offboarding Checklists</h1>
-        </div>
-        <p className="text-neutral-600 text-lg">Create reusable templates and mark the default offboarding checklist.</p>
-      </div>
+    <div className="mx-auto w-full max-w-7xl pb-6">
+      <PageBanner
+        title="Offboarding Checklists"
+        titleSize="lg"
+        subtitle="Create reusable templates and mark the default offboarding checklist."
+        icon={<i className="fas fa-list-check" aria-hidden="true" />}
+      />
 
       {error && (
-        <div className="mb-6 rounded-lg border border-error/20 bg-error/10 px-4 py-3 text-error">
-          <i className="fas fa-exclamation-circle mr-2"></i>
+        <div className="mb-4 sm:mb-6 rounded-lg border border-error/20 bg-error/10 px-4 py-3 text-sm text-error">
+          <i className="fas fa-exclamation-circle mr-2" aria-hidden="true"></i>
           {error}
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <form onSubmit={handleSubmit} className="bg-background-secondary border rounded-lg shadow-lg p-6 space-y-6">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
+        <form onSubmit={handleSubmit} className="bg-background-secondary border border-neutral-200 rounded-xl shadow-sm p-4 sm:p-6 space-y-5 sm:space-y-6">
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">Checklist Name</label>
             <input
               type="text"
               value={name}
               onChange={(event) => setName(event.target.value)}
-              className="w-full rounded-lg border border-neutral-300 px-4 py-3 focus:ring-2 focus:ring-primary outline-none text-neutral-900"
+              className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 sm:px-4 text-base sm:text-sm focus:ring-2 focus:ring-primary outline-none text-neutral-900"
               placeholder="e.g., Exit Compliance Checklist"
               required
             />
@@ -228,22 +225,22 @@ export default function OffboardingChecklists() {
               disabled={checklists.length === 0}
               className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
             />
-            <label htmlFor="default-checklist" className="text-sm text-neutral-700">
+            <label htmlFor="default-checklist" className="text-sm text-neutral-700 cursor-pointer">
               Set as default checklist
             </label>
           </div>
 
-          <div className="rounded-lg border border-dashed border-neutral-300 p-4 space-y-4">
-            <p className="font-medium text-neutral-900">Checklist Items</p>
+          <div className="rounded-lg border border-dashed border-neutral-300 p-3 sm:p-4 space-y-4">
+            <p className="font-medium text-neutral-900 text-sm sm:text-base">Checklist Items</p>
 
-            <div className="grid grid-cols-1 gap-4">
+            <div className="grid grid-cols-1 gap-3 sm:gap-4">
               <div>
                 <label className="block text-xs font-semibold text-neutral-600 mb-1">Title</label>
                 <input
                   type="text"
                   value={itemDraft.title}
                   onChange={(event) => setItemDraft((prev) => ({ ...prev, title: event.target.value }))}
-                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary outline-none text-neutral-900"
+                  className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base sm:text-sm focus:ring-2 focus:ring-primary outline-none text-neutral-900"
                   placeholder="e.g., Collect ID card"
                 />
               </div>
@@ -253,10 +250,10 @@ export default function OffboardingChecklists() {
                   value={itemDraft.description}
                   onChange={(event) => setItemDraft((prev) => ({ ...prev, description: event.target.value }))}
                   rows={2}
-                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary outline-none text-neutral-900"
+                  className="resize-none w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base sm:text-sm focus:ring-2 focus:ring-primary outline-none text-neutral-900"
                 />
               </div>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2">
                 <div>
                   <label className="block text-xs font-semibold text-neutral-600 mb-1">Assignee Role</label>
                   <select
@@ -264,14 +261,14 @@ export default function OffboardingChecklists() {
                     onChange={(event) =>
                       setItemDraft((prev) => ({ ...prev, assignee_role: event.target.value as ChecklistItemDraft['assignee_role'] }))
                     }
-                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary outline-none text-neutral-900 bg-white"
+                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-base sm:text-sm focus:ring-2 focus:ring-primary outline-none text-neutral-900 bg-white"
                   >
                     <option value="hr">HR</option>
                     <option value="manager">Manager</option>
                     <option value="agent">Employee</option>
                   </select>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 pt-1">
                   <input
                     id="item-required"
                     type="checkbox"
@@ -279,7 +276,7 @@ export default function OffboardingChecklists() {
                     onChange={(event) => setItemDraft((prev) => ({ ...prev, required: event.target.checked }))}
                     className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
                   />
-                  <label htmlFor="item-required" className="text-sm text-neutral-700">
+                  <label htmlFor="item-required" className="text-sm text-neutral-700 cursor-pointer">
                     Required
                   </label>
                 </div>
@@ -287,9 +284,9 @@ export default function OffboardingChecklists() {
               <button
                 type="button"
                 onClick={addItem}
-                className="inline-flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-sm text-primary hover:bg-primary/20 transition-colors"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-4 py-2 text-sm font-medium text-primary hover:bg-primary/20 transition-colors cursor-pointer"
               >
-                <i className="fas fa-plus"></i>
+                <i className="fas fa-plus" aria-hidden="true"></i>
                 Add Item
               </button>
             </div>
@@ -297,16 +294,20 @@ export default function OffboardingChecklists() {
             {items.length > 0 && (
               <div className="space-y-2">
                 {items.map((item) => (
-                  <div key={item.id} className="flex items-start justify-between rounded border border-neutral-200 px-3 py-2">
-                    <div>
-                      <p className="text-sm font-medium text-neutral-900">
+                  <div key={item.id} className="flex items-start justify-between gap-3 rounded-lg border border-neutral-200 bg-white px-3 py-2.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-neutral-900 break-words">
                         {item.title}{' '}
                         {item.required && <span className="text-xs text-error font-normal">• Required</span>}
                       </p>
-                      {item.description && <p className="text-xs text-neutral-600">{item.description}</p>}
-                      <p className="text-xs text-neutral-500 capitalize">Assigned to: {item.assignee_role}</p>
+                      {item.description && <p className="text-xs text-neutral-600 break-words mt-0.5">{item.description}</p>}
+                      <p className="text-xs text-neutral-500 capitalize mt-0.5">Assigned to: {item.assignee_role}</p>
                     </div>
-                    <button type="button" onClick={() => removeItem(item.id)} className="text-xs text-error hover:underline">
+                    <button
+                      type="button"
+                      onClick={() => removeItem(item.id)}
+                      className="shrink-0 text-xs font-medium text-error hover:underline cursor-pointer py-0.5"
+                    >
                       Remove
                     </button>
                   </div>
@@ -315,11 +316,11 @@ export default function OffboardingChecklists() {
             )}
           </div>
 
-          <div className="flex justify-end gap-3 pt-2">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 sm:gap-3 pt-2">
             <button
               type="button"
               onClick={resetForm}
-              className="rounded-lg border border-neutral-300 px-4 py-3 text-neutral-700 hover:bg-neutral-50 transition-colors"
+              className="w-full sm:w-auto inline-flex items-center justify-center rounded-lg border border-neutral-300 px-4 py-2.5 text-sm font-medium text-neutral-700 hover:bg-neutral-50 transition-colors cursor-pointer"
               disabled={submitting}
             >
               Reset
@@ -327,16 +328,16 @@ export default function OffboardingChecklists() {
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-white shadow-lg hover:bg-primary-dark disabled:opacity-60"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-primary-dark disabled:opacity-60 cursor-pointer"
             >
               {submitting ? (
                 <>
-                  <i className="fas fa-spinner fa-spin"></i>
+                  <i className="fas fa-spinner fa-spin" aria-hidden="true"></i>
                   Saving...
                 </>
               ) : (
                 <>
-                  <i className="fas fa-save"></i>
+                  <i className="fas fa-save" aria-hidden="true"></i>
                   Save Checklist
                 </>
               )}
@@ -344,65 +345,66 @@ export default function OffboardingChecklists() {
           </div>
         </form>
 
-        <div className="bg-background-secondary border rounded-lg shadow-lg p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-neutral-900">Existing Checklists</h2>
-            <p className="text-sm text-neutral-500">{checklists.length} template(s)</p>
+        <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-sm p-4 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base sm:text-lg font-semibold text-neutral-900">Existing Checklists</h2>
+            <p className="text-xs sm:text-sm text-neutral-500">{checklists.length} template(s)</p>
           </div>
 
           {loading ? (
-            <div className="py-12 text-center text-neutral-600">
-              <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-              <p className="mt-2">Loading checklists...</p>
-            </div>
+            <Loader embedded />
           ) : checklists.length === 0 ? (
-            <div className="py-12 text-center text-neutral-600">
-              <p className="text-lg font-semibold text-neutral-800 mb-2">No checklists yet</p>
-              <p>Create your first checklist using the form to the left.</p>
+            <div className="py-10 sm:py-12 text-center text-neutral-600">
+              <p className="text-base sm:text-lg font-semibold text-neutral-800 mb-2">No checklists yet</p>
+              <p className="text-sm">Create your first checklist using the form.</p>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-3 sm:space-y-4">
               {checklists.map((checklist) => (
-                <div key={checklist.id} className="border border-neutral-200 rounded-lg p-4">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <h3 className="font-semibold text-neutral-900">
+                <div key={checklist.id} className="border border-neutral-200 bg-white rounded-lg p-3 sm:p-4">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="font-semibold text-neutral-900 text-sm sm:text-base break-words">
                         {checklist.name}{' '}
                         {checklist.is_default && (
-                          <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                          <span className="ml-1.5 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                             Default
                           </span>
                         )}
                       </h3>
-                      <p className="text-sm text-neutral-500">{checklist.items.length} items</p>
+                      <p className="text-xs sm:text-sm text-neutral-500">{checklist.items.length} items</p>
                     </div>
                     {!checklist.is_default && (
-                      <button type="button" onClick={() => handleSetDefault(checklist.id)} className="text-sm text-primary hover:underline">
+                      <button
+                        type="button"
+                        onClick={() => handleSetDefault(checklist.id)}
+                        className="self-start text-xs sm:text-sm text-primary hover:underline cursor-pointer shrink-0"
+                      >
                         Set as default
                       </button>
                     )}
                   </div>
-                  <div className="flex gap-2 mt-2">
+                  <div className="flex flex-wrap gap-2 mt-2.5">
                     <button
                       type="button"
                       onClick={() => handleEdit(checklist)}
-                      className="text-xs bg-primary/10 text-primary px-2 py-1 rounded hover:bg-primary/20"
+                      className="text-xs bg-primary/10 text-primary px-2.5 py-1.5 rounded-md hover:bg-primary/20 cursor-pointer font-medium"
                     >
                       <i className="fas fa-edit mr-1"></i> Edit
                     </button>
                     <button
                       type="button"
                       onClick={() => handleDelete(checklist.id)}
-                      className="text-xs bg-error/10 text-error px-2 py-1 rounded hover:bg-error/20"
+                      className="text-xs bg-error/10 text-error px-2.5 py-1.5 rounded-md hover:bg-error/20 cursor-pointer font-medium"
                     >
                       <i className="fas fa-trash mr-1"></i> Delete
                     </button>
                   </div>
-                  <div className="mt-3 space-y-1 text-sm text-neutral-600">
+                  <div className="mt-3 space-y-1 text-xs sm:text-sm text-neutral-600">
                     {checklist.items.slice(0, 4).map((item) => (
-                      <div key={item.id} className="flex items-center gap-2">
-                        <i className="fas fa-circle text-[6px] text-neutral-400"></i>
-                        <span>{item.title}</span>
+                      <div key={item.id} className="flex items-center gap-2 min-w-0">
+                        <i className="fas fa-circle text-[6px] text-neutral-400 shrink-0"></i>
+                        <span className="truncate">{item.title}</span>
                       </div>
                     ))}
                     {checklist.items.length > 4 && (

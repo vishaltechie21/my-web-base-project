@@ -2,6 +2,8 @@ import React from 'react'
 
 export type StatusBadgeVariant =
   | 'pending'
+  | 'in_progress'
+  | 'completed'
   | 'approved'
   | 'rejected'
   | 'cancelled'
@@ -29,6 +31,16 @@ const STATUS_MAP: Record<string, StatusConfig> = {
     badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
     iconClass: 'fa-clock',
     defaultLabel: 'Pending',
+  },
+  in_progress: {
+    badgeClass: 'bg-sky-50 text-sky-800 border-sky-200',
+    iconClass: 'fa-spinner',
+    defaultLabel: 'In Progress',
+  },
+  completed: {
+    badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    iconClass: 'fa-check-circle',
+    defaultLabel: 'Completed',
   },
   approved: {
     badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
