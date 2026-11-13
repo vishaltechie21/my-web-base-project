@@ -3,6 +3,7 @@ import { AuthContext } from './auth-context'
 import type { AuthContextValue } from './auth-context'
 import { requestNotificationPermission, removeFcmToken } from '@core/realtime/firebase-messaging'
 import { API_BASE_URL } from '@core/http/api'
+import { clearStoredSession, getStoredSession, persistSession, type SessionStorageType } from './sessionPersistence'
 
 // Unified session type for all users
 type UnifiedSession = {
@@ -17,16 +18,7 @@ type UnifiedSession = {
 }
 
 function getInitialSession(): UnifiedSession | null {
-  try {
-    const saved = localStorage.getItem('user_session')
-    if (saved) {
-      const parsed = JSON.parse(saved) as UnifiedSession
-      if (parsed?.token) return parsed
-    }
-  } catch {
-    // ignore
-  }
-  return null
+  return getStoredSession<UnifiedSession>()?.session ?? null
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -35,29 +27,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let isMounted = true
+    let sessionStorageType: SessionStorageType | null = null
 
     async function init() {
       try {
-        const savedSession = localStorage.getItem('user_session')
+        const storedSession = getStoredSession<UnifiedSession>()
+        const savedSession = storedSession?.session
+        sessionStorageType = storedSession?.storageType ?? null
 
-        if (savedSession) {
+        if (savedSession?.token) {
           try {
-            const parsed = JSON.parse(savedSession) as UnifiedSession
-
-            if (!parsed.token) {
-              localStorage.removeItem('user_session')
-              if (isMounted) setSession(null)
-              return
-            }
-
             const response = await fetch(`${API_BASE_URL}/api/auth/session`, {
               headers: {
-                'Authorization': `Bearer ${parsed.token}`
+                'Authorization': 'Bearer ' + savedSession.token
               }
             })
 
             if (response.status === 403 || response.status === 401) {
-              localStorage.removeItem('user_session')
+              clearStoredSession()
               if (isMounted) setSession(null)
               return
             }
@@ -67,30 +54,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               if (data.success) {
                 const validSession: UnifiedSession = {
                   ...data.user,
-                  token: parsed.token,
-                  session_id: parsed.session_id
+                  token: savedSession.token,
+                  session_id: savedSession.session_id
                 }
                 if (isMounted) {
                   setSession(validSession)
-                  localStorage.setItem('user_session', JSON.stringify(validSession))
+                  persistSession(validSession, sessionStorageType === 'local')
                 }
               } else {
-                localStorage.removeItem('user_session')
+                clearStoredSession()
                 if (isMounted) setSession(null)
               }
             } else {
-              localStorage.removeItem('user_session')
+              clearStoredSession()
               if (isMounted) setSession(null)
             }
           } catch (_e) {
             void _e
-            localStorage.removeItem('user_session')
+            clearStoredSession()
             if (isMounted) setSession(null)
           }
         }
       } catch (_e) {
         void _e
-        localStorage.removeItem('user_session')
+        clearStoredSession()
         if (isMounted) setSession(null)
       } finally {
         if (isMounted) setLoading(false)
@@ -125,13 +112,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const response = await fetch(`${API_BASE_URL}/api/auth/session`, {
           headers: {
-            'Authorization': `Bearer ${session.token}`
+            'Authorization': 'Bearer ' + session.token
           }
         })
 
         if (response.status === 403 || response.status === 401) {
           setSession(null)
-          localStorage.removeItem('user_session')
+          clearStoredSession()
           window.dispatchEvent(new CustomEvent('sessionUpdated'))
         }
       } catch (_e) {
@@ -161,7 +148,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await fetch(`${API_BASE_URL}/api/auth/activity`, {
           method: 'POST',
           headers: {
-            'Authorization': `Bearer ${session.token}`,
+            'Authorization': 'Bearer ' + session.token,
             'Content-Type': 'application/json'
           }
         })
@@ -194,7 +181,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { status, message } = customEvent.detail || {}
       if (status === 403 || message?.includes('revoked')) {
         setSession(null)
-        localStorage.removeItem('user_session')
+        clearStoredSession()
         window.dispatchEvent(new CustomEvent('sessionUpdated'))
       }
     }
@@ -214,7 +201,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             const data = await clone.json()
             if (data.error?.includes('revoked')) {
               setSession(null)
-              localStorage.removeItem('user_session')
+              clearStoredSession()
               window.dispatchEvent(new CustomEvent('sessionUpdated'))
             }
           } catch (_e) {
@@ -252,11 +239,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       loading,
       isAuthenticated,
       currentRole,
-      async signInWithPassword({ email, password }: { email: string; password: string }) {
+      async signInWithPassword({ email, password, rememberMe }: { email: string; password: string; rememberMe: boolean }) {
         try {
           let clientIp: string | null = null;
-          let clientCity: string | null = null;
-          let clientCountry: string | null = null;
+          const clientCity: string | null = null;
+          const clientCountry: string | null = null;
           
           // Fast non-blocking IP lookup with short timeout (server automatically detects IP/location as fallback)
           try {
@@ -297,7 +284,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
 
           setSession(newSession)
-          localStorage.setItem('user_session', JSON.stringify(newSession))
+          persistSession(newSession, rememberMe)
 
           // Dispatch custom event to notify components of session update
           setTimeout(() => {
@@ -324,7 +311,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               method: 'POST',
               headers: { 
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${session.token}` 
+                'Authorization': 'Bearer ' + session.token
               },
               body: JSON.stringify({ sessionId: session.session_id })
             })
@@ -333,7 +320,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
         }
         setSession(null)
-        localStorage.removeItem('user_session')
+        clearStoredSession()
         setTimeout(() => {
           window.dispatchEvent(new CustomEvent('sessionUpdated'))
         }, 0)
