@@ -3,6 +3,8 @@ import { useProfile } from '@shared/hooks/useProfile'
 import { OnboardingManagementService } from '@hrms/onboarding/api/onboardingManagementService'
 import type { OnboardingListItem, ChecklistItem } from '@hrms/types'
 import Loader from '@shared/components/Loader'
+import { PageBanner } from '@shared/components/ui/PageBanner'
+import StatusBadge from '@shared/components/ui/StatusBadge'
 
 export default function MyOnboardingStatus() {
   const { data: profile } = useProfile()
@@ -34,14 +36,12 @@ export default function MyOnboardingStatus() {
 
   if (!onboarding) {
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="text-center py-12">
-          <div className="w-16 h-16 bg-info/10 rounded-full flex items-center justify-center mx-auto mb-4">
-            <i className="fas fa-info-circle text-info text-2xl"></i>
-          </div>
-          <h2 className="text-2xl font-bold text-neutral-900 mb-2">No Onboarding Found</h2>
-          <p className="text-neutral-600">You don't have an active onboarding process.</p>
+      <div className="mx-auto w-full max-w-7xl py-12 text-center">
+        <div className="w-16 h-16 bg-info/10 rounded-full flex items-center justify-center mx-auto mb-4">
+          <i className="fas fa-info-circle text-info text-2xl" aria-hidden="true"></i>
         </div>
+        <h2 className="text-xl sm:text-2xl font-bold text-neutral-900 mb-2">No Onboarding Found</h2>
+        <p className="text-sm sm:text-base text-neutral-600">You don't have an active onboarding process.</p>
       </div>
     )
   }
@@ -51,62 +51,40 @@ export default function MyOnboardingStatus() {
   const totalItems = checklistItems.length
   const progressPercent = totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'completed':
-        return 'bg-success/10 text-success'
-      case 'in_progress':
-        return 'bg-warning/10 text-warning'
-      case 'rejected':
-        return 'bg-error/10 text-error'
-      case 'pending':
-      default:
-        return 'bg-neutral-200 text-neutral-600'
-    }
-  }
-
   return (
-    <div className="mx-auto w-full max-w-7xl p-6">
-      
-      <div className="mb-8 flex items-center">
-        <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-          <i className="fas fa-user-check text-white text-xl"></i>
+    <div className="mx-auto w-full max-w-7xl pb-6">
+      <PageBanner
+        title="My Onboarding Status"
+        titleSize="lg"
+        subtitle="Track your onboarding progress"
+        icon={<i className="fas fa-user-check" aria-hidden="true" />}
+      />
+
+      <div className="bg-background-secondary p-4 sm:p-6 rounded-xl shadow-sm border border-neutral-200 mb-4 sm:mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 className="text-base sm:text-lg font-semibold text-neutral-900">Current Status</h2>
+          <StatusBadge status={onboarding.status} size="md" />
         </div>
         <div>
-          <h1 className="text-4xl font-bold text-neutral-800 mb-2">My Onboarding Status</h1>
-          <p className="text-neutral-600 text-lg">Track your onboarding progress</p>
-        </div>
-      </div>
-
-      
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-neutral-900">Current Status</h2>
-          <span className={`px-4 py-2 rounded-lg ${getStatusColor(onboarding.status)}`}>
-            {onboarding.status.replace('_', ' ').toUpperCase()}
-          </span>
-        </div>
-        <div className="mb-4">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium text-neutral-700">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <span className="text-xs sm:text-sm font-medium text-neutral-700">
               {completedItems} of {totalItems} items completed
             </span>
-            <span className="text-sm font-medium text-primary">{progressPercent}%</span>
+            <span className="text-xs sm:text-sm font-semibold text-primary tabular-nums">{progressPercent}%</span>
           </div>
-          <div className="w-full bg-neutral-200 rounded-full h-3">
+          <div className="w-full bg-neutral-200 rounded-full h-2.5 sm:h-3">
             <div
-              className="bg-primary h-3 rounded-full transition-all"
+              className="bg-primary h-2.5 sm:h-3 rounded-full transition-all"
               style={{ width: `${progressPercent}%` }}
             ></div>
           </div>
         </div>
       </div>
 
-      
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-        <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
-          <i className="fas fa-tasks w-5 h-5 mr-2 text-neutral-600"></i>
-          Onboarding Checklist
+      <div className="bg-background-secondary p-4 sm:p-6 rounded-xl shadow-sm border border-neutral-200">
+        <h2 className="text-base sm:text-lg font-semibold text-neutral-900 mb-4 flex items-center gap-2">
+          <i className="fas fa-tasks text-neutral-600" aria-hidden="true"></i>
+          <span>Onboarding Checklist</span>
         </h2>
         <div className="space-y-3">
           {checklistItems.map((item: ChecklistItem) => {
@@ -116,19 +94,20 @@ export default function MyOnboardingStatus() {
             return (
               <div
                 key={item.id}
-                className={`p-4 border rounded-lg ${isCompleted ? 'bg-success/5 border-success/20' : 'bg-neutral-50 border-neutral-200'
-                  }`}
+                className={`p-3 sm:p-4 border rounded-lg ${
+                  isCompleted ? 'bg-success/5 border-success/20' : 'bg-neutral-50 border-neutral-200'
+                }`}
               >
                 <div className="flex items-start gap-3">
-                  <div className={`mt-1 ${isCompleted ? 'text-success' : 'text-neutral-400'}`}>
-                    <i className={`fas ${isCompleted ? 'fa-check-circle' : 'fa-circle'} text-xl`}></i>
+                  <div className={`mt-0.5 shrink-0 ${isCompleted ? 'text-success' : 'text-neutral-400'}`}>
+                    <i className={`fas ${isCompleted ? 'fa-check-circle' : 'fa-circle'} text-lg sm:text-xl`}></i>
                   </div>
-                  <div className="flex-1">
-                    <h3 className={`font-medium ${isCompleted ? 'text-success line-through' : 'text-neutral-900'}`}>
+                  <div className="min-w-0 flex-1">
+                    <h3 className={`text-sm sm:text-base font-medium break-words ${isCompleted ? 'text-success line-through' : 'text-neutral-900'}`}>
                       {item.title}
                     </h3>
                     {item.description && (
-                      <p className="text-sm text-neutral-600 mt-1">{item.description}</p>
+                      <p className="text-xs sm:text-sm text-neutral-600 mt-1 break-words">{item.description}</p>
                     )}
                     {isCompleted && progress?.completed_at && (
                       <p className="text-xs text-neutral-500 mt-1">
