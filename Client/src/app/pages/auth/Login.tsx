@@ -69,7 +69,7 @@ export default function Login() {
     if (passErr) { setPasswordError(passErr); return }
     setSubmitting(true)
     setError(null)
-    const { error } = await signInWithPassword({ email, password })
+    const { error } = await signInWithPassword({ email, password, rememberMe })
     setSubmitting(false)
     if (error) { setError(error); return }
     setTimeout(() => navigate('/', { replace: true }), 100)
