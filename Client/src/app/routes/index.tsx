@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { matchPath, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import Loader from '@shared/components/Loader';
 import AppLayout from '@app/layout/AppLayout';
@@ -31,8 +31,66 @@ const HrmsRoutes = lazy(() => import('./hrms.routes'));
 const AccountsRoutes = lazy(() => import('./accounts.routes'));
 const AdminRoutes = lazy(() => import('./admin.routes'));
 
+const LOADING_TIMEOUT_MS = 15000;
+
 function matchesAny(pathname: string, patterns: readonly string[]): boolean {
   return patterns.some((pattern) => matchPath({ path: pattern, end: true }, pathname) !== null);
+}
+
+/** Becomes true when `isLoading` has stayed true for longer than `ms`. */
+function useLoadingTimeout(isLoading: boolean, ms = LOADING_TIMEOUT_MS): boolean {
+  const [timedOut, setTimedOut] = useState(false);
+
+  useEffect(() => {
+    if (!isLoading) {
+      setTimedOut(false);
+      return;
+    }
+    const timer = setTimeout(() => setTimedOut(true), ms);
+    return () => clearTimeout(timer);
+  }, [isLoading, ms]);
+
+  return timedOut;
+}
+
+function LoadError({ message }: { message?: string | null }) {
+  const { signOut } = useAuth();
+
+  const handleSignOut = async () => {
+    try {
+      await signOut();
+    } finally {
+      window.location.assign('/login');
+    }
+  };
+
+  return (
+    <div
+      style={{
+        minHeight: '100vh',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 12,
+        padding: 24,
+        textAlign: 'center',
+      }}
+    >
+      <h2 style={{ margin: 0 }}>Unable to load your workspace</h2>
+      <p style={{ margin: 0, maxWidth: 420, opacity: 0.75 }}>
+        {message || 'The server took too long to respond. Please check your connection and try again.'}
+      </p>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button type="button" onClick={() => window.location.reload()}>
+          Retry
+        </button>
+        <button type="button" onClick={handleSignOut}>
+          Sign out
+        </button>
+      </div>
+    </div>
+  );
 }
 
 function ProtectedModuleDispatcher() {
@@ -71,16 +129,37 @@ function ProtectedModuleDispatcher() {
 
 function RootRedirect() {
   const { isAuthenticated, loading: sessionLoading } = useAuth();
-  const { data: profile, loading: profileLoading } = useProfile();
+  const { data: profile, loading: profileLoading, error: profileError } = useProfile();
   const { hasPermission, isLoading: permissionsLoading } = usePermissions();
   const { hasFeature, isLoading: featuresLoading } = useFeatures();
   const { can, isLoading: authzLoading } = useAuthorizationAccess();
 
-  if (sessionLoading || profileLoading || permissionsLoading || featuresLoading || authzLoading) {
+  const isLoading =
+    sessionLoading || profileLoading || permissionsLoading || featuresLoading || authzLoading;
+  const timedOut = useLoadingTimeout(isLoading);
+
+  if (isLoading) {
+    if (timedOut) {
+      console.error('[RootRedirect] loading stuck', {
+        sessionLoading,
+        profileLoading,
+        permissionsLoading,
+        featuresLoading,
+        authzLoading,
+      });
+      return <LoadError />;
+    }
     return <Loader label="Loading..." fullScreen />;
   }
 
-  if (!isAuthenticated || !profile) {
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (!profile) {
+    if (profileError) {
+      return <LoadError message={profileError} />;
+    }
     return <Navigate to="/login" replace />;
   }
 
@@ -89,16 +168,32 @@ function RootRedirect() {
 }
 
 function DashboardRoute() {
-  const { data: profile, loading: profileLoading } = useProfile();
+  const { data: profile, loading: profileLoading, error: profileError } = useProfile();
   const { hasPermission, isLoading: permissionsLoading } = usePermissions();
   const { hasFeature, isLoading: featuresLoading } = useFeatures();
   const { can, isLoading: authzLoading } = useAuthorizationAccess();
 
-  if (profileLoading || permissionsLoading || featuresLoading || authzLoading) {
+  const isLoading = profileLoading || permissionsLoading || featuresLoading || authzLoading;
+  const timedOut = useLoadingTimeout(isLoading);
+
+  if (isLoading) {
+    if (timedOut) {
+      // Tells you exactly which provider is stuck
+      console.error('[DashboardRoute] loading stuck', {
+        profileLoading,
+        permissionsLoading,
+        featuresLoading,
+        authzLoading,
+      });
+      return <LoadError />;
+    }
     return <Loader label="..." fullScreen />;
   }
 
   if (!profile) {
+    if (profileError) {
+      return <LoadError message={profileError} />;
+    }
     return <Navigate to="/login" replace />;
   }
 

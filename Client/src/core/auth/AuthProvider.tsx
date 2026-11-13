@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AuthContext } from './auth-context'
 import type { AuthContextValue } from './auth-context'
-import { requestNotificationPermission, removeFcmToken } from '@core/realtime/firebase-messaging'
 import { API_BASE_URL } from '@core/http/api'
 import { clearStoredSession, getStoredSession, persistSession, type SessionStorageType } from './sessionPersistence'
 
@@ -91,20 +90,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  useEffect(() => {
-    const initializeNotifications = async () => {
-      if (session?.user_id && !loading) {
-        try {
-          await requestNotificationPermission(session.user_id as string)
-        } catch (_error) {
-          void _error
-        }
-      }
-    }
-
-    initializeNotifications()
-  }, [session?.user_id, loading])
-
+  // Periodic session validation
   useEffect(() => {
     if (!session?.token) return
 
@@ -129,6 +115,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(intervalId)
   }, [session?.token])
 
+  // Activity tracking
   useEffect(() => {
     if (!session?.token) return
 
@@ -141,9 +128,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (now - lastActivityUpdate < ACTIVITY_THROTTLE) {
         return
       }
-      
+
       lastActivityUpdate = now
-      
+
       try {
         await fetch(`${API_BASE_URL}/api/auth/activity`, {
           method: 'POST',
@@ -190,28 +177,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('authError', handleAuthError)
   }, [])
 
+  // Detect revoked sessions on any 403 response
   useEffect(() => {
     const originalFetch = window.fetch
     window.fetch = async function (...args) {
-      try {
-        const response = await originalFetch.apply(this, args)
-        if (response.status === 403) {
-          const clone = response.clone()
-          try {
-            const data = await clone.json()
-            if (data.error?.includes('revoked')) {
-              setSession(null)
-              clearStoredSession()
-              window.dispatchEvent(new CustomEvent('sessionUpdated'))
-            }
-          } catch (_e) {
-            void _e
+      // FIX: errors are no longer swallowed + request is no longer re-sent
+      const response = await originalFetch.apply(this, args)
+      if (response.status === 403) {
+        const clone = response.clone()
+        try {
+          const data = await clone.json()
+          if (data.error?.includes('revoked')) {
+            setSession(null)
+            clearStoredSession()
+            window.dispatchEvent(new CustomEvent('sessionUpdated'))
           }
+        } catch (_e) {
+          void _e
         }
-        return response
-      } catch (_error) {
-        return originalFetch.apply(this, args)
       }
+      return response
     }
 
     return () => {
@@ -244,8 +229,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           let clientIp: string | null = null;
           const clientCity: string | null = null;
           const clientCountry: string | null = null;
-          
-          // Fast non-blocking IP lookup with short timeout (server automatically detects IP/location as fallback)
+
+          // Fast non-blocking IP lookup with short timeout (server detects IP as fallback)
           try {
             const controller = new AbortController()
             const timer = setTimeout(() => controller.abort(), 400)
@@ -262,9 +247,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ 
-              email, 
-              password, 
+            body: JSON.stringify({
+              email,
+              password,
               clientIp,
               clientCity,
               clientCountry
@@ -286,7 +271,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setSession(newSession)
           persistSession(newSession, rememberMe)
 
-          // Dispatch custom event to notify components of session update
+          // Notify components of session update
           setTimeout(() => {
             window.dispatchEvent(new CustomEvent('sessionUpdated'))
           }, 0)
@@ -298,18 +283,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       },
       async signOut() {
-        if (session?.user_id) {
-          try {
-            await removeFcmToken(session.user_id);
-          } catch (_e) {
-            void _e
-          }
-        }
         if (session?.session_id && session?.token) {
           try {
             await fetch(`${API_BASE_URL}/api/auth/logout`, {
               method: 'POST',
-              headers: { 
+              headers: {
                 'Content-Type': 'application/json',
                 'Authorization': 'Bearer ' + session.token
               },

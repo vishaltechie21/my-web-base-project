@@ -3,10 +3,23 @@ import { UserService } from '@shared/api/userService'
 import type { CrmUserProfile } from '@shared/types/user'
 import { mapToCrmUserProfile } from '@shared/types/user'
 import { supabase } from '@core/supabase/client'
+import { readStoredSessionRaw, withTimeout } from '@core/http/api'
+
+const PROFILE_TIMEOUT_MS = 10000
+const ORG_TOKEN_TIMEOUT_MS = 8000
+
+function clearBrokenSession() {
+  try {
+    localStorage.removeItem('user_session')
+    sessionStorage.removeItem('user_session')
+  } catch {
+    // ignore
+  }
+}
 
 function getInitialCachedProfile(): CrmUserProfile | null {
   try {
-    const savedSession = localStorage.getItem('user_session')
+    const savedSession = readStoredSessionRaw()
     if (savedSession) {
       const parsed = JSON.parse(savedSession)
       if (parsed?.user_id) {
@@ -77,7 +90,7 @@ async function fetchSharedProfile(forceFresh = false): Promise<CrmUserProfile | 
     sharedError = null
 
     try {
-      const savedSession = localStorage.getItem('user_session')
+      const savedSession = readStoredSessionRaw()
       let userId: string | null = null
 
       if (savedSession) {
@@ -86,7 +99,7 @@ async function fetchSharedProfile(forceFresh = false): Promise<CrmUserProfile | 
           userId = parsed.user_id
         } catch (e) {
           console.error('Error parsing session:', e)
-          localStorage.removeItem('user_session')
+          clearBrokenSession()
         }
       }
 
@@ -97,7 +110,12 @@ async function fetchSharedProfile(forceFresh = false): Promise<CrmUserProfile | 
         return null
       }
 
-      const user = await UserService.getCurrentUserProfile(forceFresh)
+      // 10s timeout so a stalled request can never keep the spinner forever
+      const user = await withTimeout(
+        UserService.getCurrentUserProfile(forceFresh),
+        PROFILE_TIMEOUT_MS,
+        'Profile request',
+      )
       if (!user) {
         sharedProfile = null
         sharedLoading = false
@@ -109,15 +127,22 @@ async function fetchSharedProfile(forceFresh = false): Promise<CrmUserProfile | 
 
       if (profile && !profile.organization_token && profile.organization_id) {
         try {
-          const { data: orgData, error: orgError } = await supabase
-            .from('users')
-            .select('organization_token')
-            .eq('id', profile.organization_id)
-            .single()
+          const { data: orgData, error: orgError } = await withTimeout(
+            Promise.resolve(
+              supabase
+                .from('users')
+                .select('organization_token')
+                .eq('id', profile.organization_id)
+                .single(),
+            ),
+            ORG_TOKEN_TIMEOUT_MS,
+            'Organization token request',
+          )
           if (!orgError && orgData?.organization_token) {
             profile.organization_token_inherited = orgData.organization_token
           }
         } catch (orgErr) {
+          // Non-critical: never block the app because of this
           console.error('Error fetching org token inherited:', orgErr)
         }
       }
@@ -179,4 +204,3 @@ export function useProfile() {
 
   return { data, loading, error, refetch: () => fetchSharedProfile(true) }
 }
-

@@ -11,6 +11,12 @@ import { AuthorizationContext } from './authorization-context';
 import { isEnforcedAuthMode } from './authorizationService';
 import type { OrganizationPermission } from '@shared/types/user';
 import { evaluateModuleAction } from '@shared/utils/moduleActionMap';
+import { withTimeout } from '@core/http/api';
+
+// App uses its own JWT session and an anonymous Supabase client, so RLS usually
+// blocks realtime user updates. Turn this on only after Supabase auth is set up.
+const ENABLE_REALTIME_AUTHZ = false;
+const AUTHZ_TIMEOUT_MS = 10000;
 
 /**
  * Outermost authz context — must wrap PermissionProvider and FeatureProvider
@@ -19,6 +25,7 @@ import { evaluateModuleAction } from '@shared/utils/moduleActionMap';
  */
 export function AuthorizationProvider({ children }: { children: ReactNode }) {
   const { data: user, loading: profileLoading } = useProfile();
+  const userId = user?.id ?? null;
   const [bundle, setBundle] = useState<AuthorizationBundle | null>(getInitialBundleData);
   const [authLoading, setAuthLoading] = useState(() => !getInitialBundleData());
   const isAuthEnforced = bundle !== null && isEnforcedAuthMode(bundle.auth_mode);
@@ -44,7 +51,7 @@ export function AuthorizationProvider({ children }: { children: ReactNode }) {
   );
 
   const loadAuthorization = useCallback(async () => {
-    if (!user) {
+    if (!userId) {
       setBundle(null);
       setAuthLoading(false);
       return;
@@ -54,7 +61,11 @@ export function AuthorizationProvider({ children }: { children: ReactNode }) {
       setAuthLoading(true);
     }
     try {
-      const nextBundle = await fetchAuthorizationBundle();
+      const nextBundle = await withTimeout(
+        fetchAuthorizationBundle(),
+        AUTHZ_TIMEOUT_MS,
+        'Authorization request',
+      );
       setBundle(nextBundle);
     } catch (error) {
       console.error('Error loading authorization bundle:', error);
@@ -62,26 +73,26 @@ export function AuthorizationProvider({ children }: { children: ReactNode }) {
     } finally {
       setAuthLoading(false);
     }
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => {
     void loadAuthorization();
   }, [loadAuthorization]);
 
   useEffect(() => {
-    if (!user) {
+    if (!ENABLE_REALTIME_AUTHZ || !userId) {
       return;
     }
 
     const channel = supabase
-      .channel(`user-authorization-${user.id}`)
+      .channel(`user-authorization-${userId}`)
       .on(
         'postgres_changes',
         {
           event: 'UPDATE',
           schema: 'public',
           table: 'users',
-          filter: `id=eq.${user.id}`,
+          filter: `id=eq.${userId}`,
         },
         () => {
           void loadAuthorization();
@@ -92,7 +103,7 @@ export function AuthorizationProvider({ children }: { children: ReactNode }) {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user, loadAuthorization]);
+  }, [userId, loadAuthorization]);
 
   return (
     <AuthorizationContext.Provider
