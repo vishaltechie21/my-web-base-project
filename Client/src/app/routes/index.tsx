@@ -12,6 +12,7 @@ import { useAuthorizationAccess } from '@core/auth/authorization-context';
 import { useAuth } from '@core/auth/auth-context';
 import { resolveHomeRoute, resolveDashboardRoute } from '@shared/utils/resolveHomeRoute';
 import { getCanonicalRoute } from '@shared/utils/canonicalRoutes';
+import { clearStoredSession } from '@core/auth/sessionPersistence';
 import {
   ACCOUNTS_ROUTE_PATHS,
   ADMIN_ROUTE_PATHS,
@@ -134,32 +135,42 @@ function RootRedirect() {
   const { hasFeature, isLoading: featuresLoading } = useFeatures();
   const { can, isLoading: authzLoading } = useAuthorizationAccess();
 
-  const isLoading =
-    sessionLoading || profileLoading || permissionsLoading || featuresLoading || authzLoading;
-  const timedOut = useLoadingTimeout(isLoading);
+  // 1. Wait ONLY for auth session check from storage / token
+  if (sessionLoading) {
+    return <Loader label="Loading..." fullScreen />;
+  }
 
-  if (isLoading) {
+  // 2. Unauthenticated visitors go straight to /login immediately without waiting!
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  // 3. User is authenticated — now wait for profile & permissions to resolve target module route
+  const isResolving = profileLoading || permissionsLoading || featuresLoading || authzLoading;
+  const timedOut = useLoadingTimeout(isResolving, 8000);
+
+  if (isResolving) {
     if (timedOut) {
-      console.error('[RootRedirect] loading stuck', {
-        sessionLoading,
+      console.warn('[RootRedirect] resolution timed out', {
         profileLoading,
         permissionsLoading,
         featuresLoading,
         authzLoading,
       });
-      return <LoadError />;
-    }
-    return <Loader label="Loading..." fullScreen />;
-  }
-
-  if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
-  }
-
-  if (!profile) {
-    if (profileError) {
+      // If profile is available, navigate to home even if background permissions timed out
+      if (profile) {
+        const home = resolveHomeRoute(profile, hasPermission, hasFeature, can);
+        return <Navigate to={home} replace />;
+      }
       return <LoadError message={profileError} />;
     }
+    return <Loader label="Loading workspace..." fullScreen />;
+  }
+
+  // 4. Stale session where profile could not be loaded (e.g. 401 Unauthorized / expired token)
+  if (!profile) {
+    console.warn('[RootRedirect] Session active but profile not found. Clearing stale session.', profileError);
+    clearStoredSession();
     return <Navigate to="/login" replace />;
   }
 
@@ -174,26 +185,26 @@ function DashboardRoute() {
   const { can, isLoading: authzLoading } = useAuthorizationAccess();
 
   const isLoading = profileLoading || permissionsLoading || featuresLoading || authzLoading;
-  const timedOut = useLoadingTimeout(isLoading);
+  const timedOut = useLoadingTimeout(isLoading, 8000);
 
   if (isLoading) {
     if (timedOut) {
-      // Tells you exactly which provider is stuck
-      console.error('[DashboardRoute] loading stuck', {
+      console.warn('[DashboardRoute] loading timed out', {
         profileLoading,
         permissionsLoading,
         featuresLoading,
         authzLoading,
       });
-      return <LoadError />;
+      if (profile) {
+        return <Dashboard />;
+      }
+      return <LoadError message={profileError} />;
     }
     return <Loader label="..." fullScreen />;
   }
 
   if (!profile) {
-    if (profileError) {
-      return <LoadError message={profileError} />;
-    }
+    clearStoredSession();
     return <Navigate to="/login" replace />;
   }
 

@@ -19,7 +19,7 @@ interface ProfileDropdownProps {
 }
 
 export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel }: ProfileDropdownProps) {
-  const { signOut } = useAuth()
+  const { user, signOut } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const { attemptNavigation } = useNavigationGuard()
@@ -120,62 +120,77 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
 
         
         {isOpen && (
-          <div className="absolute right-0 top-24 w-74 bg-white rounded-lg shadow-lg border border-neutral-200 z-[9999] overflow-hidden">
-            
-            <div className="px-4 py-3 border-b border-neutral-200 bg-gradient-to-r from-primary/5 to-primary/10">
-              <div className="flex items-center gap-3">
-                <Avatar
-                  name={userData?.name || 'User'}
-                  imageSrc={avatarImage !== undefined ? avatarImage : userData?.profileImage ?? null}
-                  size="lg"
-                />
-                <div>
-                  <div className="text-sm font-semibold text-neutral-900">{userData?.name || 'User'}</div>
-                  <div className="text-xs text-neutral-500">{userData?.designation || formatRoleLabel(userData?.role ?? null)}</div>
+          <>
+            <div
+              className="fixed inset-0 z-[9998]"
+              onClick={() => setIsOpen(false)}
+            />
+            <div className="absolute right-0 top-full mt-2 w-72 sm:w-80 max-w-[calc(100vw-24px)] bg-white rounded-xl shadow-xl border border-neutral-200 z-[9999] overflow-hidden">
+              <div className="px-4 py-3.5 border-b border-neutral-200 bg-gradient-to-r from-primary-50/60 via-white to-primary-50/20">
+                <div className="flex items-center gap-3">
+                  <Avatar
+                    name={userData?.name || 'User'}
+                    imageSrc={avatarImage !== undefined ? avatarImage : userData?.profileImage ?? null}
+                    size="md"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-bold text-neutral-900 truncate">{userData?.name || 'User'}</div>
+                    {user?.email && <div className="text-xs text-neutral-500 truncate">{user.email}</div>}
+                    <div className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary-50 text-primary border border-primary/20">
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                      {userData?.designation || formatRoleLabel(userData?.role ?? null)}
+                    </div>
+                  </div>
                 </div>
               </div>
+
+              <div className="p-1.5 space-y-0.5">
+                <button
+                  onClick={async () => {
+                    if (signOutGuard.disabled) {
+                      await Swal.fire({
+                        title: 'Finish Editing',
+                        text: signOutGuard.message,
+                        icon: 'info',
+                        confirmButtonText: 'OK'
+                      })
+                      return
+                    }
+                    setIsOpen(false)
+                    const profilePath = activeModule === 'hrms' || location.pathname.startsWith('/hrms') 
+                      ? '/hrms/profile' 
+                      : '/profile'
+                    await attemptNavigation(profilePath)
+                  }}
+                  disabled={signOutGuard.disabled}
+                  aria-disabled={signOutGuard.disabled}
+                  className={`flex w-full items-center gap-2.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors duration-150 ${
+                    signOutGuard.disabled 
+                      ? 'text-neutral-400 cursor-not-allowed' 
+                      : 'text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 cursor-pointer'
+                  }`}
+                >
+                  <i className="fa-solid fa-user-gear w-4 text-neutral-400" aria-hidden />
+                  <span>Profile Settings</span>
+                </button>
+
+                <div className="border-t border-neutral-100 my-1" />
+
+                <button
+                  onClick={handleLogoutClick}
+                  className={`flex w-full items-center gap-2.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors duration-150 ${
+                    signOutGuard.disabled 
+                      ? 'text-neutral-400 cursor-not-allowed' 
+                      : 'text-error hover:bg-error-light cursor-pointer'
+                  }`}
+                  aria-disabled={signOutGuard.disabled}
+                >
+                  <i className="fa-solid fa-right-from-bracket w-4 text-error" aria-hidden />
+                  <span>Sign out</span>
+                </button>
+              </div>
             </div>
-
-            
-            <div className="py-2">
-              <button
-                onClick={async () => {
-                  if (signOutGuard.disabled) {
-                    await Swal.fire({
-                      title: 'Finish Editing',
-                      text: signOutGuard.message,
-                      icon: 'info',
-                      confirmButtonText: 'OK'
-                    })
-                    return
-                  }
-                  setIsOpen(false)
-                  // Navigate to HRMS profile if in HRMS module, otherwise to regular profile
-                  const profilePath = activeModule === 'hrms' || location.pathname.startsWith('/hrms') 
-                    ? '/hrms/profile' 
-                    : '/profile'
-                  await attemptNavigation(profilePath)
-                }}
-                disabled={signOutGuard.disabled}
-                aria-disabled={signOutGuard.disabled}
-                className={`flex w-full items-center gap-3 px-4 py-2 text-sm transition-colors duration-200 ${signOutGuard.disabled ? 'text-neutral-400 cursor-not-allowed' : 'text-neutral-700 hover:bg-neutral-50 cursor-pointer'}`}
-              >
-                <i className={`fa-solid fa-user-cog w-4 ${signOutGuard.disabled ? 'text-neutral-400' : 'text-neutral-400'}`} aria-hidden></i>
-                <span>Profile Settings</span>
-              </button>
-
-              <div className="border-t border-neutral-200 my-1"></div>
-
-              <button
-                onClick={handleLogoutClick}
-                className={`flex w-full items-center gap-3 px-4 py-2 text-sm transition-colors duration-200 ${signOutGuard.disabled ? 'text-neutral-400 cursor-not-allowed' : 'text-error hover:bg-error-light cursor-pointer'}`}
-                aria-disabled={signOutGuard.disabled}
-              >
-                <i className={`fa-solid fa-right-from-bracket w-4 ${signOutGuard.disabled ? 'text-neutral-400' : 'text-error'}`} aria-hidden></i>
-                <span>Sign out</span>
-              </button>
-            </div>
-          </div>
+          </>
         )}
       </div>
     </>

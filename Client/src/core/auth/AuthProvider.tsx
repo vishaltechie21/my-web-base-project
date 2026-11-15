@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AuthContext } from './auth-context'
 import type { AuthContextValue } from './auth-context'
-import { API_BASE_URL } from '@core/http/api'
+import { API_BASE_URL, fetchWithTimeout } from '@core/http/api'
 import { clearStoredSession, getStoredSession, persistSession, type SessionStorageType } from './sessionPersistence'
 
 // Unified session type for all users
@@ -36,11 +36,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (savedSession?.token) {
           try {
-            const response = await fetch(`${API_BASE_URL}/api/auth/session`, {
+            const response = await fetchWithTimeout(`${API_BASE_URL}/api/auth/session`, {
               headers: {
                 'Authorization': 'Bearer ' + savedSession.token
               }
-            })
+            }, 6000)
 
             if (response.status === 403 || response.status === 401) {
               clearStoredSession()

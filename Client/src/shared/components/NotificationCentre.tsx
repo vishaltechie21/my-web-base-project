@@ -305,23 +305,20 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
       
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2.5 text-white/80 hover:text-white hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-white/20 rounded-xl transition-all duration-200 cursor-pointer"
+        className="relative flex items-center justify-center h-8 w-8 rounded-full border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 hover:border-neutral-300 text-neutral-600 hover:text-primary transition-all duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-2xs"
         aria-label="Notifications"
       >
-        <i className="fa-solid fa-bell text-xl animate-bell-ring" aria-hidden></i>
+        <i className="fa-solid fa-bell text-xs sm:text-sm text-neutral-600 hover:text-primary transition-colors" aria-hidden></i>
 
-        
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 bg-error text-white text-xs rounded-full min-w-[20px] h-5 px-1.5 flex items-center justify-center font-bold shadow-lg">
+          <span className="absolute -top-1 -right-1 bg-error text-white text-[10px] rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center font-bold shadow-xs">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
       </button>
 
-      
       {isOpen && (
         <>
-          
           <div
             className="fixed inset-0 z-[9998]"
             onClick={() => setIsOpen(false)}
@@ -329,7 +326,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
 
           <div
             ref={popupRef}
-            className="fixed right-4 top-24 w-96 bg-white rounded-xl shadow-2xl border border-neutral-300 z-[9999] overflow-hidden"
+            className="absolute right-0 top-full mt-2 w-80 sm:w-96 max-w-[calc(100vw-24px)] bg-white rounded-xl shadow-xl border border-neutral-200 z-[9999] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             
