@@ -11,6 +11,7 @@ export interface DataTableColumn<T> {
   icon?: string // FontAwesome icon class (e.g. 'fa-user')
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   render?: (value: any, item: T, index: number) => React.ReactNode
+  cell?: (item: T) => React.ReactNode
   sortable?: boolean
   className?: string
   headerClassName?: string
@@ -85,6 +86,10 @@ export interface DataTableProps<T> {
   // Mobile fallback via ResponsiveTable
   mobileFallback?: boolean
   renderMobileCard?: (item: T, index: number) => React.ReactNode
+
+  // Backward compatibility aliases
+  searchable?: boolean
+  emptyMessage?: string
 }
 
 export default function DataTable<T extends { id: string | number }>({
@@ -107,13 +112,15 @@ export default function DataTable<T extends { id: string | number }>({
   paginationMode = 'pages',
   showItemsPerPageSelector = true,
   showSearch = true,
+  searchable,
   searchPlaceholder = 'Search...',
   searchKeys = [],
   loading = false,
   skeletonRows = 6,
   emptyState,
-  emptyTitle = 'No records match your filters',
+  emptyTitle: initialEmptyTitle,
   emptyDescription,
+  emptyMessage,
   emptyIcon = 'fa-folder-open',
   stickyHeader = false,
   maxHeightClassName = '',
@@ -128,6 +135,8 @@ export default function DataTable<T extends { id: string | number }>({
   mobileFallback = false,
   renderMobileCard,
 }: DataTableProps<T>) {
+  const emptyTitle = initialEmptyTitle || emptyMessage || 'No records match your filters'
+  const isSearchActive = searchable !== undefined ? searchable : showSearch
   const sourceData = useMemo(() => rows ?? data ?? [], [rows, data])
 
   const [searchQuery, setSearchQuery] = useState('')
@@ -154,7 +163,7 @@ export default function DataTable<T extends { id: string | number }>({
 
   // 1. Filter data based on internal search query
   const filteredData = useMemo(() => {
-    if (!showSearch || !searchQuery.trim()) return sourceData
+    if (!isSearchActive || !searchQuery.trim()) return sourceData
 
     const query = searchQuery.toLowerCase().trim()
     return sourceData.filter((item) => {
@@ -168,7 +177,7 @@ export default function DataTable<T extends { id: string | number }>({
         return String(val).toLowerCase().includes(query)
       })
     })
-  }, [sourceData, searchQuery, searchKeys, showSearch])
+  }, [sourceData, searchQuery, searchKeys, isSearchActive])
 
   useEffect(() => {
     setCurrentPage(1)
@@ -243,6 +252,7 @@ export default function DataTable<T extends { id: string | number }>({
       inDl: col.inDl ?? idx > 0,
       renderDl: col.renderDl,
       render: (item, rowIdx) => {
+        if (col.cell) return col.cell(item)
         const rawVal = (item as Record<string, unknown>)[String(col.key)]
         return col.render ? col.render(rawVal, item, rowIdx) : ((rawVal ?? '—') as React.ReactNode)
       },
@@ -277,7 +287,7 @@ export default function DataTable<T extends { id: string | number }>({
   const headerPaddingClass = isCompact ? 'py-2.5 px-3.5' : 'py-3 px-4'
   const cellPaddingClass = isCompact ? 'py-2 px-3.5' : 'py-3 px-4'
   const hasHeaderToolbar =
-    showSearch ||
+    isSearchActive ||
     Boolean(bulkActions && bulkActions.length > 0) ||
     showItemsPerPageSelector ||
     showDensityToggle ||
@@ -313,7 +323,7 @@ export default function DataTable<T extends { id: string | number }>({
           {hasHeaderToolbar && (
             <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
               {/* Optional Table Search Input */}
-              {showSearch && (
+              {isSearchActive && (
                 <div className="relative min-w-[200px] sm:min-w-[220px]">
                   <input
                     type="search"
@@ -563,7 +573,9 @@ export default function DataTable<T extends { id: string | number }>({
 
                       {columns.map((col, colIdx) => {
                         const rawValue = (item as Record<string, unknown>)[String(col.key)]
-                        const cellContent = col.render
+                        const cellContent = col.cell
+                          ? col.cell(item)
+                          : col.render
                           ? col.render(rawValue, item, rowIdx)
                           : String(rawValue ?? '')
 
