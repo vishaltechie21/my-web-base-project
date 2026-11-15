@@ -630,7 +630,86 @@ export default function EmployeePayrollView({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile card list (<768px) */}
+        <div className="md:hidden divide-y divide-neutral-100">
+          {loadingRuns ? (
+            <div className="py-8 text-center text-neutral-500 text-xs">
+              Loading payslips...
+            </div>
+          ) : payslipRows.length === 0 ? (
+            <div className="py-8 text-center text-neutral-500 text-xs">
+              No monthly payslips generated yet.
+            </div>
+          ) : (
+            payslipRows.map((row) => (
+              <div key={row.id} className="p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-sm text-neutral-900">
+                    {MONTH_SHORT[(row.run.month || 1) - 1]} {row.run.year}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-teal-50 text-[#0D9488] border border-teal-200">
+                      {row.run.status.replace(/_/g, ' ')}
+                    </span>
+                    {row.status === 'on_hold' && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-100 text-amber-800">
+                        On Hold
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-xs bg-neutral-50 rounded-lg p-2.5">
+                  <div>
+                    <span className="text-neutral-500 text-[11px] block">Net Payable</span>
+                    <span className="font-mono font-extrabold text-sm text-emerald-700">
+                      ₹{Number(row.net_pay || 0).toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-neutral-500 text-[11px] block">Gross / Deductions</span>
+                    <span className="font-mono font-semibold text-neutral-800">
+                      ₹{Number(row.gross || 0).toLocaleString('en-IN')}{' '}
+                      <span className="text-rose-600 font-normal">
+                        (-₹{Number(row.total_deductions || 0).toLocaleString('en-IN')})
+                      </span>
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-[11px] text-neutral-500 font-mono">
+                  <span>{row.paid_days}/{row.days_in_month} paid • {row.lop_days} LOP</span>
+                  <div className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewRunEmpId(row.id)}
+                      className="px-2.5 py-1 rounded-lg bg-[#F4FBF9] hover:bg-[#0D9488] hover:text-white text-[#0D9488] border border-[#E2F2EE] font-semibold text-xs cursor-pointer transition-colors"
+                    >
+                      <i className="fas fa-eye mr-1" />
+                      Preview
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDirectDownloadPdf(row)}
+                      disabled={downloadingId === row.id}
+                      className="px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-semibold text-xs cursor-pointer disabled:opacity-50"
+                    >
+                      <i
+                        className={`fas ${
+                          downloadingId === row.id ? 'fa-spinner fa-spin' : 'fa-download'
+                        } mr-1`}
+                      />
+                      PDF
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop table (>=768px) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-neutral-50 border-b border-neutral-200 text-[11px] font-bold text-neutral-500 uppercase tracking-wider">

@@ -31,7 +31,7 @@ export default function EmployeeProfileHeader({
       <div className="mb-3 flex items-center justify-between gap-3">
         <button
           onClick={onBack}
-          className="inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 cursor-pointer"
+          className="inline-flex min-h-[40px] items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 cursor-pointer"
         >
           <i className="fas fa-arrow-left text-sm"></i>
           <span>Employees</span>
@@ -40,17 +40,79 @@ export default function EmployeeProfileHeader({
         {onEdit && (
           <button
             onClick={onEdit}
-            className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-700 shadow-sm transition-colors hover:bg-neutral-50 hover:text-primary cursor-pointer"
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3.5 py-2 text-sm font-medium text-neutral-700 shadow-2xs transition-colors hover:bg-neutral-50 hover:text-primary cursor-pointer"
           >
-            <i className="fas fa-edit"></i>
-            <span className="hidden sm:inline">Edit Profile</span>
-            <span className="sm:hidden">Edit</span>
+            <i className="fas fa-edit text-xs"></i>
+            <span>Edit</span>
+            <span className="hidden sm:inline">Profile</span>
           </button>
         )}
       </div>
 
-      {/* Profile card */}
-      <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm">
+      {/* Mobile Card (<640px) */}
+      <div className="block sm:hidden rounded-xl border border-neutral-200 bg-white p-4 shadow-2xs">
+        <div className="flex items-center">
+          {/* Avatar 56px */}
+          <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary text-xl font-bold text-white shadow-2xs">
+            {employee.profile_image ? (
+              <img
+                src={employee.profile_image}
+                alt={employee.name}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <span>{initial}</span>
+            )}
+          </div>
+
+          {/* Name + Badges (Role shown once) */}
+          <div className="min-w-0 flex-1 ml-3.5">
+            <h1 className="truncate text-lg font-semibold text-neutral-900 leading-snug">
+              {employee.name}
+            </h1>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold capitalize text-primary ring-1 ring-inset ring-primary/20">
+                {employee.role}
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold capitalize ring-1 ring-inset ${
+                  statusStyles[status] || statusStyles.active
+                }`}
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-current"></span>
+                {status}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Tappable Contact Chips in wrapping row */}
+        {(employee.email || employee.phone) && (
+          <div className="mt-3 flex flex-wrap gap-2 border-t border-neutral-100 pt-3">
+            {employee.email && (
+              <a
+                href={`mailto:${employee.email}`}
+                className="inline-flex min-h-[40px] max-w-full items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs font-medium text-neutral-700 transition-colors hover:border-primary/40 hover:bg-neutral-100 hover:text-primary"
+              >
+                <i className="fas fa-envelope text-xs text-neutral-400 shrink-0"></i>
+                <span className="truncate">{employee.email}</span>
+              </a>
+            )}
+            {employee.phone && (
+              <a
+                href={`tel:${employee.phone}`}
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs font-medium text-neutral-700 transition-colors hover:border-primary/40 hover:bg-neutral-100 hover:text-primary"
+              >
+                <i className="fas fa-phone text-xs text-neutral-400 shrink-0"></i>
+                <span>{employee.phone}</span>
+              </a>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Desktop Card (>=640px) */}
+      <div className="hidden sm:block overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm">
         <div className="h-20 bg-gradient-to-r from-primary to-primary/60 sm:h-28" />
 
         <div className="px-4 pb-5 sm:px-6">

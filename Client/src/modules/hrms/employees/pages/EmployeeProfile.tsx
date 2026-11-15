@@ -36,6 +36,7 @@ import Loader from '@shared/components/Loader'
 import EditEmployeeModal from './EditEmployeeModal'
 import TransferAgentsModal from '@shared/components/TransferAgentsModal'
 import { createEmployeeTimelineEvent } from '@shared/utils/employeeTimelineUtils'
+import ScrollableTabs from '@shared/components/ui/ScrollableTabs'
 
 type TabKey = 'overview' | 'timeline' | 'payroll'
 
@@ -430,7 +431,7 @@ export default function EmployeeProfile() {
   ]
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+    <div className="mx-auto w-full max-w-7xl px-3 py-3 sm:px-6 sm:py-6 lg:px-8 min-h-0 overflow-x-hidden pb-6 [padding-bottom:calc(1.5rem+env(safe-area-inset-bottom,0px))]">
       <EmployeeProfileHeader
         employee={employee}
         employeeData={employeeData}
@@ -438,29 +439,13 @@ export default function EmployeeProfile() {
         onEdit={canEdit ? () => setShowEditModal(true) : undefined}
       />
 
-      {/* Tabs (scrollable on mobile) */}
-      <div className="mb-4 sm:mb-6">
-        <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <nav className="inline-flex min-w-full gap-1 rounded-xl border border-neutral-200 bg-white p-1 shadow-sm sm:min-w-0">
-            {tabs
-              .filter((t) => t.visible)
-              .map((tab) => (
-                <button
-                  key={tab.key}
-                  onClick={() => setActiveTab(tab.key)}
-                  className={`flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium transition-colors cursor-pointer sm:flex-none ${
-                    activeTab === tab.key
-                      ? 'bg-primary text-white shadow-sm'
-                      : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
-                  }`}
-                >
-                  <i className={`fas ${tab.icon}`}></i>
-                  {tab.label}
-                </button>
-              ))}
-          </nav>
-        </div>
-      </div>
+      {/* Tabs */}
+      <ScrollableTabs
+        tabs={tabs.filter((t) => t.visible)}
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        containerClassName="mb-4 sm:mb-6"
+      />
 
       {activeTab === 'overview' ? (
         <EmployeeProfileOverview

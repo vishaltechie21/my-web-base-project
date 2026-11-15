@@ -90,35 +90,38 @@ function Card({
   )
 }
 
-function InfoItem({
-  icon,
+function ProfileInfoRow({
   label,
-  value
+  value,
+  isEmail
 }: {
-  icon: string
   label: string
-  value: string
+  value?: string | number | null | React.ReactNode
+  isEmail?: boolean
 }) {
+  const isEmpty = value === undefined || value === null || value === ''
   return (
-    <div className="flex items-start gap-3 rounded-lg bg-neutral-50 p-3">
-      <span className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md bg-white text-primary shadow-sm">
-        <i className={`fas ${icon} text-sm`}></i>
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">{label}</p>
-        <p className="mt-0.5 break-words text-sm font-semibold text-neutral-900 capitalize-first">
-          {value}
-        </p>
-      </div>
+    <div className="flex items-center justify-between gap-4 py-2.5 sm:py-0 sm:flex-col sm:items-start sm:gap-1">
+      <dt className="text-xs text-neutral-500 shrink-0">{label}</dt>
+      <dd
+        className={`text-sm font-medium text-neutral-900 text-right sm:text-left break-words ${
+          isEmail ? 'break-all' : ''
+        }`}
+      >
+        {isEmpty ? <span className="text-neutral-400 font-normal">—</span> : value}
+      </dd>
     </div>
   )
 }
 
 function InfoField({ label, value }: { label: string; value: string | React.ReactNode }) {
+  const isEmpty = value === undefined || value === null || value === ''
   return (
     <div className="flex items-start justify-between gap-4 py-2.5 first:pt-0 last:pb-0">
       <span className="text-sm text-neutral-500">{label}</span>
-      <div className="min-w-0 text-right text-sm font-medium text-neutral-900">{value}</div>
+      <div className="min-w-0 text-right text-sm font-medium text-neutral-900">
+        {isEmpty ? <span className="text-neutral-400 font-normal">—</span> : value}
+      </div>
     </div>
   )
 }
@@ -324,59 +327,46 @@ export default function EmployeeProfileOverview({
       <div className="space-y-4 sm:space-y-6 lg:col-span-2">
         {hasPersonal && (
           <Card title="Personal Information" icon="fa-user">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {employee.name && <InfoItem icon="fa-user" label="Full Name" value={employee.name} />}
-              {employee.email && <InfoItem icon="fa-envelope" label="Email" value={employee.email} />}
-              {employee.phone && <InfoItem icon="fa-phone" label="Phone" value={employee.phone} />}
-              {employeeData?.date_of_birth && (
-                <InfoItem
-                  icon="fa-calendar"
-                  label="Date of Birth"
-                  value={new Date(employeeData.date_of_birth).toLocaleDateString()}
-                />
-              )}
-              {employeeData?.address && (
-                <InfoItem icon="fa-map-marker-alt" label="Address" value={employeeData.address} />
-              )}
-              {employeeData?.city && <InfoItem icon="fa-city" label="City" value={employeeData.city} />}
-              {employeeData?.state && <InfoItem icon="fa-map" label="State" value={employeeData.state} />}
-              {employeeData?.pincode && (
-                <InfoItem icon="fa-mail-bulk" label="PIN Code" value={employeeData.pincode} />
-              )}
-            </div>
+            <dl className="divide-y divide-neutral-100 sm:divide-y-0 sm:grid sm:grid-cols-2 sm:gap-x-8 sm:gap-y-4">
+              <ProfileInfoRow label="Full Name" value={employee.name} />
+              <ProfileInfoRow label="Email" value={employee.email} isEmail />
+              <ProfileInfoRow label="Phone" value={employee.phone} />
+              <ProfileInfoRow
+                label="Date of Birth"
+                value={
+                  employeeData?.date_of_birth
+                    ? new Date(employeeData.date_of_birth).toLocaleDateString()
+                    : null
+                }
+              />
+              <ProfileInfoRow label="Address" value={employeeData?.address} />
+              <ProfileInfoRow label="City" value={employeeData?.city} />
+              <ProfileInfoRow label="State" value={employeeData?.state} />
+              <ProfileInfoRow label="PIN Code" value={employeeData?.pincode} />
+            </dl>
           </Card>
         )}
 
         {hasProfessional && (
           <Card title="Professional Details" icon="fa-briefcase">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {employeeData?.employee_id && (
-                <InfoItem icon="fa-id-badge" label="Employee ID" value={employeeData.employee_id} />
-              )}
-              {employeeData?.date_of_joining && (
-                <InfoItem
-                  icon="fa-calendar-check"
-                  label="Date of Joining"
-                  value={new Date(employeeData.date_of_joining).toLocaleDateString()}
-                />
-              )}
-              {employeeData?.department && (
-                <InfoItem icon="fa-building" label="Department" value={employeeData.department} />
-              )}
-              {(employeeData?.designation || employee.profile_type) && (
-                <InfoItem
-                  icon="fa-user-tie"
-                  label="Designation"
-                  value={employeeData?.designation || employee.profile_type || ''}
-                />
-              )}
-              {employeeData?.employment_type && (
-                <InfoItem icon="fa-clock" label="Employment Type" value={employeeData.employment_type} />
-              )}
-              {employmentStatus && (
-                <InfoItem icon="fa-check-circle" label="Employment Status" value={employmentStatus} />
-              )}
-            </div>
+            <dl className="divide-y divide-neutral-100 sm:divide-y-0 sm:grid sm:grid-cols-2 sm:gap-x-8 sm:gap-y-4">
+              <ProfileInfoRow label="Employee ID" value={employeeData?.employee_id} />
+              <ProfileInfoRow
+                label="Date of Joining"
+                value={
+                  employeeData?.date_of_joining
+                    ? new Date(employeeData.date_of_joining).toLocaleDateString()
+                    : null
+                }
+              />
+              <ProfileInfoRow label="Department" value={employeeData?.department} />
+              <ProfileInfoRow
+                label="Designation"
+                value={employeeData?.designation || employee.profile_type}
+              />
+              <ProfileInfoRow label="Employment Type" value={employeeData?.employment_type} />
+              <ProfileInfoRow label="Employment Status" value={employmentStatus} />
+            </dl>
           </Card>
         )}
 

@@ -38,3 +38,6 @@ coverage
 
 # Misc
 *.local
+
+# UI test shots
+docs/ui-shots/

@@ -150,16 +150,16 @@ export default function EmployeeTimelineView({
 
   if (error) {
     return (
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-        <div className="p-6">
-          <div className="flex items-center justify-center py-12">
+      <div className="bg-white rounded-xl shadow-2xs border border-neutral-200/80">
+        <div className="p-4 sm:p-6">
+          <div className="flex items-center justify-center py-8 sm:py-12">
             <div className="text-center">
               <i className="fas fa-exclamation-triangle text-error text-3xl mb-4"></i>
-              <h3 className="text-lg font-medium text-gray-900 mb-2">Error Loading Timeline</h3>
-              <p className="text-gray-600 mb-4">{error}</p>
+              <h3 className="text-base sm:text-lg font-medium text-neutral-900 mb-2">Error Loading Timeline</h3>
+              <p className="text-neutral-600 mb-4 text-xs sm:text-sm">{error}</p>
               <button
                 onClick={() => void loadEvents()}
-                className="bg-primary text-white px-4 py-2 rounded-md hover:bg-primary-dark transition-colors cursor-pointer"
+                className="bg-primary text-white px-4 py-2 text-xs sm:text-sm rounded-lg hover:bg-primary-dark transition-colors cursor-pointer"
               >
                 <i className="fas fa-refresh mr-2"></i>
                 Try Again
@@ -172,33 +172,32 @@ export default function EmployeeTimelineView({
   }
 
   return (
-    <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-      
-      <div className="p-6 border-b border-gray-200">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h2 className="text-xl font-semibold text-gray-900 flex items-center">
-              <i className="fas fa-history mr-3 text-primary"></i>
-              Timeline
-            </h2>
-          </div>
+    <div className="bg-white rounded-xl shadow-2xs border border-neutral-200/80">
+      <div className="p-4 sm:p-5 border-b border-neutral-100">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base sm:text-lg font-semibold text-neutral-900 flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <i className="fas fa-history text-sm"></i>
+            </span>
+            <span>Timeline</span>
+          </h2>
 
           <div className="flex items-center space-x-3">
-            <span className="text-sm text-gray-500">
+            <span className="text-xs sm:text-sm text-neutral-500">
               {events.length} events
             </span>
           </div>
         </div>
       </div>
 
-      
-      <div className="p-6 overflow-hidden">
+      <div className="p-4 sm:p-6 overflow-hidden">
         {events.length === 0 ? (
-          <div className="text-center py-12">
-            <div className="mx-auto w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mb-4">
-              <i className="fas fa-history text-gray-400 text-2xl"></i>
+          <div className="text-center py-8 sm:py-12">
+            <div className="mx-auto w-16 h-16 sm:w-20 sm:h-20 bg-neutral-100 rounded-full flex items-center justify-center mb-3">
+              <i className="fas fa-history text-neutral-400 text-xl sm:text-2xl"></i>
             </div>
-            <h3 className="text-lg font-medium text-gray-900 mb-2">No activities yet</h3>
+            <h3 className="text-sm sm:text-base font-medium text-neutral-900 mb-1">No activities yet</h3>
+            <p className="text-xs text-neutral-500">Activity and events will appear here as they occur.</p>
           </div>
         ) : (
           <div className="space-y-4">
