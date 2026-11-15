@@ -5,6 +5,7 @@ import { OffboardingService } from '@hrms/offboarding/api/offboardingService'
 import type { ChecklistItem, OffboardingListItem } from '@hrms/types'
 import Loader from '@shared/components/Loader'
 import StatusBadge from '@shared/components/ui/StatusBadge'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 import Swal from 'sweetalert2'
 
 export default function OffboardingDetail() {
@@ -254,80 +255,69 @@ export default function OffboardingDetail() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6 pt-2 sm:pt-4">
-      <div className="mb-5 sm:mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={() => navigate('/hrms/offboarding')}
-            aria-label="Back to Offboarding"
-            className="h-10 w-10 rounded-lg border border-neutral-200 bg-white flex items-center justify-center text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50 shrink-0 cursor-pointer"
-          >
-            <i className="fas fa-arrow-left text-base" aria-hidden="true"></i>
-          </button>
-          <div className="hidden sm:flex w-11 h-11 bg-primary rounded-xl items-center justify-center shadow-sm shrink-0">
-            <i className="fas fa-user-minus text-white text-lg" aria-hidden="true"></i>
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-xl sm:text-3xl lg:text-4xl font-bold text-neutral-800 truncate">
-              {offboarding.user?.name || 'Employee'}
-            </h1>
-            <p className="text-neutral-600 text-sm sm:text-base mt-0.5">
-              Offboarding overview &amp; checklist progress
-            </p>
-          </div>
-        </div>
-        <StatusBadge status={offboarding.status} size="md" className="self-start sm:self-auto" />
-      </div>
+    <div className="mx-auto w-full max-w-7xl">
+      <PageHeader
+        title={offboarding.user?.name || 'Employee Offboarding'}
+        subtitle="Offboarding overview & checklist progress"
+        icon={<i className="fa-solid fa-user-minus text-primary text-sm" />}
+        breadcrumbs={[
+          { label: 'HRMS', href: '/hrms' },
+          { label: 'Offboarding', href: '/hrms/offboarding' },
+          { label: offboarding.user?.name || 'Detail' },
+        ]}
+        actions={
+          <StatusBadge status={offboarding.status} size="md" />
+        }
+      />
 
       {error && (
-        <div className="mb-4 sm:mb-6 rounded-lg border border-error/20 bg-error/10 px-4 py-3 text-sm text-error">
+        <div className="mb-4 rounded-lg border border-error/20 bg-error/10 px-4 py-2.5 text-xs text-error">
           <i className="fas fa-exclamation-circle mr-2" aria-hidden="true"></i>
           {error}
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6 mb-5 sm:mb-8">
-        <div className="bg-background-secondary border border-neutral-200 rounded-xl p-4 sm:p-6 shadow-sm min-w-0">
-          <p className="text-neutral-500 text-xs sm:text-sm mb-1">Exit Date</p>
-          <p className="text-lg sm:text-2xl font-semibold text-neutral-900">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-5">
+        <div className="bg-white border border-neutral-200/80 rounded-xl p-4 shadow-2xs min-w-0">
+          <p className="text-neutral-500 text-xs mb-1">Exit Date</p>
+          <p className="text-base sm:text-lg font-semibold text-neutral-900">
             {new Date(offboarding.exit_date).toLocaleDateString()}
           </p>
           {offboarding.exit_reason && (
-            <p className="text-neutral-500 text-xs sm:text-sm mt-2 sm:mt-3 break-words">
+            <p className="text-neutral-500 text-xs mt-2 break-words">
               {offboarding.exit_reason}
             </p>
           )}
         </div>
-        <div className="bg-background-secondary border border-neutral-200 rounded-xl p-4 sm:p-6 shadow-sm min-w-0">
-          <p className="text-neutral-500 text-xs sm:text-sm mb-1">Assigned HR</p>
+        <div className="bg-white border border-neutral-200/80 rounded-xl p-4 shadow-2xs min-w-0">
+          <p className="text-neutral-500 text-xs mb-1">Assigned HR</p>
           {offboarding.assigned_hr ? (
             <div className="space-y-1 min-w-0">
-              <p className="text-base sm:text-xl font-semibold text-neutral-900 break-words">
+              <p className="text-sm sm:text-base font-semibold text-neutral-900 break-words">
                 {offboarding.assigned_hr.name}
               </p>
-              <p className="text-neutral-500 text-xs sm:text-sm break-all">
+              <p className="text-neutral-500 text-xs break-all">
                 {offboarding.assigned_hr.email}
               </p>
             </div>
           ) : (
-            <p className="text-neutral-500 text-sm">Not assigned</p>
+            <p className="text-neutral-500 text-xs">Not assigned</p>
           )}
         </div>
-        <div className="bg-background-secondary border border-neutral-200 rounded-xl p-4 sm:p-6 shadow-sm min-w-0 sm:col-span-2 lg:col-span-1">
-          <p className="text-neutral-500 text-xs sm:text-sm mb-1">Checklist Progress</p>
-          <p className="text-lg sm:text-2xl font-semibold text-neutral-900 tabular-nums">
+        <div className="bg-white border border-neutral-200/80 rounded-xl p-4 shadow-2xs min-w-0 sm:col-span-2 lg:col-span-1">
+          <p className="text-neutral-500 text-xs mb-1">Checklist Progress</p>
+          <p className="text-base sm:text-lg font-semibold text-neutral-900 tabular-nums">
             {completedItems}/{checklistItems.length} completed
           </p>
-          <p className="text-neutral-500 text-xs sm:text-sm mt-2 sm:mt-3">
+          <p className="text-neutral-500 text-xs mt-2">
             {checklistItems.length ? 'Complete all required items before finalizing.' : 'No checklist items found.'}
           </p>
         </div>
       </div>
 
       {(canStart || canFinalize || canReject) && (
-        <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-sm p-4 sm:p-6 mb-5 sm:mb-8">
-          <h2 className="text-base sm:text-lg font-semibold text-neutral-900 mb-3 sm:mb-4">Actions</h2>
+        <div className="bg-white border border-neutral-200/80 rounded-xl shadow-2xs p-4 mb-5">
+          <h2 className="text-sm font-semibold text-neutral-900 mb-3">Actions</h2>
           <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2.5 sm:gap-3">
             {canStart && (
               <button
@@ -366,9 +356,9 @@ export default function OffboardingDetail() {
         </div>
       )}
 
-      <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-sm p-4 sm:p-6">
+      <div className="bg-white border border-neutral-200/80 rounded-xl shadow-2xs p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2 mb-4">
-          <h2 className="text-base sm:text-lg font-semibold text-neutral-900">Checklist Items</h2>
+          <h2 className="text-sm sm:text-base font-semibold text-neutral-900">Checklist Items</h2>
           <span className="text-xs sm:text-sm text-neutral-500">{checklistItems.length} items</span>
         </div>
         {checklistItems.length === 0 ? (

@@ -8,8 +8,8 @@ const router = Router();
 router.use(authenticateJWT);
 
 router.get('/', authz.hrms.departmentsView, DepartmentController.listDepartments);
-router.post('/', authorizeRole(['administrator', 'organization']), authz.hrms.departmentsManage, DepartmentController.createDepartment);
-router.put('/:id', authorizeRole(['administrator', 'organization']), authz.hrms.departmentsManage, DepartmentController.updateDepartment);
-router.delete('/:id', authorizeRole(['administrator', 'organization']), authz.hrms.departmentsManage, DepartmentController.deleteDepartment);
+router.post('/', authorizeRole(['administrator', 'organization', 'hr']), authz.hrms.departmentsManage, DepartmentController.createDepartment);
+router.put('/:id', authorizeRole(['administrator', 'organization', 'hr']), authz.hrms.departmentsManage, DepartmentController.updateDepartment);
+router.delete('/:id', authorizeRole(['administrator', 'organization', 'hr']), authz.hrms.departmentsManage, DepartmentController.deleteDepartment);
 
 export default router;

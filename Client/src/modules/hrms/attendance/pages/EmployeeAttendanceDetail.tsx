@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { useProfile } from '@shared/hooks/useProfile'
 import { usePermissions } from '@core/auth/permissions-context'
@@ -43,6 +43,7 @@ import type { CrmUserProfile } from '@shared/types/user'
 import { getAuthHeaders } from '@core/http/api'
 import { LeaveRequestService } from '@hrms/leaves/api/leaveRequestService'
 import { StatCard } from '@shared/components/StatCards'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 
 /** A virtual row representing an off-day (holiday) in the table */
 interface HolidayRow {
@@ -76,7 +77,6 @@ type TableRow = AttendanceRow | HolidayRow | LeaveRow | AbsentRow
 
 export default function EmployeeAttendanceDetail() {
   const { employeeId } = useParams<{ employeeId: string }>()
-  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { data: profile, loading: profileLoading } = useProfile()
   const { hasPermission } = usePermissions()
@@ -758,110 +758,68 @@ export default function EmployeeAttendanceDetail() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-3 sm:p-6">
-      {/* Back Button + Header */}
-      <div className="mb-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-          <div className="flex items-center min-w-0 flex-1 w-full sm:w-auto">
-            <button
-              onClick={() => navigate(-1)}
-              className="inline-flex items-center text-md font-medium transition-colors text-neutral-600 hover:text-neutral-900 shrink-0 mr-1.5 sm:mr-2"
-              aria-label="Back"
-            >
-              <i className="fas fa-arrow-left"></i>
-            </button>
-            <div className="w-9 h-9 sm:w-12 sm:h-12 bg-primary rounded-lg sm:rounded-xl flex items-center justify-center mr-2.5 sm:mr-4 shadow-sm sm:shadow-lg shrink-0">
-              <i className="fas fa-user-clock text-white text-sm sm:text-xl"></i>
-            </div>
-            <div className="min-w-0 flex-1">
-              <h1 className="text-lg sm:text-2xl md:text-3xl lg:text-4xl font-bold text-neutral-800 mb-0.5 sm:mb-2 truncate" title={`${employee?.name || 'Employee'} — Attendance Detail`}>
-                {employee?.name || 'Employee'} — Attendance Detail
-              </h1>
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-0.5 sm:mt-1 text-xs sm:text-sm">
-                {employee?.employee_id && (
-                  <span className="text-xs sm:text-sm text-primary font-medium shrink-0">ID: {employee.employee_id}</span>
-                )}
-                {shift && (
-                  <span className="text-xs sm:text-sm text-neutral-600">
-                    <i className="fas fa-business-time mr-1 text-[11px] sm:text-xs"></i>
-                    {shift.shift_name} ({formatShiftTime(shift.start_time)} - {formatShiftTime(shift.end_time)})
-                  </span>
-                )}
-                {!shift && (
-                  <span className="text-xs sm:text-sm text-warning font-medium">
-                    <i className="fas fa-exclamation-triangle mr-1 text-[11px] sm:text-xs"></i>
-                    No shift assigned
-                  </span>
-                )}
-                {workingDayPlan && (
-                  <span className="text-xs sm:text-sm text-info">
-                    <i className="fas fa-calendar-week mr-1 text-[11px] sm:text-xs"></i>
-                    {workingDayPlan.plan_name}
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Controls Container */}
-          <div className="flex flex-wrap items-end gap-3 w-full sm:w-auto mt-1 sm:mt-0 no-print">
+    <div className="mx-auto w-full max-w-7xl">
+      <PageHeader
+        title={`${employee?.name || 'Employee'} — Attendance Detail`}
+        subtitle={
+          shift
+            ? `${shift.shift_name} (${formatShiftTime(shift.start_time)} - ${formatShiftTime(shift.end_time)})${employee?.employee_id ? ` • ID: ${employee.employee_id}` : ''}${workingDayPlan ? ` • ${workingDayPlan.plan_name}` : ''}`
+            : `No shift assigned${employee?.employee_id ? ` • ID: ${employee.employee_id}` : ''}${workingDayPlan ? ` • ${workingDayPlan.plan_name}` : ''}`
+        }
+        icon={<i className="fa-solid fa-user-clock text-primary text-sm" />}
+        breadcrumbs={[
+          { label: 'HRMS', href: '/hrms' },
+          { label: 'Attendance', href: '/hrms/attendance' },
+          { label: employee?.name || 'Detail' },
+        ]}
+        actions={
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto no-print">
             {/* Quick Assign Shift - only when no shift is assigned */}
             {!shift && canAssignShift && availableShifts.length > 0 && (
-              <div className="flex flex-col w-full sm:w-auto">
-                <label className="text-xs font-medium text-neutral-500 mb-1">
-                  <i className="fas fa-business-time mr-1 text-xs"></i>
-                  Assign Shift
-                </label>
-                <select
-                  defaultValue=""
-                  onChange={(e) => {
-                    if (e.target.value) handleAssignShift(e.target.value)
-                  }}
-                  disabled={assigningShift}
-                  className="w-full sm:w-auto px-3 sm:px-4 py-2 border border-warning rounded-lg focus:outline-none focus:ring-2 focus:ring-warning/50 focus:border-warning text-base sm:text-sm font-medium bg-warning/5 text-neutral-800 disabled:opacity-50 disabled:cursor-not-allowed h-10"
-                >
-                  <option value="" disabled>
-                    {assigningShift ? 'Assigning...' : '— Select a Shift —'}
+              <select
+                defaultValue=""
+                onChange={(e) => {
+                  if (e.target.value) handleAssignShift(e.target.value)
+                }}
+                disabled={assigningShift}
+                className="w-full sm:w-auto px-2.5 py-1.5 border border-warning rounded-lg focus:outline-none focus:ring-1 focus:ring-warning text-xs font-medium bg-warning/5 text-neutral-800 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <option value="" disabled>
+                  {assigningShift ? 'Assigning...' : '— Select a Shift —'}
+                </option>
+                {availableShifts.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.shift_name} ({formatShiftTime(s.start_time)} - {formatShiftTime(s.end_time)})
                   </option>
-                  {availableShifts.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.shift_name} ({formatShiftTime(s.start_time)} - {formatShiftTime(s.end_time)})
-                    </option>
-                  ))}
-                </select>
-              </div>
+                ))}
+              </select>
             )}
 
             {/* Month Selector */}
-            <div className="flex flex-col w-full sm:w-auto">
-              <label className="text-xs font-medium text-neutral-500 mb-1">Select Month</label>
-              <select
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(e.target.value)}
-                className="w-full sm:w-auto px-3 sm:px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-base sm:text-sm font-medium h-10 bg-white"
-              >
-                {monthOptions.map((opt) => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-            </div>
+            <select
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="w-full sm:w-auto px-2.5 py-1.5 border border-neutral-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary text-xs font-medium bg-white text-neutral-800"
+            >
+              {monthOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
 
             {/* Advance Biometric button — dev only */}
             {import.meta.env.DEV && (
-              <div className="flex items-center w-full sm:w-auto">
-                <button
-                  onClick={fetchBiometricAnalysis}
-                  disabled={isSyncing || !employee?.employee_id}
-                  className="w-full sm:w-auto inline-flex items-center justify-center px-4 py-2 bg-primary/10 text-primary border border-primary/30 rounded-lg hover:bg-primary/20 transition-all text-sm font-semibold shadow-sm active:scale-95 disabled:opacity-50 h-10"
-                >
-                  <i className={`fas ${isSyncing ? 'fa-spinner fa-spin' : 'fa-microchip'} mr-2 text-xs`}></i>
-                  Biometric Analysis
-                </button>
-              </div>
+              <button
+                onClick={fetchBiometricAnalysis}
+                disabled={isSyncing || !employee?.employee_id}
+                className="w-full sm:w-auto inline-flex items-center justify-center px-2.5 py-1.5 bg-primary/10 text-primary border border-primary/30 rounded-lg hover:bg-primary/20 transition-all text-xs font-semibold shadow-2xs active:scale-95 disabled:opacity-50"
+              >
+                <i className={`fas ${isSyncing ? 'fa-spinner fa-spin' : 'fa-microchip'} mr-1.5 text-xs`}></i>
+                Biometric Analysis
+              </button>
             )}
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {loading ? (
         <Loader />

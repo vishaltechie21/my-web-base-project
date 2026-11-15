@@ -10,6 +10,7 @@ import UpcomingBirthdaysWidget from '@hrms/dashboard/components/UpcomingBirthday
 import Loader from '@shared/components/Loader'
 import { hasTeamVisibility } from '@shared/utils/teamVisibility'
 import { isHrmsTeamOnly } from '@shared/utils/hrmsTeamOnly'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 import { StatCard } from '@shared/components/StatCards'
 
 interface OtherDashboardProps {
@@ -323,27 +324,16 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
   if (stats.loading) return <Loader />
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-6 space-y-8 animate-fade-in-up">
-
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex flex-col">
-          <div className="flex items-center mb-2">
-            <div className={`w-14 h-14 ${config.theme === 'indigo' ? 'bg-indigo-600' : config.theme === 'amber' ? 'bg-amber-600' : config.theme === 'emerald' ? 'bg-emerald-600' : 'bg-primary'} rounded-2xl flex items-center justify-center mr-5 shadow-lg shadow-primary/20`}>
-              <i className={`${config.primaryIcon} text-white text-2xl`}></i>
-            </div>
-            <h1 className="text-3xl font-bold text-neutral-800 tracking-tight">{config.title}</h1>
-          </div>
-          <p className="text-neutral-500 mt-1">Hello, {displayName}. {config.subtitle}</p>
-        </div>
-        <div className="hidden md:block text-right">
-          <p className="text-sm font-semibold text-neutral-800">
-            {new Date().toLocaleDateString('en-US', { weekday: 'long' })}
-          </p>
-          <p className="text-xs text-neutral-500">
-            {new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
-          </p>
-        </div>
-      </div>
+    <div className="mx-auto w-full max-w-7xl pb-6 pt-2 space-y-6">
+      <PageHeader
+        title={config.title}
+        subtitle={`Hello, ${displayName}. ${config.subtitle}`}
+        icon={config.primaryIcon}
+        breadcrumbs={[
+          { label: 'Workforce', href: '/hrms' },
+          { label: 'Dashboard' }
+        ]}
+      />
 
       <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-2 md:gap-6">
         {cardOrder.map((key, index) => {

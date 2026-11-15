@@ -7,6 +7,7 @@ import { useProfile } from '@shared/hooks/useProfile'
 import NoticeBoard from '@hrms/notices/components/NoticeBoard'
 import UpcomingBirthdaysWidget from '@hrms/dashboard/components/UpcomingBirthdaysWidget'
 import { StatCard } from '@shared/components/StatCards'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 
 function SectionWrapper({ title, icon, children }: { title: string; icon: string; children: ReactNode }) {
   return (
@@ -78,16 +79,16 @@ export default function AgentDashboard() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-6">
-      <div className="mb-8">
-        <div className="flex items-center mb-2">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-user text-white text-xl"></i>
-          </div>
-          <h1 className="text-4xl font-bold text-neutral-800">My HRMS Dashboard</h1>
-        </div>
-        <p className="text-neutral-600 text-lg">Daily attendance, leaves, tasks, and documents</p>
-      </div>
+    <div className="mx-auto w-full max-w-7xl pb-6 pt-2">
+      <PageHeader
+        title="My HRMS Dashboard"
+        subtitle="Daily attendance, leaves, tasks, and documents"
+        icon="fa-solid fa-user"
+        breadcrumbs={[
+          { label: 'Workforce', href: '/hrms' },
+          { label: 'Dashboard' }
+        ]}
+      />
 
       {profile && <NoticeBoard profile={profile} />}
 

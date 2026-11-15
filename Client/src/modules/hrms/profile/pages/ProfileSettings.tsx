@@ -7,6 +7,7 @@ import Avatar from '@shared/components/Avatar'
 import PasswordInput from '@shared/components/PasswordInput'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '@shared/utils/inputSanitizers'
 import Loader from '@shared/components/Loader'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 import { UploadService } from '@shared/api/uploadService'
 
 export default function HrmsProfileSettings() {
@@ -422,19 +423,16 @@ export default function HrmsProfileSettings() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-6">
-      
-      <div className="mb-8">
-        <div>
-          <div className="flex items-center mb-2">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-user-cog text-white text-xl"></i>
-            </div>
-            <h1 className="text-4xl font-bold text-neutral-800">Profile Settings</h1>
-          </div>
-          <p className="text-neutral-600 text-lg">Manage your account settings and preferences</p>
-        </div>
-      </div>
+    <div className="mx-auto w-full max-w-7xl pb-6 pt-2">
+      <PageHeader
+        title="Profile Settings"
+        subtitle="Manage your account settings and preferences"
+        icon="fa-solid fa-user-gear"
+        breadcrumbs={[
+          { label: 'Workforce', href: '/hrms' },
+          { label: 'Settings' }
+        ]}
+      />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         

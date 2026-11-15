@@ -16,6 +16,7 @@ import { CustomSelect } from '@shared/components/ui/CustomSelect'
 import { removeSingleZohoFilterValue } from '@shared/utils/zohoFilters'
 import { pageAgentsFromUserRows } from '@shared/utils/pageAgentOptions'
 import ApplicationSourceStats from '@hrms/recruitment/components/ApplicationSourceStats'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 
 
 const STATUS_LABELS: Record<string, { label: string; color: string; bg: string; icon: string }> = {
@@ -378,30 +379,34 @@ export default function JobApplicationsDashboard() {
       <div className="w-full max-w-7xl mx-auto p-6">
         <div className="space-y-6">
           {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8 gap-4">
-        <div className="flex flex-col">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-file-lines text-white text-xl"></i>
-            </div>
-            <h1 className="text-4xl font-bold text-neutral-800">
-              Recruitment Management
-            </h1>
-          </div>
-          <p className="text-neutral-600 text-lg mt-2">
-            View and manage all incoming recruitment leads
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            onClick={loadData}
-            disabled={loading}
-            className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-success text-white hover:bg-success-dark disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <i className={`fas fa-sync-alt mr-2 ${loading ? 'fa-spin' : ''}`}></i>
-            Refresh
-          </button>
+          <PageHeader
+            title="Recruitment Management"
+            subtitle="View and manage all incoming recruitment leads"
+            icon="fa-solid fa-file-lines"
+            breadcrumbs={[
+              { label: 'Workforce', href: '/hrms' },
+              { label: 'Recruitment' }
+            ]}
+            actions={
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => navigate('/hrms/job-applications/create')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-primary hover:bg-primary-dark rounded-lg shadow-2xs transition-colors cursor-pointer"
+                >
+                  <i className="fas fa-plus text-xs"></i>
+                  <span>Add Application</span>
+                </button>
+                <button
+                  onClick={loadData}
+                  disabled={loading}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-700 bg-white hover:bg-neutral-50 border border-neutral-200 rounded-lg shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <i className={`fas fa-sync-alt text-xs ${loading ? 'fa-spin' : ''}`}></i>
+                  <span>Refresh</span>
+                </button>
+              </div>
+            }
+          />
 
           <div className="relative">
                     <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
@@ -778,8 +783,6 @@ export default function JobApplicationsDashboard() {
         )}
         </div>
       </div>
-    </div>
-    </div>
     </div>
   )
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService, type ManagerDashboardStats } from '@hrms/dashboard/api/hrmsDashboardService'
 import { StatCard } from '@shared/components/StatCards'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 import { useProfile } from '@shared/hooks/useProfile'
 import type { CrmUserProfile } from '@shared/types/user'
 import Loader from '@shared/components/Loader'
@@ -67,16 +68,16 @@ export default function ManagerDashboard() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-6">
-      <div className="mb-8 flex items-center">
-        <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-          <i className="fas fa-user-check text-white text-xl"></i>
-        </div>
-        <div>
-          <h1 className="text-4xl font-bold text-neutral-800 mb-2">Manager Dashboard</h1>
-          <p className="text-neutral-600 text-lg">Track your team’s attendance, leaves, and milestones</p>
-        </div>
-      </div>
+    <div className="mx-auto w-full max-w-7xl pb-6 pt-2">
+      <PageHeader
+        title="Manager Dashboard"
+        subtitle="Track your team’s attendance, leaves, and milestones"
+        icon="fa-solid fa-user-check"
+        breadcrumbs={[
+          { label: 'Workforce', href: '/hrms' },
+          { label: 'Dashboard' }
+        ]}
+      />
 
       {profile && <NoticeBoard profile={profile} />}
 

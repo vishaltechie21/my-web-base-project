@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService, type OrganizationDashboardStats } from '@hrms/dashboard/api/hrmsDashboardService'
 import { StatCard } from '@shared/components/StatCards'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 import Loader from '@shared/components/Loader'
 import { useProfile } from '@shared/hooks/useProfile'
 import { useHRMSOrganization } from '@shared/hooks/useHRMSOrganization'
@@ -259,17 +260,15 @@ export default function OrganizationDashboard() {
     <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 space-y-8">
 
       {/* Page header */}
-      <header className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-11 h-11 bg-primary rounded-xl flex items-center justify-center shadow-md flex-shrink-0">
-            <i className="fas fa-building text-white text-lg" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-2xl font-extrabold text-neutral-800 leading-tight truncate">Organization HRMS Dashboard</h1>
-            <p className="hrms-section-subtitle">Complete visibility across the organization</p>
-          </div>
-        </div>
-      </header>
+      <PageHeader
+        title="Organization HRMS Dashboard"
+        subtitle="Complete visibility across the organization"
+        icon="fa-solid fa-building"
+        breadcrumbs={[
+          { label: 'Workforce', href: '/hrms' },
+          { label: 'Dashboard' }
+        ]}
+      />
 
       {profile && <NoticeBoard profile={profile} />}
 

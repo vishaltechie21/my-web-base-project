@@ -21,6 +21,7 @@ import {
   validateTitleInput
 } from '@shared/utils/inputSanitizers'
 import { StatCard } from '@shared/components/StatCards'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 
 type StatVariant = React.ComponentProps<typeof StatCard>['variant']
 
@@ -773,80 +774,68 @@ export default function ManageDocuments() {
       <div className="min-w-0 flex-1">
         <div className="mx-auto w-full max-w-7xl px-3 py-4 sm:p-6">
           {/* Header */}
-          <div className="mb-5 sm:mb-8">
-            <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-              <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-primary shadow-lg sm:h-12 sm:w-12">
-                  <i className="fas fa-folder-open text-lg text-white sm:text-xl"></i>
-                </div>
-                <div className="min-w-0">
-                  <h1 className="truncate text-xl font-bold text-neutral-800 sm:text-3xl lg:text-4xl">
-                    Manage Documents
-                  </h1>
-                  <p className="mt-0.5 text-sm text-neutral-600 sm:text-base lg:text-lg">
-                    Manage and organize employee documents
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-                <div className="relative w-full sm:w-72">
-                  <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"></i>
-                  <input
-                    type="text"
-                    placeholder="Search by name, type, employee..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full rounded-lg border border-neutral-300 py-2.5 pl-10 pr-4 text-base focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 sm:text-sm"
-                  />
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {activeFilterCount > 0 && (
-                    <button
-                      onClick={handleClearFilters}
-                      className="inline-flex items-center rounded-lg bg-error/10 px-4 py-2.5 text-sm font-semibold text-error transition-all hover:bg-error/20 cursor-pointer"
-                      title="Clear all active filters"
-                    >
-                      <i className="fas fa-times mr-1.5"></i>
-                      Clear
-                    </button>
-                  )}
-                  <button
-                    data-filter-toggle="true"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setShowFilters(!showFilters)
-                    }}
-                    className={`relative inline-flex flex-1 items-center justify-center rounded-lg border-2 px-4 py-2.5 text-sm font-semibold transition-all duration-200 cursor-pointer sm:flex-none ${
-                      showFilters
-                        ? 'border-primary bg-primary text-white'
-                        : 'border-primary bg-white text-primary hover:bg-primary-50'
-                    }`}
-                  >
-                    <i className="fas fa-filter mr-2"></i>
-                    {showFilters ? 'Hide Filters' : 'Show Filters'}
-                    {activeFilterCount > 0 && (
-                      <span
-                        className={`ml-2 rounded-full px-2 py-0.5 text-xs font-bold ${
-                          showFilters ? 'bg-white text-primary' : 'bg-primary text-white'
-                        }`}
-                      >
-                        {activeFilterCount}
-                      </span>
-                    )}
-                  </button>
-                </div>
-
+          <PageHeader
+            title="Manage Documents"
+            subtitle="Manage and organize employee documents"
+            icon="fa-solid fa-folder-open"
+            breadcrumbs={[
+              { label: 'Workforce', href: '/hrms' },
+              { label: 'Documents' }
+            ]}
+            actions={
+              <div className="flex items-center gap-2">
                 <button
                   onClick={() => setShowUploadForm(true)}
-                  className="inline-flex items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary/90 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-primary hover:bg-primary-dark rounded-lg shadow-2xs transition-colors cursor-pointer"
                 >
-                  <i className="fas fa-upload mr-2"></i>
-                  Upload Document
+                  <i className="fas fa-upload text-xs"></i>
+                  <span>Upload Document</span>
+                </button>
+                <button
+                  data-filter-toggle="true"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setShowFilters(!showFilters)
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border shadow-2xs transition-colors cursor-pointer ${
+                    showFilters
+                      ? 'border-primary bg-primary text-white'
+                      : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
+                  }`}
+                >
+                  <i className="fas fa-filter text-xs"></i>
+                  <span>{showFilters ? 'Hide Filters' : 'Filters'}</span>
+                  {activeFilterCount > 0 && (
+                    <span className={`ml-1 rounded-full px-1.5 py-0.2 text-[10px] font-bold ${showFilters ? 'bg-white text-primary' : 'bg-primary text-white'}`}>
+                      {activeFilterCount}
+                    </span>
+                  )}
                 </button>
               </div>
+            }
+          />
+
+          <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="relative w-full sm:w-72">
+              <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs"></i>
+              <input
+                type="text"
+                placeholder="Search by name, type, employee..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full rounded-lg border border-neutral-300 bg-white py-1.5 pl-8 pr-3 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 shadow-2xs"
+              />
             </div>
+            {activeFilterCount > 0 && (
+              <button
+                onClick={handleClearFilters}
+                className="inline-flex items-center rounded-lg bg-error/10 px-3 py-1.5 text-xs font-medium text-error transition-all hover:bg-error/20 cursor-pointer"
+                title="Clear all active filters"
+              >
+                <i className="fas fa-times mr-1 text-xs"></i>
+                Clear Filters
+              </button>
+            )}
           </div>
 
           {activeFilterCount > 0 && (

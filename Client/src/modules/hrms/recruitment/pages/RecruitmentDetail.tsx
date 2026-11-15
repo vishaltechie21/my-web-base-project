@@ -6,6 +6,7 @@ import Loader from '@shared/components/Loader'
 import TimelineView from '@shared/components/TimelineView'
 import StageCompletionModal from './StageCompletionModal'
 import StageFeedbackPanel from './StageFeedbackPanel'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 import {
   fetchRecruitmentById,
   updateRecruitmentStage,
@@ -199,49 +200,37 @@ export default function RecruitmentDetail() {
   return (
     <div className="max-w-7xl mx-auto">
       {/* ─── HEADER ─── */}
-      <div className="mb-8">
-        <div className="flex items-start justify-between">
-          <div className="flex items-start">
-            <button
-              onClick={() => navigate('/hrms/recruitment')}
-              className="mr-4 mt-1 p-2 rounded-lg text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 transition-colors cursor-pointer"
-            >
-              <i className="fas fa-arrow-left text-xl"></i>
-            </button>
-            <div>
-              <div className="flex items-center mb-2">
-                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg flex-shrink-0">
-                  <i className="fas fa-user-tie text-white text-xl"></i>
-                </div>
-                <h1 className="text-4xl font-bold text-neutral-800">
-                  {jobApp?.candidate_name || 'Unknown'}
-                </h1>
-              </div>
-              <p className="text-neutral-600 text-lg">Hiring &amp; Stage Progress</p>
-            </div>
-          </div>
-
+      <PageHeader
+        title={jobApp?.candidate_name || 'Recruitment'}
+        subtitle="Hiring & Stage Progress"
+        icon={<i className="fa-solid fa-user-tie text-primary text-sm" />}
+        breadcrumbs={[
+          { label: 'HRMS', href: '/hrms' },
+          { label: 'Recruitment', href: '/hrms/recruitment' },
+          { label: jobApp?.candidate_name || 'Detail' },
+        ]}
+        actions={
           <div className="flex items-center gap-2 flex-wrap">
             <button
               onClick={handleWhatsAppClick}
-              className="w-10 h-10 rounded-full bg-success text-white flex items-center justify-center hover:bg-success-dark transition-all shadow-lg hover:shadow-xl hover:scale-105 cursor-pointer"
+              className="w-8 h-8 rounded-full bg-success text-white flex items-center justify-center hover:bg-success-dark transition-all shadow-2xs hover:scale-105 cursor-pointer"
               title="WhatsApp"
             >
-              <i className="fab fa-whatsapp text-lg"></i>
+              <i className="fab fa-whatsapp text-sm"></i>
             </button>
             <button
               onClick={handleEmailClick}
-              className="w-10 h-10 rounded-full bg-info text-white flex items-center justify-center hover:bg-info-dark transition-all shadow-lg hover:shadow-xl hover:scale-105 cursor-pointer"
+              className="w-8 h-8 rounded-full bg-info text-white flex items-center justify-center hover:bg-info-dark transition-all shadow-2xs hover:scale-105 cursor-pointer"
               title="Send Email"
             >
-              <i className="fas fa-envelope text-lg"></i>
+              <i className="fas fa-envelope text-sm"></i>
             </button>
-            <span className={`px-4 py-2 rounded-lg text-sm font-semibold border-2 ${STATUS_BADGE[recruitment.status]?.bg || 'bg-blue-50'} ${STATUS_BADGE[recruitment.status]?.color || 'text-blue-700'} ${STATUS_BADGE[recruitment.status]?.border || 'border-blue-300'}`}>
+            <span className={`px-2.5 py-1 rounded-lg text-xs font-semibold border ${STATUS_BADGE[recruitment.status]?.bg || 'bg-blue-50'} ${STATUS_BADGE[recruitment.status]?.color || 'text-blue-700'} ${STATUS_BADGE[recruitment.status]?.border || 'border-blue-300'}`}>
               {STATUS_BADGE[recruitment.status]?.label || recruitment.status}
             </span>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* ─── RECRUITER CARD ─── */}
       <div className="relative overflow-hidden rounded-2xl border border-neutral-200 shadow-lg mb-6 hover:shadow-xl transition-all duration-300">
@@ -349,7 +338,7 @@ export default function RecruitmentDetail() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* ─── LEFT COLUMN: Stages ─── */}
           <div className="space-y-4">
-            <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
+            <div className="bg-white rounded-xl shadow-2xs border border-neutral-200/80 p-4">
               <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                 <i className="fas fa-layer-group mr-3 text-primary"></i>
                 Hiring Stages
@@ -411,7 +400,7 @@ export default function RecruitmentDetail() {
 
             {/* ─── ACTION BUTTONS ─── */}
             {(isActive && currentStage || isReadyForOnboarding) && (
-              <div className="bg-background-secondary rounded-lg shadow-lg border p-5">
+              <div className="bg-white rounded-xl shadow-2xs border border-neutral-200/80 p-5">
                 <p className="text-sm font-bold text-neutral-800 mb-4 flex items-center">
                   <i className="fas fa-bolt mr-2 text-emerald-500"></i>
                   {isReadyForOnboarding ? 'All Stages Complete — Ready for Onboarding' : <>Actions for &ldquo;{currentStage?.stage?.stage_name}&rdquo;</>}
@@ -457,7 +446,7 @@ export default function RecruitmentDetail() {
 
             {/* ─── ONBOARDED BANNER ─── */}
             {isOnboarded && (
-              <div className="bg-background-secondary rounded-lg shadow-lg border p-5">
+              <div className="bg-white rounded-xl shadow-2xs border border-neutral-200/80 p-5">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center">
                     <i className="fas fa-user-check text-green-600"></i>
@@ -474,7 +463,7 @@ export default function RecruitmentDetail() {
           {/* ─── RIGHT COLUMN: Stage Activity + Sidebar Info ─── */}
           <div className="lg:col-span-2 space-y-4">
             {/* Current/Selected Stage Activity Card */}
-            <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden">
+            <div className="bg-white rounded-xl shadow-2xs border border-neutral-200/80 overflow-hidden">
               <div className="px-6 py-4 border-b border-neutral-200 bg-neutral-50/50">
                 <h2 className="text-xl font-bold text-neutral-800 flex items-center">
                   <i className="fas fa-clipboard-check mr-3 text-primary"></i>
@@ -494,7 +483,7 @@ export default function RecruitmentDetail() {
             </div>
 
             {/* Candidate Info */}
-            <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
+            <div className="bg-white rounded-xl shadow-2xs border border-neutral-200/80 p-4">
               <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                 <i className="fas fa-user mr-3 text-primary"></i>
                 Candidate Info
@@ -510,7 +499,7 @@ export default function RecruitmentDetail() {
             </div>
 
             {/* Hiring Status */}
-            <div className="bg-background-secondary rounded-lg shadow-lg border">
+            <div className="bg-white rounded-xl shadow-2xs border border-neutral-200/80">
               <SidebarCard icon="fas fa-circle-info" title="Hiring">
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -548,7 +537,7 @@ export default function RecruitmentDetail() {
             </div>
 
             {/* Resume */}
-            <div className="bg-background-secondary rounded-lg shadow-lg border">
+            <div className="bg-white rounded-xl shadow-2xs border border-neutral-200/80">
               <SidebarCard icon="fas fa-file-pdf" title="Resume / CV">
                 {jobApp?.candidate_resume_url ? (() => {
                   const resumeUrl = jobApp.candidate_resume_url

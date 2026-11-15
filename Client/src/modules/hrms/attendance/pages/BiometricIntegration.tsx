@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useProfile } from '@shared/hooks/useProfile'
 import { BiometricService } from '@hrms/attendance/api/biometricService'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 import type { BiometricDevice, BiometricSyncLog } from '@hrms/types'
 import Swal from 'sweetalert2'
 
@@ -246,29 +247,28 @@ export default function BiometricIntegration() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-6">
-      
-      <div className="mb-8 flex items-center justify-between">
-        <div>
-          <div className="flex items-center mb-2">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-fingerprint text-white text-xl"></i>
-            </div>
-            <h1 className="text-4xl font-bold text-neutral-800">Biometric Integration</h1>
-          </div>
-          <p className="text-neutral-600 text-lg">Configure and manage biometric attendance devices</p>
-        </div>
-        <button
-          onClick={() => {
-            resetDeviceForm()
-            setShowDeviceForm(true)
-          }}
-          className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors"
-        >
-          <i className="fas fa-plus mr-2"></i>
-          Add Device
-        </button>
-      </div>
+    <div className="mx-auto w-full max-w-7xl pb-6 pt-2">
+      <PageHeader
+        title="Biometric Integration"
+        subtitle="Configure and manage biometric attendance devices"
+        icon="fa-solid fa-fingerprint"
+        breadcrumbs={[
+          { label: 'Attendance', href: '/hrms/attendance' },
+          { label: 'Biometric' }
+        ]}
+        actions={
+          <button
+            onClick={() => {
+              resetDeviceForm()
+              setShowDeviceForm(true)
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-primary hover:bg-primary-dark rounded-lg shadow-2xs transition-colors cursor-pointer"
+          >
+            <i className="fas fa-plus text-xs"></i>
+            <span>Add Device</span>
+          </button>
+        }
+      />
 
       
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">

@@ -9,6 +9,7 @@ import {
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 import { HrManagementService, type HrUser } from '@shared/api/hrManagementService'
 import Loader from '@shared/components/Loader'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 import Swal from 'sweetalert2'
 
 const ACCEPTED_EXTENSIONS = '.pdf,.doc,.docx'
@@ -229,23 +230,27 @@ export default function CreateApplication() {
   const canAssignHr = profile.role === 'organization' || profile.role === 'administrator'
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-6">
+    <div className="w-full max-w-7xl mx-auto pb-6 pt-2">
       {/* Header */}
-      <div className="mb-8 flex items-center">
-        <button
-          onClick={() => navigate('/hrms/job-applications')}
-          className="mr-4 p-2 rounded-lg text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 transition-colors cursor-pointer"
-        >
-          <i className="fas fa-arrow-left text-xl"></i>
-        </button>
-        <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-          <i className="fas fa-user-plus text-white text-xl"></i>
-        </div>
-        <div>
-          <h1 className="text-4xl font-bold text-neutral-800 mb-1">Create Application</h1>
-          <p className="text-neutral-500 text-base">Add a new candidate to recruitment</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Create Application"
+        subtitle="Add a new candidate to recruitment"
+        icon="fa-solid fa-user-plus"
+        breadcrumbs={[
+          { label: 'Recruitment', href: '/hrms/recruitment' },
+          { label: 'Applications', href: '/hrms/job-applications' },
+          { label: 'Create' }
+        ]}
+        actions={
+          <button
+            onClick={() => navigate('/hrms/job-applications')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:text-neutral-900 bg-white hover:bg-neutral-50 border border-neutral-200 rounded-lg shadow-2xs transition-colors cursor-pointer"
+          >
+            <i className="fas fa-arrow-left text-xs"></i>
+            <span>Back to Applications</span>
+          </button>
+        }
+      />
 
       {/* Tab Switcher */}
       <div className="flex space-x-4 mb-6">

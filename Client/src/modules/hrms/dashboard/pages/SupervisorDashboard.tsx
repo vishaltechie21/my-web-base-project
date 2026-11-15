@@ -10,6 +10,7 @@ import NoticeBoard from '@hrms/notices/components/NoticeBoard'
 import UpcomingBirthdaysWidget from '@hrms/dashboard/components/UpcomingBirthdaysWidget'
 import EmployeePerformanceWidget from '@hrms/performance/components/EmployeePerformanceWidget'
 import Loader from '@shared/components/Loader'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 import { StatCard } from '@shared/components/StatCards'
 
 import { NoticeService } from '@hrms/notices/api/noticeService'
@@ -30,7 +31,7 @@ export default function SupervisorDashboard({ profile }: SupervisorDashboardProp
   const [documents, setDocuments] = useState<HRMSDocument[]>([])
   const [docsLoading, setDocsLoading] = useState(true)
   const [notices, setNotices] = useState<Notice[]>([])
-  const [noticesLoading, setNoticesLoading] = useState(true)
+  const [_noticesLoading, setNoticesLoading] = useState(true)
 
   const displayName = profile?.name && profile.name.trim().length > 0 ? profile.name : profile?.email ?? 'Supervisor'
   const organizationId = profile?.organization_id || profile?.id
@@ -154,27 +155,17 @@ export default function SupervisorDashboard({ profile }: SupervisorDashboardProp
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-6 space-y-8 animate-fade-in-up">
+    <div className="mx-auto w-full max-w-7xl pb-6 pt-2 space-y-6">
       {/* Page Header */}
-      <div className="mb-8 flex items-center justify-between">
-        <div className="flex items-center">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-users-cog text-white text-xl"></i>
-          </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Supervisor Workspace</h1>
-            <p className="text-neutral-600 text-lg">Hello, {displayName}. Manage your team's HRMS activities and requests.</p>
-          </div>
-        </div>
-        <div className="hidden md:block text-right">
-          <p className="text-sm font-semibold text-neutral-800">
-            {new Date().toLocaleDateString('en-US', { weekday: 'long' })}
-          </p>
-          <p className="text-xs text-neutral-500">
-            {new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title="Supervisor Workspace"
+        subtitle={`Hello, ${displayName}. Manage your team's HRMS activities and requests.`}
+        icon="fa-solid fa-users-gear"
+        breadcrumbs={[
+          { label: 'Workforce', href: '/hrms' },
+          { label: 'Dashboard' }
+        ]}
+      />
 
       {/* Metrics Cards Grid */}
       <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-5 gap-2 md:gap-6">
