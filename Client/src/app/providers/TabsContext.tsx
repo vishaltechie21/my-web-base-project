@@ -183,8 +183,10 @@ function resolveRouteInfo(path: string): { title: string; icon: string } {
     return { title: 'Leave Types', icon: 'fas fa-sliders-h' }
   }
   if (normalizedPath.startsWith('/hrms/leaves')) return { title: 'My Leaves', icon: 'fas fa-calendar-minus' }
-  if (normalizedPath.startsWith('/hrms/tasks')) return { title: 'HR Tasks', icon: 'fas fa-clipboard-list' }
-  if (normalizedPath.startsWith('/hrms/performance') || normalizedPath.startsWith('/hrms/appraisal')) return { title: 'Performance', icon: 'fas fa-chart-line' }
+  if (normalizedPath.startsWith('/hrms/tasks')) return { title: 'Tasks', icon: 'fas fa-list-check' }
+  if (normalizedPath.startsWith('/hrms/team-performance')) return { title: 'Team Performance', icon: 'fas fa-users-cog' }
+  if (normalizedPath.startsWith('/hrms/appraisal')) return { title: 'Appraisal Center', icon: 'fas fa-award' }
+  if (normalizedPath.startsWith('/hrms/performance')) return { title: 'Performance', icon: 'fas fa-chart-line' }
   if (normalizedPath.startsWith('/hrms/recruitment') || normalizedPath.startsWith('/hrms/job-applications')) return { title: 'Recruitment', icon: 'fas fa-briefcase' }
   if (normalizedPath.startsWith('/hrms/documents')) return { title: 'Documents', icon: 'fas fa-folder-open' }
   if (normalizedPath === '/hrms/payroll' || normalizedPath === '/hrms/payroll/dashboard') {

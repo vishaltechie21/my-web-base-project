@@ -287,6 +287,7 @@ export default function HRMSSidebarNav({
   const [documentsOpen, setDocumentsOpen] = useState(false);
   const [recruitmentOpen, setRecruitmentOpen] = useState(false);
   const [performanceOpen, setPerformanceOpen] = useState(false);
+  const [tasksOpen, setTasksOpen] = useState(false);
   const [payrollOpen, setPayrollOpen] = useState(false);
   const [payrollMastersOpen, setPayrollMastersOpen] = useState(true);
 
@@ -446,6 +447,7 @@ export default function HRMSSidebarNav({
   const showAppraisal = (isAdministrator || isOrganization || isHr) && hasFeatureSync(profile, "hrms_appraisal");
   const showDocuments = hasFullHrms && (canManageDocuments || isOrganization || isHr || isManager || isAgent || isOther) && hasFeatureSync(profile, "hrms_documents");
   const showTasks = (isAdministrator || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_tasks") || hasPersonalHrms);
+  const canViewTeamPerfOrAppraisal = (isManager || hasTeamVisibility(profile) || isHr || isOrganization || isAdministrator) || showAppraisal;
   const showPayroll = canViewPayrollNative || !isTeamOnlyHrms;
   const showBoarding =
     (canManageOnboarding || canManageOffboarding) &&
@@ -460,7 +462,7 @@ export default function HRMSSidebarNav({
   const showManageNotices = isAdministrator || isOrganization || isHr;
   const showTopLevelManageNotices = showManageNotices && !isOrganization;
 
-  type SectionKey = 'attendance' | 'leaves' | 'hrAdmin' | 'hrWorkforce' | 'boarding' | 'documents' | 'recruitment' | 'performance' | 'payroll';
+  type SectionKey = 'attendance' | 'leaves' | 'hrAdmin' | 'hrWorkforce' | 'boarding' | 'documents' | 'recruitment' | 'performance' | 'payroll' | 'tasks';
 
   const toggleSection = (section: SectionKey) => {
     setAttendanceOpen(section === 'attendance' ? !attendanceOpen : false);
@@ -472,6 +474,7 @@ export default function HRMSSidebarNav({
     setRecruitmentOpen(section === 'recruitment' ? !recruitmentOpen : false);
     setPerformanceOpen(section === 'performance' ? !performanceOpen : false);
     setPayrollOpen(section === 'payroll' ? !payrollOpen : false);
+    setTasksOpen(section === 'tasks' ? !tasksOpen : false);
   };
 
   const handleDropdownToggle = (section: SectionKey) => {
@@ -495,6 +498,7 @@ export default function HRMSSidebarNav({
       setRecruitmentOpen(false);
       setPerformanceOpen(false);
       setPayrollOpen(false);
+      setTasksOpen(false);
     }
   };
 
@@ -512,6 +516,7 @@ export default function HRMSSidebarNav({
         setRecruitmentOpen(false);
         setPerformanceOpen(false);
         setPayrollOpen(false);
+        setTasksOpen(false);
       }
     };
 
@@ -529,10 +534,10 @@ export default function HRMSSidebarNav({
     if (path.startsWith('/hrms/payroll') || path.startsWith('/hrms/my-salary')) return 'payroll';
     if (path.startsWith('/hrms/attendance') || path.startsWith('/hrms/today-attendance') || path.startsWith('/hrms/shifts') || path.startsWith('/hrms/biometric') || path.startsWith('/hr/attendance')) return 'attendance';
     if (path.startsWith('/hrms/leaves') || path.startsWith('/hr/leaves')) return 'leaves';
-    if (path.startsWith('/hrms/performance') || path.startsWith('/hrms/team-performance') || path.startsWith('/hrms/appraisal')) return 'performance';
+    if (path.startsWith('/hrms/tasks') || path.startsWith('/hrms/team-performance') || path.startsWith('/hrms/appraisal')) return 'tasks';
+    if (path.startsWith('/hrms/performance')) return 'performance';
     if (path.startsWith('/hrms/recruitment') || path.startsWith('/hrms/job-applications')) return 'recruitment';
     if (path.startsWith('/hrms/documents') || path.startsWith('/hrms/team-documents') || path.startsWith('/hrms/ManageDocuments')) return 'documents';
-    if (path.startsWith('/hrms/tasks')) return 'tasks';
     if (path.startsWith('/org/hr') || path.startsWith('/hr/') || path.startsWith('/hrms/onboarding') || path.startsWith('/hrms/offboarding')) return 'workforce';
     return 'dashboard';
   };
@@ -643,7 +648,7 @@ export default function HRMSSidebarNav({
         case 'workforce':
           return isOrganization || isHr || showBoarding;
         case 'performance':
-          return showPerformance;
+          return !isOrganization && showPerformance;
         case 'recruitment':
           return canManageRecruitment || (isHr && canManageRecruitment);
         case 'documents':
@@ -1181,15 +1186,17 @@ export default function HRMSSidebarNav({
                 />
                 {!collapsed && performanceOpen && (
                   <div className="mt-1 space-y-1 pl-10">
-                    <NavItem
-                      to="/hrms/performance"
-                      icon={<i className="fas fa-chart-bar text-xs" aria-hidden></i>}
-                      label="My Performance"
-                      onClick={onNavigate}
-                      collapsed={collapsed}
-                      iconColorClass="text-neutral-400"
-                      {...guardProps}
-                    />
+                    {!isOrganization && (
+                      <NavItem
+                        to="/hrms/performance"
+                        icon={<i className="fas fa-chart-bar text-xs" aria-hidden></i>}
+                        label="My Performance"
+                        onClick={onNavigate}
+                        collapsed={collapsed}
+                        iconColorClass="text-neutral-400"
+                        {...guardProps}
+                      />
+                    )}
                     {(isManager || hasTeamVisibility(profile) || isHr || isOrganization || isAdministrator) && (
                       <NavItem
                         to="/hrms/team-performance"
@@ -1216,15 +1223,17 @@ export default function HRMSSidebarNav({
                 )}
                 {collapsed && performanceOpen && (
                   <CollapsedDropdown className="w-56">
-                    <NavItem
-                      to="/hrms/performance"
-                      icon={<i className="fas fa-chart-bar text-xs" aria-hidden></i>}
-                      label="My Performance"
-                      onClick={() => { setPerformanceOpen(false); onNavigate?.(); }}
-                      collapsed={false}
-                      iconColorClass="text-neutral-400"
-                      {...guardProps}
-                    />
+                    {!isOrganization && (
+                      <NavItem
+                        to="/hrms/performance"
+                        icon={<i className="fas fa-chart-bar text-xs" aria-hidden></i>}
+                        label="My Performance"
+                        onClick={() => { setPerformanceOpen(false); onNavigate?.(); }}
+                        collapsed={false}
+                        iconColorClass="text-neutral-400"
+                        {...guardProps}
+                      />
+                    )}
                     {(isManager || hasTeamVisibility(profile) || isHr || isOrganization || isAdministrator) && (
                       <NavItem
                         to="/hrms/team-performance"
@@ -1392,18 +1401,102 @@ export default function HRMSSidebarNav({
         )}
 
         {showTasks && (
-          <div>
-            <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
-              <NavItem
-                to="/hrms/tasks"
-                icon={<i className="fas fa-list-check" aria-hidden></i>}
-                label={isTeamOnlyHrms ? "Hrms Tasks" : (isHr || isManager || isAgent || isOther ? "My Tasks" : "Task Management")}
-                onClick={onNavigate}
-                collapsed={collapsed}
-                iconColorClass="text-indigo-500"
-                {...guardProps}
-              />
-            </div>
+          <div className="relative" onMouseEnter={() => handleMouseEnter('tasks')} onMouseLeave={handleMouseLeave}>
+            {canViewTeamPerfOrAppraisal ? (
+              <>
+                <SectionHeader
+                  title="Task Center"
+                  icon={<i className="fas fa-list-check" aria-hidden></i>}
+                  isOpen={tasksOpen}
+                  onClick={() => handleDropdownToggle('tasks')}
+                  collapsed={collapsed}
+                  iconColorClass="text-indigo-500"
+                  {...guardProps}
+                />
+                {!collapsed && tasksOpen && (
+                  <div className="mt-1 space-y-1 pl-10">
+                    <NavItem
+                      to="/hrms/tasks"
+                      icon={<i className="fas fa-tasks text-xs" aria-hidden></i>}
+                      label={isTeamOnlyHrms ? "Hrms Tasks" : (isHr || isManager || isAgent || isOther ? "My Tasks" : "Task Management")}
+                      onClick={onNavigate}
+                      collapsed={collapsed}
+                      iconColorClass="text-neutral-400"
+                      {...guardProps}
+                    />
+                    {(isManager || hasTeamVisibility(profile) || isHr || isOrganization || isAdministrator) && (
+                      <NavItem
+                        to="/hrms/team-performance"
+                        icon={<i className="fas fa-users-cog text-xs" aria-hidden></i>}
+                        label="Team Performance"
+                        onClick={onNavigate}
+                        collapsed={collapsed}
+                        iconColorClass="text-neutral-400"
+                        {...guardProps}
+                      />
+                    )}
+                    {showAppraisal && (
+                      <NavItem
+                        to="/hrms/appraisal"
+                        icon={<i className="fas fa-award text-xs" aria-hidden></i>}
+                        label="Appraisal Center"
+                        onClick={onNavigate}
+                        collapsed={collapsed}
+                        iconColorClass="text-neutral-400"
+                        {...guardProps}
+                      />
+                    )}
+                  </div>
+                )}
+                {collapsed && tasksOpen && (
+                  <CollapsedDropdown className="w-56">
+                    <NavItem
+                      to="/hrms/tasks"
+                      icon={<i className="fas fa-tasks text-xs" aria-hidden></i>}
+                      label={isTeamOnlyHrms ? "Hrms Tasks" : (isHr || isManager || isAgent || isOther ? "My Tasks" : "Task Management")}
+                      onClick={() => { setTasksOpen(false); onNavigate?.(); }}
+                      collapsed={false}
+                      iconColorClass="text-neutral-400"
+                      {...guardProps}
+                    />
+                    {(isManager || hasTeamVisibility(profile) || isHr || isOrganization || isAdministrator) && (
+                      <NavItem
+                        to="/hrms/team-performance"
+                        icon={<i className="fas fa-users-cog text-xs" aria-hidden></i>}
+                        label="Team Performance"
+                        onClick={() => { setTasksOpen(false); onNavigate?.(); }}
+                        collapsed={false}
+                        iconColorClass="text-neutral-400"
+                        {...guardProps}
+                      />
+                    )}
+                    {showAppraisal && (
+                      <NavItem
+                        to="/hrms/appraisal"
+                        icon={<i className="fas fa-award text-xs" aria-hidden></i>}
+                        label="Appraisal Center"
+                        onClick={() => { setTasksOpen(false); onNavigate?.(); }}
+                        collapsed={false}
+                        iconColorClass="text-neutral-400"
+                        {...guardProps}
+                      />
+                    )}
+                  </CollapsedDropdown>
+                )}
+              </>
+            ) : (
+              <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
+                <NavItem
+                  to="/hrms/tasks"
+                  icon={<i className="fas fa-list-check" aria-hidden></i>}
+                  label={isTeamOnlyHrms ? "Hrms Tasks" : (isHr || isManager || isAgent || isOther ? "My Tasks" : "Task Management")}
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                  iconColorClass="text-indigo-500"
+                  {...guardProps}
+                />
+              </div>
+            )}
           </div>
         )}
 
@@ -2043,7 +2136,9 @@ export default function HRMSSidebarNav({
                 <NavItem to="/hrms/performance" icon={<i className="fas fa-chart-line" />} label="Performance" onClick={onNavigate} collapsed={false} iconColorClass="text-purple-500" {...guardProps} />
               ) : (
                 <>
-                  <NavItem to="/hrms/performance" icon={<i className="fas fa-chart-bar text-xs" />} label="My Performance" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  {!isOrganization && (
+                    <NavItem to="/hrms/performance" icon={<i className="fas fa-chart-bar text-xs" />} label="My Performance" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  )}
                   {(isManager || hasTeamVisibility(profile) || isHr || isOrganization || isAdministrator) && (
                     <NavItem to="/hrms/team-performance" icon={<i className="fas fa-users-cog text-xs" />} label="Team Performance" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
                   )}
@@ -2091,6 +2186,12 @@ export default function HRMSSidebarNav({
           {activeCategory === 'tasks' && showTasks && (
             <div className="space-y-1">
               <NavItem to="/hrms/tasks" icon={<i className="fas fa-list-check" />} label={isTeamOnlyHrms ? "Hrms Tasks" : (isHr || isManager || isAgent || isOther ? "My Tasks" : "Task Management")} onClick={onNavigate} collapsed={false} iconColorClass="text-indigo-500" {...guardProps} />
+              {(isManager || hasTeamVisibility(profile) || isHr || isOrganization || isAdministrator) && (
+                <NavItem to="/hrms/team-performance" icon={<i className="fas fa-users-cog" />} label="Team Performance" onClick={onNavigate} collapsed={false} iconColorClass="text-purple-500" {...guardProps} />
+              )}
+              {showAppraisal && (
+                <NavItem to="/hrms/appraisal" icon={<i className="fas fa-award" />} label="Appraisal Center" onClick={onNavigate} collapsed={false} iconColorClass="text-amber-500" {...guardProps} />
+              )}
             </div>
           )}
 
