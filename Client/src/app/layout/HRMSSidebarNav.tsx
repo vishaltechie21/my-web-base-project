@@ -378,9 +378,6 @@ export default function HRMSSidebarNav({
       hasPermissionSync(profile, "recruitment", contextPermissions)) &&
     hasFeatureSync(profile, "hrms_recruitment");
 
-  // Show sections based on permissions - strict permission control
-  // Personal HRMS users see their own pages (attendance, leaves, performance, tasks)
-  // without any management sections.
   const canManageManualAttendance =
     isAdministrator ||
     isOrganization ||
@@ -441,6 +438,7 @@ export default function HRMSSidebarNav({
       window.removeEventListener("hrmsOrgChanged", handleRefresh);
     };
   }, [profile, canViewTeamRequests, effectiveOrgId]);
+
   const showEmployees = (isAdministrator || isOrganization || isHr || isManager || hasTeamVisibility(profile)) && canViewEmployees && hasFeatureSync(profile, "hrms_employees");
   const showAttendance = (canManageAttendance || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_attendance") || hasPersonalHrms);
   const showLeaves = (canApproveLeaves || isOrganization || isHr || isManager || isAgent || isOther || hasPersonalHrms) && (hasFeatureSync(profile, "hrms_leaves") || hasPersonalHrms);
@@ -674,7 +672,8 @@ export default function HRMSSidebarNav({
     showDocuments,
     showTasks,
     showPayroll,
-    showDepartments
+    showDepartments,
+    isAdministrator
   ]);
 
   const normalizedCurrentPath = location.pathname.replace(/\/+$/, "") || "/";
@@ -931,6 +930,26 @@ export default function HRMSSidebarNav({
               iconColorClass="text-[#20AE9B]"
               {...guardProps}
             />
+            <NavItem
+              to="/hrms/me"
+              icon={<i className="fas fa-user-circle" aria-hidden></i>}
+              label="Self Service"
+              onClick={onNavigate}
+              collapsed={collapsed}
+              iconColorClass="text-teal-600"
+              {...guardProps}
+            />
+            {(isAdministrator || isOrganization || isHr) && (
+              <NavItem
+                to="/hrms/portal/general"
+                icon={<i className="fas fa-sliders-h" aria-hidden></i>}
+                label="Portal Setup"
+                onClick={onNavigate}
+                collapsed={collapsed}
+                iconColorClass="text-purple-600"
+                {...guardProps}
+              />
+            )}
             {profile?.id && !isTeamOnlyHrms && (
               <NavItem
                 to={`/hrms/employees/${profile.id}`}
