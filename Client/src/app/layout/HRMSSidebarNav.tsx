@@ -525,6 +525,8 @@ export default function HRMSSidebarNav({
   const location = useLocation();
 
   const getCategoryFromPath = (path: string): string => {
+    if (path.startsWith('/hrms/portal')) return 'portalSetup';
+    if (path.startsWith('/hrms/me')) return 'selfService';
     if (path.startsWith('/hrms/employees') || path.startsWith('/hrms/department')) return 'employees';
     if (path.startsWith('/hrms/payroll') || path.startsWith('/hrms/my-salary')) return 'payroll';
     if (path.startsWith('/hrms/attendance') || path.startsWith('/hrms/today-attendance') || path.startsWith('/hrms/shifts') || path.startsWith('/hrms/biometric') || path.startsWith('/hr/attendance')) return 'attendance';
@@ -615,6 +617,7 @@ export default function HRMSSidebarNav({
 
   const CATEGORY_DEFINITIONS = useMemo(() => [
     { id: 'dashboard', label: 'Dashboard & Notice', icon: 'fas fa-chart-pie' },
+    { id: 'selfService', label: 'Self Service', icon: 'fas fa-user-circle' },
     { id: 'employees', label: 'Employees', icon: 'fas fa-users' },
     { id: 'attendance', label: 'Attendance Records', icon: 'fas fa-calendar-check' },
     { id: 'leaves', label: 'Leaves', icon: 'fas fa-calendar-times' },
@@ -623,6 +626,7 @@ export default function HRMSSidebarNav({
     { id: 'recruitment', label: 'Recruitment Hub', icon: 'fas fa-user-tie' },
     { id: 'documents', label: 'Document Vault', icon: 'fas fa-file' },
     { id: 'tasks', label: 'Task Center', icon: 'fas fa-list-check' },
+    { id: 'portalSetup', label: 'Portal Setup', icon: 'fas fa-sliders-h' },
     { id: 'payroll', label: 'Payroll', icon: 'fas fa-calculator' },
   ], []);
 
@@ -631,6 +635,10 @@ export default function HRMSSidebarNav({
       switch (category.id) {
         case 'dashboard':
           return true;
+        case 'selfService':
+          return true;
+        case 'portalSetup':
+          return isAdministrator || isOrganization || isHr;
         case 'employees':
           return showEmployees || showDepartments;
         case 'attendance':
@@ -1939,6 +1947,33 @@ export default function HRMSSidebarNav({
               {showTopLevelManageNotices && (
                 <NavItem to="/hr/notices" icon={<i className="fas fa-bullhorn" />} label="Manage Notices" onClick={onNavigate} collapsed={false} iconColorClass="text-amber-500" {...guardProps} />
               )}
+            </div>
+          )}
+
+          {activeCategory === 'selfService' && (
+            <div className="space-y-1">
+              <NavItem to="/hrms/me" end={true} icon={<i className="fas fa-home text-xs" />} label="Portal Home" onClick={onNavigate} collapsed={false} iconColorClass="text-primary" {...guardProps} />
+              <NavItem to="/hrms/me/profile" icon={<i className="fas fa-user-circle text-xs" />} label="My Profile" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-500" {...guardProps} />
+              <NavItem to="/hrms/me/attendance" icon={<i className="fas fa-calendar-check text-xs" />} label="My Attendance" onClick={onNavigate} collapsed={false} iconColorClass="text-teal-600" {...guardProps} />
+              <NavItem to="/hrms/me/leaves" icon={<i className="fas fa-calendar-times text-xs" />} label="My Leaves" onClick={onNavigate} collapsed={false} iconColorClass="text-amber-500" {...guardProps} />
+              <NavItem to="/hrms/me/documents" icon={<i className="fas fa-folder-open text-xs" />} label="My Documents" onClick={onNavigate} collapsed={false} iconColorClass="text-blue-500" {...guardProps} />
+              <NavItem to="/hrms/me/requests" icon={<i className="fas fa-list-check text-xs" />} label="My Requests" onClick={onNavigate} collapsed={false} iconColorClass="text-purple-500" {...guardProps} />
+              <NavItem to="/hrms/me/helpdesk" icon={<i className="fas fa-headset text-xs" />} label="Helpdesk Support" onClick={onNavigate} collapsed={false} iconColorClass="text-rose-500" {...guardProps} />
+              <NavItem to="/hrms/me/directory" icon={<i className="fas fa-users-rectangle text-xs" />} label="Company Directory" onClick={onNavigate} collapsed={false} iconColorClass="text-emerald-500" {...guardProps} />
+              <NavItem to="/hrms/me/policies" icon={<i className="fas fa-book-bookmark text-xs" />} label="Policies & Handbook" onClick={onNavigate} collapsed={false} iconColorClass="text-teal-500" {...guardProps} />
+              <NavItem to="/hrms/me/settings" icon={<i className="fas fa-sliders-h text-xs" />} label="Portal Settings" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-500" {...guardProps} />
+            </div>
+          )}
+
+          {activeCategory === 'portalSetup' && (isAdministrator || isOrganization || isHr) && (
+            <div className="space-y-1">
+              <NavItem to="/hrms/portal/general" icon={<i className="fas fa-paint-roller text-xs" />} label="General & Branding" onClick={onNavigate} collapsed={false} iconColorClass="text-teal-600" {...guardProps} />
+              <NavItem to="/hrms/portal/modules" icon={<i className="fas fa-toggle-on text-xs" />} label="Modules & Access" onClick={onNavigate} collapsed={false} iconColorClass="text-blue-500" {...guardProps} />
+              <NavItem to="/hrms/portal/workflows" icon={<i className="fas fa-user-shield text-xs" />} label="Profile & Approvals" onClick={onNavigate} collapsed={false} iconColorClass="text-purple-500" {...guardProps} />
+              <NavItem to="/hrms/portal/announcements" icon={<i className="fas fa-bullhorn text-xs" />} label="Announcements & Policies" onClick={onNavigate} collapsed={false} iconColorClass="text-amber-500" {...guardProps} />
+              <NavItem to="/hrms/portal/helpdesk" icon={<i className="fas fa-headset text-xs" />} label="Helpdesk & Notifications" onClick={onNavigate} collapsed={false} iconColorClass="text-rose-500" {...guardProps} />
+              <NavItem to="/hrms/portal/dashboard" icon={<i className="fas fa-table-cells-large text-xs" />} label="Dashboard & Calendar" onClick={onNavigate} collapsed={false} iconColorClass="text-emerald-500" {...guardProps} />
+              <NavItem to="/hrms/portal/audit" icon={<i className="fas fa-history text-xs" />} label="Portal Audit Logs" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-500" {...guardProps} />
             </div>
           )}
 
