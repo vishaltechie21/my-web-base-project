@@ -142,7 +142,7 @@ export default function MyRequests() {
       key: 'referenceId',
       header: 'Request #',
       cell: (row: UnifiedRequest) => (
-        <span className="font-mono text-xs font-bold text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40 px-2 py-0.5 rounded-md">
+        <span className="font-mono text-xs font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md">
           {row.referenceId}
         </span>
       ),
@@ -171,7 +171,7 @@ export default function MyRequests() {
       header: 'Subject & Details',
       cell: (row: UnifiedRequest) => (
         <div className="min-w-0 max-w-xs">
-          <p className="font-semibold text-neutral-900 dark:text-neutral-100 text-xs truncate">{row.title}</p>
+          <p className="font-semibold text-neutral-900 text-xs truncate">{row.title}</p>
           <p className="text-[11px] text-neutral-500 truncate">{row.periodOrDetail}</p>
         </div>
       ),
@@ -180,7 +180,7 @@ export default function MyRequests() {
       key: 'appliedDate',
       header: 'Submitted',
       cell: (row: UnifiedRequest) => (
-        <span className="text-xs text-neutral-600 dark:text-neutral-300">
+        <span className="text-xs text-neutral-600">
           {new Date(row.appliedDate).toLocaleDateString(undefined, {
             month: 'short',
             day: 'numeric',
@@ -211,7 +211,7 @@ export default function MyRequests() {
         <button
           type="button"
           onClick={() => setActiveRequest(row)}
-          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-teal-600 hover:bg-teal-50 dark:hover:bg-teal-950/30 rounded-lg transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-teal-600 hover:bg-teal-50:bg-teal-950/30 rounded-lg transition-colors cursor-pointer"
         >
           <i className="fa-regular fa-eye text-xs" />
           <span>View</span>
@@ -267,7 +267,7 @@ export default function MyRequests() {
       />
 
       {/* Filter and Table Container */}
-      <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200/80 dark:border-neutral-800 shadow-2xs p-4 sm:p-6 space-y-4">
+      <div className="bg-white rounded-xl border border-neutral-200/80 shadow-2xs p-4 sm:p-6 space-y-4">
         {/* Top Controls: Type Tabs, Status Filter, Search */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           {/* Request Type Pills */}
@@ -286,7 +286,7 @@ export default function MyRequests() {
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                     active
                       ? 'bg-teal-600 text-white shadow-xs'
-                      : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700'
+                      : 'bg-neutral-100 text-neutral-600 hover'
                   }`}
                 >
                   {tab.label}
@@ -300,7 +300,7 @@ export default function MyRequests() {
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value as UnifiedStatus | 'all')}
-              className="px-3 py-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 border-none text-xs font-medium text-neutral-700 dark:text-neutral-300 focus:ring-2 focus:ring-teal-500 outline-none"
+              className="px-3 py-1.5 rounded-lg bg-neutral-100 border-none text-xs font-medium text-neutral-700 focus:ring-2 focus:ring-teal-500 outline-none"
             >
               <option value="all">All Statuses</option>
               <option value="pending">Pending</option>
@@ -318,7 +318,7 @@ export default function MyRequests() {
                 placeholder="Search requests..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-neutral-100 dark:bg-neutral-800 border-none focus:ring-2 focus:ring-teal-500 text-neutral-800 dark:text-neutral-200 placeholder-neutral-400"
+                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-neutral-100 border-none focus:ring-2 focus:ring-teal-500 text-neutral-800 placeholder-neutral-400"
               />
             </div>
           </div>
@@ -343,10 +343,10 @@ export default function MyRequests() {
       {/* Request Details Responsive Modal */}
       {activeRequest && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-lg rounded-t-2xl sm:rounded-2xl bg-white dark:bg-neutral-900 p-6 shadow-xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-neutral-100 dark:border-neutral-800">
+          <div className="relative w-full max-w-lg rounded-t-2xl sm:rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
               <div>
-                <h3 className="text-base font-bold text-neutral-900 dark:text-neutral-100">
+                <h3 className="text-base font-bold text-neutral-900">
                   {activeRequest.title}
                 </h3>
                 <p className="text-xs text-neutral-500 mt-0.5">Reference ID: {activeRequest.referenceId}</p>
@@ -361,16 +361,16 @@ export default function MyRequests() {
             </div>
 
             <div className="space-y-4 pt-4">
-              <div className="grid grid-cols-2 gap-3 p-4 rounded-xl bg-neutral-50 dark:bg-neutral-800/50 text-xs">
+              <div className="grid grid-cols-2 gap-3 p-4 rounded-xl bg-neutral-50 text-xs">
                 <div>
                   <p className="text-neutral-400">Request Type</p>
-                  <p className="font-semibold text-neutral-900 dark:text-neutral-100 capitalize mt-0.5">
+                  <p className="font-semibold text-neutral-900 capitalize mt-0.5">
                     {activeRequest.type} ({activeRequest.category})
                   </p>
                 </div>
                 <div>
                   <p className="text-neutral-400">Applied Date</p>
-                  <p className="font-semibold text-neutral-900 dark:text-neutral-100 mt-0.5">
+                  <p className="font-semibold text-neutral-900 mt-0.5">
                     {new Date(activeRequest.appliedDate).toLocaleString()}
                   </p>
                 </div>
@@ -382,16 +382,16 @@ export default function MyRequests() {
                 </div>
                 <div>
                   <p className="text-neutral-400">Reviewer / Approver</p>
-                  <p className="font-semibold text-neutral-900 dark:text-neutral-100 mt-0.5">
+                  <p className="font-semibold text-neutral-900 mt-0.5">
                     {activeRequest.approver || '—'}
                   </p>
                 </div>
               </div>
 
               {activeRequest.reason && (
-                <div className="p-4 rounded-xl bg-neutral-50 dark:bg-neutral-800/50 text-xs space-y-1">
-                  <p className="font-semibold text-neutral-700 dark:text-neutral-300">Reason / Description:</p>
-                  <p className="text-neutral-600 dark:text-neutral-400 whitespace-pre-wrap leading-relaxed">
+                <div className="p-4 rounded-xl bg-neutral-50 text-xs space-y-1">
+                  <p className="font-semibold text-neutral-700">Reason / Description:</p>
+                  <p className="text-neutral-600 whitespace-pre-wrap leading-relaxed">
                     {activeRequest.reason}
                   </p>
                 </div>
@@ -401,7 +401,7 @@ export default function MyRequests() {
                 <button
                   type="button"
                   onClick={() => setActiveRequest(null)}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-neutral-600 hover transition cursor-pointer"
                 >
                   Close
                 </button>

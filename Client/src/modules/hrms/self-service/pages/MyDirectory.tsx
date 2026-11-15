@@ -68,15 +68,15 @@ export default function MyDirectory() {
             <img
               src={row.profile_image}
               alt={row.name}
-              className="w-8 h-8 rounded-full object-cover border border-neutral-200 dark:border-neutral-700"
+              className="w-8 h-8 rounded-full object-cover border border-neutral-200"
             />
           ) : (
-            <div className="w-8 h-8 rounded-full bg-teal-100 dark:bg-teal-900/60 text-teal-800 dark:text-teal-200 flex items-center justify-center font-bold text-xs">
+            <div className="w-8 h-8 rounded-full bg-teal-100 text-teal-800 flex items-center justify-center font-bold text-xs">
               {row.name.charAt(0).toUpperCase()}
             </div>
           )}
           <div className="min-w-0">
-            <p className="font-semibold text-neutral-900 dark:text-neutral-100 text-xs truncate">
+            <p className="font-semibold text-neutral-900 text-xs truncate">
               {row.name} {row.id === profile?.id && <span className="text-[10px] text-teal-600 font-bold">(You)</span>}
             </p>
             <p className="text-[11px] text-neutral-400 truncate">{row.designation || 'Staff'}</p>
@@ -110,7 +110,7 @@ export default function MyDirectory() {
       cell: (row: CrmUserProfile) => (
         <a
           href={`mailto:${row.email}`}
-          className="text-xs text-neutral-600 dark:text-neutral-300 hover:text-teal-600 hover:underline flex items-center gap-1.5"
+          className="text-xs text-neutral-600 hover:text-teal-600 hover:underline flex items-center gap-1.5"
         >
           <i className="fa-regular fa-envelope text-[11px] text-neutral-400" />
           <span>{row.email}</span>
@@ -124,7 +124,7 @@ export default function MyDirectory() {
         row.phone ? (
           <a
             href={`tel:${row.phone}`}
-            className="text-xs text-neutral-600 dark:text-neutral-300 hover:text-teal-600 flex items-center gap-1.5"
+            className="text-xs text-neutral-600 hover:text-teal-600 flex items-center gap-1.5"
           >
             <i className="fa-solid fa-phone text-[10px] text-neutral-400" />
             <span>{row.phone}</span>
@@ -147,7 +147,7 @@ export default function MyDirectory() {
         <button
           type="button"
           onClick={() => setSelectedColleague(row)}
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-neutral-700 hover transition cursor-pointer"
         >
           <i className="fa-regular fa-id-badge text-xs" />
           <span>Profile</span>
@@ -163,13 +163,13 @@ export default function MyDirectory() {
         subtitle="Explore your team colleagues, reporting hierarchy, and contact channels."
         icon="fas fa-users-rectangle"
         actions={
-          <div className="inline-flex rounded-lg bg-neutral-100 dark:bg-neutral-800 p-0.5 w-full sm:w-auto">
+          <div className="inline-flex rounded-lg bg-neutral-100 p-0.5 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setViewMode('table')}
               className={`flex-1 sm:flex-initial px-3 py-1.5 text-xs font-semibold rounded-md transition ${
                 viewMode === 'table'
-                  ? 'bg-white dark:bg-neutral-700 text-teal-700 dark:text-teal-300 shadow-xs'
+                  ? 'bg-white text-teal-700 shadow-xs'
                   : 'text-neutral-500 hover:text-neutral-700'
               }`}
               title="Table View"
@@ -182,7 +182,7 @@ export default function MyDirectory() {
               onClick={() => setViewMode('grid')}
               className={`flex-1 sm:flex-initial px-3 py-1.5 text-xs font-semibold rounded-md transition ${
                 viewMode === 'grid'
-                  ? 'bg-white dark:bg-neutral-700 text-teal-700 dark:text-teal-300 shadow-xs'
+                  ? 'bg-white text-teal-700 shadow-xs'
                   : 'text-neutral-500 hover:text-neutral-700'
               }`}
               title="Cards Grid View"
@@ -233,7 +233,7 @@ export default function MyDirectory() {
       />
 
       {/* Filter and Table Container */}
-      <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200/80 dark:border-neutral-800 shadow-2xs p-4 sm:p-6 space-y-4">
+      <div className="bg-white rounded-xl border border-neutral-200/80 shadow-2xs p-4 sm:p-6 space-y-4">
         {/* Controls */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -241,7 +241,7 @@ export default function MyDirectory() {
             <select
               value={selectedRole}
               onChange={(e) => setSelectedRole(e.target.value)}
-              className="px-3 py-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 border-none text-xs font-medium text-neutral-700 dark:text-neutral-300 focus:ring-2 focus:ring-teal-500 outline-none capitalize"
+              className="px-3 py-1.5 rounded-lg bg-neutral-100 border-none text-xs font-medium text-neutral-700 focus:ring-2 focus:ring-teal-500 outline-none capitalize"
             >
               <option value="all">All Roles</option>
               {availableRoles.map((role) => (
@@ -260,7 +260,7 @@ export default function MyDirectory() {
               placeholder="Search by name, title, email..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-neutral-100 dark:bg-neutral-800 border-none focus:ring-2 focus:ring-teal-500 text-neutral-800 dark:text-neutral-200 placeholder-neutral-400"
+              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-neutral-100 border-none focus:ring-2 focus:ring-teal-500 text-neutral-800 placeholder-neutral-400"
             />
           </div>
         </div>
@@ -288,7 +288,7 @@ export default function MyDirectory() {
             {filteredColleagues.map((colleague) => (
               <div
                 key={colleague.id}
-                className="p-5 rounded-xl border border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900 hover:border-teal-500/50 hover:shadow-xs transition flex flex-col justify-between"
+                className="p-5 rounded-xl border border-neutral-200/80 bg-white hover:border-teal-500/50 hover:shadow-xs transition flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center gap-3.5 mb-3">
@@ -296,15 +296,15 @@ export default function MyDirectory() {
                       <img
                         src={colleague.profile_image}
                         alt={colleague.name}
-                        className="w-10 h-10 rounded-full object-cover border border-neutral-200 dark:border-neutral-700"
+                        className="w-10 h-10 rounded-full object-cover border border-neutral-200"
                       />
                     ) : (
-                      <div className="w-10 h-10 rounded-full bg-teal-100 dark:bg-teal-900/60 text-teal-800 dark:text-teal-200 flex items-center justify-center font-bold text-sm">
+                      <div className="w-10 h-10 rounded-full bg-teal-100 text-teal-800 flex items-center justify-center font-bold text-sm">
                         {colleague.name.charAt(0).toUpperCase()}
                       </div>
                     )}
                     <div className="min-w-0 flex-1">
-                      <p className="font-bold text-neutral-900 dark:text-neutral-100 text-xs truncate">
+                      <p className="font-bold text-neutral-900 text-xs truncate">
                         {colleague.name}
                       </p>
                       <p className="text-[11px] text-neutral-500 truncate mt-0.5">
@@ -313,7 +313,7 @@ export default function MyDirectory() {
                     </div>
                   </div>
 
-                  <div className="space-y-1.5 text-xs text-neutral-600 dark:text-neutral-400 mb-4">
+                  <div className="space-y-1.5 text-xs text-neutral-600 mb-4">
                     <p className="flex items-center gap-2 truncate">
                       <i className="fa-regular fa-envelope text-neutral-400 w-3.5 text-center text-[10px]" />
                       <span className="truncate">{colleague.email}</span>
@@ -327,7 +327,7 @@ export default function MyDirectory() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-3 border-t border-neutral-100 dark:border-neutral-800">
+                <div className="flex items-center justify-between pt-3 border-t border-neutral-100">
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-teal-600">
                     {colleague.role}
                   </span>
@@ -348,10 +348,10 @@ export default function MyDirectory() {
       {/* Colleague Details Responsive Modal */}
       {selectedColleague && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-md rounded-t-2xl sm:rounded-2xl bg-white dark:bg-neutral-900 p-6 shadow-xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-neutral-100 dark:border-neutral-800">
+          <div className="relative w-full max-w-md rounded-t-2xl sm:rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
               <div>
-                <h3 className="font-bold text-base text-neutral-900 dark:text-neutral-100">
+                <h3 className="font-bold text-base text-neutral-900">
                   {selectedColleague.name}
                 </h3>
                 <p className="text-xs text-neutral-500 mt-0.5">
@@ -376,11 +376,11 @@ export default function MyDirectory() {
                     className="w-20 h-20 rounded-full object-cover mx-auto border-2 border-teal-500 shadow-md mb-3"
                   />
                 ) : (
-                  <div className="w-20 h-20 rounded-full bg-teal-100 dark:bg-teal-900/60 text-teal-800 dark:text-teal-200 flex items-center justify-center font-bold text-2xl mx-auto shadow-sm mb-3">
+                  <div className="w-20 h-20 rounded-full bg-teal-100 text-teal-800 flex items-center justify-center font-bold text-2xl mx-auto shadow-sm mb-3">
                     {selectedColleague.name.charAt(0).toUpperCase()}
                   </div>
                 )}
-                <h3 className="font-bold text-base text-neutral-900 dark:text-neutral-100">
+                <h3 className="font-bold text-base text-neutral-900">
                   {selectedColleague.name}
                 </h3>
                 <p className="text-xs text-neutral-500 mt-0.5">
@@ -391,7 +391,7 @@ export default function MyDirectory() {
                 </div>
               </div>
 
-              <div className="space-y-3 p-4 rounded-xl bg-neutral-50 dark:bg-neutral-800/50 text-xs">
+              <div className="space-y-3 p-4 rounded-xl bg-neutral-50 text-xs">
                 <div>
                   <p className="text-neutral-400 font-medium">Work Email</p>
                   <a
@@ -406,7 +406,7 @@ export default function MyDirectory() {
                     <p className="text-neutral-400 font-medium">Phone</p>
                     <a
                       href={`tel:${selectedColleague.phone}`}
-                      className="font-semibold text-neutral-800 dark:text-neutral-200 mt-0.5 block"
+                      className="font-semibold text-neutral-800 mt-0.5 block"
                     >
                       {selectedColleague.phone}
                     </a>
@@ -430,7 +430,7 @@ export default function MyDirectory() {
                 {selectedColleague.phone && (
                   <a
                     href={`tel:${selectedColleague.phone}`}
-                    className="px-4 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 font-semibold text-xs text-center hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
+                    className="px-4 py-2 rounded-lg border border-neutral-300 text-neutral-700 font-semibold text-xs text-center hover transition"
                   >
                     Call
                   </a>

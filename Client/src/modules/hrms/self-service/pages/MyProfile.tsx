@@ -216,7 +216,7 @@ export default function MyProfile() {
                 value={formData.phone}
                 onChange={e => setFormData({ ...formData, phone: e.target.value })}
                 disabled={!isFieldDirect('phone')}
-                className="w-full text-xs px-3 py-2 border border-neutral-300 rounded-lg outline-none focus:border-primary disabled:bg-neutral-50 disabled:text-neutral-500"
+                className="w-full text-xs px-3 py-2 border border-neutral-300 rounded-lg outline-none focus:border-primary disabled disabled:text-neutral-500"
               />
             </FormField>
 
@@ -227,7 +227,7 @@ export default function MyProfile() {
                 onChange={e => setFormData({ ...formData, emergency_contact: e.target.value })}
                 placeholder="e.g. John Doe (+91 9876543210)"
                 disabled={!isFieldDirect('emergency_contact')}
-                className="w-full text-xs px-3 py-2 border border-neutral-300 rounded-lg outline-none focus:border-primary disabled:bg-neutral-50 disabled:text-neutral-500"
+                className="w-full text-xs px-3 py-2 border border-neutral-300 rounded-lg outline-none focus:border-primary disabled disabled:text-neutral-500"
               />
             </FormField>
 
@@ -237,7 +237,7 @@ export default function MyProfile() {
                 value={formData.current_address}
                 onChange={e => setFormData({ ...formData, current_address: e.target.value })}
                 disabled={!isFieldDirect('current_address')}
-                className="w-full text-xs px-3 py-2 border border-neutral-300 rounded-lg outline-none focus:border-primary disabled:bg-neutral-50 disabled:text-neutral-500"
+                className="w-full text-xs px-3 py-2 border border-neutral-300 rounded-lg outline-none focus:border-primary disabled disabled:text-neutral-500"
               />
             </FormField>
 
@@ -247,7 +247,7 @@ export default function MyProfile() {
                 value={formData.bio}
                 onChange={e => setFormData({ ...formData, bio: e.target.value })}
                 disabled={!isFieldDirect('bio')}
-                className="w-full text-xs px-3 py-2 border border-neutral-300 rounded-lg outline-none focus:border-primary disabled:bg-neutral-50 disabled:text-neutral-500"
+                className="w-full text-xs px-3 py-2 border border-neutral-300 rounded-lg outline-none focus:border-primary disabled disabled:text-neutral-500"
               />
             </FormField>
           </div>
@@ -353,7 +353,7 @@ export default function MyProfile() {
               <button
                 type="button"
                 onClick={() => setRequestModalField(null)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 cursor-pointer"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-400 hover:text-neutral-700 hover cursor-pointer"
               >
                 <i className="fa-solid fa-times" />
               </button>
@@ -390,7 +390,7 @@ export default function MyProfile() {
               <button
                 type="button"
                 onClick={() => setRequestModalField(null)}
-                className="px-3.5 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-100 rounded-lg cursor-pointer"
+                className="px-3.5 py-2 text-xs font-semibold text-neutral-700 hover rounded-lg cursor-pointer"
               >
                 Cancel
               </button>

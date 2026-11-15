@@ -134,11 +134,11 @@ export default function MyPolicies() {
       header: 'Policy Document',
       cell: (row: PolicyDocument) => (
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/40 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center shrink-0">
             <i className="fa-solid fa-file-shield text-lg" />
           </div>
           <div className="min-w-0">
-            <p className="font-semibold text-neutral-900 dark:text-neutral-100 text-sm truncate">{row.title}</p>
+            <p className="font-semibold text-neutral-900 text-sm truncate">{row.title}</p>
             <p className="text-xs text-neutral-400 truncate mt-0.5">{row.summary}</p>
           </div>
         </div>
@@ -148,7 +148,7 @@ export default function MyPolicies() {
       key: 'category',
       header: 'Category',
       cell: (row: PolicyDocument) => (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300">
+        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-neutral-100 text-neutral-700">
           {row.category}
         </span>
       ),
@@ -198,7 +198,7 @@ export default function MyPolicies() {
           <button
             type="button"
             onClick={() => setActivePolicy(row)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 transition cursor-pointer"
           >
             <i className="fa-regular fa-eye text-xs" />
             <span>Read</span>
@@ -255,14 +255,14 @@ export default function MyPolicies() {
       />
 
       {/* Filter and Table Container */}
-      <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 shadow-sm p-4 sm:p-6 space-y-4">
+      <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-sm p-4 sm:p-6 space-y-4">
         {/* Controls */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="px-3 py-1.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 border-none text-xs font-medium text-neutral-700 dark:text-neutral-300 focus:ring-2 focus:ring-teal-500 outline-none"
+              className="px-3 py-1.5 rounded-xl bg-neutral-100 border-none text-xs font-medium text-neutral-700 focus:ring-2 focus:ring-teal-500 outline-none"
             >
               <option value="all">All Categories</option>
               {categories.map((cat) => (
@@ -280,7 +280,7 @@ export default function MyPolicies() {
               placeholder="Search policies..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-neutral-100 dark:bg-neutral-800 border-none focus:ring-2 focus:ring-teal-500 text-neutral-800 dark:text-neutral-200 placeholder-neutral-400"
+              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-neutral-100 border-none focus:ring-2 focus:ring-teal-500 text-neutral-800 placeholder-neutral-400"
             />
           </div>
         </div>
@@ -304,10 +304,10 @@ export default function MyPolicies() {
       {/* Read & Acknowledge Responsive Modal */}
       {activePolicy && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-lg rounded-t-2xl sm:rounded-2xl bg-white dark:bg-neutral-900 p-6 shadow-xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-neutral-100 dark:border-neutral-800">
+          <div className="relative w-full max-w-lg rounded-t-2xl sm:rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
               <div>
-                <h3 className="text-base font-bold text-neutral-900 dark:text-neutral-100">
+                <h3 className="text-base font-bold text-neutral-900">
                   {activePolicy.title}
                 </h3>
                 <p className="text-xs text-neutral-500 mt-0.5">
@@ -324,24 +324,24 @@ export default function MyPolicies() {
             </div>
 
             <div className="space-y-4 pt-4">
-              <div className="p-4 rounded-xl bg-neutral-50 dark:bg-neutral-800/50 text-xs space-y-2">
-                <p className="font-semibold text-neutral-700 dark:text-neutral-300">Policy Summary:</p>
-                <p className="text-neutral-600 dark:text-neutral-400 leading-relaxed">{activePolicy.summary}</p>
+              <div className="p-4 rounded-xl bg-neutral-50 text-xs space-y-2">
+                <p className="font-semibold text-neutral-700">Policy Summary:</p>
+                <p className="text-neutral-600 leading-relaxed">{activePolicy.summary}</p>
               </div>
 
-              <div className="p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-3">
+              <div className="p-4 rounded-xl border border-neutral-200 space-y-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-neutral-500">Effective Date:</span>
-                  <span className="font-semibold text-neutral-800 dark:text-neutral-200">{activePolicy.effective_date}</span>
+                  <span className="font-semibold text-neutral-800">{activePolicy.effective_date}</span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-neutral-500">Compliance Status:</span>
-                  <span className="font-semibold text-neutral-800 dark:text-neutral-200">
+                  <span className="font-semibold text-neutral-800">
                     {activePolicy.mandatory ? 'Mandatory for all employees' : 'Optional / Informational'}
                   </span>
                 </div>
                 {activePolicy.file_url && (
-                  <div className="pt-2 border-t border-neutral-100 dark:border-neutral-800">
+                  <div className="pt-2 border-t border-neutral-100">
                     <a
                       href={activePolicy.file_url}
                       target="_blank"
@@ -356,16 +356,16 @@ export default function MyPolicies() {
               </div>
 
               {/* Acknowledge Action Box */}
-              <div className="p-4 rounded-xl bg-teal-50 dark:bg-teal-950/20 border border-teal-200/80 dark:border-teal-900/40 text-xs space-y-3">
-                <p className="text-teal-900 dark:text-teal-200 font-semibold">
+              <div className="p-4 rounded-xl bg-teal-50 border border-teal-200/80 text-xs space-y-3">
+                <p className="text-teal-900 font-semibold">
                   Digital Declaration & Sign-off
                 </p>
-                <p className="text-teal-800/80 dark:text-teal-300/80 leading-relaxed text-[11px]">
+                <p className="text-teal-800/80 leading-relaxed text-[11px]">
                   By clicking &quot;I Acknowledge &amp; Accept&quot;, you declare that you have read, understood, and agreed to adhere to all terms, responsibilities, and guidelines outlined in this policy document.
                 </p>
 
                 {ackMap[activePolicy.id] ? (
-                  <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-semibold pt-1">
+                  <div className="flex items-center gap-2 text-emerald-700 font-semibold pt-1">
                     <i className="fa-solid fa-circle-check" />
                     <span>
                       You acknowledged this policy on{' '}
@@ -387,7 +387,7 @@ export default function MyPolicies() {
                 <button
                   type="button"
                   onClick={() => setActivePolicy(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-neutral-600 hover transition cursor-pointer"
                 >
                   Close
                 </button>

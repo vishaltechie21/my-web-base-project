@@ -97,13 +97,13 @@ export default function MySettings() {
       />
 
       {/* Account Info Pill */}
-      <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 shadow-sm flex items-center justify-between">
+      <div className="p-4 rounded-2xl bg-white border border-neutral-200/80 shadow-sm flex items-center justify-between">
         <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-full bg-teal-100 dark:bg-teal-900/60 text-teal-800 dark:text-teal-200 flex items-center justify-center font-bold text-base">
+          <div className="w-12 h-12 rounded-full bg-teal-100 text-teal-800 flex items-center justify-center font-bold text-base">
             {profile?.name?.charAt(0).toUpperCase() || 'U'}
           </div>
           <div>
-            <h3 className="font-bold text-neutral-900 dark:text-neutral-100 text-sm">{profile?.name}</h3>
+            <h3 className="font-bold text-neutral-900 text-sm">{profile?.name}</h3>
             <p className="text-xs text-neutral-400">{profile?.email}</p>
           </div>
         </div>
@@ -111,10 +111,10 @@ export default function MySettings() {
       </div>
 
       {/* Appearance / Theme Settings */}
-      <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 shadow-sm space-y-4">
-        <div className="flex items-center gap-2.5 pb-2 border-b border-neutral-100 dark:border-neutral-800">
+      <div className="p-5 sm:p-6 rounded-2xl bg-white border border-neutral-200/80 shadow-sm space-y-4">
+        <div className="flex items-center gap-2.5 pb-2 border-b border-neutral-100">
           <i className="fa-solid fa-palette text-teal-600" />
-          <h2 className="font-bold text-sm text-neutral-900 dark:text-neutral-100">Appearance & Theme</h2>
+          <h2 className="font-bold text-sm text-neutral-900">Appearance & Theme</h2>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -123,12 +123,12 @@ export default function MySettings() {
             onClick={() => setTheme('default')}
             className={`p-4 rounded-2xl border text-left transition flex items-center justify-between ${
               theme === 'default'
-                ? 'border-teal-500 bg-teal-50/40 dark:bg-teal-950/20 ring-2 ring-teal-500/20'
-                : 'border-neutral-200 dark:border-neutral-800 hover:border-neutral-300'
+                ? 'border-teal-500 bg-teal-50/40 ring-2 ring-teal-500/20'
+                : 'border-neutral-200 hover:border-neutral-300'
             }`}
           >
             <div>
-              <p className="font-semibold text-xs text-neutral-900 dark:text-neutral-100">Clean Classic</p>
+              <p className="font-semibold text-xs text-neutral-900">Clean Classic</p>
               <p className="text-[11px] text-neutral-400 mt-0.5">High-contrast enterprise teal UI</p>
             </div>
             {theme === 'default' && <i className="fa-solid fa-circle-check text-teal-600 text-sm" />}
@@ -139,12 +139,12 @@ export default function MySettings() {
             onClick={() => setTheme('aurora')}
             className={`p-4 rounded-2xl border text-left transition flex items-center justify-between ${
               theme === 'aurora'
-                ? 'border-teal-500 bg-teal-50/40 dark:bg-teal-950/20 ring-2 ring-teal-500/20'
-                : 'border-neutral-200 dark:border-neutral-800 hover:border-neutral-300'
+                ? 'border-teal-500 bg-teal-50/40 ring-2 ring-teal-500/20'
+                : 'border-neutral-200 hover:border-neutral-300'
             }`}
           >
             <div>
-              <p className="font-semibold text-xs text-neutral-900 dark:text-neutral-100">Aurora Dynamic</p>
+              <p className="font-semibold text-xs text-neutral-900">Aurora Dynamic</p>
               <p className="text-[11px] text-neutral-400 mt-0.5">Vibrant glassmorphic accents</p>
             </div>
             {theme === 'aurora' && <i className="fa-solid fa-circle-check text-teal-600 text-sm" />}
@@ -155,62 +155,62 @@ export default function MySettings() {
       {/* Notification Preferences */}
       <form
         onSubmit={handleSaveNotifications}
-        className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 shadow-sm space-y-4"
+        className="p-5 sm:p-6 rounded-2xl bg-white border border-neutral-200/80 shadow-sm space-y-4"
       >
-        <div className="flex items-center gap-2.5 pb-2 border-b border-neutral-100 dark:border-neutral-800">
+        <div className="flex items-center gap-2.5 pb-2 border-b border-neutral-100">
           <i className="fa-solid fa-bell text-teal-600" />
-          <h2 className="font-bold text-sm text-neutral-900 dark:text-neutral-100">Notification Channels</h2>
+          <h2 className="font-bold text-sm text-neutral-900">Notification Channels</h2>
         </div>
 
         <div className="space-y-3">
-          <label className="flex items-start gap-3 cursor-pointer p-2.5 rounded-xl hover:bg-neutral-50 dark:hover:bg-neutral-800/40 transition">
+          <label className="flex items-start gap-3 cursor-pointer p-2.5 rounded-xl hover transition">
             <input
               type="checkbox"
               checked={emailAlerts}
               onChange={(e) => setEmailAlerts(e.target.checked)}
-              className="mt-0.5 w-4 h-4 text-teal-600 rounded border-neutral-300 dark:border-neutral-700 focus:ring-teal-500"
+              className="mt-0.5 w-4 h-4 text-teal-600 rounded border-neutral-300 focus:ring-teal-500"
             />
             <div className="text-xs">
-              <p className="font-semibold text-neutral-800 dark:text-neutral-200">Email Notifications</p>
+              <p className="font-semibold text-neutral-800">Email Notifications</p>
               <p className="text-neutral-400">Receive important updates, status changes, and announcements via email.</p>
             </div>
           </label>
 
-          <label className="flex items-start gap-3 cursor-pointer p-2.5 rounded-xl hover:bg-neutral-50 dark:hover:bg-neutral-800/40 transition">
+          <label className="flex items-start gap-3 cursor-pointer p-2.5 rounded-xl hover transition">
             <input
               type="checkbox"
               checked={inAppAlerts}
               onChange={(e) => setInAppAlerts(e.target.checked)}
-              className="mt-0.5 w-4 h-4 text-teal-600 rounded border-neutral-300 dark:border-neutral-700 focus:ring-teal-500"
+              className="mt-0.5 w-4 h-4 text-teal-600 rounded border-neutral-300 focus:ring-teal-500"
             />
             <div className="text-xs">
-              <p className="font-semibold text-neutral-800 dark:text-neutral-200">In-App Notification Bell</p>
+              <p className="font-semibold text-neutral-800">In-App Notification Bell</p>
               <p className="text-neutral-400">Display unread badge counters and popups when new events occur.</p>
             </div>
           </label>
 
-          <label className="flex items-start gap-3 cursor-pointer p-2.5 rounded-xl hover:bg-neutral-50 dark:hover:bg-neutral-800/40 transition">
+          <label className="flex items-start gap-3 cursor-pointer p-2.5 rounded-xl hover transition">
             <input
               type="checkbox"
               checked={leaveUpdates}
               onChange={(e) => setLeaveUpdates(e.target.checked)}
-              className="mt-0.5 w-4 h-4 text-teal-600 rounded border-neutral-300 dark:border-neutral-700 focus:ring-teal-500"
+              className="mt-0.5 w-4 h-4 text-teal-600 rounded border-neutral-300 focus:ring-teal-500"
             />
             <div className="text-xs">
-              <p className="font-semibold text-neutral-800 dark:text-neutral-200">Leave Approvals & Decisions</p>
+              <p className="font-semibold text-neutral-800">Leave Approvals & Decisions</p>
               <p className="text-neutral-400">Instant notification when a manager approves or rejects your leave.</p>
             </div>
           </label>
 
-          <label className="flex items-start gap-3 cursor-pointer p-2.5 rounded-xl hover:bg-neutral-50 dark:hover:bg-neutral-800/40 transition">
+          <label className="flex items-start gap-3 cursor-pointer p-2.5 rounded-xl hover transition">
             <input
               type="checkbox"
               checked={ticketReplies}
               onChange={(e) => setTicketReplies(e.target.checked)}
-              className="mt-0.5 w-4 h-4 text-teal-600 rounded border-neutral-300 dark:border-neutral-700 focus:ring-teal-500"
+              className="mt-0.5 w-4 h-4 text-teal-600 rounded border-neutral-300 focus:ring-teal-500"
             />
             <div className="text-xs">
-              <p className="font-semibold text-neutral-800 dark:text-neutral-200">Helpdesk Ticket Replies</p>
+              <p className="font-semibold text-neutral-800">Helpdesk Ticket Replies</p>
               <p className="text-neutral-400">Notify me immediately when an agent replies to my support tickets.</p>
             </div>
           </label>
@@ -229,11 +229,11 @@ export default function MySettings() {
       {/* Password & Security */}
       <form
         onSubmit={handlePasswordSubmit}
-        className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 shadow-sm space-y-4"
+        className="p-5 sm:p-6 rounded-2xl bg-white border border-neutral-200/80 shadow-sm space-y-4"
       >
-        <div className="flex items-center gap-2.5 pb-2 border-b border-neutral-100 dark:border-neutral-800">
+        <div className="flex items-center gap-2.5 pb-2 border-b border-neutral-100">
           <i className="fa-solid fa-lock text-teal-600" />
-          <h2 className="font-bold text-sm text-neutral-900 dark:text-neutral-100">Security & Password</h2>
+          <h2 className="font-bold text-sm text-neutral-900">Security & Password</h2>
         </div>
 
         <div className="space-y-4">
@@ -245,7 +245,7 @@ export default function MySettings() {
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 required
                 placeholder="Enter current password"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-sm focus:ring-2 focus:ring-teal-500 outline-none"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 bg-white text-neutral-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none"
               />
               <button
                 type="button"
@@ -265,7 +265,7 @@ export default function MySettings() {
                 onChange={(e) => setNewPassword(e.target.value)}
                 required
                 placeholder="Enter new password"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-sm focus:ring-2 focus:ring-teal-500 outline-none"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 bg-white text-neutral-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none"
               />
             </FormField>
 
@@ -276,7 +276,7 @@ export default function MySettings() {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
                 placeholder="Re-type new password"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-sm focus:ring-2 focus:ring-teal-500 outline-none"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 bg-white text-neutral-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none"
               />
             </FormField>
           </div>
@@ -288,7 +288,7 @@ export default function MySettings() {
                 <span>Password Strength</span>
                 <span>{strength}%</span>
               </div>
-              <div className="w-full h-1.5 bg-neutral-200 dark:bg-neutral-800 rounded-full overflow-hidden">
+              <div className="w-full h-1.5 bg-neutral-200 rounded-full overflow-hidden">
                 <div
                   className={`h-full transition-all duration-300 ${strengthColor}`}
                   style={{ width: `${strength}%` }}
@@ -311,17 +311,17 @@ export default function MySettings() {
       </form>
 
       {/* Active Session & Logout */}
-      <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 shadow-sm space-y-4">
-        <div className="flex items-center gap-2.5 pb-2 border-b border-neutral-100 dark:border-neutral-800">
+      <div className="p-5 sm:p-6 rounded-2xl bg-white border border-neutral-200/80 shadow-sm space-y-4">
+        <div className="flex items-center gap-2.5 pb-2 border-b border-neutral-100">
           <i className="fa-solid fa-shield-halved text-teal-600" />
-          <h2 className="font-bold text-sm text-neutral-900 dark:text-neutral-100">Session & Devices</h2>
+          <h2 className="font-bold text-sm text-neutral-900">Session & Devices</h2>
         </div>
 
-        <div className="flex items-center justify-between p-3.5 rounded-xl bg-neutral-50 dark:bg-neutral-800/50 text-xs">
+        <div className="flex items-center justify-between p-3.5 rounded-xl bg-neutral-50 text-xs">
           <div className="flex items-center gap-3">
             <i className="fa-solid fa-laptop text-lg text-teal-600" />
             <div>
-              <p className="font-semibold text-neutral-800 dark:text-neutral-200">Current Web Session</p>
+              <p className="font-semibold text-neutral-800">Current Web Session</p>
               <p className="text-neutral-400">Active now • Verified token</p>
             </div>
           </div>
@@ -335,7 +335,7 @@ export default function MySettings() {
           <button
             type="button"
             onClick={() => setConfirmLogoutAll(true)}
-            className="px-4 py-2 rounded-xl border border-rose-300 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 font-semibold text-xs hover:bg-rose-50 dark:hover:bg-rose-950/30 transition"
+            className="px-4 py-2 rounded-xl border border-rose-300 text-rose-600 font-semibold text-xs hover:bg-rose-50:bg-rose-950/30 transition"
           >
             Sign Out from Current Session
           </button>

@@ -140,25 +140,25 @@ export default function MyHome() {
       />
 
       {/* 1. Welcome Greeting Banner (ONLY on Portal Home) */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-teal-500/10 via-teal-50/40 to-white dark:to-neutral-900 p-5 sm:p-6 border border-teal-500/20 shadow-2xs">
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-teal-500/10 via-teal-50/40 to-white p-5 sm:p-6 border border-teal-500/20 shadow-2xs">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-600 text-white shadow-2xs">
               <i className="fa-solid fa-sparkles text-[10px]" />
               <span>Workspace Active</span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-black text-neutral-900 dark:text-neutral-100 tracking-tight">
+            <h2 className="text-xl sm:text-2xl font-black text-neutral-900 tracking-tight">
               Hello, {profile?.name || 'Employee'}! 👋
             </h2>
-            <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 max-w-xl leading-relaxed">
+            <p className="text-xs sm:text-sm text-neutral-600 max-w-xl leading-relaxed">
               {welcomeMessage}
             </p>
           </div>
 
           {/* Quick Clock In/Out Widget */}
-          <div className="bg-white dark:bg-neutral-800 p-4 rounded-xl border border-neutral-200 dark:border-neutral-700 shadow-sm flex items-center gap-4 shrink-0">
+          <div className="bg-white p-4 rounded-xl border border-neutral-200 shadow-sm flex items-center gap-4 shrink-0">
             <div className="text-right">
-              <div className="text-sm sm:text-base font-black font-mono text-neutral-900 dark:text-neutral-100 leading-none">
+              <div className="text-sm sm:text-base font-black font-mono text-neutral-900 leading-none">
                 {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
               </div>
               <div className="text-[10px] text-neutral-400 font-semibold mt-1">
@@ -244,13 +244,13 @@ export default function MyHome() {
           <button
             type="button"
             onClick={() => navigate('/hrms/me/leaves')}
-            className="flex items-center gap-3 p-3.5 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200/80 dark:border-neutral-800 hover:border-teal-500/40 hover:shadow-2xs transition-all text-left cursor-pointer group"
+            className="flex items-center gap-3 p-3.5 bg-white rounded-xl border border-neutral-200/80 hover:border-teal-500/40 hover:shadow-2xs transition-all text-left cursor-pointer group"
           >
             <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm shrink-0 group-hover:scale-105 transition-transform">
               <i className="fa-solid fa-calendar-plus" />
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-bold text-neutral-800 dark:text-neutral-200 truncate">Apply Leave</div>
+              <div className="text-xs font-bold text-neutral-800 truncate">Apply Leave</div>
               <p className="text-[10px] text-neutral-400 truncate">Submit time-off</p>
             </div>
           </button>
@@ -258,13 +258,13 @@ export default function MyHome() {
           <button
             type="button"
             onClick={() => navigate('/hrms/me/helpdesk')}
-            className="flex items-center gap-3 p-3.5 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200/80 dark:border-neutral-800 hover:border-teal-500/40 hover:shadow-2xs transition-all text-left cursor-pointer group"
+            className="flex items-center gap-3 p-3.5 bg-white rounded-xl border border-neutral-200/80 hover:border-teal-500/40 hover:shadow-2xs transition-all text-left cursor-pointer group"
           >
             <div className="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-sm shrink-0 group-hover:scale-105 transition-transform">
               <i className="fa-solid fa-ticket" />
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-bold text-neutral-800 dark:text-neutral-200 truncate">Raise Ticket</div>
+              <div className="text-xs font-bold text-neutral-800 truncate">Raise Ticket</div>
               <p className="text-[10px] text-neutral-400 truncate">Get help from IT/HR</p>
             </div>
           </button>
@@ -272,13 +272,13 @@ export default function MyHome() {
           <button
             type="button"
             onClick={() => navigate('/hrms/me/documents')}
-            className="flex items-center gap-3 p-3.5 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200/80 dark:border-neutral-800 hover:border-teal-500/40 hover:shadow-2xs transition-all text-left cursor-pointer group"
+            className="flex items-center gap-3 p-3.5 bg-white rounded-xl border border-neutral-200/80 hover:border-teal-500/40 hover:shadow-2xs transition-all text-left cursor-pointer group"
           >
             <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-sm shrink-0 group-hover:scale-105 transition-transform">
               <i className="fa-solid fa-file-arrow-up" />
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-bold text-neutral-800 dark:text-neutral-200 truncate">My Documents</div>
+              <div className="text-xs font-bold text-neutral-800 truncate">My Documents</div>
               <p className="text-[10px] text-neutral-400 truncate">Letters & IDs</p>
             </div>
           </button>
@@ -286,13 +286,13 @@ export default function MyHome() {
           <button
             type="button"
             onClick={() => navigate('/hrms/me/directory')}
-            className="flex items-center gap-3 p-3.5 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200/80 dark:border-neutral-800 hover:border-teal-500/40 hover:shadow-2xs transition-all text-left cursor-pointer group"
+            className="flex items-center gap-3 p-3.5 bg-white rounded-xl border border-neutral-200/80 hover:border-teal-500/40 hover:shadow-2xs transition-all text-left cursor-pointer group"
           >
             <div className="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center text-sm shrink-0 group-hover:scale-105 transition-transform">
               <i className="fa-solid fa-address-book" />
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-bold text-neutral-800 dark:text-neutral-200 truncate">Org Directory</div>
+              <div className="text-xs font-bold text-neutral-800 truncate">Org Directory</div>
               <p className="text-[10px] text-neutral-400 truncate">Find teammates</p>
             </div>
           </button>
@@ -303,8 +303,8 @@ export default function MyHome() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left 2 Cols: Notice Board Announcements */}
         <div className="lg:col-span-2 space-y-4">
-          <div className="bg-white dark:bg-neutral-900 p-5 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 shadow-2xs">
-            <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 mb-3 flex items-center gap-2">
+          <div className="bg-white p-5 rounded-2xl border border-neutral-200/80 shadow-2xs">
+            <h3 className="text-sm font-semibold text-neutral-900 mb-3 flex items-center gap-2">
               <i className="fa-solid fa-bullhorn text-teal-600" />
               <span>Company Announcements</span>
             </h3>
@@ -315,7 +315,7 @@ export default function MyHome() {
         {/* Right Col: Birthdays & Anniversaries */}
         <div className="space-y-4">
           {widgets.show_birthdays && (
-            <div className="bg-white dark:bg-neutral-900 p-5 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 shadow-2xs">
+            <div className="bg-white p-5 rounded-2xl border border-neutral-200/80 shadow-2xs">
               <UpcomingBirthdaysWidget />
             </div>
           )}
@@ -326,8 +326,8 @@ export default function MyHome() {
               <i className="fa-solid fa-file-shield" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-bold text-neutral-900 dark:text-neutral-100">Policies & Guidelines</div>
-              <p className="text-[11px] text-neutral-600 dark:text-neutral-400 mt-0.5 leading-relaxed">
+              <div className="text-xs font-bold text-neutral-900">Policies & Guidelines</div>
+              <p className="text-[11px] text-neutral-600 mt-0.5 leading-relaxed">
                 Stay up to date with organization handbooks and workplace standards.
               </p>
               <button

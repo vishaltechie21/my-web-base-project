@@ -105,7 +105,7 @@ export default function MyLeaves() {
         key: 'leave_type',
         header: 'Leave Type',
         cell: (row: LeaveRequest) => (
-          <div className="font-semibold text-neutral-900 dark:text-neutral-100 text-sm">
+          <div className="font-semibold text-neutral-900 text-sm">
             {row.leave_type?.name || 'Standard Leave'}
           </div>
         ),
@@ -114,7 +114,7 @@ export default function MyLeaves() {
         key: 'dates',
         header: 'Duration',
         cell: (row: LeaveRequest) => (
-          <div className="text-xs text-neutral-700 dark:text-neutral-300">
+          <div className="text-xs text-neutral-700">
             <span className="font-mono font-medium">{row.start_date}</span>
             <span className="mx-1.5 text-neutral-400">to</span>
             <span className="font-mono font-medium">{row.end_date}</span>
@@ -125,7 +125,7 @@ export default function MyLeaves() {
         key: 'days',
         header: 'Days',
         cell: (row: LeaveRequest) => (
-          <span className="font-mono font-bold text-neutral-800 dark:text-neutral-200 text-xs">
+          <span className="font-mono font-bold text-neutral-800 text-xs">
             {row.total_days || 1}
           </span>
         ),
@@ -134,7 +134,7 @@ export default function MyLeaves() {
         key: 'reason',
         header: 'Reason',
         cell: (row: LeaveRequest) => (
-          <span className="text-xs text-neutral-600 dark:text-neutral-400 truncate max-w-xs block">
+          <span className="text-xs text-neutral-600 truncate max-w-xs block">
             {row.reason || 'Personal leave'}
           </span>
         ),
@@ -167,7 +167,7 @@ export default function MyLeaves() {
               <button
                 type="button"
                 onClick={() => handleCancelLeave(row.id)}
-                className="px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-md transition-colors cursor-pointer"
+                className="px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50:bg-rose-950/30 rounded-md transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -239,9 +239,9 @@ export default function MyLeaves() {
       />
 
       {/* 3. Leave Requests Table Container */}
-      <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200/80 dark:border-neutral-800 shadow-2xs p-4 sm:p-6 space-y-4">
+      <div className="bg-white rounded-xl border border-neutral-200/80 shadow-2xs p-4 sm:p-6 space-y-4">
         <div>
-          <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+          <h3 className="text-sm font-semibold text-neutral-900">
             Leave History
           </h3>
           <p className="text-xs text-neutral-500 mt-0.5">
@@ -262,10 +262,10 @@ export default function MyLeaves() {
       {/* 4. Apply Leave Responsive Modal: bottom-sheet <768px, centered dialog >=768px */}
       {isApplyDrawerOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-lg rounded-t-2xl sm:rounded-2xl bg-white dark:bg-neutral-900 p-6 shadow-xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-neutral-100 dark:border-neutral-800">
+          <div className="relative w-full max-w-lg rounded-t-2xl sm:rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
               <div>
-                <h3 className="text-base font-bold text-neutral-900 dark:text-neutral-100">Apply for Leave</h3>
+                <h3 className="text-base font-bold text-neutral-900">Apply for Leave</h3>
                 <p className="text-xs text-neutral-500 mt-0.5">Submit a time-off application to your reporting manager.</p>
               </div>
               <button
@@ -283,7 +283,7 @@ export default function MyLeaves() {
                   value={formData.leave_type_id}
                   onChange={(e) => setFormData({ ...formData, leave_type_id: e.target.value })}
                   required
-                  className="w-full text-xs px-3.5 py-2.5 border border-neutral-300 dark:border-neutral-700 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100"
+                  className="w-full text-xs px-3.5 py-2.5 border border-neutral-300 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 bg-white text-neutral-900"
                 >
                   {leaveTypes.map((lt) => (
                     <option key={lt.id} value={lt.id}>
@@ -300,7 +300,7 @@ export default function MyLeaves() {
                     value={formData.start_date}
                     onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
                     required
-                    className="w-full text-xs px-3.5 py-2.5 border border-neutral-300 dark:border-neutral-700 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 font-mono"
+                    className="w-full text-xs px-3.5 py-2.5 border border-neutral-300 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 bg-white text-neutral-900 font-mono"
                   />
                 </FormField>
 
@@ -310,7 +310,7 @@ export default function MyLeaves() {
                     value={formData.end_date}
                     onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
                     required
-                    className="w-full text-xs px-3.5 py-2.5 border border-neutral-300 dark:border-neutral-700 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 font-mono"
+                    className="w-full text-xs px-3.5 py-2.5 border border-neutral-300 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 bg-white text-neutral-900 font-mono"
                   />
                 </FormField>
               </div>
@@ -322,15 +322,15 @@ export default function MyLeaves() {
                   onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
                   required
                   placeholder="e.g. Attending a family wedding out of town..."
-                  className="w-full text-xs px-3.5 py-2.5 border border-neutral-300 dark:border-neutral-700 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 resize-y"
+                  className="w-full text-xs px-3.5 py-2.5 border border-neutral-300 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 bg-white text-neutral-900 resize-y"
                 />
               </FormField>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-200 dark:border-neutral-800">
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-200">
                 <button
                   type="button"
                   onClick={() => setIsApplyDrawerOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-neutral-600 hover transition cursor-pointer"
                 >
                   Cancel
                 </button>

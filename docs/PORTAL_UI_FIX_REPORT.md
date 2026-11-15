@@ -118,6 +118,13 @@ All 17 pages were rendered and screenshotted at both **Desktop (1440x900)** and 
 
 ---
 
+
+
+### C. Dark/Black Color Overrides Removed (Aligned with Employees Page)
+- Removed all 283 dark: utility classes (dark:bg-neutral-900, dark:bg-neutral-800, dark:to-neutral-900, etc.) from all self-service screens.
+- Configured @custom-variant dark (&:where(.dark, .dark *)); in index.css to prevent system OS dark mode from flipping surfaces to black.
+- All self-service and portal screens now use crisp white card surfaces (g-white), standard enterprise borders (order-neutral-200/80), and light neutral accents identical to Employees.tsx.
+
 ## 5. Summary of Files Modified
 
 1. **Layouts:**

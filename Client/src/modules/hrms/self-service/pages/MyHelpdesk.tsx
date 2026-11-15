@@ -139,7 +139,7 @@ export default function MyHelpdesk() {
       key: 'ticket_number',
       header: 'Ticket #',
       cell: (row: SupportTicket) => (
-        <span className="font-mono text-xs font-bold text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40 px-2 py-0.5 rounded-md">
+        <span className="font-mono text-xs font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md">
           {row.ticket_number || `TKT-${row.id.slice(0, 6).toUpperCase()}`}
         </span>
       ),
@@ -149,7 +149,7 @@ export default function MyHelpdesk() {
       header: 'Subject & Description',
       cell: (row: SupportTicket) => (
         <div className="max-w-md">
-          <p className="font-semibold text-neutral-900 dark:text-neutral-100 text-xs truncate">{row.subject}</p>
+          <p className="font-semibold text-neutral-900 text-xs truncate">{row.subject}</p>
           <p className="text-[11px] text-neutral-400 truncate mt-0.5">{row.description}</p>
         </div>
       ),
@@ -158,7 +158,7 @@ export default function MyHelpdesk() {
       key: 'category',
       header: 'Category',
       cell: (row: SupportTicket) => (
-        <span className="text-xs text-neutral-700 dark:text-neutral-300 font-medium">
+        <span className="text-xs text-neutral-700 font-medium">
           {row.category || 'General Support'}
         </span>
       ),
@@ -204,7 +204,7 @@ export default function MyHelpdesk() {
         <button
           type="button"
           onClick={() => setActiveTicketId(row.id)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 transition cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 transition cursor-pointer"
         >
           <span>Open Thread</span>
           <i className="fa-solid fa-chevron-right text-[10px]" />
@@ -270,14 +270,14 @@ export default function MyHelpdesk() {
       />
 
       {/* Filter and Table Container */}
-      <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200/80 dark:border-neutral-800 shadow-2xs p-4 sm:p-6 space-y-4">
+      <div className="bg-white rounded-xl border border-neutral-200/80 shadow-2xs p-4 sm:p-6 space-y-4">
         {/* Top Controls: Status Selector, Priority Selector, Search */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2.5">
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value as TicketStatus | 'all')}
-              className="px-3 py-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 border-none text-xs font-medium text-neutral-700 dark:text-neutral-300 focus:ring-2 focus:ring-teal-500 outline-none capitalize"
+              className="px-3 py-1.5 rounded-lg bg-neutral-100 border-none text-xs font-medium text-neutral-700 focus:ring-2 focus:ring-teal-500 outline-none capitalize"
             >
               <option value="all">All Statuses</option>
               <option value="pending">Pending</option>
@@ -289,7 +289,7 @@ export default function MyHelpdesk() {
             <select
               value={selectedPriority}
               onChange={(e) => setSelectedPriority(e.target.value as TicketPriority | 'all')}
-              className="px-3 py-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 border-none text-xs font-medium text-neutral-700 dark:text-neutral-300 focus:ring-2 focus:ring-teal-500 outline-none capitalize"
+              className="px-3 py-1.5 rounded-lg bg-neutral-100 border-none text-xs font-medium text-neutral-700 focus:ring-2 focus:ring-teal-500 outline-none capitalize"
             >
               <option value="all">All Priorities</option>
               <option value="low">Low Priority</option>
@@ -306,7 +306,7 @@ export default function MyHelpdesk() {
               placeholder="Search tickets..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-neutral-100 dark:bg-neutral-800 border-none focus:ring-2 focus:ring-teal-500 text-neutral-800 dark:text-neutral-200 placeholder-neutral-400"
+              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-neutral-100 border-none focus:ring-2 focus:ring-teal-500 text-neutral-800 placeholder-neutral-400"
             />
           </div>
         </div>
@@ -332,10 +332,10 @@ export default function MyHelpdesk() {
       {/* Create Ticket Responsive Modal */}
       {isCreateOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-lg rounded-t-2xl sm:rounded-2xl bg-white dark:bg-neutral-900 p-6 shadow-xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-neutral-100 dark:border-neutral-800">
+          <div className="relative w-full max-w-lg rounded-t-2xl sm:rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
               <div>
-                <h3 className="text-base font-bold text-neutral-900 dark:text-neutral-100">Raise Support Ticket</h3>
+                <h3 className="text-base font-bold text-neutral-900">Raise Support Ticket</h3>
                 <p className="text-xs text-neutral-500 mt-0.5">Submit an inquiry to the internal support desk.</p>
               </div>
               <button
@@ -361,7 +361,7 @@ export default function MyHelpdesk() {
                   onChange={(e) => setSubject(e.target.value)}
                   placeholder="e.g. Need VPN setup credentials"
                   required
-                  className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
+                  className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
                 />
               </FormField>
 
@@ -370,7 +370,7 @@ export default function MyHelpdesk() {
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
+                    className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
                   >
                     {TICKET_CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
@@ -384,7 +384,7 @@ export default function MyHelpdesk() {
                   <select
                     value={priority}
                     onChange={(e) => setPriority(e.target.value as TicketPriority)}
-                    className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-xs focus:ring-2 focus:ring-teal-500 outline-none capitalize"
+                    className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 text-xs focus:ring-2 focus:ring-teal-500 outline-none capitalize"
                   >
                     <option value="low">Low Priority</option>
                     <option value="medium">Medium Priority</option>
@@ -401,15 +401,15 @@ export default function MyHelpdesk() {
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Describe your issue or request in detail..."
                   required
-                  className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-xs focus:ring-2 focus:ring-teal-500 outline-none resize-y"
+                  className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 text-xs focus:ring-2 focus:ring-teal-500 outline-none resize-y"
                 />
               </FormField>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-200 dark:border-neutral-800">
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-200">
                 <button
                   type="button"
                   onClick={() => setIsCreateOpen(false)}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-neutral-600 hover transition cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -430,16 +430,16 @@ export default function MyHelpdesk() {
       {/* Ticket Details & Conversation Responsive Drawer/Modal */}
       {activeTicketId && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-xl rounded-t-2xl sm:rounded-2xl bg-white dark:bg-neutral-900 p-6 shadow-xl max-h-[92vh] flex flex-col">
-            <div className="flex items-center justify-between pb-4 border-b border-neutral-100 dark:border-neutral-800">
+          <div className="relative w-full max-w-xl rounded-t-2xl sm:rounded-2xl bg-white p-6 shadow-xl max-h-[92vh] flex flex-col">
+            <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
               <div className="min-w-0 flex-1 pr-4">
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="font-mono text-xs font-bold text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40 px-2 py-0.5 rounded-md">
+                  <span className="font-mono text-xs font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md">
                     {activeTicket?.ticket_number || 'TICKET'}
                   </span>
                   <StatusBadge label={activeTicket?.status || 'PENDING'} tone="teal" />
                 </div>
-                <h3 className="text-base font-bold text-neutral-900 dark:text-neutral-100 truncate">
+                <h3 className="text-base font-bold text-neutral-900 truncate">
                   {activeTicket?.subject || 'Loading ticket...'}
                 </h3>
               </div>
@@ -462,22 +462,22 @@ export default function MyHelpdesk() {
             {activeTicket && (
               <div className="flex flex-col flex-1 overflow-hidden space-y-4 pt-4">
                 {/* Meta Pill Box */}
-                <div className="p-3.5 rounded-xl bg-neutral-50 dark:bg-neutral-800/50 border border-neutral-200/80 dark:border-neutral-800 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200/80 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                   <div>
                     <p className="text-neutral-400">Category</p>
-                    <p className="font-semibold text-neutral-800 dark:text-neutral-200">{activeTicket.category || 'General'}</p>
+                    <p className="font-semibold text-neutral-800">{activeTicket.category || 'General'}</p>
                   </div>
                   <div>
                     <p className="text-neutral-400">Priority</p>
-                    <p className="font-semibold capitalize text-neutral-800 dark:text-neutral-200">{activeTicket.priority}</p>
+                    <p className="font-semibold capitalize text-neutral-800">{activeTicket.priority}</p>
                   </div>
                   <div>
                     <p className="text-neutral-400">Status</p>
-                    <p className="font-semibold capitalize text-neutral-800 dark:text-neutral-200">{activeTicket.status}</p>
+                    <p className="font-semibold capitalize text-neutral-800">{activeTicket.status}</p>
                   </div>
                   <div>
                     <p className="text-neutral-400">Assigned To</p>
-                    <p className="font-semibold text-neutral-800 dark:text-neutral-200 truncate">
+                    <p className="font-semibold text-neutral-800 truncate">
                       {activeTicket.assignee?.name || 'Support Queue'}
                     </p>
                   </div>
@@ -485,11 +485,11 @@ export default function MyHelpdesk() {
 
                 {/* Original Description */}
                 {activeTicket.description && (
-                  <div className="p-3.5 rounded-xl bg-teal-50/50 dark:bg-teal-950/20 border border-teal-100 dark:border-teal-900/30">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-teal-800 dark:text-teal-400 mb-1">
+                  <div className="p-3.5 rounded-xl bg-teal-50/50 border border-teal-100">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-teal-800 mb-1">
                       Original Description
                     </p>
-                    <p className="text-xs text-neutral-700 dark:text-neutral-300 whitespace-pre-wrap leading-relaxed">
+                    <p className="text-xs text-neutral-700 whitespace-pre-wrap leading-relaxed">
                       {activeTicket.description}
                     </p>
                   </div>
@@ -508,7 +508,7 @@ export default function MyHelpdesk() {
                     return (
                       <div key={msg.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                         <div className="flex items-center gap-1.5 mb-1 px-1">
-                          <span className="text-[11px] font-semibold text-neutral-700 dark:text-neutral-300">
+                          <span className="text-[11px] font-semibold text-neutral-700">
                             {isMe ? 'You' : msg.user?.name || 'Support Agent'}
                           </span>
                           <span className="text-[10px] text-neutral-400">
@@ -519,7 +519,7 @@ export default function MyHelpdesk() {
                           className={`max-w-[85%] p-3 rounded-2xl text-xs leading-relaxed ${
                             isMe
                               ? 'bg-teal-600 text-white rounded-br-none'
-                              : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 rounded-bl-none'
+                              : 'bg-neutral-100 text-neutral-800 rounded-bl-none'
                           }`}
                         >
                           {msg.message}
@@ -530,7 +530,7 @@ export default function MyHelpdesk() {
                 </div>
 
                 {/* Reply Input Box */}
-                <div className="pt-2 border-t border-neutral-200 dark:border-neutral-800">
+                <div className="pt-2 border-t border-neutral-200">
                   <form
                     onSubmit={(e) => {
                       e.preventDefault()
@@ -543,7 +543,7 @@ export default function MyHelpdesk() {
                       placeholder="Type your reply..."
                       value={replyMessage}
                       onChange={(e) => setReplyMessage(e.target.value)}
-                      className="flex-1 px-3.5 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
+                      className="flex-1 px-3.5 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
                     />
                     <button
                       type="submit"
