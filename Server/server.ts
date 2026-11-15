@@ -183,7 +183,21 @@ io.on('connection', (socket: Socket) => {
 app.use(cors({
   origin: '*',
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-organization-id', 'x-user-role', 'x-user-id', 'Accept']
+  allowedHeaders: [
+    'Content-Type',
+    'Authorization',
+    'x-organization-id',
+    'x-user-role',
+    'x-user-id',
+    'X-Organization-Id',
+    'X-User-Role',
+    'X-User-Id',
+    'Accept',
+    'Cache-Control',
+    'Pragma',
+    'X-Requested-With',
+    'x-client-version'
+  ]
 }));
 
 app.use((req, res, next) => {
@@ -858,7 +872,7 @@ app.use((err: unknown, req: express.Request, res: express.Response, _next: expre
 
 // Start server
 server.listen(SERVER_CONFIG.PORT, () => {
-  const INTEGRATION_KEY = process.env.CALLERDESK_INTEGRATION_KEY || '249785e1feb2e24ce12d58d46cb63a608dda';
+  const INTEGRATION_KEY = process.env.CALLERDESK_INTEGRATION_KEY || '';
 
   console.log(`🚀 Vishray CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
   console.log(`� Server Version: ${new Date().toISOString()} (CallerDesk Content-Type Fix Applied)`);
