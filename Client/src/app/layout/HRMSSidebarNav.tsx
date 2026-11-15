@@ -525,7 +525,7 @@ export default function HRMSSidebarNav({
   const getCategoryFromPath = (path: string): string => {
     if (path.startsWith('/hrms/portal')) return 'portalSetup';
     if (path.startsWith('/hrms/me')) return 'selfService';
-    if (path.startsWith('/hrms/employees') || path.startsWith('/hrms/department')) return 'employees';
+    if (path.startsWith('/hrms/employees') || path.startsWith('/hrms/department') || path === '/hrms' || path.startsWith('/hr/notices')) return 'dashboard';
     if (path.startsWith('/hrms/payroll') || path.startsWith('/hrms/my-salary')) return 'payroll';
     if (path.startsWith('/hrms/attendance') || path.startsWith('/hrms/today-attendance') || path.startsWith('/hrms/shifts') || path.startsWith('/hrms/biometric') || path.startsWith('/hr/attendance')) return 'attendance';
     if (path.startsWith('/hrms/leaves') || path.startsWith('/hr/leaves')) return 'leaves';
@@ -616,7 +616,6 @@ export default function HRMSSidebarNav({
   const CATEGORY_DEFINITIONS = useMemo(() => [
     { id: 'dashboard', label: 'Dashboard & Notice', icon: 'fas fa-chart-pie' },
     { id: 'selfService', label: 'Self Service', icon: 'fas fa-user-circle' },
-    { id: 'employees', label: 'Employees', icon: 'fas fa-users' },
     { id: 'attendance', label: 'Attendance Records', icon: 'fas fa-calendar-check' },
     { id: 'leaves', label: 'Leaves', icon: 'fas fa-calendar-times' },
     { id: 'workforce', label: 'Workforce & Boarding', icon: 'fas fa-users-cog' },
@@ -637,8 +636,6 @@ export default function HRMSSidebarNav({
           return true;
         case 'portalSetup':
           return isAdministrator || isOrganization || isHr;
-        case 'employees':
-          return showEmployees || showDepartments;
         case 'attendance':
           return showAttendance;
         case 'leaves':
@@ -962,6 +959,29 @@ export default function HRMSSidebarNav({
                 {...guardProps}
               />
             )}
+            {showEmployees && (
+              <NavItem
+                to="/hrms/employees"
+                icon={<i className="fas fa-users" aria-hidden></i>}
+                label="Employees"
+                onClick={onNavigate}
+                collapsed={collapsed}
+                end={true}
+                iconColorClass="text-teal-600"
+                {...guardProps}
+              />
+            )}
+            {showDepartments && (
+              <NavItem
+                to="/hrms/department"
+                icon={<i className="fas fa-sitemap" aria-hidden></i>}
+                label="Department"
+                onClick={onNavigate}
+                collapsed={collapsed}
+                iconColorClass="text-lime-600"
+                {...guardProps}
+              />
+            )}
             {showTopLevelManageNotices && (
               <NavItem
                 to="/hr/notices"
@@ -975,36 +995,6 @@ export default function HRMSSidebarNav({
             )}
           </div>
         </div>
-
-        {(showEmployees || showDepartments) && (
-          <div>
-            <div className={`flex flex-col space-y-1.5 ${collapsed ? "items-center" : ""}`}>
-              {showEmployees && (
-                <NavItem
-                  to="/hrms/employees"
-                  icon={<i className="fas fa-users" aria-hidden></i>}
-                  label="Employees"
-                  onClick={onNavigate}
-                  collapsed={collapsed}
-                  end={true}
-                  iconColorClass="text-teal-600"
-                  {...guardProps}
-                />
-              )}
-              {showDepartments && (
-                <NavItem
-                  to="/hrms/department"
-                  icon={<i className="fas fa-sitemap" aria-hidden></i>}
-                  label="Department Management"
-                  onClick={onNavigate}
-                  collapsed={collapsed}
-                  iconColorClass="text-lime-600"
-                  {...guardProps}
-                />
-              )}
-            </div>
-          </div>
-        )}
 
         {showAttendance && (
           <div className="relative" onMouseEnter={() => handleMouseEnter('attendance')} onMouseLeave={handleMouseLeave}>
@@ -1665,15 +1655,6 @@ export default function HRMSSidebarNav({
                   iconColorClass="text-neutral-400"
                   {...guardProps}
                 />
-                <NavItem
-                  to="/hr/notices"
-                  icon={<i className="fas fa-bullhorn text-xs" aria-hidden></i>}
-                  label="Manage Notices"
-                  onClick={onNavigate}
-                  collapsed={collapsed}
-                  iconColorClass="text-neutral-400"
-                  {...guardProps}
-                />
               </div>
             )}
             {collapsed && hrAdminOpen && (
@@ -1700,15 +1681,6 @@ export default function HRMSSidebarNav({
                   to="/org/hr/assign"
                   icon={<i className="fas fa-random text-xs" aria-hidden></i>}
                   label="Assign HR"
-                  onClick={() => { setHrAdminOpen(false); onNavigate?.(); }}
-                  collapsed={false}
-                  iconColorClass="text-neutral-400"
-                  {...guardProps}
-                />
-                <NavItem
-                  to="/hr/notices"
-                  icon={<i className="fas fa-bullhorn text-xs" aria-hidden></i>}
-                  label="Manage Notices"
                   onClick={() => { setHrAdminOpen(false); onNavigate?.(); }}
                   collapsed={false}
                   iconColorClass="text-neutral-400"
@@ -1963,6 +1935,12 @@ export default function HRMSSidebarNav({
               {profile?.id && !isTeamOnlyHrms && (
                 <NavItem to={`/hrms/employees/${profile.id}`} icon={<i className="fas fa-user-circle" />} label="My Profile" onClick={onNavigate} collapsed={false} end={true} iconColorClass="text-zinc-500" {...guardProps} />
               )}
+              {showEmployees && (
+                <NavItem to="/hrms/employees" icon={<i className="fas fa-users" />} label="Employees" onClick={onNavigate} collapsed={false} end={true} iconColorClass="text-teal-600" {...guardProps} />
+              )}
+              {showDepartments && (
+                <NavItem to="/hrms/department" icon={<i className="fas fa-sitemap text-xs" />} label="Department" onClick={onNavigate} collapsed={false} iconColorClass="text-lime-600" {...guardProps} />
+              )}
               {showTopLevelManageNotices && (
                 <NavItem to="/hr/notices" icon={<i className="fas fa-bullhorn" />} label="Manage Notices" onClick={onNavigate} collapsed={false} iconColorClass="text-amber-500" {...guardProps} />
               )}
@@ -1996,17 +1974,6 @@ export default function HRMSSidebarNav({
             </div>
           )}
 
-          {activeCategory === 'employees' && (showEmployees || showDepartments) && (
-            <div className="space-y-1">
-              {showEmployees && (
-                <NavItem to="/hrms/employees" icon={<i className="fas fa-users" />} label="Employees" onClick={onNavigate} collapsed={false} end={true} iconColorClass="text-teal-600" {...guardProps} />
-              )}
-              {showDepartments && (
-                <NavItem to="/hrms/department" icon={<i className="fas fa-sitemap text-xs" />} label="Department Management" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
-              )}
-            </div>
-          )}
-
           {activeCategory === 'attendance' && showAttendance && (
             <div className="space-y-1">
               {isOrganization || isHr || isManager || hasTeamVisibility(profile) || canManageShiftsOrDays ? (
@@ -2037,7 +2004,6 @@ export default function HRMSSidebarNav({
                   <NavItem to="/org/hr/list" icon={<i className="fas fa-address-book text-xs" />} label="HR Directory" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
                   <NavItem to="/org/hr/create" icon={<i className="fas fa-user-plus text-xs" />} label="Create HR" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
                   <NavItem to="/org/hr/assign" icon={<i className="fas fa-random text-xs" />} label="Assign HR" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
-                  <NavItem to="/hr/notices" icon={<i className="fas fa-bullhorn text-xs" />} label="Manage Notices" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
                 </>
               )}
               {isHr && (
