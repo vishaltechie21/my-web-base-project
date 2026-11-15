@@ -33,24 +33,19 @@ export default function MyLeaves() {
     try {
       const [types, reqs] = await Promise.all([
         leaveService.getLeaveTypes(orgId).catch(() => []),
-        leaveService.getLeaveRequests({ userId: profile.id, organizationId: orgId }).catch(() => []),
+        leaveService.getLeaveRequests({ userId: profile.id }).catch(() => []),
       ])
       setLeaveTypes(types || [])
       setRequests(reqs || [])
-      if (types.length > 0 && !formData.leave_type_id) {
+      if (types && types.length > 0 && !formData.leave_type_id) {
         setFormData((prev) => ({ ...prev, leave_type_id: types[0].id }))
       }
     } catch (_err) {
-      const now = new Date().toISOString()
-      setLeaveTypes([
-        { id: 'lt-1', organization_id: orgId, name: 'Casual Leave (CL)', max_days_per_year: 12, carry_forward_allowed: false, requires_approval: true, is_active: true, is_short_leave: false, created_at: now, updated_at: now },
-        { id: 'lt-2', organization_id: orgId, name: 'Sick Leave (SL)', max_days_per_year: 10, carry_forward_allowed: true, requires_approval: true, is_active: true, is_short_leave: false, created_at: now, updated_at: now },
-        { id: 'lt-3', organization_id: orgId, name: 'Earned Leave (EL)', max_days_per_year: 15, carry_forward_allowed: true, requires_approval: true, is_active: true, is_short_leave: false, created_at: now, updated_at: now },
-      ])
+      toast.error('Failed to load leave records')
     } finally {
       setLoading(false)
     }
-  }, [profile, leaveService, formData.leave_type_id])
+  }, [profile?.id, profile?.organization_id, leaveService, formData.leave_type_id])
 
   useEffect(() => {
     loadData()
@@ -59,11 +54,17 @@ export default function MyLeaves() {
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!profile?.id || !leaveService) return
+
     setSubmitting(true)
     const toastId = toast.loading('Submitting leave application...')
 
     try {
-      await leaveService.requestLeave(profile.id, formData)
+      await leaveService.requestLeave(profile.id, {
+        leave_type_id: formData.leave_type_id,
+        start_date: formData.start_date,
+        end_date: formData.end_date,
+        reason: formData.reason,
+      })
       toast.success('Leave application submitted successfully', { id: toastId })
       setIsApplyDrawerOpen(false)
       setFormData({
@@ -83,10 +84,10 @@ export default function MyLeaves() {
 
   const handleCancelLeave = async (requestId: string) => {
     if (!leaveService) return
-    const toastId = toast.loading('Canceling leave request...')
+    const toastId = toast.loading('Cancelling leave request...')
     try {
       await leaveService.cancelLeaveRequest(requestId)
-      toast.success('Leave request canceled', { id: toastId })
+      toast.success('Leave request cancelled', { id: toastId })
       loadData()
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Failed to cancel leave'
@@ -181,22 +182,17 @@ export default function MyLeaves() {
   )
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+    <div className="space-y-6">
       {/* 1. Header & Apply Action */}
       <PageHeader
-        title="My Leaves & Time Off"
+        title="My Leaves"
         subtitle="Track your allocated leave balances, history, and submit new leave requests."
-        icon="fa-regular fa-calendar-check"
-        breadcrumbs={[
-          { label: 'HRMS', href: '/hrms' },
-          { label: 'Self Service', href: '/hrms/me' },
-          { label: 'My Leaves' },
-        ]}
+        icon="fas fa-calendar-times"
         actions={
           <button
             type="button"
             onClick={() => setIsApplyDrawerOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 text-white font-semibold text-sm hover:bg-teal-700 transition shadow-sm active:scale-95 cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-teal-600 text-white font-semibold text-xs hover:bg-teal-700 transition shadow-xs cursor-pointer"
           >
             <i className="fa-solid fa-calendar-plus text-xs" />
             <span>Apply for Leave</span>
@@ -243,16 +239,14 @@ export default function MyLeaves() {
       />
 
       {/* 3. Leave Requests Table Container */}
-      <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 shadow-sm p-4 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-sm sm:text-base font-bold text-neutral-900 dark:text-neutral-100">
-              Leave Application History
-            </h3>
-            <p className="text-xs text-neutral-500 mt-0.5">
-              Review your submitted requests and their approval statuses.
-            </p>
-          </div>
+      <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200/80 dark:border-neutral-800 shadow-2xs p-4 sm:p-6 space-y-4">
+        <div>
+          <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+            Leave History
+          </h3>
+          <p className="text-xs text-neutral-500 mt-0.5">
+            Review your submitted requests and their approval statuses.
+          </p>
         </div>
 
         <DataTable
@@ -265,7 +259,7 @@ export default function MyLeaves() {
         />
       </div>
 
-      {/* 4. Apply Leave Responsive Modal */}
+      {/* 4. Apply Leave Responsive Modal: bottom-sheet <768px, centered dialog >=768px */}
       {isApplyDrawerOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4 animate-in fade-in duration-200">
           <div className="relative w-full max-w-lg rounded-t-2xl sm:rounded-2xl bg-white dark:bg-neutral-900 p-6 shadow-xl max-h-[90vh] overflow-y-auto">

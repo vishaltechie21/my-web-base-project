@@ -137,12 +137,12 @@ export default function MyDocuments() {
       header: 'Document Name',
       cell: (row: HRMSDocument) => (
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center shrink-0">
-            <i className={`${getFileIcon(row.file_name, row.mime_type)} text-lg`} />
+          <div className="w-9 h-9 rounded-lg bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center shrink-0">
+            <i className={`${getFileIcon(row.file_name, row.mime_type)} text-base`} />
           </div>
           <div className="min-w-0">
-            <p className="font-semibold text-neutral-900 dark:text-neutral-100 text-sm truncate">{row.title}</p>
-            <p className="text-xs text-neutral-400 truncate">{row.file_name}</p>
+            <p className="font-semibold text-neutral-900 dark:text-neutral-100 text-xs truncate">{row.title}</p>
+            <p className="text-[11px] text-neutral-400 truncate">{row.file_name}</p>
           </div>
         </div>
       ),
@@ -193,30 +193,30 @@ export default function MyDocuments() {
               href={row.file_path}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-neutral-600 dark:text-neutral-300 hover:text-teal-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
+              className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-neutral-600 dark:text-neutral-300 hover:text-teal-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
               title="Preview / Open in new tab"
             >
-              <i className="fa-regular fa-eye text-sm" />
+              <i className="fa-regular fa-eye text-xs" />
             </a>
           )}
           {row.file_path && (
             <a
               href={row.file_path}
               download={row.file_name}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-neutral-600 dark:text-neutral-300 hover:text-teal-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
+              className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-neutral-600 dark:text-neutral-300 hover:text-teal-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
               title="Download file"
             >
-              <i className="fa-solid fa-download text-sm" />
+              <i className="fa-solid fa-download text-xs" />
             </a>
           )}
           {row.uploaded_by === profile?.id && (
             <button
               type="button"
               onClick={() => setDeleteTarget(row)}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer"
+              className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer"
               title="Delete document"
             >
-              <i className="fa-regular fa-trash-can text-sm" />
+              <i className="fa-regular fa-trash-can text-xs" />
             </button>
           )}
         </div>
@@ -225,23 +225,18 @@ export default function MyDocuments() {
   ]
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+    <div className="space-y-6">
       <PageHeader
         title="My Documents"
         subtitle="Manage and access your official employment documents, letters, and identity proofs."
-        icon="fa-regular fa-folder-open"
-        breadcrumbs={[
-          { label: 'HRMS', href: '/hrms' },
-          { label: 'Self Service', href: '/hrms/me' },
-          { label: 'My Documents' },
-        ]}
+        icon="fas fa-folder-open"
         actions={
           <button
             type="button"
             onClick={() => setIsUploadOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 text-white font-semibold text-sm hover:bg-teal-700 transition shadow-sm active:scale-95 cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-teal-600 text-white font-semibold text-xs hover:bg-teal-700 transition shadow-xs cursor-pointer"
           >
-            <i className="fa-solid fa-cloud-arrow-up" />
+            <i className="fa-solid fa-cloud-arrow-up text-xs" />
             <span>Upload Document</span>
           </button>
         }
@@ -286,7 +281,7 @@ export default function MyDocuments() {
       />
 
       {/* Filter and Table Container */}
-      <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 shadow-sm p-4 sm:p-6 space-y-4">
+      <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200/80 dark:border-neutral-800 shadow-2xs p-4 sm:p-6 space-y-4">
         {/* Category Pills & Search */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-1.5 overflow-x-auto pb-2 md:pb-0 scrollbar-none">
@@ -297,9 +292,9 @@ export default function MyDocuments() {
                   key={cat.value}
                   type="button"
                   onClick={() => setSelectedCategory(cat.value)}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                     active
-                      ? 'bg-teal-600 text-white shadow-sm'
+                      ? 'bg-teal-600 text-white shadow-xs'
                       : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700'
                   }`}
                 >
@@ -316,7 +311,7 @@ export default function MyDocuments() {
               placeholder="Search documents..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-neutral-100 dark:bg-neutral-800 border-none focus:ring-2 focus:ring-teal-500 text-neutral-800 dark:text-neutral-200 placeholder-neutral-400"
+              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-neutral-100 dark:bg-neutral-800 border-none focus:ring-2 focus:ring-teal-500 text-neutral-800 dark:text-neutral-200 placeholder-neutral-400"
             />
           </div>
         </div>
@@ -375,7 +370,7 @@ export default function MyDocuments() {
                   onChange={(e) => setUploadTitle(e.target.value)}
                   placeholder="Enter document title"
                   required
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-sm focus:ring-2 focus:ring-teal-500 outline-none"
+                  className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
                 />
               </FormField>
 
@@ -383,7 +378,7 @@ export default function MyDocuments() {
                 <select
                   value={uploadType}
                   onChange={(e) => setUploadType(e.target.value as DocumentType)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-sm focus:ring-2 focus:ring-teal-500 outline-none"
+                  className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
                 >
                   <option value="id_proof">Identity Proof (Aadhaar / Passport / Voter ID)</option>
                   <option value="address_proof">Address Proof (Utility Bill / Rent Agreement)</option>
@@ -405,7 +400,7 @@ export default function MyDocuments() {
                     }
                   }}
                   required
-                  className="w-full text-xs text-neutral-600 dark:text-neutral-400 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100 cursor-pointer"
+                  className="w-full text-xs text-neutral-600 dark:text-neutral-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100 cursor-pointer"
                 />
               </FormField>
 
@@ -425,14 +420,14 @@ export default function MyDocuments() {
                 <button
                   type="button"
                   onClick={() => setIsUploadOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={uploadMutation.isPending || !selectedFile}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-teal-600 text-white font-semibold text-xs hover:bg-teal-700 disabled:opacity-50 transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-600 text-white font-semibold text-xs hover:bg-teal-700 disabled:opacity-50 transition cursor-pointer"
                 >
                   {uploadMutation.isPending && <i className="fa-solid fa-circle-notch fa-spin text-xs" />}
                   <span>{uploadMutation.isPending ? 'Uploading...' : 'Upload Document'}</span>

@@ -1980,7 +1980,7 @@ export default function HRMSSidebarNav({
               <NavItem to="/hrms/me/helpdesk" icon={<i className="fas fa-headset text-xs" />} label="Helpdesk Support" onClick={onNavigate} collapsed={false} iconColorClass="text-rose-500" {...guardProps} />
               <NavItem to="/hrms/me/directory" icon={<i className="fas fa-users-rectangle text-xs" />} label="Company Directory" onClick={onNavigate} collapsed={false} iconColorClass="text-emerald-500" {...guardProps} />
               <NavItem to="/hrms/me/policies" icon={<i className="fas fa-book-bookmark text-xs" />} label="Policies & Handbook" onClick={onNavigate} collapsed={false} iconColorClass="text-teal-500" {...guardProps} />
-              <NavItem to="/hrms/me/settings" icon={<i className="fas fa-sliders-h text-xs" />} label="Portal Settings" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-500" {...guardProps} />
+              <NavItem to="/hrms/me/settings" icon={<i className="fas fa-sliders-h text-xs" />} label="Preferences" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-500" {...guardProps} />
             </div>
           )}
 

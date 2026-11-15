@@ -54,7 +54,7 @@ const DEFAULT_POLICIES: PolicyDocument[] = [
 
 export default function MyPolicies() {
   const { data: profile } = useProfile()
-  const { data: portalSettings, isLoading } = usePortalSettings()
+  const { isLoading } = usePortalSettings()
 
   const [activePolicy, setActivePolicy] = useState<PolicyDocument | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
@@ -209,16 +209,11 @@ export default function MyPolicies() {
   ]
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+    <div className="space-y-6">
       <PageHeader
-        title="Company Policies & Handbook"
+        title="Policies & Handbook"
         subtitle="Review official company rules, security guidelines, and digitally acknowledge mandatory policies."
         icon="fa-solid fa-book-bookmark"
-        breadcrumbs={[
-          { label: 'HRMS', href: '/hrms' },
-          { label: 'Self Service', href: '/hrms/me' },
-          { label: 'Policies' },
-        ]}
       />
 
       {/* Stat Cards */}

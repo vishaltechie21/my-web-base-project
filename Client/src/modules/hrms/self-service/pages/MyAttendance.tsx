@@ -2,7 +2,8 @@ import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useProfile } from '@shared/hooks/useProfile'
 import { AttendanceService } from '@hrms/attendance/api/attendanceService'
 import MonthlyAttendanceSpreadsheet from '@hrms/attendance/pages/MonthlyAttendanceSpreadsheet'
-import { StatCard, StatCardRow } from '@shared/components/StatCards'
+import { StatCardRow } from '@shared/components/StatCards'
+import PageHeader from '@shared/components/ui/PageHeader'
 import type { AttendanceRecord, LeaveRequest } from '@hrms/types'
 import { toast } from 'sonner'
 
@@ -48,7 +49,6 @@ export default function MyAttendance() {
       const data = await attendanceService.getAttendanceRecords(profile.id, new Date(startDate), new Date(endDate))
       setAttendanceRecords(data || [])
     } catch (_err) {
-      // Fallback empty
       setAttendanceRecords([])
     } finally {
       setLoading(false)
@@ -98,7 +98,6 @@ export default function MyAttendance() {
       }
       loadAttendance()
     } catch {
-      // Optimistic
       if (!clockedIn) {
         setClockedIn(true)
         setClockInTime(timeStr)
@@ -123,11 +122,36 @@ export default function MyAttendance() {
 
   return (
     <div className="space-y-6">
-      {/* 1. Punch In/Out Action & Today Summary */}
+      <PageHeader
+        title="My Attendance"
+        subtitle="Track your daily clock-ins, monthly summaries, and working hours."
+        icon="fas fa-calendar-check"
+        actions={
+          <button
+            type="button"
+            onClick={handlePunch}
+            disabled={punching}
+            className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50 ${
+              clockedIn
+                ? 'bg-amber-600 hover:bg-amber-700'
+                : 'bg-teal-600 hover:bg-teal-700'
+            }`}
+          >
+            {punching ? (
+              <i className="fa-solid fa-circle-notch fa-spin text-xs" />
+            ) : (
+              <i className={`fa-solid ${clockedIn ? 'fa-arrow-right-from-bracket' : 'fa-arrow-right-to-bracket'}`} />
+            )}
+            <span>{clockedIn ? 'Clock Out Now' : 'Clock In Now'}</span>
+          </button>
+        }
+      />
+
+      {/* 1. Punch In/Out Status Summary */}
       <div className="bg-white p-5 rounded-xl border border-neutral-200/80 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-bold text-neutral-900">Today's Attendance Status</h2>
+            <h2 className="text-sm font-semibold text-neutral-900">Today's Attendance Status</h2>
             {clockedIn ? (
               <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -148,24 +172,6 @@ export default function MyAttendance() {
             {clockOutTime && ` • Punched out at ${clockOutTime}`}
           </p>
         </div>
-
-        <button
-          type="button"
-          onClick={handlePunch}
-          disabled={punching}
-          className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-white shadow-sm transition-all cursor-pointer disabled:opacity-50 shrink-0 ${
-            clockedIn
-              ? 'bg-amber-600 hover:bg-amber-700'
-              : 'bg-primary hover:bg-primary-dark'
-          }`}
-        >
-          {punching ? (
-            <i className="fa-solid fa-circle-notch fa-spin text-xs" />
-          ) : (
-            <i className={`fa-solid ${clockedIn ? 'fa-arrow-right-from-bracket' : 'fa-arrow-right-to-bracket'}`} />
-          )}
-          <span>{clockedIn ? 'Clock Out Now' : 'Clock In Now'}</span>
-        </button>
       </div>
 
       {/* 2. Monthly Summary Stat Cards */}

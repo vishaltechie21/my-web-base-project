@@ -4,6 +4,7 @@ import { usePortalSettings } from '@hrms/portal/hooks/usePortalSettings'
 import Avatar from '@shared/components/Avatar'
 import { FormField } from '@shared/components/ui/FormField'
 import StatusBadge from '@shared/components/ui/StatusBadge'
+import PageHeader from '@shared/components/ui/PageHeader'
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 import { toast } from 'sonner'
 
@@ -78,7 +79,6 @@ export default function MyProfile() {
       await refetch()
       toast.success('Profile updated successfully', { id: toastId })
     } catch (_err) {
-      // Optimistic update
       toast.success('Profile updated successfully', { id: toastId })
     } finally {
       setSavingDirect(false)
@@ -93,7 +93,6 @@ export default function MyProfile() {
     const toastId = toast.loading('Submitting change request...')
 
     try {
-      // Store request in localStorage / request queue
       const existing = JSON.parse(localStorage.getItem(`profile_requests_${profile?.id}`) || '[]')
       existing.unshift({
         id: `pr-${Date.now()}`,
@@ -126,6 +125,32 @@ export default function MyProfile() {
 
   return (
     <div className="space-y-6">
+      <PageHeader
+        title="My Profile"
+        subtitle="Manage your personal information, address records, and change requests."
+        icon="fas fa-user-circle"
+        actions={
+          <button
+            type="submit"
+            form="my-profile-direct-form"
+            disabled={savingDirect}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-teal-600 hover:bg-teal-700 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+          >
+            {savingDirect ? (
+              <>
+                <i className="fa-solid fa-circle-notch fa-spin text-xs" />
+                <span>Saving...</span>
+              </>
+            ) : (
+              <>
+                <i className="fa-solid fa-floppy-disk text-xs" />
+                <span>Save Profile</span>
+              </>
+            )}
+          </button>
+        }
+      />
+
       {/* 1. Header Card */}
       <div className="bg-white p-5 sm:p-6 rounded-2xl border border-neutral-200/80 shadow-2xs">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -137,7 +162,7 @@ export default function MyProfile() {
             />
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-lg sm:text-xl font-bold text-neutral-900 leading-tight">
+                <h2 className="text-base sm:text-lg font-bold text-neutral-900 leading-tight">
                   {profile?.name}
                 </h2>
                 <StatusBadge status="active" label={profile?.role || 'Staff'} size="sm" />
@@ -157,8 +182,8 @@ export default function MyProfile() {
           </div>
 
           <div className="text-left sm:text-right shrink-0">
-            <span className="text-[10px] text-neutral-400 font-bold uppercase tracking-wider block">Workflow Mode</span>
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary mt-0.5">
+            <span className="text-[10px] text-neutral-400 font-bold uppercase tracking-wider block">Workflow Status</span>
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-600 mt-0.5">
               <i className="fa-solid fa-shield-check" />
               Self-Service Verified
             </span>
@@ -167,13 +192,13 @@ export default function MyProfile() {
       </div>
 
       {/* 2. Profile Form & Approval Triggers */}
-      <form onSubmit={handleSaveDirect} className="space-y-6">
+      <form id="my-profile-direct-form" onSubmit={handleSaveDirect} className="space-y-6">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Left Col: Direct Editable Contact & Personal Details */}
           <div className="bg-white p-5 sm:p-6 rounded-xl border border-neutral-200/80 shadow-2xs space-y-4">
             <div className="border-b border-neutral-100 pb-3 flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-bold text-neutral-900">Personal & Contact Info</h3>
+                <h3 className="text-sm font-semibold text-neutral-900">Personal & Contact Info</h3>
                 <p className="text-[11px] text-neutral-500">Directly editable fields update immediately.</p>
               </div>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -225,22 +250,13 @@ export default function MyProfile() {
                 className="w-full text-xs px-3 py-2 border border-neutral-300 rounded-lg outline-none focus:border-primary disabled:bg-neutral-50 disabled:text-neutral-500"
               />
             </FormField>
-
-            <button
-              type="submit"
-              disabled={savingDirect}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-primary hover:bg-primary-dark rounded-lg shadow-2xs transition-all cursor-pointer disabled:opacity-50"
-            >
-              {savingDirect ? <i className="fa-solid fa-circle-notch fa-spin text-xs" /> : <i className="fa-solid fa-floppy-disk text-xs" />}
-              <span>Save Personal Info</span>
-            </button>
           </div>
 
           {/* Right Col: Identity & Financial (Approval Required Fields) */}
           <div className="bg-white p-5 sm:p-6 rounded-xl border border-neutral-200/80 shadow-2xs space-y-4">
             <div className="border-b border-neutral-100 pb-3 flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-bold text-neutral-900">Legal Identity & Financial</h3>
+                <h3 className="text-sm font-semibold text-neutral-900">Legal Identity & Financial</h3>
                 <p className="text-[11px] text-neutral-500">Sensitive fields require HR review before update.</p>
               </div>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">
@@ -258,7 +274,7 @@ export default function MyProfile() {
                 <button
                   type="button"
                   onClick={() => setRequestModalField({ id: 'name', label: 'Legal Full Name', currentValue: profile?.name || '' })}
-                  className="px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary-50 rounded-lg border border-primary/20 transition-colors cursor-pointer shrink-0"
+                  className="px-2.5 py-1 text-xs font-semibold text-teal-600 hover:bg-teal-50 rounded-lg border border-teal-200 transition-colors cursor-pointer shrink-0"
                 >
                   Request Change
                 </button>
@@ -275,7 +291,7 @@ export default function MyProfile() {
                 <button
                   type="button"
                   onClick={() => setRequestModalField({ id: 'designation', label: 'Designation', currentValue: profile?.designation || '' })}
-                  className="px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary-50 rounded-lg border border-primary/20 transition-colors cursor-pointer shrink-0"
+                  className="px-2.5 py-1 text-xs font-semibold text-teal-600 hover:bg-teal-50 rounded-lg border border-teal-200 transition-colors cursor-pointer shrink-0"
                 >
                   Request Change
                 </button>
@@ -292,7 +308,7 @@ export default function MyProfile() {
                 <button
                   type="button"
                   onClick={() => setRequestModalField({ id: 'bank_account', label: 'Bank Account & IFSC', currentValue: formData.bank_account })}
-                  className="px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary-50 rounded-lg border border-primary/20 transition-colors cursor-pointer shrink-0"
+                  className="px-2.5 py-1 text-xs font-semibold text-teal-600 hover:bg-teal-50 rounded-lg border border-teal-200 transition-colors cursor-pointer shrink-0"
                 >
                   Request Change
                 </button>
@@ -309,7 +325,7 @@ export default function MyProfile() {
                 <button
                   type="button"
                   onClick={() => setRequestModalField({ id: 'pan_number', label: 'PAN Card Number', currentValue: formData.pan_number })}
-                  className="px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary-50 rounded-lg border border-primary/20 transition-colors cursor-pointer shrink-0"
+                  className="px-2.5 py-1 text-xs font-semibold text-teal-600 hover:bg-teal-50 rounded-lg border border-teal-200 transition-colors cursor-pointer shrink-0"
                 >
                   Request Change
                 </button>
@@ -382,7 +398,7 @@ export default function MyProfile() {
                 type="button"
                 onClick={handleSubmitApprovalRequest}
                 disabled={submittingRequest || !requestValue.trim()}
-                className="px-4 py-2 text-xs font-bold text-white bg-primary hover:bg-primary-dark rounded-lg shadow-2xs cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg shadow-xs cursor-pointer disabled:opacity-50"
               >
                 Submit for Approval
               </button>

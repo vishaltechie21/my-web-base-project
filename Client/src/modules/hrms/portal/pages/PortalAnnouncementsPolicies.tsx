@@ -3,6 +3,7 @@ import { usePortalSettings, useUpdatePortalSetting } from '../hooks/usePortalSet
 import type { PortalAnnouncementsPolicies } from '../types'
 import { FormField } from '@shared/components/ui/FormField'
 import StatusBadge from '@shared/components/ui/StatusBadge'
+import PageHeader from '@shared/components/ui/PageHeader'
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 import { toast } from 'sonner'
 
@@ -133,26 +134,47 @@ export default function PortalAnnouncementsPolicies() {
 
   return (
     <div className="space-y-6">
+      <PageHeader
+        title="Announcements & Policies"
+        subtitle="Control broadcast notice rules and publish company compliance policies."
+        icon="fas fa-bullhorn"
+        actions={
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => setIsAddModalOpen(true)}
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-teal-600 hover:bg-teal-700 text-white shadow-xs transition-colors cursor-pointer"
+            >
+              <i className="fa-solid fa-plus text-xs" />
+              <span>Upload Policy</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveConfig}
+              disabled={updateMutation.isPending}
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-700 shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {updateMutation.isPending ? (
+                <>
+                  <i className="fa-solid fa-circle-notch fa-spin text-xs" />
+                  <span>Saving...</span>
+                </>
+              ) : (
+                <>
+                  <i className="fa-solid fa-floppy-disk text-xs" />
+                  <span>Save Rules</span>
+                </>
+              )}
+            </button>
+          </div>
+        }
+      />
+
       {/* 1. Announcements Rules */}
       <div className="bg-white p-5 sm:p-6 rounded-xl border border-neutral-200/80 shadow-2xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-neutral-100 pb-3">
-          <div>
-            <h2 className="text-sm font-bold text-neutral-900">Announcement & Notice Rules</h2>
-            <p className="text-xs text-neutral-500 mt-0.5">Control how broadcast notices appear on employee dashboards.</p>
-          </div>
-          <button
-            type="button"
-            onClick={handleSaveConfig}
-            disabled={updateMutation.isPending}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-primary hover:bg-primary-dark rounded-lg shadow-2xs transition-all cursor-pointer disabled:opacity-50 shrink-0"
-          >
-            {updateMutation.isPending ? (
-              <i className="fa-solid fa-circle-notch fa-spin text-xs" />
-            ) : (
-              <i className="fa-solid fa-floppy-disk text-xs" />
-            )}
-            <span>Save Rules</span>
-          </button>
+        <div>
+          <h2 className="text-sm font-semibold text-neutral-900">Announcement Rules</h2>
+          <p className="text-xs text-neutral-500 mt-0.5">Control how broadcast notices appear on employee dashboards.</p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -191,21 +213,11 @@ export default function PortalAnnouncementsPolicies() {
 
       {/* 2. Organization Policies & Acknowledgements */}
       <div className="bg-white p-5 sm:p-6 rounded-xl border border-neutral-200/80 shadow-2xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-neutral-100 pb-3">
-          <div>
-            <h2 className="text-sm font-bold text-neutral-900">Company Policies & Digital Acknowledgement</h2>
-            <p className="text-xs text-neutral-500 mt-0.5">
-              Upload compliance handbooks and policies that employees must read and digitally sign.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setIsAddModalOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-primary hover:bg-primary-dark rounded-lg shadow-2xs transition-all cursor-pointer shrink-0"
-          >
-            <i className="fa-solid fa-plus text-xs" />
-            <span>Upload Policy Document</span>
-          </button>
+        <div>
+          <h2 className="text-sm font-semibold text-neutral-900">Company Policies</h2>
+          <p className="text-xs text-neutral-500 mt-0.5">
+            Compliance handbooks and policies that employees must read and digitally sign.
+          </p>
         </div>
 
         {/* Policies Table */}
@@ -225,7 +237,7 @@ export default function PortalAnnouncementsPolicies() {
               {policies.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-8 text-center text-neutral-400">
-                    No policies published yet. Click "Upload Policy Document" to add one.
+                    No policies published yet. Click "Upload Policy" to add one.
                   </td>
                 </tr>
               ) : (
@@ -233,7 +245,7 @@ export default function PortalAnnouncementsPolicies() {
                   <tr key={policy.id} className="hover:bg-neutral-50/50 transition-colors">
                     <td className="px-4 py-3 font-semibold text-neutral-900">
                       <div className="flex items-center gap-2">
-                        <i className="fa-solid fa-file-shield text-primary text-sm" />
+                        <i className="fa-solid fa-file-shield text-teal-600 text-sm" />
                         <span>{policy.title}</span>
                       </div>
                     </td>
@@ -250,7 +262,7 @@ export default function PortalAnnouncementsPolicies() {
                       )}
                     </td>
                     <td className="px-3 py-3 text-center font-medium text-neutral-700">
-                      <span className="font-bold text-primary">{policy.acknowledgement_count || 0}</span> employees
+                      <span className="font-bold text-teal-600">{policy.acknowledgement_count || 0}</span> employees
                     </td>
                     <td className="px-3 py-3 text-neutral-500 font-mono text-[11px]">{policy.created_at}</td>
                     <td className="px-4 py-3 text-right">
@@ -366,7 +378,7 @@ export default function PortalAnnouncementsPolicies() {
                 type="button"
                 onClick={handleAddPolicy}
                 disabled={!newPolicy.title}
-                className="px-4 py-2 text-xs font-bold text-white bg-primary hover:bg-primary-dark rounded-lg shadow-2xs cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg shadow-xs cursor-pointer disabled:opacity-50"
               >
                 Publish Policy
               </button>

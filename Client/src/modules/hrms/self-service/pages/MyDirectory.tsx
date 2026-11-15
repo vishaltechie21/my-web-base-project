@@ -68,18 +68,18 @@ export default function MyDirectory() {
             <img
               src={row.profile_image}
               alt={row.name}
-              className="w-9 h-9 rounded-full object-cover border border-neutral-200 dark:border-neutral-700"
+              className="w-8 h-8 rounded-full object-cover border border-neutral-200 dark:border-neutral-700"
             />
           ) : (
-            <div className="w-9 h-9 rounded-full bg-teal-100 dark:bg-teal-900/60 text-teal-800 dark:text-teal-200 flex items-center justify-center font-bold text-xs">
+            <div className="w-8 h-8 rounded-full bg-teal-100 dark:bg-teal-900/60 text-teal-800 dark:text-teal-200 flex items-center justify-center font-bold text-xs">
               {row.name.charAt(0).toUpperCase()}
             </div>
           )}
           <div className="min-w-0">
-            <p className="font-semibold text-neutral-900 dark:text-neutral-100 text-sm truncate">
+            <p className="font-semibold text-neutral-900 dark:text-neutral-100 text-xs truncate">
               {row.name} {row.id === profile?.id && <span className="text-[10px] text-teal-600 font-bold">(You)</span>}
             </p>
-            <p className="text-xs text-neutral-400 truncate">{row.designation || 'Staff'}</p>
+            <p className="text-[11px] text-neutral-400 truncate">{row.designation || 'Staff'}</p>
           </div>
         </div>
       ),
@@ -157,16 +157,41 @@ export default function MyDirectory() {
   ]
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+    <div className="space-y-6">
       <PageHeader
         title="Company Directory"
-        subtitle="Explore your team and organization colleagues, reporting hierarchy, and contact channels."
-        icon="fa-solid fa-users-rectangle"
-        breadcrumbs={[
-          { label: 'HRMS', href: '/hrms' },
-          { label: 'Self Service', href: '/hrms/me' },
-          { label: 'Directory' },
-        ]}
+        subtitle="Explore your team colleagues, reporting hierarchy, and contact channels."
+        icon="fas fa-users-rectangle"
+        actions={
+          <div className="inline-flex rounded-lg bg-neutral-100 dark:bg-neutral-800 p-0.5 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`flex-1 sm:flex-initial px-3 py-1.5 text-xs font-semibold rounded-md transition ${
+                viewMode === 'table'
+                  ? 'bg-white dark:bg-neutral-700 text-teal-700 dark:text-teal-300 shadow-xs'
+                  : 'text-neutral-500 hover:text-neutral-700'
+              }`}
+              title="Table View"
+            >
+              <i className="fa-solid fa-table-list mr-1.5 text-xs" />
+              Table
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('grid')}
+              className={`flex-1 sm:flex-initial px-3 py-1.5 text-xs font-semibold rounded-md transition ${
+                viewMode === 'grid'
+                  ? 'bg-white dark:bg-neutral-700 text-teal-700 dark:text-teal-300 shadow-xs'
+                  : 'text-neutral-500 hover:text-neutral-700'
+              }`}
+              title="Cards Grid View"
+            >
+              <i className="fa-solid fa-grip mr-1.5 text-xs" />
+              Cards
+            </button>
+          </div>
+        }
       />
 
       {/* Stat Cards */}
@@ -208,7 +233,7 @@ export default function MyDirectory() {
       />
 
       {/* Filter and Table Container */}
-      <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 shadow-sm p-4 sm:p-6 space-y-4">
+      <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200/80 dark:border-neutral-800 shadow-2xs p-4 sm:p-6 space-y-4">
         {/* Controls */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -216,7 +241,7 @@ export default function MyDirectory() {
             <select
               value={selectedRole}
               onChange={(e) => setSelectedRole(e.target.value)}
-              className="px-3 py-1.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 border-none text-xs font-medium text-neutral-700 dark:text-neutral-300 focus:ring-2 focus:ring-teal-500 outline-none capitalize"
+              className="px-3 py-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 border-none text-xs font-medium text-neutral-700 dark:text-neutral-300 focus:ring-2 focus:ring-teal-500 outline-none capitalize"
             >
               <option value="all">All Roles</option>
               {availableRoles.map((role) => (
@@ -225,36 +250,6 @@ export default function MyDirectory() {
                 </option>
               ))}
             </select>
-
-            {/* View Mode Switcher */}
-            <div className="inline-flex rounded-xl bg-neutral-100 dark:bg-neutral-800 p-0.5">
-              <button
-                type="button"
-                onClick={() => setViewMode('table')}
-                className={`px-3 py-1 text-xs font-semibold rounded-lg transition ${
-                  viewMode === 'table'
-                    ? 'bg-white dark:bg-neutral-700 text-teal-700 dark:text-teal-300 shadow-sm'
-                    : 'text-neutral-500 hover:text-neutral-700'
-                }`}
-                title="Table View"
-              >
-                <i className="fa-solid fa-table-list mr-1.5" />
-                Table
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('grid')}
-                className={`px-3 py-1 text-xs font-semibold rounded-lg transition ${
-                  viewMode === 'grid'
-                    ? 'bg-white dark:bg-neutral-700 text-teal-700 dark:text-teal-300 shadow-sm'
-                    : 'text-neutral-500 hover:text-neutral-700'
-                }`}
-                title="Cards Grid View"
-              >
-                <i className="fa-solid fa-grip mr-1.5" />
-                Cards
-              </button>
-            </div>
           </div>
 
           {/* Search Box */}
@@ -265,7 +260,7 @@ export default function MyDirectory() {
               placeholder="Search by name, title, email..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-neutral-100 dark:bg-neutral-800 border-none focus:ring-2 focus:ring-teal-500 text-neutral-800 dark:text-neutral-200 placeholder-neutral-400"
+              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-neutral-100 dark:bg-neutral-800 border-none focus:ring-2 focus:ring-teal-500 text-neutral-800 dark:text-neutral-200 placeholder-neutral-400"
             />
           </div>
         </div>
@@ -293,7 +288,7 @@ export default function MyDirectory() {
             {filteredColleagues.map((colleague) => (
               <div
                 key={colleague.id}
-                className="p-5 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900 hover:border-teal-500/50 hover:shadow-md transition flex flex-col justify-between"
+                className="p-5 rounded-xl border border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900 hover:border-teal-500/50 hover:shadow-xs transition flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center gap-3.5 mb-3">
@@ -301,18 +296,18 @@ export default function MyDirectory() {
                       <img
                         src={colleague.profile_image}
                         alt={colleague.name}
-                        className="w-12 h-12 rounded-full object-cover border border-neutral-200 dark:border-neutral-700"
+                        className="w-10 h-10 rounded-full object-cover border border-neutral-200 dark:border-neutral-700"
                       />
                     ) : (
-                      <div className="w-12 h-12 rounded-full bg-teal-100 dark:bg-teal-900/60 text-teal-800 dark:text-teal-200 flex items-center justify-center font-bold text-base">
+                      <div className="w-10 h-10 rounded-full bg-teal-100 dark:bg-teal-900/60 text-teal-800 dark:text-teal-200 flex items-center justify-center font-bold text-sm">
                         {colleague.name.charAt(0).toUpperCase()}
                       </div>
                     )}
                     <div className="min-w-0 flex-1">
-                      <p className="font-bold text-neutral-900 dark:text-neutral-100 text-sm truncate">
+                      <p className="font-bold text-neutral-900 dark:text-neutral-100 text-xs truncate">
                         {colleague.name}
                       </p>
-                      <p className="text-xs text-neutral-500 truncate mt-0.5">
+                      <p className="text-[11px] text-neutral-500 truncate mt-0.5">
                         {colleague.designation || 'Staff Member'}
                       </p>
                     </div>
@@ -320,7 +315,7 @@ export default function MyDirectory() {
 
                   <div className="space-y-1.5 text-xs text-neutral-600 dark:text-neutral-400 mb-4">
                     <p className="flex items-center gap-2 truncate">
-                      <i className="fa-regular fa-envelope text-neutral-400 w-3.5 text-center" />
+                      <i className="fa-regular fa-envelope text-neutral-400 w-3.5 text-center text-[10px]" />
                       <span className="truncate">{colleague.email}</span>
                     </p>
                     {colleague.phone && (
@@ -333,13 +328,13 @@ export default function MyDirectory() {
                 </div>
 
                 <div className="flex items-center justify-between pt-3 border-t border-neutral-100 dark:border-neutral-800">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-teal-600">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-teal-600">
                     {colleague.role}
                   </span>
                   <button
                     type="button"
                     onClick={() => setSelectedColleague(colleague)}
-                    className="text-xs font-semibold text-teal-600 hover:text-teal-700"
+                    className="text-xs font-semibold text-teal-600 hover:text-teal-700 cursor-pointer"
                   >
                     View Details →
                   </button>
@@ -428,14 +423,14 @@ export default function MyDirectory() {
               <div className="flex gap-2">
                 <a
                   href={`mailto:${selectedColleague.email}`}
-                  className="flex-1 py-2.5 rounded-xl bg-teal-600 text-white font-semibold text-xs text-center hover:bg-teal-700 transition"
+                  className="flex-1 py-2 rounded-lg bg-teal-600 text-white font-semibold text-xs text-center hover:bg-teal-700 transition"
                 >
                   Send Email
                 </a>
                 {selectedColleague.phone && (
                   <a
                     href={`tel:${selectedColleague.phone}`}
-                    className="px-4 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 font-semibold text-xs text-center hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
+                    className="px-4 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 font-semibold text-xs text-center hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
                   >
                     Call
                   </a>

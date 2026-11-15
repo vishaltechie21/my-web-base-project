@@ -160,41 +160,31 @@ export default function MyRequests() {
         const cfg = typeConfig[row.type] || { icon: 'fa-regular fa-file', tone: 'teal', label: row.type }
         return (
           <div className="flex items-center gap-2">
-            <i className={`${cfg.icon} text-teal-600 dark:text-teal-400 text-xs`} />
-            <span className="font-medium text-xs text-neutral-800 dark:text-neutral-200">{cfg.label}</span>
+            <i className={`${cfg.icon} text-xs text-neutral-400`} />
+            <StatusBadge label={cfg.label} tone={cfg.tone} />
           </div>
         )
       },
     },
     {
       key: 'title',
-      header: 'Subject / Title',
+      header: 'Subject & Details',
       cell: (row: UnifiedRequest) => (
-        <div className="max-w-xs">
-          <p className="font-semibold text-neutral-900 dark:text-neutral-100 text-sm truncate">{row.title}</p>
-          <p className="text-xs text-neutral-400 truncate">{row.periodOrDetail}</p>
+        <div className="min-w-0 max-w-xs">
+          <p className="font-semibold text-neutral-900 dark:text-neutral-100 text-xs truncate">{row.title}</p>
+          <p className="text-[11px] text-neutral-500 truncate">{row.periodOrDetail}</p>
         </div>
       ),
     },
     {
       key: 'appliedDate',
-      header: 'Applied Date',
+      header: 'Submitted',
       cell: (row: UnifiedRequest) => (
-        <span className="text-xs text-neutral-500">
+        <span className="text-xs text-neutral-600 dark:text-neutral-300">
           {new Date(row.appliedDate).toLocaleDateString(undefined, {
             month: 'short',
             day: 'numeric',
-            year: 'numeric',
           })}
-        </span>
-      ),
-    },
-    {
-      key: 'approver',
-      header: 'Reviewer',
-      cell: (row: UnifiedRequest) => (
-        <span className="text-xs text-neutral-600 dark:text-neutral-300 font-medium">
-          {row.approver || '—'}
         </span>
       ),
     },
@@ -202,19 +192,15 @@ export default function MyRequests() {
       key: 'status',
       header: 'Status',
       cell: (row: UnifiedRequest) => {
-        const statusTones: Record<UnifiedStatus, 'neutral' | 'blue' | 'teal' | 'amber' | 'rose'> = {
-          pending: 'amber',
-          in_progress: 'blue',
-          approved: 'teal',
-          rejected: 'rose',
-          cancelled: 'neutral',
+        const statusMap: Record<UnifiedStatus, { tone: 'teal' | 'amber' | 'rose' | 'neutral' | 'blue'; label: string }> = {
+          pending: { tone: 'amber', label: 'Pending' },
+          in_progress: { tone: 'blue', label: 'In Review' },
+          approved: { tone: 'teal', label: 'Approved' },
+          rejected: { tone: 'rose', label: 'Rejected' },
+          cancelled: { tone: 'neutral', label: 'Cancelled' },
         }
-        return (
-          <StatusBadge
-            label={row.status.replace('_', ' ').toUpperCase()}
-            tone={statusTones[row.status] || 'neutral'}
-          />
-        )
+        const s = statusMap[row.status] || { tone: 'neutral', label: row.status }
+        return <StatusBadge label={s.label} tone={s.tone} />
       },
     },
     {
@@ -225,7 +211,7 @@ export default function MyRequests() {
         <button
           type="button"
           onClick={() => setActiveRequest(row)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 transition cursor-pointer"
+          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-teal-600 hover:bg-teal-50 dark:hover:bg-teal-950/30 rounded-lg transition-colors cursor-pointer"
         >
           <i className="fa-regular fa-eye text-xs" />
           <span>View</span>
@@ -235,16 +221,11 @@ export default function MyRequests() {
   ]
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+    <div className="space-y-6">
       <PageHeader
-        title="My Requests & Approvals"
-        subtitle="Track real-time status of all your submitted leave applications, support tickets, and profile requests."
-        icon="fa-regular fa-paper-plane"
-        breadcrumbs={[
-          { label: 'HRMS', href: '/hrms' },
-          { label: 'Self Service', href: '/hrms/me' },
-          { label: 'My Requests' },
-        ]}
+        title="My Requests"
+        subtitle="Track real-time status of all your submitted leave applications and support tickets."
+        icon="fas fa-list-check"
       />
 
       {/* Stat Cards */}
@@ -286,7 +267,7 @@ export default function MyRequests() {
       />
 
       {/* Filter and Table Container */}
-      <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 shadow-sm p-4 sm:p-6 space-y-4">
+      <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200/80 dark:border-neutral-800 shadow-2xs p-4 sm:p-6 space-y-4">
         {/* Top Controls: Type Tabs, Status Filter, Search */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           {/* Request Type Pills */}
@@ -302,9 +283,9 @@ export default function MyRequests() {
                   key={tab.value}
                   type="button"
                   onClick={() => setSelectedType(tab.value as UnifiedRequestType | 'all')}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                     active
-                      ? 'bg-teal-600 text-white shadow-sm'
+                      ? 'bg-teal-600 text-white shadow-xs'
                       : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700'
                   }`}
                 >
@@ -319,7 +300,7 @@ export default function MyRequests() {
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value as UnifiedStatus | 'all')}
-              className="px-3 py-1.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 border-none text-xs font-medium text-neutral-700 dark:text-neutral-300 focus:ring-2 focus:ring-teal-500 outline-none"
+              className="px-3 py-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 border-none text-xs font-medium text-neutral-700 dark:text-neutral-300 focus:ring-2 focus:ring-teal-500 outline-none"
             >
               <option value="all">All Statuses</option>
               <option value="pending">Pending</option>
@@ -337,7 +318,7 @@ export default function MyRequests() {
                 placeholder="Search requests..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-neutral-100 dark:bg-neutral-800 border-none focus:ring-2 focus:ring-teal-500 text-neutral-800 dark:text-neutral-200 placeholder-neutral-400"
+                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-neutral-100 dark:bg-neutral-800 border-none focus:ring-2 focus:ring-teal-500 text-neutral-800 dark:text-neutral-200 placeholder-neutral-400"
               />
             </div>
           </div>
@@ -420,7 +401,7 @@ export default function MyRequests() {
                 <button
                   type="button"
                   onClick={() => setActiveRequest(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
                 >
                   Close
                 </button>

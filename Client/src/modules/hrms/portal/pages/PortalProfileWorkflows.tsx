@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { usePortalSettings, useUpdatePortalSetting } from '../hooks/usePortalSettings'
 import type { PortalProfileWorkflows } from '../types'
+import PageHeader from '@shared/components/ui/PageHeader'
 
 const FIELD_CATALOG = [
   { id: 'phone', label: 'Phone Number', category: 'Contact' },
@@ -83,28 +84,39 @@ export default function PortalProfileWorkflows() {
 
   return (
     <div className="space-y-6">
-      {/* 1. Profile Field Edit Rules */}
-      <div className="bg-white p-5 sm:p-6 rounded-xl border border-neutral-200/80 shadow-2xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-neutral-100 pb-3">
-          <div>
-            <h2 className="text-sm font-bold text-neutral-900">Profile Field Permissions</h2>
-            <p className="text-xs text-neutral-500 mt-0.5">
-              Decide which fields employees can update directly vs. which require manager/HR approval.
-            </p>
-          </div>
+      <PageHeader
+        title="Profile & Approvals"
+        subtitle="Define direct employee edit permissions and approval workflow chains."
+        icon="fas fa-user-shield"
+        actions={
           <button
             type="button"
             onClick={handleSave}
             disabled={updateMutation.isPending}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-primary hover:bg-primary-dark rounded-lg shadow-2xs transition-all cursor-pointer disabled:opacity-50 shrink-0"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-teal-600 hover:bg-teal-700 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50"
           >
             {updateMutation.isPending ? (
-              <i className="fa-solid fa-circle-notch fa-spin text-xs" />
+              <>
+                <i className="fa-solid fa-circle-notch fa-spin text-xs" />
+                <span>Saving...</span>
+              </>
             ) : (
-              <i className="fa-solid fa-floppy-disk text-xs" />
+              <>
+                <i className="fa-solid fa-floppy-disk text-xs" />
+                <span>Save Changes</span>
+              </>
             )}
-            <span>Save Workflow Rules</span>
           </button>
+        }
+      />
+
+      {/* 1. Profile Field Edit Rules */}
+      <div className="bg-white p-5 sm:p-6 rounded-xl border border-neutral-200/80 shadow-2xs space-y-4">
+        <div>
+          <h2 className="text-sm font-semibold text-neutral-900">Field Edit Permissions</h2>
+          <p className="text-xs text-neutral-500 mt-0.5">
+            Decide which fields employees can update directly vs. which require manager/HR approval.
+          </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -164,7 +176,7 @@ export default function PortalProfileWorkflows() {
       {/* 2. Approval Chain Workflow */}
       <div className="bg-white p-5 sm:p-6 rounded-xl border border-neutral-200/80 shadow-2xs space-y-4">
         <div>
-          <h2 className="text-sm font-bold text-neutral-900">Change Request Approval Chain</h2>
+          <h2 className="text-sm font-semibold text-neutral-900">Approval Hierarchy</h2>
           <p className="text-xs text-neutral-500 mt-0.5">
             Select the verification stages required before profile updates are committed to the employee record.
           </p>

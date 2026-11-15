@@ -6,6 +6,7 @@ import { AttendanceService } from '@hrms/attendance/api/attendanceService'
 import NoticeBoard from '@hrms/notices/components/NoticeBoard'
 import UpcomingBirthdaysWidget from '@hrms/dashboard/components/UpcomingBirthdaysWidget'
 import { StatCardRow } from '@shared/components/StatCards'
+import PageHeader from '@shared/components/ui/PageHeader'
 import { toast } from 'sonner'
 
 export default function MyHome() {
@@ -113,7 +114,32 @@ export default function MyHome() {
 
   return (
     <div className="space-y-6">
-      {/* 1. Welcome Greeting Banner */}
+      <PageHeader
+        title="Portal Home"
+        subtitle="Employee self-service dashboard and daily activity overview."
+        icon="fas fa-home"
+        actions={
+          <button
+            type="button"
+            onClick={handlePunchToggle}
+            disabled={actionLoading}
+            className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50 ${
+              clockedIn
+                ? 'bg-amber-600 hover:bg-amber-700'
+                : 'bg-teal-600 hover:bg-teal-700'
+            }`}
+          >
+            {actionLoading ? (
+              <i className="fa-solid fa-circle-notch fa-spin text-xs" />
+            ) : (
+              <i className={`fa-solid ${clockedIn ? 'fa-arrow-right-from-bracket' : 'fa-arrow-right-to-bracket'}`} />
+            )}
+            <span>{clockedIn ? 'Clock Out' : 'Clock In'}</span>
+          </button>
+        }
+      />
+
+      {/* 1. Welcome Greeting Banner (ONLY on Portal Home) */}
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-teal-500/10 via-teal-50/40 to-white dark:to-neutral-900 p-5 sm:p-6 border border-teal-500/20 shadow-2xs">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="space-y-1">
@@ -153,10 +179,10 @@ export default function MyHome() {
               type="button"
               onClick={handlePunchToggle}
               disabled={actionLoading}
-              className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white shadow-sm transition-all cursor-pointer disabled:opacity-50 min-h-[42px] ${
+              className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50 ${
                 clockedIn
-                  ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20'
-                  : 'bg-teal-600 hover:bg-teal-700 shadow-teal-600/20'
+                  ? 'bg-amber-600 hover:bg-amber-700'
+                  : 'bg-teal-600 hover:bg-teal-700'
               }`}
             >
               {actionLoading ? (
@@ -278,9 +304,9 @@ export default function MyHome() {
         {/* Left 2 Cols: Notice Board Announcements */}
         <div className="lg:col-span-2 space-y-4">
           <div className="bg-white dark:bg-neutral-900 p-5 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 shadow-2xs">
-            <h3 className="text-sm font-bold text-neutral-900 dark:text-neutral-100 mb-3 flex items-center gap-2">
+            <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 mb-3 flex items-center gap-2">
               <i className="fa-solid fa-bullhorn text-teal-600" />
-              <span>Company Announcements & Notices</span>
+              <span>Company Announcements</span>
             </h3>
             {profile && <NoticeBoard profile={profile} />}
           </div>
@@ -307,9 +333,9 @@ export default function MyHome() {
               <button
                 type="button"
                 onClick={() => navigate('/hrms/me/policies')}
-                className="mt-2 text-xs font-bold text-teal-600 hover:underline cursor-pointer inline-flex items-center gap-1"
+                className="mt-2 text-xs font-semibold text-teal-600 hover:underline cursor-pointer inline-flex items-center gap-1"
               >
-                <span>View Published Policies</span>
+                <span>View Policies</span>
                 <i className="fa-solid fa-arrow-right text-[10px]" />
               </button>
             </div>

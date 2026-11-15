@@ -64,6 +64,8 @@ export default function AppLayout() {
     if (path === '/dashboard') return 'Dashboard'
     if (path.includes('/inventory/dashboard')) return 'Inventory Dashboard'
     if (path === '/hrms' || path === '/hrms/') return 'HRMS Dashboard'
+    if (path.startsWith('/hrms/portal')) return 'Portal Setup'
+    if (path.startsWith('/hrms/me')) return 'Self Service'
     if (path.startsWith('/leads/profile/')) return 'Lead profile'
     if (path.startsWith('/hrms/')) {
       const seg = path.replace(/\/hrms\/?/, '').split('/').filter(Boolean)[0]

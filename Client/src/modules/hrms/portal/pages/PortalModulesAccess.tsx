@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { usePortalSettings, useUpdatePortalSetting } from '../hooks/usePortalSettings'
 import type { PortalModulesAccess } from '../types'
 import StatusBadge from '@shared/components/ui/StatusBadge'
+import PageHeader from '@shared/components/ui/PageHeader'
 
 const AVAILABLE_MODULES = [
   { id: 'attendance', name: 'My Attendance', desc: 'Clock-in/out, monthly attendance spreadsheet, and shift hours.', icon: 'fa-clock' },
@@ -90,26 +91,37 @@ export default function PortalModulesAccess() {
 
   return (
     <div className="space-y-6">
-      {/* 1. Global Module Toggles */}
-      <div className="bg-white p-5 sm:p-6 rounded-xl border border-neutral-200/80 shadow-2xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-neutral-100 pb-3">
-          <div>
-            <h2 className="text-sm font-bold text-neutral-900">Self-Service Module Visibility</h2>
-            <p className="text-xs text-neutral-500 mt-0.5">Toggle which feature tabs are active in the employee portal.</p>
-          </div>
+      <PageHeader
+        title="Modules & Access"
+        subtitle="Enable self-service modules and configure role-based access permissions."
+        icon="fas fa-toggle-on"
+        actions={
           <button
             type="button"
             onClick={handleSave}
             disabled={updateMutation.isPending}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-primary hover:bg-primary-dark rounded-lg shadow-2xs transition-all cursor-pointer disabled:opacity-50 shrink-0"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-teal-600 hover:bg-teal-700 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50"
           >
             {updateMutation.isPending ? (
-              <i className="fa-solid fa-circle-notch fa-spin text-xs" />
+              <>
+                <i className="fa-solid fa-circle-notch fa-spin text-xs" />
+                <span>Saving...</span>
+              </>
             ) : (
-              <i className="fa-solid fa-floppy-disk text-xs" />
+              <>
+                <i className="fa-solid fa-floppy-disk text-xs" />
+                <span>Save Changes</span>
+              </>
             )}
-            <span>Save Module Settings</span>
           </button>
+        }
+      />
+
+      {/* 1. Global Module Toggles */}
+      <div className="bg-white p-5 sm:p-6 rounded-xl border border-neutral-200/80 shadow-2xs space-y-4">
+        <div>
+          <h2 className="text-sm font-semibold text-neutral-900">Module Visibility</h2>
+          <p className="text-xs text-neutral-500 mt-0.5">Toggle which feature tabs are active in the employee portal.</p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -167,7 +179,7 @@ export default function PortalModulesAccess() {
       {/* 2. Role-Based Access Matrix */}
       <div className="bg-white p-5 sm:p-6 rounded-xl border border-neutral-200/80 shadow-2xs space-y-4">
         <div>
-          <h2 className="text-sm font-bold text-neutral-900">Role Permission Access Matrix</h2>
+          <h2 className="text-sm font-semibold text-neutral-900">Role Access Matrix</h2>
           <p className="text-xs text-neutral-500 mt-0.5">Control which roles can access specific self-service modules when enabled.</p>
         </div>
 

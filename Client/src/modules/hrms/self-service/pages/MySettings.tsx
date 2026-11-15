@@ -89,16 +89,11 @@ export default function MySettings() {
     strength <= 25 ? 'bg-rose-500' : strength <= 50 ? 'bg-amber-500' : strength <= 75 ? 'bg-blue-500' : 'bg-emerald-500'
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto space-y-6">
+    <div className="space-y-6">
       <PageHeader
-        title="Settings & Preferences"
+        title="Preferences"
         subtitle="Manage your portal account, security credentials, notification channels, and appearance."
         icon="fa-solid fa-sliders"
-        breadcrumbs={[
-          { label: 'HRMS', href: '/hrms' },
-          { label: 'Self Service', href: '/hrms/me' },
-          { label: 'Settings' },
-        ]}
       />
 
       {/* Account Info Pill */}

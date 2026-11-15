@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { usePortalSettings, useUpdatePortalSetting } from '../hooks/usePortalSettings'
 import type { PortalDashboardWidgets } from '../types'
+import PageHeader from '@shared/components/ui/PageHeader'
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 
 interface HolidayItem {
@@ -80,36 +81,47 @@ export default function PortalDashboardCalendar() {
   }
 
   const WIDGET_ITEMS: Array<{ id: keyof PortalDashboardWidgets; label: string; desc: string; icon: string }> = [
-    { id: 'show_birthdays', label: 'Upcoming Birthdays Carousel', desc: 'Highlights colleagues celebrating birthdays this week.', icon: 'fa-cake-candles' },
-    { id: 'show_anniversaries', label: 'Work Anniversaries Milestone', desc: 'Congratulate team members hitting work milestones.', icon: 'fa-award' },
+    { id: 'show_birthdays', label: 'Upcoming Birthdays', desc: 'Highlights colleagues celebrating birthdays this week.', icon: 'fa-cake-candles' },
+    { id: 'show_anniversaries', label: 'Work Anniversaries', desc: 'Congratulate team members hitting work milestones.', icon: 'fa-award' },
     { id: 'show_new_joiners', label: 'New Joiners Spotlight', desc: 'Welcomes recent additions to the organization.', icon: 'fa-user-plus' },
     { id: 'show_who_is_on_leave', label: 'Who is On Leave Today', desc: 'Shows teammates away on approved leave today.', icon: 'fa-plane-departure' },
     { id: 'show_quick_links', label: 'Quick Action Shortcuts', desc: 'One-click buttons: Apply Leave, Raise Ticket, View Documents.', icon: 'fa-bolt' },
-    { id: 'show_holidays', label: 'Upcoming Holidays Mini-Calendar', desc: 'Shows next approved company holidays on the home feed.', icon: 'fa-calendar-star' },
+    { id: 'show_holidays', label: 'Upcoming Holidays Widget', desc: 'Shows next approved company holidays on the home feed.', icon: 'fa-calendar-star' },
   ]
 
   return (
     <div className="space-y-6">
-      {/* 1. Widgets Switcher */}
-      <div className="bg-white p-5 sm:p-6 rounded-xl border border-neutral-200/80 shadow-2xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-neutral-100 pb-3">
-          <div>
-            <h2 className="text-sm font-bold text-neutral-900">Employee Dashboard Widgets</h2>
-            <p className="text-xs text-neutral-500 mt-0.5">Toggle social and operational cards shown on the employee home screen.</p>
-          </div>
+      <PageHeader
+        title="Dashboard & Calendar"
+        subtitle="Toggle employee self-service dashboard widgets and holiday schedules."
+        icon="fas fa-table-cells-large"
+        actions={
           <button
             type="button"
             onClick={handleSave}
             disabled={updateMutation.isPending}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-primary hover:bg-primary-dark rounded-lg shadow-2xs transition-all cursor-pointer disabled:opacity-50 shrink-0"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-teal-600 hover:bg-teal-700 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50"
           >
             {updateMutation.isPending ? (
-              <i className="fa-solid fa-circle-notch fa-spin text-xs" />
+              <>
+                <i className="fa-solid fa-circle-notch fa-spin text-xs" />
+                <span>Saving...</span>
+              </>
             ) : (
-              <i className="fa-solid fa-floppy-disk text-xs" />
+              <>
+                <i className="fa-solid fa-floppy-disk text-xs" />
+                <span>Save Changes</span>
+              </>
             )}
-            <span>Save Widget Configuration</span>
           </button>
+        }
+      />
+
+      {/* 1. Widgets Switcher */}
+      <div className="bg-white p-5 sm:p-6 rounded-xl border border-neutral-200/80 shadow-2xs space-y-4">
+        <div>
+          <h2 className="text-sm font-semibold text-neutral-900">Dashboard Widgets</h2>
+          <p className="text-xs text-neutral-500 mt-0.5">Toggle social and operational cards shown on the employee home screen.</p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -154,8 +166,8 @@ export default function PortalDashboardCalendar() {
       {/* 2. Holiday Calendar Integration Preview */}
       <div className="bg-white p-5 sm:p-6 rounded-xl border border-neutral-200/80 shadow-2xs space-y-4">
         <div>
-          <h2 className="text-sm font-bold text-neutral-900">Configured Company Holiday Calendar</h2>
-          <p className="text-xs text-neutral-500 mt-0.5">These approved holidays are broadcasted to employees in their portal calendar.</p>
+          <h2 className="text-sm font-semibold text-neutral-900">Holiday Calendar</h2>
+          <p className="text-xs text-neutral-500 mt-0.5">Approved holidays visible to employees on their portal calendar.</p>
         </div>
 
         {loadingHolidays ? (
@@ -168,7 +180,7 @@ export default function PortalDashboardCalendar() {
               <div key={h.id} className="p-3 rounded-lg border border-neutral-200 bg-neutral-50/60 flex items-center justify-between gap-2">
                 <div>
                   <div className="text-xs font-bold text-neutral-800">{h.name}</div>
-                  <span className="text-[10px] text-primary font-medium">{h.type || 'Company Holiday'}</span>
+                  <span className="text-[10px] text-teal-600 font-medium">{h.type || 'Company Holiday'}</span>
                 </div>
                 <div className="text-right">
                   <div className="text-xs font-mono font-bold text-neutral-700">{h.date}</div>

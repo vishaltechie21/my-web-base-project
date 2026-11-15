@@ -149,8 +149,8 @@ export default function MyHelpdesk() {
       header: 'Subject & Description',
       cell: (row: SupportTicket) => (
         <div className="max-w-md">
-          <p className="font-semibold text-neutral-900 dark:text-neutral-100 text-sm truncate">{row.subject}</p>
-          <p className="text-xs text-neutral-400 truncate mt-0.5">{row.description}</p>
+          <p className="font-semibold text-neutral-900 dark:text-neutral-100 text-xs truncate">{row.subject}</p>
+          <p className="text-[11px] text-neutral-400 truncate mt-0.5">{row.description}</p>
         </div>
       ),
     },
@@ -158,8 +158,8 @@ export default function MyHelpdesk() {
       key: 'category',
       header: 'Category',
       cell: (row: SupportTicket) => (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300">
-          {row.category || 'General'}
+        <span className="text-xs text-neutral-700 dark:text-neutral-300 font-medium">
+          {row.category || 'General Support'}
         </span>
       ),
     },
@@ -173,26 +173,8 @@ export default function MyHelpdesk() {
           high: 'amber',
           urgent: 'rose',
         }
-        return (
-          <StatusBadge
-            label={row.priority.toUpperCase()}
-            tone={priorityTones[row.priority] || 'neutral'}
-          />
-        )
+        return <StatusBadge label={row.priority.toUpperCase()} tone={priorityTones[row.priority] || 'teal'} />
       },
-    },
-    {
-      key: 'created_at',
-      header: 'Created On',
-      cell: (row: SupportTicket) => (
-        <span className="text-xs text-neutral-500">
-          {new Date(row.created_at).toLocaleDateString(undefined, {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric',
-          })}
-        </span>
-      ),
     },
     {
       key: 'status',
@@ -232,23 +214,18 @@ export default function MyHelpdesk() {
   ]
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+    <div className="space-y-6">
       <PageHeader
-        title="Helpdesk & Support"
+        title="Helpdesk Support"
         subtitle="Need assistance? Raise tickets for IT, HR, or administrative inquiries and chat with support."
-        icon="fa-solid fa-headset"
-        breadcrumbs={[
-          { label: 'HRMS', href: '/hrms' },
-          { label: 'Self Service', href: '/hrms/me' },
-          { label: 'Helpdesk' },
-        ]}
+        icon="fas fa-headset"
         actions={
           <button
             type="button"
             onClick={() => setIsCreateOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 text-white font-semibold text-sm hover:bg-teal-700 transition shadow-sm active:scale-95 cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-teal-600 text-white font-semibold text-xs hover:bg-teal-700 transition shadow-xs cursor-pointer"
           >
-            <i className="fa-solid fa-plus" />
+            <i className="fa-solid fa-plus text-xs" />
             <span>Raise Ticket</span>
           </button>
         }
@@ -293,14 +270,14 @@ export default function MyHelpdesk() {
       />
 
       {/* Filter and Table Container */}
-      <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 shadow-sm p-4 sm:p-6 space-y-4">
+      <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200/80 dark:border-neutral-800 shadow-2xs p-4 sm:p-6 space-y-4">
         {/* Top Controls: Status Selector, Priority Selector, Search */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2.5">
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value as TicketStatus | 'all')}
-              className="px-3 py-1.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 border-none text-xs font-medium text-neutral-700 dark:text-neutral-300 focus:ring-2 focus:ring-teal-500 outline-none capitalize"
+              className="px-3 py-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 border-none text-xs font-medium text-neutral-700 dark:text-neutral-300 focus:ring-2 focus:ring-teal-500 outline-none capitalize"
             >
               <option value="all">All Statuses</option>
               <option value="pending">Pending</option>
@@ -312,7 +289,7 @@ export default function MyHelpdesk() {
             <select
               value={selectedPriority}
               onChange={(e) => setSelectedPriority(e.target.value as TicketPriority | 'all')}
-              className="px-3 py-1.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 border-none text-xs font-medium text-neutral-700 dark:text-neutral-300 focus:ring-2 focus:ring-teal-500 outline-none capitalize"
+              className="px-3 py-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 border-none text-xs font-medium text-neutral-700 dark:text-neutral-300 focus:ring-2 focus:ring-teal-500 outline-none capitalize"
             >
               <option value="all">All Priorities</option>
               <option value="low">Low Priority</option>
@@ -329,7 +306,7 @@ export default function MyHelpdesk() {
               placeholder="Search tickets..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-neutral-100 dark:bg-neutral-800 border-none focus:ring-2 focus:ring-teal-500 text-neutral-800 dark:text-neutral-200 placeholder-neutral-400"
+              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-neutral-100 dark:bg-neutral-800 border-none focus:ring-2 focus:ring-teal-500 text-neutral-800 dark:text-neutral-200 placeholder-neutral-400"
             />
           </div>
         </div>
@@ -359,7 +336,7 @@ export default function MyHelpdesk() {
             <div className="flex items-center justify-between pb-4 border-b border-neutral-100 dark:border-neutral-800">
               <div>
                 <h3 className="text-base font-bold text-neutral-900 dark:text-neutral-100">Raise Support Ticket</h3>
-                <p className="text-xs text-neutral-500 mt-0.5">Describe your issue or query for IT or HR support.</p>
+                <p className="text-xs text-neutral-500 mt-0.5">Submit an inquiry to the internal support desk.</p>
               </div>
               <button
                 type="button"
@@ -377,14 +354,14 @@ export default function MyHelpdesk() {
               }}
               className="space-y-4 pt-4"
             >
-              <FormField label="Subject" required hint="Brief summary of your request">
+              <FormField label="Subject" required hint="Brief summary of the issue or request">
                 <input
                   type="text"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  placeholder="e.g. Laptop charger malfunction / Provident fund question"
+                  placeholder="e.g. Need VPN setup credentials"
                   required
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-sm focus:ring-2 focus:ring-teal-500 outline-none"
+                  className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
                 />
               </FormField>
 
@@ -393,7 +370,7 @@ export default function MyHelpdesk() {
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-sm focus:ring-2 focus:ring-teal-500 outline-none"
+                    className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
                   >
                     {TICKET_CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
@@ -407,24 +384,24 @@ export default function MyHelpdesk() {
                   <select
                     value={priority}
                     onChange={(e) => setPriority(e.target.value as TicketPriority)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-sm focus:ring-2 focus:ring-teal-500 outline-none capitalize"
+                    className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-xs focus:ring-2 focus:ring-teal-500 outline-none capitalize"
                   >
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
+                    <option value="low">Low Priority</option>
+                    <option value="medium">Medium Priority</option>
+                    <option value="high">High Priority</option>
                     <option value="urgent">Urgent</option>
                   </select>
                 </FormField>
               </div>
 
-              <FormField label="Detailed Description" required hint="Provide details, error messages, and context.">
+              <FormField label="Detailed Description" required hint="Include any steps to reproduce or specific details">
                 <textarea
                   rows={4}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Explain what happened or what assistance is required..."
+                  placeholder="Describe your issue or request in detail..."
                   required
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-sm focus:ring-2 focus:ring-teal-500 outline-none resize-y"
+                  className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-xs focus:ring-2 focus:ring-teal-500 outline-none resize-y"
                 />
               </FormField>
 
@@ -432,17 +409,17 @@ export default function MyHelpdesk() {
                 <button
                   type="button"
                   onClick={() => setIsCreateOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={createMutation.isPending || !subject.trim() || !description.trim()}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-teal-600 text-white font-semibold text-xs hover:bg-teal-700 disabled:opacity-50 transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-600 text-white font-semibold text-xs hover:bg-teal-700 disabled:opacity-50 transition cursor-pointer"
                 >
                   {createMutation.isPending && <i className="fa-solid fa-circle-notch fa-spin text-xs" />}
-                  <span>{createMutation.isPending ? 'Submitting...' : 'Submit Ticket'}</span>
+                  <span>{createMutation.isPending ? 'Creating...' : 'Create Ticket'}</span>
                 </button>
               </div>
             </form>
@@ -450,18 +427,21 @@ export default function MyHelpdesk() {
         </div>
       )}
 
-      {/* Ticket Details & Conversation Responsive Modal */}
+      {/* Ticket Details & Conversation Responsive Drawer/Modal */}
       {activeTicketId && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-xl rounded-t-2xl sm:rounded-2xl bg-white dark:bg-neutral-900 p-6 shadow-xl max-h-[90vh] flex flex-col">
+          <div className="relative w-full max-w-xl rounded-t-2xl sm:rounded-2xl bg-white dark:bg-neutral-900 p-6 shadow-xl max-h-[92vh] flex flex-col">
             <div className="flex items-center justify-between pb-4 border-b border-neutral-100 dark:border-neutral-800">
-              <div>
-                <h3 className="text-base font-bold text-neutral-900 dark:text-neutral-100">
-                  {activeTicket?.subject || 'Ticket Conversation'}
+              <div className="min-w-0 flex-1 pr-4">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="font-mono text-xs font-bold text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40 px-2 py-0.5 rounded-md">
+                    {activeTicket?.ticket_number || 'TICKET'}
+                  </span>
+                  <StatusBadge label={activeTicket?.status || 'PENDING'} tone="teal" />
+                </div>
+                <h3 className="text-base font-bold text-neutral-900 dark:text-neutral-100 truncate">
+                  {activeTicket?.subject || 'Loading ticket...'}
                 </h3>
-                <p className="text-xs text-neutral-500 mt-0.5">
-                  Reference: {activeTicket?.ticket_number || activeTicketId}
-                </p>
               </div>
               <button
                 type="button"
@@ -473,9 +453,9 @@ export default function MyHelpdesk() {
             </div>
 
             {activeTicketLoading && (
-              <div className="py-12 text-center text-neutral-400">
-                <i className="fa-solid fa-circle-notch fa-spin text-2xl mb-2 text-teal-600" />
-                <p className="text-xs">Loading conversation...</p>
+              <div className="py-12 text-center text-xs text-neutral-400">
+                <i className="fa-solid fa-circle-notch fa-spin text-teal-600 text-lg mb-2" />
+                <p>Loading conversation...</p>
               </div>
             )}
 
@@ -563,12 +543,12 @@ export default function MyHelpdesk() {
                       placeholder="Type your reply..."
                       value={replyMessage}
                       onChange={(e) => setReplyMessage(e.target.value)}
-                      className="flex-1 px-3.5 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
+                      className="flex-1 px-3.5 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
                     />
                     <button
                       type="submit"
                       disabled={replyMutation.isPending || !replyMessage.trim()}
-                      className="px-4 py-2.5 rounded-xl bg-teal-600 text-white font-semibold text-xs hover:bg-teal-700 disabled:opacity-50 transition shrink-0 inline-flex items-center gap-1.5 cursor-pointer"
+                      className="px-4 py-2 rounded-lg bg-teal-600 text-white font-semibold text-xs hover:bg-teal-700 disabled:opacity-50 transition shrink-0 inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       {replyMutation.isPending ? (
                         <i className="fa-solid fa-circle-notch fa-spin text-xs" />
