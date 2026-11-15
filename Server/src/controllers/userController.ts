@@ -1482,6 +1482,56 @@ export class UserController {
         return;
       }
 
+      // Server-side profile edit rules enforcement (Correction 5)
+      // When caller is an employee or updating own self without admin/HR role, enforce portal_settings workflows
+      const callerRole = (req as any).userRole || (req as any).user?.role;
+      const isCallerAdminOrHr = callerRole === 'administrator' || callerRole === 'organization' || callerRole === 'hr';
+      if (!isCallerAdminOrHr && existingUser.organization_id) {
+        let directFields = ['phone', 'emergency_contact', 'current_address', 'permanent_address', 'bio'];
+        let approvalFields = ['name', 'bank_account', 'pan_number', 'aadhaar_number', 'designation', 'role'];
+
+        try {
+          const { data: settingRow } = await supabase
+            .from('portal_settings')
+            .select('value')
+            .eq('organization_id', existingUser.organization_id)
+            .eq('key', 'profile_workflows')
+            .single();
+
+          if (settingRow?.value) {
+            const val = settingRow.value as { direct_edit_fields?: string[]; approval_required_fields?: string[] };
+            if (Array.isArray(val.direct_edit_fields)) directFields = val.direct_edit_fields;
+            if (Array.isArray(val.approval_required_fields)) approvalFields = val.approval_required_fields;
+          }
+        } catch (_err) {
+          // Use default workflow constraints
+        }
+
+        const keysBeingUpdated = Object.keys(updateFields);
+        if (designation !== undefined) keysBeingUpdated.push('designation');
+        if (role !== undefined) keysBeingUpdated.push('role');
+
+        for (const key of keysBeingUpdated) {
+          if (approvalFields.includes(key)) {
+            res.status(403).json({
+              success: false,
+              error: `Modification of field '${key}' requires management and HR approval. Please submit a change request.`,
+              requires_approval: true,
+              field: key,
+            });
+            return;
+          }
+          if (!directFields.includes(key)) {
+            res.status(403).json({
+              success: false,
+              error: `Modification of field '${key}' is restricted by organization policy.`,
+              restricted_field: key,
+            });
+            return;
+          }
+        }
+      }
+
       const resolvedRole = (role ?? existingUser.role ?? 'other').toLowerCase();
       const resolvedReportingManagerId =
         reporting_manager_id === '' ? null : (reporting_manager_id ?? existingUser.reporting_manager_id ?? null);

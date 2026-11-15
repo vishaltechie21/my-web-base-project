@@ -111,6 +111,7 @@ import jobApplicationRoutes from './src/routes/jobApplication.js';
 import recruitmentRoutes from './src/routes/recruitment.js';
 import sessionManagementRoutes from './src/routes/sessionManagement.js';
 import supportTicketRoutes from './src/routes/supportTicket.js';
+import portalSettingsRoutes from './src/routes/portalSettings.js';
 import orgSubscriptionRoutes from './src/routes/orgSubscription.js';
 import { OrgSubscriptionService } from './src/services/orgSubscriptionService.js';
 
@@ -516,6 +517,7 @@ app.use('/api/project-agents', projectAgentRoutes);
 app.use('/api/manager', managerRoutes);
 app.use('/api/call-logs', callLogRoutes);
 app.use('/api/support-tickets', supportTicketRoutes);
+app.use('/api/portal-settings', portalSettingsRoutes);
 
 // WhatsApp Integration Webhook (Tokenized)
 // This matches the format: /api/integrations/whatsapp/webhook/:token
