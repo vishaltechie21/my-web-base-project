@@ -74,6 +74,12 @@ export const authz = {
     payrollApprove: authorize('hrms', 'payroll.approve'),
     recruitmentManage: authorize('hrms', 'recruitment.manage'),
     departmentsManage: authorize('hrms', 'departments.manage'),
+    departmentsView: authorizeAny([
+      { module: 'hrms', action: 'departments.manage' },
+      { module: 'hrms', action: 'employees.view' },
+      { module: 'hrms', action: 'onboarding.manage' },
+      { module: 'hrms', action: 'module' },
+    ]),
     biometricConfigure: authorize('hrms', 'biometric.configure'),
     tasksManage: authorize('hrms', 'tasks.manage'),
     changeTeamPassword: authorizeAny([

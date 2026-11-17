@@ -145,7 +145,14 @@ function RootRedirect() {
     return <Navigate to="/login" replace />;
   }
 
-  // 3. User is authenticated — now wait for profile & permissions to resolve target module route
+  // 3. Stale session where profile could not be loaded (e.g. 401 Unauthorized / expired token)
+  if (!profileLoading && !profile) {
+    console.warn('[RootRedirect] Session active but profile not found. Clearing stale session.', profileError);
+    clearStoredSession();
+    return <Navigate to="/login" replace />;
+  }
+
+  // 4. User is authenticated — now wait for profile & permissions to resolve target module route
   const isResolving = profileLoading || permissionsLoading || featuresLoading || authzLoading;
   const timedOut = useLoadingTimeout(isResolving, 8000);
 
@@ -162,7 +169,9 @@ function RootRedirect() {
         const home = resolveHomeRoute(profile, hasPermission, hasFeature, can);
         return <Navigate to={home} replace />;
       }
-      return <LoadError message={profileError} />;
+      console.warn('[RootRedirect] Resolution timed out without profile. Clearing stale session.');
+      clearStoredSession();
+      return <Navigate to="/login" replace />;
     }
     return <Loader label="Loading workspace..." fullScreen />;
   }

@@ -183,8 +183,10 @@ function resolveRouteInfo(path: string): { title: string; icon: string } {
     return { title: 'Leave Types', icon: 'fas fa-sliders-h' }
   }
   if (normalizedPath.startsWith('/hrms/leaves')) return { title: 'My Leaves', icon: 'fas fa-calendar-minus' }
-  if (normalizedPath.startsWith('/hrms/tasks')) return { title: 'HR Tasks', icon: 'fas fa-clipboard-list' }
-  if (normalizedPath.startsWith('/hrms/performance') || normalizedPath.startsWith('/hrms/appraisal')) return { title: 'Performance', icon: 'fas fa-chart-line' }
+  if (normalizedPath.startsWith('/hrms/tasks')) return { title: 'Tasks', icon: 'fas fa-list-check' }
+  if (normalizedPath.startsWith('/hrms/team-performance')) return { title: 'Team Performance', icon: 'fas fa-users-cog' }
+  if (normalizedPath.startsWith('/hrms/appraisal')) return { title: 'Appraisal Center', icon: 'fas fa-award' }
+  if (normalizedPath.startsWith('/hrms/performance')) return { title: 'Performance', icon: 'fas fa-chart-line' }
   if (normalizedPath.startsWith('/hrms/recruitment') || normalizedPath.startsWith('/hrms/job-applications')) return { title: 'Recruitment', icon: 'fas fa-briefcase' }
   if (normalizedPath.startsWith('/hrms/documents')) return { title: 'Documents', icon: 'fas fa-folder-open' }
   if (normalizedPath === '/hrms/payroll' || normalizedPath === '/hrms/payroll/dashboard') {
@@ -212,6 +214,28 @@ function resolveRouteInfo(path: string): { title: string; icon: string } {
   if (normalizedPath.startsWith('/hrms/my-salary')) return { title: 'My Salary', icon: 'fas fa-wallet' }
   if (normalizedPath.startsWith('/hrms/department')) return { title: 'Departments', icon: 'fas fa-building' }
   if (normalizedPath.startsWith('/hr/notices')) return { title: 'Notices', icon: 'fas fa-bullhorn' }
+
+  // Portal Setup Routes
+  if (normalizedPath === '/hrms/portal/general') return { title: 'General & Branding', icon: 'fas fa-paint-roller' }
+  if (normalizedPath === '/hrms/portal/modules') return { title: 'Modules & Access', icon: 'fas fa-toggle-on' }
+  if (normalizedPath === '/hrms/portal/workflows') return { title: 'Profile & Approvals', icon: 'fas fa-user-shield' }
+  if (normalizedPath === '/hrms/portal/announcements') return { title: 'Announcements & Policies', icon: 'fas fa-bullhorn' }
+  if (normalizedPath === '/hrms/portal/helpdesk') return { title: 'Helpdesk & Notifications', icon: 'fas fa-headset' }
+  if (normalizedPath === '/hrms/portal/dashboard' || normalizedPath === '/hrms/portal/widgets') return { title: 'Dashboard & Calendar', icon: 'fas fa-table-cells-large' }
+  if (normalizedPath === '/hrms/portal/audit') return { title: 'Portal Audit Logs', icon: 'fas fa-history' }
+  if (normalizedPath.startsWith('/hrms/portal')) return { title: 'Employee Portal Setup', icon: 'fas fa-sliders-h' }
+
+  // Self Service Routes
+  if (normalizedPath === '/hrms/me') return { title: 'Portal Home', icon: 'fas fa-home' }
+  if (normalizedPath === '/hrms/me/profile') return { title: 'My Profile', icon: 'fas fa-user-circle' }
+  if (normalizedPath === '/hrms/me/attendance') return { title: 'My Attendance', icon: 'fas fa-calendar-check' }
+  if (normalizedPath === '/hrms/me/leaves') return { title: 'My Leaves', icon: 'fas fa-calendar-times' }
+  if (normalizedPath === '/hrms/me/documents') return { title: 'My Documents', icon: 'fas fa-folder-open' }
+  if (normalizedPath === '/hrms/me/requests') return { title: 'My Requests', icon: 'fas fa-list-check' }
+  if (normalizedPath === '/hrms/me/helpdesk') return { title: 'Helpdesk Support', icon: 'fas fa-headset' }
+  if (normalizedPath === '/hrms/me/directory') return { title: 'Company Directory', icon: 'fas fa-users-rectangle' }
+  if (normalizedPath === '/hrms/me/policies') return { title: 'Policies & Handbook', icon: 'fas fa-book-bookmark' }
+  if (normalizedPath === '/hrms/me/settings') return { title: 'Preferences', icon: 'fas fa-sliders-h' }
 
   // Accounts Routes
   if (normalizedPath.startsWith('/accounts')) return { title: 'Accounts', icon: 'fas fa-file-invoice-dollar' }

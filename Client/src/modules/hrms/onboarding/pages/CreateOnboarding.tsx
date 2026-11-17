@@ -4,6 +4,7 @@ import { useProfile } from '@shared/hooks/useProfile'
 import { OnboardingManagementService } from '@hrms/onboarding/api/onboardingManagementService'
 import { HrManagementService } from '@shared/api/hrManagementService'
 import { DepartmentService } from '@hrms/departments/api/departmentService'
+import { UserService } from '@shared/api/userService'
 import { supabase } from '@core/supabase/client'
 import type { HrUser } from '@shared/api/hrManagementService'
 import type { CreateOnboardingData, EmploymentType, OnboardingSource } from '@hrms/types'
@@ -14,6 +15,8 @@ import {
   MAX_ADDRESS_LENGTH
 } from '@shared/utils/inputSanitizers'
 import Loader from '@shared/components/Loader'
+import { PageHeader } from '@shared/components/ui/PageHeader'
+import { FormField } from '@shared/components/ui/FormField'
 import { useUnsavedChangesPrompt } from '@shared/hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '@shared/hooks/useNavigationGuard'
 
@@ -67,11 +70,11 @@ const EMPTY_FORM: OnboardingForm = {
  * Styles & helpers
  * ========================================================================== */
 
-// text-base on mobile stops iOS from zooming into the field on focus
 const inputClass =
-  'w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-base text-neutral-800 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 sm:px-4 sm:text-sm'
+  'w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-800 placeholder-neutral-400 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 shadow-2xs transition-all duration-150'
 
-const hintClass = 'mt-1 text-xs text-neutral-500'
+const selectClass =
+  'w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-800 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 shadow-2xs cursor-pointer transition-all duration-150'
 
 /** Today in the user's local timezone as YYYY-MM-DD (toISOString is UTC and can be off by a day in IST). */
 const getLocalIsoDate = () => {
@@ -98,12 +101,15 @@ function Field({
   children: React.ReactNode
 }) {
   return (
-    <div className={`min-w-0 ${fullWidth ? 'md:col-span-2' : ''}`}>
-      <label className="mb-1.5 block text-sm font-medium text-neutral-700">
-        {label} {required && <span className="text-error">*</span>}
-      </label>
-      {children}
-      {hint}
+    <div className={`min-w-0 ${fullWidth ? 'sm:col-span-2 lg:col-span-3' : ''}`}>
+      <FormField
+        label={label}
+        required={required}
+        hint={typeof hint === 'string' ? hint : undefined}
+      >
+        {children}
+        {typeof hint !== 'string' ? hint : null}
+      </FormField>
     </div>
   )
 }
@@ -118,12 +124,16 @@ function Section({
   children: React.ReactNode
 }) {
   return (
-    <section className="border-b border-neutral-200 pb-6 last:border-b-0 last:pb-0">
-      <h2 className="mb-4 flex items-center text-base font-semibold text-neutral-900 sm:text-lg">
-        <i className={`fas ${icon} mr-2 w-5 text-neutral-600`}></i>
-        {title}
-      </h2>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">{children}</div>
+    <section className="border-b border-neutral-100 pb-3.5 last:border-b-0 last:pb-0">
+      <div className="mb-2 flex items-center gap-1.5">
+        <div className="flex h-5 w-5 items-center justify-center rounded-md bg-primary-50 text-primary text-[10px]">
+          <i className={`fas ${icon}`}></i>
+        </div>
+        <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-700">
+          {title}
+        </h3>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">{children}</div>
     </section>
   )
 }
@@ -159,86 +169,205 @@ export default function CreateOnboarding() {
   useEffect(() => {
     if (!profile) return
 
+    let isMounted = true
+
     const loadData = async () => {
       setLoading(true)
       try {
         const organizationId = profile.organization_id || profile.id
-
         const service = new OnboardingManagementService(profile)
 
-        const hrPromise =
-          profile.role === 'organization'
-            ? HrManagementService.getHrUsers()
-            : Promise.resolve(
-                profile.role === 'hr'
-                  ? [
-                      {
-                        id: profile.id,
-                        name: profile.name ?? 'HR Executive',
-                        email: profile.email ?? '',
-                        role: 'hr' as const,
-                        status: 'active' as const,
-                        organization_id: organizationId,
-                        created_at: new Date().toISOString(),
-                        updated_at: new Date().toISOString()
-                      }
-                    ]
-                  : []
-              )
+        // 1. Departments loader: try API first, fallback to Supabase, fallback to standard list
+        const loadDepartments = async (): Promise<Department[]> => {
+          try {
+            const depts = await DepartmentService.listDepartments()
+            if (depts && depts.length > 0) {
+              return depts.map((dept: Department) => ({
+                id: String(dept.id),
+                name: String(dept.name ?? ''),
+                is_active: dept.is_active ?? true
+              }))
+            }
+          } catch (e) {
+            console.warn('API listDepartments failed, trying Supabase direct:', e)
+          }
 
-        const managersPromise = supabase
-          .from('users')
-          .select('id, name, email')
-          .eq('organization_id', organizationId)
-          .order('name')
+          try {
+            const { data, error } = await supabase
+              .from('departments')
+              .select('id, name, is_active')
+              .order('name')
+            if (!error && data && data.length > 0) {
+              return data.map((dept) => ({
+                id: String(dept.id),
+                name: String(dept.name ?? ''),
+                is_active: dept.is_active ?? true
+              }))
+            }
+          } catch (e) {
+            console.warn('Supabase departments fetch failed:', e)
+          }
 
-        const deptsPromise = DepartmentService.listDepartments()
-        const nextIdPromise = service.getNextEmployeeId(organizationId)
-
-        const [hrList, managersRes, deptsRes, nextId] = await Promise.all([
-          hrPromise,
-          managersPromise,
-          deptsPromise,
-          nextIdPromise
-        ])
-
-        setHrManagers(hrList)
-
-        if (managersRes.data) {
-          const managerOptions: ManagerOption[] = managersRes.data.map((manager) => ({
-            id: String(manager.id),
-            name: String(manager.name ?? ''),
-            email: String(manager.email ?? '')
-          }))
-          setManagers(managerOptions)
-        } else {
-          setManagers([])
+          return [
+            { id: 'it', name: 'IT', is_active: true },
+            { id: 'sales', name: 'Sales', is_active: true },
+            { id: 'marketing', name: 'Marketing', is_active: true },
+            { id: 'hr', name: 'Human Resources', is_active: true },
+            { id: 'operations', name: 'Operations', is_active: true },
+            { id: 'finance', name: 'Finance', is_active: true }
+          ]
         }
 
-        const normalizedDepartments: Department[] = (deptsRes || []).map((dept: Department) => ({
-          id: String(dept.id),
-          name: String(dept.name ?? ''),
-          is_active: dept.is_active ?? false
-        }))
-        setDepartments(normalizedDepartments)
+        // 2. HR Managers loader: try API first, fallback to Supabase, fallback to profile/defaults
+        const loadHrManagers = async (): Promise<HrUser[]> => {
+          const list: HrUser[] = []
 
-        const autoHrId = profile.role === 'hr' && hrList.length > 0 ? hrList[0].id : ''
-        setAutoDefaults({ employee_id: nextId, hr_manager_id: autoHrId })
+          if (profile.role === 'hr') {
+            list.push({
+              id: profile.id,
+              name: profile.name ?? 'HR Executive',
+              email: profile.email ?? '',
+              role: 'hr' as const,
+              status: 'active' as const,
+              organization_id: organizationId,
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString()
+            })
+          }
+
+          try {
+            const apiHrs = await HrManagementService.getHrUsers()
+            if (apiHrs && apiHrs.length > 0) {
+              apiHrs.forEach((h) => {
+                if (!list.some((existing) => existing.id === h.id)) list.push(h)
+              })
+              return list
+            }
+          } catch (e) {
+            console.warn('HrManagementService.getHrUsers failed, trying Supabase direct:', e)
+          }
+
+          try {
+            const { data, error } = await supabase
+              .from('users')
+              .select('id, name, email, role, status, organization_id, created_at, updated_at, permissions')
+              .or(`organization_id.eq.${organizationId},id.eq.${organizationId}`)
+              .eq('role', 'hr')
+              .order('name')
+            if (!error && data && data.length > 0) {
+              data.forEach((h) => {
+                if (!list.some((existing) => existing.id === h.id)) {
+                  list.push(h as HrUser)
+                }
+              })
+            }
+          } catch (e) {
+            console.warn('Supabase HR users fetch failed:', e)
+          }
+
+          // If still empty and user is organization or administrator, add organization admin as fallback HR option
+          if (list.length === 0 && (profile.role === 'organization' || profile.role === 'administrator')) {
+            list.push({
+              id: profile.id,
+              name: profile.name ? `${profile.name} (Organization)` : 'Organization HR',
+              email: profile.email ?? '',
+              role: 'hr' as const,
+              status: 'active' as const,
+              organization_id: organizationId,
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString()
+            })
+          }
+
+          return list
+        }
+
+        // 3. Reporting Managers loader
+        const loadManagers = async (): Promise<ManagerOption[]> => {
+          try {
+            const { data, error } = await supabase
+              .from('users')
+              .select('id, name, email, role')
+              .or(`organization_id.eq.${organizationId},id.eq.${organizationId}`)
+              .in('role', ['manager', 'hr', 'organization', 'administrator'])
+              .order('name')
+
+            if (!error && data && data.length > 0) {
+              return data.map((m) => ({
+                id: String(m.id),
+                name: String(m.name ?? ''),
+                email: String(m.email ?? '')
+              }))
+            }
+          } catch (e) {
+            console.warn('Supabase managers query failed:', e)
+          }
+
+          try {
+            const allUsers = await UserService.listUsers({ organization_id: organizationId })
+            if (allUsers && allUsers.length > 0) {
+              return allUsers.map((m) => ({
+                id: String(m.id),
+                name: String(m.name ?? ''),
+                email: String(m.email ?? '')
+              }))
+            }
+          } catch (e) {
+            console.warn('UserService.listUsers failed:', e)
+          }
+
+          return []
+        }
+
+        // 4. Next Employee ID
+        const loadNextId = async (): Promise<string> => {
+          try {
+            return await service.getNextEmployeeId(organizationId)
+          } catch {
+            return `EMP${Date.now().toString().slice(-6)}`
+          }
+        }
+
+        const [deptsResult, hrsResult, managersResult, nextIdResult] = await Promise.allSettled([
+          loadDepartments(),
+          loadHrManagers(),
+          loadManagers(),
+          loadNextId()
+        ])
+
+        if (!isMounted) return
+
+        const loadedDepts = deptsResult.status === 'fulfilled' ? deptsResult.value : []
+        const loadedHrs = hrsResult.status === 'fulfilled' ? hrsResult.value : []
+        const loadedManagers = managersResult.status === 'fulfilled' ? managersResult.value : []
+        const loadedNextId =
+          nextIdResult.status === 'fulfilled' ? nextIdResult.value : `EMP${Date.now().toString().slice(-6)}`
+
+        setDepartments(loadedDepts)
+        setHrManagers(loadedHrs)
+        setManagers(loadedManagers)
+
+        const autoHrId = loadedHrs.length > 0 ? loadedHrs[0].id : ''
+        setAutoDefaults({ employee_id: loadedNextId, hr_manager_id: autoHrId })
 
         setFormData((prev) => ({
           ...prev,
-          employee_id: nextId,
-          hr_manager_id: autoHrId || prev.hr_manager_id
+          employee_id: prev.employee_id || loadedNextId,
+          hr_manager_id: prev.hr_manager_id || autoHrId,
+          department: prev.department || (loadedDepts.length > 0 ? loadedDepts[0].name : '')
         }))
       } catch (err) {
-        console.error('Error loading form data:', err)
-        setError('Failed to load form data')
+        console.error('Error in onboarding form init:', err)
       } finally {
-        setLoading(false)
+        if (isMounted) setLoading(false)
       }
     }
 
-    loadData()
+    void loadData()
+
+    return () => {
+      isMounted = false
+    }
   }, [profile])
 
   // Pre-fill form data from recruitment query params ("Promote to Onboarding" flow)
@@ -428,48 +557,47 @@ export default function CreateOnboarding() {
   const canEditReportingManager = ['administrator', 'organization', 'hr'].includes(profile?.role || '')
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6 pt-2 sm:pt-4">
+    <div className="mx-auto w-full max-w-7xl pb-6 pt-2">
       {/* Header */}
-      <div className="mb-5 flex items-center gap-3 sm:mb-8 sm:gap-4">
-        <button
-          type="button"
-          onClick={() => void attemptNavigation('/hrms/onboarding')}
-          className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 cursor-pointer"
-          aria-label="Back to onboarding list"
-        >
-          <i className="fas fa-arrow-left text-lg"></i>
-        </button>
-        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-primary shadow-lg sm:h-12 sm:w-12">
-          <i className="fas fa-user-plus text-lg text-white sm:text-xl"></i>
-        </div>
-        <div className="min-w-0">
-          <h1 className="truncate text-xl font-bold text-neutral-800 sm:text-3xl lg:text-4xl">
-            Create New Onboarding
-          </h1>
-          <p className="mt-0.5 text-sm text-neutral-600 sm:text-base lg:text-lg">
-            Fill employee profile and start onboarding process
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title="Create New Onboarding"
+        subtitle="Fill employee profile and start onboarding process"
+        icon="fa-solid fa-user-plus"
+        breadcrumbs={[
+          { label: 'Workforce', href: '/hrms' },
+          { label: 'Onboarding', href: '/hrms/onboarding' },
+          { label: 'Create' }
+        ]}
+        actions={
+          <button
+            type="button"
+            onClick={() => void attemptNavigation('/hrms/onboarding')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:text-neutral-900 bg-white hover:bg-neutral-50 border border-neutral-200 rounded-lg shadow-2xs transition-colors cursor-pointer"
+          >
+            <i className="fas fa-arrow-left text-xs"></i>
+            <span>Back to Onboarding</span>
+          </button>
+        }
+      />
 
       {error && (
-        <div className="mb-4 flex items-start gap-2 rounded-lg border border-error/20 bg-error/10 p-3 text-sm text-error sm:mb-6 sm:p-4 sm:text-base">
+        <div className="mb-3.5 flex items-start gap-2 rounded-lg border border-error/20 bg-error/10 p-3 text-xs text-error">
           <i className="fas fa-exclamation-circle mt-0.5"></i>
           <span className="min-w-0 break-words">{error}</span>
         </div>
       )}
 
       {searchParams.get('from_recruitment') && (
-        <div className="mb-4 flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 sm:mb-6 sm:items-center sm:p-4">
-          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-emerald-100">
-            <i className="fas fa-user-check text-emerald-600"></i>
+        <div className="mb-3.5 flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50/80 p-3 text-xs sm:items-center">
+          <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+            <i className="fas fa-user-check text-xs"></i>
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-emerald-800">
+            <p className="font-semibold text-emerald-800">
               <i className="fas fa-arrow-circle-up mr-1.5"></i>
               Promoted from Recruitment
             </p>
-            <p className="mt-0.5 text-xs text-emerald-600">
+            <p className="mt-0.5 text-emerald-700">
               Candidate details have been pre-filled from the recruitment phase. Please review and complete the
               remaining fields.
             </p>
@@ -479,11 +607,11 @@ export default function CreateOnboarding() {
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-6 rounded-xl border bg-background-secondary p-4 shadow-lg sm:p-6"
+        className="space-y-4 rounded-xl border border-neutral-200/80 bg-white p-4 sm:p-5 shadow-2xs"
       >
         {/* ---------------- Basic information ---------------- */}
         <Section title="Basic Information" icon="fa-user">
-          <Field label="Employee ID" hint={<p className={hintClass}>Leave blank to auto-generate</p>}>
+          <Field label="Employee ID" hint="Leave blank to auto-generate">
             <input
               type="text"
               value={formData.employee_id || ''}
@@ -499,11 +627,7 @@ export default function CreateOnboarding() {
           <Field
             label="Name"
             required
-            hint={
-              <p className={hintClass}>
-                Only letters and spaces allowed, up to {MAX_NAME_LENGTH} characters
-              </p>
-            }
+            hint={`Only letters and spaces allowed, up to ${MAX_NAME_LENGTH} characters`}
           >
             <input
               type="text"
@@ -519,7 +643,7 @@ export default function CreateOnboarding() {
             />
           </Field>
 
-          <Field label="Email" required hint={<p className={hintClass}>Enter a valid email address</p>}>
+          <Field label="Email" required hint="Enter a valid email address">
             <input
               type="email"
               inputMode="email"
@@ -541,9 +665,9 @@ export default function CreateOnboarding() {
             />
           </Field>
 
-          <Field label="Phone" hint={<p className={hintClass}>Indian mobile format, 10 digits only</p>}>
-            <div className="flex rounded-lg border border-neutral-300 bg-white focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30">
-              <span className="inline-flex items-center border-r border-neutral-300 bg-neutral-50 px-3 text-sm text-neutral-600">
+          <Field label="Phone" hint="Indian mobile format, 10 digits only">
+            <div className="flex rounded-lg border border-neutral-300 bg-white focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/30 shadow-2xs">
+              <span className="inline-flex items-center border-r border-neutral-200 bg-neutral-50 px-2.5 text-xs text-neutral-600 font-medium">
                 +91
               </span>
               <input
@@ -555,13 +679,13 @@ export default function CreateOnboarding() {
                   const digits = e.target.value.replace(/\D/g, '').slice(0, PHONE_LENGTH)
                   setFormData({ ...formData, phone: digits })
                 }}
-                className="min-w-0 flex-1 rounded-r-lg bg-white px-3 py-2.5 text-base focus:outline-none sm:px-4 sm:text-sm"
+                className="min-w-0 flex-1 rounded-r-lg bg-white px-2.5 py-1.5 text-xs text-neutral-800 placeholder-neutral-400 focus:outline-none"
                 placeholder="9876543210"
               />
             </div>
           </Field>
 
-          <Field label="Date of Birth" hint={<p className={hintClass}>Optional; must be a past date</p>}>
+          <Field label="Date of Birth" hint="Optional; must be a past date">
             <input
               type="date"
               value={formData.date_of_birth || ''}
@@ -575,7 +699,7 @@ export default function CreateOnboarding() {
             <select
               value={formData.source}
               onChange={(e) => setFormData({ ...formData, source: e.target.value as OnboardingSource })}
-              className={inputClass}
+              className={selectClass}
             >
               <option value="portal">Portal</option>
               <option value="walk-in">Walk-in</option>
@@ -590,12 +714,12 @@ export default function CreateOnboarding() {
             <select
               value={formData.department}
               onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-              className={inputClass}
+              className={selectClass}
               required
             >
               <option value="">Select Department</option>
               {departments.map((dept) => (
-                <option key={dept.name} value={dept.name}>
+                <option key={dept.id || dept.name} value={dept.name}>
                   {dept.name}
                 </option>
               ))}
@@ -608,7 +732,7 @@ export default function CreateOnboarding() {
               onChange={(e) =>
                 setFormData({ ...formData, employment_type: e.target.value as EmploymentType })
               }
-              className={inputClass}
+              className={selectClass}
               required
             >
               <option value="full_time">Full Time</option>
@@ -620,12 +744,12 @@ export default function CreateOnboarding() {
 
           <Field
             label="Probation Status"
-            hint={<p className={hintClass}>Probation employees typically have restricted leave access</p>}
+            hint="Probation employees typically have restricted leave access"
           >
             <select
               value={formData.is_probation ? 'probation' : 'regular'}
               onChange={(e) => setFormData({ ...formData, is_probation: e.target.value === 'probation' })}
-              className={`${inputClass} cursor-pointer`}
+              className={selectClass}
             >
               <option value="regular">Regular Employee</option>
               <option value="probation">Probation Period</option>
@@ -644,7 +768,7 @@ export default function CreateOnboarding() {
                   reporting_manager_id: newRole === 'manager' ? '' : formData.reporting_manager_id
                 })
               }}
-              className={inputClass}
+              className={selectClass}
               required
             >
               <option value="agent">Agent</option>
@@ -657,7 +781,7 @@ export default function CreateOnboarding() {
             <Field
               label="Designation"
               required
-              hint={<p className={hintClass}>Only letters allowed (e.g. Site Manager, Engineer)</p>}
+              hint="Only letters allowed (e.g. Site Manager, Engineer)"
             >
               <input
                 type="text"
@@ -674,7 +798,7 @@ export default function CreateOnboarding() {
             </Field>
           )}
 
-          <Field label="Salary" hint={<p className={hintClass}>Enter a positive number (no negative values)</p>}>
+          <Field label="Salary" hint="Enter a positive number (no negative values)">
             <input
               type="number"
               inputMode="decimal"
@@ -691,6 +815,7 @@ export default function CreateOnboarding() {
                 }
               }}
               className={inputClass}
+              placeholder="e.g. 50000"
             />
           </Field>
 
@@ -711,7 +836,7 @@ export default function CreateOnboarding() {
             <select
               value={formData.hr_manager_id}
               onChange={(e) => setFormData({ ...formData, hr_manager_id: e.target.value })}
-              className={inputClass}
+              className={selectClass}
               required
             >
               <option value="">Select HR Manager</option>
@@ -731,7 +856,7 @@ export default function CreateOnboarding() {
               }
               disabled={formData.role === 'manager' || !canEditReportingManager}
               required={formData.role !== 'manager' && canEditReportingManager}
-              className={`${inputClass} disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:opacity-50`}
+              className={`${selectClass} disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:opacity-50`}
             >
               <option value="">{formData.role === 'manager' ? 'N/A' : 'Select Reporting Manager'}</option>
               {managers.map((manager) => (
@@ -748,14 +873,7 @@ export default function CreateOnboarding() {
           <Field
             label="Address"
             fullWidth
-            hint={
-              <>
-                <p className={hintClass}>Letters, numbers, spaces, commas, periods and hyphens only</p>
-                <p className="mt-1 text-xs text-error">
-                  Max {MAX_ADDRESS_LENGTH} characters ({(formData.address || '').length}/{MAX_ADDRESS_LENGTH})
-                </p>
-              </>
-            }
+            hint={`Letters, numbers, spaces, commas, periods and hyphens only (max ${MAX_ADDRESS_LENGTH} characters)`}
           >
             <textarea
               value={formData.address}
@@ -772,8 +890,9 @@ export default function CreateOnboarding() {
                 }
                 setFormData({ ...formData, address: limitedValue })
               }}
-              rows={3}
-              className={inputClass}
+              rows={2}
+              className={`${inputClass} resize-none`}
+              placeholder="Enter residential or permanent address"
             />
           </Field>
 
@@ -801,7 +920,7 @@ export default function CreateOnboarding() {
                 const value = e.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, PAN_LENGTH)
                 setFormData({ ...formData, pan: value })
               }}
-              className={`${inputClass} tracking-widest`}
+              className={`${inputClass} tracking-wider`}
               placeholder="ABCDE1234F"
               autoCapitalize="characters"
             />
@@ -827,7 +946,7 @@ export default function CreateOnboarding() {
 
           <Field
             label="IFSC Code"
-            hint={<p className={hintClass}>Format: 4 letters + 0 + 6 alphanumeric (e.g., ABCD0123456)</p>}
+            hint="Format: 4 letters + 0 + 6 alphanumeric (e.g., ABCD0123456)"
           >
             <input
               type="text"
@@ -849,7 +968,7 @@ export default function CreateOnboarding() {
                 }
                 setFormData({ ...formData, bank_ifsc: formatted })
               }}
-              className={`${inputClass} tracking-widest`}
+              className={`${inputClass} tracking-wider`}
               placeholder="ABCD0123456"
               autoCapitalize="characters"
             />
@@ -873,8 +992,8 @@ export default function CreateOnboarding() {
           </Field>
 
           <Field label="Contact Phone">
-            <div className="flex rounded-lg border border-neutral-300 bg-white focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30">
-              <span className="inline-flex items-center border-r border-neutral-300 bg-neutral-50 px-3 text-sm text-neutral-600">
+            <div className="flex rounded-lg border border-neutral-300 bg-white focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/30 shadow-2xs">
+              <span className="inline-flex items-center border-r border-neutral-200 bg-neutral-50 px-2.5 text-xs text-neutral-600 font-medium">
                 +91
               </span>
               <input
@@ -886,7 +1005,7 @@ export default function CreateOnboarding() {
                   const value = e.target.value.replace(/\D/g, '').slice(0, PHONE_LENGTH)
                   setFormData({ ...formData, emergency_contact_phone: value })
                 }}
-                className="min-w-0 flex-1 rounded-r-lg bg-white px-3 py-2.5 text-base focus:outline-none sm:px-4 sm:text-sm"
+                className="min-w-0 flex-1 rounded-r-lg bg-white px-2.5 py-1.5 text-xs text-neutral-800 placeholder-neutral-400 focus:outline-none"
                 placeholder="10-digit number"
               />
             </div>
@@ -913,12 +1032,9 @@ export default function CreateOnboarding() {
             fullWidth
             hint={
               formData.resume ? (
-                <p className="mt-2 break-all text-sm text-neutral-600">
-                  <i className="fas fa-file mr-2"></i>
-                  Selected: {formData.resume.name} ({(formData.resume.size / 1024).toFixed(1)} KB)
-                </p>
+                `Selected: ${formData.resume.name} (${(formData.resume.size / 1024).toFixed(1)} KB)`
               ) : (
-                <p className={hintClass}>Max file size 10MB</p>
+                'Max file size 10MB'
               )
             }
           >
@@ -935,33 +1051,33 @@ export default function CreateOnboarding() {
                   setFormData({ ...formData, resume: file })
                 }
               }}
-              className={`${inputClass} file:mr-3 file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-primary`}
+              className={`${inputClass} file:mr-2.5 file:rounded-md file:border-0 file:bg-primary/10 file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-primary cursor-pointer`}
             />
           </Field>
         </Section>
 
         {/* ---------------- Actions ---------------- */}
-        <div className="flex flex-col-reverse gap-3 border-t border-neutral-200 pt-6 sm:flex-row sm:justify-end sm:gap-4">
+        <div className="flex flex-col-reverse gap-2.5 border-t border-neutral-200/80 pt-4 sm:flex-row sm:justify-end sm:gap-3">
           <button
             type="button"
             onClick={() => void attemptNavigation('/hrms/onboarding')}
-            className="w-full sm:w-auto inline-flex items-center justify-center rounded-lg border border-neutral-300 bg-white px-6 py-3 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-50 cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center rounded-lg border border-neutral-300 bg-white px-4 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50 shadow-2xs transition-colors cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="w-full sm:w-auto inline-flex items-center justify-center rounded-lg bg-primary px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center rounded-lg bg-primary px-5 py-2 text-xs font-medium text-white hover:bg-primary-dark shadow-2xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
           >
             {submitting ? (
               <>
-                <i className="fas fa-spinner fa-spin mr-2"></i>
+                <i className="fas fa-spinner fa-spin mr-1.5"></i>
                 Creating...
               </>
             ) : (
               <>
-                <i className="fas fa-check mr-2"></i>
+                <i className="fas fa-check mr-1.5"></i>
                 Create Onboarding
               </>
             )}

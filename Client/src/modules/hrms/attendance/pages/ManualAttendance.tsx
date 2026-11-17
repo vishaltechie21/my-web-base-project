@@ -8,6 +8,7 @@ import type { AttendanceStatus, LeaveType, LeaveBalance } from '@hrms/types'
 import type { CrmUserProfile } from '@shared/types/user'
 import { hasPermissionSync } from '@shared/utils/permissions'
 import Swal from 'sweetalert2'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 
 interface ManualFormState {
   employee_id: string
@@ -25,9 +26,9 @@ interface ManualFormState {
 
 const PRESET_REMARKS = ['Arrived Early', 'Arrived On Time', 'Arrived Late']
 
-// text-base on mobile stops iOS from zooming into the field on focus
+// compact form input styling
 const inputClass =
-  'w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-base text-neutral-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50 sm:text-sm'
+  'w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50'
 
 const getInitialForm = (employeeId = ''): ManualFormState => ({
   employee_id: employeeId,
@@ -56,11 +57,11 @@ function Field({
 }) {
   return (
     <div>
-      <label className="mb-1.5 block text-sm font-medium text-neutral-700">
+      <label className="mb-1 block text-xs font-medium text-neutral-700">
         {label} {required && <span className="text-error">*</span>}
       </label>
       {children}
-      {hint && <p className="mt-1.5 text-xs text-neutral-500">{hint}</p>}
+      {hint && <p className="mt-1 text-[11px] text-neutral-500">{hint}</p>}
     </div>
   )
 }
@@ -82,26 +83,6 @@ function Alert({
     <div className={`flex items-start gap-2 rounded-lg border px-4 py-3 text-sm ${cls}`}>
       <i className={`fas ${icon} mt-0.5`}></i>
       <div className="min-w-0 flex-1">{children}</div>
-    </div>
-  )
-}
-
-function PageHeader() {
-  return (
-    <div className="mb-5 sm:mb-8">
-      <div className="flex items-center gap-3 sm:gap-4">
-        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-primary shadow-lg sm:h-12 sm:w-12">
-          <i className="fas fa-edit text-lg text-white sm:text-xl"></i>
-        </div>
-        <div className="min-w-0">
-          <h1 className="truncate text-xl font-bold text-neutral-800 sm:text-3xl lg:text-4xl">
-            Manual Attendance
-          </h1>
-          <p className="mt-0.5 text-sm text-neutral-600 sm:text-base lg:text-lg">
-            Mark attendance for your assigned employees.
-          </p>
-        </div>
-      </div>
     </div>
   )
 }
@@ -508,8 +489,17 @@ export default function ManualAttendance() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-4 sm:p-6">
-      <PageHeader />
+    <div className="mx-auto w-full max-w-7xl">
+      <PageHeader
+        title="Manual Attendance"
+        subtitle="Mark attendance for your assigned employees"
+        icon={<i className="fa-solid fa-pen-to-square text-primary text-sm" />}
+        breadcrumbs={[
+          { label: 'HRMS', href: '/hrms' },
+          { label: 'Attendance', href: '/hrms/attendance' },
+          { label: 'Manual Attendance' },
+        ]}
+      />
 
       {error && (
         <div className="mb-4 sm:mb-6">
@@ -519,7 +509,7 @@ export default function ManualAttendance() {
         </div>
       )}
 
-      <div className="rounded-xl border bg-background-secondary p-4 shadow-lg sm:p-6">
+      <div className="rounded-xl border border-neutral-200/80 bg-white p-4 shadow-2xs sm:p-6">
         {loading ? (
           <div className="py-12 text-center">
             <div className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">

@@ -13,8 +13,9 @@ export type StatusBadgeVariant =
   | 'neutral'
 
 export interface StatusBadgeProps {
-  status: StatusBadgeVariant | string
+  status?: StatusBadgeVariant | string
   label?: string
+  tone?: 'neutral' | 'blue' | 'purple' | 'teal' | 'amber' | 'rose' | string
   size?: 'sm' | 'md'
   showIcon?: boolean
   className?: string
@@ -24,6 +25,39 @@ interface StatusConfig {
   badgeClass: string
   iconClass: string
   defaultLabel: string
+}
+
+const TONE_MAP: Record<string, StatusConfig> = {
+  teal: {
+    badgeClass: 'bg-teal-50 text-teal-800 border-teal-200',
+    iconClass: 'fa-check-circle',
+    defaultLabel: 'Active',
+  },
+  blue: {
+    badgeClass: 'bg-sky-50 text-sky-800 border-sky-200',
+    iconClass: 'fa-info-circle',
+    defaultLabel: 'Info',
+  },
+  purple: {
+    badgeClass: 'bg-purple-50 text-purple-800 border-purple-200',
+    iconClass: 'fa-shield',
+    defaultLabel: 'Admin',
+  },
+  amber: {
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    iconClass: 'fa-clock',
+    defaultLabel: 'Pending',
+  },
+  rose: {
+    badgeClass: 'bg-rose-50 text-rose-800 border-rose-200',
+    iconClass: 'fa-circle-exclamation',
+    defaultLabel: 'Action Required',
+  },
+  neutral: {
+    badgeClass: 'bg-neutral-100 text-neutral-700 border-neutral-300',
+    iconClass: 'fa-circle',
+    defaultLabel: 'Neutral',
+  },
 }
 
 const STATUS_MAP: Record<string, StatusConfig> = {
@@ -82,15 +116,17 @@ const STATUS_MAP: Record<string, StatusConfig> = {
 export function StatusBadge({
   status,
   label,
+  tone,
   size = 'sm',
   showIcon = true,
   className = '',
 }: StatusBadgeProps) {
-  const normalized = (status || 'neutral').toLowerCase().trim()
-  const config = STATUS_MAP[normalized] || {
+  const toneConfig = tone ? TONE_MAP[tone.toLowerCase().trim()] : null
+  const normalized = (status || tone || 'neutral').toLowerCase().trim()
+  const config = toneConfig || STATUS_MAP[normalized] || {
     badgeClass: STATUS_MAP.neutral.badgeClass,
     iconClass: 'fa-tag',
-    defaultLabel: status ? status.charAt(0).toUpperCase() + status.slice(1) : 'Unknown',
+    defaultLabel: status || tone ? String(status || tone).charAt(0).toUpperCase() + String(status || tone).slice(1) : 'Unknown',
   }
 
   const sizeClass =

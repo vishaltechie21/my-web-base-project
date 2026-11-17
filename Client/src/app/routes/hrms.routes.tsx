@@ -60,6 +60,30 @@ const SalarySetupPage = lazy(() => import('@hrms/payroll/pages/SalarySetupPage')
 const PayrollSettingsPage = lazy(() => import('@hrms/payroll/pages/PayrollSettingsPage'));
 const MySalary = lazy(() => import('@hrms/payroll/pages/MySalary'));
 
+// Admin Portal Setup Area
+const PortalSetupLayout = lazy(() => import('@hrms/portal/components/PortalSetupLayout'));
+const PortalAdminGuard = lazy(() => import('@hrms/portal/guards/PortalAdminGuard'));
+const PortalGeneralBranding = lazy(() => import('@hrms/portal/pages/PortalGeneralBranding'));
+const PortalModulesAccess = lazy(() => import('@hrms/portal/pages/PortalModulesAccess'));
+const PortalProfileWorkflows = lazy(() => import('@hrms/portal/pages/PortalProfileWorkflows'));
+const PortalAnnouncementsPolicies = lazy(() => import('@hrms/portal/pages/PortalAnnouncementsPolicies'));
+const PortalHelpdeskNotifications = lazy(() => import('@hrms/portal/pages/PortalHelpdeskNotifications'));
+const PortalDashboardCalendar = lazy(() => import('@hrms/portal/pages/PortalDashboardCalendar'));
+const PortalAuditLog = lazy(() => import('@hrms/portal/pages/PortalAuditLog'));
+
+// Employee Self-Service Area
+const SelfServiceLayout = lazy(() => import('@hrms/self-service/components/SelfServiceLayout'));
+const MyHome = lazy(() => import('@hrms/self-service/pages/MyHome'));
+const MyProfile = lazy(() => import('@hrms/self-service/pages/MyProfile'));
+const MyAttendance = lazy(() => import('@hrms/self-service/pages/MyAttendance'));
+const MyLeaves = lazy(() => import('@hrms/self-service/pages/MyLeaves'));
+const MyDocuments = lazy(() => import('@hrms/self-service/pages/MyDocuments'));
+const MyRequests = lazy(() => import('@hrms/self-service/pages/MyRequests'));
+const MyHelpdesk = lazy(() => import('@hrms/self-service/pages/MyHelpdesk'));
+const MyDirectory = lazy(() => import('@hrms/self-service/pages/MyDirectory'));
+const MyPolicies = lazy(() => import('@hrms/self-service/pages/MyPolicies'));
+const MySettings = lazy(() => import('@hrms/self-service/pages/MySettings'));
+
 export default function HrmsRoutes() {
   return (
     <Routes>
@@ -654,6 +678,188 @@ export default function HrmsRoutes() {
         element={
           <HrmsModuleGuard>
             <MySalary />
+          </HrmsModuleGuard>
+        }
+      />
+
+      {/* Admin: Employee Portal Setup Area */}
+      <Route
+        path="/hrms/portal"
+        element={
+          <PortalAdminGuard>
+            <Navigate to="/hrms/portal/general" replace />
+          </PortalAdminGuard>
+        }
+      />
+      <Route
+        path="/hrms/portal/general"
+        element={
+          <PortalAdminGuard>
+            <PortalSetupLayout>
+              <PortalGeneralBranding />
+            </PortalSetupLayout>
+          </PortalAdminGuard>
+        }
+      />
+      <Route
+        path="/hrms/portal/modules"
+        element={
+          <PortalAdminGuard>
+            <PortalSetupLayout>
+              <PortalModulesAccess />
+            </PortalSetupLayout>
+          </PortalAdminGuard>
+        }
+      />
+      <Route
+        path="/hrms/portal/workflows"
+        element={
+          <PortalAdminGuard>
+            <PortalSetupLayout>
+              <PortalProfileWorkflows />
+            </PortalSetupLayout>
+          </PortalAdminGuard>
+        }
+      />
+      <Route
+        path="/hrms/portal/announcements"
+        element={
+          <PortalAdminGuard>
+            <PortalSetupLayout>
+              <PortalAnnouncementsPolicies />
+            </PortalSetupLayout>
+          </PortalAdminGuard>
+        }
+      />
+      <Route
+        path="/hrms/portal/helpdesk"
+        element={
+          <PortalAdminGuard>
+            <PortalSetupLayout>
+              <PortalHelpdeskNotifications />
+            </PortalSetupLayout>
+          </PortalAdminGuard>
+        }
+      />
+      <Route
+        path="/hrms/portal/dashboard"
+        element={
+          <PortalAdminGuard>
+            <PortalSetupLayout>
+              <PortalDashboardCalendar />
+            </PortalSetupLayout>
+          </PortalAdminGuard>
+        }
+      />
+      <Route
+        path="/hrms/portal/audit"
+        element={
+          <PortalAdminGuard>
+            <PortalSetupLayout>
+              <PortalAuditLog />
+            </PortalSetupLayout>
+          </PortalAdminGuard>
+        }
+      />
+
+      {/* Employee: Self Service Area */}
+      <Route
+        path="/hrms/me"
+        element={
+          <HrmsModuleGuard>
+            <SelfServiceLayout>
+              <MyHome />
+            </SelfServiceLayout>
+          </HrmsModuleGuard>
+        }
+      />
+      <Route
+        path="/hrms/me/profile"
+        element={
+          <HrmsModuleGuard>
+            <SelfServiceLayout>
+              <MyProfile />
+            </SelfServiceLayout>
+          </HrmsModuleGuard>
+        }
+      />
+      <Route
+        path="/hrms/me/attendance"
+        element={
+          <HrmsModuleGuard>
+            <SelfServiceLayout>
+              <MyAttendance />
+            </SelfServiceLayout>
+          </HrmsModuleGuard>
+        }
+      />
+      <Route
+        path="/hrms/me/leaves"
+        element={
+          <HrmsModuleGuard>
+            <SelfServiceLayout>
+              <MyLeaves />
+            </SelfServiceLayout>
+          </HrmsModuleGuard>
+        }
+      />
+      <Route
+        path="/hrms/me/documents"
+        element={
+          <HrmsModuleGuard>
+            <SelfServiceLayout>
+              <MyDocuments />
+            </SelfServiceLayout>
+          </HrmsModuleGuard>
+        }
+      />
+      <Route
+        path="/hrms/me/requests"
+        element={
+          <HrmsModuleGuard>
+            <SelfServiceLayout>
+              <MyRequests />
+            </SelfServiceLayout>
+          </HrmsModuleGuard>
+        }
+      />
+      <Route
+        path="/hrms/me/helpdesk"
+        element={
+          <HrmsModuleGuard>
+            <SelfServiceLayout>
+              <MyHelpdesk />
+            </SelfServiceLayout>
+          </HrmsModuleGuard>
+        }
+      />
+      <Route
+        path="/hrms/me/directory"
+        element={
+          <HrmsModuleGuard>
+            <SelfServiceLayout>
+              <MyDirectory />
+            </SelfServiceLayout>
+          </HrmsModuleGuard>
+        }
+      />
+      <Route
+        path="/hrms/me/policies"
+        element={
+          <HrmsModuleGuard>
+            <SelfServiceLayout>
+              <MyPolicies />
+            </SelfServiceLayout>
+          </HrmsModuleGuard>
+        }
+      />
+      <Route
+        path="/hrms/me/settings"
+        element={
+          <HrmsModuleGuard>
+            <SelfServiceLayout>
+              <MySettings />
+            </SelfServiceLayout>
           </HrmsModuleGuard>
         }
       />

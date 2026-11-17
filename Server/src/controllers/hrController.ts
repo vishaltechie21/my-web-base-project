@@ -98,9 +98,16 @@ export class HrController {
 
   static async getHrUsers(req: Request, res: Response): Promise<void> {
     try {
-      const { userRole: role, userId: orgId } = getRequestContext(req);
-      if (role !== 'organization' || !orgId) {
-        res.status(403).json({ success: false, error: 'Only organizations can view HR users' });
+      const { userRole: role, userId } = getRequestContext(req);
+      const customReq = req as unknown as { organizationId?: string };
+      const orgId = customReq.organizationId || userId;
+      if (!orgId) {
+        res.status(400).json({ success: false, error: 'Organization ID is required' });
+        return;
+      }
+
+      if (role !== 'organization' && role !== 'administrator' && role !== 'hr') {
+        res.status(403).json({ success: false, error: 'Unauthorized to view HR users' });
         return;
       }
 

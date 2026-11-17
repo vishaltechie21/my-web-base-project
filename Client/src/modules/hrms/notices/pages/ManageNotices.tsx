@@ -6,6 +6,7 @@ import Swal from 'sweetalert2'
 import type { Notice } from '@hrms/types'
 import Loader from '@shared/components/Loader'
 import { format } from 'date-fns'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 
 export default function ManageNotices() {
     const navigate = useNavigate()
@@ -99,53 +100,49 @@ export default function ManageNotices() {
     if (profileLoading || loading) return <Loader />
 
     return (
-        <div className="mx-auto w-full max-w-7xl p-6">
+        <div className="mx-auto w-full max-w-7xl pb-6 pt-2">
             {/* Header */}
-            <div className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="flex items-center">
-                    <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                        <i className="fas fa-bullhorn text-white text-xl"></i>
-                    </div>
-                    <div>
-                        <h1 className="text-4xl font-bold text-neutral-800 mb-2">Notice Management</h1>
-                        <p className="text-neutral-600 text-lg">Create and manage company-wide announcements</p>
-                    </div>
-                    <p className="text-neutral-600 text-lg">Create and manage company-wide announcements</p>
-                </div>
-
-                <div className="flex items-center gap-4 w-full md:w-auto">
-                    <div className="relative flex-1 md:w-64 lg:w-80">
-                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                            <i className="fas fa-search text-neutral-400"></i>
-                        </div>
-                        <input
-                            type="text"
-                            placeholder="Search notices and birthdays..."
-                            className="w-full pl-10 pr-10 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm"
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                        />
-                        {searchTerm && (
-                            <button
-                                onClick={() => setSearchTerm('')}
-                                className="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-600"
-                            >
-                                <i className="fas fa-times-circle"></i>
-                            </button>
-                        )}
-                    </div>
+            <PageHeader
+                title="Notice Management"
+                subtitle="Create and manage company-wide announcements"
+                icon="fa-solid fa-bullhorn"
+                breadcrumbs={[
+                    { label: 'Workforce', href: '/hrms' },
+                    { label: 'Notices' }
+                ]}
+                actions={
                     <button
                         onClick={() => navigate('/hr/notices/create')}
-                        className="px-6 py-3 bg-primary text-white rounded-lg hover:bg-primary-dark transition-all shadow-md font-bold whitespace-nowrap cursor-pointer flex items-center"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-primary hover:bg-primary-dark rounded-lg shadow-2xs transition-colors cursor-pointer"
                     >
-                        <i className="fas fa-plus mr-2"></i>
-                        Add Notice/Birthday
+                        <i className="fas fa-plus text-xs"></i>
+                        <span>Add Notice / Birthday</span>
                     </button>
+                }
+            />
+
+            <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="relative w-full sm:w-80">
+                    <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs"></i>
+                    <input
+                        type="text"
+                        placeholder="Search notices and birthdays..."
+                        className="w-full rounded-lg border border-neutral-300 bg-white py-1.5 pl-8 pr-8 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 shadow-2xs"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                    />
+                    {searchTerm && (
+                        <button
+                            onClick={() => setSearchTerm('')}
+                            className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-neutral-400 hover:text-neutral-600"
+                        >
+                            <i className="fas fa-times-circle text-xs"></i>
+                        </button>
+                    )}
                 </div>
             </div>
 
-            
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+            <div className="bg-white p-4 sm:p-5 rounded-xl border border-neutral-200/80 shadow-2xs">
                 <div className="flex items-center justify-between mb-6">
                     <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
                         <i className="fas fa-list-ul mr-2 text-neutral-600"></i>

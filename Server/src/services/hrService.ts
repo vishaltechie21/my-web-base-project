@@ -57,14 +57,21 @@ export class HrService {
   private static readonly emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   private static async ensureOrganization(orgId: string): Promise<void> {
-    const { data, error } = await supabase
+    const { data } = await supabase
       .from('users')
       .select('id')
-      .eq('id', orgId)
-      .eq('role', 'organization')
-      .single();
+      .or(`id.eq.${orgId},organization_id.eq.${orgId}`)
+      .limit(1);
 
-    if (error || !data) {
+    if (data && data.length > 0) return;
+
+    const { data: orgData } = await supabase
+      .from('organizations')
+      .select('id')
+      .eq('id', orgId)
+      .limit(1);
+
+    if (!orgData || orgData.length === 0) {
       throw new Error('Organization not found or unauthorized');
     }
   }
@@ -195,7 +202,7 @@ export class HrService {
     const { data, error } = await supabase
       .from('users')
       .select('id, name, email, role, status, organization_id, created_at, updated_at, permissions')
-      .eq('organization_id', orgId)
+      .or(`organization_id.eq.${orgId},id.eq.${orgId}`)
       .eq('role', 'hr')
       .order('created_at', { ascending: true });
 

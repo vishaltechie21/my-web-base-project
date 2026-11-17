@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Vishray CRM Color Theme - Professional */
 @layer base {
   :root {

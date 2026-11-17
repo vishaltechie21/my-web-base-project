@@ -7,6 +7,7 @@ import type { CrmUserProfile } from '@shared/types/user'
 import type { HrmsTask } from '@hrms/types'
 import Loader from '@shared/components/Loader'
 import { StatCard } from '@shared/components/StatCards'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 
 interface EmployeePerformanceSummary {
     employeeId: string
@@ -146,19 +147,13 @@ export default function TeamPerformance() {
     }
 
     return (
-        <div className="mx-auto w-full max-w-7xl p-6">
+        <div className="space-y-6 mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
             {/* Page Header */}
-            <div className="mb-8 flex items-center justify-between">
-                <div className="flex items-center">
-                    <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                        <i className="fas fa-chart-line text-white text-xl"></i>
-                    </div>
-                    <div>
-                        <h1 className="text-4xl font-bold text-neutral-800 mb-2">My Team Performance</h1>
-                        <p className="text-neutral-600 text-lg">Monitor KPI scores and task completion metrics for your team</p>
-                    </div>
-                </div>
-            </div>
+            <PageHeader
+                title="Team Performance"
+                subtitle="Monitor KPI scores and task completion metrics for your team"
+                icon="fas fa-users-cog"
+            />
 
             {/* Stat Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
@@ -192,89 +187,138 @@ export default function TeamPerformance() {
                 />
             </div>
 
-            {/* Team Table */}
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-                <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
-                    <i className="fas fa-table w-5 h-5 mr-2 text-neutral-600" />
+            {/* Team Performance Overview */}
+            <div className="bg-white p-4 sm:p-6 rounded-2xl border border-neutral-200/80 shadow-xs">
+                <h2 className="text-sm font-semibold text-neutral-900 mb-4 flex items-center">
+                    <i className="fas fa-table w-4 h-4 mr-2 text-neutral-500" />
                     Team Performance Overview
                 </h2>
 
                 {summaries.length === 0 ? (
                     <div className="text-center py-12">
-                        <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                            <i className="fas fa-users text-neutral-400 text-2xl"></i>
+                        <div className="w-14 h-14 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                            <i className="fas fa-users text-neutral-400 text-xl"></i>
                         </div>
-                        <p className="text-neutral-600 text-lg">No team members found reporting to you</p>
+                        <p className="text-neutral-600 text-sm font-medium">No team members found reporting to you</p>
                     </div>
                 ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full">
-                            <thead>
-                                <tr className="border-b border-neutral-200">
-                                    <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">Name</th>
-                                    <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">Role</th>
-                                    <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">KPI Score</th>
-                                    <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">KPI Progress</th>
-                                    <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">Tasks Completed</th>
-                                    <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700 text-center">Action</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {summaries.map((emp) => (
-                                    <tr key={emp.employeeId} className="border-b border-neutral-100 hover:bg-neutral-50 transition-colors">
-                                        <td className="py-3 px-4">
-                                            <div>
-                                                <p className="font-semibold text-neutral-900">{emp.name}</p>
-                                                <p className="text-sm text-neutral-600">{emp.email}</p>
-                                            </div>
-                                        </td>
-                                        <td className="py-3 px-4">
-                                            <span className="inline-block px-2.5 py-1 bg-neutral-100 text-neutral-700 text-xs rounded-md capitalize font-medium">
-                                                {emp.role}
-                                            </span>
-                                        </td>
-                                        <td className="py-3 px-4">
-                                            <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${getScoreColorClass(emp.performanceScore)}`}>
-                                                {emp.performanceScore}%
-                                            </span>
-                                        </td>
-                                        <td className="py-3 px-4 w-48">
-                                            <div className="flex items-center gap-3">
-                                                <div className="flex-1 bg-neutral-200 rounded-full h-2">
-                                                    <div
-                                                        className={`h-2 rounded-full transition-all duration-500 ${
-                                                            emp.performanceScore >= 80 ? 'bg-success' :
-                                                            emp.performanceScore >= 60 ? 'bg-primary' :
-                                                            emp.performanceScore >= 40 ? 'bg-warning' : 'bg-error'
-                                                        }`}
-                                                        style={{ width: `${Math.min(100, Math.max(0, emp.performanceScore))}%` }}
-                                                    />
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td className="py-3 px-4">
-                                            <div className="text-sm text-neutral-700">
-                                                <span className="font-semibold">{emp.completedTasks}</span> / {emp.totalTasks} tasks
-                                                {emp.overdueTasks > 0 && (
-                                                    <span className="ml-2 text-xs text-error font-medium">
-                                                        ({emp.overdueTasks} overdue)
-                                                    </span>
-                                                )}
-                                            </div>
-                                        </td>
-                                        <td className="py-3 px-4 text-center">
-                                            <button
-                                                onClick={() => navigate(`/hrms/performance/employee/${emp.employeeId}`)}
-                                                className="px-3 py-1.5 bg-primary/10 text-primary text-xs font-semibold rounded-lg hover:bg-primary hover:text-white transition-colors cursor-pointer"
-                                            >
-                                                View Details
-                                            </button>
-                                        </td>
+                    <>
+                        {/* Mobile Card List (sm:hidden) */}
+                        <div className="divide-y divide-neutral-100 sm:hidden">
+                            {summaries.map((emp) => (
+                                <div key={emp.employeeId} className="py-3.5 space-y-2.5">
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0 flex-1">
+                                            <p className="font-semibold text-neutral-900 text-sm truncate">{emp.name}</p>
+                                            <p className="text-xs text-neutral-500 truncate">{emp.email}</p>
+                                        </div>
+                                        <span className={`shrink-0 inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${getScoreColorClass(emp.performanceScore)}`}>
+                                            {emp.performanceScore}%
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-3">
+                                        <span className="inline-block px-2 py-0.5 bg-neutral-100 text-neutral-600 text-xs rounded capitalize shrink-0 font-medium">
+                                            {emp.role}
+                                        </span>
+                                        <div className="flex-1 bg-neutral-200 rounded-full h-1.5">
+                                            <div
+                                                className={`h-1.5 rounded-full transition-all duration-500 ${
+                                                    emp.performanceScore >= 80 ? 'bg-success' :
+                                                    emp.performanceScore >= 60 ? 'bg-primary' :
+                                                    emp.performanceScore >= 40 ? 'bg-warning' : 'bg-error'
+                                                }`}
+                                                style={{ width: `${Math.min(100, Math.max(0, emp.performanceScore))}%` }}
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center justify-between text-xs text-neutral-600 pt-0.5">
+                                        <span>
+                                            <span className="font-semibold text-neutral-800">{emp.completedTasks}</span> / {emp.totalTasks} tasks
+                                            {emp.overdueTasks > 0 && (
+                                                <span className="ml-1.5 text-error font-medium">({emp.overdueTasks} overdue)</span>
+                                            )}
+                                        </span>
+                                        <button
+                                            onClick={() => navigate(`/hrms/performance/employee/${emp.employeeId}`)}
+                                            className="px-2.5 py-1 bg-primary/10 text-primary text-xs font-semibold rounded-lg hover:bg-primary hover:text-white transition-colors cursor-pointer"
+                                        >
+                                            View Details
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* Desktop Table View (hidden sm:block) */}
+                        <div className="hidden sm:block overflow-x-auto">
+                            <table className="w-full text-left">
+                                <thead>
+                                    <tr className="border-b border-neutral-200">
+                                        <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider text-neutral-500">Name</th>
+                                        <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider text-neutral-500">Role</th>
+                                        <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider text-neutral-500">KPI Score</th>
+                                        <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider text-neutral-500">KPI Progress</th>
+                                        <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider text-neutral-500">Tasks Completed</th>
+                                        <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider text-neutral-500 text-center">Action</th>
                                     </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                                </thead>
+                                <tbody>
+                                    {summaries.map((emp) => (
+                                        <tr key={emp.employeeId} className="border-b border-neutral-100 hover:bg-neutral-50/80 transition-colors">
+                                            <td className="py-3 px-4">
+                                                <div>
+                                                    <p className="font-semibold text-neutral-900 text-sm">{emp.name}</p>
+                                                    <p className="text-xs text-neutral-500">{emp.email}</p>
+                                                </div>
+                                            </td>
+                                            <td className="py-3 px-4">
+                                                <span className="inline-block px-2.5 py-1 bg-neutral-100 text-neutral-700 text-xs rounded-md capitalize font-medium">
+                                                    {emp.role}
+                                                </span>
+                                            </td>
+                                            <td className="py-3 px-4">
+                                                <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${getScoreColorClass(emp.performanceScore)}`}>
+                                                    {emp.performanceScore}%
+                                                </span>
+                                            </td>
+                                            <td className="py-3 px-4 w-48">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="flex-1 bg-neutral-200 rounded-full h-2">
+                                                        <div
+                                                            className={`h-2 rounded-full transition-all duration-500 ${
+                                                                emp.performanceScore >= 80 ? 'bg-success' :
+                                                                emp.performanceScore >= 60 ? 'bg-primary' :
+                                                                emp.performanceScore >= 40 ? 'bg-warning' : 'bg-error'
+                                                            }`}
+                                                            style={{ width: `${Math.min(100, Math.max(0, emp.performanceScore))}%` }}
+                                                        />
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="py-3 px-4">
+                                                <div className="text-sm text-neutral-700">
+                                                    <span className="font-semibold">{emp.completedTasks}</span> / {emp.totalTasks} tasks
+                                                    {emp.overdueTasks > 0 && (
+                                                        <span className="ml-2 text-xs text-error font-medium">
+                                                            ({emp.overdueTasks} overdue)
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </td>
+                                            <td className="py-3 px-4 text-center">
+                                                <button
+                                                    onClick={() => navigate(`/hrms/performance/employee/${emp.employeeId}`)}
+                                                    className="px-3 py-1.5 bg-primary/10 text-primary text-xs font-semibold rounded-lg hover:bg-primary hover:text-white transition-colors cursor-pointer"
+                                                >
+                                                    View Details
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </>
                 )}
             </div>
         </div>

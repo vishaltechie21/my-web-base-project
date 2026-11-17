@@ -78,7 +78,27 @@ export const HRMS_ROUTE_PATHS: readonly string[] = [
   "/hr/attendance",
   "/hr/notices",
   "/hr/notices/create",
-  "/hrms/department"
+  "/hrms/department",
+  "/hrms/portal",
+  "/hrms/portal/:tab",
+  "/hrms/portal/general",
+  "/hrms/portal/modules",
+  "/hrms/portal/workflows",
+  "/hrms/portal/announcements",
+  "/hrms/portal/helpdesk",
+  "/hrms/portal/dashboard",
+  "/hrms/portal/audit",
+  "/hrms/me",
+  "/hrms/me/:tab",
+  "/hrms/me/profile",
+  "/hrms/me/attendance",
+  "/hrms/me/leaves",
+  "/hrms/me/documents",
+  "/hrms/me/requests",
+  "/hrms/me/helpdesk",
+  "/hrms/me/directory",
+  "/hrms/me/policies",
+  "/hrms/me/settings"
 ];
 
 export const ADMIN_ROUTE_PATHS: readonly string[] = [

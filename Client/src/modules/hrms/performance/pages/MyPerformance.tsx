@@ -25,6 +25,7 @@ import { type CrmUserProfile } from '@shared/types/user'
 import { useHRMSOrganization } from '@shared/hooks/useHRMSOrganization'
 import EmployeePerformancePage from './EmployeePerformancePage'
 import { StatCard } from '@shared/components/StatCards'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 
 /* ============================================================================
  * Constants & helpers
@@ -661,35 +662,24 @@ export default function MyPerformance() {
   /* ----------------------------- Render ----------------------------- */
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-3 py-3 sm:p-4 md:p-6">
+    <div className="space-y-6 mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
       {/* Header */}
-      <div className="mb-5 sm:mb-8">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-primary shadow-lg sm:h-12 sm:w-12">
-              <i className="fas fa-chart-line text-lg text-white sm:text-xl" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="truncate text-xl font-bold text-neutral-800 sm:text-3xl md:text-4xl">
-                {title}
-              </h1>
-              <p className="mt-0.5 text-sm text-neutral-600 sm:text-base md:text-lg">
-                Employee performance pipeline based on HRMS task completion
-              </p>
-            </div>
-          </div>
-
+      <PageHeader
+        title={title}
+        subtitle="Employee performance pipeline based on HRMS task completion"
+        icon="fas fa-chart-line"
+        actions={
           <select
             value={period}
             onChange={(e) => setPeriod(e.target.value as PeriodType)}
-            className="w-full cursor-pointer rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-base text-neutral-700 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 sm:text-sm md:w-auto"
+            className="w-full cursor-pointer rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-700 shadow-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 sm:w-auto"
           >
             <option value="daily">Daily</option>
             <option value="weekly">Weekly</option>
             <option value="monthly">Monthly</option>
           </select>
-        </div>
-      </div>
+        }
+      />
 
       {loading || orgLoading ? (
         <Loader embedded />
@@ -698,7 +688,7 @@ export default function MyPerformance() {
           <p className="font-semibold text-error">{error}</p>
         </div>
       ) : employeeData.length === 0 ? (
-        <div className="rounded-xl border bg-background-secondary p-6 text-center shadow-lg sm:p-8">
+        <div className="rounded-2xl border border-neutral-200/80 bg-white p-6 text-center shadow-xs sm:p-8">
           <p className="text-sm text-neutral-600 sm:text-base md:text-lg">
             No employee performance data found for this period.
           </p>

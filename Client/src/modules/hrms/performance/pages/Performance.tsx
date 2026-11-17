@@ -6,6 +6,7 @@ import type { KPITemplate, EmployeeKPI, Appraisal, KPIAssignmentData, AppraisalF
 import type { CrmUserProfile } from '@shared/types/user'
 import Loader from '@shared/components/Loader'
 import Swal from 'sweetalert2'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 
 export default function Performance() {
   const { data: profile } = useProfile()
@@ -202,25 +203,20 @@ export default function Performance() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-6">
-      {/* Header */}
-      <div className="mb-8">
-        <div className="flex items-center mb-2">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-chart-line text-white text-xl"></i>
-          </div>
-          <h1 className="text-4xl font-bold text-neutral-800">Performance Management</h1>
-        </div>
-        <p className="text-neutral-600 text-lg">Track KPIs and manage appraisals</p>
-      </div>
+    <div className="space-y-6 mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
+      {/* Page Header */}
+      <PageHeader
+        title="Performance Management"
+        subtitle="Track KPIs and manage appraisals"
+        icon="fas fa-chart-line"
+      />
 
-      
-      <div className="mb-6 border-b border-neutral-200">
+      <div className="border-b border-neutral-200">
         <div className="flex space-x-1">
           <button
             onClick={() => setActiveTab('kpis')}
-            className={`px-4 py-3 font-medium text-sm border-b-2 transition-colors ${activeTab === 'kpis'
-              ? 'border-primary text-primary'
+            className={`px-4 py-2.5 font-medium text-sm border-b-2 transition-colors cursor-pointer ${activeTab === 'kpis'
+              ? 'border-primary text-primary font-semibold'
               : 'border-transparent text-neutral-600 hover:text-neutral-900'
               }`}
           >
@@ -229,8 +225,8 @@ export default function Performance() {
           </button>
           <button
             onClick={() => setActiveTab('appraisals')}
-            className={`px-4 py-3 font-medium text-sm border-b-2 transition-colors ${activeTab === 'appraisals'
-              ? 'border-primary text-primary'
+            className={`px-4 py-2.5 font-medium text-sm border-b-2 transition-colors cursor-pointer ${activeTab === 'appraisals'
+              ? 'border-primary text-primary font-semibold'
               : 'border-transparent text-neutral-600 hover:text-neutral-900'
               }`}
           >
@@ -240,8 +236,7 @@ export default function Performance() {
         </div>
       </div>
 
-      
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+      <div className="bg-white p-4 sm:p-6 rounded-2xl border border-neutral-200/80 shadow-xs">
         {activeTab === 'kpis' && (
           <KPIsTab
             kpis={employeeKpis}

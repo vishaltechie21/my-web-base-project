@@ -13,6 +13,7 @@ import {
 } from '@hrms/recruitment/api/recruitmentService'
 import React from 'react'
 import JobAppStatusModal from './JobAppStatusModal'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 
 const STATUS_OPTIONS: { value: JobApplicationStatus; label: string; color: string; bg: string; border: string; order: number }[] = [
   { value: 'new', label: 'New', color: 'text-blue-700', bg: 'bg-blue-50', border: 'border-blue-300', order: 0 },
@@ -200,45 +201,31 @@ export default function JobApplicationDetail() {
     <>
     <div className="max-w-7xl mx-auto">
       {/* ─── HEADER ─── */}
-      <div className="mb-8">
-        <div className="flex items-start justify-between">
-          {/* Left: back + icon + name */}
-          <div className="flex items-start">
-            <button
-              onClick={() => navigate('/hrms/job-applications')}
-              className="mr-4 mt-1 p-2 rounded-lg text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 transition-colors cursor-pointer"
-            >
-              <i className="fas fa-arrow-left text-xl"></i>
-            </button>
-            <div>
-              <div className="flex items-center mb-2">
-                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg flex-shrink-0">
-                  <i className="fas fa-file-lines text-white text-xl"></i>
-                </div>
-                <h1 className="text-4xl font-bold text-neutral-800">
-                  {application.candidate_name}
-                </h1>
-              </div>
-              <p className="text-neutral-600 text-lg">Recruitment Details &amp; Information</p>
-            </div>
-          </div>
-
-          {/* Right: action buttons */}
+      <PageHeader
+        title={application.candidate_name}
+        subtitle="Recruitment Details & Information"
+        icon={<i className="fa-solid fa-file-lines text-primary text-sm" />}
+        breadcrumbs={[
+          { label: 'HRMS', href: '/hrms' },
+          { label: 'Job Applications', href: '/hrms/job-applications' },
+          { label: application.candidate_name },
+        ]}
+        actions={
           <div className="flex items-center gap-2 flex-wrap">
             <button
               onClick={handleWhatsAppClick}
-              className="w-10 h-10 rounded-full bg-success text-white flex items-center justify-center hover:bg-success-dark transition-all shadow-lg hover:shadow-xl hover:scale-105 cursor-pointer"
+              className="w-8 h-8 rounded-full bg-success text-white flex items-center justify-center hover:bg-success-dark transition-all shadow-2xs hover:scale-105 cursor-pointer"
               title="WhatsApp"
             >
-              <i className="fab fa-whatsapp text-lg"></i>
+              <i className="fab fa-whatsapp text-sm"></i>
             </button>
 
             <button
               onClick={handleEmailClick}
-              className="w-10 h-10 rounded-full bg-info text-white flex items-center justify-center hover:bg-info-dark transition-all shadow-lg hover:shadow-xl hover:scale-105 cursor-pointer"
+              className="w-8 h-8 rounded-full bg-info text-white flex items-center justify-center hover:bg-info-dark transition-all shadow-2xs hover:scale-105 cursor-pointer"
               title="Send Email"
             >
-              <i className="fas fa-envelope text-lg"></i>
+              <i className="fas fa-envelope text-sm"></i>
             </button>
 
             {/* Custom Status dropdown */}
@@ -251,14 +238,14 @@ export default function JobApplicationDetail() {
                   }
                 }}
                 disabled={!canEditStatus || actionLoading}
-                className={`inline-flex justify-between items-center w-40 px-4 py-2.5 rounded-lg text-sm font-semibold border-2 focus:outline-none focus:ring-2 focus:ring-primary hover:shadow-md transition-all duration-200 ${currentStatus.bg} ${currentStatus.color} ${currentStatus.border} ${(!canEditStatus || actionLoading) ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
+                className={`inline-flex justify-between items-center w-36 px-3 py-1.5 rounded-lg text-xs font-semibold border focus:outline-none focus:ring-1 focus:ring-primary transition-all ${currentStatus.bg} ${currentStatus.color} ${currentStatus.border} ${(!canEditStatus || actionLoading) ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
               >
                 {currentStatus.label}
-                <i className={`fas fa-chevron-down ml-2 text-xs transition-transform duration-200 ${isDropdownOpen ? 'rotate-180' : ''}`}></i>
+                <i className={`fas fa-chevron-down ml-2 text-[10px] transition-transform duration-200 ${isDropdownOpen ? 'rotate-180' : ''}`}></i>
               </button>
 
               {isDropdownOpen && (
-                <div className="absolute right-0 mt-2 w-48 rounded-xl shadow-xl bg-white ring-1 ring-black ring-opacity-5 z-50 overflow-hidden border border-neutral-200 py-1 origin-top-right animate-in fade-in zoom-in-95 duration-100">
+                <div className="absolute right-0 mt-1 w-44 rounded-xl shadow-lg bg-white ring-1 ring-black/5 z-50 overflow-hidden border border-neutral-200 py-1 origin-top-right animate-in fade-in zoom-in-95 duration-100">
                   {STATUS_OPTIONS.map((opt) => {
                     const isCurrent = opt.value === currentStatus.value;
                     const isTerminal = currentStatus.value === 'shortlisted' || currentStatus.value === 'rejected';
@@ -277,7 +264,7 @@ export default function JobApplicationDetail() {
                             }
                           }}
                           disabled={isDisabled}
-                          className={`w-full text-left px-4 py-2.5 text-sm font-medium transition-colors ${
+                          className={`w-full text-left px-3 py-2 text-xs font-medium transition-colors ${
                             isDisabled 
                               ? 'cursor-not-allowed text-neutral-400 bg-neutral-50' 
                               : opt.value === 'shortlisted' 
@@ -289,7 +276,7 @@ export default function JobApplicationDetail() {
                         >
                           <div className="flex items-center justify-between">
                             <span>{opt.label}</span>
-                            {opt.value === currentStatus.value && (
+                            {isCurrent && (
                               <i className="fas fa-check text-xs"></i>
                             )}
                           </div>
@@ -301,8 +288,8 @@ export default function JobApplicationDetail() {
               )}
             </div>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* ─── RECRUITER CARD (full-width, like LeadOwnerCard) ─── */}
       <div className="relative overflow-hidden rounded-2xl border border-neutral-200 shadow-lg mb-6 hover:shadow-xl transition-all duration-300">
@@ -475,7 +462,7 @@ export default function JobApplicationDetail() {
           <div className="lg:col-span-2 space-y-4">
 
             {/* Personal Information */}
-            <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
+            <div className="bg-white rounded-xl shadow-2xs border border-neutral-200/80 p-4">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-xl font-bold text-neutral-800 flex items-center">
                   <i className="fas fa-user mr-3 text-primary"></i>
@@ -505,7 +492,7 @@ export default function JobApplicationDetail() {
             </div>
 
             {/* Application Info */}
-            <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
+            <div className="bg-white rounded-xl shadow-2xs border border-neutral-200/80 p-4">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-xl font-bold text-neutral-800 flex items-center">
                   <i className="fas fa-briefcase mr-3 text-primary"></i>
@@ -542,7 +529,7 @@ export default function JobApplicationDetail() {
 
             {/* Cover Letter / Message — read-only */}
             {application.message && (
-              <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
+              <div className="bg-white rounded-xl shadow-2xs border border-neutral-200/80 p-4">
                 <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                   <i className="fas fa-message mr-3 text-primary"></i>
                   Cover Letter / Message
@@ -555,7 +542,7 @@ export default function JobApplicationDetail() {
 
             {/* Additional Form Data — always read-only */}
             {application.form_data && typeof application.form_data === 'object' && Object.keys(application.form_data as object).length > 0 && (
-              <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
+              <div className="bg-white rounded-xl shadow-2xs border border-neutral-200/80 p-4">
                 <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                   <i className="fas fa-file-lines mr-3 text-primary"></i>
                   Additional Form Data
@@ -621,7 +608,7 @@ export default function JobApplicationDetail() {
           <div className="space-y-4">
 
             {/* Resume / CV */}
-            <div className='bg-background-secondary rounded-lg shadow-lg border'>
+            <div className='bg-white rounded-xl shadow-2xs border border-neutral-200/80'>
               {application.candidate_resume_url ? (() => {
                 // Detect file extension and MIME type from URL
                 const resumeUrl = application.candidate_resume_url
@@ -703,7 +690,7 @@ export default function JobApplicationDetail() {
 
 
             {/* Application Status Details */}
-            <div className='bg-background-secondary rounded-lg shadow-lg border'>
+            <div className='bg-white rounded-xl shadow-2xs border border-neutral-200/80'>
               <SidebarCard icon="fas fa-circle-info " title="Application Status">
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -731,7 +718,7 @@ export default function JobApplicationDetail() {
             </div>
 
             {/* Recruiter Details (compact sidebar summary) */}
-            <div className='bg-background-secondary rounded-lg shadow-lg border'>
+            <div className='bg-white rounded-xl shadow-2xs border border-neutral-200/80'>
               <SidebarCard icon="fas fa-user-gear" title="Recruiter Details">
                 {application.assigned_hr ? (
                   <div className="space-y-2">

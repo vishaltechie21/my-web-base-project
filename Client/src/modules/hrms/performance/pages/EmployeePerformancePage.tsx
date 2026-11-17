@@ -7,7 +7,7 @@ import type { CrmUserProfile } from '@shared/types/user'
 import { supabase } from '@core/supabase/client'
 import Loader from '@shared/components/Loader'
 import { StatCard } from '@shared/components/StatCards'
-import InfoTooltip from '@shared/components/Tooltip'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 import { format, parseISO, subDays, startOfDay } from 'date-fns'
 import {
   LineChart, Line, PieChart, Pie, Cell,
@@ -330,25 +330,24 @@ export default function EmployeePerformancePage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-6">
+    <div className="space-y-6 mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
       {/* Header */}
-      <div className="mb-6 flex items-center justify-between">
-        <div className="flex items-center">
-          {!isViewingOwn && (
+      <PageHeader
+        title={employee?.name || 'Employee'}
+        subtitle={`${employee?.role ? employee.role.charAt(0).toUpperCase() + employee.role.slice(1) : 'Employee'} • ${employee?.email || ''}`}
+        icon="fas fa-user-circle"
+        actions={
+          !isViewingOwn ? (
             <button
               onClick={() => navigate('/hrms/performance')}
-              className="mr-4 p-2 rounded-lg transition-colors cursor-pointer"
-              title="Back to Performance"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 shadow-xs cursor-pointer"
             >
-              <i className="fas fa-arrow-left text-neutral-600"></i>
+              <i className="fas fa-arrow-left text-xs"></i>
+              <span>Back</span>
             </button>
-          )}
-          <div>
-            <h1 className="text-3xl font-bold text-neutral-800">{employee?.name || 'Employee'}</h1>
-            <p className="text-neutral-500 text-sm capitalize">{employee?.role || 'Employee'} • {employee?.email}</p>
-          </div>
-        </div>
-      </div>
+          ) : undefined
+        }
+      />
 
       {/* Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-4 mb-8">

@@ -6,6 +6,7 @@ import { useProfile } from "@shared/hooks/useProfile";
 import type { CrmUserProfile } from "@shared/types/user";
 import type { Appraisal } from "@hrms/types";
 import { StatCard } from "@shared/components/StatCards";
+import { PageHeader } from "@shared/components/ui/PageHeader";
 
 type StatusFilter = "all" | "pending" | "completed";
 type StatVariant = React.ComponentProps<typeof StatCard>["variant"];
@@ -298,48 +299,39 @@ export default function AppraisalDashboard() {
   /* ----------------------------- Render ----------------------------- */
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-3 py-4 sm:px-4 sm:py-8">
+    <div className="space-y-6 mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
       {/* Header */}
-      <div className="mb-5 flex flex-col gap-4 sm:mb-8 md:flex-row md:items-center md:justify-between">
-        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-primary shadow-lg sm:h-12 sm:w-12">
-            <i className="fas fa-award text-lg text-white sm:text-2xl"></i>
+      <PageHeader
+        title="Appraisal Center"
+        subtitle="Manage employee performance evaluations and salary increments"
+        icon="fas fa-award"
+        actions={
+          <div className="relative w-full sm:w-72">
+            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+              <i className="fas fa-search text-neutral-400 text-xs"></i>
+            </div>
+            <input
+              type="text"
+              placeholder="Search employee..."
+              className="w-full rounded-lg border border-neutral-300 bg-white py-2 pl-9 pr-9 text-sm shadow-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+            {searchTerm && (
+              <button
+                onClick={() => setSearchTerm("")}
+                className="absolute inset-y-0 right-0 flex cursor-pointer items-center pr-3 text-neutral-400 hover:text-neutral-600"
+                aria-label="Clear search"
+              >
+                <i className="fas fa-times-circle text-xs"></i>
+              </button>
+            )}
           </div>
-          <div className="min-w-0">
-            <h1 className="truncate text-xl font-bold text-neutral-800 sm:text-3xl lg:text-4xl">
-              Appraisal Center
-            </h1>
-            <p className="mt-0.5 text-sm text-neutral-600 sm:text-base lg:text-lg">
-              Manage employee performance evaluations and salary increments.
-            </p>
-          </div>
-        </div>
-
-        <div className="relative w-full md:w-72 lg:w-80">
-          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-            <i className="fas fa-search text-neutral-400"></i>
-          </div>
-          <input
-            type="text"
-            placeholder="Search employee..."
-            className="w-full rounded-lg border border-neutral-300 bg-white py-2.5 pl-10 pr-10 text-base shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 sm:text-sm"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-          {searchTerm && (
-            <button
-              onClick={() => setSearchTerm("")}
-              className="absolute inset-y-0 right-0 flex cursor-pointer items-center pr-3 text-neutral-400 hover:text-neutral-600"
-              aria-label="Clear search"
-            >
-              <i className="fas fa-times-circle"></i>
-            </button>
-          )}
-        </div>
-      </div>
+        }
+      />
 
       {/* Stat cards */}
-      <div className="mb-5 grid grid-cols-1 gap-3 sm:mb-8 sm:grid-cols-3 md:gap-6">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 md:gap-4">
         {cardOrder.map((key, index) => {
           const card = statCards[key];
           if (!card) return null;
@@ -360,10 +352,10 @@ export default function AppraisalDashboard() {
       </div>
 
       {/* Department filter */}
-      <div className="mb-5 rounded-xl border bg-background-secondary p-3 shadow-md sm:mb-6 sm:p-4">
+      <div className="rounded-2xl border border-neutral-200/80 bg-white p-4 shadow-xs">
         <div className="mb-2 flex items-center gap-2 sm:mb-3">
-          <i className="fas fa-filter text-neutral-400"></i>
-          <span className="text-sm font-medium text-neutral-700">Filter by Department</span>
+          <i className="fas fa-filter text-neutral-400 text-xs"></i>
+          <span className="text-xs font-semibold text-neutral-700">Filter by Department</span>
         </div>
         <div className="-mx-3 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
           <div className="flex min-w-max gap-2 sm:min-w-0 sm:flex-wrap">
@@ -371,9 +363,9 @@ export default function AppraisalDashboard() {
               <button
                 key={dept}
                 onClick={() => setSelectedDept(dept)}
-                className={`cursor-pointer whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                className={`cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
                   selectedDept === dept
-                    ? "bg-primary text-white shadow-md"
+                    ? "bg-primary text-white shadow-xs"
                     : "border border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50"
                 }`}
               >
@@ -385,7 +377,7 @@ export default function AppraisalDashboard() {
       </div>
 
       {/* Employee list */}
-      <div className="overflow-hidden rounded-xl border bg-background-secondary shadow-lg">
+      <div className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-xs">
         <div className="flex flex-col gap-3 border-b border-neutral-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div className="flex items-center">
             <i className="fas fa-users mr-2 w-5 text-neutral-600"></i>

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useProfile } from '@shared/hooks/useProfile'
 import type { HrEmployee } from '@shared/api/hrManagementService'
 import { HrManagementService } from '@shared/api/hrManagementService'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 
 export default function HrEmployees() {
   const navigate = useNavigate()
@@ -77,29 +78,30 @@ export default function HrEmployees() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      <div className="mb-8">
-        <div className="flex items-center mb-2">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-users text-white text-xl"></i>
-          </div>
-          <h1 className="text-4xl font-bold text-neutral-800">My Employees</h1>
-        </div>
-        <p className="text-neutral-600 text-lg">Monitor every agent and manager assigned to you</p>
-      </div>
+      <PageHeader
+        title="My Employees"
+        subtitle="Monitor every agent and manager assigned to you"
+        icon={<i className="fa-solid fa-users text-primary text-sm" />}
+        breadcrumbs={[
+          { label: 'HRMS', href: '/hrms' },
+          { label: 'Employees', href: '/hrms/employees' },
+          { label: 'My Employees' },
+        ]}
+      />
 
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between mb-6">
-          <div className="flex items-center gap-2 text-neutral-700 font-medium">
-            <i className="fas fa-layer-group text-neutral-500"></i>
+      <div className="bg-white border border-neutral-200/80 rounded-xl shadow-2xs p-4 sm:p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4">
+          <div className="flex items-center gap-2 text-xs sm:text-sm text-neutral-600 font-medium">
+            <i className="fas fa-layer-group text-neutral-400"></i>
             {filteredEmployees.length} assigned team members
           </div>
-          <div className="relative w-full md:w-80">
-            <i className="fas fa-search absolute left-3 top-3.5 text-neutral-400"></i>
+          <div className="relative w-full sm:w-72">
+            <i className="fas fa-search absolute left-3 top-2.5 text-neutral-400 text-xs"></i>
             <input
               type="text"
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
-              className="w-full border border-neutral-200 rounded-lg pl-10 pr-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full border border-neutral-200 rounded-lg pl-8 pr-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-primary"
               placeholder="Search name, email, or role"
             />
           </div>

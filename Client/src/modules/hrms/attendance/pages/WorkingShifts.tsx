@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useProfile } from '@shared/hooks/useProfile'
 import { useHRMSOrganization } from '@shared/hooks/useHRMSOrganization'
 import Loader from '@shared/components/Loader'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 import { ShiftService } from '@hrms/attendance/api/shiftService'
 import {
   WorkingDayPlanService,
@@ -115,40 +116,28 @@ function SectionHeader({
   actionLabel?: string
   onAction?: () => void
 }) {
-  const iconBg = accent === 'primary' ? 'bg-primary' : 'bg-success'
   const btn =
     accent === 'primary'
       ? 'bg-primary hover:bg-primary-dark'
       : 'bg-success hover:bg-success/90'
 
   return (
-    <div className="mb-5 sm:mb-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-          <div
-            className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl shadow-lg sm:h-12 sm:w-12 ${iconBg}`}
-          >
-            <i className={`fas ${icon} text-lg text-white sm:text-xl`}></i>
-          </div>
-          <div className="min-w-0">
-            <h1 className="truncate text-xl font-bold text-neutral-800 sm:text-3xl lg:text-4xl">
-              {title}
-            </h1>
-            <p className="mt-0.5 text-sm text-neutral-600 sm:text-base lg:text-lg">{subtitle}</p>
-          </div>
-        </div>
-
-        {actionLabel && onAction && (
+    <PageHeader
+      icon={`fas ${icon}`}
+      title={title}
+      subtitle={subtitle}
+      actions={
+        actionLabel && onAction ? (
           <button
             onClick={onAction}
-            className={`inline-flex w-full flex-shrink-0 items-center justify-center rounded-lg px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:shadow-lg cursor-pointer sm:w-auto ${btn}`}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white rounded-lg shadow-2xs transition-colors cursor-pointer ${btn}`}
           >
-            <i className="fas fa-plus mr-2"></i>
-            {actionLabel}
+            <i className="fas fa-plus text-xs"></i>
+            <span>{actionLabel}</span>
           </button>
-        )}
-      </div>
-    </div>
+        ) : null
+      }
+    />
   )
 }
 

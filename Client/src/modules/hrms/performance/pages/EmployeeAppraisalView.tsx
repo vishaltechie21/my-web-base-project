@@ -6,6 +6,7 @@ import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
 import { toast } from 'sonner';
 import type { AppraisalMetrics } from '@hrms/types';
 import type { CrmUserProfile } from '@shared/types/user';
+import { PageHeader } from '@shared/components/ui/PageHeader';
 
 export default function EmployeeAppraisalView() {
   const { id: employeeId } = useParams();
@@ -152,53 +153,45 @@ export default function EmployeeAppraisalView() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-8 bg-neutral-50 min-h-screen">
+    <div className="space-y-6 mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8 min-h-screen">
       {/* Header with Salary Edit */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-4">
-        <div className="flex items-center">
-          <button onClick={() => navigate('/hrms/appraisal')} className="mr-6 p-2 rounded-full hover:bg-neutral-200">
-            <i className="fas fa-arrow-left text-neutral-600"></i>
-          </button>
-          <div className="w-16 h-16 bg-white rounded-2xl shadow-lg flex items-center justify-center mr-5 border p-1">
-             {employeeData?.profile_image ? (
-               <img src={employeeData.profile_image} className="w-full h-full rounded-2xl object-cover" alt="" />
-             ) : (
-               <i className="fas fa-user-tie text-3xl text-neutral-400"></i>
-             )}
+      <PageHeader
+        title={employeeData?.name || 'Employee Appraisal'}
+        subtitle={`${employeeData?.designation || ''} • ${employeeData?.department || ''}`}
+        icon="fas fa-award"
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={() => navigate('/hrms/appraisal')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 shadow-xs cursor-pointer"
+            >
+              <i className="fas fa-arrow-left text-xs"></i>
+              <span>Back to Appraisals</span>
+            </button>
+            <div className="bg-white px-3.5 py-1.5 rounded-xl shadow-xs border border-neutral-200/80 flex items-center gap-3">
+              <span className="text-neutral-500 text-xs font-medium">Salary</span>
+              {isEditingSalary ? (
+                <div className="flex items-center gap-2">
+                  <input 
+                    type="number" 
+                    value={editableSalary} 
+                    onChange={(e) => setEditableSalary(Number(e.target.value))}
+                    className="w-24 border rounded px-2 py-0.5 text-sm font-bold text-primary outline-none"
+                  />
+                  <button onClick={() => setIsEditingSalary(false)} className="text-success-600 cursor-pointer"><i className="fas fa-check text-xs"></i></button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold text-primary">₹{editableSalary.toLocaleString()}</span>
+                  <button onClick={() => setIsEditingSalary(true)} className="text-neutral-400 hover:text-primary cursor-pointer"><i className="fas fa-edit text-xs"></i></button>
+                </div>
+              )}
+              <div className="w-px h-5 bg-neutral-200"></div>
+              <span className="bg-success-50 text-success-700 px-2 py-0.5 rounded-full text-[11px] font-bold border border-success-200">Active</span>
+            </div>
           </div>
-          <div>
-            <h1 className="text-3xl font-bold text-neutral-800">{employeeData?.name || 'Loading...'}</h1>
-            <p className="text-neutral-500">{employeeData?.designation} • {employeeData?.department}</p>
-          </div>
-        </div>
-        
-        <div className="bg-white p-4 rounded-2xl shadow-md border flex items-center gap-6">
-          <div className="text-right">
-            <span className="text-neutral-400 text-xs uppercase font-bold block mb-1">Current Salary Control</span>
-            {isEditingSalary ? (
-              <div className="flex items-center gap-2">
-                <input 
-                  type="number" 
-                  value={editableSalary} 
-                  onChange={(e) => setEditableSalary(Number(e.target.value))}
-                  className="w-32 border rounded px-2 py-1 font-bold text-primary outline-none"
-                />
-                <button onClick={() => setIsEditingSalary(false)} className="text-success-600"><i className="fas fa-check"></i></button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <span className="text-2xl font-black text-primary">₹{editableSalary.toLocaleString()}</span>
-                <button onClick={() => setIsEditingSalary(true)} className="text-neutral-400 hover:text-primary"><i className="fas fa-edit text-sm"></i></button>
-              </div>
-            )}
-          </div>
-          <div className="w-[1px] h-10 bg-neutral-200"></div>
-          <div className="text-right">
-             <span className="text-neutral-400 text-xs uppercase font-bold block mb-1">Status</span>
-             <span className="bg-success-50 text-success-700 px-3 py-1 rounded-full text-xs font-bold border border-success-200">Active</span>
-          </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* Editable Performance Metrics */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-10">

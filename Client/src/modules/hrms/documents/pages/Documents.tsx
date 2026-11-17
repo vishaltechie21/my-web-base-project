@@ -9,6 +9,7 @@ import type { HRMSDocument, DocumentType } from '@hrms/types'
 import type { CrmUserProfile } from '@shared/types/user'
 import Loader from '@shared/components/Loader'
 import { StatCard } from '@shared/components/StatCards'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 import { validateInputLength, sanitizeTitleInput, validateTitleInput, MAX_TITLE_LENGTH } from '@shared/utils/inputSanitizers'
 
 // Extended type for documents with joined user relations
@@ -477,18 +478,20 @@ export default function Documents() {
       <div className="flex-1 overflow-hidden">
         <div className="mx-auto w-full max-w-7xl p-6">
 
-          <div className="mb-8">
-            <div className="flex items-center justify-between mb-2">
-              <div>
-                <div className="flex items-center gap-3 mb-2">
-                  <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center shadow-lg shrink-0">
-                    <i className="fas fa-file text-white text-xl"></i>
-                  </div>
-                  <h1 className="text-4xl font-bold text-neutral-800">Document Management</h1>
-                </div>
-              </div>
+          {/* Header */}
+          <PageHeader
+            title="Document Management"
+            subtitle="View, upload and organize company documents"
+            icon="fa-solid fa-file"
+            breadcrumbs={[
+              { label: 'Workforce', href: '/hrms' },
+              { label: 'Documents' }
+            ]}
+          />
 
-
+          <div className="mb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div></div>
               <div className="flex items-center gap-3">
 
                 <div className="relative">

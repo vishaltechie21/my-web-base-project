@@ -9,6 +9,8 @@ import { HrManagementService, type HrUser } from '@shared/api/hrManagementServic
 import type { CrmUserProfile } from '@shared/types/user'
 import type { OffboardingChecklist } from '@hrms/types'
 import Loader from '@shared/components/Loader'
+import { PageHeader } from '@shared/components/ui/PageHeader'
+import { FormField } from '@shared/components/ui/FormField'
 import { useUnsavedChangesPrompt } from '@shared/hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '@shared/hooks/useNavigationGuard'
 
@@ -212,66 +214,68 @@ export default function CreateOffboarding() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl pb-6 pt-2 sm:pt-4">
-      <div className="mb-5 sm:mb-8 flex items-center gap-3">
-        <button
-          type="button"
-          onClick={() => void attemptNavigation('/hrms/offboarding')}
-          aria-label="Back to Offboarding"
-          className="h-10 w-10 rounded-lg border border-neutral-200 bg-white flex items-center justify-center text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50 shrink-0 cursor-pointer"
-        >
-          <i className="fas fa-arrow-left text-base" aria-hidden="true"></i>
-        </button>
-        <div className="hidden sm:flex w-11 h-11 bg-primary rounded-xl items-center justify-center shadow-sm shrink-0">
-          <i className="fas fa-user-minus text-white text-lg" aria-hidden="true"></i>
-        </div>
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-3xl lg:text-4xl font-bold text-neutral-800 truncate">Create Offboarding</h1>
-          <p className="text-neutral-600 text-sm sm:text-base mt-0.5">Plan exit workflow and assign ownership</p>
-        </div>
-      </div>
+    <div className="mx-auto w-full max-w-7xl pb-6 pt-2">
+      <PageHeader
+        title="Create Offboarding"
+        subtitle="Plan exit workflow and assign ownership"
+        icon="fa-solid fa-user-minus"
+        breadcrumbs={[
+          { label: 'Workforce', href: '/hrms' },
+          { label: 'Offboarding', href: '/hrms/offboarding' },
+          { label: 'Create' }
+        ]}
+        actions={
+          <button
+            type="button"
+            onClick={() => void attemptNavigation('/hrms/offboarding')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:text-neutral-900 bg-white hover:bg-neutral-50 border border-neutral-200 rounded-lg shadow-2xs transition-colors cursor-pointer"
+          >
+            <i className="fas fa-arrow-left text-xs"></i>
+            <span>Back to Offboarding</span>
+          </button>
+        }
+      />
 
       {error && (
-        <div className="mb-4 sm:mb-6 rounded-lg border border-error/20 bg-error/10 px-4 py-3 text-sm text-error">
-          <i className="fas fa-exclamation-circle mr-2" aria-hidden="true"></i>
+        <div className="mb-3.5 rounded-lg border border-error/20 bg-error/10 px-3 py-2 text-xs text-error">
+          <i className="fas fa-exclamation-circle mr-1.5" aria-hidden="true"></i>
           {error}
         </div>
       )}
 
       {(showNoEmployees || showNoChecklists) && (
-        <div className="mb-4 sm:mb-6 rounded-lg border border-warning/20 bg-warning/10 px-4 py-3 text-sm text-warning">
-          <i className="fas fa-info-circle mr-2" aria-hidden="true"></i>
+        <div className="mb-3.5 rounded-lg border border-warning/20 bg-warning/10 px-3 py-2 text-xs text-warning">
+          <i className="fas fa-info-circle mr-1.5" aria-hidden="true"></i>
           {showNoEmployees
             ? 'No eligible employees found for offboarding.'
             : 'No offboarding checklists available. Please create one first.'}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="bg-background-secondary border border-neutral-200 rounded-xl shadow-sm p-4 sm:p-6">
-        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
-          <div className="lg:col-span-2">
-            <label className="block text-sm font-medium text-neutral-700 mb-1.5 sm:mb-2">
-              Employee <span className="text-error">*</span>
-            </label>
-            <select
-              value={formData.userId}
-              onChange={(event) => setFormData((prev) => ({ ...prev, userId: event.target.value }))}
-              className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 sm:px-4 sm:py-3 text-base sm:text-sm focus:ring-2 focus:ring-primary outline-none text-neutral-900 bg-white"
-              required
-              disabled={showNoEmployees}
-            >
-              <option value="">Select employee</option>
-              {employees.map((employee) => (
-                <option key={employee.id} value={employee.id}>
-                  {employee.name} • {employee.designation || 'Role N/A'} ({employee.department || 'Department N/A'})
-                </option>
-              ))}
-            </select>
+      <form onSubmit={handleSubmit} className="bg-white border border-neutral-200/80 rounded-xl shadow-2xs p-4 sm:p-5 space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="sm:col-span-2 lg:col-span-3">
+            <FormField label="Employee" required>
+              <select
+                value={formData.userId}
+                onChange={(event) => setFormData((prev) => ({ ...prev, userId: event.target.value }))}
+                className="w-full rounded-lg border border-neutral-300 px-2.5 py-1.5 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 text-neutral-900 bg-white shadow-2xs cursor-pointer"
+                required
+                disabled={showNoEmployees}
+              >
+                <option value="">Select employee</option>
+                {employees.map((employee) => (
+                  <option key={employee.id} value={employee.id}>
+                    {employee.name} • {employee.designation || 'Role N/A'} ({employee.department || 'Department N/A'})
+                  </option>
+                ))}
+              </select>
+            </FormField>
             {selectedEmployee && (
-              <div className="mt-3 rounded-lg border border-neutral-200 bg-neutral-50 p-3 sm:p-4 text-sm text-neutral-700 min-w-0">
-                <p className="font-medium text-neutral-900 break-words">{selectedEmployee.name}</p>
-                <p className="text-neutral-600 text-xs sm:text-sm break-all">{selectedEmployee.email}</p>
-                <p className="text-neutral-600 text-xs sm:text-sm mt-0.5 break-words">
+              <div className="mt-2 rounded-lg border border-neutral-200 bg-neutral-50 p-2.5 text-xs text-neutral-700 min-w-0">
+                <p className="font-semibold text-neutral-900 break-words">{selectedEmployee.name}</p>
+                <p className="text-neutral-600 text-xs break-all">{selectedEmployee.email}</p>
+                <p className="text-neutral-500 text-[11px] mt-0.5 break-words">
                   {selectedEmployee.designation || 'Role N/A'} • {selectedEmployee.department || 'Department N/A'}
                 </p>
               </div>
@@ -279,114 +283,104 @@ export default function CreateOffboarding() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-1.5 sm:mb-2">
-              Exit Date <span className="text-error">*</span>
-            </label>
-            <input
-              type="date"
-              value={formData.exitDate}
-              onChange={(event) => setFormData((prev) => ({ ...prev, exitDate: event.target.value }))}
-              className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 sm:px-4 sm:py-3 text-base sm:text-sm focus:ring-2 focus:ring-primary outline-none text-neutral-900"
-              required
-            />
+            <FormField label="Exit Date" required>
+              <input
+                type="date"
+                value={formData.exitDate}
+                onChange={(event) => setFormData((prev) => ({ ...prev, exitDate: event.target.value }))}
+                className="w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 text-neutral-900 shadow-2xs"
+                required
+              />
+            </FormField>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-1.5 sm:mb-2">
-              Offboarding Checklist <span className="text-error">*</span>
-            </label>
-            <select
-              value={formData.checklistTemplateId}
-              onChange={(event) => setFormData((prev) => ({ ...prev, checklistTemplateId: event.target.value }))}
-              className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 sm:px-4 sm:py-3 text-base sm:text-sm focus:ring-2 focus:ring-primary outline-none text-neutral-900 bg-white"
-              required
-              disabled={showNoChecklists}
-            >
-              <option value="">Select checklist</option>
-              {checklists.map((checklist) => (
-                <option key={checklist.id} value={checklist.id}>
-                  {checklist.name} ({checklist.items.length} items){checklist.is_default ? ' • Default' : ''}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="lg:col-span-2">
-            <label className="block text-sm font-medium text-neutral-700 mb-1.5 sm:mb-2">
-              Exit Reason <span className="text-error">*</span>
-            </label>
-            <textarea
-              value={formData.exitReason}
-              onChange={(event) => {
-                // Allow alphanumeric, spaces, commas, periods, hyphens, and newlines
-                // Split by newlines, sanitize each line, then rejoin
-                const lines = event.target.value.split('\n')
-                const sanitizedLines = lines.map(line => line.replace(/[^A-Za-z0-9\s,.-]/g, ''))
-                const value = sanitizedLines.join('\n').slice(0, EXIT_REASON_MAX_LENGTH)
-                setFormData((prev) => ({ ...prev, exitReason: value }))
-              }}
-              rows={4}
-              className="resize-none w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 sm:px-4 sm:py-3 text-base sm:text-sm focus:ring-2 focus:ring-primary outline-none text-neutral-900"
-              placeholder="Describe the reason for exit..."
-              required
-            />
-            <p className="text-xs text-neutral-500 mt-1">
-              Letters, numbers, spaces, commas, periods, hyphens, and slashes only — max {EXIT_REASON_MAX_LENGTH} characters.
-              ({formData.exitReason.length}/{EXIT_REASON_MAX_LENGTH})
-            </p>
-          </div>
-
-          <div className="lg:col-span-2">
-            <label className="block text-sm font-medium text-neutral-700 mb-1.5 sm:mb-2">
-              Assigned HR <span className="text-error">*</span>
-            </label>
-            {profile.role === 'hr' ? (
-              <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3 sm:p-4 text-neutral-800 min-w-0">
-                <p className="font-semibold text-sm sm:text-base break-words">{profile.name}</p>
-                <p className="text-xs sm:text-sm text-neutral-600 break-all">{profile.email}</p>
-                <p className="text-xs sm:text-sm text-neutral-500 mt-1.5">
-                  HR assignments are locked because you are creating this offboarding as the assigned HR.
-                </p>
-              </div>
-            ) : (
+            <FormField label="Offboarding Checklist" required>
               <select
-                value={formData.assignedHrId}
-                onChange={(event) => setFormData((prev) => ({ ...prev, assignedHrId: event.target.value }))}
-                className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 sm:px-4 sm:py-3 text-base sm:text-sm focus:ring-2 focus:ring-primary outline-none text-neutral-900 bg-white"
+                value={formData.checklistTemplateId}
+                onChange={(event) => setFormData((prev) => ({ ...prev, checklistTemplateId: event.target.value }))}
+                className="w-full rounded-lg border border-neutral-300 px-2.5 py-1.5 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 text-neutral-900 bg-white shadow-2xs cursor-pointer"
                 required
+                disabled={showNoChecklists}
               >
-                <option value="">Select HR manager</option>
-                {hrManagers.map((hr) => (
-                  <option key={hr.id} value={hr.id}>
-                    {hr.name} ({hr.email})
+                <option value="">Select checklist</option>
+                {checklists.map((checklist) => (
+                  <option key={checklist.id} value={checklist.id}>
+                    {checklist.name} ({checklist.items.length} items){checklist.is_default ? ' • Default' : ''}
                   </option>
                 ))}
               </select>
-            )}
+            </FormField>
+          </div>
+
+          <div>
+            <FormField label="Assigned HR" required>
+              {profile.role === 'hr' ? (
+                <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-xs text-neutral-800 min-w-0">
+                  <p className="font-medium text-neutral-900 truncate">{profile.name} (HR)</p>
+                </div>
+              ) : (
+                <select
+                  value={formData.assignedHrId}
+                  onChange={(event) => setFormData((prev) => ({ ...prev, assignedHrId: event.target.value }))}
+                  className="w-full rounded-lg border border-neutral-300 px-2.5 py-1.5 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 text-neutral-900 bg-white shadow-2xs cursor-pointer"
+                  required
+                >
+                  <option value="">Select HR manager</option>
+                  {hrManagers.map((hr) => (
+                    <option key={hr.id} value={hr.id}>
+                      {hr.name} ({hr.email})
+                    </option>
+                  ))}
+                </select>
+              )}
+            </FormField>
+          </div>
+
+          <div className="sm:col-span-2 lg:col-span-3">
+            <FormField
+              label="Exit Reason"
+              required
+              hint={`Letters, numbers, spaces, commas, periods, hyphens, and slashes only — max ${EXIT_REASON_MAX_LENGTH} characters (${formData.exitReason.length}/${EXIT_REASON_MAX_LENGTH})`}
+            >
+              <textarea
+                value={formData.exitReason}
+                onChange={(event) => {
+                  const lines = event.target.value.split('\n')
+                  const sanitizedLines = lines.map(line => line.replace(/[^A-Za-z0-9\s,.-]/g, ''))
+                  const value = sanitizedLines.join('\n').slice(0, EXIT_REASON_MAX_LENGTH)
+                  setFormData((prev) => ({ ...prev, exitReason: value }))
+                }}
+                rows={2}
+                className="resize-none w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 text-neutral-900 shadow-2xs"
+                placeholder="Describe the reason for exit..."
+                required
+              />
+            </FormField>
           </div>
         </div>
 
-        <div className="mt-6 sm:mt-8 flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 sm:gap-4">
+        <div className="border-t border-neutral-200/80 pt-3.5 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => void attemptNavigation('/hrms/offboarding')}
-            className="w-full sm:w-auto inline-flex items-center justify-center rounded-lg border border-neutral-300 px-6 py-2.5 sm:py-3 text-sm font-medium text-neutral-700 hover:bg-neutral-50 transition-colors cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center rounded-lg border border-neutral-300 px-4 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50 shadow-2xs transition-colors cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting || showNoEmployees || showNoChecklists}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-6 py-2.5 sm:py-3 text-sm font-medium text-white shadow-sm transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-5 py-2 text-xs font-medium text-white shadow-2xs transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
           >
             {submitting ? (
               <>
-                <i className="fas fa-spinner fa-spin" aria-hidden="true"></i>
+                <i className="fas fa-spinner fa-spin mr-1" aria-hidden="true"></i>
                 Creating...
               </>
             ) : (
               <>
-                <i className="fas fa-check" aria-hidden="true"></i>
+                <i className="fas fa-check mr-1" aria-hidden="true"></i>
                 Create Offboarding
               </>
             )}

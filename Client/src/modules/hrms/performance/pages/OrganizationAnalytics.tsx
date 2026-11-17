@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo } from 'react'
 import { TaskPerformanceService, type OrganizationKpi, type PeriodType } from '@hrms/performance/api/performanceService'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 
 export default function OrganizationAnalytics() {
   const [period, setPeriod] = useState<PeriodType>('monthly')
@@ -111,37 +112,32 @@ export default function OrganizationAnalytics() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-6">
-      <div className="mb-8 flex items-center justify-between">
-        <div>
-          <div className="flex items-center mb-2">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-chart-bar text-white text-xl" />
-            </div>
-            <h1 className="text-4xl font-bold text-neutral-800">Organization Performance Analytics</h1>
-          </div>
-          <p className="text-neutral-600 text-lg">Company-wide KPI performance comparison</p>
-        </div>
-
-        <select
-          value={period}
-          onChange={(e) => setPeriod(e.target.value as PeriodType)}
-          className="px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-        >
-          <option value="daily">Daily</option>
-          <option value="weekly">Weekly</option>
-          <option value="monthly">Monthly</option>
-        </select>
-      </div>
+    <div className="space-y-6 mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
+      <PageHeader
+        title="Organization Analytics"
+        subtitle="Company-wide KPI performance comparison"
+        icon="fas fa-chart-bar"
+        actions={
+          <select
+            value={period}
+            onChange={(e) => setPeriod(e.target.value as PeriodType)}
+            className="w-full cursor-pointer rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-700 shadow-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 sm:w-auto"
+          >
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+          </select>
+        }
+      />
 
       {data.length === 0 ? (
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <p className="text-neutral-600 text-center">No performance data available for this period.</p>
+        <div className="rounded-2xl border border-neutral-200/80 bg-white p-6 text-center shadow-xs">
+          <p className="text-neutral-600 text-sm">No performance data available for this period.</p>
         </div>
       ) : (
         <>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+            <div className="bg-white p-4 sm:p-6 rounded-2xl border border-neutral-200/80 shadow-xs">
               <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
                 <i className="fas fa-user-tie w-5 h-5 mr-2 text-neutral-600" />
                 HR Performance Comparison
@@ -176,7 +172,7 @@ export default function OrganizationAnalytics() {
               )}
             </div>
 
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+            <div className="bg-white p-4 sm:p-6 rounded-2xl border border-neutral-200/80 shadow-xs">
               <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
                 <i className="fas fa-users w-5 h-5 mr-2 text-neutral-600" />
                 Manager Performance Comparison
@@ -212,7 +208,7 @@ export default function OrganizationAnalytics() {
             </div>
           </div>
 
-          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+          <div className="bg-white p-4 sm:p-6 rounded-2xl border border-neutral-200/80 shadow-xs">
             <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
               <i className="fas fa-table w-5 h-5 mr-2 text-neutral-600" />
               All Employees Performance
