@@ -58,7 +58,8 @@ export const FEATURE_ICONS: Record<CRMFeature, string> = {
   hrms_recruitment: 'fas fa-user-tie',
   hrms_onboarding: 'fas fa-user-plus',
   hrms_departments: 'fas fa-sitemap',
-  hrms_payroll: 'fas fa-calculator'
+  hrms_payroll: 'fas fa-calculator',
+  hospital: 'fas fa-house-medical'
 }
 
 export const CRM_FEATURES: CRMFeature[] = [

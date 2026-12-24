@@ -1,0 +1,602 @@
+import { supabase } from '../config/database.js';
+import type {
+  HmsPaginatedResult,
+  HmsPrescription,
+  HmsPrescriptionItem,
+  HmsPrescriptionStatus,
+  HmsPrescriptionWithItems,
+} from '../types/hospital.js';
+
+/**
+ * Prescriptions for the Hospital Management module.
+ *
+ * A prescription is always a HEADER + ITEMS pair. `hms_prescription_items` is a
+ * real table rather than a jsonb blob, so medication lines can be indexed,
+ * reported on and joined to pharmacy stock.
+ *
+ * Every query is tenant scoped: `organizationId` is the tenant root id. A `null`
+ * organizationId means "no tenant filter" and is only ever passed by the
+ * controller for an `administrator` who did not name an organization.
+ *
+ * The Supabase JS client has no transaction support, so every write that spans
+ * the header and its items uses a COMPENSATING DELETE / RESTORE: if the item
+ * write fails, the header just created is deleted (or the previous lines are put
+ * back), because a prescription must never be left without its items.
+ */
+
+const DEFAULT_PAGE_SIZE = 25;
+const MAX_PAGE_SIZE = 100;
+
+/** Attempts at allocating a unique prescription_no before giving up. */
+const NUMBER_ATTEMPTS = 3;
+
+export const PRESCRIPTION_STATUSES: readonly HmsPrescriptionStatus[] = [
+  'draft',
+  'active',
+  'completed',
+  'cancelled',
+] as const;
+
+export class HospitalPrescriptionServiceError extends Error {
+  readonly statusCode: number;
+
+  constructor(message: string, statusCode = 400) {
+    super(message);
+    this.name = 'HospitalPrescriptionServiceError';
+    this.statusCode = statusCode;
+  }
+}
+
+/**
+ * ONE embedded select pulls the header, every item and the patient / doctor
+ * names. Listing headers and then fetching items per row is the N+1 this module
+ * exists to avoid, so there is no per-row follow-up query anywhere below.
+ *
+ * `users` is reached through `hms_doctors` because staff identity lives on the
+ * shared users table. The FK is always named explicitly: both `hms_prescriptions`
+ * and `hms_doctors` reference `users` more than once (organization_id plus
+ * created_by / user_id), so PostgREST cannot pick the join on its own.
+ */
+const PRESCRIPTION_SELECT = `
+  *,
+  items:hms_prescription_items(*),
+  patient:hms_patients!hms_prescriptions_patient_id_fkey(id, full_name, uhid, mobile),
+  doctor:hms_doctors!hms_prescriptions_doctor_id_fkey(
+    id,
+    specialization,
+    user:users!hms_doctors_user_id_fkey(id, name)
+  )
+`;
+
+// ---------------------------------------------------------------------------
+// Input shapes. types/hospital.ts describes stored rows; these describe what a
+// client is allowed to send.
+// ---------------------------------------------------------------------------
+export interface PrescriptionItemInput {
+  inventory_item_id?: string | null | undefined;
+  drug_name: string;
+  strength?: string | null | undefined;
+  form?: string | null | undefined;
+  dosage?: string | null | undefined;
+  frequency?: string | null | undefined;
+  route?: string | null | undefined;
+  duration_days?: number | null | undefined;
+  quantity?: number | null | undefined;
+  instructions?: string | null | undefined;
+  is_dispensed?: boolean | undefined;
+}
+
+export interface CreatePrescriptionInput {
+  patient_id?: string | undefined;
+  doctor_id?: string | null | undefined;
+  appointment_id?: string | null | undefined;
+  prescribed_on?: string | null | undefined;
+  diagnosis?: string | null | undefined;
+  condition_name?: string | null | undefined;
+  symptoms?: string | null | undefined;
+  advice?: string | null | undefined;
+  instructions?: string | null | undefined;
+  follow_up_days?: number | null | undefined;
+  follow_up_date?: string | null | undefined;
+  status?: HmsPrescriptionStatus | undefined;
+  items?: PrescriptionItemInput[] | undefined;
+}
+
+export type UpdatePrescriptionInput = CreatePrescriptionInput;
+
+export interface PrescriptionListFilters {
+  page?: number | undefined;
+  limit?: number | undefined;
+  patientId?: string | undefined;
+  doctorId?: string | undefined;
+  status?: string | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+}
+
+/** A row as PostgREST returns it, with the embedded relations attached. */
+interface PrescriptionRow extends HmsPrescription {
+  items?: HmsPrescriptionItem[] | null;
+  patient?: { id: string; full_name: string | null; uhid: string | null } | null;
+  doctor?: { id: string; user?: { id: string; name: string | null } | null } | null;
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Tenant scoping. `administrator` may name one organization explicitly and sees
+ * every organization when the param is omitted (null = no tenant filter).
+ * Everyone else is pinned to their own tenant.
+ */
+export function resolvePrescriptionScope(
+  userRole: string | undefined,
+  userId: string,
+  userOrganizationId?: string | null | undefined,
+  requestedOrganizationId?: string | null | undefined
+): string | null {
+  if (userRole === 'administrator') {
+    return requestedOrganizationId ? String(requestedOrganizationId) : null;
+  }
+  return userOrganizationId || userId;
+}
+
+export function isPrescriptionStatus(value: unknown): value is HmsPrescriptionStatus {
+  return typeof value === 'string' && (PRESCRIPTION_STATUSES as readonly string[]).includes(value);
+}
+
+function resolvePagination(
+  page?: number | undefined,
+  limit?: number | undefined
+): { page: number; limit: number; from: number; to: number } {
+  const requestedLimit = Math.trunc(limit ?? DEFAULT_PAGE_SIZE) || DEFAULT_PAGE_SIZE;
+  const safeLimit = Math.min(Math.max(requestedLimit, 1), MAX_PAGE_SIZE);
+  const safePage = Math.max(Math.trunc(page ?? 1) || 1, 1);
+  const from = (safePage - 1) * safeLimit;
+  return { page: safePage, limit: safeLimit, from, to: from + safeLimit - 1 };
+}
+
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function addDays(date: string, days: number): string {
+  const base = new Date(`${date}T00:00:00.000Z`);
+  if (Number.isNaN(base.getTime())) {
+    throw new HospitalPrescriptionServiceError(`Invalid date: ${date}`, 400);
+  }
+  base.setUTCDate(base.getUTCDate() + days);
+  return base.toISOString().slice(0, 10);
+}
+
+function mapPrescription(row: PrescriptionRow): HmsPrescriptionWithItems {
+  const { items, patient, doctor, ...header } = row;
+  return {
+    ...header,
+    items: [...(items || [])].sort((a, b) => a.line_no - b.line_no),
+    patient_name: patient?.full_name ?? null,
+    doctor_name: doctor?.user?.name ?? null,
+  };
+}
+
+function buildItemRows(
+  items: PrescriptionItemInput[],
+  prescriptionId: string,
+  organizationId: string
+): Record<string, unknown>[] {
+  return items.map((item, index) => {
+    const drugName = typeof item?.drug_name === 'string' ? item.drug_name.trim() : '';
+    if (!drugName) {
+      throw new HospitalPrescriptionServiceError(`Item ${index + 1}: drug_name is required`, 400);
+    }
+
+    return {
+      organization_id: organizationId,
+      prescription_id: prescriptionId,
+      // Renumbered from 1 on every write; UNIQUE (prescription_id, line_no).
+      line_no: index + 1,
+      inventory_item_id: item.inventory_item_id ?? null,
+      drug_name: drugName,
+      strength: item.strength ?? null,
+      form: item.form ?? null,
+      dosage: item.dosage ?? null,
+      frequency: item.frequency ?? null,
+      route: item.route ?? null,
+      duration_days: item.duration_days ?? null,
+      quantity: item.quantity ?? null,
+      instructions: item.instructions ?? null,
+      is_dispensed: item.is_dispensed ?? false,
+    };
+  });
+}
+
+export class HospitalPrescriptionService {
+  /**
+   * `RX` + YYYYMMDD + a 4-digit per-day sequence, unique per organization.
+   *
+   * The sequence is derived from today's row count. Two concurrent writers can
+   * compute the same number, so the caller does NOT pre-check with a SELECT
+   * (which races): it leans on UNIQUE (organization_id, prescription_no) and
+   * retries on Postgres error 23505. `attempt` nudges the sequence forward so a
+   * retry does not simply recompute the number that just collided.
+   */
+  private static async nextPrescriptionNo(
+    organizationId: string,
+    attempt: number
+  ): Promise<string> {
+    const today = todayIso();
+
+    const { count, error } = await supabase
+      .from('hms_prescriptions')
+      .select('id', { count: 'exact', head: true })
+      .eq('organization_id', organizationId)
+      .gte('created_at', `${today}T00:00:00.000Z`)
+      .lt('created_at', `${addDays(today, 1)}T00:00:00.000Z`);
+
+    if (error) {
+      throw new HospitalPrescriptionServiceError(
+        `Failed to generate prescription number: ${error.message}`,
+        500
+      );
+    }
+
+    const sequence = (count || 0) + 1 + attempt;
+    return `RX${today.replace(/-/g, '')}${String(sequence).padStart(4, '0')}`;
+  }
+
+  /**
+   * Paginated list. Items and names come back in the same round trip.
+   * Ordered on (organization_id, created_at DESC) -- idx_hms_prescriptions_org_created.
+   */
+  static async listPrescriptions(
+    filters: PrescriptionListFilters,
+    organizationId: string | null
+  ): Promise<HmsPaginatedResult<HmsPrescriptionWithItems>> {
+    const { page, limit, from, to } = resolvePagination(filters.page, filters.limit);
+
+    let query = supabase
+      .from('hms_prescriptions')
+      .select(PRESCRIPTION_SELECT, { count: 'exact' })
+      .order('created_at', { ascending: false })
+      .range(from, to);
+
+    if (organizationId) query = query.eq('organization_id', organizationId);
+    if (filters.patientId) query = query.eq('patient_id', filters.patientId);
+    if (filters.doctorId) query = query.eq('doctor_id', filters.doctorId);
+    if (filters.status) query = query.eq('status', filters.status);
+    if (filters.from) query = query.gte('prescribed_on', filters.from);
+    if (filters.to) query = query.lte('prescribed_on', filters.to);
+
+    const { data, error, count } = await query;
+    if (error) {
+      throw new HospitalPrescriptionServiceError(
+        `Failed to list prescriptions: ${error.message}`,
+        500
+      );
+    }
+
+    const rows = (data as unknown as PrescriptionRow[]) || [];
+    const total = count || 0;
+
+    return {
+      data: rows.map(mapPrescription),
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  /**
+   * Prescriptions whose follow-up has come due: status = 'active' AND
+   * follow_up_date <= today. Served by the partial index
+   * idx_hms_prescriptions_follow_up (organization_id, follow_up_date).
+   */
+  static async listFollowUps(
+    filters: PrescriptionListFilters,
+    organizationId: string | null
+  ): Promise<HmsPaginatedResult<HmsPrescriptionWithItems>> {
+    const { page, limit, from, to } = resolvePagination(filters.page, filters.limit);
+    const dueOn = filters.to || todayIso();
+
+    let query = supabase
+      .from('hms_prescriptions')
+      .select(PRESCRIPTION_SELECT, { count: 'exact' })
+      .eq('status', 'active')
+      .not('follow_up_date', 'is', null)
+      .lte('follow_up_date', dueOn)
+      .order('follow_up_date', { ascending: true })
+      .range(from, to);
+
+    if (organizationId) query = query.eq('organization_id', organizationId);
+    if (filters.from) query = query.gte('follow_up_date', filters.from);
+    if (filters.patientId) query = query.eq('patient_id', filters.patientId);
+    if (filters.doctorId) query = query.eq('doctor_id', filters.doctorId);
+
+    const { data, error, count } = await query;
+    if (error) {
+      throw new HospitalPrescriptionServiceError(
+        `Failed to list follow-ups: ${error.message}`,
+        500
+      );
+    }
+
+    const rows = (data as unknown as PrescriptionRow[]) || [];
+    const total = count || 0;
+
+    return {
+      data: rows.map(mapPrescription),
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  /** One prescription with its items, patient name and doctor name. */
+  static async getPrescriptionById(
+    id: string,
+    organizationId: string | null
+  ): Promise<HmsPrescriptionWithItems | null> {
+    let query = supabase.from('hms_prescriptions').select(PRESCRIPTION_SELECT).eq('id', id);
+    if (organizationId) query = query.eq('organization_id', organizationId);
+
+    const { data, error } = await query.maybeSingle();
+    if (error) {
+      throw new HospitalPrescriptionServiceError(
+        `Failed to load prescription: ${error.message}`,
+        500
+      );
+    }
+    if (!data) return null;
+
+    return mapPrescription(data as unknown as PrescriptionRow);
+  }
+
+  /** Insert the header, then every item in ONE batched insert. */
+  static async createPrescription(
+    input: CreatePrescriptionInput,
+    organizationId: string,
+    userId: string
+  ): Promise<HmsPrescriptionWithItems | null> {
+    const patientId = typeof input.patient_id === 'string' ? input.patient_id.trim() : '';
+    if (!patientId) {
+      throw new HospitalPrescriptionServiceError('patient_id is required', 400);
+    }
+    if (!Array.isArray(input.items) || input.items.length === 0) {
+      throw new HospitalPrescriptionServiceError(
+        'A prescription must have at least one item',
+        400
+      );
+    }
+    if (input.status !== undefined && !isPrescriptionStatus(input.status)) {
+      throw new HospitalPrescriptionServiceError(
+        `status must be one of: ${PRESCRIPTION_STATUSES.join(', ')}`,
+        400
+      );
+    }
+
+    const prescribedOn = input.prescribed_on || todayIso();
+    const followUpDays = input.follow_up_days ?? null;
+    let followUpDate = input.follow_up_date ?? null;
+    // follow_up_date is derived when only follow_up_days was supplied.
+    if (!followUpDate && followUpDays && followUpDays > 0) {
+      followUpDate = addDays(prescribedOn, followUpDays);
+    }
+
+    // Items can only be built once the header id exists, so a malformed line is
+    // caught after the insert and compensated away below.
+    const pendingItems = input.items;
+
+    let header: HmsPrescription | null = null;
+
+    for (let attempt = 0; attempt < NUMBER_ATTEMPTS; attempt += 1) {
+      const prescriptionNo = await this.nextPrescriptionNo(organizationId, attempt);
+
+      const { data, error } = await supabase
+        .from('hms_prescriptions')
+        .insert({
+          organization_id: organizationId,
+          prescription_no: prescriptionNo,
+          patient_id: patientId,
+          doctor_id: input.doctor_id ?? null,
+          appointment_id: input.appointment_id ?? null,
+          prescribed_on: prescribedOn,
+          diagnosis: input.diagnosis ?? null,
+          condition_name: input.condition_name ?? null,
+          symptoms: input.symptoms ?? null,
+          advice: input.advice ?? null,
+          instructions: input.instructions ?? null,
+          follow_up_days: followUpDays,
+          follow_up_date: followUpDate,
+          status: input.status || 'active',
+          created_by: userId,
+          updated_at: new Date().toISOString(),
+        })
+        .select()
+        .single();
+
+      if (!error && data) {
+        header = data as HmsPrescription;
+        break;
+      }
+
+      // 23505 = unique violation on (organization_id, prescription_no): another
+      // writer took that number. Recompute and retry rather than pre-check.
+      if (error && error.code === '23505' && attempt < NUMBER_ATTEMPTS - 1) continue;
+
+      throw new HospitalPrescriptionServiceError(
+        `Failed to create prescription: ${error?.message || 'unknown error'}`,
+        500
+      );
+    }
+
+    if (!header) {
+      throw new HospitalPrescriptionServiceError(
+        'Failed to create prescription: could not allocate a prescription number',
+        409
+      );
+    }
+
+    const created = header;
+    let itemRows: Record<string, unknown>[];
+    try {
+      itemRows = buildItemRows(pendingItems, created.id, organizationId);
+    } catch (validationError) {
+      await supabase
+        .from('hms_prescriptions')
+        .delete()
+        .eq('id', created.id)
+        .eq('organization_id', organizationId);
+      throw validationError;
+    }
+
+    const { error: itemsError } = await supabase.from('hms_prescription_items').insert(itemRows);
+
+    if (itemsError) {
+      // No transactions in the Supabase JS client, so compensate: delete the
+      // header just created rather than leave a prescription with no items.
+      await supabase
+        .from('hms_prescriptions')
+        .delete()
+        .eq('id', created.id)
+        .eq('organization_id', organizationId);
+      throw new HospitalPrescriptionServiceError(
+        `Failed to create prescription items: ${itemsError.message}`,
+        500
+      );
+    }
+
+    return this.getPrescriptionById(created.id, organizationId);
+  }
+
+  /**
+   * Update the header and REPLACE the items: existing lines are deleted and the
+   * new set is inserted with line_no renumbered from 1.
+   */
+  static async updatePrescription(
+    id: string,
+    input: UpdatePrescriptionInput,
+    organizationId: string | null
+  ): Promise<HmsPrescriptionWithItems | null> {
+    const existing = await this.getPrescriptionById(id, organizationId);
+    if (!existing) return null;
+
+    if (input.status !== undefined && !isPrescriptionStatus(input.status)) {
+      throw new HospitalPrescriptionServiceError(
+        `status must be one of: ${PRESCRIPTION_STATUSES.join(', ')}`,
+        400
+      );
+    }
+
+    const ownerOrganizationId = existing.organization_id;
+    const prescribedOn = input.prescribed_on || existing.prescribed_on;
+
+    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if (input.patient_id !== undefined) patch.patient_id = input.patient_id;
+    if (input.doctor_id !== undefined) patch.doctor_id = input.doctor_id;
+    if (input.appointment_id !== undefined) patch.appointment_id = input.appointment_id;
+    if (input.prescribed_on !== undefined) patch.prescribed_on = prescribedOn;
+    if (input.diagnosis !== undefined) patch.diagnosis = input.diagnosis;
+    if (input.condition_name !== undefined) patch.condition_name = input.condition_name;
+    if (input.symptoms !== undefined) patch.symptoms = input.symptoms;
+    if (input.advice !== undefined) patch.advice = input.advice;
+    if (input.instructions !== undefined) patch.instructions = input.instructions;
+    if (input.follow_up_days !== undefined) patch.follow_up_days = input.follow_up_days;
+    if (input.status !== undefined) patch.status = input.status;
+
+    // Same derivation as create: follow_up_date wins when sent, otherwise it is
+    // computed from follow_up_days.
+    if (input.follow_up_date) {
+      patch.follow_up_date = input.follow_up_date;
+    } else if (input.follow_up_days) {
+      patch.follow_up_date = addDays(prescribedOn, input.follow_up_days);
+    } else if (input.follow_up_date === null) {
+      patch.follow_up_date = null;
+    }
+
+    // Items are validated before the header is touched.
+    const itemRows = Array.isArray(input.items)
+      ? buildItemRows(input.items, id, ownerOrganizationId)
+      : null;
+
+    if (itemRows !== null && itemRows.length === 0) {
+      throw new HospitalPrescriptionServiceError(
+        'A prescription must have at least one item',
+        400
+      );
+    }
+
+    let headerQuery = supabase.from('hms_prescriptions').update(patch).eq('id', id);
+    if (organizationId) headerQuery = headerQuery.eq('organization_id', organizationId);
+
+    const { error: headerError } = await headerQuery;
+    if (headerError) {
+      throw new HospitalPrescriptionServiceError(
+        `Failed to update prescription: ${headerError.message}`,
+        500
+      );
+    }
+
+    if (itemRows !== null) {
+      const previousItems = existing.items;
+
+      const { error: deleteError } = await supabase
+        .from('hms_prescription_items')
+        .delete()
+        .eq('prescription_id', id)
+        .eq('organization_id', ownerOrganizationId);
+
+      if (deleteError) {
+        throw new HospitalPrescriptionServiceError(
+          `Failed to replace prescription items: ${deleteError.message}`,
+          500
+        );
+      }
+
+      const { error: insertError } = await supabase
+        .from('hms_prescription_items')
+        .insert(itemRows);
+
+      if (insertError) {
+        // Compensating restore, for the same reason as createPrescription: the
+        // header must never be left without its items.
+        if (previousItems.length > 0) {
+          await supabase.from('hms_prescription_items').insert(previousItems);
+        }
+        throw new HospitalPrescriptionServiceError(
+          `Failed to replace prescription items: ${insertError.message}`,
+          500
+        );
+      }
+    }
+
+    return this.getPrescriptionById(id, organizationId);
+  }
+
+  /** Change status: draft / active / completed / cancelled. */
+  static async updatePrescriptionStatus(
+    id: string,
+    status: HmsPrescriptionStatus,
+    organizationId: string | null
+  ): Promise<HmsPrescription | null> {
+    let query = supabase
+      .from('hms_prescriptions')
+      .update({ status, updated_at: new Date().toISOString() })
+      .eq('id', id);
+
+    if (organizationId) query = query.eq('organization_id', organizationId);
+
+    const { data, error } = await query.select().maybeSingle();
+    if (error) {
+      throw new HospitalPrescriptionServiceError(
+        `Failed to update prescription status: ${error.message}`,
+        500
+      );
+    }
+    if (!data) return null;
+
+    return data as HmsPrescription;
+  }
+}

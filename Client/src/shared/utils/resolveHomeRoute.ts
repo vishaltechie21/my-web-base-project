@@ -262,6 +262,45 @@ export function canAccessHrmsModule(
   );
 }
 
+/**
+ * Hospital module access.
+ *
+ * Administrators and organization owners decide who gets the module, so they
+ * always see it. Everyone else needs the `hospital` feature AND at least one
+ * hospital permission — holding only, say, pharmacy rights is enough to get in,
+ * and the per-route authorizers narrow it from there.
+ */
+export function canAccessHospitalModule(
+  profile: CrmUserProfile | null,
+  hasPermission: PermissionCheck,
+  hasFeature: FeatureCheck
+): boolean {
+  if (!profile) return false;
+
+  if (profile.role === 'administrator' || profile.role === 'organization') {
+    return true;
+  }
+
+  if (!hasFeature('hospital')) {
+    return false;
+  }
+
+  return (
+    hasPermission('module_access_hospital') ||
+    hasPermission('access_hospital_dashboard') ||
+    hasPermission('access_hospital_patients') ||
+    hasPermission('manage_hospital_patients') ||
+    hasPermission('access_hospital_appointments') ||
+    hasPermission('manage_hospital_appointments') ||
+    hasPermission('access_hospital_lab') ||
+    hasPermission('manage_hospital_lab') ||
+    hasPermission('access_hospital_pharmacy') ||
+    hasPermission('manage_hospital_pharmacy') ||
+    hasPermission('access_hospital_billing') ||
+    hasPermission('manage_hospital_billing')
+  );
+}
+
 export function canAccessCrmModule(
   profile: CrmUserProfile | null,
   hasPermission: PermissionCheck,

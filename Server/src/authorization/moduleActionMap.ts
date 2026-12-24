@@ -167,6 +167,52 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
   'support_tickets.view': 'access_support_tickets',
   'support_tickets.create': 'create_support_ticket',
   'support_tickets.resolve': 'resolve_support_ticket',
+
+  // Hospital Management (HMS)
+  'hospital.module': 'module_access_hospital',
+  'hospital.dashboard.view': 'access_hospital_dashboard',
+
+  'hospital.patients.view': ['access_hospital_patients', 'manage_hospital_patients'],
+  'hospital.patients.create': 'manage_hospital_patients',
+  'hospital.patients.update': 'manage_hospital_patients',
+  'hospital.patients.delete': 'delete_hospital_patients',
+  'hospital.patients.export': 'export_hospital_patients',
+  'hospital.patients.medical_history': 'access_hospital_medical_history',
+
+  'hospital.appointments.view': ['access_hospital_appointments', 'manage_hospital_appointments'],
+  'hospital.appointments.create': 'manage_hospital_appointments',
+  'hospital.appointments.update': 'manage_hospital_appointments',
+  'hospital.appointments.cancel': 'cancel_hospital_appointments',
+  'hospital.appointments.export': 'export_hospital_appointments',
+
+  'hospital.doctors.view': ['access_hospital_doctors', 'manage_hospital_doctors'],
+  'hospital.doctors.manage': 'manage_hospital_doctors',
+  'hospital.doctors.schedule': 'manage_hospital_doctor_schedule',
+
+  'hospital.departments.view': ['access_hospital_departments', 'manage_hospital_departments'],
+  'hospital.departments.manage': 'manage_hospital_departments',
+
+  'hospital.prescriptions.view': ['access_hospital_prescriptions', 'manage_hospital_prescriptions'],
+  'hospital.prescriptions.create': 'manage_hospital_prescriptions',
+  'hospital.prescriptions.update': 'manage_hospital_prescriptions',
+
+  'hospital.lab.view': ['access_hospital_lab', 'manage_hospital_lab'],
+  'hospital.lab.order': 'manage_hospital_lab',
+  'hospital.lab.result': 'enter_hospital_lab_results',
+  'hospital.lab.catalog': 'manage_hospital_lab_catalog',
+
+  'hospital.pharmacy.view': ['access_hospital_pharmacy', 'manage_hospital_pharmacy'],
+  'hospital.pharmacy.manage': 'manage_hospital_pharmacy',
+  'hospital.pharmacy.dispense': 'dispense_hospital_pharmacy',
+  'hospital.pharmacy.stock_adjust': 'adjust_hospital_stock',
+
+  'hospital.billing.view': ['access_hospital_billing', 'manage_hospital_billing'],
+  'hospital.billing.create': 'manage_hospital_billing',
+  'hospital.billing.update': 'manage_hospital_billing',
+  'hospital.billing.cancel': 'cancel_hospital_invoice',
+  'hospital.billing.collect_payment': 'collect_hospital_payment',
+  'hospital.billing.refund': 'refund_hospital_payment',
+  'hospital.billing.export': 'export_hospital_billing',
 };
 
 export function getModuleActionKey(module: string, action: string): string {

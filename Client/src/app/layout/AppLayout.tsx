@@ -4,6 +4,7 @@ import Loader from '@shared/components/Loader'
 import SidebarNav from './SidebarNav'
 import HRMSSidebarNav from './HRMSSidebarNav'
 import AccountsSidebarNav from './AccountsSidebarNav'
+import HospitalSidebarNav from './HospitalSidebarNav'
 import NotificationCentre from '@shared/components/NotificationCentre'
 import ProfileDropdown from './ProfileDropdown'
 import Avatar from '@shared/components/Avatar'
@@ -19,7 +20,7 @@ import CallOverlay from '@crm/calls/components/CallOverlay'
 import Swal from 'sweetalert2'
 import { usePermissions } from '@core/auth/permissions-context'
 import { useAuthorizationAccess } from '@core/auth/authorization-context'
-import { canAccessCrmModule, canAccessHrmsModule, resolveCrmEntryRoute } from '@shared/utils/resolveHomeRoute'
+import { canAccessCrmModule, canAccessHospitalModule, canAccessHrmsModule, resolveCrmEntryRoute } from '@shared/utils/resolveHomeRoute'
 import GlobalBirthdayBanner from './GlobalBirthdayBanner'
 import { ActivityTracker } from './ActivityTracker'
 import VLogoLoader from '@shared/components/VLogoLoader'
@@ -54,6 +55,7 @@ export default function AppLayout() {
   const showCrmModule = canAccessCrmModule(profile ?? null, hasPermission, hasFeature, can)
   const showHrmsModule = canAccessHrmsModule(profile ?? null, hasPermission, hasFeature)
   const showAccountsModule = true
+  const showHospitalModule = canAccessHospitalModule(profile ?? null, hasPermission, hasFeature)
   const showModuleToggle = true
 
   const location = useLocation()
@@ -484,6 +486,14 @@ export default function AppLayout() {
           </aside>
         )}
 
+        {activeModule === 'hospital' && (
+          <aside
+            className={`hidden lg:flex lg:flex-col shrink-0 h-dvh sticky top-0 z-[45] overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
+          >
+            <HospitalSidebarNav isMobile={false} />
+          </aside>
+        )}
+
         
         {sidebarOpen && (
           <div className="fixed inset-0 z-[100] lg:hidden" aria-hidden="true">
@@ -532,6 +542,8 @@ export default function AppLayout() {
                   <HRMSSidebarNav onNavigate={() => setSidebarOpen(false)} isMobile={true} />
                 ) : activeModule === 'accounts' ? (
                   <AccountsSidebarNav onNavigate={() => setSidebarOpen(false)} isMobile={true} />
+                ) : activeModule === 'hospital' ? (
+                  <HospitalSidebarNav onNavigate={() => setSidebarOpen(false)} isMobile={true} />
                 ) : (
                   <SidebarNav onNavigate={() => setSidebarOpen(false)} isMobile={true} />
                 )}
@@ -573,7 +585,7 @@ export default function AppLayout() {
               {/* Page Breadcrumb / Navigation Info */}
               <div className="hidden lg:flex flex-col justify-center min-w-0">
                 <div className="flex items-center gap-1.5 text-[9px] font-bold text-neutral-400 uppercase tracking-widest leading-none">
-                  <span>{activeModule === 'accounts' ? 'ACCOUNTS' : isHRMSModule ? 'HRMS' : 'CRM'}</span>
+                  <span>{activeModule === 'accounts' ? 'ACCOUNTS' : activeModule === 'hospital' ? 'HOSPITAL' : isHRMSModule ? 'HRMS' : 'CRM'}</span>
                   <i className="fa-solid fa-chevron-right text-[7px] opacity-60" />
                   <span className="text-primary font-bold">{pageHint}</span>
                 </div>
@@ -672,6 +684,25 @@ export default function AppLayout() {
                     >
                       <i className="fa-solid fa-wallet text-[10px]" />
                       <span className="hidden sm:inline">ACCOUNTS</span>
+                    </button>
+                  )}
+
+                  {/* Hospital tab */}
+                  {showHospitalModule && (
+                    <button
+                      onClick={async () => {
+                        const ok = await attemptNavigation('/hospital/dashboard')
+                        if (ok) setActiveModule('hospital')
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all cursor-pointer ${
+                        activeModule === 'hospital'
+                          ? 'bg-white text-primary shadow-sm border border-primary/10'
+                          : 'text-neutral-500 hover:text-neutral-700'
+                      }`}
+                      title="Switch to Hospital"
+                    >
+                      <i className="fa-solid fa-house-medical text-[10px]" />
+                      <span className="hidden sm:inline">HOSPITAL</span>
                     </button>
                   )}
                 </div>

@@ -252,5 +252,55 @@ export const authz = {
       { module: 'hrms', action: 'employees.edit' },
     ]),
   },
+  hospital: {
+    module: authorize('hospital', 'module'),
+    dashboardView: authorize('hospital', 'dashboard.view'),
+
+    patientsView: authorize('hospital', 'patients.view'),
+    patientsCreate: authorize('hospital', 'patients.create'),
+    patientsUpdate: authorize('hospital', 'patients.update'),
+    patientsDelete: authorize('hospital', 'patients.delete'),
+    patientsExport: authorize('hospital', 'patients.export'),
+    patientsMedicalHistory: authorizeAny([
+      { module: 'hospital', action: 'patients.medical_history' },
+      { module: 'hospital', action: 'prescriptions.view' },
+      { module: 'hospital', action: 'patients.view' },
+    ]),
+
+    appointmentsView: authorize('hospital', 'appointments.view'),
+    appointmentsCreate: authorize('hospital', 'appointments.create'),
+    appointmentsUpdate: authorize('hospital', 'appointments.update'),
+    appointmentsCancel: authorize('hospital', 'appointments.cancel'),
+    appointmentsExport: authorize('hospital', 'appointments.export'),
+
+    doctorsView: authorize('hospital', 'doctors.view'),
+    doctorsManage: authorize('hospital', 'doctors.manage'),
+    doctorsSchedule: authorize('hospital', 'doctors.schedule'),
+
+    departmentsView: authorize('hospital', 'departments.view'),
+    departmentsManage: authorize('hospital', 'departments.manage'),
+
+    prescriptionsView: authorize('hospital', 'prescriptions.view'),
+    prescriptionsCreate: authorize('hospital', 'prescriptions.create'),
+    prescriptionsUpdate: authorize('hospital', 'prescriptions.update'),
+
+    labView: authorize('hospital', 'lab.view'),
+    labOrder: authorize('hospital', 'lab.order'),
+    labResult: authorize('hospital', 'lab.result'),
+    labCatalog: authorize('hospital', 'lab.catalog'),
+
+    pharmacyView: authorize('hospital', 'pharmacy.view'),
+    pharmacyManage: authorize('hospital', 'pharmacy.manage'),
+    pharmacyDispense: authorize('hospital', 'pharmacy.dispense'),
+    pharmacyStockAdjust: authorize('hospital', 'pharmacy.stock_adjust'),
+
+    billingView: authorize('hospital', 'billing.view'),
+    billingCreate: authorize('hospital', 'billing.create'),
+    billingUpdate: authorize('hospital', 'billing.update'),
+    billingCancel: authorize('hospital', 'billing.cancel'),
+    billingCollectPayment: authorize('hospital', 'billing.collect_payment'),
+    billingRefund: authorize('hospital', 'billing.refund'),
+    billingExport: authorize('hospital', 'billing.export'),
+  },
 };
 

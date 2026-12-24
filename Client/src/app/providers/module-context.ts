@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 
-export type ModuleType = 'crm' | 'hrms' | 'accounts'
+export type ModuleType = 'crm' | 'hrms' | 'accounts' | 'hospital'
 
 export interface ModuleContextType {
   activeModule: ModuleType

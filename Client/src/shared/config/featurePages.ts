@@ -743,6 +743,200 @@ export const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
         checked ? addPerm(perms, 'approve_leaves') : removePerm(perms, 'approve_leaves'),
     },
   ],
+  hospital: [
+    {
+      id: 'hospital_module',
+      label: 'Hospital Module',
+      icon: 'fa-solid fa-house-medical',
+      checked: (perms) => perms.includes('module_access_hospital'),
+      toggle: (perms, checked) =>
+        checked ? addPerm(perms, 'module_access_hospital') : removePerm(perms, 'module_access_hospital'),
+    },
+    {
+      id: 'hospital_dashboard',
+      label: 'Dashboard',
+      icon: 'fa-solid fa-gauge-high',
+      checked: (perms) => perms.includes('access_hospital_dashboard'),
+      toggle: (perms, checked) =>
+        checked ? addPerm(perms, 'access_hospital_dashboard') : removePerm(perms, 'access_hospital_dashboard'),
+    },
+    {
+      id: 'hospital_patients_view',
+      label: 'View Patients',
+      icon: 'fa-solid fa-hospital-user',
+      checked: (perms) => perms.includes('access_hospital_patients'),
+      toggle: (perms, checked) =>
+        checked ? addPerm(perms, 'access_hospital_patients') : removePerm(perms, 'access_hospital_patients'),
+    },
+    {
+      id: 'hospital_patients_manage',
+      label: 'Register / Edit Patients',
+      icon: 'fa-solid fa-user-plus',
+      checked: (perms) => perms.includes('manage_hospital_patients'),
+      toggle: (perms, checked) =>
+        checked ? addPerm(perms, 'manage_hospital_patients') : removePerm(perms, 'manage_hospital_patients'),
+    },
+    {
+      id: 'hospital_medical_history',
+      label: 'Medical History',
+      icon: 'fa-solid fa-notes-medical',
+      checked: (perms) => perms.includes('access_hospital_medical_history'),
+      toggle: (perms, checked) =>
+        checked
+          ? addPerm(perms, 'access_hospital_medical_history')
+          : removePerm(perms, 'access_hospital_medical_history'),
+    },
+    {
+      id: 'hospital_appointments_view',
+      label: 'View Appointments',
+      icon: 'fa-solid fa-calendar-check',
+      checked: (perms) => perms.includes('access_hospital_appointments'),
+      toggle: (perms, checked) =>
+        checked
+          ? addPerm(perms, 'access_hospital_appointments')
+          : removePerm(perms, 'access_hospital_appointments'),
+    },
+    {
+      id: 'hospital_appointments_manage',
+      label: 'Book / Edit Appointments',
+      icon: 'fa-solid fa-calendar-plus',
+      checked: (perms) => perms.includes('manage_hospital_appointments'),
+      toggle: (perms, checked) =>
+        checked
+          ? addPerm(perms, 'manage_hospital_appointments')
+          : removePerm(perms, 'manage_hospital_appointments'),
+    },
+    {
+      id: 'hospital_appointments_cancel',
+      label: 'Cancel Appointments',
+      icon: 'fa-solid fa-calendar-xmark',
+      checked: (perms) => perms.includes('cancel_hospital_appointments'),
+      toggle: (perms, checked) =>
+        checked
+          ? addPerm(perms, 'cancel_hospital_appointments')
+          : removePerm(perms, 'cancel_hospital_appointments'),
+    },
+    {
+      id: 'hospital_doctors_manage',
+      label: 'Manage Doctors',
+      icon: 'fa-solid fa-user-doctor',
+      checked: (perms) => perms.includes('manage_hospital_doctors'),
+      toggle: (perms, checked) =>
+        checked ? addPerm(perms, 'manage_hospital_doctors') : removePerm(perms, 'manage_hospital_doctors'),
+    },
+    {
+      id: 'hospital_doctor_schedule',
+      label: 'Doctor Schedules',
+      icon: 'fa-solid fa-clock',
+      checked: (perms) => perms.includes('manage_hospital_doctor_schedule'),
+      toggle: (perms, checked) =>
+        checked
+          ? addPerm(perms, 'manage_hospital_doctor_schedule')
+          : removePerm(perms, 'manage_hospital_doctor_schedule'),
+    },
+    {
+      id: 'hospital_departments_manage',
+      label: 'Manage Departments',
+      icon: 'fa-solid fa-sitemap',
+      checked: (perms) => perms.includes('manage_hospital_departments'),
+      toggle: (perms, checked) =>
+        checked
+          ? addPerm(perms, 'manage_hospital_departments')
+          : removePerm(perms, 'manage_hospital_departments'),
+    },
+    {
+      id: 'hospital_prescriptions_manage',
+      label: 'Prescriptions',
+      icon: 'fa-solid fa-file-prescription',
+      checked: (perms) => perms.includes('manage_hospital_prescriptions'),
+      toggle: (perms, checked) =>
+        checked
+          ? addPerm(perms, 'manage_hospital_prescriptions')
+          : removePerm(perms, 'manage_hospital_prescriptions'),
+    },
+    {
+      id: 'hospital_lab_view',
+      label: 'View Lab',
+      icon: 'fa-solid fa-flask-vial',
+      checked: (perms) => perms.includes('access_hospital_lab'),
+      toggle: (perms, checked) =>
+        checked ? addPerm(perms, 'access_hospital_lab') : removePerm(perms, 'access_hospital_lab'),
+    },
+    {
+      id: 'hospital_lab_results',
+      label: 'Enter Lab Results',
+      icon: 'fa-solid fa-microscope',
+      checked: (perms) => perms.includes('enter_hospital_lab_results'),
+      toggle: (perms, checked) =>
+        checked
+          ? addPerm(perms, 'enter_hospital_lab_results')
+          : removePerm(perms, 'enter_hospital_lab_results'),
+    },
+    {
+      id: 'hospital_pharmacy_view',
+      label: 'View Pharmacy',
+      icon: 'fa-solid fa-pills',
+      checked: (perms) => perms.includes('access_hospital_pharmacy'),
+      toggle: (perms, checked) =>
+        checked
+          ? addPerm(perms, 'access_hospital_pharmacy')
+          : removePerm(perms, 'access_hospital_pharmacy'),
+    },
+    {
+      id: 'hospital_pharmacy_dispense',
+      label: 'Dispense Medicines',
+      icon: 'fa-solid fa-prescription-bottle-medical',
+      checked: (perms) => perms.includes('dispense_hospital_pharmacy'),
+      toggle: (perms, checked) =>
+        checked
+          ? addPerm(perms, 'dispense_hospital_pharmacy')
+          : removePerm(perms, 'dispense_hospital_pharmacy'),
+    },
+    {
+      id: 'hospital_stock_adjust',
+      label: 'Adjust Stock',
+      icon: 'fa-solid fa-sliders',
+      checked: (perms) => perms.includes('adjust_hospital_stock'),
+      toggle: (perms, checked) =>
+        checked ? addPerm(perms, 'adjust_hospital_stock') : removePerm(perms, 'adjust_hospital_stock'),
+    },
+    {
+      id: 'hospital_billing_view',
+      label: 'View Billing',
+      icon: 'fa-solid fa-file-invoice-dollar',
+      checked: (perms) => perms.includes('access_hospital_billing'),
+      toggle: (perms, checked) =>
+        checked ? addPerm(perms, 'access_hospital_billing') : removePerm(perms, 'access_hospital_billing'),
+    },
+    {
+      id: 'hospital_billing_manage',
+      label: 'Create / Edit Invoices',
+      icon: 'fa-solid fa-receipt',
+      checked: (perms) => perms.includes('manage_hospital_billing'),
+      toggle: (perms, checked) =>
+        checked ? addPerm(perms, 'manage_hospital_billing') : removePerm(perms, 'manage_hospital_billing'),
+    },
+    {
+      id: 'hospital_collect_payment',
+      label: 'Collect Payments',
+      icon: 'fa-solid fa-hand-holding-dollar',
+      checked: (perms) => perms.includes('collect_hospital_payment'),
+      toggle: (perms, checked) =>
+        checked
+          ? addPerm(perms, 'collect_hospital_payment')
+          : removePerm(perms, 'collect_hospital_payment'),
+    },
+    {
+      id: 'hospital_refund_payment',
+      label: 'Refund Payments',
+      icon: 'fa-solid fa-rotate-left',
+      checked: (perms) => perms.includes('refund_hospital_payment'),
+      toggle: (perms, checked) =>
+        checked
+          ? addPerm(perms, 'refund_hospital_payment')
+          : removePerm(perms, 'refund_hospital_payment'),
+    },
+  ],
   analytics: [],
   organizations_management: [],
   live_messages: [],

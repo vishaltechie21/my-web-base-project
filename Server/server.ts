@@ -113,6 +113,16 @@ import sessionManagementRoutes from './src/routes/sessionManagement.js';
 import supportTicketRoutes from './src/routes/supportTicket.js';
 import portalSettingsRoutes from './src/routes/portalSettings.js';
 import orgSubscriptionRoutes from './src/routes/orgSubscription.js';
+// Hospital Management (HMS)
+import hospitalDashboardRoutes from './src/routes/hospitalDashboard.js';
+import hospitalPatientRoutes from './src/routes/hospitalPatients.js';
+import hospitalAppointmentRoutes from './src/routes/hospitalAppointments.js';
+import hospitalDoctorRoutes from './src/routes/hospitalDoctors.js';
+import hospitalDepartmentRoutes from './src/routes/hospitalDepartments.js';
+import hospitalPrescriptionRoutes from './src/routes/hospitalPrescriptions.js';
+import hospitalLabRoutes from './src/routes/hospitalLab.js';
+import hospitalPharmacyRoutes from './src/routes/hospitalPharmacy.js';
+import hospitalBillingRoutes from './src/routes/hospitalBilling.js';
 import { OrgSubscriptionService } from './src/services/orgSubscriptionService.js';
 
 
@@ -518,6 +528,19 @@ app.use('/api/manager', managerRoutes);
 app.use('/api/call-logs', callLogRoutes);
 app.use('/api/support-tickets', supportTicketRoutes);
 app.use('/api/portal-settings', portalSettingsRoutes);
+
+// ── Hospital Management (HMS) ──
+// Each router calls authenticateJWT itself and gates every route with an
+// authz.hospital.* middleware, so there is no blanket module guard here.
+app.use('/api/hospital/dashboard', hospitalDashboardRoutes);
+app.use('/api/hospital/patients', hospitalPatientRoutes);
+app.use('/api/hospital/appointments', hospitalAppointmentRoutes);
+app.use('/api/hospital/doctors', hospitalDoctorRoutes);
+app.use('/api/hospital/departments', hospitalDepartmentRoutes);
+app.use('/api/hospital/prescriptions', hospitalPrescriptionRoutes);
+app.use('/api/hospital/lab', hospitalLabRoutes);
+app.use('/api/hospital/pharmacy', hospitalPharmacyRoutes);
+app.use('/api/hospital/billing', hospitalBillingRoutes);
 
 // WhatsApp Integration Webhook (Tokenized)
 // This matches the format: /api/integrations/whatsapp/webhook/:token
