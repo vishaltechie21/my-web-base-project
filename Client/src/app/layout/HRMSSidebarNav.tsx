@@ -280,6 +280,8 @@ export default function HRMSSidebarNav({
 
   const [attendanceOpen, setAttendanceOpen] = useState(true);
   const [leavesOpen, setLeavesOpen] = useState(true);
+  const [selfServiceOpen, setSelfServiceOpen] = useState(() => typeof window !== 'undefined' && window.location.pathname.startsWith('/hrms/me'));
+  const [portalSetupOpen, setPortalSetupOpen] = useState(() => typeof window !== 'undefined' && window.location.pathname.startsWith('/hrms/portal'));
   const [leaveSetupOpen, setLeaveSetupOpen] = useState(true);
   const [hrAdminOpen, setHrAdminOpen] = useState(false);
   const [hrWorkforceOpen, setHrWorkforceOpen] = useState(false);

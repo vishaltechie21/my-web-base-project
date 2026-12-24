@@ -926,7 +926,7 @@ server.listen(SERVER_CONFIG.PORT, () => {
     console.log('ℹ️ Quotation Expiry Check is disabled via environment configuration');
   }
 
-  // Start session expiry service (auto-logout after 1 hour of inactivity)
+  // Start session expiry service (auto-logout after 7 days of inactivity)
   SessionExpiryService.start();
 
   // Start Google Ads hourly sync job

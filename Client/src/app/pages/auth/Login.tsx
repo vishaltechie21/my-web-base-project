@@ -50,7 +50,7 @@ export default function Login() {
   const [emailFocused,    setEmailFocused]   = useState(false)
   const [passwordFocused, setPasswordFocused]= useState(false)
   const [passwordError,   setPasswordError]  = useState<string | null>(null)
-  const [rememberMe,      setRememberMe]     = useState(false)
+  const [rememberMe,      setRememberMe]     = useState(true)
   const passwordInputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {

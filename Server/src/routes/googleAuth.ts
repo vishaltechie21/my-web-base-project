@@ -275,7 +275,7 @@ router.post('/verify', async (req: Request, res: Response) => {
         organizationId: user.organization_id
       },
       JWT_SECRET,
-      { expiresIn: '24h' }
+      { expiresIn: (process.env.JWT_EXPIRES_IN as any) || '7d' }
     );
 
     // Create user session record

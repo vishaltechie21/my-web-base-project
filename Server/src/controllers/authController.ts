@@ -69,7 +69,7 @@ export class AuthController {
           organizationId: user.organization_id
         },
         JWT_SECRET,
-        { expiresIn: '24h' }
+        { expiresIn: (process.env.JWT_EXPIRES_IN as any) || '7d' }
       )
 
       // 6. Create user session record with the JWT token (optional - only if table exists)

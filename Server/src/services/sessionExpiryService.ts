@@ -4,7 +4,10 @@ import { NotificationSocketService } from './notificationSocketService.js';
 export class SessionExpiryService {
   private static intervalId: NodeJS.Timeout | null = null;
   private static readonly CHECK_INTERVAL = 5 * 60 * 1000;
-  private static readonly INACTIVITY_TIMEOUT = 60 * 60 * 1000;
+  // Inactivity timeout: 7 days (604,800,000 ms) default, configurable via env
+  private static readonly INACTIVITY_TIMEOUT = process.env.SESSION_INACTIVITY_TIMEOUT_MS
+    ? parseInt(process.env.SESSION_INACTIVITY_TIMEOUT_MS, 10)
+    : 7 * 24 * 60 * 60 * 1000;
 
   static start(): void {
     if (this.intervalId) {
