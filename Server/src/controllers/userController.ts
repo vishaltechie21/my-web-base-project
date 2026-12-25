@@ -1125,8 +1125,28 @@ export class UserController {
       // Organization ID determination
       const orgId = organization_id || (callerRole === 'organization' ? callerId : typed.organizationId);
 
-      // Validate email
-      const { data: existing } = await supabase.from('users').select('id').eq('email', email.toLowerCase().trim()).single();
+      /**
+       * Validate before touching the values.
+       *
+       * `email.toLowerCase()` and `name.trim()` used to run unguarded, so a
+       * body missing either field threw a TypeError and the caller got a 500
+       * with no indication of what was wrong, rather than a 400 naming it.
+       */
+      if (typeof name !== 'string' || !name.trim()) {
+        res.status(400).json({ success: false, error: 'Name is required' });
+        return;
+      }
+      if (typeof email !== 'string' || !email.trim()) {
+        res.status(400).json({ success: false, error: 'Email is required' });
+        return;
+      }
+      const normalizedEmail = email.toLowerCase().trim();
+
+      const { data: existing } = await supabase
+        .from('users')
+        .select('id')
+        .eq('email', normalizedEmail)
+        .single();
       if (existing) {
         res.status(409).json({ success: false, error: 'Email already exists' });
         return;
@@ -1170,11 +1190,43 @@ export class UserController {
       if (role === 'administrator') systemRoleValue = 'administrator';
       else if (role === 'organization') systemRoleValue = 'organization';
 
+      /**
+       * Columns the server decides, removed from whatever else the client sent.
+       *
+       * `extra` is every property of the body that was not destructured above,
+       * and it is spread into this insert. `system_role` is NOT one of the
+       * destructured names, so before this guard a caller holding the `hr`
+       * role — which `authorizeRole` lets reach this endpoint — could post
+       * `system_role: 'administrator'` and mint a platform administrator, or
+       * pass `password_hash` and choose the new account's credentials outright.
+       *
+       * Belt and braces: the authoritative fields are also written AFTER the
+       * spread, so a key missed by this list still cannot win.
+       */
+      const PROTECTED_COLUMNS = [
+        'id',
+        'system_role',
+        'password_hash',
+        'role',
+        'organization_id',
+        'parent_id',
+        'manager_id',
+        'reporting_manager_id',
+        'created_at',
+        'updated_at',
+      ];
+      const safeExtra: Record<string, unknown> = { ...extra };
+      for (const column of PROTECTED_COLUMNS) delete safeExtra[column];
+
       const { data: user, error: insertError } = await supabase
         .from('users')
         .insert({
+          // A default the caller may still override.
+          status: 'active',
+          ...safeExtra,
+          // Server-decided from here down; order matters.
           name: name.trim(),
-          email: email.toLowerCase().trim(),
+          email: normalizedEmail,
           password_hash: passwordHash,
           role: role || 'agent',
           organization_id: orgId,
@@ -1182,8 +1234,6 @@ export class UserController {
           parent_id: hierarchyParentId,
           manager_id: hierarchyParentId,
           system_role: systemRoleValue,
-          status: 'active',
-          ...extra,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
         })
