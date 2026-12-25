@@ -172,7 +172,7 @@ export function SocketProvider({ children }: SocketProviderProps) {
           try {
             new Notification(data.title, {
               body: data.body,
-              icon: '/logo.png',
+              icon: '/icons/icon-192.png',
               tag: `notification-${data.id}`,
               requireInteraction: false
             });
