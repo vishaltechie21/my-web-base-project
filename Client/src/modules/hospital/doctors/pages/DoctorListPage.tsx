@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { hospitalDepartmentApi, hospitalDoctorApi } from '@shared/api/hospitalApi';
-import type { HmsDepartment, HmsDoctor, HmsListQuery } from '@hospital/types';
+import { departmentQueries, doctorQueries } from '@hospital/shared/hooks/hospitalQueries';
+import type { HmsDoctor, HmsListQuery } from '@hospital/types';
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable';
 import PageHeader from '@shared/components/ui/PageHeader';
 import StatusBadge from '@shared/components/ui/StatusBadge';
@@ -18,14 +18,7 @@ const PAGE_SIZE = 20;
 export default function DoctorListPage() {
   const navigate = useNavigate();
 
-  const [doctors, setDoctors] = useState<HmsDoctor[]>([]);
-  const [departments, setDepartments] = useState<HmsDepartment[]>([]);
-  const [specializations, setSpecializations] = useState<string[]>([]);
-  const [knownDoctorUserIds, setKnownDoctorUserIds] = useState<string[]>([]);
-
-  const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
 
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -44,58 +37,59 @@ export default function DoctorListPage() {
     setPage(1);
   }, [debouncedSearch, departmentId, specialization, activeFilter]);
 
-  const loadDoctors = useCallback(async () => {
-    setLoading(true);
-    try {
-      const query: HmsListQuery = { page, limit: PAGE_SIZE };
-      if (debouncedSearch) query.search = debouncedSearch;
-      if (departmentId !== 'all') query.departmentId = departmentId;
-      if (specialization !== 'all') query.specialization = specialization;
-      if (activeFilter !== 'all') query.is_active = activeFilter === 'active';
-
-      const result = await hospitalDoctorApi.list(query);
-      setDoctors(result.data);
-      setTotal(result.total);
-    } catch (err) {
-      setDoctors([]);
-      setTotal(0);
-      toast.error(err instanceof Error ? err.message : 'Something went wrong');
-    } finally {
-      setLoading(false);
-    }
+  /**
+   * The filters ARE the cache key.
+   *
+   * This used to be a `useCallback` that refetched and overwrote state when any
+   * of these changed. Nothing cancelled the request already in flight, so a
+   * slow page-1 response could land after page 2 and replace it. React Query
+   * keys each result by this object, so a late response updates its own cache
+   * entry and never the one on screen.
+   */
+  const query = useMemo<HmsListQuery>(() => {
+    const next: HmsListQuery = { page, limit: PAGE_SIZE };
+    if (debouncedSearch) next.search = debouncedSearch;
+    if (departmentId !== 'all') next.departmentId = departmentId;
+    if (specialization !== 'all') next.specialization = specialization;
+    if (activeFilter !== 'all') next.is_active = activeFilter === 'active';
+    return next;
   }, [page, debouncedSearch, departmentId, specialization, activeFilter]);
 
-  useEffect(() => {
-    void loadDoctors();
-  }, [loadDoctors]);
+  const doctorsQuery = doctorQueries.useList(query);
+  const doctors = useMemo(() => doctorsQuery.data?.data ?? [], [doctorsQuery.data]);
+  const total = doctorsQuery.data?.total ?? 0;
+  const loading = doctorsQuery.isPending;
 
-  /** One-time lookups that feed the filter dropdowns and the add-doctor modal. */
-  const loadReferenceData = useCallback(async () => {
-    try {
-      const [departmentResult, doctorResult] = await Promise.all([
-        hospitalDepartmentApi.list({ limit: 100, is_active: true }),
-        hospitalDoctorApi.list({ limit: 100 }),
-      ]);
+  /** Lookups that feed the filter dropdowns and the add-doctor modal. */
+  const departmentsQuery = departmentQueries.useList({ limit: 100, is_active: true });
+  const allDoctorsQuery = doctorQueries.useList({ limit: 100 });
 
-      setDepartments(departmentResult.data);
-      setKnownDoctorUserIds(doctorResult.data.map((doctor) => doctor.user_id));
+  const departments = useMemo(() => departmentsQuery.data?.data ?? [], [departmentsQuery.data]);
 
-      const uniqueSpecializations = Array.from(
+  const knownDoctorUserIds = useMemo(
+    () => (allDoctorsQuery.data?.data ?? []).map((doctor) => doctor.user_id),
+    [allDoctorsQuery.data]
+  );
+
+  const specializations = useMemo(
+    () =>
+      Array.from(
         new Set(
-          doctorResult.data
+          (allDoctorsQuery.data?.data ?? [])
             .map((doctor) => doctor.specialization?.trim())
             .filter((value): value is string => Boolean(value))
         )
-      ).sort((a, b) => a.localeCompare(b));
-      setSpecializations(uniqueSpecializations);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Something went wrong');
-    }
-  }, []);
+      ).sort((a, b) => a.localeCompare(b)),
+    [allDoctorsQuery.data]
+  );
 
+  // React Query reports an error but does not announce it; keep the toast.
+  const loadError = doctorsQuery.error ?? departmentsQuery.error ?? allDoctorsQuery.error;
   useEffect(() => {
-    void loadReferenceData();
-  }, [loadReferenceData]);
+    if (loadError) {
+      toast.error(loadError instanceof Error ? loadError.message : 'Something went wrong');
+    }
+  }, [loadError]);
 
   const columns = useMemo<DataTableColumn<HmsDoctor>[]>(
     () => [
@@ -314,8 +308,8 @@ export default function DoctorListPage() {
         onClose={() => setShowAddModal(false)}
         onCreated={(doctor) => {
           setShowAddModal(false);
-          void loadDoctors();
-          void loadReferenceData();
+          void doctorsQuery.refetch();
+          void allDoctorsQuery.refetch();
           navigate(`/hospital/doctors/${doctor.id}`);
         }}
       />

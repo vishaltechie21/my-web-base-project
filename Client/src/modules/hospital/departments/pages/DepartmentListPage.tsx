@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { hospitalDepartmentApi, hospitalDoctorApi } from '@shared/api/hospitalApi';
-import type { HmsDepartment, HmsDoctor } from '@hospital/types';
+import { departmentQueries, doctorQueries } from '@hospital/shared/hooks/hospitalQueries';
+import type { HmsDepartment } from '@hospital/types';
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable';
 import PageHeader from '@shared/components/ui/PageHeader';
 import StatusBadge from '@shared/components/ui/StatusBadge';
@@ -15,44 +15,37 @@ import { doctorIdentity } from '@hospital/doctors/components/doctorFormat';
 export default function DepartmentListPage() {
   const navigate = useNavigate();
 
-  const [departments, setDepartments] = useState<HmsDepartment[]>([]);
-  const [doctors, setDoctors] = useState<HmsDoctor[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Both lists come from React Query now, so they are cached, shared with any
+  // other screen asking for the same thing, and refetched after a write
+  // instead of by hand.
+  const departmentsQuery = departmentQueries.useList({ limit: 100 });
+  const doctorsQuery = doctorQueries.useList({ limit: 100 });
+
+  // Memoised so the identity only changes when the data does: the head-doctor
+  // map below depends on `doctors`, and a fresh array every render would
+  // rebuild it every render.
+  const departments = useMemo(() => departmentsQuery.data?.data ?? [], [departmentsQuery.data]);
+  const doctors = useMemo(() => doctorsQuery.data?.data ?? [], [doctorsQuery.data]);
+  const loading = departmentsQuery.isPending;
+
+  const deactivate = departmentQueries.useRemove();
+  const deactivating = deactivate.isPending;
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<HmsDepartment | null>(null);
 
   const [pendingDeactivate, setPendingDeactivate] = useState<HmsDepartment | null>(null);
-  const [deactivating, setDeactivating] = useState(false);
   /** A 409 from the server (upcoming appointments) is shown in full, not swallowed. */
   const [blockedMessage, setBlockedMessage] = useState<string | null>(null);
 
-  const loadDepartments = useCallback(async () => {
-    setLoading(true);
-    try {
-      const result = await hospitalDepartmentApi.list({ limit: 100 });
-      setDepartments(result.data);
-    } catch (err) {
-      setDepartments([]);
-      toast.error(err instanceof Error ? err.message : 'Something went wrong');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const loadDoctors = useCallback(async () => {
-    try {
-      const result = await hospitalDoctorApi.list({ limit: 100 });
-      setDoctors(result.data);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Something went wrong');
-    }
-  }, []);
-
+  // React Query surfaces an error but does not announce it; keep the toast the
+  // page showed before.
+  const loadError = departmentsQuery.error ?? doctorsQuery.error;
   useEffect(() => {
-    void loadDepartments();
-    void loadDoctors();
-  }, [loadDepartments, loadDoctors]);
+    if (loadError) {
+      toast.error(loadError instanceof Error ? loadError.message : 'Something went wrong');
+    }
+  }, [loadError]);
 
   /** `head_doctor_id` stores a user id, so doctors are matched on `user_id`. */
   const headDoctorNames = useMemo(() => {
@@ -65,13 +58,12 @@ export default function DepartmentListPage() {
 
   const handleDeactivate = async () => {
     if (!pendingDeactivate) return;
-    setDeactivating(true);
     setBlockedMessage(null);
     try {
-      await hospitalDepartmentApi.remove(pendingDeactivate.id);
+      await deactivate.mutateAsync(pendingDeactivate.id);
       toast.success(`${pendingDeactivate.name} deactivated`);
       setPendingDeactivate(null);
-      await loadDepartments();
+      // No manual reload: useRemove invalidates the department list itself.
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Something went wrong';
       // 409: upcoming appointments still reference this department.
@@ -80,8 +72,6 @@ export default function DepartmentListPage() {
         setPendingDeactivate(null);
       }
       toast.error(message);
-    } finally {
-      setDeactivating(false);
     }
   };
 
@@ -294,7 +284,7 @@ export default function DepartmentListPage() {
         onSaved={() => {
           setModalOpen(false);
           setEditing(null);
-          void loadDepartments();
+          void departmentsQuery.refetch();
         }}
       />
 

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { hospitalDoctorApi, hospitalPrescriptionApi } from '@shared/api/hospitalApi';
-import type { HmsDoctor, HmsListQuery, HmsPrescription } from '@hospital/types';
+import { doctorQueries, prescriptionQueries } from '@hospital/shared/hooks/hospitalQueries';
+import type { HmsListQuery, HmsPrescription } from '@hospital/types';
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable';
 import PageHeader from '@shared/components/ui/PageHeader';
 import StatusBadge from '@shared/components/ui/StatusBadge';
@@ -24,12 +24,7 @@ const PAGE_SIZE = 20;
 export default function PrescriptionListPage() {
   const navigate = useNavigate();
 
-  const [prescriptions, setPrescriptions] = useState<HmsPrescription[]>([]);
-  const [doctors, setDoctors] = useState<HmsDoctor[]>([]);
-  const [loading, setLoading] = useState(true);
-
   const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
 
   const [patientId, setPatientId] = useState('');
   const [patientLabel, setPatientLabel] = useState<string | null>(null);
@@ -44,43 +39,35 @@ export default function PrescriptionListPage() {
     setPage(1);
   }, [patientId, doctorId, status, fromDate, toDate]);
 
-  const loadPrescriptions = useCallback(async () => {
-    setLoading(true);
-    try {
-      const query: HmsListQuery = { page, limit: PAGE_SIZE };
-      if (patientId) query.patientId = patientId;
-      if (doctorId !== 'all') query.doctorId = doctorId;
-      if (status !== 'all') query.status = status;
-      if (fromDate) query.from = fromDate;
-      if (toDate) query.to = toDate;
-
-      const result = await hospitalPrescriptionApi.list(query);
-      setPrescriptions(result.data);
-      setTotal(result.total);
-    } catch (err) {
-      setPrescriptions([]);
-      setTotal(0);
-      toast.error(err instanceof Error ? err.message : 'Something went wrong');
-    } finally {
-      setLoading(false);
-    }
+  /** The filters are the cache key; see DoctorListPage for why that matters. */
+  const query = useMemo<HmsListQuery>(() => {
+    const next: HmsListQuery = { page, limit: PAGE_SIZE };
+    if (patientId) next.patientId = patientId;
+    if (doctorId !== 'all') next.doctorId = doctorId;
+    if (status !== 'all') next.status = status;
+    if (fromDate) next.from = fromDate;
+    if (toDate) next.to = toDate;
+    return next;
   }, [page, patientId, doctorId, status, fromDate, toDate]);
 
-  useEffect(() => {
-    void loadPrescriptions();
-  }, [loadPrescriptions]);
+  const prescriptionsQuery = prescriptionQueries.useList(query);
+  const prescriptions = useMemo(
+    () => prescriptionsQuery.data?.data ?? [],
+    [prescriptionsQuery.data]
+  );
+  const total = prescriptionsQuery.data?.total ?? 0;
+  const loading = prescriptionsQuery.isPending;
 
+  /** Feeds the doctor filter. Shared with every other screen asking for it. */
+  const doctorsQuery = doctorQueries.useList({ limit: 100 });
+  const doctors = useMemo(() => doctorsQuery.data?.data ?? [], [doctorsQuery.data]);
+
+  const loadError = prescriptionsQuery.error ?? doctorsQuery.error;
   useEffect(() => {
-    const loadDoctors = async () => {
-      try {
-        const result = await hospitalDoctorApi.list({ limit: 100 });
-        setDoctors(result.data);
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : 'Something went wrong');
-      }
-    };
-    void loadDoctors();
-  }, []);
+    if (loadError) {
+      toast.error(loadError instanceof Error ? loadError.message : 'Something went wrong');
+    }
+  }, [loadError]);
 
   const columns = useMemo<DataTableColumn<HmsPrescription>[]>(
     () => [

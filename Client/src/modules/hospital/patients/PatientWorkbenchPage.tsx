@@ -10,6 +10,7 @@ import {
   type WorkbenchMode,
 } from '@shared/components/workbench';
 import { hospitalPatientApi } from '@shared/api/hospitalApi';
+import { patientQueries } from '@hospital/shared/hooks/hospitalQueries';
 import { useDebounce } from '@shared/hooks/useDebounce';
 import { errorMessage } from '@shared/utils/errorMessage';
 import type { HmsPatient } from '@hospital/types';
@@ -46,14 +47,7 @@ export default function PatientWorkbenchPage() {
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [sort, setSort] = useState<RecordSort | null>({ key: 'created_at', direction: 'desc' });
 
-  const [rows, setRows] = useState<HmsPatient[]>([]);
-  const [total, setTotal] = useState(0);
   const [counts, setCounts] = useState<Record<string, number | undefined>>({});
-  const [listLoading, setListLoading] = useState(true);
-  // Kept so a failed load does not masquerade as an empty result set. The
-  // toast fires once and fades; the table would otherwise sit there saying
-  // nothing matched, which is a different thing from not being able to ask.
-  const [listError, setListError] = useState<string | null>(null);
 
   // A new search or filter always restarts at page 1. Adjusting during render
   // keeps the fetch below from firing once for the stale page.
@@ -76,27 +70,20 @@ export default function PatientWorkbenchPage() {
     [page, limit, debouncedSearch, sort, chip]
   );
 
-  const loadList = useCallback(async () => {
-    setListLoading(true);
-    try {
-      const result = await hospitalPatientApi.list(query);
-      setRows(result.data ?? []);
-      setListError(null);
-      setTotal(result.total ?? 0);
-    } catch (err) {
-      const message = errorMessage(err);
-      toast.error(message);
-      setListError(message);
-      setRows([]);
-      setTotal(0);
-    } finally {
-      setListLoading(false);
-    }
-  }, [query]);
+  const listQuery = patientQueries.useList(query);
+
+  const rows = useMemo(() => listQuery.data?.data ?? [], [listQuery.data]);
+  const total = listQuery.data?.total ?? 0;
+  const listLoading = listQuery.isPending;
+
+  // Kept so a failed load does not masquerade as an empty result set. The
+  // toast fires once and fades; the table would otherwise sit there saying
+  // nothing matched, which is a different thing from not being able to ask.
+  const listError = listQuery.error ? errorMessage(listQuery.error) : null;
 
   useEffect(() => {
-    void loadList();
-  }, [loadList]);
+    if (listQuery.error) toast.error(errorMessage(listQuery.error));
+  }, [listQuery.error]);
 
   /**
    * Chip counts come from three one-row probes rather than the list call,
@@ -156,11 +143,11 @@ export default function PatientWorkbenchPage() {
         );
       }
       setSelectedId(result.patient.id);
-      void loadList();
+      void listQuery.refetch();
     } catch (err) {
       toast.error(errorMessage(err));
     }
-  }, [form, loadList]);
+  }, [form, listQuery]);
 
   const handleDelete = useCallback(async () => {
     if (!selectedId) return;
@@ -173,11 +160,11 @@ export default function PatientWorkbenchPage() {
       toast.success('Patient deactivated');
       setSelectedId(null);
       setMode('search');
-      void loadList();
+      void listQuery.refetch();
     } catch (err) {
       toast.error(errorMessage(err));
     }
-  }, [selectedId, form.record, loadList]);
+  }, [selectedId, form.record, listQuery]);
 
   const handleExport = useCallback(
     async (format: ExportFormat) => {
