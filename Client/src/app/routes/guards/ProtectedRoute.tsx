@@ -3,7 +3,7 @@ import { Navigate } from 'react-router-dom'
 import { useAuth } from '@core/auth/auth-context'
 import { useProfile } from '@shared/hooks/useProfile'
 import { supabase } from '@core/supabase/client'
-import { clearStoredSession } from '@core/auth/sessionPersistence'
+import { clearActiveTabSession, getStoredSession } from '@core/auth/sessionPersistence'
 import Loader from '@shared/components/Loader'
 
 export function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -33,7 +33,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
           if (!orgError && orgData && orgData.status === 'suspended') {
             setOrgSuspended(true)
             // Clear session and redirect to login
-            clearStoredSession()
+            clearActiveTabSession(getStoredSession()?.storageType ?? null)
             window.dispatchEvent(new CustomEvent('sessionUpdated'))
           }
         } catch (error) {

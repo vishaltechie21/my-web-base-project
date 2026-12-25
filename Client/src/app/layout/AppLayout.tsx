@@ -29,7 +29,7 @@ import { TabsProvider } from '@app/providers/TabsContext'
 import WorkspaceTabBar from './tabs/WorkspaceTabBar'
 import TableCompactEnhancer from './TableCompactEnhancer'
 import GlobalCommandPalette from './GlobalCommandPalette'
-import { clearStoredSession } from '@core/auth/sessionPersistence'
+import { clearActiveTabSession, getStoredSession } from '@core/auth/sessionPersistence'
 import { readStoredSessionRaw } from '@core/http/api'
 
 export default function AppLayout() {
@@ -129,7 +129,7 @@ export default function AppLayout() {
         })
       } catch (e) {
         console.error('Error parsing session:', e)
-        clearStoredSession()
+        clearActiveTabSession(getStoredSession()?.storageType ?? null)
       }
     }
   }, [normalizeRole])

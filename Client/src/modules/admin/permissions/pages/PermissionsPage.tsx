@@ -11,6 +11,7 @@ import HierarchyVisibilityGrantsPanel from "@admin/organizations/components/Hier
 import Swal from "sweetalert2";
 import { usePermissions } from "@core/auth/permissions-context";
 import { useAuthorizationAccess, useAuthorization } from "@core/auth/authorization-context";
+import { readStoredSessionRaw } from "@core/http/api";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
 
@@ -23,7 +24,7 @@ const ROLE_OPTIONS: { value: CrmRole; label: string }[] = [
 ];
 
 const getAuthToken = () => {
-  const session = localStorage.getItem("user_session");
+  const session = readStoredSessionRaw();
   if (!session) return null;
   try {
     const parsed = JSON.parse(session);

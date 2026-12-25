@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { useAuth } from '@core/auth/auth-context'
 import { useSocketContext } from './useSocketContext'
+import { readStoredSessionRaw } from '@core/http/api'
 
 export type ActivityType = 'page_view' | 'action' | 'api_call' | 'login' | 'logout' | 'error'
 
@@ -27,7 +28,7 @@ export const useActivityLog = () => {
     }
 
     try {
-      const savedSession = localStorage.getItem('user_session')
+      const savedSession = readStoredSessionRaw()
       if (!savedSession) return
       const { session_id } = JSON.parse(savedSession)
 
@@ -77,7 +78,7 @@ export const useActivityLog = () => {
     // HIGH PRIORITY: Immediate delivery via socket
     if (activityType === 'login' || activityType === 'logout') {
       if (isConnected && socket) {
-        const savedSession = localStorage.getItem('user_session')
+        const savedSession = readStoredSessionRaw()
         const sessionId = savedSession ? JSON.parse(savedSession).session_id : null
         socket.emit('log-activity', { ...logEntry, session_id: sessionId });
       }

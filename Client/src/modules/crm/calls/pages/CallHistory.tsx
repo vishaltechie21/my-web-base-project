@@ -12,7 +12,7 @@ import { getTeamScopeUserIds, hasTeamVisibility } from '@shared/utils/teamVisibi
 import Swal from 'sweetalert2';
 import StatCard from '@shared/components/StatCards';
 import { formatCallTime } from '@crm/calls/utils/timeFormat';
-import { API_BASE_URL } from '@core/http/api';
+import { API_BASE_URL, readStoredSessionRaw } from '@core/http/api';
 import { CALL_EXPORT_FIELDS, ExportUtils } from '@crm/leads/utils/exportUtils';
 import { FieldSelectionModal } from '@shared/components/modals/FieldSelectionModal';
 import ZohoStyleFilterPanel from '@shared/components/filters/FilterSlidebar';
@@ -335,7 +335,7 @@ export default function CallHistoryPage() {
 
             let playUrl = url;
             if (url && url.startsWith('http:')) {
-                const savedSession = localStorage.getItem('user_session');
+                const savedSession = readStoredSessionRaw();
                 let token = '';
                 if (savedSession) {
                     try {

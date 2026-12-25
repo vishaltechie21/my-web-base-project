@@ -37,15 +37,16 @@ export const API_BASE_URL = resolveApiBaseUrl();
 export const CALLERDESK_API_BASE_URL = 'https://app.callerdesk.io/api';
 
 /**
- * Read the saved session from localStorage ("Remember me") or sessionStorage.
+ * Read the saved session from sessionStorage (per-tab session) or localStorage ("Remember me").
+ * Respects `auth_detached === '1'` so a logged-out isolated tab does not fall back to localStorage.
  * Use this everywhere instead of reading storage directly.
  */
 export function readStoredSessionRaw(): string | null {
   try {
-    return (
-      localStorage.getItem('user_session') ??
-      sessionStorage.getItem('user_session')
-    );
+    const sessionRaw = sessionStorage.getItem('user_session');
+    if (sessionRaw) return sessionRaw;
+    if (sessionStorage.getItem('auth_detached') === '1') return null;
+    return localStorage.getItem('user_session');
   } catch (e) {
     console.error('Storage access failed', e);
     return null;

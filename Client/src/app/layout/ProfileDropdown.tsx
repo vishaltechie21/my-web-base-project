@@ -175,6 +175,18 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
                   <span>Profile Settings</span>
                 </button>
 
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsOpen(false)
+                    window.open('/login?new=1', '_blank', 'noopener,noreferrer')
+                  }}
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors duration-150 text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 cursor-pointer"
+                >
+                  <i className="fa-solid fa-user-plus w-4 text-neutral-400" aria-hidden />
+                  <span>Log in as another user (new tab)</span>
+                </button>
+
 
                 {/*
                   Returns null unless the app can actually be installed, so on

@@ -1,4 +1,4 @@
-import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
+import { API_BASE_URL, getAuthHeaders, readStoredSessionRaw } from '@core/http/api'
 import type {
   AttendanceRecord,
   AttendanceSummary,
@@ -168,7 +168,7 @@ export class HrmsDashboardService {
   }
   private static buildHeaders(organizationId?: string | null): HeadersInit {
     const authHeaders = getAuthHeaders();
-    const savedSession = localStorage.getItem('user_session')
+    const savedSession = readStoredSessionRaw()
     const headers: HeadersInit = {
       ...authHeaders
     }

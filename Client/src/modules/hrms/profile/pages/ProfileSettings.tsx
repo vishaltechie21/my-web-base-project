@@ -10,6 +10,7 @@ import Loader from '@shared/components/Loader'
 import { PageHeader } from '@shared/components/ui/PageHeader'
 import { UploadService } from '@shared/api/uploadService'
 import { Button, FormField, Input, EntryForm } from '@shared/components/ui'
+import { getBrowserStorage, getStoredSession, USER_SESSION_KEY } from '@core/auth/sessionPersistence'
 
 export default function HrmsProfileSettings() {
   const { data: profile, loading: profileLoading } = useProfile()
@@ -194,14 +195,19 @@ export default function HrmsProfileSettings() {
         throw error
       }
 
-      // Update local session
-      const savedSession = localStorage.getItem('user_session')
-      if (savedSession) {
-        const parsed = JSON.parse(savedSession)
-        parsed.name = formData.name
-        parsed.email = formData.email
-        parsed.profile_image = finalImageUrl
-        localStorage.setItem('user_session', JSON.stringify(parsed))
+      // Update active tab session
+      const storedSession = getStoredSession()
+      if (storedSession) {
+        const updated = {
+          ...storedSession.session,
+          name: formData.name,
+          email: formData.email,
+          profile_image: finalImageUrl,
+        }
+        getBrowserStorage(storedSession.storageType)?.setItem(
+          USER_SESSION_KEY,
+          JSON.stringify(updated),
+        )
       }
 
       window.dispatchEvent(new CustomEvent('profile-image-preview', { detail: { image: finalImageUrl } }))

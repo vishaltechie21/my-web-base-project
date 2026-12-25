@@ -191,6 +191,18 @@ export function watchScreens(): void {
 
   for (const name of FORGET_EVENTS) window.addEventListener(name, forgetReads)
   window.addEventListener('storage', (event) => {
-    if (event.key === 'user_session') forgetReads()
+    if (event.key === 'user_session') {
+      try {
+        if (
+          sessionStorage.getItem('user_session') ||
+          sessionStorage.getItem('auth_detached') === '1'
+        ) {
+          return
+        }
+      } catch {
+        // ignore
+      }
+      forgetReads()
+    }
   })
 }

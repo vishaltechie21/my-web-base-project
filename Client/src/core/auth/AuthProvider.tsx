@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AuthContext } from './auth-context'
 import type { AuthContextValue } from './auth-context'
 import { API_BASE_URL, fetchWithTimeout } from '@core/http/api'
 import { getClientIp } from './clientIp'
 import { useVisibleInterval } from '@shared/hooks/useVisibleInterval'
-import { clearStoredSession, getStoredSession, isStoredTokenExpired, persistSession, type SessionStorageType } from './sessionPersistence'
+import { clearActiveTabSession, getStoredSession, isStoredTokenExpired, persistSession, type SessionStorageType } from './sessionPersistence'
 
 /**
  * Only an idle page depends on this check: any API call made with a revoked
@@ -51,16 +51,18 @@ function getInitialSession(): UnifiedSession | null {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<UnifiedSession | null>(getInitialSession)
   const [loading, setLoading] = useState<boolean>(() => !getInitialSession())
+  const storageTypeRef = useRef<SessionStorageType | null>(
+    getStoredSession<UnifiedSession>()?.storageType ?? null,
+  )
 
   useEffect(() => {
     let isMounted = true
-    let sessionStorageType: SessionStorageType | null = null
 
     async function init() {
       try {
         const storedSession = getStoredSession<UnifiedSession>()
         const savedSession = storedSession?.session
-        sessionStorageType = storedSession?.storageType ?? null
+        storageTypeRef.current = storedSession?.storageType ?? null
 
         if (savedSession?.token) {
           try {
@@ -71,7 +73,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             }, 6000)
 
             if (await isDefinitiveSessionRejection(response)) {
-              clearStoredSession()
+              clearActiveTabSession(storageTypeRef.current)
+              storageTypeRef.current = null
               if (isMounted) setSession(null)
               return
             }
@@ -86,10 +89,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 }
                 if (isMounted) {
                   setSession(validSession)
-                  persistSession(validSession, sessionStorageType === 'local')
+                  const currentStorage = storageTypeRef.current
+                  storageTypeRef.current = persistSession(
+                    validSession,
+                    currentStorage === 'local',
+                    { isolateTab: currentStorage === 'session' },
+                  )
                 }
               } else if (isStoredTokenExpired()) {
-                clearStoredSession()
+                clearActiveTabSession(storageTypeRef.current)
+                storageTypeRef.current = null
                 if (isMounted) setSession(null)
               } else if (isMounted) {
                 setSession(savedSession)
@@ -114,7 +123,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       } catch (_e) {
         void _e
-        clearStoredSession()
+        clearActiveTabSession(storageTypeRef.current)
+        storageTypeRef.current = null
         if (isMounted) setSession(null)
       } finally {
         if (isMounted) setLoading(false)
@@ -140,7 +150,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (await isDefinitiveSessionRejection(response)) {
         setSession(null)
-        clearStoredSession()
+        clearActiveTabSession(storageTypeRef.current)
+        storageTypeRef.current = null
         window.dispatchEvent(new CustomEvent('sessionUpdated'))
       }
     } catch (_e) {
@@ -213,7 +224,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         (typeof message === 'string' && /revoked|invalid or expired|token expired|jwt expired/i.test(message))
       if (isSessionFailure) {
         setSession(null)
-        clearStoredSession()
+        clearActiveTabSession(storageTypeRef.current)
+        storageTypeRef.current = null
         window.dispatchEvent(new CustomEvent('sessionUpdated'))
       }
     }
@@ -239,7 +251,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             const errText = `${data?.error ?? ''} ${data?.message ?? ''}`
             if (/revoked|invalid or expired token/i.test(errText)) {
               setSession(null)
-              clearStoredSession()
+              clearActiveTabSession(storageTypeRef.current)
+              storageTypeRef.current = null
               window.dispatchEvent(new CustomEvent('sessionUpdated'))
             }
           } catch (_e) {
@@ -275,7 +288,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       loading,
       isAuthenticated,
       currentRole,
-      async signInWithPassword({ email, password, rememberMe }: { email: string; password: string; rememberMe: boolean }) {
+      async signInWithPassword({ email, password, rememberMe, isolateTab }: { email: string; password: string; rememberMe: boolean; isolateTab?: boolean }) {
         try {
           const clientCity: string | null = null;
           const clientCountry: string | null = null;
@@ -305,7 +318,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
 
           setSession(newSession)
-          persistSession(newSession, rememberMe)
+          storageTypeRef.current = persistSession(newSession, rememberMe, { isolateTab })
 
           // Notify components of session update
           setTimeout(() => {
@@ -334,7 +347,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
         }
         setSession(null)
-        clearStoredSession()
+        clearActiveTabSession(storageTypeRef.current)
+        storageTypeRef.current = null
         setTimeout(() => {
           window.dispatchEvent(new CustomEvent('sessionUpdated'))
         }, 0)

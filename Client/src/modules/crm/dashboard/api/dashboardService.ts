@@ -1,7 +1,7 @@
 import { mapToCrmUserProfile, type CrmUserProfile } from '@shared/types/user'
 import { normalizeRole } from '@shared/types/user'
 import type { Database } from '@shared/types/db'
-import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
+import { API_BASE_URL, getAuthHeaders, readStoredSessionRaw } from '@core/http/api'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 type UserRow = Database['public']['Tables']['users']['Row']
@@ -139,7 +139,7 @@ const BASE_URL = `${API_BASE_URL}/api/crm/dashboard`
 
 function buildCrmDashboardHeaders(): HeadersInit {
   const authHeaders = getAuthHeaders();
-  const savedSession = localStorage.getItem('user_session');
+  const savedSession = readStoredSessionRaw();
   
   if (savedSession) {
     try {

@@ -12,7 +12,7 @@ import { useAuthorizationAccess } from '@core/auth/authorization-context';
 import { useAuth } from '@core/auth/auth-context';
 import { resolveHomeRoute, resolveDashboardRoute } from '@shared/utils/resolveHomeRoute';
 import { getCanonicalRoute } from '@shared/utils/canonicalRoutes';
-import { clearStoredSession, isStoredTokenExpired } from '@core/auth/sessionPersistence';
+import { clearActiveTabSession, getStoredSession, isStoredTokenExpired } from '@core/auth/sessionPersistence';
 import {
   ACCOUNTS_ROUTE_PATHS,
   ADMIN_ROUTE_PATHS,
@@ -157,7 +157,7 @@ function SessionFailure({ error }: { error?: string | null }) {
 
   useEffect(() => {
     if (!expired) return;
-    clearStoredSession();
+    clearActiveTabSession(getStoredSession()?.storageType ?? null);
     // A full page load rather than <Navigate>: clearing storage does not reset
     // the in-memory auth state, and Login sends anything it still considers
     // authenticated straight back to "/", which would bounce forever.

@@ -11,6 +11,7 @@ import { getSidebarAccess } from '@shared/utils/navAccess'
 import { canViewTeamSessions, canViewPerformanceReports } from '@shared/utils/teamSessionAccess'
 import { getInventoryProjectsPath } from '@shared/utils/unitsAccess'
 import { UserService } from '@shared/api/userService'
+import { readStoredSessionRaw } from '@core/http/api'
 import Avatar from '@shared/components/Avatar'
 
 type DisabledAttemptHandler = (to?: string) => void
@@ -250,7 +251,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
     }
     const handleSessionUpdate = () => {
       try {
-        const savedSession = localStorage.getItem('user_session')
+        const savedSession = readStoredSessionRaw()
         if (savedSession) {
           const parsed = JSON.parse(savedSession)
           if (parsed.profile_image) {

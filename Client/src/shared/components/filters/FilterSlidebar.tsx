@@ -5,6 +5,7 @@ import { NumberInput } from '@shared/components/NumberInput'
 import { formatDate } from '@shared/utils/dateFormat'
 import { UI_TERMINOLOGY } from '@shared/constants/terminology'
 import { useProfile } from '@shared/hooks/useProfile'
+import { readStoredSessionRaw } from '@core/http/api'
 import { getVisibleTeamIds, hasTeamVisibility } from '@shared/utils/teamVisibility'
 import type { PageAgentOption } from '@shared/utils/pageAgentOptions'
 export type { PageAgentOption }
@@ -347,7 +348,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       // If no organizationId is provided but user is an organization/manager/agent, 
       // we might need to fetch it from their profile if not passed in props
       if (!effectiveOrgId && userRole !== 'administrator') {
-        const savedSession = localStorage.getItem('user_session')
+        const savedSession = readStoredSessionRaw()
         if (savedSession) {
           try {
             const parsed = JSON.parse(savedSession)

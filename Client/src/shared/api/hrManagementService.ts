@@ -1,4 +1,5 @@
-import { API_BASE_URL } from '@core/http/api'
+import { API_BASE_URL, readStoredSessionRaw } from '@core/http/api'
+import { clearActiveTabSession, getStoredSession } from '@core/auth/sessionPersistence'
 import type { CrmRole, OrganizationPermission } from '@shared/types/user'
 export interface HrUser {
   id: string
@@ -111,7 +112,7 @@ export class HrManagementService {
     'id,name,email,role,status,organization_id,created_at,updated_at,department,designation,hr_manager_id,permissions'
 
   private static getAuthHeaders(): HeadersInit {
-    const savedSession = localStorage.getItem('user_session')
+    const savedSession = readStoredSessionRaw()
     let token = ''
     let userId = ''
     let userRole = ''
@@ -139,7 +140,7 @@ export class HrManagementService {
   }
 
   private static getSessionContext(): SessionContext {
-    const savedSession = localStorage.getItem('user_session')
+    const savedSession = readStoredSessionRaw()
     if (savedSession) {
       try {
         const session = JSON.parse(savedSession) as {
@@ -154,7 +155,7 @@ export class HrManagementService {
         }
       } catch (error) {
         console.error('Error parsing session:', error)
-        localStorage.removeItem('user_session')
+        clearActiveTabSession(getStoredSession()?.storageType ?? null)
       }
     }
 

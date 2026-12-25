@@ -10,6 +10,7 @@ import { useNavigationGuard } from "@shared/hooks/useNavigationGuard";
 import { hasTeamVisibility } from "@shared/utils/teamVisibility";
 import { isHrmsTeamOnly } from "@shared/utils/hrmsTeamOnly";
 import { SessionContextApi } from "@core/auth/sessionContextService";
+import { readStoredSessionRaw } from "@core/http/api";
 import Avatar from "@shared/components/Avatar";
 
 type DisabledAttemptHandler = (to?: string) => void;
@@ -224,7 +225,7 @@ export default function HRMSSidebarNav({
     };
     const handleSessionUpdate = () => {
       try {
-        const savedSession = localStorage.getItem('user_session');
+        const savedSession = readStoredSessionRaw();
         if (savedSession) {
           const parsed = JSON.parse(savedSession);
           if (parsed.profile_image) {

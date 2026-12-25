@@ -1,6 +1,6 @@
 import type { FormEvent, ChangeEvent } from 'react'
 import { useState, useRef, useEffect } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { useAuth } from '@core/auth/auth-context'
 import { startClientIpLookup } from '@core/auth/clientIp'
 import { validatePasswordLength } from '@shared/utils/inputSanitizers'
@@ -29,6 +29,8 @@ export default function Login({ variant = 'default' }: { variant?: 'default' | '
   const [door, setDoor] = useState<HospitalDoor>('doctor')
   const { signInWithPassword, isAuthenticated, loading: authLoading } = useAuth()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const isNewTabLogin = searchParams.get('new') === '1'
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -40,8 +42,8 @@ export default function Login({ variant = 'default' }: { variant?: 'default' | '
   const passwordInputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
-    if (!authLoading && isAuthenticated) navigate('/', { replace: true })
-  }, [authLoading, isAuthenticated, navigate])
+    if (!authLoading && isAuthenticated && !isNewTabLogin) navigate('/', { replace: true })
+  }, [authLoading, isAuthenticated, isNewTabLogin, navigate])
 
   useEffect(startClientIpLookup, [])
 
@@ -60,7 +62,12 @@ export default function Login({ variant = 'default' }: { variant?: 'default' | '
     }
     setSubmitting(true)
     setError(null)
-    const { error } = await signInWithPassword({ email, password, rememberMe })
+    const { error } = await signInWithPassword({
+      email,
+      password,
+      rememberMe,
+      isolateTab: isNewTabLogin,
+    })
     setSubmitting(false)
     if (error) {
       setError(error)
@@ -120,6 +127,12 @@ export default function Login({ variant = 'default' }: { variant?: 'default' | '
 
         {/* Card */}
         <div className="rounded-2xl border border-slate-200/80 bg-white p-7 shadow-sm sm:p-8">
+          {isNewTabLogin && (
+            <div className="mb-4 flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">
+              <i className="fas fa-circle-info mt-0.5 shrink-0 text-sky-600" aria-hidden="true" />
+              <span>This sign-in applies only to this tab. Your other open tabs will stay signed in.</span>
+            </div>
+          )}
           <AnimatePresence mode="wait">
             {error && (
               <motion.div

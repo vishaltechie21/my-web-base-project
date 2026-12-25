@@ -5,13 +5,25 @@ import { mapToCrmUserProfile } from '@shared/types/user'
 import { supabase } from '@core/supabase/client'
 import { readStoredSessionRaw, withTimeout } from '@core/http/api'
 
+import { AUTH_DETACHED_KEY, clearActiveTabSession, getStoredSession, USER_SESSION_KEY } from '@core/auth/sessionPersistence'
+
 const PROFILE_TIMEOUT_MS = 10000
 const ORG_TOKEN_TIMEOUT_MS = 8000
 
+function isTabIsolated(): boolean {
+  try {
+    return (
+      Boolean(sessionStorage.getItem(USER_SESSION_KEY)) ||
+      sessionStorage.getItem(AUTH_DETACHED_KEY) === '1'
+    )
+  } catch {
+    return false
+  }
+}
+
 function clearBrokenSession() {
   try {
-    localStorage.removeItem('user_session')
-    sessionStorage.removeItem('user_session')
+    clearActiveTabSession(getStoredSession()?.storageType ?? (isTabIsolated() ? 'session' : 'local'))
   } catch {
     // ignore
   }
@@ -181,7 +193,7 @@ if (typeof window !== 'undefined') {
   })
 
   window.addEventListener('storage', (e: StorageEvent) => {
-    if (e.key === 'user_session') {
+    if (e.key === 'user_session' && !isTabIsolated()) {
       invalidateProfileCache()
       fetchSharedProfile(true)
     }
