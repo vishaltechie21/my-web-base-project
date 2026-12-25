@@ -15,6 +15,12 @@ import { ProjectAgentController } from './projectAgentController.js';
 import { userCanReceiveLeadTransfers } from '../authorization/leadAuthorization.js';
 import { canAssignHrmsTeamOnly } from '../authorization/hrmsTeamOnly.js';
 import { stripPermissionsForFeatures } from '../authorization/roleEntitlementDefaults.js';
+import {
+  callerOrganization,
+  canEditAccount,
+  normalizeRole,
+  refuseAssignment,
+} from '../authorization/userAssignment.js';
 
 interface CreateOrganizationRequest {
   name: string;
@@ -1101,7 +1107,7 @@ export class UserController {
         name,
         email,
         password,
-        role,
+        role: requestedRole,
         organization_id,
         reporting_manager_id,
         designation,
@@ -1110,6 +1116,7 @@ export class UserController {
         projectIds,
         ...extra
       } = req.body;
+      const role = normalizeRole(requestedRole);
 
       if (!callerId || !callerRole) {
         res.status(401).json({ success: false, error: 'Unauthorized' });
@@ -1123,7 +1130,13 @@ export class UserController {
       }
 
       // Organization ID determination
-      const orgId = organization_id || (callerRole === 'organization' ? callerId : typed.organizationId);
+      const caller = { userId: callerId, role: callerRole, organizationId: typed.organizationId };
+      const refusal = refuseAssignment(caller, { role, organizationId: organization_id });
+      if (refusal) {
+        res.status(403).json({ success: false, error: refusal });
+        return;
+      }
+      const orgId = organization_id || callerOrganization(caller) || typed.organizationId;
 
       /**
        * Validate before touching the values.
@@ -1518,6 +1531,9 @@ export class UserController {
         created_at,
         updated_at,
         id,
+        // Only ever set from `password` below, never taken as sent.
+        password_hash,
+        temp_password,
         ...updateFields
       } = req.body;
 
@@ -1532,9 +1548,40 @@ export class UserController {
         return;
       }
 
+      const callerRole = (req as any).userRole || (req as any).user?.role;
+      const caller = {
+        userId: (req as any).userId,
+        role: callerRole,
+        organizationId: (req as any).organizationId,
+      };
+      if (!canEditAccount(caller, existingUser)) {
+        res.status(404).json({ success: false, error: 'User not found' });
+        return;
+      }
+      // The edit form posts every field back, so only an actual change of role
+      // or organization counts as an assignment.
+      const roleChanged =
+        role !== undefined && normalizeRole(role) !== normalizeRole(existingUser.role);
+      const organizationChanged =
+        updateFields.organization_id !== undefined &&
+        (updateFields.organization_id || null) !== (existingUser.organization_id ?? null);
+      if (organizationChanged && callerRole !== 'administrator') {
+        res.status(403).json({
+          success: false,
+          error: 'Only an administrator can move a user to another organization',
+        });
+        return;
+      }
+      if (roleChanged) {
+        const refusal = refuseAssignment(caller, { role });
+        if (refusal) {
+          res.status(403).json({ success: false, error: refusal });
+          return;
+        }
+      }
+
       // Server-side profile edit rules enforcement (Correction 5)
       // When caller is an employee or updating own self without admin/HR role, enforce portal_settings workflows
-      const callerRole = (req as any).userRole || (req as any).user?.role;
       const isCallerAdminOrHr = callerRole === 'administrator' || callerRole === 'organization' || callerRole === 'hr';
       if (!isCallerAdminOrHr && existingUser.organization_id) {
         let directFields = ['phone', 'emergency_contact', 'current_address', 'permanent_address', 'bio'];
