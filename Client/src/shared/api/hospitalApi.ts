@@ -90,21 +90,51 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 /**
  * A list endpoint, assembled back into the shape the screens expect.
  *
+ * This tolerates BOTH envelope shapes this module's controllers use:
+ *
+ *   sibling: { success, data: [...], total, page, limit, totalPages }
+ *   nested:  { success, data: { data: [...], total, page, limit, totalPages } }
+ *
+ * Patients sends the first; prescriptions, doctors, pharmacy, lab, billing and
+ * appointments send the second. Reading only one shape breaks the other half of
+ * the module, and it does not fail quietly: a nested payload read as a sibling
+ * hands the screen an object where it expects an array, which crashes on
+ * `.map` into the error boundary rather than showing an empty table. So detect
+ * the shape rather than assume it, and a controller written either way works.
+ *
  * Anything the server leaves out is derived rather than defaulted to zero: a
  * missing `total` with rows present would otherwise render an empty table.
  */
 async function getPaged<T>(path: string): Promise<HmsPaginatedResult<T>> {
-  const payload = await requestEnvelope<T[]>(path);
-  const data = payload.data ?? [];
-  const total = payload.total ?? data.length;
-  const limit = payload.limit || data.length || 1;
+  type PageFields = {
+    data?: unknown;
+    total?: number;
+    page?: number;
+    limit?: number;
+    totalPages?: number;
+  };
+
+  const payload = await requestEnvelope<unknown>(path);
+  const body = payload.data;
+
+  const isNested =
+    !Array.isArray(body) &&
+    typeof body === 'object' &&
+    body !== null &&
+    Array.isArray((body as PageFields).data);
+
+  const source: PageFields = isNested ? (body as PageFields) : (payload as PageFields);
+
+  const data = (Array.isArray(source.data) ? source.data : []) as T[];
+  const total = source.total ?? data.length;
+  const limit = source.limit || data.length || 1;
 
   return {
     data,
     total,
-    page: payload.page ?? 1,
+    page: source.page ?? 1,
     limit,
-    totalPages: payload.totalPages ?? Math.max(1, Math.ceil(total / limit)),
+    totalPages: source.totalPages ?? Math.max(1, Math.ceil(total / limit)),
   };
 }
 
