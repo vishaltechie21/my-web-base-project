@@ -212,6 +212,8 @@ export const hospitalDoctorApi = {
   list: (query?: HmsListQuery) =>
     getPaged<HmsDoctor>(`/doctors${toQueryString(query)}`),
   getById: (id: string) => get<HmsDoctor>(`/doctors/${id}`),
+  /** The signed-in user's own clinical profile, or null if they are not a doctor. */
+  me: () => get<HmsDoctor | null>('/doctors/me'),
   create: (body: Partial<HmsDoctor>) => post<HmsDoctor>('/doctors', body),
   update: (id: string, body: Partial<HmsDoctor>) => put<HmsDoctor>(`/doctors/${id}`, body),
   remove: (id: string) => del<{ id: string }>(`/doctors/${id}`),

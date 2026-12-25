@@ -34,6 +34,8 @@ const MINIMAL_COLOR_MAP: Record<string, { text: string; bar: string }> = {
   emerald: { text: 'text-[#059669]', bar: 'bg-[#059669]' },
   info: { text: 'text-[#0284C7]', bar: 'bg-[#0284C7]' },
   sky: { text: 'text-[#0284C7]', bar: 'bg-[#0284C7]' },
+  blue: { text: 'text-[#0284C7]', bar: 'bg-[#0284C7]' },
+  indigo: { text: 'text-[#4F46E5]', bar: 'bg-[#4F46E5]' },
   warning: { text: 'text-[#D97706]', bar: 'bg-[#D97706]' },
   amber: { text: 'text-[#D97706]', bar: 'bg-[#D97706]' },
   orange: { text: 'text-[#EA580C]', bar: 'bg-[#EA580C]' },
@@ -106,12 +108,12 @@ export function StatCard({
                 title="Drag to reorder"
               />
             )}
-            <span className={`text-[9px] sm:text-[10px] font-bold tracking-wider uppercase truncate ${mColor.text}`}>
+            <span className={`text-[9px] sm:text-[10px] font-bold tracking-wider uppercase leading-tight ${mColor.text}`}>
               {title}
             </span>
           </div>
           {subtext && (
-            <span className="text-[9px] text-neutral-400 font-medium truncate shrink-0">
+            <span className="text-[9px] text-neutral-400 font-medium truncate max-w-[45%] text-right">
               {subtext}
             </span>
           )}

@@ -1,9 +1,11 @@
 /** The test catalogue: what the lab offers, what it costs and how long it takes. */
-import { StatTile } from '@hospital/shared/components/StatTile';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable';
 import PageHeader from '@shared/components/ui/PageHeader';
+import { EntrySearch } from '@shared/components/workbench';
+import { useEntrySearch } from '@shared/hooks/useEntrySearch';
+import { usePermissions } from '@core/auth/permissions-context';
 import EmptyState from '@shared/components/ui/EmptyState';
 import StatusBadge from '@shared/components/ui/StatusBadge';
 import ConfirmDialog from '@shared/components/ui/ConfirmDialog';
@@ -13,7 +15,6 @@ import type { HmsLabTest } from '@hospital/types';
 import LabTestFormModal from '@hospital/lab/components/LabTestFormModal';
 import {
   errorMessage,
-  formatCount,
   formatMoney,
 } from '@hospital/lab/components/labFormat';
 
@@ -24,8 +25,8 @@ export default function LabTestCatalogPage() {
   const [category, setCategory] = useState('all');
   const [activeFilter, setActiveFilter] = useState('all');
 
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editing, setEditing] = useState<HmsLabTest | null>(null);
+  const entry = useEntrySearch<HmsLabTest>();
+  const canManage = usePermissions().hasPermission('manage_hospital_lab_catalog');
   const [deleteTarget, setDeleteTarget] = useState<HmsLabTest | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -71,20 +72,6 @@ export default function LabTestCatalogPage() {
         .some((field) => String(field).toLowerCase().includes(query));
     });
   }, [tests, search, category, activeFilter]);
-
-  const stats = useMemo(() => {
-    const active = tests.filter((test) => test.is_active !== false).length;
-    const averagePrice =
-      tests.length === 0
-        ? 0
-        : tests.reduce((sum, test) => sum + (Number(test.price) || 0), 0) / tests.length;
-    const fastest = tests.reduce<number | null>((min, test) => {
-      const hours = Number(test.turnaround_hours);
-      if (!Number.isFinite(hours)) return min;
-      return min === null ? hours : Math.min(min, hours);
-    }, null);
-    return { active, averagePrice, fastest };
-  }, [tests]);
 
   const toggleActive = async (test: HmsLabTest) => {
     setTogglingId(test.id);
@@ -211,8 +198,7 @@ export default function LabTestCatalogPage() {
       <button
         type="button"
         onClick={() => {
-          setEditing(test);
-          setModalOpen(true);
+          entry.open(test);
         }}
         title="Edit test"
         className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-neutral-300 bg-white text-neutral-600 transition-colors hover:bg-neutral-50 hover:text-primary"
@@ -258,7 +244,7 @@ export default function LabTestCatalogPage() {
   return (
     <div className="mx-auto w-full max-w-7xl space-y-4 pb-6 pt-2">
       <PageHeader
-        title="Test Catalogue"
+        title="Lab Tests"
         subtitle="Tests the lab offers, with prices, turnaround and reference ranges"
         icon="fa-solid fa-microscope"
         breadcrumbs={[
@@ -266,44 +252,21 @@ export default function LabTestCatalogPage() {
           { label: 'Laboratory' },
           { label: 'Test Catalogue' },
         ]}
-        actions={
-          <button
-            type="button"
-            onClick={() => {
-              setEditing(null);
-              setModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-primary-dark"
-          >
-            <i className="fa-solid fa-plus text-[11px]" aria-hidden />
-            Add Test
-          </button>
-        }
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="Tests" value={formatCount(tests.length)} icon="fa-vials" />
-        <StatTile
-          label="Active"
-          value={formatCount(stats.active)}
-          icon="fa-circle-check"
-          accentClass="bg-emerald-50 text-emerald-600"
-        />
-        <StatTile
-          label="Categories"
-          value={formatCount(categories.length)}
-          icon="fa-layer-group"
-          accentClass="bg-sky-50 text-sky-600"
-        />
-        <StatTile
-          label="Average price"
-          value={formatMoney(stats.averagePrice)}
-          icon="fa-indian-rupee-sign"
-          accentClass="bg-amber-50 text-amber-600"
-          hint={stats.fastest === null ? undefined : `Fastest TAT ${stats.fastest}h`}
-        />
-      </div>
-
+      <EntrySearch
+        state={entry}
+        canCreate={canManage}
+        newLabel="New test"
+        entry={
+          <LabTestFormModal
+            open
+            test={entry.record}
+            onClose={entry.close}
+            onSaved={() => void load()}
+          />
+        }
+      >
       <FilterBar
         searchValue={search}
         onSearchChange={setSearch}
@@ -338,7 +301,7 @@ export default function LabTestCatalogPage() {
         data={filtered}
         columns={columns}
         loading={loading}
-        rowActions={renderRowActions}
+        rowActions={canManage ? renderRowActions : undefined}
         rowActionsHeader="Actions"
         rowActionsClassName="text-right"
         showSearch={false}
@@ -356,7 +319,7 @@ export default function LabTestCatalogPage() {
                 ? 'Clear a filter to see the rest of the catalogue.'
                 : 'Add the tests your lab offers so they can be ordered and billed.'
             }
-            actionLabel={hasActiveFilters ? 'Clear filters' : 'Add the first test'}
+            actionLabel={hasActiveFilters ? 'Clear filters' : canManage ? 'Add the first test' : undefined}
             onAction={() => {
               if (hasActiveFilters) {
                 setSearch('');
@@ -364,22 +327,12 @@ export default function LabTestCatalogPage() {
                 setActiveFilter('all');
                 return;
               }
-              setEditing(null);
-              setModalOpen(true);
+              entry.openNew();
             }}
           />
         }
       />
-
-      <LabTestFormModal
-        open={modalOpen}
-        test={editing}
-        onClose={() => {
-          setModalOpen(false);
-          setEditing(null);
-        }}
-        onSaved={() => void load()}
-      />
+      </EntrySearch>
 
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}

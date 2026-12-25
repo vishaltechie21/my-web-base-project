@@ -14,6 +14,8 @@
 // Shell
 export { RecordWorkbench } from './RecordWorkbench';
 export type { RecordWorkbenchProps } from './RecordWorkbench';
+export { EntrySearch, EntryPanel } from './EntrySearch';
+export type { EntrySearchProps } from './EntrySearch';
 export { WorkbenchTabs } from './WorkbenchTabs';
 export { MODE_META } from './workbench-modes';
 export type { WorkbenchTabsProps } from './WorkbenchTabs';

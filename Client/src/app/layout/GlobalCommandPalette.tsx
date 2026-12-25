@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
+import { usePermissions } from '@core/auth/permissions-context'
+import { visibleHospitalNav } from '@shared/utils/hospitalNav'
 import type { ModuleType } from '@app/providers/module-context'
 
 export interface CommandItem {
@@ -98,29 +100,6 @@ const COMMAND_ITEMS: CommandItem[] = [
   { id: 'acc-r-tb', label: 'Trial Balance', path: '/accounts/reports/trial-balance', module: 'accounts', section: 'Reports', icon: 'fa-scale-balanced', keywords: 'debit credit balanced' },
   { id: 'acc-r-pl', label: 'Profit & Loss', path: '/accounts/reports/profit-loss', module: 'accounts', section: 'Reports', icon: 'fa-chart-pie', keywords: 'income expense pnl' },
   { id: 'acc-r-bs', label: 'Balance Sheet', path: '/accounts/reports/balance-sheet', module: 'accounts', section: 'Reports', icon: 'fa-building', keywords: 'assets liabilities equity' },
-
-  // ── Hospital (HMS) ──
-  { id: 'hms-dash', label: 'Hospital Dashboard', path: '/hospital/dashboard', module: 'hospital', section: 'Overview', icon: 'fa-hospital', keywords: 'hms home clinic' },
-  { id: 'hms-patients', label: 'Patients', path: '/hospital/patients', module: 'hospital', section: 'OPD', icon: 'fa-hospital-user', keywords: 'uhid directory' },
-  { id: 'hms-pat-new', label: 'Register Patient', path: '/hospital/patients/new', module: 'hospital', section: 'OPD', icon: 'fa-user-plus', keywords: 'add new patient' },
-  { id: 'hms-appt', label: 'Appointments', path: '/hospital/appointments', module: 'hospital', section: 'OPD', icon: 'fa-calendar-check', keywords: 'booking slots' },
-  { id: 'hms-queue', label: "Today's Queue", path: '/hospital/appointments/today', module: 'hospital', section: 'OPD', icon: 'fa-list-check', keywords: 'waiting room checkin' },
-  { id: 'hms-cal', label: 'Appointment Calendar', path: '/hospital/appointments/calendar', module: 'hospital', section: 'OPD', icon: 'fa-calendar-days', keywords: 'month schedule' },
-  { id: 'hms-docs', label: 'Doctors', path: '/hospital/doctors', module: 'hospital', section: 'Clinical', icon: 'fa-user-doctor', keywords: 'consultants specialists' },
-  { id: 'hms-depts', label: 'Departments', path: '/hospital/departments', module: 'hospital', section: 'Clinical', icon: 'fa-sitemap', keywords: 'specialties wards' },
-  { id: 'hms-rx', label: 'Prescriptions', path: '/hospital/prescriptions', module: 'hospital', section: 'Clinical', icon: 'fa-prescription', keywords: 'medicines rx' },
-  { id: 'hms-fu', label: 'Follow-ups', path: '/hospital/prescriptions/follow-ups', module: 'hospital', section: 'Clinical', icon: 'fa-calendar-plus', keywords: 'revisit reminders' },
-  { id: 'hms-lab-wl', label: 'Lab Worklist', path: '/hospital/lab/worklist', module: 'hospital', section: 'Lab', icon: 'fa-flask', keywords: 'samples results pathology' },
-  { id: 'hms-lab-ord', label: 'Lab Orders', path: '/hospital/lab/orders', module: 'hospital', section: 'Lab', icon: 'fa-vials', keywords: 'tests diagnostics' },
-  { id: 'hms-lab-cat', label: 'Lab Test Catalog', path: '/hospital/lab/tests', module: 'hospital', section: 'Lab', icon: 'fa-book-medical', keywords: 'price list panels' },
-  { id: 'hms-ph-items', label: 'Pharmacy Inventory', path: '/hospital/pharmacy/items', module: 'hospital', section: 'Pharmacy', icon: 'fa-pills', keywords: 'medicines stock batches' },
-  { id: 'hms-ph-low', label: 'Low Stock Items', path: '/hospital/pharmacy/low-stock', module: 'hospital', section: 'Pharmacy', icon: 'fa-triangle-exclamation', keywords: 'reorder alert' },
-  { id: 'hms-ph-exp', label: 'Expiring Stock', path: '/hospital/pharmacy/expiring', module: 'hospital', section: 'Pharmacy', icon: 'fa-clock', keywords: 'expiry batches fefo' },
-  { id: 'hms-ph-disp', label: 'Dispense Medicine', path: '/hospital/pharmacy/dispense', module: 'hospital', section: 'Pharmacy', icon: 'fa-hand-holding-medical', keywords: 'issue stock counter' },
-  { id: 'hms-ph-mov', label: 'Stock Movements', path: '/hospital/pharmacy/movements', module: 'hospital', section: 'Pharmacy', icon: 'fa-right-left', keywords: 'ledger purchase writeoff' },
-  { id: 'hms-bill-inv', label: 'Hospital Invoices', path: '/hospital/billing/invoices', module: 'hospital', section: 'Billing', icon: 'fa-file-invoice-dollar', keywords: 'bills receipts' },
-  { id: 'hms-bill-out', label: 'Outstanding Invoices', path: '/hospital/billing/outstanding', module: 'hospital', section: 'Billing', icon: 'fa-hourglass-half', keywords: 'dues unpaid aging' },
-  { id: 'hms-bill-sum', label: 'Revenue Summary', path: '/hospital/billing/summary', module: 'hospital', section: 'Billing', icon: 'fa-chart-column', keywords: 'collections report' },
 ]
 
 export interface GlobalCommandPaletteProps {
@@ -141,16 +120,33 @@ export default function GlobalCommandPalette({
   const inputRef = useRef<HTMLInputElement | null>(null)
   const activeItemRef = useRef<HTMLButtonElement | null>(null)
 
+  const { hasPermission } = usePermissions()
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const accessible = COMMAND_ITEMS.filter((item) => allowedModules[item.module])
+    // Hospital screens come from the sidebar's own list, already narrowed to
+    // what this login can open.
+    const hospitalItems: CommandItem[] = visibleHospitalNav(hasPermission).flatMap((section) =>
+      section.items.map((item) => ({
+        id: item.to,
+        label: item.label,
+        path: item.to,
+        module: 'hospital' as const,
+        section: section.shortLabel,
+        icon: item.icon.replace('fa-solid ', ''),
+        keywords: item.keywords,
+      }))
+    )
+    const accessible = [...COMMAND_ITEMS, ...hospitalItems].filter(
+      (item) => allowedModules[item.module]
+    )
     if (!q) return accessible.slice(0, 24)
 
     return accessible.filter((item) => {
       const hay = `${item.label} ${item.section} ${item.module} ${item.path} ${item.keywords ?? ''}`.toLowerCase()
       return q.split(/\s+/).every((part) => hay.includes(part))
     })
-  }, [query, allowedModules])
+  }, [query, allowedModules, hasPermission])
 
   useEffect(() => {
     if (open) {

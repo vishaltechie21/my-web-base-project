@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { toast } from 'react-toastify';
+import { Modal } from '@shared/components/ui/Modal';
+import { FormActions } from '@shared/components/ui/FormActions';
 import FormField from '@shared/components/ui/FormField';
 import { hospitalLabApi } from '@shared/api/hospitalApi';
 import type { HmsLabTest } from '@hospital/types';
@@ -136,39 +138,23 @@ export default function LabTestFormModal({
   if (!open) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-[9000] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="lab-test-form-title"
-      onClick={() => !saving && onClose()}
+    <Modal
+      isOpen={open}
+      onClose={onClose}
+      title={test ? 'Edit test' : 'New test'}
+      icon="fa-solid fa-microscope"
+      size="lg"
+      disableDismiss={saving}
+      footer={
+        <FormActions
+          formId="lab-test-form"
+          submitLabel={test ? 'Save changes' : 'Add test'}
+          onCancel={onClose}
+          saving={saving}
+        />
+      }
     >
-      <div
-        className="flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-neutral-200 bg-white shadow-2xl sm:max-w-2xl sm:rounded-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-3 sm:px-5">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-50 text-primary">
-              <i className="fa-solid fa-microscope text-sm" aria-hidden />
-            </span>
-            <h2 id="lab-test-form-title" className="text-base font-bold text-neutral-900">
-              {test ? 'Edit Test' : 'Add Test'}
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={saving}
-            aria-label="Close"
-            className="rounded-lg p-1.5 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-700"
-          >
-            <i className="fa-solid fa-xmark text-base" aria-hidden />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-4 py-4 sm:px-5">
+      <form id="lab-test-form" onSubmit={handleSubmit} className="space-y-3">
             {error && (
               <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-700">
                 <i className="fa-solid fa-circle-exclamation mt-0.5 text-[11px]" aria-hidden />
@@ -299,31 +285,7 @@ export default function LabTestFormModal({
                 Active -- available when raising new lab orders
               </span>
             </label>
-          </div>
-
-          <div className="flex items-center justify-end gap-2 border-t border-neutral-200 bg-neutral-50 px-4 py-3 sm:px-5">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={saving}
-              className="rounded-lg px-3.5 py-2 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-200/70 disabled:opacity-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-primary-dark disabled:opacity-50"
-            >
-              <i
-                className={`fa-solid ${saving ? 'fa-circle-notch fa-spin' : 'fa-check'} text-[11px]`}
-                aria-hidden
-              />
-              {saving ? 'Saving...' : test ? 'Save Changes' : 'Add Test'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </Modal>
   );
 }

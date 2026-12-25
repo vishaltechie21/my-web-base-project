@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import PageHeader from '@shared/components/ui/PageHeader'
+import { EntryPanel } from '@shared/components/workbench'
 import StatusBadge from '@shared/components/ui/StatusBadge'
 import EmptyState from '@shared/components/ui/EmptyState'
 import { Button } from '@shared/components/ui/Button'
@@ -86,6 +87,21 @@ export default function AdmissionDetailPage() {
           ) : null
         }
       />
+
+      <EntryPanel open={transferOpen || dischargeOpen}>
+        <TransferModal
+          isOpen={transferOpen}
+          onClose={() => setTransferOpen(false)}
+          admission={admission}
+          onTransferred={() => void admissionQuery.refetch()}
+        />
+        <DischargeModal
+          isOpen={dischargeOpen}
+          onClose={() => setDischargeOpen(false)}
+          admission={admission}
+          onDischarged={() => void admissionQuery.refetch()}
+        />
+      </EntryPanel>
 
       <section className="mb-4 rounded-xl border border-neutral-200 bg-white p-4">
         <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -179,18 +195,6 @@ export default function AdmissionDetailPage() {
         </Button>
       </div>
 
-      <TransferModal
-        isOpen={transferOpen}
-        onClose={() => setTransferOpen(false)}
-        admission={admission}
-        onTransferred={() => void admissionQuery.refetch()}
-      />
-      <DischargeModal
-        isOpen={dischargeOpen}
-        onClose={() => setDischargeOpen(false)}
-        admission={admission}
-        onDischarged={() => void admissionQuery.refetch()}
-      />
     </div>
   )
 }

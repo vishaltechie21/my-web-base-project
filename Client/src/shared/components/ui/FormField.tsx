@@ -1,5 +1,7 @@
 import React from 'react'
+import { EntryField } from '@shared/components/workbench/entry/EntryField'
 import { FIELD_GAP, useFormDensity } from './form-density'
+import { useFormSurface } from './form-surface'
 
 export interface FormFieldProps {
   label?: string
@@ -23,6 +25,23 @@ export function FormField({
   // Outside a <Form> this resolves to 'comfortable', i.e. the gap-1.5 this
   // component has always used, so existing screens are untouched.
   const density = useFormDensity()
+  const surface = useFormSurface()
+
+  // On an Entry tab the label goes to the left, as on every record screen.
+  if (surface === 'entry' && label) {
+    return (
+      <EntryField
+        label={label}
+        htmlFor={htmlFor}
+        required={required}
+        error={error ?? undefined}
+        hint={hint}
+        className={className}
+      >
+        {children}
+      </EntryField>
+    )
+  }
 
   return (
     <div className={`flex flex-col ${FIELD_GAP[density]} ${className}`}>

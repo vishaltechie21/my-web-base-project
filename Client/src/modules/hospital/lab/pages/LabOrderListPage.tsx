@@ -7,6 +7,9 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable';
 import PageHeader from '@shared/components/ui/PageHeader';
+import { EntrySearch } from '@shared/components/workbench';
+import { useEntrySearch } from '@shared/hooks/useEntrySearch';
+import { usePermissions } from '@core/auth/permissions-context';
 import EmptyState from '@shared/components/ui/EmptyState';
 import FilterBar from '@shared/components/ui/FilterBar';
 import { hospitalLabApi } from '@shared/api/hospitalApi';
@@ -37,7 +40,8 @@ export default function LabOrderListPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [modalOpen, setModalOpen] = useState(false);
+  const entry = useEntrySearch<never>();
+  const canManage = usePermissions().hasPermission('manage_hospital_lab');
 
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -198,18 +202,29 @@ export default function LabOrderListPage() {
               <i className="fa-solid fa-flask-vial text-[11px]" aria-hidden />
               Worklist
             </button>
-            <button
-              type="button"
-              onClick={() => setModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-primary-dark"
-            >
-              <i className="fa-solid fa-plus text-[11px]" aria-hidden />
-              New Lab Order
-            </button>
           </div>
         }
       />
 
+      <EntrySearch
+        state={entry}
+        canCreate={canManage}
+        newLabel="New lab order"
+        entry={
+          <NewLabOrderModal
+            open
+            onClose={entry.close}
+            onCreated={(order) => {
+              entry.close();
+              if (order?.id) {
+                navigate(`/hospital/lab/orders/${order.id}`);
+                return;
+              }
+              void load();
+            }}
+          />
+        }
+      >
       <FilterBar
         searchValue={search}
         onSearchChange={setSearch}
@@ -272,8 +287,8 @@ export default function LabOrderListPage() {
                 ? 'Try widening the date range or clearing a filter.'
                 : 'Raise the first lab order to get the bench started.'
             }
-            actionLabel={hasActiveFilters ? 'Clear filters' : 'New lab order'}
-            onAction={hasActiveFilters ? resetFilters : () => setModalOpen(true)}
+            actionLabel={hasActiveFilters ? 'Clear filters' : canManage ? 'New lab order' : undefined}
+            onAction={hasActiveFilters ? resetFilters : entry.openNew}
           />
         }
       />
@@ -285,19 +300,7 @@ export default function LabOrderListPage() {
         loading={loading}
         onPageChange={setPage}
       />
-
-      <NewLabOrderModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        onCreated={(order) => {
-          setModalOpen(false);
-          if (order?.id) {
-            navigate(`/hospital/lab/orders/${order.id}`);
-            return;
-          }
-          void load();
-        }}
-      />
+      </EntrySearch>
     </div>
   );
 }

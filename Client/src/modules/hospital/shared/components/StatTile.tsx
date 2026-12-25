@@ -59,7 +59,7 @@ export function StatTile({
   icon,
   hint,
   accentClass,
-  variant = 'default',
+  variant = 'compact',
 }: StatTileProps) {
   return (
     <StatCard

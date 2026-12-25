@@ -319,7 +319,7 @@ export default function DispensePage() {
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4 pb-6 pt-2">
       <PageHeader
-        title="Dispense"
+        title="Dispense Medicine"
         subtitle="Hand out stock against a prescription, or straight over the counter"
         icon="fa-solid fa-prescription-bottle-medical"
         breadcrumbs={[

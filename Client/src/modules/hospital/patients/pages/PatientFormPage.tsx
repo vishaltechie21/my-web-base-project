@@ -11,8 +11,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { format } from 'date-fns';
-import type { FormEvent, ReactNode } from 'react';
-import FormField from '@shared/components/ui/FormField';
+import type { FormEvent } from 'react';
+import { EntryField, EntryFieldSpan, EntryGrid, EntrySection } from '@shared/components/workbench';
+import { handleErpKeyDown } from '@shared/components/ui/erpKeyboard';
 import Loader from '@shared/components/Loader';
 import PageHeader from '@shared/components/ui/PageHeader';
 import EmptyState from '@shared/components/ui/EmptyState';
@@ -135,38 +136,6 @@ function trimOrNull(value: string): string | null {
 function isFilledContact(row: ContactRow): boolean {
   return (
     row.name.trim().length > 0 || row.phone.trim().length > 0 || row.relation.trim().length > 0
-  );
-}
-
-function Section({
-  title,
-  icon,
-  description,
-  children,
-}: {
-  title: string;
-  icon: string;
-  description?: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">
-      <header className="flex items-center gap-2.5 border-b border-neutral-100 px-4 py-3">
-        <span
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary"
-          aria-hidden
-        >
-          <i className={`fa-solid ${icon} text-xs`} />
-        </span>
-        <div className="min-w-0">
-          <h2 className="truncate text-sm font-bold text-neutral-900">{title}</h2>
-          {description && (
-            <p className="truncate text-[11px] text-neutral-500">{description}</p>
-          )}
-        </div>
-      </header>
-      <div className="p-4">{children}</div>
-    </section>
   );
 }
 
@@ -403,16 +372,17 @@ export default function PatientFormPage() {
       required?: boolean;
       type?: string;
       placeholder?: string;
-      hint?: string;
+      help?: string;
       max?: string;
+      autoFocus?: boolean;
       inputMode?: 'text' | 'tel' | 'numeric' | 'email';
     }
   ) => (
-    <FormField
+    <EntryField
       label={label}
       required={options?.required}
       error={errors[key]}
-      hint={options?.hint}
+      help={options?.help}
       htmlFor={`patient-${key}`}
     >
       <input
@@ -420,25 +390,31 @@ export default function PatientFormPage() {
         type={options?.type ?? 'text'}
         value={form[key]}
         max={options?.max}
+        autoFocus={options?.autoFocus}
         inputMode={options?.inputMode}
         placeholder={options?.placeholder}
         onChange={(event) => setField(key, event.target.value)}
         className={INPUT_CLASS}
       />
-    </FormField>
+    </EntryField>
   );
 
-  const textareaField = (key: keyof PatientFormState, label: string, placeholder?: string) => (
-    <FormField label={label} error={errors[key]} htmlFor={`patient-${key}`}>
+  const textareaField = (
+    key: keyof PatientFormState,
+    label: string,
+    placeholder?: string,
+    rows = 2
+  ) => (
+    <EntryField label={label} error={errors[key]} htmlFor={`patient-${key}`}>
       <textarea
         id={`patient-${key}`}
-        rows={3}
+        rows={rows}
         value={form[key]}
         placeholder={placeholder}
         onChange={(event) => setField(key, event.target.value)}
         className={`${INPUT_CLASS} resize-y`}
       />
-    </FormField>
+    </EntryField>
   );
 
   if (loading) {
@@ -467,13 +443,13 @@ export default function PatientFormPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl p-4 sm:p-6">
+    <div className="mx-auto max-w-7xl space-y-2.5 p-3 sm:p-4">
       <PageHeader
         title={isEdit ? 'Edit Patient' : 'Register Patient'}
         subtitle={
           isEdit
             ? 'Update demographics, medical history and emergency contacts.'
-            : 'The UHID is generated automatically once the patient is saved.'
+            : 'UHID is generated automatically on save.'
         }
         icon={isEdit ? 'fa-solid fa-user-pen' : 'fa-solid fa-user-plus'}
         breadcrumbs={[
@@ -483,25 +459,36 @@ export default function PatientFormPage() {
         ]}
       />
 
-      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-        <Section title="Identity" icon="fa-id-card" description="Who the patient is">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <form
+        onSubmit={handleSubmit}
+        onKeyDown={(event) =>
+          handleErpKeyDown(event, {
+            onCancel: () =>
+              navigate(patientId ? `/hospital/patients/${patientId}` : '/hospital/patients'),
+          })
+        }
+        className="space-y-2"
+        noValidate
+      >
+        <EntrySection title="Identity" icon="fa-solid fa-id-card" help="Who the patient is">
+          <EntryGrid columns={3}>
             {textField('full_name', 'Full name', {
               required: true,
+              autoFocus: !isEdit,
               placeholder: 'e.g. Ramesh Kumar',
             })}
             {textField('date_of_birth', 'Date of birth', {
               type: 'date',
               max: today,
-              hint: 'Either a date of birth or an age',
+              help: 'Give either a date of birth or an age',
             })}
-            {textField('age_years', 'Age (years)', {
+            {textField('age_years', 'Age (yrs)', {
               inputMode: 'numeric',
               placeholder: 'e.g. 42',
-              hint: 'Use only when the date of birth is unknown',
+              help: 'Use only when date of birth is unknown',
             })}
 
-            <FormField label="Gender" htmlFor="patient-gender" error={errors.gender}>
+            <EntryField label="Gender" htmlFor="patient-gender" error={errors.gender}>
               <select
                 id="patient-gender"
                 value={form.gender}
@@ -514,9 +501,9 @@ export default function PatientFormPage() {
                   </option>
                 ))}
               </select>
-            </FormField>
+            </EntryField>
 
-            <FormField label="Blood group" htmlFor="patient-blood_group">
+            <EntryField label="Blood group" htmlFor="patient-blood_group">
               <select
                 id="patient-blood_group"
                 value={form.blood_group}
@@ -530,9 +517,9 @@ export default function PatientFormPage() {
                   </option>
                 ))}
               </select>
-            </FormField>
+            </EntryField>
 
-            <FormField label="Marital status" htmlFor="patient-marital_status">
+            <EntryField label="Marital status" htmlFor="patient-marital_status">
               <select
                 id="patient-marital_status"
                 value={form.marital_status}
@@ -546,176 +533,192 @@ export default function PatientFormPage() {
                   </option>
                 ))}
               </select>
-            </FormField>
+            </EntryField>
 
             {textField('occupation', 'Occupation', { placeholder: 'e.g. Teacher' })}
-          </div>
-        </Section>
+          </EntryGrid>
+        </EntrySection>
 
-        <Section title="Contact" icon="fa-phone" description="How to reach the patient">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <EntrySection title="Contact" icon="fa-solid fa-phone" help="How to reach the patient">
+          <EntryGrid columns={3}>
             {textField('mobile', 'Mobile', {
               required: true,
               inputMode: 'tel',
               placeholder: '10-digit number',
             })}
-            {textField('alternate_mobile', 'Alternate mobile', { inputMode: 'tel' })}
-            {textField('whatsapp_number', 'WhatsApp number', { inputMode: 'tel' })}
+            {textField('alternate_mobile', 'Alt. mobile', { inputMode: 'tel' })}
+            {textField('whatsapp_number', 'WhatsApp', { inputMode: 'tel' })}
             {textField('email', 'Email', { type: 'email', inputMode: 'email' })}
-          </div>
-        </Section>
+          </EntryGrid>
+        </EntrySection>
 
-        <Section title="Address" icon="fa-location-dot" description="Where the patient lives">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="sm:col-span-2 lg:col-span-3">
-              {textareaField('address_line', 'Address', 'House / street / landmark')}
-            </div>
+        <EntrySection title="Address" icon="fa-solid fa-location-dot" help="Where the patient lives">
+          <EntryGrid columns={3}>
+            <EntryFieldSpan>
+              {textareaField('address_line', 'Address', 'House / street / landmark', 1)}
+            </EntryFieldSpan>
             {textField('city', 'City')}
             {textField('district', 'District')}
             {textField('state', 'State')}
             {textField('postal_code', 'PIN code', { inputMode: 'numeric' })}
             {textField('country', 'Country')}
-          </div>
-        </Section>
+          </EntryGrid>
+        </EntrySection>
 
-        <Section
-          title="Medical"
-          icon="fa-notes-medical"
-          description="History the doctor should see first"
+        <EntrySection
+          title="Medical History"
+          icon="fa-solid fa-notes-medical"
+          help="History the doctor should see first"
         >
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-            {textareaField('allergies', 'Allergies', 'Drug, food or environmental allergies')}
-            {textareaField('chronic_conditions', 'Chronic conditions', 'Diabetes, hypertension...')}
-            {textareaField('current_medications', 'Current medications', 'Drug, dose, frequency')}
-            {textareaField('previous_surgeries', 'Previous surgeries', 'Procedure and year')}
-            <div className="lg:col-span-2">
+          <EntryGrid columns={2}>
+            {textareaField('allergies', 'Allergies', 'Drug, food or environmental', 2)}
+            {textareaField('chronic_conditions', 'Chronic cond.', 'Diabetes, hypertension...', 2)}
+            {textareaField('current_medications', 'Medications', 'Drug, dose, frequency', 2)}
+            {textareaField('previous_surgeries', 'Surgeries', 'Procedure and year', 2)}
+            <EntryFieldSpan>
               {textareaField(
                 'family_medical_history',
-                'Family medical history',
-                'Conditions that run in the family'
+                'Family history',
+                'Conditions that run in the family',
+                1
               )}
-            </div>
-          </div>
-        </Section>
+            </EntryFieldSpan>
+          </EntryGrid>
+        </EntrySection>
 
-        <Section title="Insurance" icon="fa-shield-heart" description="Used when raising invoices">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {textField('insurance_provider', 'Insurance provider')}
-            {textField('insurance_policy_number', 'Policy number')}
-          </div>
-        </Section>
+        <EntrySection title="Insurance" icon="fa-solid fa-shield-heart" help="Used when raising invoices">
+          <EntryGrid columns={2}>
+            {textField('insurance_provider', 'Provider')}
+            {textField('insurance_policy_number', 'Policy no.')}
+          </EntryGrid>
+        </EntrySection>
 
-        <Section
+        <EntrySection
           title="Emergency Contacts"
-          icon="fa-user-shield"
-          description="Next of kin to call in an emergency"
+          icon="fa-solid fa-user-shield"
+          help="Next of kin to call in an emergency"
+          actions={
+            <button
+              type="button"
+              onClick={() => setContacts((prev) => [...prev, newContactRow()])}
+              className="inline-flex cursor-pointer items-center gap-1 rounded border border-primary/30 bg-white px-2 py-0.5 text-[11px] font-semibold text-primary-700 transition-colors hover:bg-primary-50"
+            >
+              <i className="fa-solid fa-plus text-[9px]" aria-hidden />
+              <span>Add</span>
+            </button>
+          }
         >
-          <div className="space-y-3">
+          <div className="space-y-1.5 px-2.5 py-2">
             {contacts.length === 0 && (
-              <p className="rounded-lg border border-dashed border-neutral-300 px-3 py-4 text-center text-xs text-neutral-500">
-                No emergency contacts yet.
+              <p className="rounded border border-dashed border-neutral-300 px-2 py-2 text-center text-[11px] text-neutral-400">
+                No emergency contacts yet — click &ldquo;Add&rdquo; above.
               </p>
             )}
 
             {contacts.map((row, index) => (
               <div
                 key={row.key}
-                className="rounded-xl border border-neutral-200 bg-neutral-50/60 p-3"
+                className="grid grid-cols-1 items-center gap-1.5 rounded border border-neutral-200 bg-neutral-50/70 px-2 py-1.5 sm:grid-cols-[auto_1fr_1fr_1fr_auto_auto]"
               >
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wide text-neutral-500">
-                    Contact {index + 1}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setContacts((prev) => prev.filter((c) => c.key !== row.key))}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-rose-600 transition-colors hover:bg-rose-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
-                  >
-                    <i className="fa-solid fa-trash-can text-[10px]" aria-hidden />
-                    <span>Remove</span>
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <FormField label="Name" htmlFor={`${row.key}-name`}>
-                    <input
-                      id={`${row.key}-name`}
-                      type="text"
-                      value={row.name}
-                      onChange={(event) => updateContact(row.key, { name: event.target.value })}
-                      className={INPUT_CLASS}
-                    />
-                  </FormField>
-                  <FormField label="Phone" htmlFor={`${row.key}-phone`}>
-                    <input
-                      id={`${row.key}-phone`}
-                      type="tel"
-                      inputMode="tel"
-                      value={row.phone}
-                      onChange={(event) => updateContact(row.key, { phone: event.target.value })}
-                      className={INPUT_CLASS}
-                    />
-                  </FormField>
-                  <FormField label="Relation" htmlFor={`${row.key}-relation`}>
-                    <input
-                      id={`${row.key}-relation`}
-                      type="text"
-                      placeholder="Spouse, son, neighbour..."
-                      value={row.relation}
-                      onChange={(event) => updateContact(row.key, { relation: event.target.value })}
-                      className={INPUT_CLASS}
-                    />
-                  </FormField>
-                  <FormField label="Primary">
-                    <label className="flex h-[34px] cursor-pointer items-center gap-2 text-xs font-medium text-neutral-700">
-                      <input
-                        type="checkbox"
-                        checked={row.is_primary}
-                        onChange={(event) =>
-                          updateContact(row.key, { is_primary: event.target.checked })
-                        }
-                        className="h-3.5 w-3.5 cursor-pointer rounded border-neutral-300 text-primary outline-none focus:ring-primary/20"
-                      />
-                      <span>Call this contact first</span>
-                    </label>
-                  </FormField>
-                </div>
+                <span className="text-[10px] font-bold uppercase text-neutral-400">
+                  #{index + 1}
+                </span>
+                <input
+                  id={`${row.key}-name`}
+                  type="text"
+                  placeholder="Name"
+                  aria-label={`Contact ${index + 1} name`}
+                  value={row.name}
+                  onChange={(event) => updateContact(row.key, { name: event.target.value })}
+                  className={INPUT_CLASS}
+                />
+                <input
+                  id={`${row.key}-phone`}
+                  type="tel"
+                  inputMode="tel"
+                  placeholder="Phone"
+                  aria-label={`Contact ${index + 1} phone`}
+                  value={row.phone}
+                  onChange={(event) => updateContact(row.key, { phone: event.target.value })}
+                  className={INPUT_CLASS}
+                />
+                <input
+                  id={`${row.key}-relation`}
+                  type="text"
+                  placeholder="Relation (spouse, son...)"
+                  aria-label={`Contact ${index + 1} relation`}
+                  value={row.relation}
+                  onChange={(event) => updateContact(row.key, { relation: event.target.value })}
+                  className={INPUT_CLASS}
+                />
+                <label className="flex cursor-pointer items-center gap-1 whitespace-nowrap text-[11px] font-medium text-neutral-600">
+                  <input
+                    type="checkbox"
+                    checked={row.is_primary}
+                    onChange={(event) =>
+                      updateContact(row.key, { is_primary: event.target.checked })
+                    }
+                    className="h-3.5 w-3.5 cursor-pointer rounded border-neutral-300 text-primary outline-none focus:ring-primary/20"
+                  />
+                  <span>Primary</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setContacts((prev) => prev.filter((c) => c.key !== row.key))}
+                  aria-label={`Remove contact ${index + 1}`}
+                  className="inline-flex cursor-pointer items-center justify-center rounded p-1 text-rose-600 transition-colors hover:bg-rose-50"
+                >
+                  <i className="fa-solid fa-trash-can text-[11px]" aria-hidden />
+                </button>
               </div>
             ))}
 
             {errors.contacts && (
-              <p className="text-[11px] font-medium text-error" role="alert">
-                <i className="fa-solid fa-circle-exclamation mr-1 text-[10px]" aria-hidden />
+              <p className="text-[10px] font-medium text-error" role="alert">
+                <i className="fa-solid fa-circle-exclamation mr-1 text-[9px]" aria-hidden />
                 {errors.contacts}
               </p>
             )}
+          </div>
+        </EntrySection>
 
+        <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neutral-200 bg-white/95 px-3 py-2 shadow-2xs backdrop-blur-sm">
+          <div className="hidden flex-wrap items-center gap-2 text-[10px] text-neutral-500 sm:flex">
+            <span>
+              <kbd className="rounded border border-neutral-300 bg-neutral-100 px-1 py-0.5 font-mono text-[9px] text-neutral-700">
+                Enter
+              </kbd>{' '}
+              Next field
+            </span>
+            <span>
+              <kbd className="rounded border border-neutral-300 bg-neutral-100 px-1 py-0.5 font-mono text-[9px] text-neutral-700">
+                Ctrl+S
+              </kbd>{' '}
+              Save
+            </span>
+            <span>
+              <kbd className="rounded border border-neutral-300 bg-neutral-100 px-1 py-0.5 font-mono text-[9px] text-neutral-700">
+                Esc
+              </kbd>{' '}
+              Cancel
+            </span>
+          </div>
+          <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
             <button
               type="button"
-              onClick={() => setContacts((prev) => [...prev, newContactRow()])}
+              disabled={saving}
+              onClick={() =>
+                navigate(patientId ? `/hospital/patients/${patientId}` : '/hospital/patients')
+              }
               className={SECONDARY_BUTTON_CLASS}
             >
-              <i className="fa-solid fa-plus text-[11px]" aria-hidden />
-              <span>Add contact</span>
+              Cancel
+            </button>
+            <button type="submit" disabled={saving} className={PRIMARY_BUTTON_CLASS}>
+              {saving && <i className="fa-solid fa-circle-notch fa-spin text-[11px]" aria-hidden />}
+              <span>{isEdit ? 'Save changes' : 'Register patient'}</span>
             </button>
           </div>
-        </Section>
-
-        <div className="sticky bottom-0 flex flex-col gap-2 rounded-2xl border border-neutral-200/80 bg-white/95 p-3 shadow-2xs backdrop-blur-sm sm:flex-row sm:items-center sm:justify-end">
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() =>
-              navigate(patientId ? `/hospital/patients/${patientId}` : '/hospital/patients')
-            }
-            className={SECONDARY_BUTTON_CLASS}
-          >
-            Cancel
-          </button>
-          <button type="submit" disabled={saving} className={PRIMARY_BUTTON_CLASS}>
-            {saving && <i className="fa-solid fa-circle-notch fa-spin text-[11px]" aria-hidden />}
-            <span>{isEdit ? 'Save changes' : 'Register patient'}</span>
-          </button>
         </div>
       </form>
     </div>

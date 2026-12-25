@@ -13,6 +13,7 @@ import type {
   HmsPrescriptionStatus,
 } from '@hospital/types';
 import PageHeader from '@shared/components/ui/PageHeader';
+import { EntryPanel } from '@shared/components/workbench';
 import StatusBadge from '@shared/components/ui/StatusBadge';
 import EmptyState from '@shared/components/ui/EmptyState';
 import ConfirmDialog from '@shared/components/ui/ConfirmDialog';
@@ -227,6 +228,19 @@ export default function PrescriptionDetailPage() {
           }
         />
 
+      <EntryPanel open={editOpen}>
+        <PrescriptionFormModal
+          isOpen={editOpen}
+          prescription={prescription}
+          doctors={doctors}
+          onClose={() => setEditOpen(false)}
+          onSaved={(updated) => {
+            setEditOpen(false);
+            setPrescription(updated);
+          }}
+        />
+      </EntryPanel>
+
         <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3 py-2.5 shadow-2xs">
           <span className="text-xs font-semibold text-neutral-700">Status</span>
           <StatusBadge
@@ -431,16 +445,6 @@ export default function PrescriptionDetailPage() {
         </section>
       </article>
 
-      <PrescriptionFormModal
-        isOpen={editOpen}
-        prescription={prescription}
-        doctors={doctors}
-        onClose={() => setEditOpen(false)}
-        onSaved={(updated) => {
-          setEditOpen(false);
-          setPrescription(updated);
-        }}
-      />
 
       <ConfirmDialog
         isOpen={pendingStatus !== null}

@@ -189,6 +189,8 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
   'hospital.doctors.manage': 'manage_hospital_doctors',
   'hospital.doctors.schedule': 'manage_hospital_doctor_schedule',
 
+  'hospital.staff.manage': 'manage_hospital_staff',
+
   'hospital.departments.view': ['access_hospital_departments', 'manage_hospital_departments'],
   'hospital.departments.manage': 'manage_hospital_departments',
 

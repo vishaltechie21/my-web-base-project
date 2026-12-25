@@ -5,6 +5,9 @@ import { departmentQueries, doctorQueries } from '@hospital/shared/hooks/hospita
 import type { HmsDoctor, HmsListQuery } from '@hospital/types';
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable';
 import PageHeader from '@shared/components/ui/PageHeader';
+import { EntrySearch } from '@shared/components/workbench';
+import { useEntrySearch } from '@shared/hooks/useEntrySearch';
+import { usePermissions } from '@core/auth/permissions-context';
 import StatusBadge from '@shared/components/ui/StatusBadge';
 import EmptyState from '@shared/components/ui/EmptyState';
 import { FilterBar } from '@shared/components/ui/FilterBar';
@@ -17,6 +20,7 @@ const PAGE_SIZE = 20;
 
 export default function DoctorListPage() {
   const navigate = useNavigate();
+  const canAddLogins = usePermissions().hasPermission('manage_hospital_staff');
 
   const [page, setPage] = useState(1);
 
@@ -25,7 +29,8 @@ export default function DoctorListPage() {
   const [departmentId, setDepartmentId] = useState('all');
   const [specialization, setSpecialization] = useState('all');
   const [activeFilter, setActiveFilter] = useState('all');
-  const [showAddModal, setShowAddModal] = useState(false);
+  const entry = useEntrySearch<never>();
+  const canManage = usePermissions().hasPermission('manage_hospital_doctors');
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 350);
@@ -175,6 +180,16 @@ export default function DoctorListPage() {
         breadcrumbs={[{ label: 'Hospital', href: '/hospital/dashboard' }, { label: 'Doctors' }]}
         actions={
           <>
+            {canAddLogins && (
+              <button
+                type="button"
+                onClick={() => navigate('/hospital/staff?mode=entry')}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-semibold text-neutral-700 cursor-pointer"
+              >
+                <i className="fa-solid fa-id-badge text-[11px]" aria-hidden="true" />
+                <span>New doctor login</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => navigate('/hospital/departments')}
@@ -183,18 +198,29 @@ export default function DoctorListPage() {
               <i className="fa-solid fa-sitemap text-[11px]" aria-hidden="true" />
               <span>Departments</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setShowAddModal(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-semibold shadow-2xs cursor-pointer"
-            >
-              <i className="fa-solid fa-plus text-[11px]" aria-hidden="true" />
-              <span>Add Doctor</span>
-            </button>
           </>
         }
       />
 
+      <EntrySearch
+        state={entry}
+        canCreate={canManage}
+        newLabel="Add doctor"
+        entry={
+          <AddDoctorModal
+            isOpen
+            departments={departments}
+            existingDoctorUserIds={knownDoctorUserIds}
+            onClose={entry.close}
+            onCreated={(doctor) => {
+              entry.close();
+              void doctorsQuery.refetch();
+              void allDoctorsQuery.refetch();
+              navigate(`/hospital/doctors/${doctor.id}`);
+            }}
+          />
+        }
+      >
       {/* FilterBar brings its own bottom margin. */}
       <FilterBar
         searchValue={search}
@@ -287,8 +313,8 @@ export default function DoctorListPage() {
                 ? 'Try clearing the department, specialization or status filter.'
                 : 'A doctor is an existing staff account with a clinical profile attached. Pick a staff member to get started.'
             }
-            actionLabel={hasActiveFilters ? 'Clear filters' : 'Add Doctor'}
-            onAction={hasActiveFilters ? resetFilters : () => setShowAddModal(true)}
+            actionLabel={hasActiveFilters ? 'Clear filters' : canManage ? 'Add Doctor' : undefined}
+            onAction={hasActiveFilters ? resetFilters : entry.openNew}
           />
         }
       />
@@ -300,19 +326,7 @@ export default function DoctorListPage() {
         loading={loading}
         onPageChange={setPage}
       />
-
-      <AddDoctorModal
-        isOpen={showAddModal}
-        departments={departments}
-        existingDoctorUserIds={knownDoctorUserIds}
-        onClose={() => setShowAddModal(false)}
-        onCreated={(doctor) => {
-          setShowAddModal(false);
-          void doctorsQuery.refetch();
-          void allDoctorsQuery.refetch();
-          navigate(`/hospital/doctors/${doctor.id}`);
-        }}
-      />
+      </EntrySearch>
     </div>
   );
 }

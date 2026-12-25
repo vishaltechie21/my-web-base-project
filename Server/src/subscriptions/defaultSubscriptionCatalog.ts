@@ -102,5 +102,7 @@ export const DEFAULT_SUBSCRIPTION_ADDON_MODULES = [
   { module_key: 'hrms_onboarding', display_name: 'HRMS Onboarding', description: 'Onboarding and offboarding workflows.', icon: 'fas fa-user-plus', category: 'hrms' },
   { module_key: 'hrms_departments', display_name: 'HRMS Departments', description: 'Department and organization structure.', icon: 'fas fa-sitemap', category: 'hrms' },
   { module_key: 'hrms_payroll', display_name: 'HRMS Payroll', description: 'Payroll configuration and generation.', icon: 'fas fa-calculator', category: 'hrms' },
+  // Filed under 'crm' because the table's category check allows only crm, hrms and integration.
+  { module_key: 'hospital', display_name: 'Hospital Management', description: 'Patients, appointments, admissions, laboratory, pharmacy and hospital billing.', icon: 'fas fa-house-medical', category: 'crm' },
   { module_key: 'integrations', display_name: 'Integrations', description: 'Google Ads, Meta, Facebook, and platform integrations.', icon: 'fas fa-plug', category: 'integration' },
 ] satisfies readonly DefaultSubscriptionAddonDefinition[];

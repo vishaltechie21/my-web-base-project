@@ -286,7 +286,7 @@ export default function HospitalDashboard() {
       ) : (
         <>
           {stats && (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 sm:gap-3">
               {buildStatCards(stats).map((card) => {
                 const path = card.path;
                 return (

@@ -5,7 +5,15 @@ import { AuthorizationService } from '../AuthorizationService.js';
 import { shouldEnforceNewAuthorization } from '../authMode.js';
 import { hasModuleActionMapping } from '../moduleActionMap.js';
 
-export function authorize(module: string, action: string) {
+export interface AuthorizeOptions {
+  /**
+   * Check permissions even for organizations still in a legacy auth mode, where
+   * `authorize` otherwise lets every signed-in user through.
+   */
+  alwaysEnforce?: boolean;
+}
+
+export function authorize(module: string, action: string, options: AuthorizeOptions = {}) {
   return async (req: CustomRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
       if (!req.userId || !req.userRole) {
@@ -13,12 +21,14 @@ export function authorize(module: string, action: string) {
         return;
       }
 
-      const orgId = req.organizationId ?? (req.userRole === 'organization' ? req.userId : null);
-      const mode = await getOrganizationAuthMode(orgId ?? null);
+      if (!options.alwaysEnforce) {
+        const orgId = req.organizationId ?? (req.userRole === 'organization' ? req.userId : null);
+        const mode = await getOrganizationAuthMode(orgId ?? null);
 
-      if (!shouldEnforceNewAuthorization(mode)) {
-        next();
-        return;
+        if (!shouldEnforceNewAuthorization(mode)) {
+          next();
+          return;
+        }
       }
 
       if (!hasModuleActionMapping(module, action)) {
@@ -51,7 +61,10 @@ export function authorize(module: string, action: string) {
 }
 
 /** Passes when the user can perform any of the listed module.action checks (dual-mode safe). */
-export function authorizeAny(modules: Array<{ module: string; action: string }>) {
+export function authorizeAny(
+  modules: Array<{ module: string; action: string }>,
+  options: AuthorizeOptions = {}
+) {
   return async (req: CustomRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
       if (!req.userId || !req.userRole) {
@@ -59,12 +72,14 @@ export function authorizeAny(modules: Array<{ module: string; action: string }>)
         return;
       }
 
-      const orgId = req.organizationId ?? (req.userRole === 'organization' ? req.userId : null);
-      const mode = await getOrganizationAuthMode(orgId ?? null);
+      if (!options.alwaysEnforce) {
+        const orgId = req.organizationId ?? (req.userRole === 'organization' ? req.userId : null);
+        const mode = await getOrganizationAuthMode(orgId ?? null);
 
-      if (!shouldEnforceNewAuthorization(mode)) {
-        next();
-        return;
+        if (!shouldEnforceNewAuthorization(mode)) {
+          next();
+          return;
+        }
       }
 
       const mapped = modules.filter(({ module, action }) => hasModuleActionMapping(module, action));

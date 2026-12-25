@@ -33,7 +33,7 @@ import {
   PRIMARY_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
 } from '@hospital/dashboard/components/hospitalFormat';
-import HospitalModal from '@hospital/appointments/components/HospitalModal';
+import { Modal, ModalActions } from '@shared/components/ui/Modal';
 import {
   APPOINTMENT_TYPES,
   appointmentTypeLabel,
@@ -173,14 +173,15 @@ export default function BookAppointmentModal({
   };
 
   return (
-    <HospitalModal
+    <Modal
       isOpen={isOpen}
       title="Book Appointment"
       subtitle="Patient, doctor, date, then an open slot"
-      icon="fa-calendar-plus"
+      icon="fa-solid fa-calendar-plus"
+      size="lg"
       onClose={onClose}
       footer={
-        <>
+        <ModalActions>
           <button
             type="button"
             onClick={onClose}
@@ -200,7 +201,7 @@ export default function BookAppointmentModal({
             )}
             <span>Book appointment</span>
           </button>
-        </>
+        </ModalActions>
       }
     >
       <div className="space-y-4">
@@ -415,6 +416,6 @@ export default function BookAppointmentModal({
           )}
         </div>
       </div>
-    </HospitalModal>
+    </Modal>
   );
 }

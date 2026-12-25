@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import PageHeader from '@shared/components/ui/PageHeader';
+import { EntryPanel } from '@shared/components/workbench';
 import EmptyState from '@shared/components/ui/EmptyState';
 import ConfirmDialog from '@shared/components/ui/ConfirmDialog';
 import Loader from '@shared/components/Loader';
@@ -198,6 +199,16 @@ export default function InvoiceDetailPage() {
           </>
         }
       />
+
+      <EntryPanel open={paymentMode !== null}>
+        <PaymentModal
+          open={paymentMode !== null}
+          mode={paymentMode ?? 'payment'}
+          invoice={invoice}
+          onClose={() => setPaymentMode(null)}
+          onSaved={loadInvoice}
+        />
+      </EntryPanel>
 
       {isCancelled && (
         <div
@@ -542,13 +553,6 @@ export default function InvoiceDetailPage() {
         </p>
       </div>
 
-      <PaymentModal
-        open={paymentMode !== null}
-        mode={paymentMode ?? 'payment'}
-        invoice={invoice}
-        onClose={() => setPaymentMode(null)}
-        onSaved={loadInvoice}
-      />
 
       <ConfirmDialog
         isOpen={cancelOpen}

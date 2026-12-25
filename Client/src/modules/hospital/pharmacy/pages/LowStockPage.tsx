@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable';
 import PageHeader from '@shared/components/ui/PageHeader';
+import { EntryPanel } from '@shared/components/workbench';
 import EmptyState from '@shared/components/ui/EmptyState';
 import FilterBar from '@shared/components/ui/FilterBar';
 import { hospitalPharmacyApi } from '@shared/api/hospitalApi';
@@ -238,6 +239,18 @@ export default function LowStockPage() {
         }
       />
 
+      <EntryPanel open={receiveOpen}>
+        <ReceiveStockModal
+          open={receiveOpen}
+          initialItem={receiveItem}
+          onClose={() => {
+            setReceiveOpen(false);
+            setReceiveItem(null);
+          }}
+          onReceived={() => void load()}
+        />
+      </EntryPanel>
+
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatTile
           label="Items to reorder"
@@ -324,15 +337,6 @@ export default function LowStockPage() {
         }
       />
 
-      <ReceiveStockModal
-        open={receiveOpen}
-        initialItem={receiveItem}
-        onClose={() => {
-          setReceiveOpen(false);
-          setReceiveItem(null);
-        }}
-        onReceived={() => void load()}
-      />
     </div>
   );
 }

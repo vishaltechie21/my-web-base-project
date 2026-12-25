@@ -20,6 +20,7 @@ import CallOverlay from '@crm/calls/components/CallOverlay'
 import Swal from 'sweetalert2'
 import { usePermissions } from '@core/auth/permissions-context'
 import { useAuthorizationAccess } from '@core/auth/authorization-context'
+import { resolveHospitalHome } from '@shared/utils/hospitalNav'
 import { canAccessCrmModule, canAccessHospitalModule, canAccessHrmsModule, resolveCrmEntryRoute } from '@shared/utils/resolveHomeRoute'
 import GlobalBirthdayBanner from './GlobalBirthdayBanner'
 import { ActivityTracker } from './ActivityTracker'
@@ -60,7 +61,13 @@ export default function AppLayout() {
   const showHrmsModule = canAccessHrmsModule(profile ?? null, hasPermission, hasFeature)
   const showAccountsModule = true
   const showHospitalModule = canAccessHospitalModule(profile ?? null, hasPermission, hasFeature)
-  const showModuleToggle = true
+  // A nurse or doctor whose login is for the hospital alone has nothing to switch to.
+  const showModuleToggle =
+    !showHospitalModule ||
+    showCrmModule ||
+    showHrmsModule ||
+    profile?.role === 'organization' ||
+    profile?.role === 'administrator'
 
   const location = useLocation()
 
@@ -706,7 +713,7 @@ export default function AppLayout() {
                   {showHospitalModule && (
                     <button
                       onClick={async () => {
-                        const ok = await attemptNavigation('/hospital/dashboard')
+                        const ok = await attemptNavigation(resolveHospitalHome(hasPermission) ?? '/hospital')
                         if (ok) setActiveModule('hospital')
                       }}
                       className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all cursor-pointer ${

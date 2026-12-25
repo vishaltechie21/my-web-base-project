@@ -13,10 +13,10 @@
 
 /** Tinted strip at the top of an entry section. */
 export const SECTION_HEADER =
-  'flex items-center gap-2 border-b border-primary-100 bg-primary-50/70 px-3 py-1.5';
+  'flex items-center gap-2 border-b border-primary-100 bg-primary-50/70 px-2.5 py-1';
 
 export const SECTION_TITLE =
-  'text-xs font-bold uppercase tracking-wide text-primary-800';
+  'text-[11px] font-bold uppercase tracking-wide text-primary-800';
 
 /** The card an entry section sits in. */
 export const SECTION_CARD =
@@ -30,9 +30,9 @@ export const SECTION_CARD =
  */
 // Full width on a phone, where the label sits ABOVE its control (see
 // EntryField); a fixed column from sm: up, so controls line up on desktop.
-export const LABEL_COLUMN = 'w-full shrink-0 sm:w-36';
+export const LABEL_COLUMN = 'w-full shrink-0 sm:w-28';
 
-export const LABEL_TEXT = 'text-xs text-neutral-600';
+export const LABEL_TEXT = 'text-[11px] font-medium text-neutral-600';
 
 /** Header row of a record table. */
 export const TABLE_HEADER = 'bg-primary-800 text-white';

@@ -1,5 +1,6 @@
-/** Single KPI tile used by the hospital dashboard stat grid (delegates to shared ModuleStatCard). */
-import ModuleStatCard, { type ModuleStatTone } from '@shared/components/ui/ModuleStatCard';
+/** Single KPI tile used by the hospital dashboard stat grid (matches CRM compact minimal StatCard). */
+import { StatCard as SharedStatCard } from '@shared/components/StatCards';
+import type { ModuleStatTone } from '@shared/components/ui/ModuleStatCard';
 
 export type StatTone = Extract<
   ModuleStatTone,
@@ -23,14 +24,26 @@ export default function StatCard({
   hint,
   onClick,
 }: StatCardProps) {
-  return (
-    <ModuleStatCard
-      label={label}
+  const card = (
+    <SharedStatCard
+      title={label}
       value={value}
       icon={icon}
-      tone={tone}
-      hint={hint}
+      color={tone}
+      minimal={true}
+      hoverEffect={Boolean(onClick)}
       onClick={onClick}
+      className="h-full"
     />
   );
+
+  if (hint) {
+    return (
+      <div title={hint} className="h-full">
+        {card}
+      </div>
+    );
+  }
+
+  return card;
 }

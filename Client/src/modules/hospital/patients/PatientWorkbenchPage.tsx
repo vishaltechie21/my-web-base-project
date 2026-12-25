@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { usePermissions } from '@core/auth/permissions-context';
 import { toast } from 'react-toastify';
 import PageHeader from '@shared/components/ui/PageHeader';
 import {
@@ -35,6 +36,7 @@ const BOM = '﻿';
 
 export default function PatientWorkbenchPage() {
   const navigate = useNavigate();
+  const canManage = usePermissions().hasPermission('manage_hospital_patients');
 
   const [mode, setMode] = useState<WorkbenchMode>('search');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -118,10 +120,17 @@ export default function PatientWorkbenchPage() {
   // --- entry state --------------------------------------------------------
   const form = usePatientForm(selectedId);
 
-  const openRecord = useCallback((patient: HmsPatient) => {
-    setSelectedId(patient.id);
-    setMode('entry');
-  }, []);
+  const openRecord = useCallback(
+    (patient: HmsPatient) => {
+      if (!canManage) {
+        navigate(`/hospital/patients/${patient.id}`);
+        return;
+      }
+      setSelectedId(patient.id);
+      setMode('entry');
+    },
+    [canManage, navigate]
+  );
 
   const startNew = useCallback(() => {
     setSelectedId(null);
@@ -204,6 +213,7 @@ export default function PatientWorkbenchPage() {
   );
 
   const actions: ToolbarAction[] = useMemo(() => {
+    if (!canManage) return [];
     if (mode !== 'entry') {
       return [
         {
@@ -244,7 +254,7 @@ export default function PatientWorkbenchPage() {
         onClick: () => void handleDelete(),
       },
     ];
-  }, [mode, form.isEdit, form.saving, form.loading, selectedId, startNew, handleSave, handleDelete, navigate]);
+  }, [canManage, mode, form.isEdit, form.saving, form.loading, selectedId, startNew, handleSave, handleDelete, navigate]);
 
   const chips = useMemo(
     () => PATIENT_CHIPS.map((item) => ({ ...item, count: counts[item.key] })),
@@ -262,6 +272,7 @@ export default function PatientWorkbenchPage() {
       <RecordWorkbench
         mode={mode}
         onModeChange={setMode}
+        modes={canManage ? ['entry', 'search'] : ['search']}
         recordState={form.loading ? 'readonly' : form.dirty ? 'modified' : form.isEdit ? 'saved' : 'new'}
         recordDetail={form.record?.uhid}
         actions={actions}

@@ -29,7 +29,8 @@ export const FEATURE_DESCRIPTIONS: Partial<Record<CRMFeature, string>> = {
   hrms_recruitment: 'Manage recruitment pipelines and job applications',
   hrms_onboarding: 'Manage onboarding & offboarding processes',
   hrms_departments: 'Manage departments and organizational structure',
-  hrms_payroll: 'Manage salary components, salary structures, approvals, payroll runs, and payslips'
+  hrms_payroll: 'Manage salary components, salary structures, approvals, payroll runs, and payslips',
+  hospital: 'Patients, appointments, admissions, laboratory, pharmacy and hospital billing'
 }
 
 // Feature icons for UI
@@ -362,7 +363,8 @@ export function getAvailableFeatures(): CRMFeature[] {
     'hrms_recruitment',
     'hrms_onboarding',
     'hrms_departments',
-    'hrms_payroll'
+    'hrms_payroll',
+    'hospital'
   ]
 }
 

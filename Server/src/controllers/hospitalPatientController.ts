@@ -7,6 +7,7 @@
  */
 import type { Request, Response } from 'express';
 import type { CustomRequest } from '../middleware/auth.js';
+import { AuthorizationService } from '../authorization/AuthorizationService.js';
 import {
   HospitalPatientService,
   type HospitalPatientListFilters,
@@ -276,10 +277,23 @@ export class HospitalPatientController {
       const id = requireParam(req, res, 'id');
       if (!id) return;
 
+      // Opening a patient does not entitle everyone to all of it: the lab does
+      // not see invoices, and billing does not see prescriptions.
+      const ctx = (req as CustomRequest).authContext;
+      const may = async (action: string) =>
+        ctx ? AuthorizationService.can(ctx, 'hospital', action) : false;
+      const [appointments, prescriptions, labOrders, invoices] = await Promise.all([
+        may('appointments.view'),
+        may('prescriptions.view'),
+        may('lab.view'),
+        may('billing.view'),
+      ]);
+
       const history = await HospitalPatientService.getMedicalHistory(
         scope.organizationId,
         id,
-        readQueryNumber(req, 'limit')
+        readQueryNumber(req, 'limit'),
+        { appointments, prescriptions, labOrders, invoices }
       );
 
       res.json({ success: true, data: history });

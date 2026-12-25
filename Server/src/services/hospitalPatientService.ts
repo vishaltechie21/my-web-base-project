@@ -259,6 +259,14 @@ function doctorNameOf(doctor: Embedded<EmbeddedDoctorUser>): string | null {
 // Service
 // ---------------------------------------------------------------------------
 
+/** Which parts of a patient's history the caller may see. */
+export interface MedicalHistorySections {
+  appointments: boolean;
+  prescriptions: boolean;
+  labOrders: boolean;
+  invoices: boolean;
+}
+
 export class HospitalPatientService {
   /**
    * Paginated patient list.
@@ -467,12 +475,14 @@ export class HospitalPatientService {
    *
    * Four bounded queries issued in parallel, each ordered along the index that
    * leads with `patient_id`. Related names arrive through embedded selects, so
-   * there is no per-row lookup anywhere in here.
+   * there is no per-row lookup anywhere in here. A section the caller may not
+   * see is never queried and comes back empty.
    */
   static async getMedicalHistory(
     organizationId: string | null,
     patientId: string,
-    limit?: number
+    limit: number | undefined,
+    sections: MedicalHistorySections
   ): Promise<HospitalMedicalHistory> {
     const patient = await this.getPatientById(organizationId, patientId);
     if (!patient) {
@@ -483,40 +493,45 @@ export class HospitalPatientService {
     const scopedOrgId = organizationId ?? patient.organization_id;
 
     const [appointments, prescriptions, labOrders, invoices] = await Promise.all([
-      supabase
-        .from('hms_appointments')
-        .select(HMS_APPOINTMENT_DETAIL_SELECT)
-        .eq('patient_id', patientId)
-        .eq('organization_id', scopedOrgId)
-        .order('scheduled_at', { ascending: false })
-        .limit(safeLimit),
-      supabase
-        .from('hms_prescriptions')
-        .select(PRESCRIPTION_HISTORY_SELECT)
-        .eq('patient_id', patientId)
-        .eq('organization_id', scopedOrgId)
-        .order('prescribed_on', { ascending: false })
-        .limit(safeLimit),
-      supabase
-        .from('hms_lab_orders')
-        .select(LAB_ORDER_HISTORY_SELECT)
-        .eq('patient_id', patientId)
-        .eq('organization_id', scopedOrgId)
-        .order('ordered_at', { ascending: false })
-        .limit(safeLimit),
-      supabase
-        .from('hms_invoices')
-        .select('*')
-        .eq('patient_id', patientId)
-        .eq('organization_id', scopedOrgId)
-        .order('invoice_date', { ascending: false })
-        .limit(safeLimit),
+      sections.appointments &&
+        supabase
+          .from('hms_appointments')
+          .select(HMS_APPOINTMENT_DETAIL_SELECT)
+          .eq('patient_id', patientId)
+          .eq('organization_id', scopedOrgId)
+          .order('scheduled_at', { ascending: false })
+          .limit(safeLimit),
+      sections.prescriptions &&
+        supabase
+          .from('hms_prescriptions')
+          .select(PRESCRIPTION_HISTORY_SELECT)
+          .eq('patient_id', patientId)
+          .eq('organization_id', scopedOrgId)
+          .order('prescribed_on', { ascending: false })
+          .limit(safeLimit),
+      sections.labOrders &&
+        supabase
+          .from('hms_lab_orders')
+          .select(LAB_ORDER_HISTORY_SELECT)
+          .eq('patient_id', patientId)
+          .eq('organization_id', scopedOrgId)
+          .order('ordered_at', { ascending: false })
+          .limit(safeLimit),
+      sections.invoices &&
+        supabase
+          .from('hms_invoices')
+          .select('*')
+          .eq('patient_id', patientId)
+          .eq('organization_id', scopedOrgId)
+          .order('invoice_date', { ascending: false })
+          .limit(safeLimit),
     ]);
 
-    if (appointments.error) throw appointments.error;
-    if (prescriptions.error) throw prescriptions.error;
-    if (labOrders.error) throw labOrders.error;
-    if (invoices.error) throw invoices.error;
+    const rowsOf = <T>(result: false | { data: unknown; error: unknown }): T[] => {
+      if (!result) return [];
+      if (result.error) throw result.error;
+      return (result.data as T[] | null) ?? [];
+    };
 
     const { contacts: _contacts, ...patientWithAge } = patient;
 
@@ -531,10 +546,8 @@ export class HospitalPatientService {
 
     return {
       patient: patientWithAge,
-      appointments: ((appointments.data as HmsAppointmentRow[] | null) ?? []).map(
-        toAppointmentDetail
-      ),
-      prescriptions: ((prescriptions.data as PrescriptionRow[] | null) ?? []).map((row) => {
+      appointments: rowsOf<HmsAppointmentRow>(appointments).map(toAppointmentDetail),
+      prescriptions: rowsOf<PrescriptionRow>(prescriptions).map((row) => {
         const { items, doctor, ...prescription } = row;
         return {
           ...prescription,
@@ -543,7 +556,7 @@ export class HospitalPatientService {
           doctor_name: doctorNameOf(doctor),
         };
       }),
-      lab_orders: ((labOrders.data as LabOrderRow[] | null) ?? []).map((row) => {
+      lab_orders: rowsOf<LabOrderRow>(labOrders).map((row) => {
         const { items, doctor, ...labOrder } = row;
         return {
           ...labOrder,
@@ -552,7 +565,7 @@ export class HospitalPatientService {
           doctor_name: doctorNameOf(doctor),
         };
       }),
-      invoices: (invoices.data as HmsInvoice[] | null) ?? [],
+      invoices: rowsOf<HmsInvoice>(invoices),
     };
   }
 

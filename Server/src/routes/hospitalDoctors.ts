@@ -12,22 +12,23 @@ router.get('/', authz.hospital.doctorsView, HospitalDoctorController.list);
 // A doctor is an existing `users` row with a clinical profile attached.
 router.post('/', authz.hospital.doctorsManage, HospitalDoctorController.create);
 
-// Declared before '/:id' so the literal segment is not captured as a doctor id.
+// Declared before '/:id' so the literal segments are not captured as a doctor id.
+router.get('/me', authz.hospital.module, HospitalDoctorController.getMine);
 router.put(
   '/availability/:availId',
-  authz.hospital.doctorsSchedule,
+  HospitalDoctorController.authorizeSchedule,
   HospitalDoctorController.updateAvailability
 );
 router.delete(
   '/availability/:availId',
-  authz.hospital.doctorsSchedule,
+  HospitalDoctorController.authorizeSchedule,
   HospitalDoctorController.deleteAvailability
 );
 
 router.get('/:id/availability', authz.hospital.doctorsView, HospitalDoctorController.listAvailability);
 router.post(
   '/:id/availability',
-  authz.hospital.doctorsSchedule,
+  HospitalDoctorController.authorizeSchedule,
   HospitalDoctorController.createAvailability
 );
 router.get('/:id/slots', authz.hospital.doctorsView, HospitalDoctorController.getSlots);

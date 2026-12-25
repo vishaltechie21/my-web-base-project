@@ -7,10 +7,13 @@
  * Occupancy comes from the server, derived from the admissions table. A bed
  * tile never stores whether someone is in it.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import PageHeader from '@shared/components/ui/PageHeader'
+import { EntrySearch } from '@shared/components/workbench'
+import { useEntrySearch } from '@shared/hooks/useEntrySearch'
+import { usePermissions } from '@core/auth/permissions-context'
 import EmptyState from '@shared/components/ui/EmptyState'
 import { Select } from '@shared/components/ui/Input'
 import { bedQueries, wardQueries } from '@hospital/ipd/hooks/ipdQueries'
@@ -42,8 +45,8 @@ export default function BedBoardPage() {
 
   // The ward lives in the URL so a board can be linked to and reloaded.
   const wardId = searchParams.get('ward') ?? 'all'
-  const [modalOpen, setModalOpen] = useState(false)
-  const [editing, setEditing] = useState<HmsBed | null>(null)
+  const entry = useEntrySearch<HmsBed>()
+  const canManage = usePermissions().hasPermission('manage_hospital_ipd')
 
   const wardsQuery = wardQueries.useList({ limit: 100, is_active: true })
   const wards = useMemo(() => wardsQuery.data?.data ?? [], [wardsQuery.data])
@@ -94,7 +97,7 @@ export default function BedBoardPage() {
   return (
     <div className="mx-auto w-full max-w-7xl pb-6">
       <PageHeader
-        title="Bed board"
+        title="Bed Board"
         subtitle="Every bed and who is in it, right now"
         icon="fa-solid fa-grip"
         breadcrumbs={[
@@ -112,21 +115,24 @@ export default function BedBoardPage() {
               <i className="fa-solid fa-bed-pulse text-[11px]" aria-hidden="true" />
               <span>Admissions</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setEditing(null)
-                setModalOpen(true)
-              }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-primary-dark cursor-pointer"
-            >
-              <i className="fa-solid fa-plus text-[11px]" aria-hidden="true" />
-              <span>Add Bed</span>
-            </button>
           </>
         }
       />
 
+      <EntrySearch
+        state={entry}
+        canCreate={canManage}
+        newLabel="New bed"
+        entry={
+          <BedFormModal
+            isOpen
+            onClose={entry.close}
+            bed={entry.record}
+            {...(wardId !== 'all' ? { defaultWardId: wardId } : {})}
+            onSaved={() => void bedsQuery.refetch()}
+          />
+        }
+      >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <div className="min-w-52 max-w-xs">
@@ -195,14 +201,14 @@ export default function BedBoardPage() {
                 <button
                   key={bed.id}
                   type="button"
+                  disabled={!bed.is_occupied && !canManage}
                   onClick={() => {
                     // An occupied bed opens the stay; a free one opens the
                     // bed itself, which is the only thing there is to edit.
                     if (bed.is_occupied && bed.current_admission_id) {
                       navigate(`/hospital/ipd/admissions/${bed.current_admission_id}`)
                     } else {
-                      setEditing(bed)
-                      setModalOpen(true)
+                      entry.open(bed)
                     }
                   }}
                   className={`flex min-h-20 flex-col items-start gap-0.5 rounded-xl border p-2.5 text-left transition-colors cursor-pointer ${tileClasses(bed)}`}
@@ -227,14 +233,7 @@ export default function BedBoardPage() {
             </div>
           </section>
         ))}
-
-      <BedFormModal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        bed={editing}
-        {...(wardId !== 'all' ? { defaultWardId: wardId } : {})}
-        onSaved={() => void bedsQuery.refetch()}
-      />
+      </EntrySearch>
     </div>
   )
 }

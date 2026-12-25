@@ -1,5 +1,8 @@
 import { Request, Response } from 'express';
+import type { NextFunction } from 'express';
 import type { CustomRequest } from '../middleware/auth.js';
+import { AuthorizationService } from '../authorization/AuthorizationService.js';
+import { loadAuthContext } from '../authorization/authContextLoader.js';
 import {
   HospitalDoctorService,
   HospitalDoctorServiceError,
@@ -98,6 +101,61 @@ export class HospitalDoctorController {
       });
 
       res.json({ success: true, data: result });
+    } catch (error) {
+      sendError(res, error);
+    }
+  }
+
+  /** GET /api/hospital/doctors/me -- the signed-in doctor's own profile, or null. */
+  static async getMine(req: Request, res: Response): Promise<void> {
+    try {
+      const scope = resolveScope(req);
+      if (!scope) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+      res.json({ success: true, data: await HospitalDoctorService.findByUser(scope.userId) });
+    } catch (error) {
+      sendError(res, error);
+    }
+  }
+
+  /**
+   * Guards schedule changes: staff with the schedule permission may edit any
+   * doctor, and a doctor may edit their own.
+   */
+  static async authorizeSchedule(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const typed = req as CustomRequest;
+      const { userId, userRole } = typed;
+      const ctx =
+        userId && userRole
+          ? (typed.authContext ?? (await loadAuthContext(userId, userRole, typed.organizationId)))
+          : null;
+      if (!userId || !ctx) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+      typed.authContext = ctx;
+
+      if (await AuthorizationService.can(ctx, 'hospital', 'doctors.schedule')) {
+        next();
+        return;
+      }
+
+      const own = await HospitalDoctorService.findByUser(userId);
+      const { id, availId } = req.params;
+      const isOwn =
+        own !== null &&
+        own.is_active &&
+        (id
+          ? id === own.id
+          : Boolean(availId && (await HospitalDoctorService.ownsAvailability(own.id, availId))));
+      if (!isOwn) {
+        res.status(403).json({ success: false, error: 'You can only change your own schedule' });
+        return;
+      }
+      next();
     } catch (error) {
       sendError(res, error);
     }

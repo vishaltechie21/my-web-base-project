@@ -1,5 +1,13 @@
 import { authorize, authorizeAny, authorizeProfileUpdate, authorizeTimelineCreate } from './middleware/authorize.js';
 
+/** Patient data is never open to every signed-in user, whatever the auth mode. */
+const hospital = (action: string) => authorize('hospital', action, { alwaysEnforce: true });
+const hospitalAny = (...actions: string[]) =>
+  authorizeAny(
+    actions.map((action) => ({ module: 'hospital', action })),
+    { alwaysEnforce: true }
+  );
+
 /** Pre-built authorize middleware for Phase 2 route wiring. */
 export const authz = {
   leads: {
@@ -253,60 +261,60 @@ export const authz = {
     ]),
   },
   hospital: {
-    module: authorize('hospital', 'module'),
-    dashboardView: authorize('hospital', 'dashboard.view'),
+    module: hospital('module'),
+    dashboardView: hospital('dashboard.view'),
 
-    patientsView: authorize('hospital', 'patients.view'),
-    patientsCreate: authorize('hospital', 'patients.create'),
-    patientsUpdate: authorize('hospital', 'patients.update'),
-    patientsDelete: authorize('hospital', 'patients.delete'),
-    patientsExport: authorize('hospital', 'patients.export'),
-    patientsMedicalHistory: authorizeAny([
-      { module: 'hospital', action: 'patients.medical_history' },
-      { module: 'hospital', action: 'prescriptions.view' },
-      { module: 'hospital', action: 'patients.view' },
-    ]),
+    patientsView: hospital('patients.view'),
+    patientsCreate: hospital('patients.create'),
+    patientsUpdate: hospital('patients.update'),
+    patientsDelete: hospital('patients.delete'),
+    patientsExport: hospital('patients.export'),
+    // Any one of these opens the record; the controller then returns only the
+    // sections the caller may see.
+    patientsMedicalHistory: hospitalAny('patients.medical_history', 'patients.view'),
 
-    appointmentsView: authorize('hospital', 'appointments.view'),
-    appointmentsCreate: authorize('hospital', 'appointments.create'),
-    appointmentsUpdate: authorize('hospital', 'appointments.update'),
-    appointmentsCancel: authorize('hospital', 'appointments.cancel'),
-    appointmentsExport: authorize('hospital', 'appointments.export'),
+    appointmentsView: hospital('appointments.view'),
+    appointmentsCreate: hospital('appointments.create'),
+    appointmentsUpdate: hospital('appointments.update'),
+    appointmentsCancel: hospital('appointments.cancel'),
+    appointmentsExport: hospital('appointments.export'),
 
-    doctorsView: authorize('hospital', 'doctors.view'),
-    doctorsManage: authorize('hospital', 'doctors.manage'),
-    doctorsSchedule: authorize('hospital', 'doctors.schedule'),
+    doctorsView: hospital('doctors.view'),
+    doctorsManage: hospital('doctors.manage'),
+    doctorsSchedule: hospital('doctors.schedule'),
 
-    departmentsView: authorize('hospital', 'departments.view'),
-    departmentsManage: authorize('hospital', 'departments.manage'),
+    staffManage: hospital('staff.manage'),
 
-    prescriptionsView: authorize('hospital', 'prescriptions.view'),
-    prescriptionsCreate: authorize('hospital', 'prescriptions.create'),
-    prescriptionsUpdate: authorize('hospital', 'prescriptions.update'),
+    departmentsView: hospital('departments.view'),
+    departmentsManage: hospital('departments.manage'),
 
-    labView: authorize('hospital', 'lab.view'),
-    labOrder: authorize('hospital', 'lab.order'),
-    labResult: authorize('hospital', 'lab.result'),
-    labCatalog: authorize('hospital', 'lab.catalog'),
+    prescriptionsView: hospital('prescriptions.view'),
+    prescriptionsCreate: hospital('prescriptions.create'),
+    prescriptionsUpdate: hospital('prescriptions.update'),
 
-    pharmacyView: authorize('hospital', 'pharmacy.view'),
-    pharmacyManage: authorize('hospital', 'pharmacy.manage'),
-    pharmacyDispense: authorize('hospital', 'pharmacy.dispense'),
-    pharmacyStockAdjust: authorize('hospital', 'pharmacy.stock_adjust'),
+    labView: hospital('lab.view'),
+    labOrder: hospital('lab.order'),
+    labResult: hospital('lab.result'),
+    labCatalog: hospital('lab.catalog'),
 
-    ipdView: authorize('hospital', 'ipd.view'),
-    ipdManage: authorize('hospital', 'ipd.manage'),
-    ipdAdmit: authorize('hospital', 'ipd.admit'),
-    ipdTransfer: authorize('hospital', 'ipd.transfer'),
-    ipdDischarge: authorize('hospital', 'ipd.discharge'),
+    pharmacyView: hospital('pharmacy.view'),
+    pharmacyManage: hospital('pharmacy.manage'),
+    pharmacyDispense: hospital('pharmacy.dispense'),
+    pharmacyStockAdjust: hospital('pharmacy.stock_adjust'),
 
-    billingView: authorize('hospital', 'billing.view'),
-    billingCreate: authorize('hospital', 'billing.create'),
-    billingUpdate: authorize('hospital', 'billing.update'),
-    billingCancel: authorize('hospital', 'billing.cancel'),
-    billingCollectPayment: authorize('hospital', 'billing.collect_payment'),
-    billingRefund: authorize('hospital', 'billing.refund'),
-    billingExport: authorize('hospital', 'billing.export'),
+    ipdView: hospital('ipd.view'),
+    ipdManage: hospital('ipd.manage'),
+    ipdAdmit: hospital('ipd.admit'),
+    ipdTransfer: hospital('ipd.transfer'),
+    ipdDischarge: hospital('ipd.discharge'),
+
+    billingView: hospital('billing.view'),
+    billingCreate: hospital('billing.create'),
+    billingUpdate: hospital('billing.update'),
+    billingCancel: hospital('billing.cancel'),
+    billingCollectPayment: hospital('billing.collect_payment'),
+    billingRefund: hospital('billing.refund'),
+    billingExport: hospital('billing.export'),
   },
   accounts: {
     module: authorize('accounts', 'module'),

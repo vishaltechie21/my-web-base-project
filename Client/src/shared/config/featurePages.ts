@@ -862,6 +862,14 @@ export const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
         checked ? addPerm(perms, 'manage_hospital_doctors') : removePerm(perms, 'manage_hospital_doctors'),
     },
     {
+      id: 'hospital_staff_manage',
+      label: 'Staff Logins',
+      icon: 'fa-solid fa-id-badge',
+      checked: (perms) => perms.includes('manage_hospital_staff'),
+      toggle: (perms, checked) =>
+        checked ? addPerm(perms, 'manage_hospital_staff') : removePerm(perms, 'manage_hospital_staff'),
+    },
+    {
       id: 'hospital_doctor_schedule',
       label: 'Doctor Schedules',
       icon: 'fa-solid fa-clock',

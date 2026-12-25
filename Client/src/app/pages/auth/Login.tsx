@@ -6,7 +6,26 @@ import { validatePasswordLength } from '@shared/utils/inputSanitizers'
 import { AnimatePresence, motion } from 'framer-motion'
 import VLogoLoader from '@shared/components/VLogoLoader'
 
-export default function Login() {
+/** The two doors on the hospital sign-in page. One account, one password check:
+ *  what opens afterwards depends on the login's role, not on this choice. */
+const HOSPITAL_DOORS = {
+  doctor: {
+    label: 'Doctor',
+    icon: 'fa-user-doctor',
+    hint: "See today's patients, write prescriptions and set your hours.",
+  },
+  staff: {
+    label: 'Staff',
+    icon: 'fa-id-badge',
+    hint: 'Reception, nursing, laboratory, pharmacy and billing.',
+  },
+} as const
+
+type HospitalDoor = keyof typeof HOSPITAL_DOORS
+
+export default function Login({ variant = 'default' }: { variant?: 'default' | 'hospital' }) {
+  const isHospital = variant === 'hospital'
+  const [door, setDoor] = useState<HospitalDoor>('doctor')
   const { signInWithPassword, isAuthenticated, loading: authLoading } = useAuth()
   const navigate = useNavigate()
 
@@ -67,8 +86,34 @@ export default function Login() {
         <div className="mb-7 flex flex-col items-center text-center">
           <VLogoLoader size="md" animate={true} className="mb-3" />
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Vishray</h1>
-          <p className="mt-1 text-sm text-slate-500">Sign in to continue to your workspace</p>
+          <p className="mt-1 text-sm text-slate-500">
+            {isHospital ? 'Hospital sign in' : 'Sign in to continue to your workspace'}
+          </p>
         </div>
+
+        {isHospital && (
+          <div className="mb-4">
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1">
+              {(Object.keys(HOSPITAL_DOORS) as HospitalDoor[]).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={door === key}
+                  onClick={() => setDoor(key)}
+                  className={`flex cursor-pointer items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold transition-colors ${
+                    door === key
+                      ? 'bg-white text-[var(--color-primary-700)] shadow-sm'
+                      : 'text-slate-500 hover:text-slate-700'
+                  }`}
+                >
+                  <i className={`fas ${HOSPITAL_DOORS[key].icon} text-xs`} aria-hidden="true" />
+                  <span>{HOSPITAL_DOORS[key].label}</span>
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-center text-xs text-slate-500">{HOSPITAL_DOORS[door].hint}</p>
+          </div>
+        )}
 
         {/* Card */}
         <div className="rounded-2xl border border-slate-200/80 bg-white p-7 shadow-sm sm:p-8">
@@ -176,13 +221,24 @@ export default function Login() {
                   <span>Signing in...</span>
                 </>
               ) : (
-                <span>Sign in</span>
+                <span>{isHospital ? `Sign in as ${HOSPITAL_DOORS[door].label}` : 'Sign in'}</span>
               )}
             </button>
           </form>
 
           <p className="mt-6 border-t border-slate-100 pt-4 text-center text-xs text-slate-400">
-            Accounts &middot; CRM &middot; HRMS &middot; Hospital
+            {isHospital ? (
+              <Link to="/login" className="hover:text-slate-700 hover:underline">
+                Not hospital staff? Main sign in
+              </Link>
+            ) : (
+              <>
+                Accounts &middot; CRM &middot; HRMS &middot;{' '}
+                <Link to="/hospital/login" className="hover:text-slate-700 hover:underline">
+                  Hospital doctor and staff sign in
+                </Link>
+              </>
+            )}
           </p>
         </div>
 

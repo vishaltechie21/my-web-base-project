@@ -67,12 +67,12 @@ export function doctorLabel(doctor: HmsDoctor): string {
   return specialisation ? `${name} · ${specialisation}` : name;
 }
 
-/** Shared input styling so every hospital form field looks the same. */
+/** Shared input styling so every hospital form field stays compact (ERP density). */
 export const INPUT_CLASS =
-  'w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-xs text-neutral-800 placeholder-neutral-400 outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:bg-neutral-100 disabled:text-neutral-500';
+  'w-full rounded border border-neutral-300 bg-white px-2 py-1 text-xs leading-tight text-neutral-900 placeholder-neutral-400 outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary/30 disabled:bg-neutral-100 disabled:text-neutral-500';
 
 export const PRIMARY_BUTTON_CLASS =
-  'inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50';
+  'inline-flex items-center justify-center gap-1.5 rounded bg-primary px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50';
 
 export const SECONDARY_BUTTON_CLASS =
-  'inline-flex items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3.5 py-2 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50';
+  'inline-flex items-center justify-center gap-1.5 rounded border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50';

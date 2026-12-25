@@ -9,6 +9,9 @@ import ConfirmDialog from '@shared/components/ui/ConfirmDialog';
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable';
 import EmptyState from '@shared/components/ui/EmptyState';
 import PageHeader from '@shared/components/ui/PageHeader';
+import { EntrySearch } from '@shared/components/workbench';
+import { useEntrySearch } from '@shared/hooks/useEntrySearch';
+import { usePermissions } from '@core/auth/permissions-context';
 import StatusBadge from '@shared/components/ui/StatusBadge';
 import {
   hospitalAppointmentApi,
@@ -25,7 +28,6 @@ import {
   formatMoney,
   formatTime,
   INPUT_CLASS,
-  PRIMARY_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
 } from '@hospital/dashboard/components/hospitalFormat';
 import BookAppointmentModal from '@hospital/appointments/components/BookAppointmentModal';
@@ -70,8 +72,9 @@ export default function AppointmentListPage() {
   const [doctors, setDoctors] = useState<HmsDoctor[]>([]);
   const [departments, setDepartments] = useState<HmsDepartment[]>([]);
 
-  const [bookOpen, setBookOpen] = useState(false);
-  const [rescheduleTarget, setRescheduleTarget] = useState<HmsAppointment | null>(null);
+  const entry = useEntrySearch<HmsAppointment>();
+  const canManage = usePermissions().hasPermission('manage_hospital_appointments');
+  const canCancel = usePermissions().hasPermission('cancel_hospital_appointments');
   const [cancelTarget, setCancelTarget] = useState<HmsAppointment | null>(null);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelling, setCancelling] = useState(false);
@@ -261,6 +264,34 @@ export default function AppointmentListPage() {
         }
       />
 
+      <EntrySearch
+        state={entry}
+        canCreate={canManage}
+        newLabel="Book appointment"
+        entry={
+          entry.record ? (
+            <RescheduleModal
+              isOpen
+              appointment={entry.record}
+              onClose={entry.close}
+              onRescheduled={() => {
+                entry.close();
+                void load();
+              }}
+            />
+          ) : (
+            <BookAppointmentModal
+              isOpen
+              doctors={doctors}
+              onClose={entry.close}
+              onBooked={() => {
+                entry.close();
+                void load();
+              }}
+            />
+          )
+        }
+      >
       <div className="mb-4 rounded-2xl border border-neutral-200/80 bg-white p-3.5 shadow-2xs">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div className="flex flex-col gap-1.5">
@@ -380,20 +411,14 @@ export default function AppointmentListPage() {
         showItemsPerPageSelector={false}
         defaultItemsPerPage={PAGE_SIZE}
         onRowClick={(item) => navigate(`/hospital/patients/${item.patient_id}`)}
-        headerActions={
-          <button type="button" onClick={() => setBookOpen(true)} className={PRIMARY_BUTTON_CLASS}>
-            <i className="fa-solid fa-calendar-plus text-[11px]" aria-hidden />
-            <span>Book Appointment</span>
-          </button>
-        }
         rowActions={(item) => {
           const closed = isClosedAppointment(item.status);
           return (
             <div className="flex items-center gap-1">
               <button
                 type="button"
-                disabled={closed}
-                onClick={() => setRescheduleTarget(item)}
+                disabled={closed || !canManage}
+                onClick={() => entry.open(item, 'reschedule')}
                 title={closed ? 'This appointment is closed' : 'Reschedule'}
                 aria-label={`Reschedule ${item.appointment_no}`}
                 className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-neutral-300 bg-white text-neutral-600 transition-colors hover:border-primary/50 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
@@ -402,7 +427,7 @@ export default function AppointmentListPage() {
               </button>
               <button
                 type="button"
-                disabled={closed}
+                disabled={closed || !canCancel}
                 onClick={() => {
                   setCancelReason('');
                   setCancelTarget(item);
@@ -438,8 +463,8 @@ export default function AppointmentListPage() {
               icon="fa-calendar-check"
               title="No appointments yet"
               description="Book the first appointment and it will show up here."
-              actionLabel="Book Appointment"
-              onAction={() => setBookOpen(true)}
+              actionLabel={canManage ? 'Book Appointment' : undefined}
+              onAction={entry.openNew}
             />
           )
         }
@@ -452,30 +477,7 @@ export default function AppointmentListPage() {
         loading={loading}
         onPageChange={setPage}
       />
-
-      {bookOpen && (
-        <BookAppointmentModal
-          isOpen
-          doctors={doctors}
-          onClose={() => setBookOpen(false)}
-          onBooked={() => {
-            setBookOpen(false);
-            void load();
-          }}
-        />
-      )}
-
-      {rescheduleTarget && (
-        <RescheduleModal
-          isOpen
-          appointment={rescheduleTarget}
-          onClose={() => setRescheduleTarget(null)}
-          onRescheduled={() => {
-            setRescheduleTarget(null);
-            void load();
-          }}
-        />
-      )}
+      </EntrySearch>
 
       <ConfirmDialog
         isOpen={Boolean(cancelTarget)}

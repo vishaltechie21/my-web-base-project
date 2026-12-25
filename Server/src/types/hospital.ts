@@ -361,6 +361,7 @@ export interface HmsPrescriptionItem {
 export interface HmsPrescriptionWithItems extends HmsPrescription {
   items: HmsPrescriptionItem[];
   patient_name?: string | null;
+  patient_mobile?: string | null;
   doctor_name?: string | null;
 }
 

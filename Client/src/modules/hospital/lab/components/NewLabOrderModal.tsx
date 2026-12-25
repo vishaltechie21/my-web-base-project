@@ -5,6 +5,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { toast } from 'react-toastify';
+import { Modal } from '@shared/components/ui/Modal';
+import { FormActions } from '@shared/components/ui/FormActions';
 import FormField from '@shared/components/ui/FormField';
 import { hospitalDoctorApi, hospitalLabApi } from '@shared/api/hospitalApi';
 import type { HmsDoctor, HmsLabOrder, HmsLabPriority, HmsLabTest, HmsPatient } from '@hospital/types';
@@ -155,44 +157,30 @@ export default function NewLabOrderModal({
   if (!open) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-[9000] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="new-lab-order-title"
-      onClick={() => !submitting && onClose()}
+    <Modal
+      isOpen={open}
+      onClose={onClose}
+      title={'New lab order'}
+      subtitle={'Patient, tests and priority -- billed at catalogue prices'}
+      icon="fa-solid fa-vials"
+      size="xl"
+      disableDismiss={submitting}
+      footer={
+        <FormActions
+          formId="lab-order-form"
+          submitLabel={'Create order'}
+          onCancel={onClose}
+          saving={submitting}
+          disabled={!patient || selectedTests.length === 0}
+          summary={
+            <>
+              Running total <strong className="text-sm">{formatMoney(runningTotal)}</strong>
+            </>
+          }
+        />
+      }
     >
-      <div
-        className="flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-neutral-200 bg-white shadow-2xl sm:max-w-3xl sm:rounded-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-3 sm:px-5">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-50 text-primary">
-              <i className="fa-solid fa-vials text-sm" aria-hidden />
-            </span>
-            <div>
-              <h2 id="new-lab-order-title" className="text-base font-bold text-neutral-900">
-                New Lab Order
-              </h2>
-              <p className="text-[11px] text-neutral-500">
-                Patient, tests and priority -- billed at catalogue prices
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={submitting}
-            aria-label="Close"
-            className="rounded-lg p-1.5 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-700"
-          >
-            <i className="fa-solid fa-xmark text-base" aria-hidden />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
+      <form id="lab-order-form" onSubmit={handleSubmit} className="space-y-4">
             {error && (
               <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-700">
                 <i className="fa-solid fa-circle-exclamation mt-0.5 text-[11px]" aria-hidden />
@@ -371,39 +359,7 @@ export default function NewLabOrderModal({
                 className="w-full resize-y rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-800 placeholder-neutral-400 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
             </FormField>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 bg-neutral-50 px-4 py-3 sm:px-5">
-            <div className="text-xs font-semibold text-neutral-600">
-              Running total
-              <span className="ml-2 text-base font-bold text-neutral-900">
-                {formatMoney(runningTotal)}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={submitting}
-                className="rounded-lg px-3.5 py-2 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-200/70 disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={submitting || !patient || selectedTests.length === 0}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <i
-                  className={`fa-solid ${submitting ? 'fa-circle-notch fa-spin' : 'fa-check'} text-[11px]`}
-                  aria-hidden
-                />
-                {submitting ? 'Creating...' : 'Create Order'}
-              </button>
-            </div>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </Modal>
   );
 }

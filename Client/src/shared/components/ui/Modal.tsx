@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@shared/utils/cn';
+import { EntrySection } from '@shared/components/workbench/entry/EntrySection';
 import { Button } from './Button';
+import { FormSurfaceContext, useFormSurface } from './form-surface';
 
 /**
  * The one modal in the app.
@@ -44,7 +46,37 @@ export interface ModalProps {
   bodyClassName?: string;
 }
 
-export function Modal({
+/**
+ * A popup, unless the page is showing its forms in place (see `form-surface`),
+ * in which case the same content renders as a section of the page.
+ */
+export function Modal(props: ModalProps) {
+  const surface = useFormSurface();
+  return surface === 'inline' ? <InlineForm {...props} /> : <DialogModal {...props} />;
+}
+
+function InlineForm({ isOpen, title, subtitle, icon, children, footer, bodyClassName }: ModalProps) {
+  if (!isOpen) return null;
+
+  return (
+    // Not clipped: a dropdown near the bottom has to be able to hang over.
+    <EntrySection title={title} icon={icon} collapsible={false} className="!overflow-visible">
+      <FormSurfaceContext.Provider value="entry">
+        <div className={cn('px-3 py-2.5', bodyClassName)}>
+          {subtitle && <p className="mb-2 text-[11px] text-neutral-500">{subtitle}</p>}
+          {children}
+        </div>
+        {footer && (
+          <div className="rounded-b-lg border-t border-neutral-200 bg-neutral-50/80 px-3 py-2">
+            {footer}
+          </div>
+        )}
+      </FormSurfaceContext.Provider>
+    </EntrySection>
+  );
+}
+
+function DialogModal({
   isOpen,
   onClose,
   title,
@@ -168,7 +200,7 @@ export function Modal({
         )}
 
         <div className={cn('min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5', bodyClassName)}>
-          {children}
+          <FormSurfaceContext.Provider value="dialog">{children}</FormSurfaceContext.Provider>
         </div>
 
         {footer && (

@@ -5,6 +5,9 @@ import { departmentQueries, doctorQueries } from '@hospital/shared/hooks/hospita
 import type { HmsDepartment } from '@hospital/types';
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable';
 import PageHeader from '@shared/components/ui/PageHeader';
+import { EntrySearch } from '@shared/components/workbench';
+import { useEntrySearch } from '@shared/hooks/useEntrySearch';
+import { usePermissions } from '@core/auth/permissions-context';
 import StatusBadge from '@shared/components/ui/StatusBadge';
 import EmptyState from '@shared/components/ui/EmptyState';
 import ConfirmDialog from '@shared/components/ui/ConfirmDialog';
@@ -31,8 +34,8 @@ export default function DepartmentListPage() {
   const deactivate = departmentQueries.useRemove();
   const deactivating = deactivate.isPending;
 
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editing, setEditing] = useState<HmsDepartment | null>(null);
+  const entry = useEntrySearch<HmsDepartment>();
+  const canManage = usePermissions().hasPermission('manage_hospital_departments');
 
   const [pendingDeactivate, setPendingDeactivate] = useState<HmsDepartment | null>(null);
   /** A 409 from the server (upcoming appointments) is shown in full, not swallowed. */
@@ -181,21 +184,27 @@ export default function DepartmentListPage() {
               <i className="fa-solid fa-user-doctor text-[11px]" aria-hidden="true" />
               <span>Doctors</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setEditing(null);
-                setModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-semibold shadow-2xs cursor-pointer"
-            >
-              <i className="fa-solid fa-plus text-[11px]" aria-hidden="true" />
-              <span>New Department</span>
-            </button>
           </>
         }
       />
 
+      <EntrySearch
+        state={entry}
+        canCreate={canManage}
+        newLabel="New department"
+        entry={
+          <DepartmentFormModal
+            isOpen
+            department={entry.record}
+            doctors={doctors}
+            onClose={entry.close}
+            onSaved={() => {
+              entry.close();
+              void departmentsQuery.refetch();
+            }}
+          />
+        }
+      >
       {blockedMessage && (
         <div
           role="alert"
@@ -232,13 +241,12 @@ export default function DepartmentListPage() {
         defaultDensity="compact"
         stickyHeader
         mobileFallback
-        rowActions={(department) => (
+        rowActions={canManage ? (department) => (
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => {
-                setEditing(department);
-                setModalOpen(true);
+                entry.open(department);
               }}
               aria-label={`Edit ${department.name}`}
               className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-xs font-medium cursor-pointer"
@@ -261,32 +269,18 @@ export default function DepartmentListPage() {
               </button>
             )}
           </div>
-        )}
+        ) : undefined}
         emptyState={
           <EmptyState
             icon="fa-sitemap"
             title="No departments yet"
             description="Create a department so doctors and appointments can be grouped under it."
-            actionLabel="New Department"
-            onAction={() => {
-              setEditing(null);
-              setModalOpen(true);
-            }}
+            actionLabel={canManage ? 'New Department' : undefined}
+            onAction={entry.openNew}
           />
         }
       />
-
-      <DepartmentFormModal
-        isOpen={modalOpen}
-        department={editing}
-        doctors={doctors}
-        onClose={() => setModalOpen(false)}
-        onSaved={() => {
-          setModalOpen(false);
-          setEditing(null);
-          void departmentsQuery.refetch();
-        }}
-      />
+      </EntrySearch>
 
       <ConfirmDialog
         isOpen={pendingDeactivate !== null}

@@ -15,7 +15,7 @@ import {
 } from '@shared/utils/resolveHomeRoute'
 import { hasRolePrefix, toCanonicalPath } from '@shared/utils/canonicalRoutes'
 
-const PUBLIC_PATHS = new Set(['/login', '/privacy', '/terms', '/support'])
+const PUBLIC_PATHS = new Set(['/login', '/hospital/login', '/privacy', '/terms', '/support'])
 
 export function ModuleProvider({ children }: { children: ReactNode }) {
   const location = useLocation()

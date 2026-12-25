@@ -6,6 +6,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable';
 import PageHeader from '@shared/components/ui/PageHeader';
+import { EntryPanel } from '@shared/components/workbench';
 import EmptyState from '@shared/components/ui/EmptyState';
 import StatusBadge from '@shared/components/ui/StatusBadge';
 import Loader from '@shared/components/Loader';
@@ -362,6 +363,24 @@ export default function InventoryDetailPage() {
         }
       />
 
+      <EntryPanel open={editOpen || receiveOpen}>
+        <InventoryItemFormModal
+          open={editOpen}
+          item={item}
+          onClose={() => setEditOpen(false)}
+          onSaved={(saved) => setItem(saved)}
+        />
+        <ReceiveStockModal
+          open={receiveOpen}
+          initialItem={item}
+          onClose={() => setReceiveOpen(false)}
+          onReceived={() => {
+            void load();
+            void loadMovements();
+          }}
+        />
+      </EntryPanel>
+
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile
           label="On hand"
@@ -470,22 +489,7 @@ export default function InventoryDetailPage() {
         }
       />
 
-      <InventoryItemFormModal
-        open={editOpen}
-        item={item}
-        onClose={() => setEditOpen(false)}
-        onSaved={(saved) => setItem(saved)}
-      />
 
-      <ReceiveStockModal
-        open={receiveOpen}
-        initialItem={item}
-        onClose={() => setReceiveOpen(false)}
-        onReceived={() => {
-          void load();
-          void loadMovements();
-        }}
-      />
     </div>
   );
 }

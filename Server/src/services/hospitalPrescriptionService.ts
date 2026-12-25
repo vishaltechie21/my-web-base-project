@@ -116,7 +116,7 @@ export interface PrescriptionListFilters {
 /** A row as PostgREST returns it, with the embedded relations attached. */
 interface PrescriptionRow extends HmsPrescription {
   items?: HmsPrescriptionItem[] | null;
-  patient?: { id: string; full_name: string | null; uhid: string | null } | null;
+  patient?: { id: string; full_name: string | null; uhid: string | null; mobile: string | null } | null;
   doctor?: { id: string; user?: { id: string; name: string | null } | null } | null;
 }
 
@@ -175,6 +175,7 @@ function mapPrescription(row: PrescriptionRow): HmsPrescriptionWithItems {
     ...header,
     items: [...(items || [])].sort((a, b) => a.line_no - b.line_no),
     patient_name: patient?.full_name ?? null,
+    patient_mobile: patient?.mobile ?? null,
     doctor_name: doctor?.user?.name ?? null,
   };
 }

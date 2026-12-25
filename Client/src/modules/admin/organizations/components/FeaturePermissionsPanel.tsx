@@ -9,13 +9,26 @@ import {
 import { FEATURE_PAGES } from '@shared/config/featurePages'
 import { getFeatureDisplayName } from '@shared/config/featureDisplayNames'
 
+/** The access tabs. A feature belongs to exactly one of them. */
+const TABS = {
+  crm: { label: 'CRM', icon: 'fas fa-tasks', features: CRM_FEATURES },
+  hrms: {
+    label: 'HRMS',
+    icon: 'fas fa-user-tie',
+    features: HRMS_FEATURES.filter((f) => f !== 'hrms' && f !== 'personal_hrms'),
+  },
+  hospital: { label: 'Hospital', icon: 'fas fa-house-medical', features: ['hospital'] },
+} satisfies Record<string, { label: string; icon: string; features: CRMFeature[] }>
+
+export type FeatureTab = keyof typeof TABS
+
 export interface FeaturePermissionsPanelProps {
   selectedFeatures: CRMFeature[]
   selectedPermissions: OrganizationPermission[]
   onFeaturesChange: (features: CRMFeature[]) => void
   onPermissionsChange: (permissions: OrganizationPermission[]) => void
-  activeTab: 'crm' | 'hrms'
-  onTabChange: (tab: 'crm' | 'hrms') => void
+  activeTab: FeatureTab
+  onTabChange: (tab: FeatureTab) => void
   showTeamActions?: boolean
   showUnitsActions?: boolean
   allowedFeatures?: CRMFeature[]
@@ -41,8 +54,11 @@ export default function FeaturePermissionsPanel({
   const [expandedFeatures, setExpandedFeatures] = useState<CRMFeature[]>([])
   const [isAddUserSubOpen, setIsAddUserSubOpen] = useState(false)
 
-  const hrmsFeatureList: CRMFeature[] = HRMS_FEATURES.filter((f) => f !== 'hrms' && f !== 'personal_hrms')
-  const baseFeatures = activeTab === 'crm' ? CRM_FEATURES : hrmsFeatureList
+  const baseFeatures: CRMFeature[] = TABS[activeTab].features
+  // Hospital is only offered where it is switched on for the organization.
+  const visibleTabs = (Object.keys(TABS) as FeatureTab[]).filter(
+    (tab) => tab !== 'hospital' || !allowedFeatures || allowedFeatures.includes('hospital')
+  )
   const activeFeatures = baseFeatures.filter((f) => {
     if (!allowedFeatures) return true
     return allowedFeatures.includes(f)
@@ -87,70 +103,31 @@ export default function FeaturePermissionsPanel({
     }
   }
 
+  const isInActiveTab = (permission: OrganizationPermission) => {
+    const feature = getRequiredFeatureForPermission(permission)
+    return Boolean(feature && baseFeatures.includes(feature))
+  }
+
   const handleSelectAll = () => {
-    if (activeTab === 'crm') {
-      const crmPermissions = getAvailablePermissions().filter((p) => {
-        const feat = getRequiredFeatureForPermission(p)
-        const isFeatAllowed = feat && CRM_FEATURES.includes(feat) && (!allowedFeatures || allowedFeatures.includes(feat))
-        const isPermAllowed = !allowedPermissions || allowedPermissions.includes(p)
-        return isFeatAllowed && isPermAllowed
-      })
-      const allowedCrmFeatures = CRM_FEATURES.filter(f => !allowedFeatures || allowedFeatures.includes(f))
-      onFeaturesChange(Array.from(new Set([...selectedFeatures.filter((f) => f.startsWith('hrms_')), ...allowedCrmFeatures])))
-      onPermissionsChange(
-        Array.from(
-          new Set([
-            ...selectedPermissions.filter((p) => {
-              const feat = getRequiredFeatureForPermission(p)
-              return !feat || !CRM_FEATURES.includes(feat)
-            }),
-            ...crmPermissions,
-          ])
-        )
+    const tabPermissions = getAvailablePermissions().filter((p) => {
+      const feature = getRequiredFeatureForPermission(p)
+      return (
+        feature &&
+        activeFeatures.includes(feature) &&
+        (!allowedPermissions || allowedPermissions.includes(p))
       )
-    } else {
-      const hrmsPermissions = getAvailablePermissions().filter((p) => {
-        const feat = getRequiredFeatureForPermission(p)
-        const isFeatAllowed = feat && hrmsFeatureList.includes(feat) && (!allowedFeatures || allowedFeatures.includes(feat))
-        const isPermAllowed = !allowedPermissions || allowedPermissions.includes(p)
-        return isFeatAllowed && isPermAllowed
-      })
-      const allowedHrmsFeatures = hrmsFeatureList.filter(f => !allowedFeatures || allowedFeatures.includes(f))
-      onFeaturesChange(
-        Array.from(new Set([...selectedFeatures.filter((f) => !f.startsWith('hrms_')), ...allowedHrmsFeatures]))
+    })
+    onFeaturesChange(Array.from(new Set([...selectedFeatures, ...activeFeatures])))
+    onPermissionsChange(
+      Array.from(
+        new Set([...selectedPermissions.filter((p) => !isInActiveTab(p)), ...tabPermissions])
       )
-      onPermissionsChange(
-        Array.from(
-          new Set([
-            ...selectedPermissions.filter((p) => {
-              const feat = getRequiredFeatureForPermission(p)
-              return !feat || !hrmsFeatureList.includes(feat)
-            }),
-            ...hrmsPermissions,
-          ])
-        )
-      )
-    }
+    )
   }
 
   const handleClear = () => {
-    if (activeTab === 'crm') {
-      onFeaturesChange(selectedFeatures.filter((f) => !CRM_FEATURES.includes(f)))
-      onPermissionsChange(
-        selectedPermissions.filter((p) => {
-          const feat = getRequiredFeatureForPermission(p)
-          return !feat || !CRM_FEATURES.includes(feat)
-        })
-      )
-    } else {
-      onFeaturesChange(selectedFeatures.filter((f) => !hrmsFeatureList.includes(f)))
-      onPermissionsChange(
-        selectedPermissions.filter((p) => {
-          const feat = getRequiredFeatureForPermission(p)
-          return !feat || !hrmsFeatureList.includes(feat)
-        })
-      )
-    }
+    onFeaturesChange(selectedFeatures.filter((f) => !baseFeatures.includes(f)))
+    onPermissionsChange(selectedPermissions.filter((p) => !isInActiveTab(p)))
   }
 
   const togglePermission = (perm: OrganizationPermission, checked: boolean) => {
@@ -164,26 +141,19 @@ export default function FeaturePermissionsPanel({
   return (
     <div>
       <div className="flex border-b border-gray-200 mb-6 bg-background-secondary p-1.5 rounded-lg shadow-sm border border-gray-200">
-        <button
-          type="button"
-          onClick={() => onTabChange('crm')}
-          className={`flex-1 py-2.5 px-4 font-semibold text-sm rounded-md transition-all duration-200 flex items-center justify-center gap-2 ${
-            activeTab === 'crm' ? 'bg-primary text-white shadow-md' : 'text-neutral-600 hover:bg-gray-100'
-          }`}
-        >
-          <i className="fas fa-tasks text-base"></i>
-          CRM Features &amp; Permissions
-        </button>
-        <button
-          type="button"
-          onClick={() => onTabChange('hrms')}
-          className={`flex-1 py-2.5 px-4 font-semibold text-sm rounded-md transition-all duration-200 flex items-center justify-center gap-2 ${
-            activeTab === 'hrms' ? 'bg-primary text-white shadow-md' : 'text-neutral-600 hover:bg-gray-100'
-          }`}
-        >
-          <i className="fas fa-user-tie text-base"></i>
-          HRMS Features &amp; Permissions
-        </button>
+        {visibleTabs.map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            onClick={() => onTabChange(tab)}
+            className={`flex-1 py-2.5 px-4 font-semibold text-sm rounded-md transition-all duration-200 flex items-center justify-center gap-2 ${
+              activeTab === tab ? 'bg-primary text-white shadow-md' : 'text-neutral-600 hover:bg-gray-100'
+            }`}
+          >
+            <i className={`${TABS[tab].icon} text-base`}></i>
+            {TABS[tab].label} Features &amp; Permissions
+          </button>
+        ))}
       </div>
 
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border border-gray-200">

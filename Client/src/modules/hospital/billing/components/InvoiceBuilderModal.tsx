@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { toast } from 'react-toastify';
+import { Modal } from '@shared/components/ui/Modal';
+import { FormActions } from '@shared/components/ui/FormActions';
 import FormField from '@shared/components/ui/FormField';
 import EmptyState from '@shared/components/ui/EmptyState';
 import { hospitalDoctorApi, hospitalPatientApi, hospitalBillingApi } from '@shared/api/hospitalApi';
@@ -113,21 +115,6 @@ export default function InvoiceBuilderModal({
     setErrors({});
     setPatientSearch('');
   }, []);
-
-  // Close on Escape and lock background scroll while open.
-  useEffect(() => {
-    if (!open) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open, onClose]);
 
   useEffect(() => {
     if (open) resetForm();
@@ -291,41 +278,29 @@ export default function InvoiceBuilderModal({
   const selectedPatient = patients.find((patient) => patient.id === patientId) ?? null;
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-end justify-center sm:items-center sm:p-4">
-      <div
-        className="absolute inset-0 bg-black/45 backdrop-blur-sm"
-        onClick={saving ? undefined : onClose}
-        aria-hidden="true"
-      />
-
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="invoice-builder-title"
-        className="relative flex max-h-[94vh] w-full flex-col overflow-hidden rounded-t-2xl border border-neutral-200 bg-white shadow-2xl sm:max-h-[90vh] sm:max-w-5xl sm:rounded-2xl"
-      >
-        <div className="flex flex-shrink-0 items-start justify-between gap-3 border-b border-neutral-200 bg-primary px-4 py-3.5 text-white sm:px-6">
-          <div className="min-w-0">
-            <h2 id="invoice-builder-title" className="truncate text-base font-bold sm:text-lg">
-              New Invoice
-            </h2>
-            <p className="mt-0.5 text-[11px] text-white/90 sm:text-xs">
-              Totals below are a preview -- the server recalculates and returns the final amounts.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={saving}
-            aria-label="Close invoice builder"
-            className="flex h-8 w-8 flex-shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-white/20 disabled:opacity-50"
-          >
-            <i className="fa-solid fa-xmark" aria-hidden />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-6">
+    <Modal
+      isOpen={open}
+      onClose={onClose}
+      title={'New invoice'}
+      subtitle={'Totals below are a preview -- the server recalculates and returns the final amounts.'}
+      icon="fa-solid fa-file-invoice-dollar"
+      size="full"
+      disableDismiss={saving}
+      footer={
+        <FormActions
+          formId="invoice-form"
+          submitLabel={'Create invoice'}
+          onCancel={onClose}
+          saving={saving}
+          summary={
+            <>
+              Grand total (preview) <strong className="text-sm">{formatMoney(totals.grandTotal)}</strong>
+            </>
+          }
+        />
+      }
+    >
+      <form id="invoice-form" onSubmit={handleSubmit} className="space-y-4">
             {/* Header fields */}
             <section className="space-y-3">
               <h3 className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
@@ -744,36 +719,7 @@ export default function InvoiceBuilderModal({
                 </p>
               </div>
             </section>
-          </div>
-
-          <div className="flex flex-shrink-0 flex-col gap-2 border-t border-neutral-200 bg-neutral-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <div className="text-xs text-neutral-500">
-              Grand total (preview){' '}
-              <strong className="tabular-nums text-neutral-900">
-                {formatMoney(totals.grandTotal)}
-              </strong>
-            </div>
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={saving}
-                className="cursor-pointer rounded-lg px-3.5 py-2 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-200/70 disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-all hover:bg-primary-dark disabled:opacity-50"
-              >
-                {saving && <i className="fa-solid fa-circle-notch fa-spin text-xs" aria-hidden />}
-                <span>{saving ? 'Saving...' : 'Create invoice'}</span>
-              </button>
-            </div>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </Modal>
   );
 }

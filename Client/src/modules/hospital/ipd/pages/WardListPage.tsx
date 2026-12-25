@@ -10,6 +10,9 @@ import { useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable'
 import PageHeader from '@shared/components/ui/PageHeader'
+import { EntrySearch } from '@shared/components/workbench'
+import { useEntrySearch } from '@shared/hooks/useEntrySearch'
+import { usePermissions } from '@core/auth/permissions-context'
 import StatusBadge from '@shared/components/ui/StatusBadge'
 import ConfirmDialog from '@shared/components/ui/ConfirmDialog'
 import { wardQueries } from '@hospital/ipd/hooks/ipdQueries'
@@ -27,8 +30,8 @@ function occupancyTone(rate: number): string {
 export default function WardListPage() {
   const navigate = useNavigate()
 
-  const [modalOpen, setModalOpen] = useState(false)
-  const [editing, setEditing] = useState<HmsWard | null>(null)
+  const entry = useEntrySearch<HmsWard>()
+  const canManage = usePermissions().hasPermission('manage_hospital_ipd')
   const [pendingDeactivate, setPendingDeactivate] = useState<HmsWard | null>(null)
   const [blockedMessage, setBlockedMessage] = useState<string | null>(null)
 
@@ -151,21 +154,23 @@ export default function WardListPage() {
               <i className="fa-solid fa-grip text-[11px]" aria-hidden="true" />
               <span>Bed board</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setEditing(null)
-                setModalOpen(true)
-              }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-primary-dark cursor-pointer"
-            >
-              <i className="fa-solid fa-plus text-[11px]" aria-hidden="true" />
-              <span>New Ward</span>
-            </button>
           </>
         }
       />
 
+      <EntrySearch
+        state={entry}
+        canCreate={canManage}
+        newLabel="New ward"
+        entry={
+          <WardFormModal
+            isOpen
+            onClose={entry.close}
+            ward={entry.record}
+            onSaved={() => void wardsQuery.refetch()}
+          />
+        }
+      >
       {blockedMessage && (
         <div
           role="alert"
@@ -212,19 +217,20 @@ export default function WardListPage() {
             >
               <i className="fa-solid fa-grip" aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation()
-                setEditing(ward)
-                setModalOpen(true)
-              }}
-              title="Edit ward"
-              className="rounded-md px-2 py-1 text-[11px] font-semibold text-neutral-600 hover:bg-neutral-100 cursor-pointer"
-            >
-              <i className="fa-solid fa-pen" aria-hidden="true" />
-            </button>
-            {ward.is_active && (
+            {canManage && (
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation()
+                  entry.open(ward)
+                }}
+                title="Edit ward"
+                className="rounded-md px-2 py-1 text-[11px] font-semibold text-neutral-600 hover:bg-neutral-100 cursor-pointer"
+              >
+                <i className="fa-solid fa-pen" aria-hidden="true" />
+              </button>
+            )}
+            {canManage && ward.is_active && (
               <button
                 type="button"
                 onClick={(event) => {
@@ -240,13 +246,7 @@ export default function WardListPage() {
           </div>
         )}
       />
-
-      <WardFormModal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        ward={editing}
-        onSaved={() => void wardsQuery.refetch()}
-      />
+      </EntrySearch>
 
       <ConfirmDialog
         isOpen={pendingDeactivate !== null}

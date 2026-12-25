@@ -41,7 +41,7 @@ import { useProfile } from '@shared/hooks/useProfile'
 import { usePermissions } from '@core/auth/permissions-context'
 import { OrganizationLeadStatusService } from '@shared/api/organizationLeadStatusService'
 import HierarchyVisibilityGrantsPanel from '@admin/organizations/components/HierarchyVisibilityGrantsPanel'
-import FeaturePermissionsPanel from '@admin/organizations/components/FeaturePermissionsPanel'
+import FeaturePermissionsPanel, { type FeatureTab } from '@admin/organizations/components/FeaturePermissionsPanel'
 
 // Defaults mapping
 const ROLE_DEFAULT_FEATURES: Record<'hr' | 'manager' | 'agent' | 'other', CRMFeature[]> = {
@@ -833,7 +833,7 @@ export default function CreateUser() {
   /** Edit mode: apply role defaults only after the user changes role in the form. */
   const applyRoleDefaultsOnNextRoleChange = useRef(false)
   const [isStatusSubOpen, setIsStatusSubOpen] = useState(false)
-  const [activeFeatureTab, setActiveFeatureTab] = useState<'crm' | 'hrms'>('crm')
+  const [activeFeatureTab, setActiveFeatureTab] = useState<FeatureTab>('crm')
 
   const [expandedStatus, setExpandedStatus] = useState<Record<string, boolean>>({})
   const toggleStatusExpand = (statusKey: string, e: React.MouseEvent) => {

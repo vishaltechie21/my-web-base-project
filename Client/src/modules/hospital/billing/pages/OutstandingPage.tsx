@@ -237,7 +237,7 @@ export default function OutstandingPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-4 p-3 sm:p-6">
       <PageHeader
-        title="Outstanding"
+        title="Outstanding Dues"
         subtitle="Unpaid and partly paid invoices, oldest money first."
         icon="fa-solid fa-hourglass-half"
         breadcrumbs={[

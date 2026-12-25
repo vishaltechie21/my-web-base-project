@@ -245,6 +245,7 @@ export const PERMISSION_TO_FEATURE: Record<string, string> = {
   access_hospital_doctors: 'hospital',
   manage_hospital_doctors: 'hospital',
   manage_hospital_doctor_schedule: 'hospital',
+  manage_hospital_staff: 'hospital',
   access_hospital_departments: 'hospital',
   manage_hospital_departments: 'hospital',
   access_hospital_ipd: 'hospital',

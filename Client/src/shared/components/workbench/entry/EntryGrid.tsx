@@ -23,7 +23,7 @@ const COLUMNS: Record<1 | 2 | 3, string> = {
 
 export function EntryGrid({ columns = 2, className, children }: EntryGridProps) {
   return (
-    <div className={cn('grid gap-x-6 gap-y-0.5 px-3 py-2.5', COLUMNS[columns], className)}>
+    <div className={cn('grid gap-x-4 gap-y-0.5 px-2.5 py-2', COLUMNS[columns], className)}>
       {children}
     </div>
   );

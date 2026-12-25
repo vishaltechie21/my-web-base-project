@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import type { CustomRequest } from '../middleware/auth.js';
+import { HospitalDoctorService } from '../services/hospitalDoctorService.js';
 import {
   HospitalPrescriptionService,
   HospitalPrescriptionServiceError,
@@ -56,6 +57,17 @@ function asNumber(value: unknown): number | undefined {
   if (raw === undefined) return undefined;
   const parsed = Number(raw);
   return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+/**
+ * The doctor a prescription must be signed as, when the caller is one.
+ *
+ * A doctor always signs as themselves, whatever the form sent. The owner may
+ * enter one for any doctor, even if they practise too.
+ */
+async function signingDoctor(identity: RequestIdentity) {
+  if (identity.userRole === 'administrator' || identity.userRole === 'organization') return null;
+  return HospitalDoctorService.findByUser(identity.userId);
 }
 
 function buildFilters(query: Request['query']): PrescriptionListFilters {
@@ -209,8 +221,10 @@ export class HospitalPrescriptionController {
         return;
       }
 
+      const ownProfile = await signingDoctor(identity);
+
       const prescription = await HospitalPrescriptionService.createPrescription(
-        body,
+        ownProfile ? { ...body, doctor_id: ownProfile.id } : body,
         organizationId,
         identity.userId
       );
@@ -240,9 +254,13 @@ export class HospitalPrescriptionController {
         asString(req.query.organizationId)
       );
 
+      const changes = { ...((req.body || {}) as UpdatePrescriptionInput) };
+      // A doctor may correct a prescription, but not move it to another doctor.
+      if (await signingDoctor(identity)) delete changes.doctor_id;
+
       const prescription = await HospitalPrescriptionService.updatePrescription(
         id,
-        (req.body || {}) as UpdatePrescriptionInput,
+        changes,
         organizationId
       );
 

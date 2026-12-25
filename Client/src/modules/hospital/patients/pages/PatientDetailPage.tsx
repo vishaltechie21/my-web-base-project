@@ -9,6 +9,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import type { ReactNode } from 'react';
+import { usePermissions } from '@core/auth/permissions-context';
+import type { OrganizationPermission } from '@shared/types/user';
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable';
 import EmptyState from '@shared/components/ui/EmptyState';
 import Loader from '@shared/components/Loader';
@@ -76,6 +78,13 @@ const PAYMENT_VIEWS: Record<string, BadgeView> = {
   cancelled: { label: 'Cancelled', status: 'cancelled' },
 };
 
+const TAB_PERMISSIONS: Record<Exclude<TabKey, 'overview'>, OrganizationPermission[]> = {
+  appointments: ['access_hospital_appointments', 'manage_hospital_appointments'],
+  prescriptions: ['access_hospital_prescriptions', 'manage_hospital_prescriptions'],
+  lab: ['access_hospital_lab', 'manage_hospital_lab'],
+  invoices: ['access_hospital_billing', 'manage_hospital_billing'],
+};
+
 function badgeView(map: Record<string, BadgeView>, key: string | null | undefined): BadgeView {
   if (!key) return { label: 'Unknown', tone: 'neutral' };
   return map[key] ?? { label: String(key), tone: 'neutral' };
@@ -104,6 +113,7 @@ function Panel({ title, icon, children }: { title: string; icon: string; childre
 
 export default function PatientDetailPage() {
   const navigate = useNavigate();
+  const { hasPermission } = usePermissions();
   const { id } = useParams<{ id: string }>();
 
   const [patient, setPatient] = useState<HmsPatient | null>(null);
@@ -379,7 +389,7 @@ export default function PatientDetailPage() {
     );
   }
 
-  const tabs: Array<{ key: TabKey; label: string; icon: string; count?: number }> = [
+  const allTabs: Array<{ key: TabKey; label: string; icon: string; count?: number }> = [
     { key: 'overview', label: 'Overview', icon: 'fa-user' },
     {
       key: 'appointments',
@@ -401,6 +411,11 @@ export default function PatientDetailPage() {
       count: history.invoices.length,
     },
   ];
+  // The server leaves out sections this login may not see; an empty tab would
+  // read as "this patient has none".
+  const tabs = allTabs.filter(
+    ({ key }) => key === 'overview' || TAB_PERMISSIONS[key].some(hasPermission)
+  );
 
   return (
     <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
@@ -415,22 +430,26 @@ export default function PatientDetailPage() {
         ]}
         actions={
           <>
-            <button
-              type="button"
-              onClick={() => navigate('/hospital/appointments')}
-              className={SECONDARY_BUTTON_CLASS}
-            >
-              <i className="fa-solid fa-calendar-plus text-[11px]" aria-hidden />
-              <span>Book</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate(`/hospital/patients/new?id=${patient.id}`)}
-              className={PRIMARY_BUTTON_CLASS}
-            >
-              <i className="fa-solid fa-user-pen text-[11px]" aria-hidden />
-              <span>Edit</span>
-            </button>
+            {hasPermission('manage_hospital_appointments') && (
+              <button
+                type="button"
+                onClick={() => navigate('/hospital/appointments?mode=entry')}
+                className={SECONDARY_BUTTON_CLASS}
+              >
+                <i className="fa-solid fa-calendar-plus text-[11px]" aria-hidden />
+                <span>Book</span>
+              </button>
+            )}
+            {hasPermission('manage_hospital_patients') && (
+              <button
+                type="button"
+                onClick={() => navigate(`/hospital/patients/new?id=${patient.id}`)}
+                className={PRIMARY_BUTTON_CLASS}
+              >
+                <i className="fa-solid fa-user-pen text-[11px]" aria-hidden />
+                <span>Edit</span>
+              </button>
+            )}
           </>
         }
       />

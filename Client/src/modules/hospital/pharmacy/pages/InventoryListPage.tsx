@@ -1,10 +1,12 @@
 /** Pharmacy item master, with live stock figures on every row. */
-import { StatTile } from '@hospital/shared/components/StatTile';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable';
 import PageHeader from '@shared/components/ui/PageHeader';
+import { EntrySearch } from '@shared/components/workbench';
+import { useEntrySearch } from '@shared/hooks/useEntrySearch';
+import { usePermissions } from '@core/auth/permissions-context';
 import EmptyState from '@shared/components/ui/EmptyState';
 import FilterBar from '@shared/components/ui/FilterBar';
 import { Pagination } from '@shared/components/ui';
@@ -43,10 +45,8 @@ export default function InventoryListPage() {
   const [category, setCategory] = useState('all');
   const [stockStatus, setStockStatus] = useState('all');
 
-  const [itemModalOpen, setItemModalOpen] = useState(false);
-  const [editing, setEditing] = useState<HmsInventoryItem | null>(null);
-  const [receiveOpen, setReceiveOpen] = useState(false);
-  const [receiveItem, setReceiveItem] = useState<HmsInventoryItem | null>(null);
+  const entry = useEntrySearch<HmsInventoryItem>();
+  const canManage = usePermissions().hasPermission('manage_hospital_pharmacy');
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search.trim()), SEARCH_DEBOUNCE_MS);
@@ -82,13 +82,6 @@ export default function InventoryListPage() {
   useEffect(() => {
     void load();
   }, [load]);
-
-  const stats = useMemo(() => {
-    const low = items.filter((item) => resolveStockStatus(item) === 'low_stock').length;
-    const out = items.filter((item) => resolveStockStatus(item) === 'out_of_stock').length;
-    const units = items.reduce((sum, item) => sum + (Number(item.total_quantity) || 0), 0);
-    return { low, out, units };
-  }, [items]);
 
   const hasActiveFilters = Boolean(search || category !== 'all' || stockStatus !== 'all');
 
@@ -215,8 +208,7 @@ export default function InventoryListPage() {
       <button
         type="button"
         onClick={() => {
-          setReceiveItem(item);
-          setReceiveOpen(true);
+          entry.open(item, 'receive');
         }}
         title="Receive stock"
         className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-neutral-300 bg-white text-neutral-600 transition-colors hover:bg-neutral-50 hover:text-primary"
@@ -227,8 +219,7 @@ export default function InventoryListPage() {
       <button
         type="button"
         onClick={() => {
-          setEditing(item);
-          setItemModalOpen(true);
+          entry.open(item);
         }}
         title="Edit item"
         className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-neutral-300 bg-white text-neutral-600 transition-colors hover:bg-neutral-50 hover:text-primary"
@@ -251,7 +242,7 @@ export default function InventoryListPage() {
   return (
     <div className="mx-auto w-full max-w-7xl space-y-4 pb-6 pt-2">
       <PageHeader
-        title="Pharmacy Inventory"
+        title="Medicines & Stock"
         subtitle={`${formatCount(total)} item${total === 1 ? '' : 's'} in the master, with live stock`}
         icon="fa-solid fa-pills"
         breadcrumbs={[
@@ -271,54 +262,38 @@ export default function InventoryListPage() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                setReceiveItem(null);
-                setReceiveOpen(true);
-              }}
+              onClick={() => entry.open(null, 'receive')}
               className="inline-flex items-center gap-1.5 rounded-lg border border-primary-200 bg-primary-50 px-3 py-1.5 text-xs font-bold text-primary transition-colors hover:bg-primary-100"
             >
               <i className="fa-solid fa-truck-ramp-box text-[11px]" aria-hidden />
               Receive Stock
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setEditing(null);
-                setItemModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-primary-dark"
-            >
-              <i className="fa-solid fa-plus text-[11px]" aria-hidden />
-              Add Item
-            </button>
           </div>
         }
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="Items" value={formatCount(total)} icon="fa-boxes-stacked" />
-        <StatTile
-          label="Units on this page"
-          value={formatCount(stats.units)}
-          icon="fa-cubes"
-          accentClass="bg-sky-50 text-sky-600"
-        />
-        <StatTile
-          label="Low stock"
-          value={formatCount(stats.low)}
-          icon="fa-triangle-exclamation"
-          accentClass="bg-amber-50 text-amber-600"
-          hint="On this page"
-        />
-        <StatTile
-          label="Out of stock"
-          value={formatCount(stats.out)}
-          icon="fa-circle-xmark"
-          accentClass="bg-rose-50 text-rose-600"
-          hint="On this page"
-        />
-      </div>
-
+      <EntrySearch
+        state={entry}
+        canCreate={canManage}
+        newLabel="New item"
+        entry={
+          entry.kind === 'receive' ? (
+            <ReceiveStockModal
+              open
+              initialItem={entry.record}
+              onClose={entry.close}
+              onReceived={() => void load()}
+            />
+          ) : (
+            <InventoryItemFormModal
+              open
+              item={entry.record}
+              onClose={entry.close}
+              onSaved={() => void load()}
+            />
+          )
+        }
+      >
       <FilterBar
         searchValue={search}
         onSearchChange={setSearch}
@@ -371,14 +346,13 @@ export default function InventoryListPage() {
                 ? 'Clear a filter to see the rest of the inventory.'
                 : 'Add the medicines and supplies your pharmacy stocks.'
             }
-            actionLabel={hasActiveFilters ? 'Clear filters' : 'Add the first item'}
+            actionLabel={hasActiveFilters ? 'Clear filters' : canManage ? 'Add the first item' : undefined}
             onAction={() => {
               if (hasActiveFilters) {
                 resetFilters();
                 return;
               }
-              setEditing(null);
-              setItemModalOpen(true);
+              entry.openNew();
             }}
           />
         }
@@ -391,26 +365,7 @@ export default function InventoryListPage() {
         loading={loading}
         onPageChange={setPage}
       />
-
-      <InventoryItemFormModal
-        open={itemModalOpen}
-        item={editing}
-        onClose={() => {
-          setItemModalOpen(false);
-          setEditing(null);
-        }}
-        onSaved={() => void load()}
-      />
-
-      <ReceiveStockModal
-        open={receiveOpen}
-        initialItem={receiveItem}
-        onClose={() => {
-          setReceiveOpen(false);
-          setReceiveItem(null);
-        }}
-        onReceived={() => void load()}
-      />
+      </EntrySearch>
     </div>
   );
 }

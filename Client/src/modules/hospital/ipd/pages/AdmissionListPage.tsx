@@ -9,6 +9,9 @@ import { useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable'
 import PageHeader from '@shared/components/ui/PageHeader'
+import { EntrySearch } from '@shared/components/workbench'
+import { useEntrySearch } from '@shared/hooks/useEntrySearch'
+import { usePermissions } from '@core/auth/permissions-context'
 import StatusBadge from '@shared/components/ui/StatusBadge'
 import { FilterBar } from '@shared/components/ui/FilterBar'
 import { Pagination } from '@shared/components/ui'
@@ -51,9 +54,9 @@ export default function AdmissionListPage() {
   const [status, setStatus] = useState<string>('admitted')
   const [wardId, setWardId] = useState('all')
 
-  const [admitOpen, setAdmitOpen] = useState(false)
-  const [transferring, setTransferring] = useState<HmsAdmission | null>(null)
-  const [discharging, setDischarging] = useState<HmsAdmission | null>(null)
+  const entry = useEntrySearch<HmsAdmission>()
+  const canManage = usePermissions().hasPermission('admit_hospital_patients')
+  const canDischarge = usePermissions().hasPermission('discharge_hospital_patients')
 
   useEffect(() => {
     const handle = setTimeout(() => setDebouncedSearch(search.trim()), 300)
@@ -186,18 +189,24 @@ export default function AdmissionListPage() {
               <i className="fa-solid fa-grip text-[11px]" aria-hidden="true" />
               <span>Bed board</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setAdmitOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-primary-dark cursor-pointer"
-            >
-              <i className="fa-solid fa-plus text-[11px]" aria-hidden="true" />
-              <span>Admit Patient</span>
-            </button>
           </>
         }
       />
 
+      <EntrySearch
+        state={entry}
+        canCreate={canManage}
+        newLabel="Admit patient"
+        entry={
+          entry.kind === 'transfer' ? (
+            <TransferModal isOpen onClose={entry.close} admission={entry.record} />
+          ) : entry.kind === 'discharge' ? (
+            <DischargeModal isOpen onClose={entry.close} admission={entry.record} />
+          ) : (
+            <AdmitModal isOpen onClose={entry.close} />
+          )
+        }
+      >
       <FilterBar
         searchValue={search}
         onSearchChange={setSearch}
@@ -243,24 +252,26 @@ export default function AdmissionListPage() {
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
+                disabled={!canManage}
                 onClick={(event) => {
                   event.stopPropagation()
-                  setTransferring(admission)
+                  entry.open(admission, 'transfer')
                 }}
                 title="Transfer to another bed"
-                className="rounded-md px-2 py-1 text-[11px] font-semibold text-neutral-600 hover:bg-neutral-100 cursor-pointer"
+                className="rounded-md px-2 py-1 text-[11px] font-semibold text-neutral-600 hover:bg-neutral-100 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <i className="fa-solid fa-right-left" aria-hidden="true" />
                 <span className="ml-1 hidden sm:inline">Transfer</span>
               </button>
               <button
                 type="button"
+                disabled={!canDischarge}
                 onClick={(event) => {
                   event.stopPropagation()
-                  setDischarging(admission)
+                  entry.open(admission, 'discharge')
                 }}
                 title="Discharge"
-                className="rounded-md px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
+                className="rounded-md px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <i className="fa-solid fa-door-open" aria-hidden="true" />
                 <span className="ml-1 hidden sm:inline">Discharge</span>
@@ -277,18 +288,7 @@ export default function AdmissionListPage() {
         loading={loading}
         onPageChange={setPage}
       />
-
-      <AdmitModal isOpen={admitOpen} onClose={() => setAdmitOpen(false)} />
-      <TransferModal
-        isOpen={transferring !== null}
-        onClose={() => setTransferring(null)}
-        admission={transferring}
-      />
-      <DischargeModal
-        isOpen={discharging !== null}
-        onClose={() => setDischarging(null)}
-        admission={discharging}
-      />
+      </EntrySearch>
     </div>
   )
 }

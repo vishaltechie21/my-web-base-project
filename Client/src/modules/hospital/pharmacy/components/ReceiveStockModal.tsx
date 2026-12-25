@@ -5,6 +5,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { toast } from 'react-toastify';
+import { Modal } from '@shared/components/ui/Modal';
+import { FormActions } from '@shared/components/ui/FormActions';
 import FormField from '@shared/components/ui/FormField';
 import { hospitalPharmacyApi } from '@shared/api/hospitalApi';
 import type { HmsInventoryBatch, HmsInventoryItem } from '@hospital/types';
@@ -165,44 +167,30 @@ export default function ReceiveStockModal({
   if (!open) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-[9000] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="receive-stock-title"
-      onClick={() => !saving && onClose()}
+    <Modal
+      isOpen={open}
+      onClose={onClose}
+      title={'Receive stock'}
+      subtitle={'Adds a batch and a purchase entry to the ledger'}
+      icon="fa-solid fa-truck-ramp-box"
+      size="lg"
+      disableDismiss={saving}
+      footer={
+        <FormActions
+          formId="receive-stock-form"
+          submitLabel={'Receive batch'}
+          onCancel={onClose}
+          saving={saving}
+          icon="fa-solid fa-box-open"
+          summary={
+            <>
+              Batch value <strong className="text-sm">{formatMoney(batchValue)}</strong>
+            </>
+          }
+        />
+      }
     >
-      <div
-        className="flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-neutral-200 bg-white shadow-2xl sm:max-w-2xl sm:rounded-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-3 sm:px-5">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-50 text-primary">
-              <i className="fa-solid fa-truck-ramp-box text-sm" aria-hidden />
-            </span>
-            <div>
-              <h2 id="receive-stock-title" className="text-base font-bold text-neutral-900">
-                Receive Stock
-              </h2>
-              <p className="text-[11px] text-neutral-500">
-                Adds a batch and a purchase entry to the ledger
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={saving}
-            aria-label="Close"
-            className="rounded-lg p-1.5 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-700"
-          >
-            <i className="fa-solid fa-xmark text-base" aria-hidden />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-4 py-4 sm:px-5">
+      <form id="receive-stock-form" onSubmit={handleSubmit} className="space-y-3">
             {error && (
               <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-700">
                 <i className="fa-solid fa-circle-exclamation mt-0.5 text-[11px]" aria-hidden />
@@ -340,39 +328,7 @@ export default function ReceiveStockModal({
                 />
               </FormField>
             </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 bg-neutral-50 px-4 py-3 sm:px-5">
-            <div className="text-xs font-semibold text-neutral-600">
-              Batch value
-              <span className="ml-2 text-base font-bold text-neutral-900">
-                {formatMoney(batchValue)}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={saving}
-                className="rounded-lg px-3.5 py-2 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-200/70 disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-primary-dark disabled:opacity-50"
-              >
-                <i
-                  className={`fa-solid ${saving ? 'fa-circle-notch fa-spin' : 'fa-box-open'} text-[11px]`}
-                  aria-hidden
-                />
-                {saving ? 'Receiving...' : 'Receive Batch'}
-              </button>
-            </div>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </Modal>
   );
 }

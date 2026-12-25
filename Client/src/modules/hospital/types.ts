@@ -275,6 +275,7 @@ export interface HmsPrescription {
   updated_at: string;
   items?: HmsPrescriptionItem[];
   patient_name?: string | null;
+  patient_mobile?: string | null;
   doctor_name?: string | null;
 }
 

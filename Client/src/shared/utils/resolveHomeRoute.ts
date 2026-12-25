@@ -10,6 +10,7 @@ import { canAccessFeatureModule } from './featureAccess';
 import { canUserViewInventoryProjects } from './unitsAccess';
 import { getCanonicalRoute } from './canonicalRoutes';
 import { CRM_FEATURES } from './features';
+import { resolveHospitalHome } from './hospitalNav';
 
 const CORE_CRM_FEATURES = CRM_FEATURES.filter((f) => f !== 'support_tickets');
 
@@ -61,6 +62,9 @@ export function resolveHomeRoute(
     if (hasFeature('hrms')) {
       return '/hrms';
     }
+    if (hasFeature('hospital')) {
+      return resolveHospitalHome(hasPermission) ?? '/no-access';
+    }
     return '/no-access';
   }
   if (profile.role === 'channel_partner') {
@@ -107,6 +111,12 @@ export function resolveHomeRoute(
     {
       allowed: canAccessFeatureModule('team_management', hasFeature, hasPermission),
       path: getCanonicalRoute('/my-team', profile.role),
+    },
+    {
+      // Ahead of HRMS, so a nurse who can also see their own attendance still
+      // lands on their hospital work.
+      allowed: canAccessHospitalModule(profile, hasPermission, hasFeature),
+      path: resolveHospitalHome(hasPermission) ?? '/no-access',
     },
     {
       allowed:
@@ -265,10 +275,10 @@ export function canAccessHrmsModule(
 /**
  * Hospital module access.
  *
- * Administrators and organization owners decide who gets the module, so they
- * always see it. Everyone else needs the `hospital` feature AND at least one
- * hospital permission — holding only, say, pharmacy rights is enough to get in,
- * and the per-route authorizers narrow it from there.
+ * Everyone needs a hospital screen they can open: holding only, say, pharmacy
+ * rights is enough to get in, and the guard and the server narrow it from
+ * there. Staff also need the `hospital` feature; for owners and administrators
+ * the permission check already accounts for it.
  */
 export function canAccessHospitalModule(
   profile: CrmUserProfile | null,
@@ -277,28 +287,10 @@ export function canAccessHospitalModule(
 ): boolean {
   if (!profile) return false;
 
-  if (profile.role === 'administrator' || profile.role === 'organization') {
-    return true;
-  }
+  const isOwner = profile.role === 'administrator' || profile.role === 'organization';
+  if (!isOwner && !hasFeature('hospital')) return false;
 
-  if (!hasFeature('hospital')) {
-    return false;
-  }
-
-  return (
-    hasPermission('module_access_hospital') ||
-    hasPermission('access_hospital_dashboard') ||
-    hasPermission('access_hospital_patients') ||
-    hasPermission('manage_hospital_patients') ||
-    hasPermission('access_hospital_appointments') ||
-    hasPermission('manage_hospital_appointments') ||
-    hasPermission('access_hospital_lab') ||
-    hasPermission('manage_hospital_lab') ||
-    hasPermission('access_hospital_pharmacy') ||
-    hasPermission('manage_hospital_pharmacy') ||
-    hasPermission('access_hospital_billing') ||
-    hasPermission('manage_hospital_billing')
-  );
+  return resolveHospitalHome(hasPermission) !== null;
 }
 
 export function canAccessCrmModule(

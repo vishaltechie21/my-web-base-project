@@ -5,6 +5,9 @@ import { doctorQueries, prescriptionQueries } from '@hospital/shared/hooks/hospi
 import type { HmsListQuery, HmsPrescription } from '@hospital/types';
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable';
 import PageHeader from '@shared/components/ui/PageHeader';
+import { EntrySearch } from '@shared/components/workbench';
+import { useEntrySearch } from '@shared/hooks/useEntrySearch';
+import { usePermissions } from '@core/auth/permissions-context';
 import StatusBadge from '@shared/components/ui/StatusBadge';
 import EmptyState from '@shared/components/ui/EmptyState';
 import { FilterBar } from '@shared/components/ui/FilterBar';
@@ -33,7 +36,8 @@ export default function PrescriptionListPage() {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
 
-  const [modalOpen, setModalOpen] = useState(false);
+  const entry = useEntrySearch<never>();
+  const canManage = usePermissions().hasPermission('manage_hospital_prescriptions');
 
   useEffect(() => {
     setPage(1);
@@ -196,18 +200,27 @@ export default function PrescriptionListPage() {
               <i className="fa-solid fa-calendar-check text-[11px]" aria-hidden="true" />
               <span>Follow-ups due</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-semibold shadow-2xs cursor-pointer"
-            >
-              <i className="fa-solid fa-plus text-[11px]" aria-hidden="true" />
-              <span>New Prescription</span>
-            </button>
           </>
         }
       />
 
+      <EntrySearch
+        state={entry}
+        canCreate={canManage}
+        newLabel="New prescription"
+        entry={
+          <PrescriptionFormModal
+            isOpen
+            prescription={null}
+            doctors={doctors}
+            onClose={entry.close}
+            onSaved={(prescription) => {
+              entry.close();
+              navigate(`/hospital/prescriptions/${prescription.id}`);
+            }}
+          />
+        }
+      >
       <FilterBar
         statusValue={status}
         onStatusChange={setStatus}
@@ -281,8 +294,8 @@ export default function PrescriptionListPage() {
                 ? 'Try widening the date range, or clearing the patient and doctor filters.'
                 : 'Write the first prescription to start the register.'
             }
-            actionLabel={hasActiveFilters ? 'Clear filters' : 'New Prescription'}
-            onAction={hasActiveFilters ? resetFilters : () => setModalOpen(true)}
+            actionLabel={hasActiveFilters ? 'Clear filters' : canManage ? 'New Prescription' : undefined}
+            onAction={hasActiveFilters ? resetFilters : entry.openNew}
           />
         }
       />
@@ -294,17 +307,7 @@ export default function PrescriptionListPage() {
         loading={loading}
         onPageChange={setPage}
       />
-
-      <PrescriptionFormModal
-        isOpen={modalOpen}
-        prescription={null}
-        doctors={doctors}
-        onClose={() => setModalOpen(false)}
-        onSaved={(prescription) => {
-          setModalOpen(false);
-          navigate(`/hospital/prescriptions/${prescription.id}`);
-        }}
-      />
+      </EntrySearch>
     </div>
   );
 }

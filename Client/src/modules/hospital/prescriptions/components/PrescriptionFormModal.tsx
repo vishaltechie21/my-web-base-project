@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { toast } from 'react-toastify';
+import { Modal } from '@shared/components/ui/Modal';
+import { FormActions } from '@shared/components/ui/FormActions';
 import {
   hospitalAppointmentApi,
   hospitalPrescriptionApi,
@@ -29,6 +31,8 @@ interface PrescriptionFormModalProps {
   /** Null writes a new prescription; otherwise this one is replaced wholesale. */
   prescription: HmsPrescription | null;
   doctors: HmsDoctor[];
+  /** Starts a new prescription from this visit: its patient, doctor and link. */
+  appointment?: HmsAppointment | null;
   onClose: () => void;
   onSaved: (prescription: HmsPrescription) => void;
 }
@@ -106,6 +110,7 @@ export default function PrescriptionFormModal({
   isOpen,
   prescription,
   doctors,
+  appointment = null,
   onClose,
   onSaved,
 }: PrescriptionFormModalProps) {
@@ -124,11 +129,16 @@ export default function PrescriptionFormModal({
       const items = prescription.items ?? [];
       setRows(items.length > 0 ? items.map(medicationRowFromItem) : [emptyMedicationRow()]);
     } else {
-      setHeader(emptyHeader());
-      setPatientLabel(null);
+      setHeader({
+        ...emptyHeader(),
+        patient_id: appointment?.patient_id ?? '',
+        doctor_id: appointment?.doctor_id ?? '',
+        appointment_id: appointment?.id ?? '',
+      });
+      setPatientLabel(appointment?.patient_name ?? null);
       setRows([emptyMedicationRow()]);
     }
-  }, [isOpen, prescription]);
+  }, [isOpen, prescription, appointment]);
 
   const loadAppointments = useCallback(async (patientId: string) => {
     if (!patientId) {
@@ -211,35 +221,26 @@ export default function PrescriptionFormModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[9000] bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="prescription-modal-title"
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={prescription ? `Edit ${prescription.prescription_no}` : 'New prescription'}
+      subtitle={prescription
+          ? 'Saving replaces the whole medication list with what is shown below.'
+          : 'Record the consultation and the medications prescribed.'}
+      icon="fa-solid fa-file-prescription"
+      size="xl"
+      disableDismiss={saving}
+      footer={
+        <FormActions
+          formId="prescription-form"
+          submitLabel={prescription ? 'Save prescription' : 'Create prescription'}
+          onCancel={onClose}
+          saving={saving}
+        />
+      }
     >
-      <div className="bg-white w-full sm:max-w-4xl rounded-t-2xl sm:rounded-2xl shadow-2xl border border-neutral-200 max-h-[94vh] flex flex-col overflow-hidden">
-        <div className="flex items-start justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-neutral-200">
-          <div className="min-w-0">
-            <h2 id="prescription-modal-title" className="text-base font-bold text-neutral-900">
-              {prescription ? `Edit ${prescription.prescription_no}` : 'New prescription'}
-            </h2>
-            <p className="text-xs text-neutral-500 mt-0.5">
-              {prescription
-                ? 'Saving replaces the whole medication list with what is shown below.'
-                : 'Record the consultation and the medications prescribed.'}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="text-neutral-400 hover:text-neutral-700 cursor-pointer p-1 rounded-lg shrink-0"
-          >
-            <i className="fa-solid fa-xmark text-lg" aria-hidden="true" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-5">
+      <form id="prescription-form" onSubmit={handleSubmit} className="space-y-4">
           <section className="space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wide text-neutral-500">
               Consultation
@@ -407,27 +408,7 @@ export default function PrescriptionFormModal({
           <section>
             <MedicationRowsEditor rows={rows} onChange={setRows} disabled={saving} />
           </section>
-
-          <div className="flex items-center justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={saving}
-              className="px-3.5 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-100 rounded-lg cursor-pointer disabled:opacity-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-semibold shadow-2xs cursor-pointer disabled:opacity-50"
-            >
-              {saving && <i className="fa-solid fa-circle-notch fa-spin" aria-hidden="true" />}
-              <span>{prescription ? 'Save prescription' : 'Create prescription'}</span>
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </Modal>
   );
 }

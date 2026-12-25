@@ -186,6 +186,7 @@ export type OrganizationPermission =
   | 'access_hospital_doctors'
   | 'manage_hospital_doctors'
   | 'manage_hospital_doctor_schedule'
+  | 'manage_hospital_staff'
   | 'access_hospital_departments'
   | 'manage_hospital_departments'
   // IPD -- in-patient department

@@ -13,7 +13,7 @@ import {
   SECONDARY_BUTTON_CLASS,
   toDate,
 } from '@hospital/dashboard/components/hospitalFormat';
-import HospitalModal from '@hospital/appointments/components/HospitalModal';
+import { Modal, ModalActions } from '@shared/components/ui/Modal';
 import { isSlotConflict } from '@hospital/appointments/components/appointmentStatus';
 
 export interface RescheduleModalProps {
@@ -68,17 +68,17 @@ export default function RescheduleModal({
   };
 
   return (
-    <HospitalModal
+    <Modal
       isOpen={isOpen}
       title="Reschedule Appointment"
       subtitle={`${appointment.appointment_no} · currently ${formatDateTime(
         appointment.scheduled_at
       )}`}
-      icon="fa-calendar-day"
-      widthClassName="sm:max-w-lg"
+      icon="fa-solid fa-calendar-day"
+      size="md"
       onClose={onClose}
       footer={
-        <>
+        <ModalActions>
           <button
             type="button"
             onClick={onClose}
@@ -96,7 +96,7 @@ export default function RescheduleModal({
             {saving && <i className="fa-solid fa-circle-notch fa-spin text-[11px]" aria-hidden />}
             <span>Reschedule</span>
           </button>
-        </>
+        </ModalActions>
       }
     >
       <div className="space-y-3">
@@ -126,6 +126,6 @@ export default function RescheduleModal({
           {appointment.doctor_name ? ` · Doctor: ${appointment.doctor_name}` : ''}
         </p>
       </div>
-    </HospitalModal>
+    </Modal>
   );
 }

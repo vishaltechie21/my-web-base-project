@@ -153,7 +153,7 @@ export default function AppointmentCalendarPage() {
             </button>
             <button
               type="button"
-              onClick={() => navigate('/hospital/appointments')}
+              onClick={() => navigate('/hospital/appointments?mode=entry')}
               className={PRIMARY_BUTTON_CLASS}
             >
               <i className="fa-solid fa-calendar-plus text-[11px]" aria-hidden />
@@ -291,7 +291,7 @@ export default function AppointmentCalendarPage() {
               title="Nothing booked"
               description="Pick another day, or book an appointment for this one."
               actionLabel="Book Appointment"
-              onAction={() => navigate('/hospital/appointments')}
+              onAction={() => navigate('/hospital/appointments?mode=entry')}
             />
           ) : (
             <ul className="max-h-[560px] divide-y divide-neutral-100 overflow-y-auto">

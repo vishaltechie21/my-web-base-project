@@ -179,6 +179,7 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   access_hospital_doctors: 'View doctor profiles and schedules',
   manage_hospital_doctors: 'Register doctors and edit their clinical profiles',
   manage_hospital_doctor_schedule: 'Set doctor availability, consulting hours and leave',
+  manage_hospital_staff: 'Create hospital staff and doctor logins, change their role and reset passwords',
   access_hospital_departments: 'View hospital departments',
   manage_hospital_departments: 'Create and edit hospital departments',
   access_hospital_ipd: 'View wards, beds and bed occupancy',
@@ -292,6 +293,9 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'resolve_support_ticket',
   'access_all_org_agents_booked_by',
 ]
+
+/** Everything the hospital feature unlocks, taken from the feature map. */
+export const HOSPITAL_PERMISSIONS: OrganizationPermission[] = getPermissionsForFeature('hospital')
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
   'add_managers',
@@ -528,7 +532,7 @@ export function canPerformAction(user: CrmUserProfile | null, action: Organizati
 
 // Get available permissions for Organization
 export function getAvailablePermissions(): OrganizationPermission[] {
-  return [...CORE_PERMISSIONS, ...HRMS_PERMISSIONS, ...CRM_PERMISSIONS]
+  return [...CORE_PERMISSIONS, ...HRMS_PERMISSIONS, ...CRM_PERMISSIONS, ...HOSPITAL_PERMISSIONS]
 }
 
 // Validate permissions array

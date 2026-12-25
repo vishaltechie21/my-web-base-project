@@ -3,6 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable';
 import PageHeader from '@shared/components/ui/PageHeader';
+import { EntrySearch } from '@shared/components/workbench';
+import { useEntrySearch } from '@shared/hooks/useEntrySearch';
+import { usePermissions } from '@core/auth/permissions-context';
 import EmptyState from '@shared/components/ui/EmptyState';
 import FilterBar from '@shared/components/ui/FilterBar';
 import { hospitalBillingApi, hospitalPatientApi } from '@shared/api/hospitalApi';
@@ -40,7 +43,8 @@ export default function InvoiceListPage() {
   const [toDate, setToDate] = useState('');
 
   const [patients, setPatients] = useState<HmsPatient[]>([]);
-  const [builderOpen, setBuilderOpen] = useState(false);
+  const entry = useEntrySearch<never>();
+  const canManage = usePermissions().hasPermission('manage_hospital_billing');
 
   const hasActiveFilters =
     Boolean(search) ||
@@ -221,8 +225,8 @@ export default function InvoiceListPage() {
           ? 'Try widening the date range or clearing the patient, status and encounter filters.'
           : 'Raise the first invoice for a consultation, procedure, lab order or pharmacy sale.'
       }
-      actionLabel={hasActiveFilters ? 'Clear filters' : 'New Invoice'}
-      onAction={hasActiveFilters ? resetFilters : () => setBuilderOpen(true)}
+      actionLabel={hasActiveFilters ? 'Clear filters' : canManage ? 'New Invoice' : undefined}
+      onAction={hasActiveFilters ? resetFilters : entry.openNew}
     />
   );
 
@@ -250,18 +254,25 @@ export default function InvoiceListPage() {
               <i className="fa-solid fa-hourglass-half text-[11px]" aria-hidden />
               Outstanding
             </button>
-            <button
-              type="button"
-              onClick={() => setBuilderOpen(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-primary-dark"
-            >
-              <i className="fa-solid fa-plus text-[11px]" aria-hidden />
-              New Invoice
-            </button>
           </>
         }
       />
 
+      <EntrySearch
+        state={entry}
+        canCreate={canManage}
+        newLabel="New invoice"
+        entry={
+          <InvoiceBuilderModal
+            open
+            onClose={entry.close}
+            onCreated={(invoice) => {
+              entry.close();
+              navigate(`/hospital/billing/invoices/${invoice.id}`);
+            }}
+          />
+        }
+      >
       <FilterBar
         searchValue={search}
         onSearchChange={setSearch}
@@ -370,15 +381,7 @@ export default function InvoiceListPage() {
           </div>
         </nav>
       )}
-
-      <InvoiceBuilderModal
-        open={builderOpen}
-        onClose={() => setBuilderOpen(false)}
-        onCreated={(invoice) => {
-          setBuilderOpen(false);
-          navigate(`/hospital/billing/invoices/${invoice.id}`);
-        }}
-      />
+      </EntrySearch>
     </div>
   );
 }

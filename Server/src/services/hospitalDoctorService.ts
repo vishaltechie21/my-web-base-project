@@ -589,6 +589,29 @@ export class HospitalDoctorService {
     return mapDoctor(data as unknown as DoctorRow);
   }
 
+  /** The clinical profile behind a signed-in user, or null if they are not a doctor. */
+  static async findByUser(userId: string): Promise<HmsDoctorWithUser | null> {
+    const { data, error } = await supabase
+      .from('hms_doctors')
+      .select(DOCTOR_SELECT)
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) throw new HospitalDoctorServiceError(error.message, 500);
+    return data ? mapDoctor(data as unknown as DoctorRow) : null;
+  }
+
+  /** Whether a schedule row belongs to this doctor. */
+  static async ownsAvailability(doctorId: string, availabilityId: string): Promise<boolean> {
+    const { data, error } = await supabase
+      .from('hms_doctor_availability')
+      .select('id')
+      .eq('id', availabilityId)
+      .eq('doctor_id', doctorId)
+      .maybeSingle();
+    if (error) throw new HospitalDoctorServiceError(error.message, 500);
+    return data !== null;
+  }
+
   /**
    * Attaches a clinical profile to an EXISTING user. This never inserts into
    * `users`: identity is created by the user module, not here.
