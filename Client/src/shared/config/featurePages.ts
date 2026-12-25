@@ -760,6 +760,43 @@ export const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
       toggle: (perms, checked) =>
         checked ? addPerm(perms, 'access_hospital_dashboard') : removePerm(perms, 'access_hospital_dashboard'),
     },
+    // IPD -- in-patient department.
+    {
+      id: 'hospital_ipd_view',
+      label: 'View Wards & Beds',
+      icon: 'fa-solid fa-hospital',
+      checked: (perms) => perms.includes('access_hospital_ipd'),
+      toggle: (perms, checked) =>
+        checked ? addPerm(perms, 'access_hospital_ipd') : removePerm(perms, 'access_hospital_ipd'),
+    },
+    {
+      id: 'hospital_ipd_manage',
+      label: 'Manage Wards & Beds',
+      icon: 'fa-solid fa-bed',
+      checked: (perms) => perms.includes('manage_hospital_ipd'),
+      toggle: (perms, checked) =>
+        checked ? addPerm(perms, 'manage_hospital_ipd') : removePerm(perms, 'manage_hospital_ipd'),
+    },
+    {
+      id: 'hospital_ipd_admit',
+      label: 'Admit / Transfer Patients',
+      icon: 'fa-solid fa-bed-pulse',
+      checked: (perms) => perms.includes('admit_hospital_patients'),
+      toggle: (perms, checked) =>
+        checked
+          ? addPerm(perms, 'admit_hospital_patients')
+          : removePerm(perms, 'admit_hospital_patients'),
+    },
+    {
+      id: 'hospital_ipd_discharge',
+      label: 'Discharge Patients',
+      icon: 'fa-solid fa-door-open',
+      checked: (perms) => perms.includes('discharge_hospital_patients'),
+      toggle: (perms, checked) =>
+        checked
+          ? addPerm(perms, 'discharge_hospital_patients')
+          : removePerm(perms, 'discharge_hospital_patients'),
+    },
     {
       id: 'hospital_patients_view',
       label: 'View Patients',

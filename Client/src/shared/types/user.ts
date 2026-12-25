@@ -188,6 +188,11 @@ export type OrganizationPermission =
   | 'manage_hospital_doctor_schedule'
   | 'access_hospital_departments'
   | 'manage_hospital_departments'
+  // IPD -- in-patient department
+  | 'access_hospital_ipd'
+  | 'manage_hospital_ipd'
+  | 'admit_hospital_patients'
+  | 'discharge_hospital_patients'
   | 'access_hospital_prescriptions'
   | 'manage_hospital_prescriptions'
   | 'access_hospital_lab'

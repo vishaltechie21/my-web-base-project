@@ -3,6 +3,7 @@ import type {
   HmsAppointment,
   HmsDashboardStats,
   HmsDepartment,
+  HmsDispenseResult,
   HmsDoctor,
   HmsDoctorAvailability,
   HmsInventoryBatch,
@@ -35,7 +36,12 @@ interface ApiEnvelope<T> {
   totalPages?: number;
 }
 
-function toQueryString(query?: HmsListQuery): string {
+// Exported so sibling hospital API modules (IPD and anything added later)
+// reuse this one query-string builder instead of each writing its own. The
+// union keeps every existing HmsListQuery call site compiling: a TypeScript
+// interface has no implicit index signature, so it is not assignable to
+// Record<string, unknown> on its own.
+export function toQueryString(query?: HmsListQuery | Record<string, unknown>): string {
   if (!query) return '';
   const params = new URLSearchParams();
   Object.entries(query).forEach(([key, value]) => {
@@ -105,7 +111,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
  * Anything the server leaves out is derived rather than defaulted to zero: a
  * missing `total` with rows present would otherwise render an empty table.
  */
-async function getPaged<T>(path: string): Promise<HmsPaginatedResult<T>> {
+export async function getPaged<T>(path: string): Promise<HmsPaginatedResult<T>> {
   type PageFields = {
     data?: unknown;
     total?: number;
@@ -138,12 +144,12 @@ async function getPaged<T>(path: string): Promise<HmsPaginatedResult<T>> {
   };
 }
 
-const get = <T>(path: string) => request<T>(path);
-const post = <T>(path: string, body?: unknown) =>
+export const get = <T>(path: string) => request<T>(path);
+export const post = <T>(path: string, body?: unknown) =>
   request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) });
-const put = <T>(path: string, body?: unknown) =>
+export const put = <T>(path: string, body?: unknown) =>
   request<T>(path, { method: 'PUT', body: body === undefined ? undefined : JSON.stringify(body) });
-const del = <T>(path: string) => request<T>(path, { method: 'DELETE' });
+export const del = <T>(path: string) => request<T>(path, { method: 'DELETE' });
 
 // ---------------------------------------------------------------------------
 // Dashboard
@@ -290,9 +296,9 @@ export const hospitalPharmacyApi = {
     getPaged<HmsInventoryItem>(`/pharmacy/items/low-stock${toQueryString(query)}`),
   expiring: (days = 90) =>
     getPaged<HmsInventoryBatch>(`/pharmacy/batches/expiring?days=${days}`),
-  receiveStock: (body: Partial<HmsInventoryBatch>) =>
+  receiveStock: (body: Partial<HmsInventoryBatch> & { quantity?: number }) =>
     post<HmsInventoryBatch>('/pharmacy/batches', body),
-  dispense: (body: DispenseRequest) => post<HmsStockMovement[]>('/pharmacy/dispense', body),
+  dispense: (body: DispenseRequest) => post<HmsDispenseResult>('/pharmacy/dispense', body),
   adjustStock: (body: Record<string, unknown>) =>
     post<HmsStockMovement>('/pharmacy/stock-adjust', body),
   movements: (query?: HmsListQuery) =>

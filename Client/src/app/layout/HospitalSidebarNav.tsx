@@ -37,6 +37,17 @@ const HOSPITAL_SECTIONS: SidebarSection[] = [
     ],
   },
   {
+    id: 'ipd',
+    title: 'IN-PATIENT',
+    shortLabel: 'IPD',
+    icon: 'fa-solid fa-bed-pulse',
+    items: [
+      { to: '/hospital/ipd/admissions', label: 'Admissions', icon: 'fa-solid fa-bed-pulse', end: true },
+      { to: '/hospital/ipd/beds', label: 'Bed Board', icon: 'fa-solid fa-grip', end: true },
+      { to: '/hospital/ipd/wards', label: 'Wards', icon: 'fa-solid fa-hospital', end: true },
+    ],
+  },
+  {
     id: 'laboratory',
     title: 'LABORATORY',
     shortLabel: 'Laboratory',

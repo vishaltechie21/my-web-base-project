@@ -192,6 +192,14 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
   'hospital.departments.view': ['access_hospital_departments', 'manage_hospital_departments'],
   'hospital.departments.manage': 'manage_hospital_departments',
 
+  // IPD -- in-patient department. Admitting, moving and discharging are
+  // ward-clerk work, kept apart from managing the estate of wards and beds.
+  'hospital.ipd.view': ['access_hospital_ipd', 'manage_hospital_ipd'],
+  'hospital.ipd.manage': 'manage_hospital_ipd',
+  'hospital.ipd.admit': ['admit_hospital_patients', 'manage_hospital_ipd'],
+  'hospital.ipd.transfer': ['admit_hospital_patients', 'manage_hospital_ipd'],
+  'hospital.ipd.discharge': ['discharge_hospital_patients', 'manage_hospital_ipd'],
+
   'hospital.prescriptions.view': ['access_hospital_prescriptions', 'manage_hospital_prescriptions'],
   'hospital.prescriptions.create': 'manage_hospital_prescriptions',
   'hospital.prescriptions.update': 'manage_hospital_prescriptions',

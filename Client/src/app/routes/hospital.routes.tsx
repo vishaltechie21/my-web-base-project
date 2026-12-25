@@ -18,6 +18,12 @@ const DoctorDetailPage = lazy(() => import('@hospital/doctors/pages/DoctorDetail
 const DoctorSchedulePage = lazy(() => import('@hospital/doctors/pages/DoctorSchedulePage'));
 const DepartmentListPage = lazy(() => import('@hospital/departments/pages/DepartmentListPage'));
 
+// IPD -- in-patient department: wards, beds and admissions.
+const WardListPage = lazy(() => import('@hospital/ipd/pages/WardListPage'));
+const BedBoardPage = lazy(() => import('@hospital/ipd/pages/BedBoardPage'));
+const AdmissionListPage = lazy(() => import('@hospital/ipd/pages/AdmissionListPage'));
+const AdmissionDetailPage = lazy(() => import('@hospital/ipd/pages/AdmissionDetailPage'));
+
 const PrescriptionListPage = lazy(
   () => import('@hospital/prescriptions/pages/PrescriptionListPage')
 );
@@ -65,6 +71,11 @@ export default function HospitalRoutes() {
       <Route path="/hospital/doctors/:id" element={<DoctorDetailPage />} />
       <Route path="/hospital/doctors/:id/schedule" element={<DoctorSchedulePage />} />
       <Route path="/hospital/departments" element={<DepartmentListPage />} />
+
+      <Route path="/hospital/ipd/wards" element={<WardListPage />} />
+      <Route path="/hospital/ipd/beds" element={<BedBoardPage />} />
+      <Route path="/hospital/ipd/admissions" element={<AdmissionListPage />} />
+      <Route path="/hospital/ipd/admissions/:id" element={<AdmissionDetailPage />} />
 
       <Route path="/hospital/prescriptions" element={<PrescriptionListPage />} />
       <Route path="/hospital/prescriptions/follow-ups" element={<FollowUpsPage />} />

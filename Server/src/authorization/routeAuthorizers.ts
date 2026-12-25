@@ -294,6 +294,12 @@ export const authz = {
     pharmacyDispense: authorize('hospital', 'pharmacy.dispense'),
     pharmacyStockAdjust: authorize('hospital', 'pharmacy.stock_adjust'),
 
+    ipdView: authorize('hospital', 'ipd.view'),
+    ipdManage: authorize('hospital', 'ipd.manage'),
+    ipdAdmit: authorize('hospital', 'ipd.admit'),
+    ipdTransfer: authorize('hospital', 'ipd.transfer'),
+    ipdDischarge: authorize('hospital', 'ipd.discharge'),
+
     billingView: authorize('hospital', 'billing.view'),
     billingCreate: authorize('hospital', 'billing.create'),
     billingUpdate: authorize('hospital', 'billing.update'),
