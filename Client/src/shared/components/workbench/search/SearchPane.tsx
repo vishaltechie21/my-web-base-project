@@ -92,23 +92,36 @@ export function SearchPane<T>({
 
   return (
     <div className={cn('flex flex-col gap-2.5', className)}>
-      <div className="flex flex-wrap items-center gap-2">
-        <SearchInput
-          value={search}
-          onChange={onSearchChange}
-          {...(searchPlaceholder ? { placeholder: searchPlaceholder } : {})}
-          className="min-w-52 max-w-md"
-        />
-        <div className="ml-auto flex items-center gap-1.5">
+      {/*
+        One bar, not three stacked rows: search and the count chips share the
+        left, every action sits right. Two things depend on this shape.
+
+        It must be the element immediately BEFORE the table, and it must be a
+        `justify-between` flex with its last child a flex container, because
+        that is exactly what TableCompactEnhancer looks for when it decides
+        where to put the global Compact toggle. When it cannot find that, it
+        falls back to appending its own strip, which is why Compact used to
+        float alone on a line of its own under the chips.
+      */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <SearchInput
+            value={search}
+            onChange={onSearchChange}
+            {...(searchPlaceholder ? { placeholder: searchPlaceholder } : {})}
+            className="min-w-52 max-w-xs"
+          />
+          {chips && chips.length > 0 && onChipChange && (
+            <CountChips chips={chips} value={chipValue ?? chips[0]?.key ?? ''} onChange={onChipChange} />
+          )}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
           {toolbarExtra}
           <ColumnChooser columns={columns} visibleKeys={visibleKeys} onChange={setVisibleKeys} />
           {onExport && <ExportMenu onExport={onExport} disabled={total === 0} />}
         </div>
       </div>
-
-      {chips && chips.length > 0 && onChipChange && (
-        <CountChips chips={chips} value={chipValue ?? chips[0]?.key ?? ''} onChange={onChipChange} />
-      )}
 
       <RecordTable
         columns={columns}
