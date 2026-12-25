@@ -12,7 +12,7 @@ import type {
   HmsPrescriptionStatus,
 } from '@hospital/types';
 import FormField from '@shared/components/ui/FormField';
-import PatientPicker from './PatientPicker';
+import PatientPicker from '@hospital/shared/components/PatientPicker';
 import MedicationRowsEditor from './MedicationRowsEditor';
 import {
   emptyMedicationRow,
@@ -251,9 +251,9 @@ export default function PrescriptionFormModal({
                   value={header.patient_id}
                   initialLabel={patientLabel}
                   disabled={saving || Boolean(prescription)}
-                  onChange={(patientId, patient) => {
+                  onChange={(patient) => {
                     setPatientLabel(patient ? `${patient.full_name} · ${patient.uhid}` : null);
-                    setHeader({ ...header, patient_id: patientId, appointment_id: '' });
+                    setHeader({ ...header, patient_id: patient?.id ?? '', appointment_id: '' });
                   }}
                 />
               </FormField>

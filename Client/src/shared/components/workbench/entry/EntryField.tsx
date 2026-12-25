@@ -1,0 +1,74 @@
+import type { ReactNode } from 'react';
+import { cn } from '@shared/utils/cn';
+import { LABEL_COLUMN, LABEL_TEXT } from '../tokens';
+
+/**
+ * One row of an entry form: label on the LEFT, control on the right.
+ *
+ * This is the shape the ERP screens use, and it is not the same component as
+ * `FormField` — that one puts the label above its control, which is right for
+ * a dialog or a short form but wastes a line per field on a record with forty
+ * of them. Both exist on purpose; pick by context.
+ *
+ * The label column is a fixed width (see `tokens.ts`) so that controls line up
+ * down the whole form, which is what makes a dense form scannable.
+ */
+export interface EntryFieldProps {
+  label: ReactNode;
+  /** Ties the label to the control; pass the control's id. */
+  htmlFor?: string;
+  required?: boolean;
+  /** Shown as a `?` bubble beside the label. */
+  help?: string;
+  error?: string;
+  hint?: string;
+  className?: string;
+  children: ReactNode;
+}
+
+export function EntryField({
+  label,
+  htmlFor,
+  required = false,
+  help,
+  error,
+  hint,
+  className,
+  children,
+}: EntryFieldProps) {
+  return (
+    <div className={cn('flex items-start gap-2 py-1', className)}>
+      <label
+        htmlFor={htmlFor}
+        className={cn(LABEL_COLUMN, LABEL_TEXT, 'flex items-center gap-1 pt-1.5 leading-tight')}
+      >
+        <span className="min-w-0">
+          {label}
+          {required && (
+            <span className="ml-0.5 text-rose-500" aria-hidden>
+              *
+            </span>
+          )}
+        </span>
+        {help && (
+          <i
+            className="fa-regular fa-circle-question shrink-0 text-[10px] text-neutral-400"
+            title={help}
+            aria-label={help}
+          />
+        )}
+      </label>
+
+      <div className="min-w-0 flex-1">
+        {children}
+        {error ? (
+          <p className="mt-0.5 text-[11px] font-medium text-rose-600">{error}</p>
+        ) : (
+          hint && <p className="mt-0.5 text-[11px] text-neutral-400">{hint}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default EntryField;

@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 
 const HospitalDashboard = lazy(() => import('@hospital/dashboard/pages/HospitalDashboard'));
 
-const PatientListPage = lazy(() => import('@hospital/patients/pages/PatientListPage'));
+const PatientWorkbenchPage = lazy(() => import('@hospital/patients/PatientWorkbenchPage'));
 const PatientFormPage = lazy(() => import('@hospital/patients/pages/PatientFormPage'));
 const PatientDetailPage = lazy(() => import('@hospital/patients/pages/PatientDetailPage'));
 
@@ -50,7 +50,7 @@ export default function HospitalRoutes() {
       <Route path="/hospital/dashboard" element={<HospitalDashboard />} />
 
       {/* Patients -- /new must precede /:id or it is swallowed by the param route */}
-      <Route path="/hospital/patients" element={<PatientListPage />} />
+      <Route path="/hospital/patients" element={<PatientWorkbenchPage />} />
       <Route path="/hospital/patients/new" element={<PatientFormPage />} />
       <Route path="/hospital/patients/:id" element={<PatientDetailPage />} />
       <Route path="/hospital/patients/:id/history" element={<PatientDetailPage />} />

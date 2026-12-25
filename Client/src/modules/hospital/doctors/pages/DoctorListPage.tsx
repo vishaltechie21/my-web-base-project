@@ -10,7 +10,7 @@ import EmptyState from '@shared/components/ui/EmptyState';
 import { FilterBar } from '@shared/components/ui/FilterBar';
 import AddDoctorModal from '@hospital/doctors/components/AddDoctorModal';
 import DoctorIdentityCell from '@hospital/doctors/components/DoctorIdentityCell';
-import HmsPagination from '@hospital/doctors/components/HmsPagination';
+import { Pagination } from '@shared/components/ui';
 import { doctorIdentity, formatMoney } from '@hospital/doctors/components/doctorFormat';
 
 const PAGE_SIZE = 20;
@@ -26,7 +26,6 @@ export default function DoctorListPage() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
 
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -57,11 +56,9 @@ export default function DoctorListPage() {
       const result = await hospitalDoctorApi.list(query);
       setDoctors(result.data);
       setTotal(result.total);
-      setTotalPages(Math.max(result.totalPages, 1));
     } catch (err) {
       setDoctors([]);
       setTotal(0);
-      setTotalPages(1);
       toast.error(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
       setLoading(false);
@@ -302,9 +299,8 @@ export default function DoctorListPage() {
         }
       />
 
-      <HmsPagination
+      <Pagination
         page={page}
-        totalPages={totalPages}
         total={total}
         limit={PAGE_SIZE}
         loading={loading}

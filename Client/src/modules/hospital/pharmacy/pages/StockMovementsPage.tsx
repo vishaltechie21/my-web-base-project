@@ -1,17 +1,17 @@
 /** The stock ledger: every purchase, dispense, return and adjustment. */
+import { StatTile } from '@hospital/shared/components/StatTile';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable';
 import PageHeader from '@shared/components/ui/PageHeader';
 import EmptyState from '@shared/components/ui/EmptyState';
 import FilterBar from '@shared/components/ui/FilterBar';
+import { Pagination } from '@shared/components/ui';
 import { hospitalPharmacyApi } from '@shared/api/hospitalApi';
 import type { HmsInventoryItem, HmsListQuery, HmsStockMovement } from '@hospital/types';
 import {
   MovementTypeChip,
-  ServerPagination,
   SignedQuantity,
-  StatTile,
 } from '@hospital/pharmacy/components/PharmacyChips';
 import {
   MOVEMENT_TYPES,
@@ -316,9 +316,8 @@ export default function StockMovementsPage() {
         }
       />
 
-      <ServerPagination
+      <Pagination
         page={page}
-        totalPages={totalPages}
         total={total}
         limit={PAGE_SIZE}
         loading={loading}

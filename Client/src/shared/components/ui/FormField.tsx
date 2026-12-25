@@ -1,4 +1,5 @@
 import React from 'react'
+import { FIELD_GAP, useFormDensity } from './form-density'
 
 export interface FormFieldProps {
   label?: string
@@ -19,8 +20,12 @@ export function FormField({
   className = '',
   children,
 }: FormFieldProps) {
+  // Outside a <Form> this resolves to 'comfortable', i.e. the gap-1.5 this
+  // component has always used, so existing screens are untouched.
+  const density = useFormDensity()
+
   return (
-    <div className={`flex flex-col gap-1.5 ${className}`}>
+    <div className={`flex flex-col ${FIELD_GAP[density]} ${className}`}>
       {label && (
         <label
           htmlFor={htmlFor}

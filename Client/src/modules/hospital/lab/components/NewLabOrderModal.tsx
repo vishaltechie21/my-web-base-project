@@ -8,7 +8,7 @@ import { toast } from 'react-toastify';
 import FormField from '@shared/components/ui/FormField';
 import { hospitalDoctorApi, hospitalLabApi } from '@shared/api/hospitalApi';
 import type { HmsDoctor, HmsLabOrder, HmsLabPriority, HmsLabTest, HmsPatient } from '@hospital/types';
-import PatientPicker from './PatientPicker';
+import PatientPicker from '@hospital/shared/components/PatientPicker';
 import { LAB_PRIORITIES, errorMessage, formatMoney, priorityMeta } from './labFormat';
 
 export interface NewLabOrderModalProps {

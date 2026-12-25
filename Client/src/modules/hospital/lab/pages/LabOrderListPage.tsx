@@ -11,8 +11,9 @@ import EmptyState from '@shared/components/ui/EmptyState';
 import FilterBar from '@shared/components/ui/FilterBar';
 import { hospitalLabApi } from '@shared/api/hospitalApi';
 import type { HmsLabOrder, HmsListQuery, HmsPatient } from '@hospital/types';
-import { LabStatusChip, PriorityBadge, ServerPagination } from '@hospital/lab/components/LabChips';
-import PatientPicker from '@hospital/lab/components/PatientPicker';
+import { LabStatusChip, PriorityBadge } from '@hospital/lab/components/LabChips';
+import { Pagination } from '@shared/components/ui';
+import PatientPicker from '@hospital/shared/components/PatientPicker';
 import NewLabOrderModal from '@hospital/lab/components/NewLabOrderModal';
 import {
   LAB_ORDER_STATUSES,
@@ -277,9 +278,8 @@ export default function LabOrderListPage() {
         }
       />
 
-      <ServerPagination
+      <Pagination
         page={page}
-        totalPages={totalPages}
         total={total}
         limit={PAGE_SIZE}
         loading={loading}

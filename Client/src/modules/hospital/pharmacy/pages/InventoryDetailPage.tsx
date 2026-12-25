@@ -1,5 +1,6 @@
 /** One inventory item: what it is, which batches hold its stock and what has
  *  moved in and out of it lately. */
+import { StatTile } from '@hospital/shared/components/StatTile';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -14,7 +15,6 @@ import {
   ExpiryChip,
   MovementTypeChip,
   SignedQuantity,
-  StatTile,
   StockStatusBadge,
 } from '@hospital/pharmacy/components/PharmacyChips';
 import InventoryItemFormModal from '@hospital/pharmacy/components/InventoryItemFormModal';

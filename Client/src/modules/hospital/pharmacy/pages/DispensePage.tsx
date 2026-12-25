@@ -6,6 +6,7 @@
  * when any line is short, so nothing here is marked dispensed optimistically:
  * the screen only changes after the server says it did.
  */
+import { StatTile } from '@hospital/shared/components/StatTile';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import PageHeader from '@shared/components/ui/PageHeader';
@@ -22,9 +23,8 @@ import type {
   HmsPrescription,
   HmsStockMovement,
 } from '@hospital/types';
-import PatientPicker from '@hospital/pharmacy/components/PatientPicker';
+import PatientPicker from '@hospital/shared/components/PatientPicker';
 import ItemPicker from '@hospital/pharmacy/components/ItemPicker';
-import { StatTile } from '@hospital/pharmacy/components/PharmacyChips';
 import {
   errorMessage,
   formatCount,

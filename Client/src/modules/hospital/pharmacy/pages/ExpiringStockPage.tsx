@@ -1,4 +1,5 @@
 /** Batches running out of shelf life, with the money at risk if they are not used. */
+import { StatTile } from '@hospital/shared/components/StatTile';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -7,7 +8,7 @@ import PageHeader from '@shared/components/ui/PageHeader';
 import EmptyState from '@shared/components/ui/EmptyState';
 import { hospitalPharmacyApi } from '@shared/api/hospitalApi';
 import type { HmsInventoryBatch } from '@hospital/types';
-import { ExpiryChip, StatTile } from '@hospital/pharmacy/components/PharmacyChips';
+import { ExpiryChip } from '@hospital/pharmacy/components/PharmacyChips';
 import {
   EXPIRY_WINDOWS,
   type ExpiryWindow,

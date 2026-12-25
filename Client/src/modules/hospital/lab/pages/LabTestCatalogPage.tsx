@@ -1,4 +1,5 @@
 /** The test catalogue: what the lab offers, what it costs and how long it takes. */
+import { StatTile } from '@hospital/shared/components/StatTile';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable';
@@ -9,7 +10,6 @@ import ConfirmDialog from '@shared/components/ui/ConfirmDialog';
 import FilterBar from '@shared/components/ui/FilterBar';
 import { hospitalLabApi } from '@shared/api/hospitalApi';
 import type { HmsLabTest } from '@hospital/types';
-import { StatTile } from '@hospital/lab/components/LabChips';
 import LabTestFormModal from '@hospital/lab/components/LabTestFormModal';
 import {
   errorMessage,

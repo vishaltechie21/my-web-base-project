@@ -1,3 +1,4 @@
+import { StatTile } from '@hospital/shared/components/StatTile';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -22,24 +23,6 @@ import {
   formatMoney,
   initialsOf,
 } from '@hospital/doctors/components/doctorFormat';
-
-interface StatTileProps {
-  label: string;
-  value: string;
-  icon: string;
-}
-
-function StatTile({ label, value, icon }: StatTileProps) {
-  return (
-    <div className="rounded-xl border border-neutral-200/80 bg-white px-3 py-2.5">
-      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
-        <i className={`fa-solid ${icon} text-[10px] text-primary`} aria-hidden="true" />
-        <span className="truncate">{label}</span>
-      </p>
-      <p className="mt-1 text-sm font-bold text-neutral-900 tabular-nums">{value}</p>
-    </div>
-  );
-}
 
 export default function DoctorDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
@@ -302,26 +285,31 @@ export default function DoctorDetailPage() {
         <div className="space-y-4">
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5">
             <StatTile
+              variant="compact"
               label="Consultation"
               value={formatMoney(doctor.consultation_fee)}
               icon="fa-indian-rupee-sign"
             />
             <StatTile
+              variant="compact"
               label="Follow-up"
               value={formatMoney(doctor.follow_up_fee)}
               icon="fa-rotate-left"
             />
             <StatTile
+              variant="compact"
               label="Follow-up window"
               value={`${doctor.follow_up_window_days} days`}
               icon="fa-calendar-check"
             />
             <StatTile
+              variant="compact"
               label="Slot length"
               value={`${doctor.default_slot_minutes} min`}
               icon="fa-stopwatch"
             />
             <StatTile
+              variant="compact"
               label="Experience"
               value={doctor.experience_years === null ? '—' : `${doctor.experience_years} yrs`}
               icon="fa-award"

@@ -123,8 +123,13 @@ const MAX_UHID_ATTEMPTS = 3;
 const UHID_PREFIX = 'UH';
 const UHID_DIGITS = 6;
 
-/** Only columns the schema indexes behind `organization_id`. */
-const SORTABLE_COLUMNS = new Set(['created_at', 'mobile']);
+/**
+ * Only columns the schema indexes behind `organization_id`. `uhid` qualifies
+ * through the UNIQUE (organization_id, uhid) constraint. `full_name` does NOT:
+ * its only index is a trigram one, which serves ILIKE search and does nothing
+ * for ordering, so sorting by it would sort the whole filtered set in memory.
+ */
+const SORTABLE_COLUMNS = new Set(['created_at', 'mobile', 'uhid']);
 
 /** Columns a client may set on a patient. Identity columns are deliberately absent. */
 const PATIENT_WRITABLE_COLUMNS = [

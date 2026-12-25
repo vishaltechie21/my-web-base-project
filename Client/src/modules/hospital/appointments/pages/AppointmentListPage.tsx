@@ -16,7 +16,7 @@ import {
   hospitalDoctorApi,
 } from '@shared/api/hospitalApi';
 import type { HmsAppointment, HmsDepartment, HmsDoctor } from '@hospital/types';
-import HospitalPager from '@hospital/dashboard/components/HospitalPager';
+import { Pagination } from '@shared/components/ui';
 import {
   DASH,
   doctorLabel,
@@ -64,7 +64,6 @@ export default function AppointmentListPage() {
 
   const [appointments, setAppointments] = useState<HmsAppointment[]>([]);
   const [total, setTotal] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -103,13 +102,11 @@ export default function AppointmentListPage() {
       });
       setAppointments(result.data ?? []);
       setTotal(result.total ?? 0);
-      setTotalPages(result.totalPages ?? 1);
     } catch (err) {
       const message = errorMessage(err);
       setError(message);
       setAppointments([]);
       setTotal(0);
-      setTotalPages(1);
       toast.error(message);
     } finally {
       setLoading(false);
@@ -434,9 +431,8 @@ export default function AppointmentListPage() {
         }
       />
 
-      <HospitalPager
+      <Pagination
         page={page}
-        totalPages={totalPages}
         total={total}
         limit={PAGE_SIZE}
         loading={loading}

@@ -8,8 +8,8 @@ import PageHeader from '@shared/components/ui/PageHeader';
 import StatusBadge from '@shared/components/ui/StatusBadge';
 import EmptyState from '@shared/components/ui/EmptyState';
 import { FilterBar } from '@shared/components/ui/FilterBar';
-import HmsPagination from '@hospital/prescriptions/components/HmsPagination';
-import PatientPicker from '@hospital/prescriptions/components/PatientPicker';
+import { Pagination } from '@shared/components/ui';
+import PatientPicker from '@hospital/shared/components/PatientPicker';
 import PrescriptionFormModal from '@hospital/prescriptions/components/PrescriptionFormModal';
 import {
   PRESCRIPTION_STATUSES,
@@ -30,7 +30,6 @@ export default function PrescriptionListPage() {
 
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
 
   const [patientId, setPatientId] = useState('');
   const [patientLabel, setPatientLabel] = useState<string | null>(null);
@@ -58,11 +57,9 @@ export default function PrescriptionListPage() {
       const result = await hospitalPrescriptionApi.list(query);
       setPrescriptions(result.data);
       setTotal(result.total);
-      setTotalPages(Math.max(result.totalPages, 1));
     } catch (err) {
       setPrescriptions([]);
       setTotal(0);
-      setTotalPages(1);
       toast.error(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
       setLoading(false);
@@ -258,8 +255,8 @@ export default function PrescriptionListPage() {
               value={patientId}
               initialLabel={patientLabel}
               placeholder="Filter by patient"
-              onChange={(nextPatientId, patient) => {
-                setPatientId(nextPatientId);
+              onChange={(patient) => {
+                setPatientId(patient?.id ?? '');
                 setPatientLabel(patient ? `${patient.full_name} · ${patient.uhid}` : null);
               }}
             />
@@ -303,9 +300,8 @@ export default function PrescriptionListPage() {
         }
       />
 
-      <HmsPagination
+      <Pagination
         page={page}
-        totalPages={totalPages}
         total={total}
         limit={PAGE_SIZE}
         loading={loading}

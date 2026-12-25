@@ -2,6 +2,7 @@
  * Lab bench worklist: every order that still needs something done to it,
  * loudest priority first. Auto-refreshes so the bench screen stays live.
  */
+import { StatTile } from '@hospital/shared/components/StatTile';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -11,7 +12,7 @@ import EmptyState from '@shared/components/ui/EmptyState';
 import ConfirmDialog from '@shared/components/ui/ConfirmDialog';
 import { hospitalLabApi } from '@shared/api/hospitalApi';
 import type { HmsLabOrder } from '@hospital/types';
-import { LabStatusChip, PriorityBadge, StatTile } from '@hospital/lab/components/LabChips';
+import { LabStatusChip, PriorityBadge } from '@hospital/lab/components/LabChips';
 import {
   LAB_NEXT_STEP,
   errorMessage,

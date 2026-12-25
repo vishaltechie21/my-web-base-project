@@ -6,7 +6,7 @@ import type { HmsPrescription } from '@hospital/types';
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable';
 import PageHeader from '@shared/components/ui/PageHeader';
 import EmptyState from '@shared/components/ui/EmptyState';
-import HmsPagination from '@hospital/prescriptions/components/HmsPagination';
+import { Pagination } from '@shared/components/ui';
 import {
   daysOverdue,
   formatDate,
@@ -22,7 +22,6 @@ export default function FollowUpsPage() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
 
   /**
    * Mobile numbers live on the patient, not on the prescription, and the
@@ -55,13 +54,11 @@ export default function FollowUpsPage() {
       const result = await hospitalPrescriptionApi.followUps({ page, limit: PAGE_SIZE });
       setPrescriptions(result.data);
       setTotal(result.total);
-      setTotalPages(Math.max(result.totalPages, 1));
       await loadMobiles(result.data);
     } catch (err) {
       setPrescriptions([]);
       setMobiles({});
       setTotal(0);
-      setTotalPages(1);
       toast.error(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
       setLoading(false);
@@ -282,9 +279,8 @@ export default function FollowUpsPage() {
         }
       />
 
-      <HmsPagination
+      <Pagination
         page={page}
-        totalPages={totalPages}
         total={total}
         limit={PAGE_SIZE}
         loading={loading}

@@ -1,4 +1,5 @@
 /** Items at or below their reorder level, with the shortfall spelled out. */
+import { StatTile } from '@hospital/shared/components/StatTile';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -10,7 +11,6 @@ import { hospitalPharmacyApi } from '@shared/api/hospitalApi';
 import type { HmsInventoryItem } from '@hospital/types';
 import {
   ExpiryChip,
-  StatTile,
   StockStatusBadge,
 } from '@hospital/pharmacy/components/PharmacyChips';
 import ReceiveStockModal from '@hospital/pharmacy/components/ReceiveStockModal';

@@ -1,4 +1,5 @@
 /** Pharmacy item master, with live stock figures on every row. */
+import { StatTile } from '@hospital/shared/components/StatTile';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -6,12 +7,11 @@ import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable
 import PageHeader from '@shared/components/ui/PageHeader';
 import EmptyState from '@shared/components/ui/EmptyState';
 import FilterBar from '@shared/components/ui/FilterBar';
+import { Pagination } from '@shared/components/ui';
 import { hospitalPharmacyApi } from '@shared/api/hospitalApi';
 import type { HmsInventoryItem, HmsListQuery } from '@hospital/types';
 import {
   ExpiryChip,
-  ServerPagination,
-  StatTile,
   StockStatusBadge,
 } from '@hospital/pharmacy/components/PharmacyChips';
 import InventoryItemFormModal from '@hospital/pharmacy/components/InventoryItemFormModal';
@@ -384,9 +384,8 @@ export default function InventoryListPage() {
         }
       />
 
-      <ServerPagination
+      <Pagination
         page={page}
-        totalPages={totalPages}
         total={total}
         limit={PAGE_SIZE}
         loading={loading}
