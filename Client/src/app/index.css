@@ -1622,3 +1622,82 @@ table[data-table-compact="true"] td:not([colspan]) span.rounded-lg[class*="px-"]
   font-size: 11px !important;
   line-height: 1.2 !important;
 }
+
+/* ===========================================================================
+   Phone and tablet
+   ---------------------------------------------------------------------------
+   One block, applied to plain elements rather than components, because the
+   app has ~2,100 raw <button> and ~1,200 raw <input>/<select>/<textarea>
+   against 14 <Button> and 31 <Input>. No component change could reach the
+   screens that matter; a stylesheet rule reaches all of them, and costs no
+   churn in 400 files.
+
+   The app shell is already responsive (sidebars are `hidden lg:flex` with a
+   `lg:hidden` drawer, tables carry `overflow-x-auto` or a card fallback), so
+   this deliberately does NOT restyle layout. It fixes what measurement showed
+   was actually broken on a phone.
+   =========================================================================== */
+
+@media (max-width: 1024px) and (pointer: coarse), (max-width: 639px) {
+  /*
+    iOS Safari zooms the entire page in when a focused field's text is under
+    16px, and does not zoom back out when the field blurs. Measured on the
+    sign-in form at 375px, the inputs computed to 14px — and the compact form
+    density used across data entry is 12px — so every form in CRM, HRMS,
+    Accounts and Hospital did this.
+
+    16px is the documented threshold, not a preference. `min-height` beats the
+    fixed `h-8`/`h-10` utilities on the compact controls, so the taller text
+    still has room and the control reaches a comfortable tap size at the same
+    time. Both revert on a mouse-driven screen, leaving the compact desktop
+    design untouched.
+
+    The query is modality-first, not width-first: an iPad zooms on a sub-16px
+    field exactly as an iPhone does, and a tablet is a finger-driven screen at
+    768px or 1024px. Matching a coarse pointer up to 1024px covers phones and
+    tablets in both orientations; the max-width 639px arm is a safety net
+    for a narrow window on a desktop, and makes the rule testable in a
+    browser that is not emulating touch.
+  */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']),
+  select,
+  textarea {
+    font-size: 16px;
+    min-height: 2.5rem; /* 40px */
+  }
+
+  textarea {
+    /* A textarea sizes by rows; only the floor matters, not a fixed height. */
+    min-height: 4rem;
+  }
+
+  /*
+    Comfortable tap targets for controls the finger actually aims at.
+
+    `:where()` keeps specificity at zero so a deliberate utility still wins,
+    and the exclusion is scoped to tbody on purpose: a row action sits in a
+    dense grid, where forcing 36px would stretch every row and undo the
+    compact table mode this app is built around. A column-sort control in the
+    header is not in that grid — it was measuring 17px tall, too small to tap
+    — so thead is left in. Opt a button out anywhere else with
+    data-no-touch-target.
+  */
+  :where(button, [role='button'], a[role='button']):not(
+      :where(tbody *, [data-no-touch-target])
+    ) {
+    min-height: 2.25rem; /* 36px */
+  }
+
+  /*
+    Nothing should push the page sideways. `<main>` already clips overflow,
+    which means an element wider than the viewport becomes unreachable rather
+    than scrollable — so cap the usual culprits instead of hiding them.
+  */
+  img,
+  video,
+  canvas,
+  svg:not([width]) {
+    max-width: 100%;
+    height: auto;
+  }
+}

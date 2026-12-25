@@ -47,6 +47,8 @@ export { Input, Textarea, Select, Checkbox } from './Input';
 export type { InputProps, TextareaProps, SelectProps } from './Input';
 export { CustomSelect } from './CustomSelect';
 export type { SelectOption } from './CustomSelect';
+export { CreatableSelect } from './CreatableSelect';
+export type { CreatableSelectOption, CreatableSelectProps } from './CreatableSelect';
 
 // Page chrome
 export { PageHeader } from './PageHeader';

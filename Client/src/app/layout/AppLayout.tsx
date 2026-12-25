@@ -28,6 +28,8 @@ import { TabsProvider } from '@app/providers/TabsContext'
 import WorkspaceTabBar from './tabs/WorkspaceTabBar'
 import TableCompactEnhancer from './TableCompactEnhancer'
 import GlobalCommandPalette from './GlobalCommandPalette'
+import { clearStoredSession } from '@core/auth/sessionPersistence'
+import { readStoredSessionRaw } from '@core/http/api'
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -108,7 +110,7 @@ export default function AppLayout() {
   )
 
   const updateUserFromSession = useCallback(() => {
-    const savedSession = localStorage.getItem('user_session')
+    const savedSession = readStoredSessionRaw()
     if (savedSession) {
       try {
         const parsed = JSON.parse(savedSession)
@@ -120,7 +122,7 @@ export default function AppLayout() {
         })
       } catch (e) {
         console.error('Error parsing session:', e)
-        localStorage.removeItem('user_session')
+        clearStoredSession()
       }
     }
   }, [normalizeRole])

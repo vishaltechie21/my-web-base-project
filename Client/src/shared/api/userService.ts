@@ -1,4 +1,4 @@
-import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
+import { API_BASE_URL, getAuthHeaders, readStoredSessionRaw } from '@core/http/api';
 import type { CrmUserProfile } from '@shared/types/user';
 import type {
   CreateHierarchyVisibilityGrantInput,
@@ -110,7 +110,7 @@ export class UserService {
 
   private static getAuthHeaders(): HeadersInit {
     const authHeaders = getAuthHeaders();
-    const savedSession = localStorage.getItem('user_session');
+    const savedSession = readStoredSessionRaw();
     let userId = '';
     let userRole = '';
 

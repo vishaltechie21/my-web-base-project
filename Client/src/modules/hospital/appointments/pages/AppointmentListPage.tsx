@@ -16,7 +16,7 @@ import {
   hospitalDoctorApi,
 } from '@shared/api/hospitalApi';
 import type { HmsAppointment, HmsDepartment, HmsDoctor } from '@hospital/types';
-import { Pagination } from '@shared/components/ui';
+import { CreatableSelect, Pagination } from '@shared/components/ui';
 import {
   DASH,
   doctorLabel,
@@ -263,59 +263,73 @@ export default function AppointmentListPage() {
 
       <div className="mb-4 rounded-2xl border border-neutral-200/80 bg-white p-3.5 shadow-2xs">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <label className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5">
             <span className="text-[11px] font-semibold text-neutral-700">Status</span>
-            <select
+            <CreatableSelect
               value={filters.status}
-              onChange={(event) =>
-                setFilters((prev) => ({ ...prev, status: event.target.value }))
-              }
-              className={INPUT_CLASS}
-            >
-              <option value="">All statuses</option>
-              {APPOINTMENT_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {appointmentStatusLabel(status)}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={(val) => setFilters((prev) => ({ ...prev, status: val }))}
+              emptyLabel="All statuses"
+              options={APPOINTMENT_STATUSES.map((status) => ({
+                value: status,
+                label: appointmentStatusLabel(status),
+              }))}
+            />
+          </div>
 
-          <label className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5">
             <span className="text-[11px] font-semibold text-neutral-700">Doctor</span>
-            <select
+            <CreatableSelect
               value={filters.doctorId}
-              onChange={(event) =>
-                setFilters((prev) => ({ ...prev, doctorId: event.target.value }))
-              }
-              className={INPUT_CLASS}
-            >
-              <option value="">All doctors</option>
-              {doctors.map((doctor) => (
-                <option key={doctor.id} value={doctor.id}>
-                  {doctorLabel(doctor)}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={(val) => setFilters((prev) => ({ ...prev, doctorId: val }))}
+              emptyLabel="All doctors"
+              addLabel="Add doctor"
+              onAddNew={() => navigate('/hospital/doctors')}
+              onEditOption={(opt) => navigate(`/hospital/doctors/${opt.value}`)}
+              options={doctors.map((doctor) => ({
+                value: doctor.id,
+                label: doctorLabel(doctor),
+                sublabel: doctor.department?.name || doctor.specialization || undefined,
+              }))}
+            />
+          </div>
 
-          <label className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5">
             <span className="text-[11px] font-semibold text-neutral-700">Department</span>
-            <select
+            <CreatableSelect
               value={filters.departmentId}
-              onChange={(event) =>
-                setFilters((prev) => ({ ...prev, departmentId: event.target.value }))
-              }
-              className={INPUT_CLASS}
-            >
-              <option value="">All departments</option>
-              {departments.map((department) => (
-                <option key={department.id} value={department.id}>
-                  {department.name}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={(val) => setFilters((prev) => ({ ...prev, departmentId: val }))}
+              emptyLabel="All departments"
+              addLabel="Add department"
+              onCreateInline={async (name) => {
+                try {
+                  const created = await hospitalDepartmentApi.create({ name, is_active: true });
+                  setDepartments((prev) => [...prev, created]);
+                  toast.success(`Department "${created.name}" added`);
+                  return created.id;
+                } catch (err) {
+                  toast.error(errorMessage(err));
+                  throw err;
+                }
+              }}
+              onEditInline={async (opt, newLabel) => {
+                try {
+                  const updated = await hospitalDepartmentApi.update(opt.value, { name: newLabel });
+                  setDepartments((prev) =>
+                    prev.map((d) => (d.id === updated.id ? updated : d))
+                  );
+                  toast.success(`Department renamed to "${updated.name}"`);
+                } catch (err) {
+                  toast.error(errorMessage(err));
+                  throw err;
+                }
+              }}
+              options={departments.map((department) => ({
+                value: department.id,
+                label: department.name,
+                sublabel: department.code || undefined,
+              }))}
+            />
+          </div>
 
           <label className="flex flex-col gap-1.5">
             <span className="text-[11px] font-semibold text-neutral-700">From</span>

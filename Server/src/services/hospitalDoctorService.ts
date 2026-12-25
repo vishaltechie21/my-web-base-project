@@ -829,9 +829,11 @@ export class HospitalDoctorService {
       throw new HospitalDoctorServiceError('date is required in YYYY-MM-DD format', 400);
     }
 
-    const dayStartMs = Date.parse(`${date}T00:00:00.000Z`);
+    // Anchor day start in India Standard Time (+05:30) so 09:00 recurring slots
+    // render as 9:00 AM IST rather than 09:00 UTC (2:30 PM IST).
+    const dayStartMs = Date.parse(`${date}T00:00:00+05:30`);
     const dayEndMs = dayStartMs + MS_PER_DAY;
-    const dayOfWeek = new Date(dayStartMs).getUTCDay();
+    const dayOfWeek = new Date(Date.parse(`${date}T00:00:00.000Z`)).getUTCDay();
 
     // --- Query 1: the doctor -------------------------------------------------
     let doctorQuery = supabase

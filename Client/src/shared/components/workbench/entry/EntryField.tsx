@@ -3,7 +3,8 @@ import { cn } from '@shared/utils/cn';
 import { LABEL_COLUMN, LABEL_TEXT } from '../tokens';
 
 /**
- * One row of an entry form: label on the LEFT, control on the right.
+ * One row of an entry form: label above the control on a phone, and on the
+ * LEFT of it from the sm: breakpoint up.
  *
  * This is the shape the ERP screens use, and it is not the same component as
  * `FormField` — that one puts the label above its control, which is right for
@@ -37,10 +38,18 @@ export function EntryField({
   children,
 }: EntryFieldProps) {
   return (
-    <div className={cn('flex items-start gap-2 py-1', className)}>
+    <div
+      className={cn(
+        // Stacked on a phone, side by side from sm: up. A 128px label column
+        // left roughly 160px for the control at 390px, which truncated
+        // placeholders such as "As on the ID document" mid-word.
+        'flex flex-col gap-0.5 py-1 sm:flex-row sm:items-start sm:gap-2',
+        className
+      )}
+    >
       <label
         htmlFor={htmlFor}
-        className={cn(LABEL_COLUMN, LABEL_TEXT, 'flex items-center gap-1 pt-1.5 leading-tight')}
+        className={cn(LABEL_COLUMN, LABEL_TEXT, 'flex items-center gap-1 leading-tight sm:pt-1.5')}
       >
         <span className="min-w-0">
           {label}

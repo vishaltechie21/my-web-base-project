@@ -268,6 +268,10 @@ export interface HmsCollectionByMethod {
 
 export interface HmsBillingSummary {
   as_of: string;
+  revenue_today: number;
+  revenue_month: number;
+  outstanding_total: number;
+  by_payment_method: Array<{ payment_method: HmsPaymentMethod; amount: number; count: number }>;
   today: HmsRevenueWindow;
   month: HmsRevenueWindow;
   outstanding: { invoice_count: number; amount: number };
@@ -642,7 +646,17 @@ export class HospitalBillingService {
     const { data, error, count } = await query;
     if (error) throw error;
 
-    return paginate((data ?? []) as unknown as HmsInvoice[], count ?? 0, page);
+    type RawInv = Record<string, unknown> & {
+      patient?: { full_name?: string | null; uhid?: string | null; mobile?: string | null } | null;
+    };
+    const rows = ((data ?? []) as unknown as RawInv[]).map((row) => ({
+      ...row,
+      patient_name: row.patient?.full_name ?? null,
+      patient_uhid: row.patient?.uhid ?? null,
+      patient_mobile: row.patient?.mobile ?? null,
+    }));
+
+    return paginate(rows as unknown as HmsInvoice[], count ?? 0, page);
   }
 
   /** Unpaid + partial receivables, served by idx_hms_invoices_outstanding. */
@@ -671,7 +685,17 @@ export class HospitalBillingService {
     const { data, error, count } = await query;
     if (error) throw error;
 
-    return paginate((data ?? []) as unknown as HmsInvoice[], count ?? 0, page);
+    type RawInv = Record<string, unknown> & {
+      patient?: { full_name?: string | null; uhid?: string | null; mobile?: string | null } | null;
+    };
+    const rows = ((data ?? []) as unknown as RawInv[]).map((row) => ({
+      ...row,
+      patient_name: row.patient?.full_name ?? null,
+      patient_uhid: row.patient?.uhid ?? null,
+      patient_mobile: row.patient?.mobile ?? null,
+    }));
+
+    return paginate(rows as unknown as HmsInvoice[], count ?? 0, page);
   }
 
   /** Invoice + items + payments + patient + doctor in ONE round trip. */
@@ -1279,8 +1303,20 @@ export class HospitalBillingService {
       }))
       .sort((a, b) => b.net_collected - a.net_collected);
 
+    const netToday = fromPaisa(todayCollectedPaisa - todayRefundedPaisa);
+    const netMonth = fromPaisa(monthCollectedPaisa - monthRefundedPaisa);
+    const outstandingTotal = fromPaisa(outstandingPaisa);
+
     return {
       as_of: now.toISOString(),
+      revenue_today: netToday,
+      revenue_month: netMonth,
+      outstanding_total: outstandingTotal,
+      by_payment_method: collectionByMethod.map((row) => ({
+        payment_method: row.payment_method,
+        amount: row.net_collected,
+        count: row.transaction_count,
+      })),
       today: {
         from: today,
         to: today,
@@ -1288,7 +1324,7 @@ export class HospitalBillingService {
         invoiced_amount: fromPaisa(todayInvoicedPaisa),
         collected_amount: fromPaisa(todayCollectedPaisa),
         refunded_amount: fromPaisa(todayRefundedPaisa),
-        net_collected: fromPaisa(todayCollectedPaisa - todayRefundedPaisa),
+        net_collected: netToday,
       },
       month: {
         from: monthStart,
@@ -1297,11 +1333,11 @@ export class HospitalBillingService {
         invoiced_amount: fromPaisa(monthInvoicedPaisa),
         collected_amount: fromPaisa(monthCollectedPaisa),
         refunded_amount: fromPaisa(monthRefundedPaisa),
-        net_collected: fromPaisa(monthCollectedPaisa - monthRefundedPaisa),
+        net_collected: netMonth,
       },
       outstanding: {
         invoice_count: outstandingCount,
-        amount: fromPaisa(outstandingPaisa),
+        amount: outstandingTotal,
       },
       collection_by_payment_method: collectionByMethod,
     };

@@ -6,6 +6,7 @@ import { getDeviceInfo, getLocationFromIp, getClientIp, isPrivateIp, cleanIpPref
 import { LegacyCompatLayer } from '../authorization/LegacyCompatLayer.js'
 
 import { JWT_SECRET, JWT_SIGN_OPTIONS } from '../config/jwt.js'
+import { invalidateSessionCache } from '../middleware/auth.js'
 
 export class AuthController {
   /**
@@ -228,6 +229,12 @@ export class AuthController {
             })
             .eq('id', sessionId)
         }
+      }
+
+      const authHeader = req.headers.authorization
+      const token = authHeader?.replace(/^Bearer\s+/i, '').trim()
+      if (token) {
+        invalidateSessionCache(token)
       }
 
       res.json({ success: true, message: 'Logged out successfully' })

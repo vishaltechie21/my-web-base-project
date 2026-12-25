@@ -28,7 +28,9 @@ export const SECTION_CARD =
  * Fixed rather than auto so that every section lines its controls up on the
  * same vertical edge — the thing that makes a dense ERP form scannable.
  */
-export const LABEL_COLUMN = 'w-32 shrink-0 sm:w-36';
+// Full width on a phone, where the label sits ABOVE its control (see
+// EntryField); a fixed column from sm: up, so controls line up on desktop.
+export const LABEL_COLUMN = 'w-full shrink-0 sm:w-36';
 
 export const LABEL_TEXT = 'text-xs text-neutral-600';
 

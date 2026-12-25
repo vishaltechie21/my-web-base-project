@@ -82,6 +82,9 @@ function buildFilters(query: Request['query']): PrescriptionListFilters {
   const to = asString(query.to) ?? asString(query.endDate);
   if (to !== undefined) filters.to = to;
 
+  const search = asString(query.search);
+  if (search !== undefined) filters.search = search;
+
   return filters;
 }
 

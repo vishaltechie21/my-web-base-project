@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Socket } from 'socket.io-client'
 import { metaSocket } from './socket'
 import { useProfile } from '@shared/hooks/useProfile'
+import { API_BASE_URL, readStoredSessionRaw } from '@core/http/api'
 import { toast } from 'sonner'
 
 import { SocketContext, type SocketContextType } from './SocketContextDef'
@@ -193,12 +194,12 @@ export function SocketProvider({ children }: SocketProviderProps) {
         });
         
         window.dispatchEvent(new CustomEvent('authError', {
-          detail: { status: 403, message: reason }
+          detail: { status: 401, message: reason }
         }));
       };
 
       socketInstance.on('session-revoked', (data: { sessionId: string }) => {
-        const savedSession = localStorage.getItem('user_session');
+        const savedSession = readStoredSessionRaw();
         if (!savedSession) {
           return;
         }
@@ -213,16 +214,22 @@ export function SocketProvider({ children }: SocketProviderProps) {
           }
           
           if (data.sessionId === currentSessionId) {
-            performLogout('Your session has expired due to inactivity');
+            performLogout('Your session has expired. Please sign in again.');
             return;
           }
           
           if (parsed.token) {
-            fetch(`${import.meta.env.VITE_API_BASE_URL || window.location.origin}/api/auth/session`, {
+            fetch(`${API_BASE_URL}/api/auth/session`, {
               headers: { 'Authorization': `Bearer ${parsed.token}` }
-            }).then(res => {
-              if (res.status === 403 || res.status === 401) {
+            }).then(async (res) => {
+              if (res.status === 401) {
                 performLogout('Your session has expired');
+              } else if (res.status === 403) {
+                const body = await res.clone().json().catch(() => null);
+                const errText = `${body?.error ?? ''} ${body?.message ?? ''}`;
+                if (/revoked|invalid or expired|account is|account_frozen/i.test(errText)) {
+                  performLogout('Your session has expired');
+                }
               }
             }).catch((_err) => {
               void _err

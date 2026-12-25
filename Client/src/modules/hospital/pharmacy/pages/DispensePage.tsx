@@ -21,7 +21,7 @@ import type {
   HmsInventoryItem,
   HmsPatient,
   HmsPrescription,
-  HmsStockMovement,
+  HmsDispenseResult,
 } from '@hospital/types';
 import PatientPicker from '@hospital/shared/components/PatientPicker';
 import ItemPicker from '@hospital/pharmacy/components/ItemPicker';
@@ -70,7 +70,7 @@ export default function DispensePage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const [lastDispense, setLastDispense] = useState<HmsStockMovement[] | null>(null);
+  const [lastDispense, setLastDispense] = useState<HmsDispenseResult | null>(null);
 
   const loadItems = useCallback(async () => {
     setItemsLoading(true);
@@ -278,8 +278,8 @@ export default function DispensePage() {
 
     setSubmitting(true);
     try {
-      const movements = await hospitalPharmacyApi.dispense(body);
-      setLastDispense(movements ?? []);
+      const result = await hospitalPharmacyApi.dispense(body);
+      setLastDispense(result ?? null);
       toast.success(
         `Dispensed ${filledLines.length} item${filledLines.length === 1 ? '' : 's'}`,
       );
@@ -313,11 +313,8 @@ export default function DispensePage() {
     }
   };
 
-  const movementsValue = (lastDispense ?? []).reduce(
-    (sum, movement) =>
-      sum + Math.abs(Number(movement.quantity) || 0) * (Number(movement.unit_price) || 0),
-    0,
-  );
+  const dispenseAllocations = lastDispense?.allocations ?? [];
+  const movementsValue = lastDispense?.total_value ?? 0;
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4 pb-6 pt-2">
@@ -386,7 +383,7 @@ export default function DispensePage() {
         </div>
       )}
 
-      {lastDispense && lastDispense.length > 0 && (
+      {dispenseAllocations.length > 0 && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 shadow-2xs">
           <div className="flex items-start gap-3">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
@@ -394,24 +391,24 @@ export default function DispensePage() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-emerald-800">
-                Dispensed from {lastDispense.length} batch
-                {lastDispense.length === 1 ? '' : 'es'} · {formatMoney(movementsValue)}
+                Dispensed from {dispenseAllocations.length} batch
+                {dispenseAllocations.length === 1 ? '' : 'es'} · {formatMoney(movementsValue)}
               </p>
               <ul className="mt-2 space-y-1">
-                {lastDispense.map((movement) => (
+                {dispenseAllocations.map((allocation) => (
                   <li
-                    key={movement.id}
+                    key={allocation.movement_id}
                     className="flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-900"
                   >
                     <span className="min-w-0 truncate font-semibold">
-                      {movement.item_name || itemById(movement.item_id)?.name || 'Item'}
+                      {allocation.item_name || itemById(allocation.item_id)?.name || 'Item'}
                       <span className="ml-1.5 font-mono text-[10px] font-normal text-emerald-700">
-                        batch {shortId(movement.batch_id)}
+                        batch {allocation.batch_number || shortId(allocation.batch_id)}
                       </span>
                     </span>
                     <span className="shrink-0 font-mono font-bold">
-                      {formatCount(Math.abs(Number(movement.quantity) || 0))} @{' '}
-                      {formatMoney(movement.unit_price)}
+                      {formatCount(Math.abs(Number(allocation.quantity) || 0))} @{' '}
+                      {formatMoney(allocation.unit_price)}
                     </span>
                   </li>
                 ))}

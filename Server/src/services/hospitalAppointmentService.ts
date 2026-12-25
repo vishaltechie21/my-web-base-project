@@ -471,6 +471,27 @@ export class HospitalAppointmentService {
     payload['created_by'] = actorId;
     payload['updated_at'] = new Date().toISOString();
 
+    // Auto-fill consultation_fee from the doctor profile when omitted or zero
+    const providedFee = Number(input['consultation_fee']);
+    if (doctorId && (!Number.isFinite(providedFee) || providedFee <= 0)) {
+      const { data: docFee } = await supabase
+        .from('hms_doctors')
+        .select('consultation_fee, follow_up_fee')
+        .eq('id', doctorId)
+        .eq('organization_id', resolvedOrgId)
+        .maybeSingle();
+      if (docFee) {
+        const isFollowUp = payload['appointment_type'] === 'follow_up';
+        const fallbackFee =
+          isFollowUp && Number(docFee.follow_up_fee) > 0
+            ? Number(docFee.follow_up_fee)
+            : Number(docFee.consultation_fee ?? 0);
+        if (Number.isFinite(fallbackFee) && fallbackFee >= 0) {
+          payload['consultation_fee'] = fallbackFee;
+        }
+      }
+    }
+
     if (options?.rescheduleOf) {
       payload['reschedule_of'] = options.rescheduleOf;
     }

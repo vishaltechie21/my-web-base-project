@@ -110,6 +110,7 @@ export interface PrescriptionListFilters {
   status?: string | undefined;
   from?: string | undefined;
   to?: string | undefined;
+  search?: string | undefined;
 }
 
 /** A row as PostgREST returns it, with the embedded relations attached. */
@@ -265,6 +266,14 @@ export class HospitalPrescriptionService {
     if (filters.status) query = query.eq('status', filters.status);
     if (filters.from) query = query.gte('prescribed_on', filters.from);
     if (filters.to) query = query.lte('prescribed_on', filters.to);
+    if (filters.search) {
+      const cleaned = filters.search.replace(/[%_,()\\*]/g, ' ').trim();
+      if (cleaned) {
+        query = query.or(
+          `prescription_no.ilike.%${cleaned}%,diagnosis.ilike.%${cleaned}%,condition_name.ilike.%${cleaned}%`
+        );
+      }
+    }
 
     const { data, error, count } = await query;
     if (error) {

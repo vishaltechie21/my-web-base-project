@@ -149,8 +149,8 @@ export default function StockMovementsPage() {
       icon: 'fa-barcode',
       widthClassName: 'w-[120px]',
       cell: (movement) => (
-        <span className="font-mono text-[11px] text-neutral-500">
-          {shortId(movement.batch_id)}
+        <span className="font-mono text-[11px] text-neutral-700">
+          {movement.batch_number || shortId(movement.batch_id)}
         </span>
       ),
     },

@@ -133,11 +133,11 @@ export default function ReceiveStockModal({
       return;
     }
 
-    const payload: Partial<HmsInventoryBatch> = {
+    const payload: Partial<HmsInventoryBatch> & { quantity?: number } = {
       item_id: form.item_id,
       batch_number: form.batch_number.trim(),
       expiry_date: form.expiry_date || null,
-      quantity_on_hand: quantity,
+      quantity,
       cost_price: toNumber(form.cost_price),
       mrp: toNumber(form.mrp),
       supplier: form.supplier.trim() || null,

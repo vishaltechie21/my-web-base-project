@@ -160,6 +160,8 @@ interface PreparedLabItem {
   lab_test_id: string | null;
   test_name: string;
   price: number;
+  reference_range: string | null;
+  result_unit: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -565,13 +567,16 @@ export class HospitalLabService {
       )
     );
 
-    const catalog = new Map<string, { id: string; name: string; price: number }>();
+    const catalog = new Map<
+      string,
+      { id: string; name: string; price: number; reference_range: string | null; unit: string | null }
+    >();
 
     if (testIds.length > 0) {
       // One `.in()` read for every referenced test -- never one query per item.
       const { data, error } = await supabase
         .from('hms_lab_tests')
-        .select('id, name, price')
+        .select('id, name, price, reference_range, unit')
         .eq('organization_id', organizationId)
         .in('id', testIds);
 
@@ -579,7 +584,13 @@ export class HospitalLabService {
         throw new HospitalLabServiceError(`Failed to load lab tests: ${error.message}`, 500);
       }
 
-      for (const row of (data as unknown as { id: string; name: string; price: number }[]) || []) {
+      for (const row of (data as unknown as {
+        id: string;
+        name: string;
+        price: number;
+        reference_range: string | null;
+        unit: string | null;
+      }[]) || []) {
         catalog.set(row.id, row);
       }
 
@@ -620,6 +631,8 @@ export class HospitalLabService {
         lab_test_id: testId,
         test_name: testName,
         price: Number.isFinite(price) && price >= 0 ? price : 0,
+        reference_range: catalogTest?.reference_range ?? null,
+        result_unit: catalogTest?.unit ?? null,
       };
     });
   }
@@ -704,6 +717,8 @@ export class HospitalLabService {
       line_no: index + 1,
       test_name: item.test_name,
       price: item.price,
+      reference_range: item.reference_range,
+      result_unit: item.result_unit,
       status: 'ordered',
       updated_at: new Date().toISOString(),
     }));

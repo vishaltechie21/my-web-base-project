@@ -384,6 +384,7 @@ export interface HmsStockMovement {
   organization_id: string;
   item_id: string;
   batch_id: string | null;
+  batch_number?: string | null;
   movement_type: HmsMovementType;
   quantity: number;
   unit_price: number;
@@ -394,6 +395,27 @@ export interface HmsStockMovement {
   performed_by: string | null;
   created_at: string;
   item_name?: string | null;
+}
+
+export interface HmsDispenseAllocation {
+  item_id: string;
+  item_name: string;
+  batch_id: string;
+  batch_number: string;
+  expiry_date: string | null;
+  quantity: number;
+  unit_price: number;
+  line_value: number;
+  movement_id: string;
+}
+
+export interface HmsDispenseResult {
+  patient_id: string | null;
+  prescription_id: string | null;
+  allocations: HmsDispenseAllocation[];
+  total_quantity: number;
+  total_value: number;
+  prescription_items_marked: number;
 }
 
 export interface HmsInvoiceItem {

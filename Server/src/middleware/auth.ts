@@ -35,10 +35,16 @@ const sessionCache = new Map<string, CachedSession>();
 export function invalidateSessionCache(token?: string, userId?: string): void {
   if (token) {
     sessionCache.delete(token);
+    const prefix = `${token}:`;
+    for (const key of sessionCache.keys()) {
+      if (key.startsWith(prefix)) {
+        sessionCache.delete(key);
+      }
+    }
   }
   if (userId) {
-    for (const [key] of sessionCache.entries()) {
-      if (key.includes(userId)) {
+    for (const key of sessionCache.keys()) {
+      if (key.endsWith(`:${userId}`)) {
         sessionCache.delete(key);
       }
     }

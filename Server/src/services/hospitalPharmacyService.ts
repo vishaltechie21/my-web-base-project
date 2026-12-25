@@ -1019,12 +1019,18 @@ export class HospitalPharmacyService {
     if (prescriptionId) {
       const { data: prescription, error: prescriptionError } = await supabase
         .from('hms_prescriptions')
-        .select('id')
+        .select('id, status')
         .eq('id', prescriptionId)
         .eq('organization_id', organizationId)
         .maybeSingle();
       if (prescriptionError) throw prescriptionError;
       if (!prescription) throw new PharmacyServiceError('Prescription not found', 404);
+      if (prescription.status === 'completed') {
+        throw new PharmacyServiceError('This prescription has already been fully dispensed.', 409);
+      }
+      if (prescription.status === 'cancelled') {
+        throw new PharmacyServiceError('Cannot dispense a cancelled prescription.', 409);
+      }
     }
 
     // ---- ONE FEFO query across every requested item. ----------------------
@@ -1157,16 +1163,57 @@ export class HospitalPharmacyService {
 
     let prescriptionItemsMarked = 0;
     if (prescriptionId) {
-      const { data: marked, error: markError } = await supabase
+      // Match by inventory_item_id first; also match unlinked items by drug_name
+      const dispensedNames = new Set(
+        itemIds
+          .map((id) => itemsById.get(id)?.name?.trim().toLowerCase())
+          .filter((name): name is string => Boolean(name))
+      );
+
+      const { data: rxItems, error: rxItemsErr } = await supabase
         .from('hms_prescription_items')
-        .update({ is_dispensed: true })
+        .select('id, inventory_item_id, drug_name, is_dispensed')
         .eq('prescription_id', prescriptionId)
-        .eq('organization_id', organizationId)
-        .eq('is_dispensed', false)
-        .in('inventory_item_id', itemIds)
-        .select('id');
-      if (markError) throw markError;
-      prescriptionItemsMarked = (marked ?? []).length;
+        .eq('organization_id', organizationId);
+      if (rxItemsErr) throw rxItemsErr;
+
+      const toMarkIds = ((rxItems ?? []) as Array<{
+        id: string;
+        inventory_item_id: string | null;
+        drug_name: string | null;
+        is_dispensed: boolean;
+      }>)
+        .filter((row) => {
+          if (row.is_dispensed) return false;
+          if (row.inventory_item_id && itemIds.includes(row.inventory_item_id)) return true;
+          if (!row.inventory_item_id && row.drug_name && dispensedNames.has(row.drug_name.trim().toLowerCase())) {
+            return true;
+          }
+          return false;
+        })
+        .map((row) => row.id);
+
+      if (toMarkIds.length > 0) {
+        const { data: marked, error: markError } = await supabase
+          .from('hms_prescription_items')
+          .update({ is_dispensed: true })
+          .in('id', toMarkIds)
+          .eq('organization_id', organizationId)
+          .select('id');
+        if (markError) throw markError;
+        prescriptionItemsMarked = (marked ?? []).length;
+      }
+
+      // Auto-complete the prescription once every item is dispensed
+      const totalItems = (rxItems ?? []).length;
+      const alreadyDone = ((rxItems ?? []) as Array<{ is_dispensed: boolean }>).filter((r) => r.is_dispensed).length;
+      if (totalItems > 0 && alreadyDone + prescriptionItemsMarked >= totalItems) {
+        await supabase
+          .from('hms_prescriptions')
+          .update({ status: 'completed', updated_at: new Date().toISOString() })
+          .eq('id', prescriptionId)
+          .eq('organization_id', organizationId);
+      }
     }
 
     return {
@@ -1296,6 +1343,17 @@ export class HospitalPharmacyService {
     const { data, error, count } = await query;
     if (error) throw error;
 
-    return paginate((data ?? []) as unknown as HmsStockMovement[], count ?? 0, page);
+    type RawMovement = Record<string, unknown> & {
+      item?: { name?: string | null } | null;
+      batch?: { batch_number?: string | null; expiry_date?: string | null } | null;
+    };
+    const flattened = ((data ?? []) as unknown as RawMovement[]).map((row) => ({
+      ...row,
+      item_name: row.item?.name ?? (row.item_name as string | null) ?? null,
+      batch_number: row.batch?.batch_number ?? null,
+      expiry_date: row.batch?.expiry_date ?? null,
+    }));
+
+    return paginate(flattened as unknown as HmsStockMovement[], count ?? 0, page);
   }
 }

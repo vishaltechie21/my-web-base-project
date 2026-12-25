@@ -4,7 +4,16 @@ import { NotificationSocketService } from './notificationSocketService.js';
 export class SessionExpiryService {
   private static intervalId: NodeJS.Timeout | null = null;
   private static readonly CHECK_INTERVAL = 5 * 60 * 1000;
-  private static readonly INACTIVITY_TIMEOUT = 60 * 60 * 1000;
+  // Match the 7-day JWT lifetime (override with SESSION_INACTIVITY_TIMEOUT_MS if needed).
+  private static readonly DEFAULT_INACTIVITY_TIMEOUT = 7 * 24 * 60 * 60 * 1000;
+  private static readonly INACTIVITY_TIMEOUT = (() => {
+    const raw = process.env.SESSION_INACTIVITY_TIMEOUT_MS;
+    if (!raw) return SessionExpiryService.DEFAULT_INACTIVITY_TIMEOUT;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed > 0
+      ? parsed
+      : SessionExpiryService.DEFAULT_INACTIVITY_TIMEOUT;
+  })();
 
   static start(): void {
     if (this.intervalId) {
@@ -42,29 +51,6 @@ export class SessionExpiryService {
         return;
       }
 
-      const { data: allActiveSessions } = await supabase
-        .from('user_sessions')
-        .select('id, user_id, login_at, last_activity_at')
-        .eq('is_active', true);
-
-      if (allActiveSessions && allActiveSessions.length > 0) {
-
-        for (const session of allActiveSessions) {
-          const lastActivity = new Date(session.last_activity_at);
-          const inactiveFor = Math.floor((now.getTime() - lastActivity.getTime()) / 1000);
-          const inactiveMinutes = Math.floor(inactiveFor / 60);
-          const inactiveSeconds = inactiveFor % 60;
-          const timeoutSeconds = this.INACTIVITY_TIMEOUT / 1000;
-          const remainingSeconds = timeoutSeconds - inactiveFor;
-
-          if (remainingSeconds > 0) {
-            const remainingMinutes = Math.floor(remainingSeconds / 60);
-            const remSeconds = remainingSeconds % 60;
-          } else {
-          }
-        }
-      }
-
       if (!inactiveSessions || inactiveSessions.length === 0) {
         return;
       }
@@ -72,9 +58,6 @@ export class SessionExpiryService {
       for (const session of inactiveSessions) {
         const loginTime = new Date(session.login_at);
         const logoutTime = new Date();
-        const lastActivity = new Date(session.last_activity_at);
-        const inactiveMinutes = Math.floor((logoutTime.getTime() - lastActivity.getTime()) / (1000 * 60));
-        const inactiveSeconds = Math.floor((logoutTime.getTime() - lastActivity.getTime()) / 1000) % 60;
         const durationHours = (logoutTime.getTime() - loginTime.getTime()) / (1000 * 60 * 60);
 
         const { error: updateError } = await supabase
