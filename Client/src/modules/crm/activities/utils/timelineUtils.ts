@@ -1,12 +1,12 @@
 import { timelineService, type TimelineEventWithNotes } from '@shared/api/timelineService'
 import { UserService } from '@shared/api/userService'
-import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
+import { API_BASE_URL, getAuthHeaders, readStoredSessionRaw } from '@core/http/api'
 import type { TimelineEventType, TimelineEventSubtype, TimelineEventOutcome } from '@shared/types/activities'
 
 /** Resolve display name for timeline actor without users.view (uses session, then /api/users/me). */
 async function resolveCurrentActorName(): Promise<string> {
   try {
-    const savedSession = localStorage.getItem('user_session')
+    const savedSession = readStoredSessionRaw()
     if (savedSession) {
       const parsed = JSON.parse(savedSession) as { name?: string }
       const sessionName = parsed.name?.trim()

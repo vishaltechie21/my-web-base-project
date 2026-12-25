@@ -3,7 +3,7 @@ import { SubscriptionService } from '@admin/subscriptions/api/subscriptionServic
 import type { OrgSubscription } from '@shared/types/subscription'
 import { daysRemaining } from '@shared/utils/subscriptionUtils'
 import { useAuth } from '@core/auth/auth-context'
-import { clearStoredSession } from '@core/auth/sessionPersistence'
+import { clearActiveTabSession, getStoredSession } from '@core/auth/sessionPersistence'
 import { useProfile } from '@shared/hooks/useProfile'
 
 export default function SubscriptionGuard({ children }: { children: ReactNode }) {
@@ -46,7 +46,7 @@ export default function SubscriptionGuard({ children }: { children: ReactNode })
     if (subscription?.status !== 'frozen') return
     const timer = window.setTimeout(() => {
       void signOut().catch(() => {
-        clearStoredSession()
+        clearActiveTabSession(getStoredSession()?.storageType ?? null)
         window.dispatchEvent(new CustomEvent('sessionUpdated'))
       })
     }, 1800)

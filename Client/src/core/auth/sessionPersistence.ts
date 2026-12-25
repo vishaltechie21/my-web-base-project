@@ -1,4 +1,5 @@
 export const USER_SESSION_KEY = 'user_session'
+export const AUTH_DETACHED_KEY = 'auth_detached'
 
 export type SessionStorageType = 'local' | 'session'
 
@@ -6,6 +7,20 @@ type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 type SessionWithToken = {
   token?: string
+  user_id?: string
+  id?: string
+}
+
+export type PersistSessionOptions = {
+  isolateTab?: boolean
+}
+
+function getSessionUserId(session: unknown): string | null {
+  if (!session || typeof session !== 'object') return null
+  const record = session as { user_id?: unknown; id?: unknown }
+  if (typeof record.user_id === 'string' && record.user_id.length > 0) return record.user_id
+  if (typeof record.id === 'string' && record.id.length > 0) return record.id
+  return null
 }
 
 export function getBrowserStorage(type: SessionStorageType): StorageLike | null {
@@ -20,18 +35,68 @@ export function getBrowserStorage(type: SessionStorageType): StorageLike | null 
 
 export function clearStoredSession() {
   getBrowserStorage('local')?.removeItem(USER_SESSION_KEY)
+  const sessionStorage = getBrowserStorage('session')
+  sessionStorage?.removeItem(USER_SESSION_KEY)
+  sessionStorage?.removeItem(AUTH_DETACHED_KEY)
+}
+
+export function clearActiveTabSession(storageType: SessionStorageType | null) {
+  if (storageType === 'session') {
+    const sessionStorage = getBrowserStorage('session')
+    sessionStorage?.removeItem(USER_SESSION_KEY)
+    try {
+      sessionStorage?.setItem(AUTH_DETACHED_KEY, '1')
+    } catch {
+      // ignore write failures
+    }
+    return
+  }
+
+  if (storageType === 'local') {
+    getBrowserStorage('local')?.removeItem(USER_SESSION_KEY)
+    return
+  }
+
+  // Unknown storage type: avoid clearing localStorage belonging to another tab.
   getBrowserStorage('session')?.removeItem(USER_SESSION_KEY)
 }
 
-export function persistSession(session: unknown, rememberMe: boolean) {
-  const storage = getBrowserStorage(rememberMe ? 'local' : 'session')
-  if (!storage) return
+export function persistSession(
+  session: unknown,
+  rememberMe: boolean,
+  options?: PersistSessionOptions,
+): SessionStorageType | null {
+  const existingLocal = readSessionFromStorage('local')
+  const existingLocalUserId = getSessionUserId(existingLocal)
+  const nextUserId = getSessionUserId(session)
+  const hasDifferentLocalUser = Boolean(
+    existingLocalUserId && nextUserId && existingLocalUserId !== nextUserId,
+  )
+
+  const shouldIsolate = Boolean(options?.isolateTab) || hasDifferentLocalUser
+  const sessionStorage = getBrowserStorage('session')
+
+  if (shouldIsolate) {
+    if (!sessionStorage) return null
+    try {
+      sessionStorage.setItem(USER_SESSION_KEY, JSON.stringify(session))
+      sessionStorage.removeItem(AUTH_DETACHED_KEY)
+    } catch {
+      // ignore write failures
+    }
+    return 'session'
+  }
+
+  const targetType: SessionStorageType = rememberMe ? 'local' : 'session'
+  const storage = getBrowserStorage(targetType)
+  if (!storage) return null
   clearStoredSession()
   try {
     storage.setItem(USER_SESSION_KEY, JSON.stringify(session))
   } catch {
     // ignore write failures
   }
+  return targetType
 }
 
 function readSessionFromStorage(storageType: SessionStorageType): SessionWithToken | null {
@@ -55,11 +120,15 @@ function readSessionFromStorage(storageType: SessionStorageType): SessionWithTok
 }
 
 export function getStoredSession<T extends SessionWithToken>(): { session: T; storageType: SessionStorageType } | null {
-  const localSession = readSessionFromStorage('local')
-  if (localSession) return { session: localSession as T, storageType: 'local' }
-
   const sessionSession = readSessionFromStorage('session')
   if (sessionSession) return { session: sessionSession as T, storageType: 'session' }
+
+  if (getBrowserStorage('session')?.getItem(AUTH_DETACHED_KEY) === '1') {
+    return null
+  }
+
+  const localSession = readSessionFromStorage('local')
+  if (localSession) return { session: localSession as T, storageType: 'local' }
 
   return null
 }

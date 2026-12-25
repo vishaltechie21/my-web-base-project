@@ -10,6 +10,7 @@ import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, valida
 import { normalizePhone } from '@shared/utils/phoneUtils'
 import { UploadService } from '@shared/api/uploadService'
 import { useTheme } from '@shared/hooks/useTheme'
+import { getBrowserStorage, getStoredSession, USER_SESSION_KEY } from '@core/auth/sessionPersistence'
 
 export default function ProfileSettings() {
   const { theme, setTheme } = useTheme()
@@ -287,15 +288,20 @@ export default function ProfileSettings() {
         throw error
       }
 
-      // Update local session
-      const savedSession = localStorage.getItem('user_session')
-      if (savedSession) {
-        const parsed = JSON.parse(savedSession)
-        parsed.name = formData.name
-        parsed.email = profile.email
-        parsed.phone = formData.phone
-        parsed.profile_image = profileImage
-        localStorage.setItem('user_session', JSON.stringify(parsed))
+      // Update active tab session
+      const storedSession = getStoredSession()
+      if (storedSession) {
+        const updated = {
+          ...storedSession.session,
+          name: formData.name,
+          email: profile.email,
+          phone: formData.phone,
+          profile_image: profileImage,
+        }
+        getBrowserStorage(storedSession.storageType)?.setItem(
+          USER_SESSION_KEY,
+          JSON.stringify(updated),
+        )
       }
 
       window.dispatchEvent(new CustomEvent('profile-image-preview', { detail: { image: profileImage } }))

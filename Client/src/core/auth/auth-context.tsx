@@ -18,7 +18,12 @@ export type AuthContextValue = {
   loading: boolean
   isAuthenticated: boolean
   currentRole: string | null
-  signInWithPassword: (params: { email: string; password: string; rememberMe: boolean }) => Promise<{ error?: string; role?: string }>
+  signInWithPassword: (params: {
+    email: string
+    password: string
+    rememberMe: boolean
+    isolateTab?: boolean
+  }) => Promise<{ error?: string; role?: string }>
   signOut: () => Promise<void>
 }
 

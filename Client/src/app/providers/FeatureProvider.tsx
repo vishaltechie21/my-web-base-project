@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import type { ReactNode } from 'react'
 import { useProfile } from '@shared/hooks/useProfile'
 import type { CRMFeature } from '@shared/types/user'
@@ -18,10 +18,13 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
   })
   const [featuresLoading, setFeaturesLoading] = useState(() => !user)
 
+  const hasLoaded = useRef(features.length > 0)
+
   const useServerBundle = bundle !== null && isEnforcedAuthMode(bundle.auth_mode)
 
   const loadFeatures = useCallback(async () => {
     if (!user) {
+      hasLoaded.current = false
       setFeatures([])
       setFeaturesLoading(false)
       return
@@ -33,25 +36,26 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
       return
     }
 
-    if (features.length === 0) {
+    if (!hasLoaded.current) {
       setFeaturesLoading(true)
     }
     try {
       const userFeatures = await getUserFeatures(user)
       setFeatures(userFeatures)
+      hasLoaded.current = true
     } catch (error) {
       console.error('Error loading features:', error)
       setFeatures([])
     } finally {
       setFeaturesLoading(false)
     }
-  }, [user, useServerBundle, bundle, features.length])
+  }, [user, useServerBundle, bundle])
 
   useEffect(() => {
     void loadFeatures()
   }, [loadFeatures])
 
-  const checkFeature = (feature: CRMFeature): boolean => {
+  const checkFeature = useCallback((feature: CRMFeature): boolean => {
     if (user?.features && Array.isArray(user.features) && user.features.length > 0) {
       const fromProfile = checkFeatureMatching(
         validateFeatures(user.features as string[]),
@@ -63,17 +67,16 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
       return checkFeatureMatching(bundle.features, feature)
     }
     return hasFeatureSync(user, feature, features)
-  }
+  }, [user, features, useServerBundle, bundle])
+
+  const isLoading = loading || authLoading || featuresLoading
+  const value = useMemo(
+    () => ({ user, features, hasFeature: checkFeature, isLoading }),
+    [user, features, checkFeature, isLoading]
+  )
 
   return (
-    <FeatureContext.Provider
-      value={{
-        user,
-        features,
-        hasFeature: checkFeature,
-        isLoading: loading || authLoading || featuresLoading
-      }}
-    >
+    <FeatureContext.Provider value={value}>
       {children}
     </FeatureContext.Provider>
   )

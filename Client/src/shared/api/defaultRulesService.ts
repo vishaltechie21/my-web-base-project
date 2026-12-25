@@ -1,4 +1,5 @@
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
+import { runAtMostEvery, TEN_MINUTES_MS } from '@shared/utils/runAtMostEvery'
 
 export class DefaultRulesService {
   /**
@@ -29,6 +30,8 @@ export class DefaultRulesService {
    * Backward-compatible alias used by pages that still call ensureDefaultRules.
    */
   static async ensureDefaultRules(organizationId: string): Promise<void> {
-    await this.initializeDefaultRules(organizationId)
+    await runAtMostEvery(TEN_MINUTES_MS, `default-rules:${organizationId}`, () =>
+      this.initializeDefaultRules(organizationId)
+    )
   }
 }

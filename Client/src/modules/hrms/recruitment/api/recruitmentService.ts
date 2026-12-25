@@ -1,4 +1,4 @@
-import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
+import { API_BASE_URL, getAuthHeaders, readStoredSessionRaw } from '@core/http/api'
 
 export interface JobApplication {
   message: string | null
@@ -280,7 +280,7 @@ export async function uploadResumesForApplications(
   if (positionApplied) formData.append('position_applied', positionApplied)
 
   // Build auth headers without Content-Type (browser sets it automatically for FormData)
-  const savedSession = localStorage.getItem('user_session')
+  const savedSession = readStoredSessionRaw()
   const headers: Record<string, string> = {}
   if (savedSession) {
     try {

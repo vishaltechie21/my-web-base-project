@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { GoogleAdsManagementService } from '@crm/google-ads/api/GoogleAdsManagementService';
+import { readStoredSessionRaw } from '@core/http/api';
 import type {
   GoogleAdsCampaign,
   GoogleAdsAdGroup,
@@ -33,7 +34,7 @@ export function useGoogleAdsAccount(userId: string): UseGoogleAdsAccountResult {
     setError(null);
 
     try {
-      const savedSession = localStorage.getItem('user_session');
+      const savedSession = readStoredSessionRaw();
       let sessionUserId: string | undefined;
       if (savedSession) {
         try {

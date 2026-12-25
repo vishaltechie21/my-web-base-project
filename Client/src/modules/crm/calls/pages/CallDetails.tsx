@@ -5,7 +5,7 @@ import { useProfile } from '@shared/hooks/useProfile';
 import { formatDateTime } from '@crm/calls/utils/timeFormat';
 import { buildPhoneVariants } from '@shared/utils/phoneUtils';
 import Swal from 'sweetalert2';
-import { API_BASE_URL } from '@core/http/api';
+import { API_BASE_URL, readStoredSessionRaw } from '@core/http/api';
 import { getTeamScopeUserIds, hasTeamVisibility } from '@shared/utils/teamVisibility';
 import { PageHeader, Textarea } from '@shared/components/ui';
 
@@ -480,7 +480,7 @@ export default function CallDetails() {
   const getPlayUrl = (url: string | null | undefined): string => {
     if (!url) return '';
     if (url.startsWith('http:')) {
-      const savedSession = localStorage.getItem('user_session');
+      const savedSession = readStoredSessionRaw();
       let token = '';
       if (savedSession) {
         try {

@@ -22,7 +22,7 @@ import {
 import { pageAgentsFromCallLogRows } from '@shared/utils/pageAgentOptions';
 import { FieldSelectionModal } from '@shared/components/modals/FieldSelectionModal';
 import { CALL_EXPORT_FIELDS, ExportUtils } from '@crm/leads/utils/exportUtils';
-import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
+import { API_BASE_URL, getAuthHeaders, readStoredSessionRaw } from '@core/http/api';
 import { FormField, Select, PageHeader } from '@shared/components/ui';
 
 interface CallLog {
@@ -186,7 +186,7 @@ export default function IvrWalePage() {
 
             let playUrl = url;
             if (url && url.startsWith('http:')) {
-                const savedSession = localStorage.getItem('user_session');
+                const savedSession = readStoredSessionRaw();
                 let token = '';
                 if (savedSession) {
                     try {

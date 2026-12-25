@@ -1,4 +1,4 @@
-import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
+import { API_BASE_URL, getAuthHeaders, readStoredSessionRaw } from '@core/http/api'
 import type { EmployeeOffboarding, OffboardingListItem, OnboardingStatus } from '@hrms/types'
 
 type ApiResponse<T> = {
@@ -20,7 +20,7 @@ export class OffboardingService {
 
   private static buildHeaders(): HeadersInit {
     const authHeaders = getAuthHeaders()
-    const savedSession = localStorage.getItem('user_session')
+    const savedSession = readStoredSessionRaw()
     const headers: HeadersInit = {
       ...authHeaders
     }

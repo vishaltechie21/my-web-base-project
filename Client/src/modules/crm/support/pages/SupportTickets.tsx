@@ -6,6 +6,7 @@ import CreateSupportTicketModal from "@crm/support/components/CreateSupportTicke
 import StatCard from "@shared/components/StatCards";
 import { SupportTicketService } from "@crm/support/api/supportTicketService";
 import { usePermissions } from "@core/auth/permissions-context";
+import { readStoredSessionRaw } from "@core/http/api";
 import type {
   SupportTicket,
   TicketCounts,
@@ -101,7 +102,7 @@ export default function SupportTickets() {
       return null;
     }
 
-    const savedSession = localStorage.getItem("user_session");
+    const savedSession = readStoredSessionRaw();
     if (!savedSession) {
       return null;
     }

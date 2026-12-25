@@ -5,13 +5,25 @@ import { mapToCrmUserProfile } from '@shared/types/user'
 import { supabase } from '@core/supabase/client'
 import { readStoredSessionRaw, withTimeout } from '@core/http/api'
 
+import { AUTH_DETACHED_KEY, clearActiveTabSession, getStoredSession, USER_SESSION_KEY } from '@core/auth/sessionPersistence'
+
 const PROFILE_TIMEOUT_MS = 10000
 const ORG_TOKEN_TIMEOUT_MS = 8000
 
+function isTabIsolated(): boolean {
+  try {
+    return (
+      Boolean(sessionStorage.getItem(USER_SESSION_KEY)) ||
+      sessionStorage.getItem(AUTH_DETACHED_KEY) === '1'
+    )
+  } catch {
+    return false
+  }
+}
+
 function clearBrokenSession() {
   try {
-    localStorage.removeItem('user_session')
-    sessionStorage.removeItem('user_session')
+    clearActiveTabSession(getStoredSession()?.storageType ?? (isTabIsolated() ? 'session' : 'local'))
   } catch {
     // ignore
   }
@@ -55,6 +67,14 @@ const PROFILE_TTL_MS = 60000
 
 const subscribers = new Set<() => void>()
 
+/**
+ * Many screens reload when the profile object changes, so a refresh that brings
+ * back the same details keeps the object they already have.
+ */
+function keepIfSame(next: CrmUserProfile | null): CrmUserProfile | null {
+  return JSON.stringify(next) === JSON.stringify(sharedProfile) ? sharedProfile : next
+}
+
 function notifySubscribers() {
   subscribers.forEach((callback) => {
     try {
@@ -66,7 +86,7 @@ function notifySubscribers() {
 }
 
 export function invalidateProfileCache(): void {
-  sharedProfile = getInitialCachedProfile()
+  sharedProfile = keepIfSame(getInitialCachedProfile())
   lastFetchedAt = 0
   inFlightFetch = null
   UserService.clearCurrentUserProfileCache()
@@ -147,10 +167,10 @@ async function fetchSharedProfile(forceFresh = false): Promise<CrmUserProfile | 
         }
       }
 
-      sharedProfile = profile
+      sharedProfile = keepIfSame(profile)
       lastFetchedAt = Date.now()
       sharedError = null
-      return profile
+      return sharedProfile
     } catch (e) {
       console.error('Profile loading error:', e)
       sharedError = e instanceof Error ? e.message : 'Failed to load profile'
@@ -173,7 +193,7 @@ if (typeof window !== 'undefined') {
   })
 
   window.addEventListener('storage', (e: StorageEvent) => {
-    if (e.key === 'user_session') {
+    if (e.key === 'user_session' && !isTabIsolated()) {
       invalidateProfileCache()
       fetchSharedProfile(true)
     }

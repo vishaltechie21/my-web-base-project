@@ -22,6 +22,7 @@ import { useProfile } from '@shared/hooks/useProfile'
 import { useFormContext } from '@shared/hooks/useFormContext'
 import { useUnsavedChangesPrompt } from '@shared/hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '@shared/hooks/useNavigationGuard'
+import { readStoredSessionRaw } from '@core/http/api'
 
 
 const AVAILABLE_STATUS_OPTIONS = OrganizationLeadStatusService.getAvailableStatusOptions()
@@ -415,8 +416,8 @@ export default function AddOrganization() {
   // Load current actor role; only Administrator can create bundles
   useEffect(() => {
     ; (async () => {
-      // Get user session from localStorage (your custom auth system)
-      const savedSession = localStorage.getItem('user_session')
+      // Get user session from active tab storage (your custom auth system)
+      const savedSession = readStoredSessionRaw()
       if (!savedSession) return setActorRole(null)
 
       try {
@@ -727,7 +728,7 @@ export default function AddOrganization() {
     try {
       setCreatedSummary(null)
       // Get actor ID from custom session
-      const savedSession = localStorage.getItem('user_session')
+      const savedSession = readStoredSessionRaw()
       let actorId: string | null = null
       let actorName: string | null = null
       if (savedSession) {

@@ -1,3 +1,4 @@
+import { readStoredSessionRaw } from '@core/http/api';
 import type {
   GoogleAdsAccount,
   GoogleAdsCampaign,
@@ -16,7 +17,7 @@ export class GoogleAdsManagementService {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
     };
-    const savedSession = localStorage.getItem('user_session');
+    const savedSession = readStoredSessionRaw();
     if (savedSession) {
       try {
         const parsed = JSON.parse(savedSession) as { user_id?: string; role?: string };

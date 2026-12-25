@@ -1,6 +1,6 @@
-import { Outlet, useLocation } from 'react-router-dom'
-import { useEffect, useState, useCallback, useMemo, Suspense } from 'react'
-import Loader from '@shared/components/Loader'
+import { useLocation } from 'react-router-dom'
+import { useEffect, useState, useCallback, useMemo } from 'react'
+import ScreenOutlet from './ScreenOutlet'
 import SidebarNav from './SidebarNav'
 import HRMSSidebarNav from './HRMSSidebarNav'
 import AccountsSidebarNav from './AccountsSidebarNav'
@@ -29,7 +29,7 @@ import { TabsProvider } from '@app/providers/TabsContext'
 import WorkspaceTabBar from './tabs/WorkspaceTabBar'
 import TableCompactEnhancer from './TableCompactEnhancer'
 import GlobalCommandPalette from './GlobalCommandPalette'
-import { clearStoredSession } from '@core/auth/sessionPersistence'
+import { clearActiveTabSession, getStoredSession } from '@core/auth/sessionPersistence'
 import { readStoredSessionRaw } from '@core/http/api'
 
 export default function AppLayout() {
@@ -129,7 +129,7 @@ export default function AppLayout() {
         })
       } catch (e) {
         console.error('Error parsing session:', e)
-        clearStoredSession()
+        clearActiveTabSession(getStoredSession()?.storageType ?? null)
       }
     }
   }, [normalizeRole])
@@ -799,9 +799,7 @@ export default function AppLayout() {
               />
             )}
             <div id="app-layout-content-root">
-              <Suspense fallback={<Loader />}>
-                <Outlet />
-              </Suspense>
+              <ScreenOutlet />
             </div>
           </div>
           <CallOverlay />
