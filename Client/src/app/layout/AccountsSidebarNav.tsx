@@ -18,6 +18,41 @@ interface MenuSection {
 
 const ACCOUNTS_SECTIONS: MenuSection[] = [
   {
+    id: 'crm_link',
+    title: 'CRM (REAL ESTATE)',
+    icon: 'fa-solid fa-building',
+    items: [
+      { to: '/accounts/crm/demand-letters', label: 'Demands & Bookings', badge: 'Live', icon: 'fa-solid fa-file-signature' },
+      { to: '/accounts/crm/rera-escrow', label: 'RERA 70/30 Escrow', icon: 'fa-solid fa-vault' },
+      { to: '/accounts/crm/brokerage-commissions', label: 'Brokerage (TDS 194H)', icon: 'fa-solid fa-handshake' },
+      { to: '/accounts/crm/cancellations-refunds', label: 'Cancellations & Refunds', icon: 'fa-solid fa-ban' },
+      { to: '/accounts/crm/marketing-spend', label: 'Marketing & Ad Spend', icon: 'fa-solid fa-bullhorn' }
+    ]
+  },
+  {
+    id: 'hrms_link',
+    title: 'HRMS & PAYROLL',
+    icon: 'fa-solid fa-users-gear',
+    items: [
+      { to: '/accounts/hrms/payroll-posting', label: 'Payroll Posting Queue', badge: 'Live', icon: 'fa-solid fa-file-invoice-dollar' },
+      { to: '/accounts/hrms/statutory-dues', label: 'Statutory Dues (PF/ESI/TDS)', icon: 'fa-solid fa-landmark' },
+      { to: '/accounts/hrms/employee-advances', label: 'Staff Loans & Advances', icon: 'fa-solid fa-hand-holding-dollar' },
+      { to: '/accounts/hrms/reimbursements', label: 'Reimbursements & Claims', icon: 'fa-solid fa-receipt' }
+    ]
+  },
+  {
+    id: 'hospital_link',
+    title: 'HOSPITAL (HMS)',
+    icon: 'fa-solid fa-hospital',
+    items: [
+      { to: '/accounts/hospital/revenue-posting', label: 'Daily Revenue Sync', badge: 'Live', icon: 'fa-solid fa-file-invoice' },
+      { to: '/accounts/hospital/cash-counter', label: 'Shift Cash & Counter Close', icon: 'fa-solid fa-cash-register' },
+      { to: '/accounts/hospital/tpa-claims', label: 'TPA & Insurance Claims', icon: 'fa-solid fa-shield-heart' },
+      { to: '/accounts/hospital/doctor-payouts', label: 'Doctor Payouts (194J)', icon: 'fa-solid fa-user-doctor' },
+      { to: '/accounts/hospital/pharmacy-payables', label: 'Pharmacy Payables & Expiry', icon: 'fa-solid fa-pills' }
+    ]
+  },
+  {
     id: 'accounting_vouchers',
     title: 'ACCOUNTING VOUCHERS',
     icon: 'fa-solid fa-receipt',
@@ -208,6 +243,9 @@ export const AccountsSidebarNav: React.FC<AccountsSidebarNavProps> = ({
   
   // Default first 3 open
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
+    crm_link: true,
+    hrms_link: true,
+    hospital_link: true,
     accounting_vouchers: true,
     sales: true,
     purchase: true,

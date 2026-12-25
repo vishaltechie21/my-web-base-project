@@ -50,6 +50,10 @@ export default function PatientWorkbenchPage() {
   const [total, setTotal] = useState(0);
   const [counts, setCounts] = useState<Record<string, number | undefined>>({});
   const [listLoading, setListLoading] = useState(true);
+  // Kept so a failed load does not masquerade as an empty result set. The
+  // toast fires once and fades; the table would otherwise sit there saying
+  // nothing matched, which is a different thing from not being able to ask.
+  const [listError, setListError] = useState<string | null>(null);
 
   // A new search or filter always restarts at page 1. Adjusting during render
   // keeps the fetch below from firing once for the stale page.
@@ -77,9 +81,12 @@ export default function PatientWorkbenchPage() {
     try {
       const result = await hospitalPatientApi.list(query);
       setRows(result.data ?? []);
+      setListError(null);
       setTotal(result.total ?? 0);
     } catch (err) {
-      toast.error(errorMessage(err));
+      const message = errorMessage(err);
+      toast.error(message);
+      setListError(message);
       setRows([]);
       setTotal(0);
     } finally {
@@ -304,7 +311,11 @@ export default function PatientWorkbenchPage() {
             itemLabel="patients"
             loading={listLoading}
             onExport={(format) => void handleExport(format)}
-            emptyMessage="No patient matched that search."
+            emptyMessage={
+              listError
+                ? `Could not load patients — ${listError}`
+                : 'No patient matched that search.'
+            }
           />
         }
       />

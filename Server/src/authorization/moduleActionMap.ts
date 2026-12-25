@@ -213,6 +213,18 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
   'hospital.billing.collect_payment': 'collect_hospital_payment',
   'hospital.billing.refund': 'refund_hospital_payment',
   'hospital.billing.export': 'export_hospital_billing',
+
+  // Accounts & Ledger (Unified CRM / HRMS / Hospital)
+  'accounts.module': 'module_access_accounts',
+  'accounts.dashboard.view': 'access_accounts_dashboard',
+  'accounts.ledgers.view': ['access_accounts_masters', 'manage_accounts_masters'],
+  'accounts.ledgers.manage': 'manage_accounts_masters',
+  'accounts.vouchers.view': ['access_accounts_vouchers', 'manage_accounts_vouchers'],
+  'accounts.vouchers.create': 'manage_accounts_vouchers',
+  'accounts.vouchers.cancel': 'cancel_accounts_vouchers',
+  'accounts.reports.view': ['access_accounts_reports', 'access_accounts_dashboard'],
+  'accounts.integrations.view': ['access_accounts_integrations', 'manage_accounts_integrations'],
+  'accounts.integrations.manage': 'manage_accounts_integrations',
 };
 
 export function getModuleActionKey(module: string, action: string): string {

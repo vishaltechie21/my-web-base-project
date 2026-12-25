@@ -5,7 +5,7 @@ import { supabase } from '../config/database.js';
 import { getDeviceInfo, getLocationFromIp, getClientIp, isPrivateIp, cleanIpPrefix, getCountryName } from '../utils/sessionUtils.js';
 
 const router = Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'your-default-secret-change-me-in-production';
+import { JWT_SECRET, JWT_SIGN_OPTIONS } from '../config/jwt.js';
 
 /**
  * POST /api/auth/google/verify
@@ -275,7 +275,7 @@ router.post('/verify', async (req: Request, res: Response) => {
         organizationId: user.organization_id
       },
       JWT_SECRET,
-      { expiresIn: '24h' }
+      JWT_SIGN_OPTIONS
     );
 
     // Create user session record

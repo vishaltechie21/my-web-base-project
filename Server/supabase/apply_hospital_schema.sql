@@ -26,6 +26,22 @@
 BEGIN;
 
 -- ---------------------------------------------------------------------------
+-- Make the trigram operator class reachable.
+--
+-- Supabase installs pg_trgm into the `extensions` schema, and a SQL Editor
+-- session does not reliably carry that schema on its search_path. When it does
+-- not, `CREATE EXTENSION IF NOT EXISTS pg_trgm` below still succeeds (it is
+-- already installed), but the two `gin_trgm_ops` indexes fail with
+--     operator class "gin_trgm_ops" does not exist for access method "gin"
+-- and, because this is all one transaction, every table rolls back with it.
+-- That is what a count of 0 after an apparently clean run looks like.
+--
+-- SET LOCAL applies to this transaction only and changes no session or
+-- database setting permanently.
+-- ---------------------------------------------------------------------------
+SET LOCAL search_path = public, extensions;
+
+-- ---------------------------------------------------------------------------
 -- Prerequisite: the shared updated_at trigger function.
 --
 -- Every migration in this repo CALLS public.fn_touch_updated_at() and none of

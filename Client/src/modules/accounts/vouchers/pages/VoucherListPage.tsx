@@ -1,128 +1,118 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import AccountsPageHeader from '@accounts/dashboard/components/AccountsPageHeader';
 import AccountsActionButtons from '@accounts/dashboard/components/AccountsActionButtons';
 import AccountsTableView, { type AccountsTableColumn } from '@accounts/dashboard/components/AccountsTableView';
 import AccountsFormModal, { type FormVoucherLine } from '@accounts/dashboard/components/AccountsFormModal';
+import AccountsErrorBanner from '@accounts/dashboard/components/AccountsErrorBanner';
+import { accountsApi } from '@shared/api/accountsApi';
+import type { AccLedger, AccSourceModule, AccVoucher, AccVoucherType } from '@accounts/types';
 
-interface VoucherRecord {
-  id: string;
-  voucher_no: string;
-  voucher_date: string;
-  party_name: string;
-  payment_mode?: string;
-  reference_no?: string;
-  total_amount: number;
-  status: 'posted' | 'draft' | 'cancelled';
-  narration?: string;
-}
+const VALID_VOUCHER_TYPES = new Set<string>([
+  'payment',
+  'receipt',
+  'contra',
+  'journal',
+  'cheque_return',
+  'reversing_journal',
+  'memorandum',
+  'sales_invoice',
+  'credit_note',
+  'sales_debit_note',
+  'purchase_invoice',
+  'debit_note',
+]);
 
-// Default mock ledgers for the reusable form selector
-const DEFAULT_LEDGERS = [
-  { id: '1', name: 'HDFC Bank A/c 5020001234', category: 'Bank Accounts' },
-  { id: '2', name: 'ICICI Bank A/c 0011050098', category: 'Bank Accounts' },
-  { id: '3', name: 'Petty Cash', category: 'Cash-in-hand' },
-  { id: '4', name: 'Apex Infotech Solutions Pvt Ltd', category: 'Sundry Debtors' },
-  { id: '5', name: 'Sharma Logistics Ltd', category: 'Sundry Creditors' },
-  { id: '6', name: 'Office Rent Expenses', category: 'Indirect Expenses' },
-  { id: '7', name: 'Software Subscription Fees', category: 'Indirect Expenses' },
-  { id: '8', name: 'Sales Revenue - Domestic', category: 'Sales Accounts' },
-  { id: '9', name: 'Input CGST @ 9%', category: 'Duties & Taxes' },
-  { id: '10', name: 'Input SGST @ 9%', category: 'Duties & Taxes' }
-];
+const SOURCE_BADGE: Record<AccSourceModule, { label: string; cls: string }> = {
+  manual: { label: 'Manual', cls: 'bg-neutral-100 text-neutral-600' },
+  crm: { label: 'CRM', cls: 'bg-sky-50 text-sky-700' },
+  hrms: { label: 'HRMS', cls: 'bg-violet-50 text-violet-700' },
+  hospital: { label: 'Hospital', cls: 'bg-emerald-50 text-emerald-700' },
+};
 
 export const VoucherListPage: React.FC = () => {
   const { type = 'payment' } = useParams<{ type: string }>();
+  const normalizedSlug = type.replace(/-/g, '_');
+  const activeVoucherType: AccVoucherType = VALID_VOUCHER_TYPES.has(normalizedSlug)
+    ? (normalizedSlug as AccVoucherType)
+    : 'journal';
 
-  // Format voucher title nicely (e.g. payment -> Payment Vouchers)
   const voucherTitle = type
     .replace(/-/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase());
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [selectedStatus, setSelectedStatus] = useState('all');
+  const [records, setRecords] = useState<AccVoucher[]>([]);
+  const [ledgers, setLedgers] = useState<AccLedger[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  // Sample initial records demonstrating the reusable table view
-  const [records, setRecords] = useState<VoucherRecord[]>([
-    {
-      id: 'v-101',
-      voucher_no: 'PV-2026-0042',
-      voucher_date: '2026-11-01',
-      party_name: 'Apex Infotech Solutions Pvt Ltd',
-      payment_mode: 'HDFC Bank A/c',
-      reference_no: 'NEFT-88492019',
-      total_amount: 125000,
-      status: 'posted',
-      narration: 'Being IT infrastructure support payment for October 2026'
-    },
-    {
-      id: 'v-102',
-      voucher_no: 'PV-2026-0041',
-      voucher_date: '2026-11-01',
-      party_name: 'Office Rent Expenses',
-      payment_mode: 'ICICI Bank A/c',
-      reference_no: 'CHQ-004918',
-      total_amount: 85000,
-      status: 'posted',
-      narration: 'Monthly rent for Head Office premises'
-    },
-    {
-      id: 'v-103',
-      voucher_no: 'PV-2026-0040',
-      voucher_date: '2026-10-31',
-      party_name: 'Sharma Logistics Ltd',
-      payment_mode: 'Petty Cash',
-      reference_no: 'CASH-REC',
-      total_amount: 14500,
-      status: 'draft',
-      narration: 'Courier & local freight reimbursement'
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [voucherRes, ledgerRes] = await Promise.all([
+        accountsApi.listVouchers({
+          limit: 100,
+          type: VALID_VOUCHER_TYPES.has(normalizedSlug) ? normalizedSlug : undefined,
+          status: selectedStatus === 'all' ? undefined : selectedStatus,
+        }),
+        accountsApi.listLedgers({ limit: 100, is_active: true }),
+      ]);
+      setRecords(voucherRes.data);
+      setLedgers(ledgerRes.data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load vouchers');
+      setRecords([]);
+    } finally {
+      setLoading(false);
     }
-  ]);
+  }, [normalizedSlug, selectedStatus]);
 
-  // Compute metrics for header
-  const totalAmount = records.reduce((sum, r) => sum + r.total_amount, 0);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const totalAmount = records.reduce((sum, r) => sum + Number(r.total_amount || 0), 0);
   const postedCount = records.filter((r) => r.status === 'posted').length;
 
-  const columns: AccountsTableColumn<VoucherRecord>[] = [
-    {
-      key: 'voucher_date',
-      header: 'Date',
-      width: '110px',
-      sortable: true
-    },
+  const columns: AccountsTableColumn<AccVoucher>[] = [
+    { key: 'voucher_date', header: 'Date', width: '110px', sortable: true },
     {
       key: 'voucher_no',
       header: 'Voucher No',
-      width: '130px',
+      width: '155px',
       sortable: true,
-      render: (item) => (
-        <span className="font-mono font-bold text-primary">{item.voucher_no}</span>
-      )
+      render: (item) => <span className="font-mono font-bold text-primary">{item.voucher_no}</span>,
+    },
+    {
+      key: 'source_module',
+      header: 'Source',
+      width: '95px',
+      render: (item) => {
+        const badge = SOURCE_BADGE[item.source_module] ?? SOURCE_BADGE.manual;
+        return (
+          <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${badge.cls}`}>
+            {badge.label}
+          </span>
+        );
+      },
     },
     {
       key: 'party_name',
-      header: 'Particulars / Ledger',
+      header: 'Particulars / Narration',
       sortable: true,
       render: (item) => (
         <div>
-          <div className="font-semibold text-neutral-900">{item.party_name}</div>
+          <div className="font-semibold text-neutral-900">{item.party_name || 'Journal Entry'}</div>
           {item.narration && (
-            <div className="truncate text-[11px] text-neutral-400 max-w-sm">
-              {item.narration}
-            </div>
+            <div className="max-w-sm truncate text-[11px] text-neutral-400">{item.narration}</div>
           )}
         </div>
-      )
-    },
-    {
-      key: 'payment_mode',
-      header: 'Account / Mode',
-      render: (item) => (
-        <span className="inline-flex items-center gap-1 text-neutral-600">
-          <i className="fa-solid fa-building-columns text-[10px] text-neutral-400" />
-          <span>{item.payment_mode || 'Bank'}</span>
-        </span>
-      )
+      ),
     },
     {
       key: 'reference_no',
@@ -130,19 +120,19 @@ export const VoucherListPage: React.FC = () => {
       width: '130px',
       render: (item) => (
         <span className="font-mono text-xs text-neutral-500">{item.reference_no || '-'}</span>
-      )
+      ),
     },
     {
       key: 'total_amount',
       header: 'Amount (₹)',
       align: 'right',
-      width: '130px',
+      width: '135px',
       sortable: true,
       render: (item) => (
         <span className="font-bold text-neutral-900">
-          ₹{item.total_amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+          ₹{Number(item.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
         </span>
-      )
+      ),
     },
     {
       key: 'status',
@@ -162,16 +152,11 @@ export const VoucherListPage: React.FC = () => {
                 : 'bg-rose-50 text-rose-700'
             }`}
           >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                isPosted ? 'bg-emerald-500' : isDraft ? 'bg-amber-500' : 'bg-rose-500'
-              }`}
-            />
             {item.status}
           </span>
         );
-      }
-    }
+      },
+    },
   ];
 
   const handleSaveVoucher = async (payload: {
@@ -182,91 +167,114 @@ export const VoucherListPage: React.FC = () => {
     lines: FormVoucherLine[];
     total_amount: number;
   }) => {
-    // Reusable save handler: adds new record to table
-    const partyLine = payload.lines.find((l) => l.dr_cr === 'DR') || payload.lines[0];
-    const newRecord: VoucherRecord = {
-      id: `v-${Date.now()}`,
-      voucher_no: payload.voucher_no,
-      voucher_date: payload.voucher_date,
-      party_name: partyLine?.ledger_name || 'General Expense',
-      payment_mode: 'HDFC Bank A/c',
-      reference_no: payload.reference_no,
-      total_amount: payload.total_amount,
-      status: 'posted',
-      narration: payload.narration
-    };
+    setSaving(true);
+    try {
+      const apiLines = payload.lines
+        .filter((l) => l.ledger_id && (l.debit > 0 || l.credit > 0))
+        .map((l) => ({
+          ledger_id: l.ledger_id,
+          dr_cr: l.debit > 0 ? ('DR' as const) : ('CR' as const),
+          amount: l.debit > 0 ? Number(l.debit) : Number(l.credit),
+          line_narration: l.narration || null,
+        }));
 
-    setRecords((prev) => [newRecord, ...prev]);
-    setIsModalOpen(false);
+      const partyLine = apiLines.find((l) => l.dr_cr === 'DR') || apiLines[0];
+
+      await accountsApi.postVoucher({
+        voucher_type: activeVoucherType,
+        voucher_no: payload.voucher_no.trim() || undefined,
+        voucher_date: payload.voucher_date,
+        reference_no: payload.reference_no.trim() || undefined,
+        narration: payload.narration.trim() || undefined,
+        party_ledger_id: partyLine?.ledger_id ?? null,
+        lines: apiLines,
+      });
+
+      toast.success(`${voucherTitle} voucher posted`);
+      setIsModalOpen(false);
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to post voucher');
+      throw err;
+    } finally {
+      setSaving(false);
+    }
   };
 
+  const ledgerOptions = ledgers
+    .filter((l) => l.type !== 'group')
+    .map((l) => ({ id: l.id, name: l.name, category: l.category }));
+
   return (
-    <div className="p-4 sm:p-6 max-w-7xl mx-auto">
-      {/* 1. Reusable Header */}
+    <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
       <AccountsPageHeader
         title={`${voucherTitle} Vouchers`}
-        subtitle={`Manage, record, and reconcile all ${voucherTitle.toLowerCase()} transactions.`}
-        badge="FY 2026-27"
+        subtitle={`Record and reconcile ${voucherTitle.toLowerCase()} transactions with atomic double-entry posting.`}
+        badge={loading ? 'Loading...' : 'Live RPC'}
         metrics={[
           {
             label: 'Total Value',
             value: `₹${totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 0 })}`,
-            icon: 'fa-solid fa-indian-rupee-sign'
+            icon: 'fa-solid fa-indian-rupee-sign',
           },
           {
             label: 'Posted Count',
             value: `${postedCount} Vouchers`,
-            icon: 'fa-solid fa-circle-check'
+            icon: 'fa-solid fa-circle-check',
           },
           {
-            label: 'Pending Approvals',
-            value: '0',
-            icon: 'fa-solid fa-hourglass'
+            label: 'Ledgers Loaded',
+            value: String(ledgerOptions.length),
+            icon: 'fa-solid fa-book',
           },
           {
             label: 'Books Health',
-            value: '100% Invariant',
+            value: 'Atomic DR=CR',
             isPositive: true,
-            icon: 'fa-solid fa-shield'
-          }
+            icon: 'fa-solid fa-shield',
+          },
         ]}
       >
-        {/* 2. Reusable Action Buttons */}
         <AccountsActionButtons
           primaryLabel={`+ Record ${voucherTitle}`}
           onPrimaryClick={() => setIsModalOpen(true)}
-          onExport={() => alert('Exporting vouchers as Excel/CSV...')}
           onPrint={() => window.print()}
-          onImport={() => alert('Opening statement/voucher import wizard...')}
         />
       </AccountsPageHeader>
 
-      {/* 3. Reusable Table View */}
+      {error && (
+        <AccountsErrorBanner
+          title={`Could not load ${voucherTitle.toLowerCase()} vouchers`}
+          message={error}
+          onRetry={() => void load()}
+        />
+      )}
+
       <AccountsTableView
         data={records}
         columns={columns}
         keyExtractor={(item) => item.id}
-        searchPlaceholder={`Search ${voucherTitle.toLowerCase()} vouchers by no, party, amount...`}
+        searchPlaceholder={`Search ${voucherTitle.toLowerCase()} vouchers by no, party, narration...`}
         statusOptions={[
           { label: 'All Vouchers', value: 'all' },
           { label: 'Posted', value: 'posted' },
-          { label: 'Drafts', value: 'draft' }
+          { label: 'Drafts', value: 'draft' },
+          { label: 'Cancelled', value: 'cancelled' },
         ]}
         selectedStatus={selectedStatus}
         onStatusChange={setSelectedStatus}
-        onRowClick={(item) => alert(`Selected voucher: ${item.voucher_no}`)}
-        onEmptyAction={() => setIsModalOpen(true)}
+        onEmptyAction={error ? undefined : () => setIsModalOpen(true)}
         emptyActionLabel={`+ Record First ${voucherTitle}`}
       />
 
-      {/* 4. Reusable Form Modal */}
       <AccountsFormModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title={`New ${voucherTitle} Entry`}
-        voucherType={type}
-        availableLedgers={DEFAULT_LEDGERS}
+        voucherType={activeVoucherType}
+        availableLedgers={ledgerOptions}
         onSave={handleSaveVoucher}
+        isLoading={saving}
       />
     </div>
   );

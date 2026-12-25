@@ -27,6 +27,12 @@ interface ApiEnvelope<T> {
   success: boolean;
   data?: T;
   error?: string;
+  // Pagination rides alongside `data`, not inside it — that is the shape the
+  // hospital controllers send. Optional because only list endpoints set them.
+  total?: number;
+  page?: number;
+  limit?: number;
+  totalPages?: number;
 }
 
 function toQueryString(query?: HmsListQuery): string {
@@ -44,11 +50,18 @@ function toQueryString(query?: HmsListQuery): string {
 /**
  * Single place where hospital API calls are made, so auth headers, the
  * { success, data, error } envelope and error surfacing stay consistent.
+ *
+ * Returns the WHOLE envelope. List endpoints send their pagination as
+ * siblings of `data` (see any hospital controller's res.json), so a helper
+ * that returned `payload.data` alone silently dropped `total`, `page` and
+ * `totalPages` — and because the old one cast the array to
+ * HmsPaginatedResult<T>, the compiler never saw the mismatch. Every hospital
+ * list screen rendered 0 rows out of a perfectly good response.
  */
-async function request<T>(
+async function requestEnvelope<T>(
   path: string,
   init: RequestInit = {},
-): Promise<T> {
+): Promise<ApiEnvelope<T>> {
   const response = await fetch(`${BASE}${path}`, {
     ...init,
     headers: { ...getAuthHeaders(), ...(init.headers || {}) },
@@ -67,7 +80,32 @@ async function request<T>(
     throw new Error(message);
   }
 
-  return payload.data as T;
+  return payload;
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return (await requestEnvelope<T>(path, init)).data as T;
+}
+
+/**
+ * A list endpoint, assembled back into the shape the screens expect.
+ *
+ * Anything the server leaves out is derived rather than defaulted to zero: a
+ * missing `total` with rows present would otherwise render an empty table.
+ */
+async function getPaged<T>(path: string): Promise<HmsPaginatedResult<T>> {
+  const payload = await requestEnvelope<T[]>(path);
+  const data = payload.data ?? [];
+  const total = payload.total ?? data.length;
+  const limit = payload.limit || data.length || 1;
+
+  return {
+    data,
+    total,
+    page: payload.page ?? 1,
+    limit,
+    totalPages: payload.totalPages ?? Math.max(1, Math.ceil(total / limit)),
+  };
 }
 
 const get = <T>(path: string) => request<T>(path);
@@ -96,7 +134,7 @@ export interface PatientHistory {
 
 export const hospitalPatientApi = {
   list: (query?: HmsListQuery) =>
-    get<HmsPaginatedResult<HmsPatient>>(`/patients${toQueryString(query)}`),
+    getPaged<HmsPatient>(`/patients${toQueryString(query)}`),
   getById: (id: string) => get<HmsPatient>(`/patients/${id}`),
   create: (body: Partial<HmsPatient>) => post<HmsPatient>('/patients', body),
   update: (id: string, body: Partial<HmsPatient>) => put<HmsPatient>(`/patients/${id}`, body),
@@ -116,9 +154,9 @@ export type AppointmentStatusAction = 'check_in' | 'start' | 'complete' | 'no_sh
 
 export const hospitalAppointmentApi = {
   list: (query?: HmsListQuery) =>
-    get<HmsPaginatedResult<HmsAppointment>>(`/appointments${toQueryString(query)}`),
+    getPaged<HmsAppointment>(`/appointments${toQueryString(query)}`),
   today: (query?: HmsListQuery) =>
-    get<HmsPaginatedResult<HmsAppointment>>(`/appointments/today${toQueryString(query)}`),
+    getPaged<HmsAppointment>(`/appointments/today${toQueryString(query)}`),
   getById: (id: string) => get<HmsAppointment>(`/appointments/${id}`),
   create: (body: Partial<HmsAppointment>) => post<HmsAppointment>('/appointments', body),
   update: (id: string, body: Partial<HmsAppointment>) =>
@@ -136,7 +174,7 @@ export const hospitalAppointmentApi = {
 // ---------------------------------------------------------------------------
 export const hospitalDoctorApi = {
   list: (query?: HmsListQuery) =>
-    get<HmsPaginatedResult<HmsDoctor>>(`/doctors${toQueryString(query)}`),
+    getPaged<HmsDoctor>(`/doctors${toQueryString(query)}`),
   getById: (id: string) => get<HmsDoctor>(`/doctors/${id}`),
   create: (body: Partial<HmsDoctor>) => post<HmsDoctor>('/doctors', body),
   update: (id: string, body: Partial<HmsDoctor>) => put<HmsDoctor>(`/doctors/${id}`, body),
@@ -154,7 +192,7 @@ export const hospitalDoctorApi = {
 
 export const hospitalDepartmentApi = {
   list: (query?: HmsListQuery) =>
-    get<HmsPaginatedResult<HmsDepartment>>(`/departments${toQueryString(query)}`),
+    getPaged<HmsDepartment>(`/departments${toQueryString(query)}`),
   getById: (id: string) => get<HmsDepartment>(`/departments/${id}`),
   create: (body: Partial<HmsDepartment>) => post<HmsDepartment>('/departments', body),
   update: (id: string, body: Partial<HmsDepartment>) =>
@@ -167,7 +205,7 @@ export const hospitalDepartmentApi = {
 // ---------------------------------------------------------------------------
 export const hospitalPrescriptionApi = {
   list: (query?: HmsListQuery) =>
-    get<HmsPaginatedResult<HmsPrescription>>(`/prescriptions${toQueryString(query)}`),
+    getPaged<HmsPrescription>(`/prescriptions${toQueryString(query)}`),
   getById: (id: string) => get<HmsPrescription>(`/prescriptions/${id}`),
   create: (body: Partial<HmsPrescription>) => post<HmsPrescription>('/prescriptions', body),
   update: (id: string, body: Partial<HmsPrescription>) =>
@@ -175,7 +213,7 @@ export const hospitalPrescriptionApi = {
   setStatus: (id: string, status: string) =>
     post<HmsPrescription>(`/prescriptions/${id}/status`, { status }),
   followUps: (query?: HmsListQuery) =>
-    get<HmsPaginatedResult<HmsPrescription>>(`/prescriptions/follow-ups${toQueryString(query)}`),
+    getPaged<HmsPrescription>(`/prescriptions/follow-ups${toQueryString(query)}`),
 };
 
 // ---------------------------------------------------------------------------
@@ -183,15 +221,15 @@ export const hospitalPrescriptionApi = {
 // ---------------------------------------------------------------------------
 export const hospitalLabApi = {
   listTests: (query?: HmsListQuery) =>
-    get<HmsPaginatedResult<HmsLabTest>>(`/lab/tests${toQueryString(query)}`),
+    getPaged<HmsLabTest>(`/lab/tests${toQueryString(query)}`),
   createTest: (body: Partial<HmsLabTest>) => post<HmsLabTest>('/lab/tests', body),
   updateTest: (id: string, body: Partial<HmsLabTest>) => put<HmsLabTest>(`/lab/tests/${id}`, body),
   removeTest: (id: string) => del<{ id: string }>(`/lab/tests/${id}`),
 
   listOrders: (query?: HmsListQuery) =>
-    get<HmsPaginatedResult<HmsLabOrder>>(`/lab/orders${toQueryString(query)}`),
+    getPaged<HmsLabOrder>(`/lab/orders${toQueryString(query)}`),
   worklist: (query?: HmsListQuery) =>
-    get<HmsPaginatedResult<HmsLabOrder>>(`/lab/orders/worklist${toQueryString(query)}`),
+    getPaged<HmsLabOrder>(`/lab/orders/worklist${toQueryString(query)}`),
   getOrder: (id: string) => get<HmsLabOrder>(`/lab/orders/${id}`),
   createOrder: (body: Partial<HmsLabOrder>) => post<HmsLabOrder>('/lab/orders', body),
   setOrderStatus: (id: string, status: string) =>
@@ -211,7 +249,7 @@ export interface DispenseRequest {
 
 export const hospitalPharmacyApi = {
   listItems: (query?: HmsListQuery) =>
-    get<HmsPaginatedResult<HmsInventoryItem>>(`/pharmacy/items${toQueryString(query)}`),
+    getPaged<HmsInventoryItem>(`/pharmacy/items${toQueryString(query)}`),
   getItem: (id: string) => get<HmsInventoryItem>(`/pharmacy/items/${id}`),
   createItem: (body: Partial<HmsInventoryItem>) =>
     post<HmsInventoryItem>('/pharmacy/items', body),
@@ -219,16 +257,16 @@ export const hospitalPharmacyApi = {
     put<HmsInventoryItem>(`/pharmacy/items/${id}`, body),
   removeItem: (id: string) => del<{ id: string }>(`/pharmacy/items/${id}`),
   lowStock: (query?: HmsListQuery) =>
-    get<HmsPaginatedResult<HmsInventoryItem>>(`/pharmacy/items/low-stock${toQueryString(query)}`),
+    getPaged<HmsInventoryItem>(`/pharmacy/items/low-stock${toQueryString(query)}`),
   expiring: (days = 90) =>
-    get<HmsPaginatedResult<HmsInventoryBatch>>(`/pharmacy/batches/expiring?days=${days}`),
+    getPaged<HmsInventoryBatch>(`/pharmacy/batches/expiring?days=${days}`),
   receiveStock: (body: Partial<HmsInventoryBatch>) =>
     post<HmsInventoryBatch>('/pharmacy/batches', body),
   dispense: (body: DispenseRequest) => post<HmsStockMovement[]>('/pharmacy/dispense', body),
   adjustStock: (body: Record<string, unknown>) =>
     post<HmsStockMovement>('/pharmacy/stock-adjust', body),
   movements: (query?: HmsListQuery) =>
-    get<HmsPaginatedResult<HmsStockMovement>>(`/pharmacy/movements${toQueryString(query)}`),
+    getPaged<HmsStockMovement>(`/pharmacy/movements${toQueryString(query)}`),
 };
 
 // ---------------------------------------------------------------------------
@@ -236,9 +274,9 @@ export const hospitalPharmacyApi = {
 // ---------------------------------------------------------------------------
 export const hospitalBillingApi = {
   listInvoices: (query?: HmsListQuery) =>
-    get<HmsPaginatedResult<HmsInvoice>>(`/billing/invoices${toQueryString(query)}`),
+    getPaged<HmsInvoice>(`/billing/invoices${toQueryString(query)}`),
   outstanding: (query?: HmsListQuery) =>
-    get<HmsPaginatedResult<HmsInvoice>>(`/billing/invoices/outstanding${toQueryString(query)}`),
+    getPaged<HmsInvoice>(`/billing/invoices/outstanding${toQueryString(query)}`),
   getInvoice: (id: string) => get<HmsInvoice>(`/billing/invoices/${id}`),
   createInvoice: (body: Partial<HmsInvoice>) => post<HmsInvoice>('/billing/invoices', body),
   updateInvoice: (id: string, body: Partial<HmsInvoice>) =>

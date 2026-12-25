@@ -263,6 +263,17 @@ export const PERMISSION_TO_FEATURE: Record<string, string> = {
   collect_hospital_payment: 'hospital',
   refund_hospital_payment: 'hospital',
   export_hospital_billing: 'hospital',
+  // Accounts & Ledger
+  module_access_accounts: 'accounts',
+  access_accounts_dashboard: 'accounts',
+  access_accounts_masters: 'accounts',
+  manage_accounts_masters: 'accounts',
+  access_accounts_vouchers: 'accounts',
+  manage_accounts_vouchers: 'accounts',
+  cancel_accounts_vouchers: 'accounts',
+  access_accounts_reports: 'accounts',
+  access_accounts_integrations: 'accounts',
+  manage_accounts_integrations: 'accounts',
 };
 
 /** Self-service HRMS permissions for personal_hrms employees (own profile, attendance, leaves, tasks). */

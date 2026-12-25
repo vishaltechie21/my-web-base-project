@@ -6,7 +6,7 @@ import { getOrganizationAuthMode } from '../authorization/authContextLoader.js'
 import { shouldEnforceNewAuthorization } from '../authorization/authMode.js'
 import { subscriptionGuard } from './subscriptionGuard.js'
 
-const JWT_SECRET = process.env.JWT_SECRET || 'your-default-secret-change-me-in-production'
+import { JWT_SECRET } from '../config/jwt.js'
 
 export interface CustomRequest extends Request {
   userId?: string | undefined;

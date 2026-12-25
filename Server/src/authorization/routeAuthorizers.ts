@@ -302,5 +302,17 @@ export const authz = {
     billingRefund: authorize('hospital', 'billing.refund'),
     billingExport: authorize('hospital', 'billing.export'),
   },
+  accounts: {
+    module: authorize('accounts', 'module'),
+    dashboardView: authorize('accounts', 'dashboard.view'),
+    ledgersView: authorize('accounts', 'ledgers.view'),
+    ledgersManage: authorize('accounts', 'ledgers.manage'),
+    vouchersView: authorize('accounts', 'vouchers.view'),
+    vouchersCreate: authorize('accounts', 'vouchers.create'),
+    vouchersCancel: authorize('accounts', 'vouchers.cancel'),
+    reportsView: authorize('accounts', 'reports.view'),
+    integrationsView: authorize('accounts', 'integrations.view'),
+    integrationsManage: authorize('accounts', 'integrations.manage'),
+  },
 };
 

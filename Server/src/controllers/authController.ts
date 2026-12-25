@@ -5,7 +5,7 @@ import { verifyPassword } from '../utils/passwordHash.js'
 import { getDeviceInfo, getLocationFromIp, getClientIp, isPrivateIp, cleanIpPrefix, getCountryName } from '../utils/sessionUtils.js'
 import { LegacyCompatLayer } from '../authorization/LegacyCompatLayer.js'
 
-const JWT_SECRET = process.env.JWT_SECRET || 'your-default-secret-change-me-in-production'
+import { JWT_SECRET, JWT_SIGN_OPTIONS } from '../config/jwt.js'
 
 export class AuthController {
   /**
@@ -69,7 +69,7 @@ export class AuthController {
           organizationId: user.organization_id
         },
         JWT_SECRET,
-        { expiresIn: '24h' }
+        JWT_SIGN_OPTIONS
       )
 
       // 6. Create user session record with the JWT token (optional - only if table exists)

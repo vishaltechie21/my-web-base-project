@@ -1,0 +1,118 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { toast } from 'react-toastify';
+import AccountsPageHeader from '@accounts/dashboard/components/AccountsPageHeader';
+import AccountsTableView, { type AccountsTableColumn } from '@accounts/dashboard/components/AccountsTableView';
+import AccountsErrorBanner from '@accounts/dashboard/components/AccountsErrorBanner';
+import { accountsApi } from '@shared/api/accountsApi';
+import type { AccCrmProjectRow, AccCrmVoucherRow } from '@accounts/types';
+
+const fmt = (n: number) => `₹${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+
+export const CrmMarketingSpendPage: React.FC = () => {
+  const [rows, setRows] = useState<AccCrmVoucherRow[]>([]);
+  const [projects, setProjects] = useState<AccCrmProjectRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [channel, setChannel] = useState('Google Ads');
+  const [projectName, setProjectName] = useState('');
+  const [amount, setAmount] = useState('');
+  const [gstRate, setGstRate] = useState('18');
+  const [refNo, setRefNo] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [s, p] = await Promise.all([accountsApi.crmMarketingSpend(), accountsApi.crmProjects()]);
+      setRows(s);
+      setProjects(p);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load marketing spend');
+      setRows([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handlePost = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const v = await accountsApi.postCrmMarketingSpend({
+        channel,
+        project_name: projectName || undefined,
+        base_amount: Number(amount),
+        gst_rate: Number(gstRate),
+        reference_no: refNo,
+      });
+      toast.success(`Ad spend posted: ${v.voucher_no}`);
+      setAmount('');
+      setRefNo('');
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to post ad spend');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const columns: AccountsTableColumn<AccCrmVoucherRow>[] = [
+    { key: 'voucher_date', header: 'Date', width: '110px' },
+    { key: 'voucher_no', header: 'Voucher', width: '155px', render: (r) => <span className="font-mono font-bold text-primary">{r.voucher_no}</span> },
+    { key: 'narration', header: 'Channel & Project', render: (r) => <span className="text-neutral-800">{r.narration || '-'}</span> },
+    { key: 'reference_no', header: 'Invoice Ref', width: '130px', render: (r) => <span className="font-mono text-xs text-neutral-500">{r.reference_no || '-'}</span> },
+    { key: 'total_amount', header: 'Total (₹)', align: 'right', render: (r) => <span className="font-mono font-bold text-neutral-900">{fmt(r.total_amount)}</span> },
+  ];
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
+      <AccountsPageHeader
+        title="Marketing & Ad Spend Costing"
+        subtitle="Book Google Ads, Meta, 99acres, Housing & MagicBricks bills against projects for true cost-per-booking tracking."
+        badge={loading ? 'Loading...' : 'CRM Link'}
+        metrics={[
+          { label: 'Bills Posted', value: String(rows.length), icon: 'fa-solid fa-bullhorn' },
+          { label: 'Total Spend', value: fmt(rows.reduce((s, r) => s + Number(r.total_amount || 0), 0)), icon: 'fa-solid fa-indian-rupee-sign' },
+          { label: 'Projects', value: String(projects.length), icon: 'fa-solid fa-building' },
+          { label: 'Ledger', value: 'EXP-CRM-ADS', icon: 'fa-solid fa-book' },
+        ]}
+      />
+
+      {error && <AccountsErrorBanner title="Could not load marketing spend" message={error} onRetry={() => void load()} />}
+
+      <form onSubmit={(e) => void handlePost(e)} className="grid grid-cols-1 gap-3 rounded-2xl border border-neutral-200/80 bg-white p-5 md:grid-cols-6">
+        <select value={channel} onChange={(e) => setChannel(e.target.value)} className="rounded-lg border border-neutral-200 px-3 py-2 text-xs">
+          <option>Google Ads</option>
+          <option>Meta / Facebook Ads</option>
+          <option>99acres</option>
+          <option>MagicBricks</option>
+          <option>Housing.com</option>
+          <option>NoBroker</option>
+          <option>Offline / Hoardings</option>
+        </select>
+        <select value={projectName} onChange={(e) => setProjectName(e.target.value)} className="rounded-lg border border-neutral-200 px-3 py-2 text-xs">
+          <option value="">All / General</option>
+          {projects.map((p) => <option key={p.id} value={p.name}>{p.name}</option>)}
+        </select>
+        <input type="number" step="0.01" required placeholder="Base spend (₹)" value={amount} onChange={(e) => setAmount(e.target.value)} className="rounded-lg border border-neutral-200 px-3 py-2 text-xs" />
+        <select value={gstRate} onChange={(e) => setGstRate(e.target.value)} className="rounded-lg border border-neutral-200 px-3 py-2 text-xs">
+          <option value="18">GST 18%</option>
+          <option value="0">GST 0%</option>
+        </select>
+        <input type="text" placeholder="Invoice ref" value={refNo} onChange={(e) => setRefNo(e.target.value)} className="rounded-lg border border-neutral-200 px-3 py-2 text-xs" />
+        <button type="submit" disabled={saving} className="cursor-pointer rounded-lg bg-primary px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
+          {saving ? 'Posting...' : 'Post Spend'}
+        </button>
+      </form>
+
+      <AccountsTableView data={rows} columns={columns} keyExtractor={(r) => r.id} searchPlaceholder="Search ad spend invoices..." />
+    </div>
+  );
+};
+
+export default CrmMarketingSpendPage;

@@ -88,6 +88,7 @@ export function PatientEntry({ form }: PatientEntryProps) {
 
           <EntryField
             label="Date of birth"
+            required
             htmlFor="p-dob"
             error={errors.date_of_birth}
             help="Give a date of birth, or an age when the date is not known."
@@ -101,7 +102,13 @@ export function PatientEntry({ form }: PatientEntryProps) {
             />
           </EntryField>
 
-          <EntryField label="Age" htmlFor="p-age" error={errors.age_years}>
+          <EntryField
+            label="Age"
+            htmlFor="p-age"
+            required
+            error={errors.age_years}
+            help="Give an age, or a date of birth when it is known."
+          >
             <Input
               id="p-age"
               type="number"

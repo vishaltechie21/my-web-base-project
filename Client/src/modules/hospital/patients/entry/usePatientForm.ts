@@ -241,6 +241,35 @@ export function usePatientForm(patientId: string | null) {
     if (!form.full_name.trim()) next.full_name = 'Patient name is required';
     if (!form.mobile.trim()) next.mobile = 'Mobile number is required';
 
+    // A "name" made only of digits and punctuation is a data-entry slip, not
+    // a person. Any script's letters satisfy this, so it does not quietly
+    // assume English.
+    if (form.full_name.trim() && !/\p{L}/u.test(form.full_name)) {
+      next.full_name = 'Enter the patient name, not just numbers or symbols';
+    }
+
+    // Every phone field, not only the required one: a wrong alternate number
+    // is exactly as useless as a wrong primary when someone needs calling.
+    // Shape is a 10-digit Indian mobile, optionally written with +91 or a
+    // leading 0, which is what a registration desk actually types.
+    const PHONE_RE = /^(?:\+?91[-\s]?|0)?[6-9]\d{9}$/;
+    const phoneFields: Array<[
+      'mobile' | 'alternate_mobile' | 'whatsapp_number',
+      string,
+    ]> = [
+      ['mobile', 'Enter a valid 10-digit mobile number'],
+      ['alternate_mobile', 'Enter a valid 10-digit alternate number'],
+      ['whatsapp_number', 'Enter a valid 10-digit WhatsApp number'],
+    ];
+    phoneFields.forEach(([field, message]) => {
+      const value = form[field].trim().replace(/[\s-]/g, '');
+      if (value && !PHONE_RE.test(value)) next[field] = message;
+    });
+
+    if (form.postal_code.trim() && !/^\d{6}$/.test(form.postal_code.trim())) {
+      next.postal_code = 'PIN code must be 6 digits';
+    }
+
     const hasDob = form.date_of_birth.trim().length > 0;
     const ageText = form.age_years.trim();
     const hasAge = ageText.length > 0;

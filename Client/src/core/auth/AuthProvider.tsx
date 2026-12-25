@@ -65,13 +65,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 if (isMounted) setSession(null)
               }
             } else {
-              clearStoredSession()
-              if (isMounted) setSession(null)
+              // Any other status — a 5xx, a proxy's 502, an API that is
+              // restarting — means we could not VERIFY the session, not that
+              // it is invalid. Keep it. The 401/403 branch above is the only
+              // definitive answer that it is dead, and the periodic check
+              // further down re-checks every 30s.
+              //
+              // Clearing here was the real auto-logout: any API hiccup during
+              // a page load silently deleted a perfectly good session.
+              if (isMounted) setSession(savedSession)
             }
           } catch (_e) {
             void _e
-            clearStoredSession()
-            if (isMounted) setSession(null)
+            // Network error: the API is down, restarting, or the machine is
+            // offline. Same reasoning — being unable to ask is not an answer.
+            if (isMounted) setSession(savedSession)
           }
         }
       } catch (_e) {
