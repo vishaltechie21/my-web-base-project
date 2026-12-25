@@ -1,6 +1,7 @@
 import './src/config/env.js';
 import express, { type Request, type Response } from 'express';
 import cors from 'cors';
+import compression from 'compression';
 import http from 'http';
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import { SERVER_CONFIG } from './src/config/constants.js';
@@ -193,7 +194,12 @@ io.on('connection', (socket: Socket) => {
 
 // Middleware
 
+app.use(compression());
+
 app.use(cors({
+  // Every API call carries Authorization, so without this the browser keeps
+  // sending an extra OPTIONS request before the real one.
+  maxAge: 86400,
   origin: '*',
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: [

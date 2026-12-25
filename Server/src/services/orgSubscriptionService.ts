@@ -1,4 +1,5 @@
 import { supabase } from '../config/database.js';
+import { TtlCache } from '../utils/ttlCache.js';
 import { clearAuthorizationCaches } from '../authorization/authContextLoader.js';
 import {
   DEFAULT_SUBSCRIPTION_ADDON_MODULES,
@@ -423,7 +424,7 @@ function modulesForFeatureSync(effectiveModules: readonly string[]): string[] {
 }
 
 export class OrgSubscriptionService {
-  private static subscriptionCache = new Map<string, { value: OrgSubscription | null; expiresAt: number }>();
+  private static subscriptionCache = new TtlCache<OrgSubscription | null>(SUBSCRIPTION_CACHE_TTL_MS);
 
   static clearSubscriptionCache(organizationId?: string): void {
     if (organizationId) {
@@ -1111,17 +1112,7 @@ export class OrgSubscriptionService {
   }
 
   static async getOrgSubscriptionCached(organizationId: string): Promise<OrgSubscription | null> {
-    const cached = this.subscriptionCache.get(organizationId);
-    if (cached && cached.expiresAt > Date.now()) {
-      return cached.value;
-    }
-
-    const value = await this.getOrgSubscription(organizationId);
-    this.subscriptionCache.set(organizationId, {
-      value,
-      expiresAt: Date.now() + SUBSCRIPTION_CACHE_TTL_MS,
-    });
-    return value;
+    return this.subscriptionCache.get(organizationId, () => this.getOrgSubscription(organizationId));
   }
 
   static async getAllSubscriptions(

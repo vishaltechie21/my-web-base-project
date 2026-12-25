@@ -1,4 +1,5 @@
 import { supabase } from '../config/database.js';
+import { TtlCache } from '../utils/ttlCache.js';
 import type { AuthContext, OrgAuthMode } from './types.js';
 import { inferAccountClassFromLegacyRole } from './accountClass.js';
 import { mapLegacyRoleToSystemRole } from './systemRoleMap.js';
@@ -22,26 +23,17 @@ interface UserAuthRow {
 const ORG_ENTITLEMENTS_TTL_MS = 5 * 60 * 1000;
 const AUTH_MODE_TTL_MS = 5 * 60 * 1000;
 
-const orgEntitlementsCache = new Map<
-  string,
-  { permissions: string[]; features: string[]; expiresAt: number }
->();
-const authModeCache = new Map<string, { mode: OrgAuthMode; expiresAt: number }>();
+const orgEntitlementsCache = new TtlCache<{ permissions: string[]; features: string[] }>(
+  ORG_ENTITLEMENTS_TTL_MS
+);
+const authModeCache = new TtlCache<{ mode: OrgAuthMode; failed: boolean }>(AUTH_MODE_TTL_MS);
 
-async function getOrgEntitlements(
+function getOrgEntitlements(
   organizationId: string
 ): Promise<{ permissions: string[]; features: string[] }> {
-  const cached = orgEntitlementsCache.get(organizationId);
-  if (cached && cached.expiresAt > Date.now()) {
-    return { permissions: cached.permissions, features: cached.features };
-  }
-
-  const entitlements = await UserProvisioningService.getOrganizationEntitlements(organizationId);
-  orgEntitlementsCache.set(organizationId, {
-    ...entitlements,
-    expiresAt: Date.now() + ORG_ENTITLEMENTS_TTL_MS,
-  });
-  return entitlements;
+  return orgEntitlementsCache.get(organizationId, () =>
+    UserProvisioningService.getOrganizationEntitlements(organizationId)
+  );
 }
 
 function resolveEffectiveEntitlements(
@@ -79,7 +71,7 @@ function resolveEffectiveEntitlements(
 }
 
 const USER_AUTH_CONTEXT_TTL_MS = 45 * 1000; // 45 seconds TTL
-const userAuthContextCache = new Map<string, { ctx: AuthContext; expiresAt: number }>();
+const userAuthContextCache = new TtlCache<AuthContext | null>(USER_AUTH_CONTEXT_TTL_MS);
 
 export function invalidateUserAuthContextCache(userId?: string): void {
   if (userId) {
@@ -89,16 +81,23 @@ export function invalidateUserAuthContextCache(userId?: string): void {
   }
 }
 
-export async function loadAuthContext(
+export function loadAuthContext(
   userId: string,
   jwtRole?: string,
   jwtOrganizationId?: string | null
 ): Promise<AuthContext | null> {
-  const cached = userAuthContextCache.get(userId);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.ctx;
-  }
+  return userAuthContextCache.get(
+    userId,
+    () => readAuthContext(userId, jwtRole, jwtOrganizationId),
+    (ctx) => ctx !== null
+  );
+}
 
+async function readAuthContext(
+  userId: string,
+  jwtRole?: string,
+  jwtOrganizationId?: string | null
+): Promise<AuthContext | null> {
   let data: UserAuthRow | null = null;
 
   const fullSelect = await supabase
@@ -169,7 +168,6 @@ export async function loadAuthContext(
     isApproved: row.is_approved,
   };
 
-  userAuthContextCache.set(userId, { ctx: authContext, expiresAt: Date.now() + USER_AUTH_CONTEXT_TTL_MS });
   return authContext;
 }
 
@@ -178,24 +176,27 @@ export async function getOrganizationAuthMode(organizationId: string | null): Pr
     return 'legacy_only';
   }
 
-  const cached = authModeCache.get(organizationId);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.mode;
-  }
+  const { mode } = await authModeCache.get(
+    organizationId,
+    async () => {
+      const { data, error } = await supabase
+        .from('organizations')
+        .select('settings')
+        .eq('id', organizationId)
+        .maybeSingle();
 
-  const { data } = await supabase
-    .from('organizations')
-    .select('settings')
-    .eq('id', organizationId)
-    .maybeSingle();
-
-  let mode: OrgAuthMode = 'legacy_only';
-  if (data?.settings && typeof data.settings === 'object') {
-    const settings = data.settings as Record<string, unknown>;
-    mode = parseAuthMode(settings.auth_mode);
-  }
-
-  authModeCache.set(organizationId, { mode, expiresAt: Date.now() + AUTH_MODE_TTL_MS });
+      const settings = data?.settings;
+      return {
+        mode:
+          settings && typeof settings === 'object'
+            ? parseAuthMode((settings as Record<string, unknown>).auth_mode)
+            : 'legacy_only',
+        failed: Boolean(error),
+      };
+    },
+    // One failed query must not downgrade the organization for five minutes.
+    (result) => !result.failed
+  );
   return mode;
 }
 

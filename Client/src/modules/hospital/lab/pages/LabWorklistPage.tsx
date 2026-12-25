@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable';
 import PageHeader from '@shared/components/ui/PageHeader';
+import { useVisibleInterval } from '@shared/hooks/useVisibleInterval';
 import EmptyState from '@shared/components/ui/EmptyState';
 import ConfirmDialog from '@shared/components/ui/ConfirmDialog';
 import { hospitalLabApi } from '@shared/api/hospitalApi';
@@ -71,11 +72,7 @@ export default function LabWorklistPage() {
     void load();
   }, [load]);
 
-  // Poll the worklist, and clear the timer when the bench screen unmounts.
-  useEffect(() => {
-    const timer = setInterval(() => void load(true), REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [load]);
+  useVisibleInterval(() => void load(true), REFRESH_MS);
 
   const sorted = useMemo(() => {
     return [...orders]

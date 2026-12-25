@@ -6,10 +6,12 @@ import { loadRuntimePublicConfig } from '@shared/config/runtimeConfig'
 import { installApiActivityInterceptor } from '@shared/utils/apiActivityInterceptor'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from '@core/http/queryClient'
+import { installDedupeFetch } from '@core/http/dedupeFetch'
 import { ToastContainer } from 'react-toastify'
 import 'react-toastify/dist/ReactToastify.css'
 
 installApiActivityInterceptor()
+installDedupeFetch()
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

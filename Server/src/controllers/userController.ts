@@ -133,6 +133,18 @@ const getApproxImageSizeFromDataUrl = (dataUrl: string | null | undefined): numb
   return Math.floor((length * 3) / 4);
 };
 
+/** For single-user reads, where the HR screens show the temporary password. */
+function withoutPasswordHash<T extends Record<string, any>>(user: T): Omit<T, 'password_hash'> {
+  const { password_hash, ...safe } = user;
+  return safe;
+}
+
+/** For lists and related users, which never need either credential. */
+function withoutCredentials<T extends Record<string, any>>(user: T) {
+  const { password_hash, temp_password, ...safe } = user;
+  return safe;
+}
+
 export class UserController {
   /**
    * Create a new organization
@@ -1291,7 +1303,7 @@ export class UserController {
 
       res.status(201).json({
         success: true,
-        data: updatedUser,
+        data: withoutPasswordHash(updatedUser),
       });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
@@ -1447,7 +1459,7 @@ export class UserController {
       const { data, error } = await query.order('name');
       if (error) throw error;
 
-      res.json({ success: true, data });
+      res.json({ success: true, data: (data ?? []).map(withoutCredentials) });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }
@@ -1783,7 +1795,7 @@ export class UserController {
         throw fetchError;
       }
 
-      res.json({ success: true, data });
+      res.json({ success: true, data: withoutPasswordHash(data) });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }
@@ -2138,23 +2150,20 @@ export class UserController {
 
       if (employeeError) throw employeeError;
 
-      let reportingManager = null;
-      let hrManager = null;
-
-      if (employee.reporting_manager_id) {
-        const { data: rm } = await supabase.from('users').select('*').eq('id', employee.reporting_manager_id).single();
-        reportingManager = rm;
-      }
-
-      if (employee.hr_manager_id) {
-        const { data: hm } = await supabase.from('users').select('*').eq('id', employee.hr_manager_id).single();
-        hrManager = hm;
-      }
+      const loadManager = async (managerId: string | null) => {
+        if (!managerId) return null;
+        const { data } = await supabase.from('users').select('*').eq('id', managerId).single();
+        return data ? withoutCredentials(data) : null;
+      };
+      const [reportingManager, hrManager] = await Promise.all([
+        loadManager(employee.reporting_manager_id),
+        loadManager(employee.hr_manager_id),
+      ]);
 
       res.json({
         success: true,
         data: {
-          employee,
+          employee: withoutCredentials(employee),
           reportingManager,
           hrManager
         }
@@ -2236,8 +2245,10 @@ export class UserController {
       let structuralDescendants: string[] = [];
       let visibleTeamIds: string[] = [];
       if (orgId) {
-        structuralDescendants = await HierarchyService.getDescendantUserIds(orgId, userId);
-        visibleTeamIds = await HierarchyService.getVisibleTeamUserIds(orgId, userId);
+        [structuralDescendants, visibleTeamIds] = await Promise.all([
+          HierarchyService.getDescendantUserIds(orgId, userId),
+          HierarchyService.getVisibleTeamUserIds(orgId, userId),
+        ]);
       } else {
         const { data: legacyDescendants } = await supabase
           .from('users')
@@ -2250,7 +2261,7 @@ export class UserController {
       const is_supervisor = structuralDescendants.length > 0;
       const has_team_visibility = visibleTeamIds.length > 0;
       const responseData = {
-        ...data,
+        ...withoutPasswordHash(data),
         is_supervisor,
         has_team_visibility,
         descendant_ids: structuralDescendants,
@@ -2352,7 +2363,7 @@ export class UserController {
         }
       }
 
-      res.json({ success: true, data });
+      res.json({ success: true, data: withoutPasswordHash(data) });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }

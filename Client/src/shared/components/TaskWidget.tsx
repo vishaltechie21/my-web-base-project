@@ -9,6 +9,7 @@ import {
   canUserViewClosedTasks 
 } from '@shared/utils/crmAccess'
 import { useFeatures } from '@shared/hooks/useFeatures'
+import { useVisibleInterval } from '@shared/hooks/useVisibleInterval'
 import { usePermissions } from '@core/auth/permissions-context'
 
 interface TaskWidgetProps {
@@ -59,27 +60,27 @@ export default function TaskWidget({ user }: TaskWidgetProps) {
   }, [user, activeTab])
 
   // Fetch count on mount and every 2 minutes
-  useEffect(() => {
-    const fetchCount = async () => {
-      if (!user) return
-      try {
-        const organizationId = user.role === 'organization' ? user.id : user.organization_id
-        const data = await TaskService.getTasksForUser(
-          user.id,
-          user.role,
-          organizationId || undefined,
-          'open'
-        )
-        setOpenTasksCount(data.length)
-      } catch (err) {
-        console.error('Error fetching task count:', err)
-      }
+  const fetchCount = useCallback(async () => {
+    if (!user) return
+    try {
+      const organizationId = user.role === 'organization' ? user.id : user.organization_id
+      // One row per page: only the total is shown here.
+      const result = await TaskService.getTasksForUserPaginated(
+        user.id,
+        user.role,
+        organizationId || undefined,
+        { status: 'open', page: 1, limit: 1 }
+      )
+      setOpenTasksCount(result.total)
+    } catch (err) {
+      console.error('Error fetching task count:', err)
     }
-
-    fetchCount()
-    const interval = setInterval(fetchCount, 120000)
-    return () => clearInterval(interval)
   }, [user])
+
+  useEffect(() => {
+    void fetchCount()
+  }, [fetchCount])
+  useVisibleInterval(() => void fetchCount(), 120000)
 
   useEffect(() => {
     if (isOpen) {

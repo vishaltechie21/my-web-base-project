@@ -2,7 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { AuthContext } from './auth-context'
 import type { AuthContextValue } from './auth-context'
 import { API_BASE_URL, fetchWithTimeout } from '@core/http/api'
+import { useVisibleInterval } from '@shared/hooks/useVisibleInterval'
 import { clearStoredSession, getStoredSession, isStoredTokenExpired, persistSession, type SessionStorageType } from './sessionPersistence'
+
+/**
+ * Only an idle page depends on this check: any API call made with a revoked
+ * session is already answered with a 403 that signs the user out.
+ */
+const SESSION_CHECK_MS = 2 * 60 * 1000
 
 const SESSION_INVALID_PATTERN = /revoked|invalid or expired|token expired|jwt expired|account is|account_frozen/i
 
@@ -91,7 +98,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               // restarting — means we could not VERIFY the session, not that
               // it is invalid. Keep it. The 401/403 branch above is the only
               // definitive answer that it is dead, and the periodic check
-              // further down re-checks every 30s.
+              // further down re-checks every two minutes.
               //
               // Clearing here was the real auto-logout: any API hiccup during
               // a page load silently deleted a perfectly good session.
@@ -121,29 +128,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   // Periodic session validation
-  useEffect(() => {
+  const checkSession = async () => {
     if (!session?.token) return
-
-    const intervalId = setInterval(async () => {
-      try {
-        const response = await fetch(`${API_BASE_URL}/api/auth/session`, {
-          headers: {
-            'Authorization': 'Bearer ' + session.token
-          }
-        })
-
-        if (await isDefinitiveSessionRejection(response)) {
-          setSession(null)
-          clearStoredSession()
-          window.dispatchEvent(new CustomEvent('sessionUpdated'))
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/auth/session`, {
+        headers: {
+          'Authorization': 'Bearer ' + session.token
         }
-      } catch (_e) {
-        void _e
-      }
-    }, 30000)
+      })
 
-    return () => clearInterval(intervalId)
-  }, [session?.token])
+      if (await isDefinitiveSessionRejection(response)) {
+        setSession(null)
+        clearStoredSession()
+        window.dispatchEvent(new CustomEvent('sessionUpdated'))
+      }
+    } catch (_e) {
+      void _e
+    }
+  }
+  useVisibleInterval(() => void checkSession(), SESSION_CHECK_MS, Boolean(session?.token))
 
   // Activity tracking
   useEffect(() => {

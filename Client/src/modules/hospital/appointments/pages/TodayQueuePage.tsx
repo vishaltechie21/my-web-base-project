@@ -14,6 +14,7 @@ import { format } from 'date-fns';
 import ConfirmDialog from '@shared/components/ui/ConfirmDialog';
 import EmptyState from '@shared/components/ui/EmptyState';
 import Loader from '@shared/components/Loader';
+import { useVisibleInterval } from '@shared/hooks/useVisibleInterval';
 import PageHeader from '@shared/components/ui/PageHeader';
 import StatusBadge from '@shared/components/ui/StatusBadge';
 import { hospitalAppointmentApi, type AppointmentStatusAction } from '@shared/api/hospitalApi';
@@ -98,12 +99,7 @@ export default function TodayQueuePage() {
     void load();
   }, [load]);
 
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      void load(true);
-    }, REFRESH_MS);
-    return () => window.clearInterval(timer);
-  }, [load]);
+  useVisibleInterval(() => void load(true), REFRESH_MS);
 
   const runAction = async (appointment: HmsAppointment, action: AppointmentStatusAction) => {
     setBusyId(appointment.id);
