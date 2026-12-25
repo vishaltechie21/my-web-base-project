@@ -74,6 +74,11 @@ export interface HmsBed {
   current_patient_uhid?: string | null;
 }
 
+/** Free and in service. The server refuses maintenance and blocked beds. */
+export function isAssignable(bed: HmsBed): boolean {
+  return !bed.is_occupied && bed.status !== 'maintenance' && bed.status !== 'blocked';
+}
+
 export interface HmsBedTransfer {
   id: string;
   admission_id: string;

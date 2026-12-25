@@ -11,7 +11,7 @@ import FormField from '@shared/components/ui/FormField'
 import { Input, Select } from '@shared/components/ui/Input'
 import { Button } from '@shared/components/ui/Button'
 import { bedQueries, useTransferPatient } from '@hospital/ipd/hooks/ipdQueries'
-import type { HmsAdmission } from '@hospital/ipd/types'
+import { isAssignable, type HmsAdmission } from '@hospital/ipd/types'
 import { errorMessage } from '@shared/utils/formatters'
 
 interface TransferModalProps {
@@ -31,12 +31,15 @@ export default function TransferModal({
   const [reason, setReason] = useState('')
 
   const transfer = useTransferPatient()
-  const bedsQuery = bedQueries.useList({ limit: 200, occupied: false, is_active: true })
+  const bedsQuery = bedQueries.useList({ limit: 500, occupied: false, is_active: true })
 
   // The patient's own bed is never a destination; the server rejects it, and
   // offering it would read as a no-op the user could pick.
   const destinations = useMemo(
-    () => (bedsQuery.data?.data ?? []).filter((bed) => bed.id !== admission?.bed_id),
+    () =>
+      (bedsQuery.data?.data ?? []).filter(
+        (bed) => isAssignable(bed) && bed.id !== admission?.bed_id
+      ),
     [bedsQuery.data, admission?.bed_id]
   )
 

@@ -15,7 +15,7 @@ import { Button } from '@shared/components/ui/Button'
 import PatientPicker from '@hospital/shared/components/PatientPicker'
 import { departmentQueries, doctorQueries } from '@hospital/shared/hooks/hospitalQueries'
 import { bedQueries, useAdmitPatient } from '@hospital/ipd/hooks/ipdQueries'
-import { ADMISSION_TYPE_LABELS, type HmsAdmissionType } from '@hospital/ipd/types'
+import { ADMISSION_TYPE_LABELS, isAssignable, type HmsAdmissionType } from '@hospital/ipd/types'
 import type { HmsPatient } from '@hospital/types'
 import { doctorIdentity } from '@hospital/doctors/components/doctorFormat'
 import { errorMessage } from '@shared/utils/formatters'
@@ -40,8 +40,11 @@ export default function AdmitModal({ isOpen, onClose, onAdmitted }: AdmitModalPr
 
   // Only beds nobody is in. `occupied: false` is resolved on the server from
   // the admissions table, so this cannot offer a bed that is actually taken.
-  const bedsQuery = bedQueries.useList({ limit: 200, occupied: false, is_active: true })
-  const freeBeds = useMemo(() => bedsQuery.data?.data ?? [], [bedsQuery.data])
+  const bedsQuery = bedQueries.useList({ limit: 500, occupied: false, is_active: true })
+  const freeBeds = useMemo(
+    () => (bedsQuery.data?.data ?? []).filter(isAssignable),
+    [bedsQuery.data]
+  )
 
   const doctorsQuery = doctorQueries.useList({ limit: 100 })
   const doctors = doctorsQuery.data?.data ?? []

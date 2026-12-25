@@ -30,7 +30,13 @@
  *     bed page two, whatever the page size.
  *   * Ordering is restricted to indexed columns.
  */
-import { paginate, resolvePage, sanitizeSearchTerm, ServiceError } from '../utils/serviceHelpers.js';
+import {
+  DEFAULT_PAGE_SIZE,
+  paginate,
+  resolvePage,
+  sanitizeSearchTerm,
+  ServiceError,
+} from '../utils/serviceHelpers.js';
 import { supabase } from '../config/database.js';
 import { firstEmbedded } from './hospitalAppointmentService.js';
 import type { HmsPaginatedResult } from '../types/hospital.js';
@@ -102,6 +108,13 @@ function translateAdmissionConflict(error: unknown): never {
   }
   throw error;
 }
+
+/** The bed board shows a whole hospital at once, so beds page larger than other lists. */
+const MAX_BEDS_PER_PAGE = 500;
+/** Above this many ids an `in.(...)` filter risks exceeding the URL limit. */
+const MAX_IDS_IN_FILTER = 100;
+/** PostgREST's default row cap for one response. */
+const MAX_ROWS = 1000;
 
 function applyScope<T extends { eq: (column: string, value: string) => T }>(
   query: T,
@@ -309,24 +322,13 @@ export class HospitalIpdService {
 
     if (beds.length === 0) return stats;
 
-    let admissionQuery = supabase
-      .from('hms_admissions')
-      .select('bed_id')
-      .eq('status', 'admitted')
-      .in(
-        'bed_id',
-        beds.map((bed) => bed.id)
-      );
-    admissionQuery = applyScope(admissionQuery, organizationId);
-
-    const { data: admissionData, error: admissionError } = await admissionQuery;
-    if (admissionError) throw new HospitalIpdError(admissionError.message, 500);
-
-    for (const row of (admissionData ?? []) as Array<{ bed_id: string | null }>) {
-      if (!row.bed_id) continue;
-      const wardId = bedToWard.get(row.bed_id);
-      if (!wardId) continue;
-      const entry = stats.get(wardId);
+    const occupants = await HospitalIpdService.occupantsByBed(
+      organizationId,
+      beds.map((bed) => bed.id)
+    );
+    for (const bedId of occupants.keys()) {
+      const wardId = bedToWard.get(bedId);
+      const entry = wardId ? stats.get(wardId) : undefined;
       if (entry) entry.occupied += 1;
     }
 
@@ -334,10 +336,6 @@ export class HospitalIpdService {
   }
 
   static async getWard(organizationId: string | null, id: string): Promise<HmsWardWithOccupancy> {
-    const result = await HospitalIpdService.listWards(organizationId, { limit: 1 });
-    const direct = result.data.find((ward) => ward.id === id);
-    if (direct) return direct;
-
     let query = supabase.from('hms_wards').select('*').eq('id', id);
     query = applyScope(query, organizationId);
     const { data, error } = await query.maybeSingle();
@@ -363,6 +361,7 @@ export class HospitalIpdService {
     const orgId = requireOrganization(organizationId);
     const name = input.name?.trim();
     if (!name) throw new HospitalIpdError('Ward name is required');
+    await HospitalIpdService.assertInOrg('hms_departments', orgId, input.department_id, 'Department');
 
     const { data, error } = await supabase
       .from('hms_wards')
@@ -413,6 +412,7 @@ export class HospitalIpdService {
     if (Object.keys(patch).length === 0) {
       throw new HospitalIpdError('Nothing to update');
     }
+    await HospitalIpdService.assertInOrg('hms_departments', organizationId, input.department_id, 'Department');
 
     let query = supabase.from('hms_wards').update(patch).eq('id', id);
     query = applyScope(query, organizationId);
@@ -452,7 +452,18 @@ export class HospitalIpdService {
     organizationId: string | null,
     input: HmsBedListQuery = {}
   ): Promise<HmsPaginatedResult<HmsBedWithOccupancy>> {
-    const { page, limit, from, to } = resolvePage(input);
+    const { page } = resolvePage({ page: input.page });
+    const limit = Math.min(
+      Math.max(1, Math.floor(Number(input.limit) || DEFAULT_PAGE_SIZE)),
+      MAX_BEDS_PER_PAGE
+    );
+    const offset = (page - 1) * limit;
+    /**
+     * `occupied` is derived from another table, so it cannot go in the query.
+     * It is applied to every matching bed BEFORE paging; filtering one page
+     * would hide free beds that happen to sit on the next one.
+     */
+    const filterOccupied = typeof input.occupied === 'boolean';
 
     let query = supabase
       .from('hms_beds')
@@ -465,7 +476,8 @@ export class HospitalIpdService {
 
     const { data, error, count } = await query
       .order('bed_number', { ascending: true })
-      .range(from, to);
+      .order('id', { ascending: true })
+      .range(filterOccupied ? 0 : offset, filterOccupied ? MAX_ROWS - 1 : offset + limit - 1);
     if (error) throw new HospitalIpdError(error.message, 500);
 
     const rows = (data ?? []) as Array<
@@ -477,7 +489,7 @@ export class HospitalIpdService {
       rows.map((bed) => bed.id)
     );
 
-    let result: HmsBedWithOccupancy[] = rows.map((row) => {
+    const result: HmsBedWithOccupancy[] = rows.map((row) => {
       const { ward, ...bed } = row;
       const embeddedWard = firstEmbedded(ward);
       const occupant = occupants.get(bed.id) ?? null;
@@ -493,15 +505,9 @@ export class HospitalIpdService {
       };
     });
 
-    /**
-     * `occupied` filters on a derived fact, so it cannot go into the query.
-     * Filtering the page after the fact would make the count wrong, so the
-     * count is recomputed from the filtered rows and the caller is told the
-     * truth about what it is holding.
-     */
-    if (typeof input.occupied === 'boolean') {
-      result = result.filter((bed) => bed.is_occupied === input.occupied);
-      return paginate(result, result.length, { page, limit });
+    if (filterOccupied) {
+      const matching = result.filter((bed) => bed.is_occupied === input.occupied);
+      return paginate(matching.slice(offset, offset + limit), matching.length, { page, limit });
     }
 
     return paginate(result, count ?? result.length, { page, limit });
@@ -529,8 +535,11 @@ export class HospitalIpdService {
         'id, bed_id, patient_id, patient:hms_patients!hms_admissions_patient_id_fkey(id,full_name,uhid)'
       )
       .eq('status', 'admitted')
-      .in('bed_id', bedIds);
-    query = applyScope(query, organizationId);
+      .not('bed_id', 'is', null);
+    // Past the URL limit, read every open stay in scope; callers look up by id.
+    if (bedIds.length <= MAX_IDS_IN_FILTER) query = query.in('bed_id', bedIds);
+    // Inline rather than applyScope: this select is too deep for its generic.
+    if (organizationId) query = query.eq('organization_id', organizationId);
 
     const { data, error } = await query;
     if (error) throw new HospitalIpdError(error.message, 500);
@@ -559,6 +568,7 @@ export class HospitalIpdService {
     const bedNumber = input.bed_number?.trim();
     if (!input.ward_id) throw new HospitalIpdError('A ward is required');
     if (!bedNumber) throw new HospitalIpdError('Bed number is required');
+    await HospitalIpdService.assertInOrg('hms_wards', orgId, input.ward_id, 'Ward');
 
     const { data, error } = await supabase
       .from('hms_beds')
@@ -601,6 +611,7 @@ export class HospitalIpdService {
     if (input.is_active !== undefined) patch['is_active'] = input.is_active;
 
     if (Object.keys(patch).length === 0) throw new HospitalIpdError('Nothing to update');
+    await HospitalIpdService.assertInOrg('hms_wards', organizationId, input.ward_id, 'Ward');
 
     /**
      * Taking a bed out of service while someone is in it would leave the
@@ -778,6 +789,12 @@ export class HospitalIpdService {
     const orgId = requireOrganization(organizationId);
     if (!input.patient_id) throw new HospitalIpdError('A patient is required');
 
+    await Promise.all([
+      HospitalIpdService.assertInOrg('hms_patients', orgId, input.patient_id, 'Patient'),
+      HospitalIpdService.assertInOrg('hms_doctors', orgId, input.admitting_doctor_id, 'Doctor'),
+      HospitalIpdService.assertInOrg('hms_departments', orgId, input.department_id, 'Department'),
+    ]);
+
     const open = await HospitalIpdService.findOpenAdmission(orgId, input.patient_id);
     if (open) {
       throw new HospitalIpdError(
@@ -941,6 +958,25 @@ export class HospitalIpdService {
   // =========================================================================
   // helpers and summary
   // =========================================================================
+
+  /**
+   * A foreign key only proves a row exists, not whose it is. Without this a
+   * caller could admit another organization's patient by id and read their
+   * name back from the response.
+   */
+  private static async assertInOrg(
+    table: 'hms_patients' | 'hms_doctors' | 'hms_departments' | 'hms_wards',
+    organizationId: string | null,
+    id: string | null | undefined,
+    label: string
+  ): Promise<void> {
+    if (!id) return;
+    let query = supabase.from(table).select('id').eq('id', id);
+    query = applyScope(query, organizationId);
+    const { data, error } = await query.maybeSingle();
+    if (error) throw new HospitalIpdError(error.message, 500);
+    if (!data) throw new HospitalIpdError(`${label} not found`, 404);
+  }
 
   private static async findOpenAdmission(
     organizationId: string,

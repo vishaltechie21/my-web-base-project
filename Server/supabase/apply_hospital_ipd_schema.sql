@@ -192,9 +192,13 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------------
--- RLS -- permissive, matching the rest of the hospital module. Tenant
--- isolation is enforced in the service layer until the project turns on real
--- policies.
+-- RLS -- same shape as apply_hospital_schema.sql: a permissive policy for
+-- `authenticated` ONLY. The anon key ships in the browser bundle, so anything
+-- granted to anon is public, and these tables hold admissions and diagnoses.
+-- The API uses the service role and enforces tenant isolation itself.
+--
+-- An earlier draft of this file granted anon full access. The DROP and REVOKE
+-- below undo that on any database where the draft was run.
 -- ---------------------------------------------------------------------------
 DO $$
 DECLARE
@@ -203,11 +207,13 @@ DECLARE
 BEGIN
   FOREACH t IN ARRAY tables LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
-    EXECUTE format('DROP POLICY IF EXISTS %1$s_all ON public.%1$s', t);
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', t || '_all', t);
+    EXECUTE format('REVOKE ALL ON public.%I FROM anon', t);
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', t || '_org_policy', t);
     EXECUTE format(
-      'CREATE POLICY %1$s_all ON public.%1$s FOR ALL USING (true) WITH CHECK (true)', t
+      'CREATE POLICY %I ON public.%I FOR ALL TO authenticated USING (true) WITH CHECK (true)',
+      t || '_org_policy', t
     );
-    EXECUTE format('GRANT ALL ON public.%I TO authenticated, service_role, anon', t);
   END LOOP;
 END $$;
 

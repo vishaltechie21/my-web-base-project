@@ -49,11 +49,12 @@ export default function BedBoardPage() {
   const wards = useMemo(() => wardsQuery.data?.data ?? [], [wardsQuery.data])
 
   const bedsQuery = bedQueries.useList({
-    limit: 300,
+    limit: 500,
     is_active: true,
     ...(wardId !== 'all' ? { wardId } : {}),
   })
   const beds = useMemo(() => bedsQuery.data?.data ?? [], [bedsQuery.data])
+  const total = bedsQuery.data?.total ?? 0
   const loading = bedsQuery.isPending
 
   const loadError = bedsQuery.error ?? wardsQuery.error
@@ -156,6 +157,12 @@ export default function BedBoardPage() {
           )}
         </div>
       </div>
+
+      {total > beds.length && (
+        <p className="mb-3 text-xs font-medium text-amber-700">
+          Showing {beds.length} of {total} beds. Choose a ward to see the rest.
+        </p>
+      )}
 
       {loading && (
         <p className="py-10 text-center text-xs text-neutral-500">Loading beds...</p>
