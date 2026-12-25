@@ -1,4 +1,3 @@
-import React from 'react'
 import type { Database } from '@shared/types/db'
 import type { CrmUserProfile } from '@shared/types/user'
 import { useFeatures } from '@shared/hooks/useFeatures'

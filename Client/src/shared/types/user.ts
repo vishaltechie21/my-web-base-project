@@ -170,7 +170,46 @@ export type OrganizationPermission =
   | 'module_access_support_tickets'
   | 'access_support_tickets'
   | 'create_support_ticket'
-  | 'resolve_support_ticket';
+  | 'resolve_support_ticket'
+  // Hospital Management (HMS)
+  | 'module_access_hospital'
+  | 'access_hospital_dashboard'
+  | 'access_hospital_patients'
+  | 'manage_hospital_patients'
+  | 'delete_hospital_patients'
+  | 'export_hospital_patients'
+  | 'access_hospital_medical_history'
+  | 'access_hospital_appointments'
+  | 'manage_hospital_appointments'
+  | 'cancel_hospital_appointments'
+  | 'export_hospital_appointments'
+  | 'access_hospital_doctors'
+  | 'manage_hospital_doctors'
+  | 'manage_hospital_doctor_schedule'
+  | 'manage_hospital_staff'
+  | 'access_hospital_departments'
+  | 'manage_hospital_departments'
+  // IPD -- in-patient department
+  | 'access_hospital_ipd'
+  | 'manage_hospital_ipd'
+  | 'admit_hospital_patients'
+  | 'discharge_hospital_patients'
+  | 'access_hospital_prescriptions'
+  | 'manage_hospital_prescriptions'
+  | 'access_hospital_lab'
+  | 'manage_hospital_lab'
+  | 'enter_hospital_lab_results'
+  | 'manage_hospital_lab_catalog'
+  | 'access_hospital_pharmacy'
+  | 'manage_hospital_pharmacy'
+  | 'dispense_hospital_pharmacy'
+  | 'adjust_hospital_stock'
+  | 'access_hospital_billing'
+  | 'manage_hospital_billing'
+  | 'cancel_hospital_invoice'
+  | 'collect_hospital_payment'
+  | 'refund_hospital_payment'
+  | 'export_hospital_billing';
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  
@@ -197,6 +236,7 @@ export type CRMFeature =
   | 'hrms_departments'
   | 'hrms_payroll'
   | 'support_tickets'
+  | 'hospital'           // Hospital Management Module (patients, OPD, lab, pharmacy, billing)
 
 export interface CrmUserProfile {
   full_name: string

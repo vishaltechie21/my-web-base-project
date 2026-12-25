@@ -32,6 +32,7 @@ import BlockTabs from '@crm/projects/components/ProjectDetail/BlockTabs'
 import InventoryStatistics from '@crm/projects/components/ProjectDetail/InventoryStatistics'
 import InventoryListView from '@crm/projects/components/ProjectDetail/InventoryListView'
 import InventoryExportModal from '@crm/inventory/components/InventoryExportModal'
+import { PageHeader } from '@shared/components/ui'
 
 const INVENTORY_STATUS_KEYS = ['empty', 'available', 'hold', 'strong_hold', 'sold', 'registry', 'resell'] as const
 type InventoryStatusKey = typeof INVENTORY_STATUS_KEYS[number]
@@ -1545,15 +1546,10 @@ export default function ProjectDetail() {
                     <i className="fas fa-warehouse text-white text-xl"></i>
                   )}
                 </div>
-                <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2 break-words line-clamp-1">{project.name}</h1>
-                  <p
-                    className="text-neutral-600 text-lg break-words line-clamp-2 max-w-3xl"
-                    title={project.address}
-                  >
-                    {project.address}
-                  </p>
-                </div>
+                <PageHeader
+                  title={project.name}
+                  subtitle={project.address}
+                />
               </div>
               <div className="flex flex-wrap items-center gap-3 lg:justify-end">
                 {showInventoryViewToggle && (

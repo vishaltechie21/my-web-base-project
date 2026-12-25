@@ -7,6 +7,7 @@ import { NotificationService } from '@shared/api/notificationService'
 import type { CreateNotificationRequest } from '@shared/types/notification'
 import type { Database, Json } from '@shared/types/db'
 import { validateInputLength, MAX_GENERAL_TEXT_LENGTH } from '@shared/utils/inputSanitizers'
+import { Button, FormField, Modal, ModalActions, Select, Textarea } from '@shared/components/ui'
 
 type Lead = Database['public']['Tables']['leads']['Row']
 
@@ -414,232 +415,192 @@ export default function ReopenDealModal({
     if (!isOpen) return null
 
     return (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-            
-            <div
-                className="absolute inset-0 backdrop-blur-sm transition-opacity"
-                style={{
-                    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-                    backdropFilter: 'blur(4px)'
-                }}
+        <Modal
+          isOpen
+          onClose={handleClose}
+          title={userRole === 'organization' ? 'Reopen Deal' : 'Request to Reopen Deal'}
+          size="sm"
+          footer={
+            <ModalActions>
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={handleClose}
-                aria-hidden="true"
-            />
-
-            
-            <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-md mx-4 max-h-[90vh] flex flex-col">
-                
-                <div className="flex items-center justify-between p-6 border-b border-neutral-200 flex-shrink-0">
-                    <h2 className="text-2xl font-semibold text-neutral-800">
-                        {userRole === 'organization' ? 'Reopen Deal' : 'Request to Reopen Deal'}
-                    </h2>
-                    <button
-                        onClick={handleClose}
-                        className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-1 hover:bg-neutral-100 rounded"
-                    >
-                        <i className="fas fa-times text-xl"></i>
-                    </button>
-                </div>
-
-                
-                <div className="p-6 space-y-6 overflow-y-auto flex-1 min-h-0">
+                disabled={isReopening}
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={handleSubmit}
+                disabled={
+                    isReopening ||
+                    (userRole !== 'organization' && latestReopenRequest !== null) ||
+                    ((userRole !== 'organization' || (userRole === 'organization' && !latestReopenRequest)) && !reopenDescription.trim()) ||
+                    !reopenSelectedStage ||
+                    Boolean(descriptionError)
+                }
+              >
+                {isReopening ? (
+                    <>
+                        <i className="fas fa-spinner fa-spin mr-2"></i>
+                        {userRole === 'organization' ? 'Reopening...' : 'Submitting...'}
+                    </>
+                ) : (
+                    <>
+                        <i className="fas fa-check mr-2"></i>
+                        {userRole === 'organization' ? 'Reopen Deal' : 'Submit Request'}
+                    </>
+                )}
+              </Button>
+            </ModalActions>
+          }
+        >
+          <div className="space-y-3">
                     
-                    {userRole === 'organization' ? (
-                        // Organization view: Show read-only request details if available, otherwise require description input
-                        latestReopenRequest ? (
-                            <div>
-                                <label className="block text-sm font-medium text-neutral-700 mb-2">
-                                    Reopen Request from {latestReopenRequest.requested_by} ({latestReopenRequest.requested_by_role})
-                                </label>
-                                <div className="bg-neutral-50 border-2 border-neutral-200 rounded-lg p-4 space-y-4">
-                                    <div>
-                                        <label className="block text-xs font-semibold text-neutral-600 mb-1 uppercase tracking-wide">
-                                            Requested Stage
-                                        </label>
-                                        <p className="text-sm font-medium text-neutral-900">{latestReopenRequest.requested_stage}</p>
-                                    </div>
-                                    <div>
-                                        <label className="block text-xs font-semibold text-neutral-600 mb-1 uppercase tracking-wide">
-                                            Reason for Reopening
-                                        </label>
-                                        <div className="p-3 bg-white border border-neutral-200 rounded-lg min-h-[60px] max-h-[300px] overflow-y-auto scrollbar-thin">
-                                            <p className="text-sm text-neutral-700 whitespace-pre-wrap break-words overflow-wrap-anywhere leading-relaxed">
-                                                {latestReopenRequest.reason || 'No reason provided'}
-                                            </p>
-                                        </div>
-                                    </div>
-                                </div>
-                                <p className="mt-2 text-xs text-neutral-500">
-                                    This request was submitted by {latestReopenRequest.requested_by}. You can change the stage below if needed.
-                                </p>
-                            </div>
+              {userRole === 'organization' ? (
+                  // Organization view: Show read-only request details if available, otherwise require description input
+                  latestReopenRequest ? (
+                      <div>
+                          <label className="block text-sm font-medium text-neutral-700 mb-2">
+                              Reopen Request from {latestReopenRequest.requested_by} ({latestReopenRequest.requested_by_role})
+                          </label>
+                          <div className="bg-neutral-50 border-2 border-neutral-200 rounded-lg p-3 space-y-3">
+                              <div>
+                                  <label className="block text-xs font-semibold text-neutral-600 mb-1 uppercase tracking-wide">
+                                      Requested Stage
+                                  </label>
+                                  <p className="text-sm font-medium text-neutral-900">{latestReopenRequest.requested_stage}</p>
+                              </div>
+                              <div>
+                                  <label className="block text-xs font-semibold text-neutral-600 mb-1 uppercase tracking-wide">
+                                      Reason for Reopening
+                                  </label>
+                                  <div className="p-3 bg-white border border-neutral-200 rounded-lg min-h-[60px] max-h-[300px] overflow-y-auto scrollbar-thin">
+                                      <p className="text-sm text-neutral-700 whitespace-pre-wrap break-words overflow-wrap-anywhere leading-relaxed">
+                                          {latestReopenRequest.reason || 'No reason provided'}
+                                      </p>
+                                  </div>
+                              </div>
+                          </div>
+                          <p className="mt-2 text-xs text-neutral-500">
+                              This request was submitted by {latestReopenRequest.requested_by}. You can change the stage below if needed.
+                          </p>
+                      </div>
+                  ) : (
+                      <FormField label="Reason for Reopening" required>
+                        <Textarea
+                          value={reopenDescription}
+                          onChange={(e) => {
+                              const value = e.target.value
+                              setReopenDescription(value)
+                              const error = validateInputLength(value, 'text', MAX_GENERAL_TEXT_LENGTH)
+                              setDescriptionError(error)
+                          }}
+                          placeholder="Enter reason for reopening the deal..."
+                          rows={4}
+                          maxLength={MAX_GENERAL_TEXT_LENGTH}
+                          required
+                          invalid={Boolean(descriptionError)}
+                          className="resize-none"
+                        />
+                        {descriptionError ? (
+                            <p className="mt-1 text-xs text-error" role="alert">
+                                {descriptionError}
+                            </p>
                         ) : (
-                            <div>
-                                <label className="block text-sm font-medium text-neutral-700 mb-2">
-                                    Reason for Reopening <span className="text-error">*</span>
-                                </label>
-                                <textarea
-                                    value={reopenDescription}
-                                    onChange={(e) => {
-                                        const value = e.target.value
-                                        setReopenDescription(value)
-                                        const error = validateInputLength(value, 'text', MAX_GENERAL_TEXT_LENGTH)
-                                        setDescriptionError(error)
-                                    }}
-                                    placeholder="Enter reason for reopening the deal..."
-                                    rows={4}
-                                    maxLength={MAX_GENERAL_TEXT_LENGTH}
-                                    className={`w-full px-3 py-2 border-2 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none ${
-                                        descriptionError
-                                            ? 'border-error focus:ring-error focus:border-error'
-                                            : 'border-primary'
-                                    }`}
-                                    required
-                                    aria-invalid={Boolean(descriptionError)}
-                                />
-                                {descriptionError ? (
-                                    <p className="mt-1 text-xs text-error" role="alert">
-                                        {descriptionError}
-                                    </p>
-                                ) : (
-                                    <p className="mt-1 text-xs text-neutral-500">
-                                        Please provide a brief explanation for why this deal should be reopened. 
-                                    </p>
-                                )}
-                            </div>
-                        )
-                    ) : (
-                        // Agent/Manager view: Show pending request if exists, otherwise editable form
-                        latestReopenRequest ? (
-                            // Show pending request in read-only mode
-                            <div>
-                                <label className="block text-sm font-medium text-neutral-700 mb-2">
-                                    Your Pending Reopen Request
-                                </label>
-                                <div className="bg-warning-light/30 border-2 border-warning rounded-lg p-4 space-y-4">
-                                    <div className="flex items-center gap-2 mb-2">
-                                        <i className="fas fa-clock text-warning"></i>
-                                        <span className="text-sm font-semibold text-warning-dark">Status: Pending Approval</span>
-                                    </div>
-                                    <div>
-                                        <label className="block text-xs font-semibold text-neutral-600 mb-1 uppercase tracking-wide">
-                                            Requested Stage
-                                        </label>
-                                        <p className="text-sm font-medium text-neutral-900">{latestReopenRequest.requested_stage}</p>
-                                    </div>
-                                    <div>
-                                        <label className="block text-xs font-semibold text-neutral-600 mb-1 uppercase tracking-wide">
-                                            Reason for Reopening
-                                        </label>
-                                        <div className="p-3 bg-white border border-neutral-200 rounded-lg min-h-[60px] max-h-[300px] overflow-y-auto scrollbar-thin">
-                                            <p className="text-sm text-neutral-700 whitespace-pre-wrap break-words overflow-wrap-anywhere leading-relaxed">
-                                                {latestReopenRequest.reason || 'No reason provided'}
-                                            </p>
-                                        </div>
-                                    </div>
-                                </div>
-                                <p className="mt-2 text-xs text-neutral-500">
-                                    Your request is pending approval from the organization. You cannot submit a new request until this one is approved or rejected.
-                                </p>
-                            </div>
-                        ) : (
-                            // Editable description field for new request
-                            <div>
-                                <label className="block text-sm font-medium text-neutral-700 mb-2">
-                                    Reason for Reopening <span className="text-error">*</span>
-                                </label>
-                                <textarea
-                                    value={reopenDescription}
-                                    onChange={(e) => {
-                                        const value = e.target.value
-                                        setReopenDescription(value)
-                                        const error = validateInputLength(value, 'text', MAX_GENERAL_TEXT_LENGTH)
-                                        setDescriptionError(error)
-                                    }}
-                                    placeholder="Enter reason for reopening the deal..."
-                                    rows={4}
-                                    maxLength={MAX_GENERAL_TEXT_LENGTH}
-                                    className={`w-full px-3 py-2 border-2 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none ${
-                                        descriptionError
-                                            ? 'border-error focus:ring-error focus:border-error'
-                                            : 'border-primary'
-                                    }`}
-                                    required
-                                    aria-invalid={Boolean(descriptionError)}
-                                />
-                                {descriptionError ? (
-                                    <p className="mt-1 text-xs text-error" role="alert">
-                                        {descriptionError}
-                                    </p>
-                                ) : (
-                                    <p className="mt-1 text-xs text-neutral-500">
-                                        Please provide a brief explanation for why this deal should be reopened. 
-                                    </p>
-                                )}
-                            </div>
-                        )
-                    )}
-
-                    
-                    <div>
-                        <label className="block text-sm font-medium text-neutral-700 mb-2">
-                            Move to Stage <span className="text-error">*</span>
-                        </label>
-                        <select
-                            value={reopenSelectedStage}
-                            onChange={(e) => setReopenSelectedStage(e.target.value)}
-                            disabled={latestReopenRequest !== null && userRole !== 'organization'}
-                            className={`w-full px-3 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${latestReopenRequest !== null && userRole !== 'organization' ? 'bg-neutral-100 cursor-not-allowed opacity-60' : ''}`}
-                            required
-                        >
-                            {['Qualified', 'Site Visit', 'Quotation', 'Negotiation'].map((stage) => (
-                                <option key={stage} value={stage}>
-                                    {stage}
-                                </option>
-                            ))}
-                        </select>
-                        <p className="mt-1 text-xs text-neutral-500">
-                            {latestReopenRequest !== null && userRole !== 'organization' 
-                                ? 'Stage cannot be changed for pending requests.'
-                                : 'Select the stage to move this deal to when reopened.'}
-                        </p>
-                    </div>
-                </div>
-
-                
-                <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg flex-shrink-0">
-                    <button
-                        onClick={handleClose}
-                        disabled={isReopening}
-                        className="px-4 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200"
-                    >
-                        Cancel
-                    </button>
-                    <button
-                        onClick={handleSubmit}
-                        disabled={
-                            isReopening ||
-                            (userRole !== 'organization' && latestReopenRequest !== null) ||
-                            ((userRole !== 'organization' || (userRole === 'organization' && !latestReopenRequest)) && !reopenDescription.trim()) ||
-                            !reopenSelectedStage ||
-                            Boolean(descriptionError)
-                        }
-                        className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
-                    >
-                        {isReopening ? (
-                            <>
-                                <i className="fas fa-spinner fa-spin mr-2"></i>
-                                {userRole === 'organization' ? 'Reopening...' : 'Submitting...'}
-                            </>
-                        ) : (
-                            <>
-                                <i className="fas fa-check mr-2"></i>
-                                {userRole === 'organization' ? 'Reopen Deal' : 'Submit Request'}
-                            </>
+                            <p className="mt-1 text-xs text-neutral-500">
+                                Please provide a brief explanation for why this deal should be reopened. 
+                            </p>
                         )}
-                    </button>
-                </div>
-            </div>
-        </div>
+                      </FormField>
+                  )
+              ) : (
+                  // Agent/Manager view: Show pending request if exists, otherwise editable form
+                  latestReopenRequest ? (
+                      // Show pending request in read-only mode
+                      <div>
+                          <label className="block text-sm font-medium text-neutral-700 mb-2">
+                              Your Pending Reopen Request
+                          </label>
+                          <div className="bg-warning-light/30 border-2 border-warning rounded-lg p-3 space-y-3">
+                              <div className="flex items-center gap-2 mb-2">
+                                  <i className="fas fa-clock text-warning"></i>
+                                  <span className="text-sm font-semibold text-warning-dark">Status: Pending Approval</span>
+                              </div>
+                              <div>
+                                  <label className="block text-xs font-semibold text-neutral-600 mb-1 uppercase tracking-wide">
+                                      Requested Stage
+                                  </label>
+                                  <p className="text-sm font-medium text-neutral-900">{latestReopenRequest.requested_stage}</p>
+                              </div>
+                              <div>
+                                  <label className="block text-xs font-semibold text-neutral-600 mb-1 uppercase tracking-wide">
+                                      Reason for Reopening
+                                  </label>
+                                  <div className="p-3 bg-white border border-neutral-200 rounded-lg min-h-[60px] max-h-[300px] overflow-y-auto scrollbar-thin">
+                                      <p className="text-sm text-neutral-700 whitespace-pre-wrap break-words overflow-wrap-anywhere leading-relaxed">
+                                          {latestReopenRequest.reason || 'No reason provided'}
+                                      </p>
+                                  </div>
+                              </div>
+                          </div>
+                          <p className="mt-2 text-xs text-neutral-500">
+                              Your request is pending approval from the organization. You cannot submit a new request until this one is approved or rejected.
+                          </p>
+                      </div>
+                  ) : (
+                      // Editable description field for new request
+                      <FormField label="Reason for Reopening" required>
+                        <Textarea
+                          value={reopenDescription}
+                          onChange={(e) => {
+                              const value = e.target.value
+                              setReopenDescription(value)
+                              const error = validateInputLength(value, 'text', MAX_GENERAL_TEXT_LENGTH)
+                              setDescriptionError(error)
+                          }}
+                          placeholder="Enter reason for reopening the deal..."
+                          rows={4}
+                          maxLength={MAX_GENERAL_TEXT_LENGTH}
+                          required
+                          invalid={Boolean(descriptionError)}
+                          className="resize-none"
+                        />
+                        {descriptionError ? (
+                            <p className="mt-1 text-xs text-error" role="alert">
+                                {descriptionError}
+                            </p>
+                        ) : (
+                            <p className="mt-1 text-xs text-neutral-500">
+                                Please provide a brief explanation for why this deal should be reopened. 
+                            </p>
+                        )}
+                      </FormField>
+                  )
+              )}
+
+                    
+              <FormField label="Move to Stage" required>
+                <Select
+                  value={reopenSelectedStage}
+                  onChange={(e) => setReopenSelectedStage(e.target.value)}
+                  disabled={latestReopenRequest !== null && userRole !== 'organization'}
+                  required
+                >
+                  {['Qualified', 'Site Visit', 'Quotation', 'Negotiation'].map((stage) => (
+                      <option key={stage} value={stage}>
+                          {stage}
+                      </option>
+                  ))}
+                </Select>
+                <p className="mt-1 text-xs text-neutral-500">
+                    {latestReopenRequest !== null && userRole !== 'organization' 
+                        ? 'Stage cannot be changed for pending requests.'
+                        : 'Select the stage to move this deal to when reopened.'}
+                </p>
+              </FormField>
+          </div>
+        </Modal>
     )
 }

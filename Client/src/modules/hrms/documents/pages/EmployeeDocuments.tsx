@@ -18,6 +18,7 @@ import {
 import { format, parseISO } from 'date-fns'
 import { StatCard } from '@shared/components/StatCards'
 import { PageHeader } from '@shared/components/ui/PageHeader'
+import { Button, Input, Modal, ModalActions, Select, FormField } from '@shared/components/ui'
 
 type StatVariant = React.ComponentProps<typeof StatCard>['variant']
 type DocWithUser = HRMSDocument & { user?: { name?: string; email?: string } }
@@ -146,28 +147,6 @@ function DocActions({
           <i className="fas fa-trash text-sm"></i>
         </button>
       )}
-    </div>
-  )
-}
-
-function FormField({
-  label,
-  required,
-  hint,
-  children
-}: {
-  label: string
-  required?: boolean
-  hint?: React.ReactNode
-  children: React.ReactNode
-}) {
-  return (
-    <div>
-      <label className="mb-1.5 block text-sm font-medium text-neutral-700">
-        {label} {required && <span className="text-error">*</span>}
-      </label>
-      {children}
-      {hint}
     </div>
   )
 }
@@ -843,162 +822,17 @@ export default function EmployeeDocuments() {
 
       {/* Upload modal: bottom sheet on mobile, centered dialog on desktop */}
       {showUploadForm && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
-          onClick={handleCloseUploadModal}
-        >
-          <div
-            className="flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl sm:max-w-md sm:rounded-lg"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex flex-shrink-0 items-center justify-between gap-3 border-b border-neutral-200 px-4 py-4 sm:px-6">
-              <h2 className="text-xl font-bold text-neutral-900 sm:text-2xl">Upload Document</h2>
-              <button
-                type="button"
-                onClick={handleCloseUploadModal}
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-100 hover:text-neutral-700 cursor-pointer"
-                aria-label="Close upload form"
-              >
-                <i className="fas fa-times text-lg"></i>
-              </button>
-            </div>
-
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
-              {isOrgOrAdmin && (
-                <FormField label="Employee" required>
-                  <select
-                    value={uploadForm.employee_id}
-                    onChange={(e) => {
-                      setUploadForm({ ...uploadForm, employee_id: e.target.value })
-                      markDirty()
-                    }}
-                    className={inputClass}
-                    required
-                  >
-                    <option value="">Select employee</option>
-                    {employees.map((emp) => (
-                      <option key={emp.id} value={emp.id}>
-                        {emp.name}
-                      </option>
-                    ))}
-                  </select>
-                </FormField>
-              )}
-
-              <FormField label="Document Type" required>
-                <select
-                  value={uploadForm.document_type}
-                  onChange={(e) => {
-                    setUploadForm({ ...uploadForm, document_type: e.target.value as DocumentType })
-                    markDirty()
-                  }}
-                  className={inputClass}
-                  required
-                >
-                  <option value="">Select type</option>
-                  <option value="offer_letter">Offer Letter</option>
-                  <option value="id_proof">ID Proof</option>
-                  <option value="address_proof">Address Proof</option>
-                  <option value="experience_certificate">Experience Certificate</option>
-                  <option value="salary_slip">Salary Slip</option>
-                  <option value="policy">Policy</option>
-                  <option value="other">Other</option>
-                </select>
-              </FormField>
-
-              <FormField
-                label="Title"
-                required
-                hint={titleError ? <p className="mt-1 text-xs text-error">{titleError}</p> : undefined}
-              >
-                <input
-                  type="text"
-                  value={uploadForm.title}
-                  onChange={(e) => {
-                    const original = e.target.value
-                    const sanitized = sanitizeTitleInput(original)
-                    const lengthMsg = validateInputLength(sanitized, 'title')
-                    const invalidMsg = validateTitleInput(original)
-                    setTitleError(lengthMsg || invalidMsg)
-                    setUploadForm({ ...uploadForm, title: sanitized })
-                    markDirty()
-                  }}
-                  className={inputClass}
-                  placeholder="Enter document title"
-                  maxLength={MAX_TITLE_LENGTH}
-                  required
-                />
-              </FormField>
-
-              <FormField
-                label="File"
-                required
-                hint={
-                  uploadForm.file ? (
-                    <p className="mt-1 break-all text-xs text-neutral-500">
-                      Selected: {uploadForm.file.name} ({formatSize(uploadForm.file.size)})
-                    </p>
-                  ) : undefined
-                }
-              >
-                <input
-                  type="file"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0] || null
-                    const derivedTitle = file ? uploadForm.title || file.name : uploadForm.title
-                    const sanitizedTitle = derivedTitle ? sanitizeTitleInput(derivedTitle) : derivedTitle
-                    const lengthMsg = sanitizedTitle ? validateInputLength(sanitizedTitle, 'title') : null
-                    const invalidMsg = derivedTitle ? validateTitleInput(derivedTitle) : null
-                    setTitleError(lengthMsg || invalidMsg)
-                    setUploadForm({ ...uploadForm, file, title: sanitizedTitle || '' })
-                    markDirty()
-                  }}
-                  className={`${inputClass} file:mr-3 file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-primary`}
-                  required
-                />
-              </FormField>
-
-              {isOrgOrAdmin && (
-                <label className="flex cursor-pointer select-none items-center gap-2 text-sm font-medium text-neutral-700">
-                  <input
-                    type="checkbox"
-                    checked={uploadForm.is_confidential}
-                    onChange={(e) => {
-                      setUploadForm({ ...uploadForm, is_confidential: e.target.checked })
-                      markDirty()
-                    }}
-                    className="h-4 w-4 rounded text-primary focus:ring-primary"
-                  />
-                  Mark as confidential
-                </label>
-              )}
-
-              <FormField label="Expiry Date (Optional)">
-                <input
-                  type="date"
-                  value={uploadForm.expiry_date}
-                  onChange={(e) => {
-                    setUploadForm({ ...uploadForm, expiry_date: e.target.value })
-                    markDirty()
-                  }}
-                  min={new Date().toISOString().split('T')[0]}
-                  className={inputClass}
-                />
-              </FormField>
-            </div>
-
-            <div className="flex flex-shrink-0 flex-col-reverse gap-2 border-t border-neutral-200 bg-neutral-50 px-4 py-3 sm:flex-row sm:justify-end sm:gap-3 sm:px-6 sm:py-4">
-              <button
-                onClick={handleCloseUploadModal}
-                className="rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-sm font-medium text-neutral-700 hover:bg-neutral-50 cursor-pointer"
-              >
+        <Modal
+          isOpen
+          onClose={handleCloseUploadModal}
+          title="Upload Document"
+          size="sm"
+          footer={
+            <ModalActions>
+              <Button variant="secondary" size="sm" onClick={handleCloseUploadModal}>
                 Cancel
-              </button>
-              <button
-                onClick={handleUpload}
-                disabled={!canSubmitUpload}
-                className="flex items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-              >
+              </Button>
+              <Button size="sm" onClick={handleUpload} disabled={!canSubmitUpload}>
                 {isUploading ? (
                   <>
                     <i className="fas fa-spinner fa-spin mr-2"></i>
@@ -1007,10 +841,129 @@ export default function EmployeeDocuments() {
                 ) : (
                   'Upload'
                 )}
-              </button>
-            </div>
+              </Button>
+            </ModalActions>
+          }
+        >
+          <div className="space-y-3">
+            {isOrgOrAdmin && (
+              <FormField label="Employee" required>
+                <Select
+                  value={uploadForm.employee_id}
+                  onChange={(e) => {
+                    setUploadForm({ ...uploadForm, employee_id: e.target.value })
+                    markDirty()
+                  }}
+                  required
+                >
+                  <option value="">Select employee</option>
+                  {employees.map((emp) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.name}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+            )}
+
+            <FormField label="Document Type" required>
+              <Select
+                value={uploadForm.document_type}
+                onChange={(e) => {
+                  setUploadForm({ ...uploadForm, document_type: e.target.value as DocumentType })
+                  markDirty()
+                }}
+                required
+              >
+                <option value="">Select type</option>
+                <option value="offer_letter">Offer Letter</option>
+                <option value="id_proof">ID Proof</option>
+                <option value="address_proof">Address Proof</option>
+                <option value="experience_certificate">Experience Certificate</option>
+                <option value="salary_slip">Salary Slip</option>
+                <option value="policy">Policy</option>
+                <option value="other">Other</option>
+              </Select>
+            </FormField>
+
+            <FormField
+              label="Title"
+              required
+              hint={titleError ? <p className="mt-1 text-xs text-error">{titleError}</p> : undefined}
+            >
+              <Input
+                value={uploadForm.title}
+                onChange={(e) => {
+                  const original = e.target.value
+                  const sanitized = sanitizeTitleInput(original)
+                  const lengthMsg = validateInputLength(sanitized, 'title')
+                  const invalidMsg = validateTitleInput(original)
+                  setTitleError(lengthMsg || invalidMsg)
+                  setUploadForm({ ...uploadForm, title: sanitized })
+                  markDirty()
+                }}
+                placeholder="Enter document title"
+                maxLength={MAX_TITLE_LENGTH}
+                required
+              />
+            </FormField>
+
+            <FormField
+              label="File"
+              required
+              hint={
+                uploadForm.file ? (
+                  <p className="mt-1 break-all text-xs text-neutral-500">
+                    Selected: {uploadForm.file.name} ({formatSize(uploadForm.file.size)})
+                  </p>
+                ) : undefined
+              }
+            >
+              <input
+                type="file"
+                onChange={(e) => {
+                  const file = e.target.files?.[0] || null
+                  const derivedTitle = file ? uploadForm.title || file.name : uploadForm.title
+                  const sanitizedTitle = derivedTitle ? sanitizeTitleInput(derivedTitle) : derivedTitle
+                  const lengthMsg = sanitizedTitle ? validateInputLength(sanitizedTitle, 'title') : null
+                  const invalidMsg = derivedTitle ? validateTitleInput(derivedTitle) : null
+                  setTitleError(lengthMsg || invalidMsg)
+                  setUploadForm({ ...uploadForm, file, title: sanitizedTitle || '' })
+                  markDirty()
+                }}
+                className={`${inputClass} file:mr-3 file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-primary`}
+                required
+              />
+            </FormField>
+
+            {isOrgOrAdmin && (
+              <label className="flex cursor-pointer select-none items-center gap-2 text-sm font-medium text-neutral-700">
+                <input
+                  type="checkbox"
+                  checked={uploadForm.is_confidential}
+                  onChange={(e) => {
+                    setUploadForm({ ...uploadForm, is_confidential: e.target.checked })
+                    markDirty()
+                  }}
+                  className="h-4 w-4 rounded text-primary focus:ring-primary"
+                />
+                Mark as confidential
+              </label>
+            )}
+
+            <FormField label="Expiry Date (Optional)">
+              <Input
+                type="date"
+                value={uploadForm.expiry_date}
+                onChange={(e) => {
+                  setUploadForm({ ...uploadForm, expiry_date: e.target.value })
+                  markDirty()
+                }}
+                min={new Date().toISOString().split('T')[0]}
+              />
+            </FormField>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

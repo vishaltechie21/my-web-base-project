@@ -4,6 +4,7 @@ import Loader from '@shared/components/Loader'
 import SidebarNav from './SidebarNav'
 import HRMSSidebarNav from './HRMSSidebarNav'
 import AccountsSidebarNav from './AccountsSidebarNav'
+import HospitalSidebarNav from './HospitalSidebarNav'
 import NotificationCentre from '@shared/components/NotificationCentre'
 import ProfileDropdown from './ProfileDropdown'
 import Avatar from '@shared/components/Avatar'
@@ -19,18 +20,23 @@ import CallOverlay from '@crm/calls/components/CallOverlay'
 import Swal from 'sweetalert2'
 import { usePermissions } from '@core/auth/permissions-context'
 import { useAuthorizationAccess } from '@core/auth/authorization-context'
-import { canAccessCrmModule, canAccessHrmsModule, resolveCrmEntryRoute } from '@shared/utils/resolveHomeRoute'
+import { resolveHospitalHome } from '@shared/utils/hospitalNav'
+import { canAccessCrmModule, canAccessHospitalModule, canAccessHrmsModule, resolveCrmEntryRoute } from '@shared/utils/resolveHomeRoute'
 import GlobalBirthdayBanner from './GlobalBirthdayBanner'
 import { ActivityTracker } from './ActivityTracker'
 import VLogoLoader from '@shared/components/VLogoLoader'
 import { TabsProvider } from '@app/providers/TabsContext'
 import WorkspaceTabBar from './tabs/WorkspaceTabBar'
 import TableCompactEnhancer from './TableCompactEnhancer'
+import GlobalCommandPalette from './GlobalCommandPalette'
+import { clearStoredSession } from '@core/auth/sessionPersistence'
+import { readStoredSessionRaw } from '@core/http/api'
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false)
   const [addNewOpen, setAddNewOpen] = useState(false)
+  const [commandOpen, setCommandOpen] = useState(false)
   
   const [autoSidebarMode, setAutoSidebarMode] = useState(true)
   const [userData, setUserData] = useState<{
@@ -54,9 +60,27 @@ export default function AppLayout() {
   const showCrmModule = canAccessCrmModule(profile ?? null, hasPermission, hasFeature, can)
   const showHrmsModule = canAccessHrmsModule(profile ?? null, hasPermission, hasFeature)
   const showAccountsModule = true
-  const showModuleToggle = true
+  const showHospitalModule = canAccessHospitalModule(profile ?? null, hasPermission, hasFeature)
+  // A nurse or doctor whose login is for the hospital alone has nothing to switch to.
+  const showModuleToggle =
+    !showHospitalModule ||
+    showCrmModule ||
+    showHrmsModule ||
+    profile?.role === 'organization' ||
+    profile?.role === 'administrator'
 
   const location = useLocation()
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setCommandOpen((prev) => !prev)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   const pageHint = useMemo(() => {
     const path = location.pathname
@@ -93,7 +117,7 @@ export default function AppLayout() {
   )
 
   const updateUserFromSession = useCallback(() => {
-    const savedSession = localStorage.getItem('user_session')
+    const savedSession = readStoredSessionRaw()
     if (savedSession) {
       try {
         const parsed = JSON.parse(savedSession)
@@ -105,7 +129,7 @@ export default function AppLayout() {
         })
       } catch (e) {
         console.error('Error parsing session:', e)
-        localStorage.removeItem('user_session')
+        clearStoredSession()
       }
     }
   }, [normalizeRole])
@@ -484,6 +508,14 @@ export default function AppLayout() {
           </aside>
         )}
 
+        {activeModule === 'hospital' && (
+          <aside
+            className={`hidden lg:flex lg:flex-col shrink-0 h-dvh sticky top-0 z-[45] overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
+          >
+            <HospitalSidebarNav isMobile={false} />
+          </aside>
+        )}
+
         
         {sidebarOpen && (
           <div className="fixed inset-0 z-[100] lg:hidden" aria-hidden="true">
@@ -509,7 +541,7 @@ export default function AppLayout() {
                       alt={displayName}
                       className="w-8 h-8 object-cover rounded-lg border border-white/80 shadow-sm"
                       onError={(e) => {
-                        (e.target as HTMLImageElement).src = '/logo.png'
+                        (e.target as HTMLImageElement).src = '/icons/v-logo.png'
                       }}
                     />
                   ) : displayName ? (
@@ -532,6 +564,8 @@ export default function AppLayout() {
                   <HRMSSidebarNav onNavigate={() => setSidebarOpen(false)} isMobile={true} />
                 ) : activeModule === 'accounts' ? (
                   <AccountsSidebarNav onNavigate={() => setSidebarOpen(false)} isMobile={true} />
+                ) : activeModule === 'hospital' ? (
+                  <HospitalSidebarNav onNavigate={() => setSidebarOpen(false)} isMobile={true} />
                 ) : (
                   <SidebarNav onNavigate={() => setSidebarOpen(false)} isMobile={true} />
                 )}
@@ -573,7 +607,7 @@ export default function AppLayout() {
               {/* Page Breadcrumb / Navigation Info */}
               <div className="hidden lg:flex flex-col justify-center min-w-0">
                 <div className="flex items-center gap-1.5 text-[9px] font-bold text-neutral-400 uppercase tracking-widest leading-none">
-                  <span>{activeModule === 'accounts' ? 'ACCOUNTS' : isHRMSModule ? 'HRMS' : 'CRM'}</span>
+                  <span>{activeModule === 'accounts' ? 'ACCOUNTS' : activeModule === 'hospital' ? 'HOSPITAL' : isHRMSModule ? 'HRMS' : 'CRM'}</span>
                   <i className="fa-solid fa-chevron-right text-[7px] opacity-60" />
                   <span className="text-primary font-bold">{pageHint}</span>
                 </div>
@@ -674,6 +708,25 @@ export default function AppLayout() {
                       <span className="hidden sm:inline">ACCOUNTS</span>
                     </button>
                   )}
+
+                  {/* Hospital tab */}
+                  {showHospitalModule && (
+                    <button
+                      onClick={async () => {
+                        const ok = await attemptNavigation(resolveHospitalHome(hasPermission) ?? '/hospital')
+                        if (ok) setActiveModule('hospital')
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all cursor-pointer ${
+                        activeModule === 'hospital'
+                          ? 'bg-white text-primary shadow-sm border border-primary/10'
+                          : 'text-neutral-500 hover:text-neutral-700'
+                      }`}
+                      title="Switch to Hospital"
+                    >
+                      <i className="fa-solid fa-house-medical text-[10px]" />
+                      <span className="hidden sm:inline">HOSPITAL</span>
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -711,6 +764,21 @@ export default function AppLayout() {
 
 
 
+              {/* Quick Search (Ctrl+K) */}
+              <button
+                type="button"
+                onClick={() => setCommandOpen(true)}
+                className="inline-flex items-center gap-2 rounded-xl border border-neutral-200/90 bg-white px-2.5 py-1 text-xs text-neutral-500 shadow-2xs transition hover:border-primary/40 hover:text-neutral-800 cursor-pointer"
+                title="Search menu (Ctrl+K)"
+                aria-label="Open quick search menu"
+              >
+                <i className="fa-solid fa-magnifying-glass text-[11px] text-neutral-400" aria-hidden />
+                <span className="hidden md:inline font-medium">Search...</span>
+                <kbd className="hidden sm:inline rounded border border-neutral-200 bg-neutral-50 px-1 py-0.5 font-mono text-[9px] font-bold text-neutral-400">
+                  Ctrl K
+                </kbd>
+              </button>
+
               {/* Notifications */}
               <NotificationCentre />
 
@@ -738,6 +806,20 @@ export default function AppLayout() {
           </div>
           <CallOverlay />
           <TableCompactEnhancer />
+          <GlobalCommandPalette
+            open={commandOpen}
+            onClose={() => setCommandOpen(false)}
+            allowedModules={{
+              crm: showCrmModule,
+              hrms: showHrmsModule,
+              accounts: showAccountsModule,
+              hospital: showHospitalModule,
+            }}
+            onSelect={async (path, mod) => {
+              const ok = await attemptNavigation(path)
+              if (ok) setActiveModule(mod)
+            }}
+          />
         </main>
       </div>
     </div>

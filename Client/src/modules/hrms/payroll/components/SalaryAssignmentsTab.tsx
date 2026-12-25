@@ -20,6 +20,7 @@ import {
   useSalaryStructures,
 } from '../hooks/usePayrollQueries';
 import AssignSalaryModal from './AssignSalaryModal';
+import { Button, Modal } from '@shared/components/ui';
 
 interface SalaryAssignmentsTabProps {
   organizationId: string;
@@ -639,106 +640,92 @@ export default function SalaryAssignmentsTab({
 
       {/* Revision History Modal */}
       {historyEmployee && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
-            <div className="bg-[#F4FBF9] border-b border-[#E2F2EE] px-5 py-3.5 flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-bold text-neutral-900">
-                  Salary Revision History — {historyEmployee.name}
-                </h3>
-                <p className="text-xs text-neutral-500">
-                  Chronological salary structure assignments & Admin approval log
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setHistoryEmployee(null)}
-                className="text-neutral-400 hover:text-neutral-700 p-1.5 rounded-lg cursor-pointer"
-              >
-                <i className="fas fa-times" />
-              </button>
-            </div>
-
-            <div className="p-5 overflow-y-auto space-y-3">
-              {canManagePayroll && (
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const empId = historyEmployee.id;
-                      setHistoryEmployee(null);
-                      setEditingAssignment(null);
-                      setInitialEmpId(empId);
-                      setAssignModalMode('single');
-                      setAssignModalOpen(true);
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-[#0D9488] text-white text-xs font-semibold cursor-pointer"
-                  >
-                    + New Salary Revision
-                  </button>
-                </div>
-              )}
-
-              {historyRows.map((rev) => (
-                <div
-                  key={rev.id}
-                  className="p-3.5 rounded-xl border border-neutral-200 bg-white flex flex-wrap items-center justify-between gap-3"
+        <Modal
+          isOpen
+          onClose={() => setHistoryEmployee(null)}
+          title={<>Salary Revision History — {historyEmployee.name}</>}
+          subtitle="Chronological salary structure assignments & Admin approval log"
+          size="lg"
+          closeOnBackdrop={false}
+        >
+          <div className="space-y-3">
+            {canManagePayroll && (
+              <div className="flex justify-end">
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    const empId = historyEmployee.id;
+                    setHistoryEmployee(null);
+                    setEditingAssignment(null);
+                    setInitialEmpId(empId);
+                    setAssignModalMode('single');
+                    setAssignModalOpen(true);
+                  }}
                 >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-bold text-neutral-900">
-                        {rev.structure?.name || 'Structure'}
-                      </span>
-                      {getApprovalBadge(rev.approval_status)}
-                    </div>
-                    <div className="text-xs text-neutral-700">
-                      {rev.ctc_annual > 0
-                        ? `Annual CTC: ₹${Number(rev.ctc_annual).toLocaleString('en-IN')}`
-                        : `Monthly Gross: ₹${Number(rev.gross_monthly || 0).toLocaleString('en-IN')}`}
-                      {' • '}
-                      <span className="font-mono">
-                        {rev.effective_from.slice(0, 10)} →{' '}
-                        {rev.effective_to ? rev.effective_to.slice(0, 10) : 'Present'}
-                      </span>
-                    </div>
-                    {rev.revision_reason && (
-                      <div className="text-[11px] text-neutral-500">
-                        Note: {rev.revision_reason}
-                      </div>
-                    )}
-                    {rev.approval_status === 'rejected' && rev.approval_meta?.reason && (
-                      <div className="text-[11px] text-rose-600">
-                        Rejected: {rev.approval_meta.reason}
-                      </div>
-                    )}
-                  </div>
+                  + New Salary Revision
+                </Button>
+              </div>
+            )}
 
-                  <div className="flex items-center gap-1.5">
-                    {rev.approval_status === 'pending' && isAdminApprover && (
-                      <button
-                        type="button"
-                        onClick={() => handleApprove(rev)}
-                        className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold cursor-pointer"
-                      >
-                        Approve
-                      </button>
-                    )}
-                    {canManagePayroll && rev.approval_status !== 'approved' && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteAssignment(rev)}
-                        className="p-1.5 text-neutral-400 hover:text-rose-600 rounded-lg cursor-pointer"
-                        title="Delete Revision"
-                      >
-                        <i className="fas fa-trash-alt text-xs" />
-                      </button>
-                    )}
+            {historyRows.map((rev) => (
+              <div
+                key={rev.id}
+                className="p-3.5 rounded-lg border border-neutral-200 bg-white flex flex-wrap items-center justify-between gap-3"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-bold text-neutral-900">
+                      {rev.structure?.name || 'Structure'}
+                    </span>
+                    {getApprovalBadge(rev.approval_status)}
                   </div>
+                  <div className="text-xs text-neutral-700">
+                    {rev.ctc_annual > 0
+                      ? `Annual CTC: ₹${Number(rev.ctc_annual).toLocaleString('en-IN')}`
+                      : `Monthly Gross: ₹${Number(rev.gross_monthly || 0).toLocaleString('en-IN')}`}
+                    {' • '}
+                    <span className="font-mono">
+                      {rev.effective_from.slice(0, 10)} →{' '}
+                      {rev.effective_to ? rev.effective_to.slice(0, 10) : 'Present'}
+                    </span>
+                  </div>
+                  {rev.revision_reason && (
+                    <div className="text-[11px] text-neutral-500">
+                      Note: {rev.revision_reason}
+                    </div>
+                  )}
+                  {rev.approval_status === 'rejected' && rev.approval_meta?.reason && (
+                    <div className="text-[11px] text-rose-600">
+                      Rejected: {rev.approval_meta.reason}
+                    </div>
+                  )}
                 </div>
-              ))}
-            </div>
+
+                <div className="flex items-center gap-1.5">
+                  {rev.approval_status === 'pending' && isAdminApprover && (
+                    <button
+                      type="button"
+                      onClick={() => handleApprove(rev)}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold cursor-pointer"
+                    >
+                      Approve
+                    </button>
+                  )}
+                  {canManagePayroll && rev.approval_status !== 'approved' && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteAssignment(rev)}
+                      className="p-1.5 text-neutral-400 hover:text-rose-600 rounded-lg cursor-pointer"
+                      title="Delete Revision"
+                    >
+                      <i className="fas fa-trash-alt text-xs" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

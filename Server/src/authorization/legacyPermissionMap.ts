@@ -1,5 +1,24 @@
+import { MODULE_ACTION_TO_LEGACY } from './moduleActionMap.js';
+
+/**
+ * Hospital and accounts permissions, read from the route map instead of being
+ * listed a second time. This catalog is what sign-in sends to the client, so a
+ * permission missing here works on the server but its screens never appear.
+ */
+function permissionsOfModules(prefixes: string[]): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const [key, legacy] of Object.entries(MODULE_ACTION_TO_LEGACY)) {
+    if (!prefixes.some((prefix) => key.startsWith(prefix))) continue;
+    for (const permission of Array.isArray(legacy) ? legacy : [legacy]) {
+      result[permission] ??= key;
+    }
+  }
+  return result;
+}
+
 /** Maps legacy users.permissions[] strings to canonical module.action keys (in-code catalog). */
 export const LEGACY_TO_PERMISSION_KEY: Record<string, string> = {
+  ...permissionsOfModules(['hospital.', 'accounts.']),
   transfer_agents: 'users.transfer',
   delete_managers: 'users.delete_managers',
   delete_agents: 'users.delete_agents',

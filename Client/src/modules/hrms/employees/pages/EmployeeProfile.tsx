@@ -37,6 +37,7 @@ import EditEmployeeModal from './EditEmployeeModal'
 import TransferAgentsModal from '@shared/components/TransferAgentsModal'
 import { createEmployeeTimelineEvent } from '@shared/utils/employeeTimelineUtils'
 import ScrollableTabs from '@shared/components/ui/ScrollableTabs'
+import { Button, Modal, ModalActions } from '@shared/components/ui'
 
 type TabKey = 'overview' | 'timeline' | 'payroll'
 
@@ -585,84 +586,62 @@ function EmployeeFeatureManagementModal({
   )
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
-      <div
-        className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{ backgroundColor: 'var(--color-background-overlay)' }}
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      <div className="relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl sm:max-w-2xl sm:rounded-xl">
-        <div className="flex-shrink-0 bg-gradient-to-r from-primary to-primary/80 px-5 py-4 text-white sm:px-6">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="text-lg font-bold sm:text-xl">Manage Features</h2>
-              <p className="truncate text-sm text-white/80">{employee.name}</p>
-            </div>
-            <button
-              onClick={onClose}
-              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-white transition-colors hover:bg-white/10 cursor-pointer"
-              disabled={saving}
-              aria-label="Close"
-            >
-              <i className="fas fa-times text-lg"></i>
-            </button>
-          </div>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
-          <p className="mb-4 text-sm text-neutral-600">
-            Grant access to CRM and HRMS features for this employee. Changes respect the
-            organization&apos;s enabled feature modules.
-          </p>
-          <div className="space-y-3">
-            {availableFeatures.map((feature) => (
-              <label
-                key={feature}
-                htmlFor={feature}
-                className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors sm:p-4 ${
-                  selectedFeatures.includes(feature)
-                    ? 'border-primary/40 bg-primary/5'
-                    : 'border-neutral-200 hover:bg-neutral-50'
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  id={feature}
-                  checked={selectedFeatures.includes(feature)}
-                  onChange={() => handleFeatureToggle(feature)}
-                  disabled={saving}
-                  className="mt-1 h-4 w-4 rounded border-neutral-300 text-primary focus:ring-primary"
-                />
-                <div className="min-w-0 flex-1">
-                  <span className="text-sm font-medium text-neutral-900">
-                    {feature.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase())}
-                  </span>
-                  <p className="mt-0.5 text-sm text-neutral-500">{FEATURE_DESCRIPTIONS[feature]}</p>
-                </div>
-              </label>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex flex-shrink-0 flex-col-reverse gap-2 border-t border-neutral-200 bg-neutral-50 px-4 py-3 sm:flex-row sm:justify-end sm:px-6 sm:py-4">
-          <button
+    <Modal
+      isOpen
+      onClose={onClose}
+      title="Manage Features"
+      subtitle={employee.name}
+      size="lg"
+      disableDismiss={saving}
+      footer={
+        <ModalActions>
+          <Button type="button"
             onClick={onClose}
-            className="rounded-lg bg-neutral-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-neutral-700 disabled:opacity-50 cursor-pointer"
+            variant="secondary" size="sm"
             disabled={saving}
           >
             Cancel
-          </button>
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            className="rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-          >
+          </Button>
+          <Button size="sm" onClick={handleSave} disabled={saving}>
             {saving ? 'Saving...' : 'Save Features'}
-          </button>
+          </Button>
+        </ModalActions>
+      }
+    >
+      <div>
+        <p className="mb-4 text-sm text-neutral-600">
+          Grant access to CRM and HRMS features for this employee. Changes respect the
+          organization&apos;s enabled feature modules.
+        </p>
+        <div className="space-y-3">
+          {availableFeatures.map((feature) => (
+            <label
+              key={feature}
+              htmlFor={feature}
+              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors sm:p-4 ${
+                selectedFeatures.includes(feature)
+                  ? 'border-primary/40 bg-primary/5'
+                  : 'border-neutral-200 hover:bg-neutral-50'
+              }`}
+            >
+              <input
+                type="checkbox"
+                id={feature}
+                checked={selectedFeatures.includes(feature)}
+                onChange={() => handleFeatureToggle(feature)}
+                disabled={saving}
+                className="mt-1 h-4 w-4 rounded border-neutral-300 text-primary focus:ring-primary"
+              />
+              <div className="min-w-0 flex-1">
+                <span className="text-sm font-medium text-neutral-900">
+                  {feature.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase())}
+                </span>
+                <p className="mt-0.5 text-sm text-neutral-500">{FEATURE_DESCRIPTIONS[feature]}</p>
+              </div>
+            </label>
+          ))}
         </div>
       </div>
-    </div>
+    </Modal>
   )
 }

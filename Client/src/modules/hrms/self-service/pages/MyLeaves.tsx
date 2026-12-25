@@ -8,6 +8,7 @@ import FormField from '@shared/components/ui/FormField'
 import StatusBadge from '@shared/components/ui/StatusBadge'
 import { StatCardRow } from '@shared/components/StatCards'
 import { toast } from 'sonner'
+import { Button, Input, Modal, Select, Textarea } from '@shared/components/ui'
 
 export default function MyLeaves() {
   const { data: profile } = useProfile()
@@ -261,91 +262,76 @@ export default function MyLeaves() {
 
       {/* 4. Apply Leave Responsive Modal: bottom-sheet <768px, centered dialog >=768px */}
       {isApplyDrawerOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-lg rounded-t-2xl sm:rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
-              <div>
-                <h3 className="text-base font-bold text-neutral-900">Apply for Leave</h3>
-                <p className="text-xs text-neutral-500 mt-0.5">Submit a time-off application to your reporting manager.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsApplyDrawerOpen(false)}
-                className="p-2 text-neutral-400 hover:text-neutral-600 rounded-lg cursor-pointer"
+        <Modal
+          isOpen
+          onClose={() => setIsApplyDrawerOpen(false)}
+          title="Apply for Leave"
+          subtitle="Submit a time-off application to your reporting manager."
+          size="md"
+          closeOnBackdrop={false}
+        >
+          <form id="apply-leave-form" onSubmit={handleApply} className="space-y-3">
+            <FormField label="Select Leave Type" required>
+              <Select
+                value={formData.leave_type_id}
+                onChange={(e) => setFormData({ ...formData, leave_type_id: e.target.value })}
+                required
               >
-                <i className="fa-solid fa-xmark" />
-              </button>
-            </div>
+                {leaveTypes.map((lt) => (
+                  <option key={lt.id} value={lt.id}>
+                    {lt.name} (Max {lt.max_days_per_year} days/yr)
+                  </option>
+                ))}
+              </Select>
+            </FormField>
 
-            <form id="apply-leave-form" onSubmit={handleApply} className="space-y-4 pt-4">
-              <FormField label="Select Leave Type" required>
-                <select
-                  value={formData.leave_type_id}
-                  onChange={(e) => setFormData({ ...formData, leave_type_id: e.target.value })}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <FormField label="Start Date" required>
+                <Input
+                  type="date"
+                  value={formData.start_date}
+                  onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
                   required
-                  className="w-full text-xs px-3.5 py-2.5 border border-neutral-300 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 bg-white text-neutral-900"
-                >
-                  {leaveTypes.map((lt) => (
-                    <option key={lt.id} value={lt.id}>
-                      {lt.name} (Max {lt.max_days_per_year} days/yr)
-                    </option>
-                  ))}
-                </select>
-              </FormField>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <FormField label="Start Date" required>
-                  <input
-                    type="date"
-                    value={formData.start_date}
-                    onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
-                    required
-                    className="w-full text-xs px-3.5 py-2.5 border border-neutral-300 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 bg-white text-neutral-900 font-mono"
-                  />
-                </FormField>
-
-                <FormField label="End Date" required>
-                  <input
-                    type="date"
-                    value={formData.end_date}
-                    onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
-                    required
-                    className="w-full text-xs px-3.5 py-2.5 border border-neutral-300 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 bg-white text-neutral-900 font-mono"
-                  />
-                </FormField>
-              </div>
-
-              <FormField label="Reason for Leave" required hint="Provide a clear description for manager review.">
-                <textarea
-                  rows={4}
-                  value={formData.reason}
-                  onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
-                  required
-                  placeholder="e.g. Attending a family wedding out of town..."
-                  className="w-full text-xs px-3.5 py-2.5 border border-neutral-300 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 bg-white text-neutral-900 resize-y"
+                  className="font-mono"
                 />
               </FormField>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-200">
-                <button
-                  type="button"
-                  onClick={() => setIsApplyDrawerOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-neutral-600 hover transition cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting || !formData.reason.trim()}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-teal-600 text-white font-semibold text-xs hover:bg-teal-700 disabled:opacity-50 transition cursor-pointer"
-                >
-                  {submitting && <i className="fa-solid fa-circle-notch fa-spin text-xs" />}
-                  <span>{submitting ? 'Submitting...' : 'Submit Application'}</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+              <FormField label="End Date" required>
+                <Input
+                  type="date"
+                  value={formData.end_date}
+                  onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
+                  required
+                  className="font-mono"
+                />
+              </FormField>
+            </div>
+
+            <FormField label="Reason for Leave" required hint="Provide a clear description for manager review.">
+              <Textarea
+                rows={4}
+                value={formData.reason}
+                onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
+                required
+                placeholder="e.g. Attending a family wedding out of town..."
+              />
+            </FormField>
+
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-200">
+              <Button
+                type="button"
+                onClick={() => setIsApplyDrawerOpen(false)}
+                variant="secondary" size="sm"
+              >
+                Cancel
+              </Button>
+              <Button size="sm" type="submit" disabled={submitting || !formData.reason.trim()}>
+                {submitting && <i className="fa-solid fa-circle-notch fa-spin text-xs" />}
+                <span>{submitting ? 'Submitting...' : 'Submit Application'}</span>
+              </Button>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   )

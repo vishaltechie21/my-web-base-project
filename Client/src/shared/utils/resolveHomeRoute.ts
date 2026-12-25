@@ -10,6 +10,7 @@ import { canAccessFeatureModule } from './featureAccess';
 import { canUserViewInventoryProjects } from './unitsAccess';
 import { getCanonicalRoute } from './canonicalRoutes';
 import { CRM_FEATURES } from './features';
+import { resolveHospitalHome } from './hospitalNav';
 
 const CORE_CRM_FEATURES = CRM_FEATURES.filter((f) => f !== 'support_tickets');
 
@@ -61,6 +62,9 @@ export function resolveHomeRoute(
     if (hasFeature('hrms')) {
       return '/hrms';
     }
+    if (hasFeature('hospital')) {
+      return resolveHospitalHome(hasPermission) ?? '/no-access';
+    }
     return '/no-access';
   }
   if (profile.role === 'channel_partner') {
@@ -107,6 +111,12 @@ export function resolveHomeRoute(
     {
       allowed: canAccessFeatureModule('team_management', hasFeature, hasPermission),
       path: getCanonicalRoute('/my-team', profile.role),
+    },
+    {
+      // Ahead of HRMS, so a nurse who can also see their own attendance still
+      // lands on their hospital work.
+      allowed: canAccessHospitalModule(profile, hasPermission, hasFeature),
+      path: resolveHospitalHome(hasPermission) ?? '/no-access',
     },
     {
       allowed:
@@ -260,6 +270,27 @@ export function canAccessHrmsModule(
       hasPermission('manage_manual_attendance') ||
       hasPermission('approve_leaves'))
   );
+}
+
+/**
+ * Hospital module access.
+ *
+ * Everyone needs a hospital screen they can open: holding only, say, pharmacy
+ * rights is enough to get in, and the guard and the server narrow it from
+ * there. Staff also need the `hospital` feature; for owners and administrators
+ * the permission check already accounts for it.
+ */
+export function canAccessHospitalModule(
+  profile: CrmUserProfile | null,
+  hasPermission: PermissionCheck,
+  hasFeature: FeatureCheck
+): boolean {
+  if (!profile) return false;
+
+  const isOwner = profile.role === 'administrator' || profile.role === 'organization';
+  if (!isOwner && !hasFeature('hospital')) return false;
+
+  return resolveHospitalHome(hasPermission) !== null;
 }
 
 export function canAccessCrmModule(

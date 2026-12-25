@@ -50,7 +50,7 @@ export default function CommunicationsTest() {
     try {
       new Notification(notificationTitle, {
         body: notificationBody,
-        icon: '/logo.png', // Assuming a logo exists
+        icon: '/icons/icon-192.png', // Assuming a logo exists
       });
     } catch (error) {
       console.error('Failed to show notification:', error);

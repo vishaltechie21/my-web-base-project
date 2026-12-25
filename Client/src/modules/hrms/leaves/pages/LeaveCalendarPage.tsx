@@ -34,6 +34,7 @@ import { FilterBar, type FilterSelectConfig } from '@shared/components/ui/Filter
 import EmployeeCell from '@shared/components/ui/EmployeeCell'
 import { LeaveTypeChip } from '@hrms/leaves/components/LeaveTypeChip'
 import { HolidayDetailsModal, HolidayFormModal, LeaveDetailsModal } from './LeaveModals'
+import { Button, Modal, ModalActions } from '@shared/components/ui'
 
 type StatusFilter = LeaveRequestStatus | 'all'
 
@@ -335,7 +336,7 @@ export default function LeaveCalendarPage() {
         timer: 1800,
         showConfirmButton: false,
         toast: true,
-        position: 'top-end',
+        position: 'bottom',
       })
       void loadCalendarData()
     } catch (error) {
@@ -373,7 +374,7 @@ export default function LeaveCalendarPage() {
         timer: 1800,
         showConfirmButton: false,
         toast: true,
-        position: 'top-end',
+        position: 'bottom',
       })
       void loadCalendarData()
     } catch (error) {
@@ -876,88 +877,64 @@ export default function LeaveCalendarPage() {
       )}
 
       {showMonthYearModal && (
-        <div
-          className="fixed inset-0 bg-neutral-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4"
-          onClick={() => setShowMonthYearModal(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="calendar-month-picker-title"
-        >
-          <div
-            className="bg-white rounded-xl shadow-xl border border-neutral-200 p-5 w-[340px] max-w-full"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between mb-4 pb-2.5 border-b border-neutral-100">
-              <h3 id="calendar-month-picker-title" className="text-base font-semibold text-neutral-900">
-                Select Month & Year
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowMonthYearModal(false)}
-                aria-label="Close modal"
-                className="p-1.5 text-neutral-500 hover:text-neutral-700 hover:bg-neutral-100 rounded-lg cursor-pointer"
-              >
-                <i className="fas fa-times" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="flex items-center justify-between bg-neutral-50 p-2 rounded-lg border border-neutral-200 mb-4">
-              <button
-                type="button"
-                onClick={() => setTempYear((prev) => prev - 1)}
-                aria-label="Previous year"
-                className="w-8 h-8 flex items-center justify-center bg-white rounded-md border border-neutral-200 hover:bg-neutral-100 text-neutral-700 cursor-pointer"
-              >
-                <i className="fas fa-chevron-left text-xs" aria-hidden="true" />
-              </button>
-              <span className="text-lg font-bold text-neutral-900 tabular-nums">{tempYear}</span>
-              <button
-                type="button"
-                onClick={() => setTempYear((prev) => prev + 1)}
-                aria-label="Next year"
-                className="w-8 h-8 flex items-center justify-center bg-white rounded-md border border-neutral-200 hover:bg-neutral-100 text-neutral-700 cursor-pointer"
-              >
-                <i className="fas fa-chevron-right text-xs" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 mb-4">
-              {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map(
-                (abbr, idx) => {
-                  const isSelected =
-                    tempYear === currentDate.getFullYear() && idx === currentDate.getMonth()
-                  return (
-                    <button
-                      key={abbr}
-                      type="button"
-                      onClick={() => {
-                        setCurrentDate(new Date(tempYear, idx, 1))
-                        setShowMonthYearModal(false)
-                      }}
-                      className={`py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${
-                        isSelected
-                          ? 'bg-[#0D9488] text-white border-[#0D9488]'
-                          : 'bg-white hover:bg-neutral-50 text-neutral-700 border-neutral-200'
-                      }`}
-                    >
-                      {abbr}
-                    </button>
-                  )
-                }
-              )}
-            </div>
-
-            <div className="flex justify-end pt-2 border-t border-neutral-100">
-              <button
-                type="button"
-                onClick={() => setShowMonthYearModal(false)}
-                className="px-3.5 py-1.5 border border-neutral-300 rounded-lg text-xs font-medium text-neutral-700 hover:bg-neutral-50 cursor-pointer"
-              >
+        <Modal
+          isOpen
+          onClose={() => setShowMonthYearModal(false)}
+          title="Select Month & Year"
+          size="md"
+          footer={
+            <ModalActions>
+              <Button variant="secondary" size="sm" onClick={() => setShowMonthYearModal(false)}>
                 Cancel
-              </button>
-            </div>
+              </Button>
+            </ModalActions>
+          }
+        >
+          <div className="flex items-center justify-between bg-neutral-50 rounded-lg border border-neutral-200 mb-2">
+            <button
+              type="button"
+              onClick={() => setTempYear((prev) => prev - 1)}
+              aria-label="Previous year"
+              className="w-8 h-8 flex items-center justify-center bg-white rounded-md border border-neutral-200 hover:bg-neutral-100 text-neutral-700 cursor-pointer"
+            >
+              <i className="fas fa-chevron-left text-xs" aria-hidden="true" />
+            </button>
+            <span className="text-lg font-bold text-neutral-900 tabular-nums">{tempYear}</span>
+            <button
+              type="button"
+              onClick={() => setTempYear((prev) => prev + 1)}
+              aria-label="Next year"
+              className="w-8 h-8 flex items-center justify-center bg-white rounded-md border border-neutral-200 hover:bg-neutral-100 text-neutral-700 cursor-pointer"
+            >
+              <i className="fas fa-chevron-right text-xs" aria-hidden="true" />
+            </button>
           </div>
-        </div>
+          <div className="grid grid-cols-3 gap-2 mb-2">
+            {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map(
+              (abbr, idx) => {
+                const isSelected =
+                  tempYear === currentDate.getFullYear() && idx === currentDate.getMonth()
+                return (
+                  <button
+                    key={abbr}
+                    type="button"
+                    onClick={() => {
+                      setCurrentDate(new Date(tempYear, idx, 1))
+                      setShowMonthYearModal(false)
+                    }}
+                    className={`py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${
+                      isSelected
+                        ? 'bg-[#0D9488] text-white border-[#0D9488]'
+                        : 'bg-white hover:bg-neutral-50 text-neutral-700 border-neutral-200'
+                    }`}
+                  >
+                    {abbr}
+                  </button>
+                )
+              }
+            )}
+          </div>
+        </Modal>
       )}
     </div>
   )

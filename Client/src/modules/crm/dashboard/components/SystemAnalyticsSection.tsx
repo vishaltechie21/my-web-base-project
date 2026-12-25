@@ -4,7 +4,6 @@ import type { CrmUserProfile } from '@shared/types/user'
 import type { DashboardMetrics, SystemAnalyticsData } from '@crm/dashboard/api/dashboardService'
 import { getRoleBasedRoute } from '@shared/utils/roleBasedRoutes'
 import StatCard from '@shared/components/StatCards'
-import Loader from '@shared/components/Loader'
 import MissedCallNotifications from '@crm/calls/components/MissedCallNotifications'
 
 interface TooltipPayloadItem {

@@ -19,6 +19,7 @@ import {
 } from '@shared/utils/zohoFilters';
 import { pageAgentsFromCallLogRows } from '@shared/utils/pageAgentOptions';
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
+import { FormField, Select, PageHeader } from '@shared/components/ui';
 
 interface CallFilters {
   dateRange: {
@@ -224,13 +225,6 @@ export default function MissedCalls() {
   };
 
   // Filter and pagination handlers
-  const _handleFilterChange = (key: keyof CallFilters, value: CallFilters[keyof CallFilters]) => {
-    setFilters(prev => ({
-      ...prev,
-      [key]: value
-    }));
-    setCurrentPage(1);
-  };
 
   const resetFilters = () => {
     setFilters({
@@ -571,54 +565,50 @@ export default function MissedCalls() {
         <div className="mx-auto w-full max-w-7xl">
 
           <div className="mb-8">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-error rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                  <i className="fas fa-phone-slash text-white text-xl"></i>
-                </div>
-                <h1 className="text-4xl font-bold text-neutral-800">Missed Calls</h1>
-              </div>
+            <PageHeader
+              title="Missed Calls"
+              icon="fas fa-phone-slash"
+              actions={
+                <div className="flex items-center gap-3">
+                  <div className="relative">
+                    <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                    <input
+                      type="text"
+                      placeholder="Search by phone..."
+                      value={searchInput}
+                      onChange={(e) => setSearchInput(e.target.value)}
+                      className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-96 font-medium"
+                    />
+                  </div>
 
-
-              <div className="flex items-center gap-3">
-                <div className="relative">
-                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                  <input
-                    type="text"
-                    placeholder="Search by phone..."
-                    value={searchInput}
-                    onChange={(e) => setSearchInput(e.target.value)}
-                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-96 font-medium"
-                  />
-                </div>
-
-                <div className="relative group">
-                  <button
-                    data-filter-toggle="true"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShowZohoFilters(!showZohoFilters);
-                    }}
-                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
-                      ? 'bg-white text-primary border-2 border-primary shadow-md'
-                      : 'bg-primary text-white border-2 border-primary hover:bg-primary-700 hover:shadow-lg'
-                      } relative`}
-                  >
-                    <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
-                    <span data-filter-toggle="true">
-                      {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
-                    </span>
-                    {activeZohoFiltersCount > 0 && (
-                      <span
-                        data-filter-toggle="true"
-                        className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-primary/10 text-primary' : 'bg-white/20 text-white'}`}>
-                        {activeZohoFiltersCount}
+                  <div className="relative group">
+                    <button
+                      data-filter-toggle="true"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowZohoFilters(!showZohoFilters);
+                      }}
+                      className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
+                        ? 'bg-white text-primary border-2 border-primary shadow-md'
+                        : 'bg-primary text-white border-2 border-primary hover:bg-primary-700 hover:shadow-lg'
+                        } relative`}
+                    >
+                      <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
+                      <span data-filter-toggle="true">
+                        {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
                       </span>
-                    )}
-                  </button>
+                      {activeZohoFiltersCount > 0 && (
+                        <span
+                          data-filter-toggle="true"
+                          className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-primary/10 text-primary' : 'bg-white/20 text-white'}`}>
+                          {activeZohoFiltersCount}
+                        </span>
+                      )}
+                    </button>
+                  </div>
                 </div>
-              </div>
-            </div>
+              }
+            />
             <p className="text-neutral-600 text-lg">
               View and manage all missed calls
             </p>
@@ -786,12 +776,8 @@ export default function MissedCalls() {
                         View {startIndex}-{endIndex} of total {totalCallsCount} calls
                       </p>
                     </div>
-                    <div className="flex items-center space-x-3 px-4 py-2 rounded-lg">
-                      <label className="text-sm font-semibold text-neutral-600 flex items-center gap-2">
-                        <i className="fas fa-list-ul text-neutral-400"></i>
-                        Show:
-                      </label>
-                      <select
+                    <FormField inline label="Show:">
+                      <Select
                         value={callLimit}
                         onChange={(e) => {
                           const nextValue = Number(e.target.value)
@@ -802,14 +788,14 @@ export default function MissedCalls() {
                           }
                           setCurrentPage(1); // Reset to first page when limit changes
                         }}
-                        className="px-4 py-1.5 bg-white border border-neutral-300 rounded-lg text-sm font-bold text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:border-neutral-400 cursor-pointer"
+                        className="font-bold"
                       >
                         <option value={10}>10 calls</option>
                         <option value={20}>20 calls</option>
                         <option value={50}>50 calls</option>
                         <option value={100}>100 calls</option>
-                      </select>
-                    </div>
+                      </Select>
+                    </FormField>
                   </div>
                 </div>
 

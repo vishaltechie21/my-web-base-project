@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { WebsiteManagementService } from '@crm/inventory/api/websiteManagementService';
 import { supabase } from '@core/supabase/client';
 import { API_BASE_URL } from '@core/http/api';
+import { Button, FormField, Input, Modal, Select } from '@shared/components/ui';
 
 interface AssignmentRule {
   id: string;
@@ -467,245 +468,207 @@ export default function WebsiteConfigModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-        
-        <div className="bg-primary text-white p-6 rounded-t-lg">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center">
-              <i className="fas fa-globe text-2xl mr-3"></i>
-              <h2 className="text-2xl font-bold">
-                {website ? 'Edit Website Configuration' : 'Configure Website'}
-              </h2>
-            </div>
-            <button
-              onClick={onClose}
-              className="text-white hover:text-neutral-200 transition-colors"
-              disabled={loading}
-            >
-              <i className="fas fa-times text-xl"></i>
-            </button>
+    <Modal
+      isOpen
+      onClose={onClose}
+      title={website ? 'Edit Website Configuration' : 'Configure Website'}
+      icon="fas fa-globe"
+      size="xl"
+      closeOnBackdrop={false}
+      disableDismiss={loading}
+    >
+      <form onSubmit={handleSubmit} className="space-y-3">
+        {error && (
+          <div className="mb-2 p-3 bg-error-light border border-error rounded text-error text-sm">
+            <i className="fas fa-exclamation-triangle mr-2"></i>
+            {error}
           </div>
-        </div>
-
-        
-        <form onSubmit={handleSubmit} className="p-6">
-          {error && (
-            <div className="mb-4 p-3 bg-error-light border border-error rounded text-error text-sm">
-              <i className="fas fa-exclamation-triangle mr-2"></i>
-              {error}
-            </div>
-          )}
+        )}
 
           
-          <div className="mb-4">
-            <label htmlFor="website-name" className="block text-sm font-medium text-neutral-700 mb-2">
-              Website Name <span className="text-error">*</span>
-            </label>
-            <input
-              id="website-name"
-              type="text"
-              value={websiteName}
-              onChange={(e) => setWebsiteName(e.target.value)}
-              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-              placeholder="e.g., Main Website"
+        <FormField label="Website Name" htmlFor="website-name" required>
+          <Input
+            id="website-name"
+            value={websiteName}
+            onChange={(e) => setWebsiteName(e.target.value)}
+            placeholder="e.g., Main Website"
+            required
+            disabled={loading}
+          />
+        </FormField>
+
+          
+        <FormField
+          label="Website URL"
+          htmlFor="website-url"
+          required
+          error={formFieldsError}
+          hint="Enter the full URL or path where leads originate from"
+        >
+          <div className="flex gap-2">
+            <Input
+              id="website-url"
+              value={websiteUrl}
+              onChange={(e) => {
+                setWebsiteUrl(e.target.value);
+                setFormFieldsResult(null);
+                setFormFieldsError(null);
+              }}
+              placeholder="e.g., example.com/contact or example.com/"
               required
               disabled={loading}
+              className="flex-1"
             />
-          </div>
-
-          
-          <div className="mb-4">
-            <label htmlFor="website-url" className="block text-sm font-medium text-neutral-700 mb-2">
-              Website URL <span className="text-error">*</span>
-            </label>
-            <div className="flex gap-2">
-              <input
-                id="website-url"
-                type="text"
-                value={websiteUrl}
-                onChange={(e) => {
-                  setWebsiteUrl(e.target.value);
-                  setFormFieldsResult(null);
-                  setFormFieldsError(null);
-                }}
-                className="flex-1 px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                placeholder="e.g., example.com/contact or example.com/"
-                required
-                disabled={loading}
-              />
-              <button
-                type="button"
-                onClick={handleCheckFields}
-                disabled={loading || checkingFields || !websiteUrl.trim()}
-                className="px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-              >
-                {checkingFields ? (
-                  <>
-                    <i className="fas fa-spinner fa-spin mr-2"></i>
-                    Checking...
-                  </>
-                ) : (
-                  <>
-                    <i className="fas fa-search mr-2"></i>
-                    Check Fields
-                  </>
-                )}
-              </button>
-            </div>
-            <p className="mt-1 text-sm text-neutral-500">
-              Enter the full URL or path where leads originate from
-            </p>
-
-            
-            {formFieldsError && (
-              <div className="mt-3 p-3 bg-error-light border border-error rounded text-error text-sm">
-                <i className="fas fa-exclamation-triangle mr-2"></i>
-                {formFieldsError}
-              </div>
-            )}
-
-            {formFieldsResult && (() => {
-              const payloads = generatePayload();
-              return (
-                <div className="mt-3 space-y-4">
-                  
-                  <div className="p-4 bg-neutral-50 border border-neutral-200 rounded-lg">
-                    <h3 className="text-sm font-semibold text-neutral-900 mb-3 flex items-center">
-                      <i className="fas fa-code w-4 h-4 mr-2 text-neutral-600"></i>
-                      Integration Payloads (Copy & Share with Developer)
-                    </h3>
-                    <p className="text-xs text-neutral-600 mb-4">
-                      Copy these payloads and send them to your developer to integrate into your website form submission.
-                    </p>
-
-                    
-                    <div className="mb-4">
-                      <div className="flex items-center justify-between mb-2">
-                        <label className="text-xs font-medium text-neutral-700">JSON Payload</label>
-                        {payloads.json && (
-                          <button
-                            id="copy-btn-json"
-                            onClick={() => copyToClipboard(payloads.json, 'json')}
-                            className="px-3 py-1 text-xs bg-primary text-white rounded hover:bg-primary-dark transition-colors flex items-center"
-                          >
-                            <i className="fas fa-copy mr-1"></i>
-                            Copy
-                          </button>
-                        )}
-                      </div>
-                      {payloads.json ? (
-                        <pre className="bg-neutral-900 text-neutral-100 p-3 rounded text-xs overflow-x-auto max-h-40 overflow-y-auto">
-                          <code>{payloads.json}</code>
-                        </pre>
-                      ) : (
-                        <div className="bg-neutral-200 p-3 rounded text-xs text-neutral-600">
-                          No fields detected. Please ensure the form fields have 'name' or 'id' attributes.
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="mt-4 p-3 bg-info/10 border border-info/20 rounded text-xs text-neutral-700">
-                      <i className="fas fa-info-circle mr-2 text-info"></i>
-                      <strong>Note:</strong>
-                      <ul className="mt-2 ml-4 list-disc space-y-1">
-                        <li>Replace <code className="bg-neutral-200 px-1 rounded">{'{{fieldName}}'}</code> placeholders with actual form field values.</li>
-                        <li><code className="bg-neutral-200 px-1 rounded">website</code> and <code className="bg-neutral-200 px-1 rounded">web_page</code> contain JavaScript expressions - evaluate them in your code (e.g., <code className="bg-neutral-200 px-1 rounded">website: window.location.origin</code>).</li>
-                        <li><code className="bg-neutral-200 px-1 rounded">subsource</code> is automatically detected from form name/URL. Modify as needed.</li>
-                      </ul>
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-          </div>
-
-          {/* Source Type Dropdown */}
-          <div className="mb-4">
-            <label htmlFor="source-type" className="block text-sm font-medium text-neutral-700 mb-2">
-              Source Type
-            </label>
-            <select
-              id="source-type"
-              value={sourceType}
-              onChange={(e) => {
-                setSourceType(e.target.value as 'lead' | 'job_application');
-                setSelectedRuleId('');
-              }}
-              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-              disabled={loading}
-            >
-              <option value="lead">Lead (CRM Lead Pipeline)</option>
-              <option value="job_application">Job Application (HRMS Recruitment)</option>
-            </select>
-            <p className="mt-1 text-sm text-neutral-500">
-              {sourceType === 'lead'
-                ? 'Form submissions from this website will create CRM leads'
-                : 'Form submissions from this website will create job applications in the HRMS recruitment'
-              }
-            </p>
-            {sourceType === 'job_application' && (
-              <div className="mt-2 p-3 bg-info/10 border border-info/20 rounded-lg text-xs text-neutral-700">
-                <i className="fas fa-info-circle mr-1.5 text-info"></i>
-                <strong>Job Application Mode:</strong> Incoming submissions will be treated as job applications, auto-assigned to HR users with the <strong>Recruitment</strong> permission, and appear in the HRMS Recruitment → Job Applications dashboard.
-              </div>
-            )}
-          </div>
-
-          
-          <div className="mb-6">
-            <label htmlFor="rule-select" className="block text-sm font-medium text-neutral-700 mb-2">
-              Assignment Rule
-            </label>
-            <select
-              id="rule-select"
-              value={selectedRuleId}
-              onChange={(e) => setSelectedRuleId(e.target.value)}
-              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-              disabled={loading}
-            >
-              <option value="">No Rule (Manual Assignment)</option>
-              {rules.map((rule) => (
-                <option key={rule.id} value={rule.id}>
-                  {rule.rule_name}
-                </option>
-              ))}
-            </select>
-            <p className="mt-1 text-sm text-neutral-500">
-              Select an assignment rule to automatically assign leads from this website
-            </p>
-          </div>
-
-          
-          <div className="flex space-x-3 pt-4 border-t border-neutral-200">
             <button
               type="button"
-              onClick={onClose}
-              className="flex-1 px-4 py-2 border border-neutral-300 rounded-lg text-neutral-700 hover:bg-neutral-50 transition-colors"
-              disabled={loading}
+              onClick={handleCheckFields}
+              disabled={loading || checkingFields || !websiteUrl.trim()}
+              className="px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
             >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="flex-1 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
-              disabled={loading}
-            >
-              {loading ? (
+              {checkingFields ? (
                 <>
                   <i className="fas fa-spinner fa-spin mr-2"></i>
-                  Saving...
+                  Checking...
                 </>
               ) : (
                 <>
-                  <i className="fas fa-save mr-2"></i>
-                  Save Configuration
+                  <i className="fas fa-search mr-2"></i>
+                  Check Fields
                 </>
               )}
             </button>
           </div>
-        </form>
-      </div>
-    </div>
+          {formFieldsResult && (() => {
+            const payloads = generatePayload();
+            return (
+              <div className="mt-3 space-y-3">
+                  
+                <div className="p-3 bg-neutral-50 border border-neutral-200 rounded-lg">
+                  <h3 className="text-sm font-semibold text-neutral-900 mb-3 flex items-center">
+                    <i className="fas fa-code w-4 h-4 mr-2 text-neutral-600"></i>
+                    Integration Payloads (Copy & Share with Developer)
+                  </h3>
+                  <p className="text-xs text-neutral-600 mb-4">
+                    Copy these payloads and send them to your developer to integrate into your website form submission.
+                  </p>
+
+                    
+                  <div className="mb-2">
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="text-xs font-medium text-neutral-700">JSON Payload</label>
+                      {payloads.json && (
+                        <Button
+                          size="sm"
+                          icon="fas fa-copy"
+                          id="copy-btn-json"
+                          onClick={() => copyToClipboard(payloads.json, 'json')}
+                          type="submit"
+                        >
+                          Copy
+                        </Button>
+                      )}
+                    </div>
+                    {payloads.json ? (
+                      <pre className="bg-neutral-900 text-neutral-100 p-3 rounded text-xs overflow-x-auto max-h-40 overflow-y-auto">
+                        <code>{payloads.json}</code>
+                      </pre>
+                    ) : (
+                      <div className="bg-neutral-200 p-3 rounded text-xs text-neutral-600">
+                        No fields detected. Please ensure the form fields have 'name' or 'id' attributes.
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-2 p-3 bg-info/10 border border-info/20 rounded text-xs text-neutral-700">
+                    <i className="fas fa-info-circle mr-2 text-info"></i>
+                    <strong>Note:</strong>
+                    <ul className="mt-2 ml-4 list-disc space-y-1">
+                      <li>Replace <code className="bg-neutral-200 px-1 rounded">{'{{fieldName}}'}</code> placeholders with actual form field values.</li>
+                      <li><code className="bg-neutral-200 px-1 rounded">website</code> and <code className="bg-neutral-200 px-1 rounded">web_page</code> contain JavaScript expressions - evaluate them in your code (e.g., <code className="bg-neutral-200 px-1 rounded">website: window.location.origin</code>).</li>
+                      <li><code className="bg-neutral-200 px-1 rounded">subsource</code> is automatically detected from form name/URL. Modify as needed.</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+        </FormField>
+
+        {/* Source Type Dropdown */}
+        <FormField label="Source Type" htmlFor="source-type">
+          <Select
+            id="source-type"
+            value={sourceType}
+            onChange={(e) => {
+              setSourceType(e.target.value as 'lead' | 'job_application');
+              setSelectedRuleId('');
+            }}
+            disabled={loading}
+          >
+            <option value="lead">Lead (CRM Lead Pipeline)</option>
+            <option value="job_application">Job Application (HRMS Recruitment)</option>
+          </Select>
+          <p className="mt-1 text-sm text-neutral-500">
+            {sourceType === 'lead'
+              ? 'Form submissions from this website will create CRM leads'
+              : 'Form submissions from this website will create job applications in the HRMS recruitment'
+            }
+          </p>
+          {sourceType === 'job_application' && (
+            <div className="mt-2 p-3 bg-info/10 border border-info/20 rounded-lg text-xs text-neutral-700">
+              <i className="fas fa-info-circle mr-1.5 text-info"></i>
+              <strong>Job Application Mode:</strong> Incoming submissions will be treated as job applications, auto-assigned to HR users with the <strong>Recruitment</strong> permission, and appear in the HRMS Recruitment → Job Applications dashboard.
+            </div>
+          )}
+        </FormField>
+
+          
+        <FormField
+          label="Assignment Rule"
+          htmlFor="rule-select"
+          hint="Select an assignment rule to automatically assign leads from this website"
+        >
+          <Select
+            id="rule-select"
+            value={selectedRuleId}
+            onChange={(e) => setSelectedRuleId(e.target.value)}
+            disabled={loading}
+          >
+            <option value="">No Rule (Manual Assignment)</option>
+            {rules.map((rule) => (
+              <option key={rule.id} value={rule.id}>
+                {rule.rule_name}
+              </option>
+            ))}
+          </Select>
+        </FormField>
+
+          
+        <div className="flex space-x-3 pt-2 border-t border-neutral-200">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={onClose}
+            disabled={loading}
+            className="flex-1"
+          >
+            Cancel
+          </Button>
+          <Button size="sm" type="submit" disabled={loading} className="flex-1">
+            {loading ? (
+              <>
+                <i className="fas fa-spinner fa-spin mr-2"></i>
+                Saving...
+              </>
+            ) : (
+              <>
+                <i className="fas fa-save mr-2"></i>
+                Save Configuration
+              </>
+            )}
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

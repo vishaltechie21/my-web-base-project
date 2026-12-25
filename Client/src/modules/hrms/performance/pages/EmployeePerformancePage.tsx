@@ -13,6 +13,7 @@ import {
   LineChart, Line, PieChart, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Label
 } from 'recharts'
+import { Button } from '@shared/components/ui'
 
 
 const PIE_COLORS = {
@@ -876,9 +877,13 @@ export default function EmployeePerformancePage() {
               )}
 
               <div className="flex justify-end pt-4 border-t border-neutral-200">
-                <button onClick={() => { setShowTaskModal(false); setSelectedTask(null) }} className="px-4 py-2 border border-neutral-300 rounded-lg hover:bg-neutral-50 cursor-pointer">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => { setShowTaskModal(false); setSelectedTask(null) }}
+                >
                   Close
-                </button>
+                </Button>
               </div>
             </div>
           </div>

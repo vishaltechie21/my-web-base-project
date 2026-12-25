@@ -11,6 +11,8 @@ import { HrManagementService, type HrUser } from '@shared/api/hrManagementServic
 import Loader from '@shared/components/Loader'
 import { PageHeader } from '@shared/components/ui/PageHeader'
 import Swal from 'sweetalert2'
+import { Button, FormField, Input, Select, Textarea, EntryForm } from '@shared/components/ui'
+import { EntrySection, EntryGrid } from '@shared/components/workbench'
 
 const ACCEPTED_EXTENSIONS = '.pdf,.doc,.docx'
 const ACCEPTED_TYPES = [
@@ -269,87 +271,53 @@ export default function CreateApplication() {
       </div>
 
       {mode === 'manual' ? (
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <EntryForm onSubmit={handleSubmit}>
           {/* Candidate Information */}
-          <div className="bg-background-secondary rounded-xl shadow-lg border p-6">
-            <h2 className="text-lg font-bold text-neutral-800 mb-5 flex items-center gap-2">
-              <i className="fas fa-user text-primary"></i>
-              Candidate Information
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div>
-                <label className="block text-sm font-semibold text-neutral-700 mb-1.5">
-                  Full Name <span className="text-red-500">*</span>
-                </label>
-                <div className="relative">
-                  <i className="fas fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400 text-sm"></i>
-                  <input
-                    type="text"
-                    value={form.candidate_name}
-                    onChange={(e) => updateField('candidate_name', e.target.value)}
-                    placeholder="e.g. Rahul Sharma"
-                    required
-                    className="w-full pl-10 pr-4 py-2.5 border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-neutral-700 mb-1.5">
-                  Email Address <span className="text-red-500">*</span>
-                </label>
-                <div className="relative">
-                  <i className="fas fa-envelope absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400 text-sm"></i>
-                  <input
-                    type="email"
-                    value={form.candidate_email}
-                    onChange={(e) => updateField('candidate_email', e.target.value)}
-                    placeholder="e.g. rahul@example.com"
-                    required
-                    className="w-full pl-10 pr-4 py-2.5 border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-neutral-700 mb-1.5">
-                  Phone Number
-                </label>
-                <div className="relative">
-                  <i className="fas fa-phone absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400 text-sm"></i>
-                  <input
-                    type="tel"
-                    value={form.candidate_phone}
-                    onChange={(e) => updateField('candidate_phone', e.target.value)}
-                    placeholder="e.g. +91 9876543210"
-                    className="w-full pl-10 pr-4 py-2.5 border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-neutral-700 mb-1.5">
-                  Position Applied
-                </label>
-                <div className="relative">
-                  <i className="fas fa-briefcase absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400 text-sm"></i>
-                  <input
-                    type="text"
-                    value={form.position_applied}
-                    onChange={(e) => updateField('position_applied', e.target.value)}
-                    placeholder="e.g. Frontend Developer"
-                    className="w-full pl-10 pr-4 py-2.5 border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
+          <EntrySection title="Candidate Information" icon="fas fa-user">
+            <EntryGrid>
+              <FormField label="Full Name" required>
+                <Input icon="fas fa-user"
+                  value={form.candidate_name}
+                  onChange={(e) => updateField('candidate_name', e.target.value)}
+                  placeholder="e.g. Rahul Sharma"
+                  required
+                />
+              </FormField>
+              <FormField label="Email Address" required>
+                <Input icon="fas fa-envelope"
+                  type="email"
+                  value={form.candidate_email}
+                  onChange={(e) => updateField('candidate_email', e.target.value)}
+                  placeholder="e.g. rahul@example.com"
+                  required
+                />
+              </FormField>
+              <FormField label="Phone Number">
+                <Input icon="fas fa-phone"
+                  type="tel"
+                  value={form.candidate_phone}
+                  onChange={(e) => updateField('candidate_phone', e.target.value)}
+                  placeholder="e.g. +91 9876543210"
+                />
+              </FormField>
+              <FormField label="Position Applied">
+                <Input icon="fas fa-briefcase"
+                  value={form.position_applied}
+                  onChange={(e) => updateField('position_applied', e.target.value)}
+                  placeholder="e.g. Frontend Developer"
+                />
+              </FormField>
+            </EntryGrid>
+          </EntrySection>
 
           {/* Resume Upload */}
-          <div className="bg-background-secondary rounded-xl shadow-lg border p-6">
-            <h2 className="text-lg font-bold text-neutral-800 mb-5 flex items-center gap-2">
+          <div className="bg-background-secondary rounded-lg shadow-2xs border p-3">
+            <h2 className="text-sm font-bold text-neutral-800 mb-2 flex items-center gap-2">
               <i className="fas fa-file-pdf text-primary"></i>
               Resume / CV
             </h2>
             {resumeFile ? (
-              <div className="flex items-center justify-between bg-white border border-neutral-200 rounded-lg px-4 py-3">
+              <div className="flex items-center justify-between bg-white border border-neutral-200 rounded-lg px-3 py-2">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 bg-red-50 rounded-lg flex items-center justify-center flex-shrink-0">
                     <i className={`fas ${resumeFile.name.endsWith('.pdf') ? 'fa-file-pdf text-red-500' : 'fa-file-word text-blue-500'} text-lg`}></i>
@@ -379,7 +347,7 @@ export default function CreateApplication() {
             ) : (
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-neutral-300 rounded-xl p-8 text-center cursor-pointer hover:border-primary/40 hover:bg-primary/5 transition-all duration-200"
+                className="border-2 border-dashed border-neutral-300 rounded-lg p-3 text-center cursor-pointer hover:border-primary/40 hover:bg-primary/5 transition-all duration-200"
               >
                 <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-3">
                   <i className="fas fa-cloud-arrow-up text-xl text-primary"></i>
@@ -398,82 +366,54 @@ export default function CreateApplication() {
           </div>
 
           {/* Application Details */}
-          <div className="bg-background-secondary rounded-xl shadow-lg border p-6">
-            <h2 className="text-lg font-bold text-neutral-800 mb-5 flex items-center gap-2">
-              <i className="fas fa-clipboard-list text-primary"></i>
-              Application Details
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div>
-                <label className="block text-sm font-semibold text-neutral-700 mb-1.5">
-                  Source
-                </label>
-                <div className="relative">
-                  <i className="fas fa-globe absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400 text-sm"></i>
-                  <select
-                    value={form.source}
-                    onChange={(e) => updateField('source', e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors appearance-none bg-white cursor-pointer"
-                  >
-                    {SOURCE_OPTIONS.map(s => (
-                      <option key={s} value={s}>{s}</option>
-                    ))}
-                  </select>
-                  <i className="fas fa-chevron-down absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-400 text-xs pointer-events-none"></i>
-                </div>
-              </div>
+          <EntrySection title="Application Details" icon="fas fa-clipboard-list">
+            <EntryGrid>
+              <FormField label="Source">
+                <Select
+                  value={form.source}
+                  onChange={(e) => updateField('source', e.target.value)}
+                >
+                  {SOURCE_OPTIONS.map(s => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </Select>
+              </FormField>
               {canAssignHr && (
-                <div>
-                  <label className="block text-sm font-semibold text-neutral-700 mb-1.5">
-                    Assign to HR
-                  </label>
-                  <div className="relative">
-                    <i className="fas fa-user-tie absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400 text-sm"></i>
-                    <select
-                      value={form.assigned_hr_id}
-                      onChange={(e) => updateField('assigned_hr_id', e.target.value)}
-                      className="w-full pl-10 pr-4 py-2.5 border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors appearance-none bg-white cursor-pointer"
-                    >
-                      <option value="">Auto-assign (round robin)</option>
-                      {hrUsers.map(hr => (
-                        <option key={hr.id} value={hr.id}>{hr.name}</option>
-                      ))}
-                    </select>
-                    <i className="fas fa-chevron-down absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-400 text-xs pointer-events-none"></i>
-                  </div>
-                </div>
+                <FormField label="Assign to HR">
+                  <Select
+                    value={form.assigned_hr_id}
+                    onChange={(e) => updateField('assigned_hr_id', e.target.value)}
+                  >
+                    <option value="">Auto-assign (round robin)</option>
+                    {hrUsers.map(hr => (
+                      <option key={hr.id} value={hr.id}>{hr.name}</option>
+                    ))}
+                  </Select>
+                </FormField>
               )}
-              <div className="md:col-span-2">
-                <label className="block text-sm font-semibold text-neutral-700 mb-1.5">
-                  Notes
-                </label>
-                <textarea
+              <FormField label="Notes" className="md:col-span-2">
+                <Textarea
                   value={form.notes}
                   onChange={(e) => updateField('notes', e.target.value)}
                   rows={3}
                   placeholder="Any additional notes about the candidate..."
-                  className="w-full px-4 py-2.5 border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors resize-y"
                 />
-              </div>
-            </div>
-          </div>
+              </FormField>
+            </EntryGrid>
+          </EntrySection>
 
           {/* Actions */}
           <div className="flex items-center justify-end gap-3 pt-2">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="fas fa-times"
               onClick={() => navigate('/hrms/job-applications')}
               disabled={submitting}
-              className="px-5 py-2.5 rounded-lg text-sm font-medium text-neutral-600 bg-white border border-neutral-200 hover:bg-neutral-50 transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-2"
             >
-              <i className="fas fa-times"></i>
               Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={!isFormValid || submitting}
-              className="px-6 py-2.5 rounded-lg text-sm font-bold bg-primary text-white hover:bg-primary/90 transition-colors shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-            >
+            </Button>
+            <Button size="sm" type="submit" disabled={!isFormValid || submitting}>
               {submitting ? (
                 <>
                   <i className="fas fa-spinner fa-spin"></i>
@@ -485,9 +425,9 @@ export default function CreateApplication() {
                   Create Application
                 </>
               )}
-            </button>
+            </Button>
           </div>
-        </form>
+        </EntryForm>
       ) : (
         <div className="space-y-6">
           {/* Position Applied */}
@@ -496,21 +436,13 @@ export default function CreateApplication() {
               <i className="fas fa-briefcase text-primary"></i>
               Position Details
             </h2>
-            <div>
-              <label className="block text-sm font-semibold text-neutral-700 mb-1.5">
-                Position Applied For
-              </label>
-              <div className="relative">
-                <i className="fas fa-briefcase absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400 text-sm"></i>
-                <input
-                  type="text"
-                  value={bulkPosition}
-                  onChange={(e) => setBulkPosition(e.target.value)}
-                  placeholder="e.g. Frontend Developer (optional, applies to all)"
-                  className="w-full pl-10 pr-4 py-2.5 border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
-                />
-              </div>
-            </div>
+            <FormField label="Position Applied For">
+              <Input icon="fas fa-briefcase"
+                value={bulkPosition}
+                onChange={(e) => setBulkPosition(e.target.value)}
+                placeholder="e.g. Frontend Developer (optional, applies to all)"
+              />
+            </FormField>
           </div>
 
           {/* Drop Zone */}

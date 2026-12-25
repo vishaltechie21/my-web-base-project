@@ -15,6 +15,12 @@ import { ProjectAgentController } from './projectAgentController.js';
 import { userCanReceiveLeadTransfers } from '../authorization/leadAuthorization.js';
 import { canAssignHrmsTeamOnly } from '../authorization/hrmsTeamOnly.js';
 import { stripPermissionsForFeatures } from '../authorization/roleEntitlementDefaults.js';
+import {
+  callerOrganization,
+  canEditAccount,
+  normalizeRole,
+  refuseAssignment,
+} from '../authorization/userAssignment.js';
 
 interface CreateOrganizationRequest {
   name: string;
@@ -126,6 +132,18 @@ const getApproxImageSizeFromDataUrl = (dataUrl: string | null | undefined): numb
   const length = normalized.length;
   return Math.floor((length * 3) / 4);
 };
+
+/** For single-user reads, where the HR screens show the temporary password. */
+function withoutPasswordHash<T extends Record<string, any>>(user: T): Omit<T, 'password_hash'> {
+  const { password_hash, ...safe } = user;
+  return safe;
+}
+
+/** For lists and related users, which never need either credential. */
+function withoutCredentials<T extends Record<string, any>>(user: T) {
+  const { password_hash, temp_password, ...safe } = user;
+  return safe;
+}
 
 export class UserController {
   /**
@@ -1101,7 +1119,7 @@ export class UserController {
         name,
         email,
         password,
-        role,
+        role: requestedRole,
         organization_id,
         reporting_manager_id,
         designation,
@@ -1110,6 +1128,7 @@ export class UserController {
         projectIds,
         ...extra
       } = req.body;
+      const role = normalizeRole(requestedRole);
 
       if (!callerId || !callerRole) {
         res.status(401).json({ success: false, error: 'Unauthorized' });
@@ -1123,10 +1142,36 @@ export class UserController {
       }
 
       // Organization ID determination
-      const orgId = organization_id || (callerRole === 'organization' ? callerId : typed.organizationId);
+      const caller = { userId: callerId, role: callerRole, organizationId: typed.organizationId };
+      const refusal = refuseAssignment(caller, { role, organizationId: organization_id });
+      if (refusal) {
+        res.status(403).json({ success: false, error: refusal });
+        return;
+      }
+      const orgId = organization_id || callerOrganization(caller) || typed.organizationId;
 
-      // Validate email
-      const { data: existing } = await supabase.from('users').select('id').eq('email', email.toLowerCase().trim()).single();
+      /**
+       * Validate before touching the values.
+       *
+       * `email.toLowerCase()` and `name.trim()` used to run unguarded, so a
+       * body missing either field threw a TypeError and the caller got a 500
+       * with no indication of what was wrong, rather than a 400 naming it.
+       */
+      if (typeof name !== 'string' || !name.trim()) {
+        res.status(400).json({ success: false, error: 'Name is required' });
+        return;
+      }
+      if (typeof email !== 'string' || !email.trim()) {
+        res.status(400).json({ success: false, error: 'Email is required' });
+        return;
+      }
+      const normalizedEmail = email.toLowerCase().trim();
+
+      const { data: existing } = await supabase
+        .from('users')
+        .select('id')
+        .eq('email', normalizedEmail)
+        .single();
       if (existing) {
         res.status(409).json({ success: false, error: 'Email already exists' });
         return;
@@ -1170,11 +1215,43 @@ export class UserController {
       if (role === 'administrator') systemRoleValue = 'administrator';
       else if (role === 'organization') systemRoleValue = 'organization';
 
+      /**
+       * Columns the server decides, removed from whatever else the client sent.
+       *
+       * `extra` is every property of the body that was not destructured above,
+       * and it is spread into this insert. `system_role` is NOT one of the
+       * destructured names, so before this guard a caller holding the `hr`
+       * role — which `authorizeRole` lets reach this endpoint — could post
+       * `system_role: 'administrator'` and mint a platform administrator, or
+       * pass `password_hash` and choose the new account's credentials outright.
+       *
+       * Belt and braces: the authoritative fields are also written AFTER the
+       * spread, so a key missed by this list still cannot win.
+       */
+      const PROTECTED_COLUMNS = [
+        'id',
+        'system_role',
+        'password_hash',
+        'role',
+        'organization_id',
+        'parent_id',
+        'manager_id',
+        'reporting_manager_id',
+        'created_at',
+        'updated_at',
+      ];
+      const safeExtra: Record<string, unknown> = { ...extra };
+      for (const column of PROTECTED_COLUMNS) delete safeExtra[column];
+
       const { data: user, error: insertError } = await supabase
         .from('users')
         .insert({
+          // A default the caller may still override.
+          status: 'active',
+          ...safeExtra,
+          // Server-decided from here down; order matters.
           name: name.trim(),
-          email: email.toLowerCase().trim(),
+          email: normalizedEmail,
           password_hash: passwordHash,
           role: role || 'agent',
           organization_id: orgId,
@@ -1182,8 +1259,6 @@ export class UserController {
           parent_id: hierarchyParentId,
           manager_id: hierarchyParentId,
           system_role: systemRoleValue,
-          status: 'active',
-          ...extra,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
         })
@@ -1228,7 +1303,7 @@ export class UserController {
 
       res.status(201).json({
         success: true,
-        data: updatedUser,
+        data: withoutPasswordHash(updatedUser),
       });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
@@ -1384,7 +1459,7 @@ export class UserController {
       const { data, error } = await query.order('name');
       if (error) throw error;
 
-      res.json({ success: true, data });
+      res.json({ success: true, data: (data ?? []).map(withoutCredentials) });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }
@@ -1468,6 +1543,9 @@ export class UserController {
         created_at,
         updated_at,
         id,
+        // Only ever set from `password` below, never taken as sent.
+        password_hash,
+        temp_password,
         ...updateFields
       } = req.body;
 
@@ -1482,9 +1560,40 @@ export class UserController {
         return;
       }
 
+      const callerRole = (req as any).userRole || (req as any).user?.role;
+      const caller = {
+        userId: (req as any).userId,
+        role: callerRole,
+        organizationId: (req as any).organizationId,
+      };
+      if (!canEditAccount(caller, existingUser)) {
+        res.status(404).json({ success: false, error: 'User not found' });
+        return;
+      }
+      // The edit form posts every field back, so only an actual change of role
+      // or organization counts as an assignment.
+      const roleChanged =
+        role !== undefined && normalizeRole(role) !== normalizeRole(existingUser.role);
+      const organizationChanged =
+        updateFields.organization_id !== undefined &&
+        (updateFields.organization_id || null) !== (existingUser.organization_id ?? null);
+      if (organizationChanged && callerRole !== 'administrator') {
+        res.status(403).json({
+          success: false,
+          error: 'Only an administrator can move a user to another organization',
+        });
+        return;
+      }
+      if (roleChanged) {
+        const refusal = refuseAssignment(caller, { role });
+        if (refusal) {
+          res.status(403).json({ success: false, error: refusal });
+          return;
+        }
+      }
+
       // Server-side profile edit rules enforcement (Correction 5)
       // When caller is an employee or updating own self without admin/HR role, enforce portal_settings workflows
-      const callerRole = (req as any).userRole || (req as any).user?.role;
       const isCallerAdminOrHr = callerRole === 'administrator' || callerRole === 'organization' || callerRole === 'hr';
       if (!isCallerAdminOrHr && existingUser.organization_id) {
         let directFields = ['phone', 'emergency_contact', 'current_address', 'permanent_address', 'bio'];
@@ -1686,7 +1795,7 @@ export class UserController {
         throw fetchError;
       }
 
-      res.json({ success: true, data });
+      res.json({ success: true, data: withoutPasswordHash(data) });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }
@@ -2041,23 +2150,20 @@ export class UserController {
 
       if (employeeError) throw employeeError;
 
-      let reportingManager = null;
-      let hrManager = null;
-
-      if (employee.reporting_manager_id) {
-        const { data: rm } = await supabase.from('users').select('*').eq('id', employee.reporting_manager_id).single();
-        reportingManager = rm;
-      }
-
-      if (employee.hr_manager_id) {
-        const { data: hm } = await supabase.from('users').select('*').eq('id', employee.hr_manager_id).single();
-        hrManager = hm;
-      }
+      const loadManager = async (managerId: string | null) => {
+        if (!managerId) return null;
+        const { data } = await supabase.from('users').select('*').eq('id', managerId).single();
+        return data ? withoutCredentials(data) : null;
+      };
+      const [reportingManager, hrManager] = await Promise.all([
+        loadManager(employee.reporting_manager_id),
+        loadManager(employee.hr_manager_id),
+      ]);
 
       res.json({
         success: true,
         data: {
-          employee,
+          employee: withoutCredentials(employee),
           reportingManager,
           hrManager
         }
@@ -2139,8 +2245,10 @@ export class UserController {
       let structuralDescendants: string[] = [];
       let visibleTeamIds: string[] = [];
       if (orgId) {
-        structuralDescendants = await HierarchyService.getDescendantUserIds(orgId, userId);
-        visibleTeamIds = await HierarchyService.getVisibleTeamUserIds(orgId, userId);
+        [structuralDescendants, visibleTeamIds] = await Promise.all([
+          HierarchyService.getDescendantUserIds(orgId, userId),
+          HierarchyService.getVisibleTeamUserIds(orgId, userId),
+        ]);
       } else {
         const { data: legacyDescendants } = await supabase
           .from('users')
@@ -2153,7 +2261,7 @@ export class UserController {
       const is_supervisor = structuralDescendants.length > 0;
       const has_team_visibility = visibleTeamIds.length > 0;
       const responseData = {
-        ...data,
+        ...withoutPasswordHash(data),
         is_supervisor,
         has_team_visibility,
         descendant_ids: structuralDescendants,
@@ -2255,7 +2363,7 @@ export class UserController {
         }
       }
 
-      res.json({ success: true, data });
+      res.json({ success: true, data: withoutPasswordHash(data) });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }

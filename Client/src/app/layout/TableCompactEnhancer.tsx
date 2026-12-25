@@ -74,17 +74,25 @@ function findHeaderControlsSlot(table: HTMLTableElement): { parent: HTMLElement;
       ? Array.from(cardCandidate.children).find((ch) => ch === scrollContainer || ch.contains(scrollContainer))
       : null
 
-    const prevSibling = childLeadingToTable?.previousElementSibling as HTMLElement | null
-    if (prevSibling) {
-      // Find a right-side flex controls container inside prevSibling (e.g. holding "Show:" select or Refresh/Export buttons)
-      const controlsTarget = findControlsFlexInHeader(prevSibling)
+    // Walk back a few siblings, not just one.
+    //
+    // A toolbar is very often separated from its table by a count-chips row,
+    // a filter strip or an error banner. Looking only at the immediately
+    // preceding sibling misses it, and the fallback then appends a strip of
+    // its own — which is why Compact kept appearing alone on a line under the
+    // chips instead of sitting with View and Export.
+    let sibling = childLeadingToTable?.previousElementSibling as HTMLElement | null
+    for (let hops = 0; sibling && hops < 3; hops += 1) {
+      // Find a right-side flex controls container (e.g. holding "Show:" select or Refresh/Export buttons)
+      const controlsTarget = findControlsFlexInHeader(sibling)
       if (controlsTarget) {
         return { parent: controlsTarget, before: controlsTarget.firstElementChild, inline: true }
       }
-      // If prevSibling itself is a justify-between flex bar, we can append right side
-      if (prevSibling.classList.contains('flex') && prevSibling.className.includes('justify-between')) {
-        return { parent: prevSibling, before: null, inline: true }
+      // If the sibling itself is a justify-between flex bar, we can append right side
+      if (sibling.classList.contains('flex') && sibling.className.includes('justify-between')) {
+        return { parent: sibling, before: null, inline: true }
       }
+      sibling = sibling.previousElementSibling as HTMLElement | null
     }
 
     cardCandidate = cardCandidate.parentElement
@@ -113,6 +121,14 @@ function findControlsFlexInHeader(headerEl: HTMLElement): HTMLElement | null {
       return lastChild
     }
   }
+
+  // A right-hand cluster pinned with `ml-auto` is the most common toolbar
+  // shape in this codebase — more common than `justify-between`. Without it
+  // most screens fall through to the fallback strip.
+  const autoCluster = Array.from(headerEl.children).find(
+    (child) => child.className.includes('ml-auto') && child.className.includes('flex')
+  ) as HTMLElement | undefined
+  if (autoCluster) return autoCluster
 
   if (headerEl.className.includes('justify-end') && headerEl.className.includes('flex')) {
     return headerEl

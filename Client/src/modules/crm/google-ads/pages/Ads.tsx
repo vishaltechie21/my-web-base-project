@@ -4,6 +4,7 @@ import { useGoogleAdsAccount, useGoogleAdsAds, useGoogleAdsSync } from '@crm/goo
 import GoogleAdsStatusBadge from '@crm/google-ads/components/GoogleAdsStatusBadge';
 import GoogleAdsEmptyState from '@crm/google-ads/components/GoogleAdsEmptyState';
 import GoogleAdsSyncIndicator from '@crm/google-ads/components/GoogleAdsSyncIndicator';
+import { PageHeader } from '@shared/components/ui';
 
 export default function GoogleAdsAds() {
   const navigate = useNavigate();
@@ -25,19 +26,17 @@ export default function GoogleAdsAds() {
   return (
     <div className="mx-auto w-full max-w-7xl">
       <div className="flex flex-col mb-8">
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-ad text-white text-xl"></i>
-            </div>
-            <h1 className="text-4xl font-bold text-neutral-800">Ads</h1>
-          </div>
-          <GoogleAdsSyncIndicator
-            lastSyncedAt={null}
-            onSync={handleSync}
-            syncing={syncing}
-          />
-        </div>
+        <PageHeader
+          title="Ads"
+          icon="fas fa-ad"
+          actions={
+            <GoogleAdsSyncIndicator
+              lastSyncedAt={null}
+              onSync={handleSync}
+              syncing={syncing}
+            />
+          }
+        />
         <p className="text-neutral-600 text-lg">View your Google Ads</p>
       </div>
 

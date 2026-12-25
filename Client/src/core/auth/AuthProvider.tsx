@@ -2,7 +2,34 @@ import { useEffect, useMemo, useState } from 'react'
 import { AuthContext } from './auth-context'
 import type { AuthContextValue } from './auth-context'
 import { API_BASE_URL, fetchWithTimeout } from '@core/http/api'
-import { clearStoredSession, getStoredSession, persistSession, type SessionStorageType } from './sessionPersistence'
+import { useVisibleInterval } from '@shared/hooks/useVisibleInterval'
+import { clearStoredSession, getStoredSession, isStoredTokenExpired, persistSession, type SessionStorageType } from './sessionPersistence'
+
+/**
+ * Only an idle page depends on this check: any API call made with a revoked
+ * session is already answered with a 403 that signs the user out.
+ */
+const SESSION_CHECK_MS = 2 * 60 * 1000
+
+const SESSION_INVALID_PATTERN = /revoked|invalid or expired|token expired|jwt expired|account is|account_frozen/i
+
+async function isDefinitiveSessionRejection(response: Response): Promise<boolean> {
+  if (response.status === 401) return true
+  if (response.status !== 403) return false
+  try {
+    const data = await response.clone().json()
+    const message = `${data?.error ?? ''} ${data?.message ?? ''}`
+    return SESSION_INVALID_PATTERN.test(message)
+  } catch {
+    return false
+  }
+}
+
+function getRequestUrl(input: RequestInfo | URL): string {
+  if (typeof input === 'string') return input
+  if (input instanceof URL) return input.href
+  return input.url
+}
 
 // Unified session type for all users
 type UnifiedSession = {
@@ -42,7 +69,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               }
             }, 6000)
 
-            if (response.status === 403 || response.status === 401) {
+            if (await isDefinitiveSessionRejection(response)) {
               clearStoredSession()
               if (isMounted) setSession(null)
               return
@@ -60,18 +87,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                   setSession(validSession)
                   persistSession(validSession, sessionStorageType === 'local')
                 }
-              } else {
+              } else if (isStoredTokenExpired()) {
                 clearStoredSession()
                 if (isMounted) setSession(null)
+              } else if (isMounted) {
+                setSession(savedSession)
               }
             } else {
-              clearStoredSession()
-              if (isMounted) setSession(null)
+              // Any other status — a 5xx, a proxy's 502, an API that is
+              // restarting — means we could not VERIFY the session, not that
+              // it is invalid. Keep it. The 401/403 branch above is the only
+              // definitive answer that it is dead, and the periodic check
+              // further down re-checks every two minutes.
+              //
+              // Clearing here was the real auto-logout: any API hiccup during
+              // a page load silently deleted a perfectly good session.
+              if (isMounted) setSession(savedSession)
             }
           } catch (_e) {
             void _e
-            clearStoredSession()
-            if (isMounted) setSession(null)
+            // Network error: the API is down, restarting, or the machine is
+            // offline. Same reasoning — being unable to ask is not an answer.
+            if (isMounted) setSession(savedSession)
           }
         }
       } catch (_e) {
@@ -91,29 +128,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   // Periodic session validation
-  useEffect(() => {
+  const checkSession = async () => {
     if (!session?.token) return
-
-    const intervalId = setInterval(async () => {
-      try {
-        const response = await fetch(`${API_BASE_URL}/api/auth/session`, {
-          headers: {
-            'Authorization': 'Bearer ' + session.token
-          }
-        })
-
-        if (response.status === 403 || response.status === 401) {
-          setSession(null)
-          clearStoredSession()
-          window.dispatchEvent(new CustomEvent('sessionUpdated'))
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/auth/session`, {
+        headers: {
+          'Authorization': 'Bearer ' + session.token
         }
-      } catch (_e) {
-        void _e
-      }
-    }, 30000)
+      })
 
-    return () => clearInterval(intervalId)
-  }, [session?.token])
+      if (await isDefinitiveSessionRejection(response)) {
+        setSession(null)
+        clearStoredSession()
+        window.dispatchEvent(new CustomEvent('sessionUpdated'))
+      }
+    } catch (_e) {
+      void _e
+    }
+  }
+  useVisibleInterval(() => void checkSession(), SESSION_CHECK_MS, Boolean(session?.token))
 
   // Activity tracking
   useEffect(() => {
@@ -149,16 +182,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       activityTimer = setTimeout(updateActivity, 100)
     }
 
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        handleActivity()
+      }
+    }
+
     const events = ['mousedown', 'keydown', 'touchstart'] as const
     events.forEach(event => {
       window.addEventListener(event, handleActivity as EventListener, { passive: true })
     })
+    document.addEventListener('visibilitychange', handleVisibilityChange)
 
     return () => {
       clearTimeout(activityTimer)
       events.forEach(event => {
         window.removeEventListener(event, handleActivity as EventListener)
       })
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
   }, [session?.token])
 
@@ -166,7 +207,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const handleAuthError = (event: Event) => {
       const customEvent = event as CustomEvent
       const { status, message } = customEvent.detail || {}
-      if (status === 403 || message?.includes('revoked')) {
+      const isSessionFailure =
+        status === 401 ||
+        (typeof message === 'string' && /revoked|invalid or expired|token expired|jwt expired/i.test(message))
+      if (isSessionFailure) {
         setSession(null)
         clearStoredSession()
         window.dispatchEvent(new CustomEvent('sessionUpdated'))
@@ -177,23 +221,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('authError', handleAuthError)
   }, [])
 
-  // Detect revoked sessions on any 403 response
+  // Detect revoked or expired sessions on backend 403 responses (ignore generic permission 403s)
   useEffect(() => {
     const originalFetch = window.fetch
     window.fetch = async function (...args) {
       // FIX: errors are no longer swallowed + request is no longer re-sent
       const response = await originalFetch.apply(this, args)
       if (response.status === 403) {
-        const clone = response.clone()
-        try {
-          const data = await clone.json()
-          if (data.error?.includes('revoked')) {
-            setSession(null)
-            clearStoredSession()
-            window.dispatchEvent(new CustomEvent('sessionUpdated'))
+        const requestUrl = args[0] ? getRequestUrl(args[0]) : ''
+        const isBackendRequest =
+          requestUrl.startsWith(API_BASE_URL) || requestUrl.startsWith('/api/')
+        if (isBackendRequest) {
+          const clone = response.clone()
+          try {
+            const data = await clone.json()
+            const errText = `${data?.error ?? ''} ${data?.message ?? ''}`
+            if (/revoked|invalid or expired token/i.test(errText)) {
+              setSession(null)
+              clearStoredSession()
+              window.dispatchEvent(new CustomEvent('sessionUpdated'))
+            }
+          } catch (_e) {
+            void _e
           }
-        } catch (_e) {
-          void _e
         }
       }
       return response

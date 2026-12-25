@@ -15,6 +15,7 @@ import { StatCard } from '@shared/components/StatCards'
 import Loader from '@shared/components/Loader'
 import { useProfile } from '@shared/hooks/useProfile'
 import { taskBelongsToUser } from '@crm/dashboard/utils/taskPerformance'
+import { PageHeader } from '@shared/components/ui'
 
 const COLORS = {
   primary: 'var(--color-primary)',
@@ -240,27 +241,12 @@ export default function AgentPerformanceReport() {
   return (
     <div className="mx-auto w-full max-w-7xl">
       {/* Header Section */}
-      <div className="mb-8">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center">
-            <button 
-              onClick={() => navigate(-1)}
-              className="w-10 h-10 bg-white border border-neutral-200 rounded-xl flex items-center justify-center mr-4 text-neutral-600 hover:bg-neutral-50 transition-all shadow-sm"
-            >
-              <i className="fas fa-arrow-left"></i>
-            </button>
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-user text-white text-xl"></i>
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">{agent.name}'s Report</h1>
-              <p className="text-neutral-600 text-lg">
-                Performance analysis for <span className="font-semibold text-primary">{formatRoleLabel(agent.role)}</span>
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title={<>{agent.name}'s Report</>}
+        subtitle={<>Performance analysis for <span className="font-semibold text-primary">{formatRoleLabel(agent.role)}</span></>}
+        icon="fas fa-user"
+        onBack={() => navigate(-1)}
+      />
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 mb-8">

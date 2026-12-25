@@ -10,6 +10,7 @@ import { StatCard } from "@shared/components/StatCards";
 import { PageHeader } from "@shared/components/ui/PageHeader";
 import { supabase } from "@core/supabase/client";
 import { useProfile } from "@shared/hooks/useProfile";
+import { Input, Select, Textarea, FormField, Modal, Button } from '@shared/components/ui';
 
 type DepartmentType = "calling" | "non_calling";
 type UserRoleFilter = "administrator" | "organization" | "manager" | "hr" | "agent" | "other";
@@ -38,8 +39,6 @@ const TYPE_LABEL: Record<DepartmentType, string> = {
   non_calling: "Non Calling",
 };
 
-const inputClass =
-  "w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-sm text-neutral-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50";
 
 /* ============================================================================
  * Hook: draggable stat card order (persisted per role)
@@ -103,103 +102,6 @@ function useStatCardOrder(storagePrefix: string, role?: string) {
   });
 
   return { cardOrder, getDragProps };
-}
-
-/* ============================================================================
- * Reusable UI pieces
- * ========================================================================== */
-
-const MODAL_SIZES = {
-  md: "sm:max-w-md",
-  lg: "sm:max-w-2xl",
-} as const;
-
-/** Bottom sheet on mobile, centered dialog on desktop. */
-function ModalShell({
-  title,
-  subtitle,
-  onClose,
-  headerClass = "bg-primary",
-  size = "md",
-  children,
-  footer,
-}: {
-  title: string;
-  subtitle?: string;
-  onClose: () => void;
-  headerClass?: string;
-  size?: keyof typeof MODAL_SIZES;
-  children: React.ReactNode;
-  footer?: React.ReactNode;
-}) {
-  // Lock background scroll + close on Escape
-  useEffect(() => {
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [onClose]);
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
-      <div
-        className="absolute inset-0 bg-black/40 backdrop-blur-sm"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        className={`relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-neutral-200 bg-white shadow-2xl sm:max-h-[85vh] sm:rounded-xl ${MODAL_SIZES[size]}`}
-      >
-        <div className={`flex flex-shrink-0 items-start justify-between gap-3 px-4 py-4 text-white sm:px-6 ${headerClass}`}>
-          <div className="min-w-0">
-            <h2 className="truncate text-lg font-bold sm:text-xl">{title}</h2>
-            {subtitle && <p className="mt-0.5 text-xs text-white/90">{subtitle}</p>}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/20 cursor-pointer"
-            aria-label="Close"
-          >
-            <i className="fas fa-times"></i>
-          </button>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
-
-        {footer && (
-          <div className="flex-shrink-0 border-t border-neutral-200 bg-neutral-50 px-4 py-3 sm:px-6 sm:py-4">
-            {footer}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function FormField({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="block">
-      <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-neutral-500">
-        {label}
-      </span>
-      {children}
-    </label>
-  );
 }
 
 function Badge({
@@ -648,74 +550,57 @@ function DepartmentFormModal({
   };
 
   return (
-    <ModalShell
+    <Modal
+      isOpen
+      size="sm"
       title={isEdit ? "Edit Department" : "Add Department"}
       onClose={onClose}
-      headerClass={isEdit ? "bg-primary" : "bg-success"}
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-sm font-medium text-neutral-700 hover:bg-neutral-100 cursor-pointer"
-          >
+          <Button variant="secondary" size="sm" onClick={onClose}>
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
             form="department-form"
             disabled={submitting}
-            className={`rounded-lg px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50 cursor-pointer ${
-              isEdit ? "bg-primary hover:bg-primary-dark" : "bg-success hover:bg-success-dark"
-            }`}
+            size="sm"
           >
             {submitting
               ? isEdit ? "Updating..." : "Creating..."
               : isEdit ? "Update" : "Create Department"}
-          </button>
+          </Button>
         </div>
       }
     >
-      <form id="department-form" onSubmit={handleSubmit} className="space-y-4 p-4 sm:p-6">
+      <form id="department-form" onSubmit={handleSubmit} className="space-y-3">
         <FormField label="Department Name">
-          <input
-            type="text"
+          <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className={inputClass}
             placeholder="e.g. Sales, Marketing, IT"
             required
           />
         </FormField>
 
         <FormField label="Description">
-          <textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            className={inputClass}
-            rows={3}
-          />
+          <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
         </FormField>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormField label="Department Type">
-            <select
-              value={type}
-              onChange={(e) => setType(e.target.value as DepartmentType)}
-              className={inputClass}
-            >
+            <Select value={type} onChange={(e) => setType(e.target.value as DepartmentType)}>
               <option value="calling">Calling</option>
               <option value="non_calling">Non Calling</option>
-            </select>
+            </Select>
           </FormField>
 
           <FormField label="Capacity">
-            <input
+            <Input
               type="number"
               inputMode="numeric"
               value={capacity}
               onChange={(e) => setCapacity(e.target.value)}
-              className={inputClass}
               min={isEdit ? 1 : 0}
               required={isEdit}
             />
@@ -724,7 +609,7 @@ function DepartmentFormModal({
 
         {error && <p className="text-sm text-error">{error}</p>}
       </form>
-    </ModalShell>
+    </Modal>
   );
 }
 
@@ -865,30 +750,28 @@ function AddMemberModal({
     }
   };
 
-  const selectClass =
-    "w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30";
 
   return (
-    <ModalShell
+    <Modal
+      isOpen
       title={`Add Members to ${department.name}`}
       subtitle="Select employees to assign to this department"
       onClose={onClose}
-      headerClass="bg-success"
       size="lg"
       footer={
         <div className="flex items-center justify-between gap-3">
           <span className="text-sm font-medium text-neutral-600">{selectedUsers.length} selected</span>
           <div className="flex gap-2">
-            <button
+            <Button type="button"
               onClick={onClose}
-              className="rounded-lg px-3 py-2.5 text-sm text-neutral-600 hover:bg-neutral-200 cursor-pointer sm:px-4"
+              variant="secondary" size="sm"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button type="button"
               onClick={handleAddMembers}
               disabled={selectedUsers.length === 0 || submitting}
-              className="rounded-lg bg-success px-4 py-2.5 text-sm font-medium text-white shadow-md transition-all hover:bg-success-dark disabled:cursor-not-allowed disabled:bg-neutral-400 disabled:shadow-none cursor-pointer sm:px-6"
+              size="sm"
             >
               {submitting ? (
                 <span className="flex items-center">
@@ -900,7 +783,7 @@ function AddMemberModal({
                   <span className="hidden sm:inline">Add Selected Members</span>
                 </>
               )}
-            </button>
+            </Button>
           </div>
         </div>
       }
@@ -908,7 +791,7 @@ function AddMemberModal({
       {/* Filters */}
       <div className="grid grid-cols-1 gap-3 border-b bg-neutral-50 p-4 sm:grid-cols-3">
         <FormField label="Role">
-          <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className={selectClass}>
+          <Select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
             <option value="">All Roles</option>
             <option value="administrator">Administrator</option>
             <option value="organization">Organization</option>
@@ -916,32 +799,27 @@ function AddMemberModal({
             <option value="hr">HR</option>
             <option value="agent">Agent</option>
             <option value="other">Other</option>
-          </select>
+          </Select>
         </FormField>
         <FormField label="Designation">
-          <select
-            value={profileTypeFilter}
-            onChange={(e) => setProfileTypeFilter(e.target.value)}
-            className={selectClass}
-          >
+          <Select value={profileTypeFilter} onChange={(e) => setProfileTypeFilter(e.target.value)}>
             <option value="">All Designations</option>
             {availableProfileTypes.map((type) => (
               <option key={type} value={type}>
                 {type}
               </option>
             ))}
-          </select>
+          </Select>
         </FormField>
         <FormField label="Status">
-          <select
+          <Select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as "all" | "active" | "inactive")}
-            className={selectClass}
           >
             <option value="all">All Users</option>
             <option value="active">Active Only</option>
             <option value="inactive">Inactive Only</option>
-          </select>
+          </Select>
         </FormField>
       </div>
 
@@ -1045,7 +923,7 @@ function AddMemberModal({
           })
         )}
       </div>
-    </ModalShell>
+    </Modal>
   );
 }
 
@@ -1092,23 +970,24 @@ function ViewMembersModal({
   }, [department]);
 
   return (
-    <ModalShell
+    <Modal
+      isOpen
       title={`${department.name} Members`}
       subtitle={`Total: ${members.length} (${activeCount} active, ${inactiveCount} inactive)`}
       onClose={onClose}
       size="lg"
       footer={
         <div className="flex justify-end">
-          <button
+          <Button type="button"
             onClick={onClose}
-            className="w-full rounded-lg bg-neutral-200 px-6 py-2.5 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-300 cursor-pointer sm:w-auto"
+            variant="secondary" size="sm"
           >
             Close
-          </button>
+          </Button>
         </div>
       }
     >
-      <div className="p-3 sm:p-6">
+      <div>
         {loading ? (
           <div className="py-16">
             <Loader embedded label="Loading members..." />
@@ -1174,6 +1053,6 @@ function ViewMembersModal({
           </div>
         )}
       </div>
-    </ModalShell>
+    </Modal>
   );
 }

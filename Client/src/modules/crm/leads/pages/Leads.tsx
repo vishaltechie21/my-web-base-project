@@ -45,6 +45,7 @@ import {
   canUserExportLeads,
   canUserFilterLeadsByAgent,
 } from '@shared/utils/crmAccess'
+import { Button, FormField, Modal } from '@shared/components/ui'
 
 const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
 const LEADS_ITEMS_PER_PAGE_STORAGE_KEY = 'leads-items-per-page'
@@ -2872,97 +2873,67 @@ function AssignLeadModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-
-      <div
-        className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{
-          backgroundColor: 'var(--color-background-overlay)',
-          backdropFilter: 'blur(4px)'
-        }}
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-
-      <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-md mx-4">
-        <div className="flex items-center justify-between p-6 border-b border-neutral-200 bg-gradient-to-r from-primary-50 to-primary-100 rounded-t-xl">
-          <div className="flex items-center">
-            <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3">
-              <i className="fas fa-user-plus text-white"></i>
-            </div>
-            <h2 className="text-xl font-semibold text-neutral-900">Assign Lead</h2>
-          </div>
-          <button
-            onClick={onClose}
-            className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-2 hover:bg-neutral-100 rounded-lg"
-          >
-            <i className="fas fa-times text-xl"></i>
-          </button>
+    <Modal isOpen onClose={onClose} title="Assign Lead" icon="fas fa-user-plus" size="sm">
+      <form onSubmit={handleSubmit} className="space-y-3">
+        <div className="mb-2">
+          <h3 className="text-xs font-semibold text-neutral-800 mb-2">
+            Assign "{lead.full_name || `${lead.first_name} ${lead.last_name}`}"
+          </h3>
+          <p className="text-neutral-600 text-sm">
+            Select an agent to assign this lead to:
+          </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6">
-          <div className="mb-6">
-            <h3 className="text-xs font-semibold text-neutral-800 mb-2">
-              Assign "{lead.full_name || `${lead.first_name} ${lead.last_name}`}"
-            </h3>
-            <p className="text-neutral-600 text-sm">
-              Select an agent to assign this lead to:
-            </p>
-          </div>
-
-          <div className="mb-6">
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Select Agent *
-            </label>
-            {loadingUsers ? (
-              <div className="flex items-center justify-center p-4 border border-neutral-300 rounded-lg">
-                <i className="fas fa-spinner fa-spin text-primary mr-2"></i>
-                <span className="text-neutral-600">Loading agents...</span>
-              </div>
-            ) : filteredAssignableUsers.length === 0 ? (
-              <div className="p-4 border border-neutral-300 rounded-lg text-center">
-                <i className="fas fa-users text-neutral-400 text-2xl mb-2"></i>
-                <p className="text-neutral-600">No agents available for assignment from this organization</p>
-              </div>
-            ) : (
-              <CustomSelect
-                value={selectedUserId}
-                onChange={(val) => setSelectedUserId(String(val))}
-                options={[
-                  { value: '', label: 'Select a profile...' },
-                  ...filteredAssignableUsers.map((user) => ({
-                    value: user.id,
-                    label: `${user.name} (${user.email})`,
-                    icon: user.role === 'channel_partner' ? 'fas fa-handshake' : user.role === 'independent_agent' ? 'fas fa-user-tie' : 'fas fa-user'
-                  }))
-                ]}
-                className="w-full"
-                listMaxHeightClass="max-h-[210px]"
-              />
-            )}
-          </div>
+        <FormField label="Select Agent" required>
+          {loadingUsers ? (
+            <div className="flex items-center justify-center p-3 border border-neutral-300 rounded-lg">
+              <i className="fas fa-spinner fa-spin text-primary mr-2"></i>
+              <span className="text-neutral-600">Loading agents...</span>
+            </div>
+          ) : filteredAssignableUsers.length === 0 ? (
+            <div className="p-3 border border-neutral-300 rounded-lg text-center">
+              <i className="fas fa-users text-neutral-400 text-2xl mb-2"></i>
+              <p className="text-neutral-600">No agents available for assignment from this organization</p>
+            </div>
+          ) : (
+            <CustomSelect
+              value={selectedUserId}
+              onChange={(val) => setSelectedUserId(String(val))}
+              options={[
+                { value: '', label: 'Select a profile...' },
+                ...filteredAssignableUsers.map((user) => ({
+                  value: user.id,
+                  label: `${user.name} (${user.email})`,
+                  icon: user.role === 'channel_partner' ? 'fas fa-handshake' : user.role === 'independent_agent' ? 'fas fa-user-tie' : 'fas fa-user'
+                }))
+              ]}
+              className="w-full"
+              listMaxHeightClass="max-h-[210px]"
+            />
+          )}
+        </FormField>
 
 
-          <div className="flex items-center justify-end space-x-3 pt-4 border-t border-neutral-200">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-6 py-2 text-sm font-medium text-neutral-700 bg-neutral-100 border border-neutral-300 rounded-lg hover:bg-neutral-200 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={!selectedUserId || loadingUsers}
-              className="px-6 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <i className="fas fa-user-plus mr-2"></i>
-              Assign Lead
-            </button>
-          </div>
-        </form>     </div>
-    </div>
+        <div className="flex items-center justify-end space-x-3 pt-2 border-t border-neutral-200">
+          <Button
+            type="button"
+            onClick={onClose}
+            variant="secondary" size="sm"
+          >
+            Cancel
+          </Button>
+          <Button
+            size="sm"
+            icon="fas fa-user-plus"
+            type="submit"
+            disabled={!selectedUserId || loadingUsers}
+          >
+            Assign Lead
+          </Button>
+        </div>
+      </form>
+      
+    </Modal>
   )
 }
 // Bulk Assign Modal Component
@@ -3012,55 +2983,45 @@ function BulkAssignModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-lg mx-4">
-        <div className="flex items-center justify-between p-6 border-b border-neutral-200">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-emerald-600 text-white rounded-lg flex items-center justify-center">
-              <i className="fas fa-users"></i>
-            </div>
-            <div>
-              <h3 className="text-lg font-semibold">Bulk Assign {leads.length} lead{leads.length !== 1 ? 's' : ''}</h3>
-              <p className="text-sm text-neutral-500">Selected leads must be unassigned to proceed.</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="text-neutral-400 hover:text-neutral-600 p-2 rounded-lg"><i className="fas fa-times"></i></button>
+    <Modal
+      isOpen
+      onClose={onClose}
+      title={<>Bulk Assign {leads.length} lead{leads.length !== 1 ? 's' : ''}</>}
+      subtitle="Selected leads must be unassigned to proceed."
+      icon="fas fa-users"
+      size="md"
+    >
+      <form onSubmit={handleSubmit} className="space-y-3">
+        <FormField label="Assign to Agent" required>
+          {loadingUsers ? (
+            <div className="p-3 border rounded-md text-center text-neutral-500">Loading agents...</div>
+          ) : filteredAssignableUsers.length === 0 ? (
+            <div className="p-3 border rounded-md text-center text-neutral-500">No agents available for the selected leads</div>
+          ) : (
+            <CustomSelect
+              value={selectedUserId}
+              onChange={(val) => setSelectedUserId(String(val))}
+              options={[
+                { value: '', label: 'Select an agent...' },
+                ...filteredAssignableUsers.map(u => ({
+                  value: u.id,
+                  label: `${u.name} (${u.email})${u.organization_id ? ` — ${u.organization_id}` : ''}`,
+                  icon: 'fas fa-user-plus'
+                }))
+              ]}
+              className="w-full"
+              listMaxHeightClass="max-h-[210px]"
+            />
+          )}
+        </FormField>
+
+        <div className="flex items-center justify-end gap-3 pt-2 border-t">
+          <Button type="button" onClick={onClose} variant="secondary" size="sm">Cancel</Button>
+          <Button type="submit" disabled={!selectedUserId || loadingUsers || isAssigning} size="sm">
+            {isAssigning ? (<><i className="fas fa-spinner fa-spin mr-2"></i>Assigning...</>) : (<><i className="fas fa-user-plus mr-2" />Assign {leads.length}</>)}
+          </Button>
         </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">Assign to Agent *</label>
-            {loadingUsers ? (
-              <div className="p-3 border rounded-md text-center text-neutral-500">Loading agents...</div>
-            ) : filteredAssignableUsers.length === 0 ? (
-              <div className="p-3 border rounded-md text-center text-neutral-500">No agents available for the selected leads</div>
-            ) : (
-              <CustomSelect
-                value={selectedUserId}
-                onChange={(val) => setSelectedUserId(String(val))}
-                options={[
-                  { value: '', label: 'Select an agent...' },
-                  ...filteredAssignableUsers.map(u => ({
-                    value: u.id,
-                    label: `${u.name} (${u.email})${u.organization_id ? ` — ${u.organization_id}` : ''}`,
-                    icon: 'fas fa-user-plus'
-                  }))
-                ]}
-                className="w-full"
-                listMaxHeightClass="max-h-[210px]"
-              />
-            )}
-          </div>
-
-          <div className="flex items-center justify-end gap-3 pt-4 border-t">
-            <button type="button" onClick={onClose} className="px-3 py-2 bg-neutral-100 rounded-md">Cancel</button>
-            <button type="submit" disabled={!selectedUserId || loadingUsers || isAssigning} className={`px-3 py-2 text-white rounded-md ${selectedUserId && !loadingUsers && !isAssigning ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-emerald-300 cursor-not-allowed'}`}>
-              {isAssigning ? (<><i className="fas fa-spinner fa-spin mr-2"></i>Assigning...</>) : (<><i className="fas fa-user-plus mr-2" />Assign {leads.length}</>)}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </Modal>
   )
 }

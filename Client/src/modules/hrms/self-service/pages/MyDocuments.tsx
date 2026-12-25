@@ -11,6 +11,7 @@ import FormField from '@shared/components/ui/FormField'
 import ConfirmDialog from '@shared/components/ui/ConfirmDialog'
 import { EmptyState } from '@shared/components/ui/EmptyState'
 import { toast } from 'sonner'
+import { Button, Input, Modal, Select } from '@shared/components/ui'
 
 const DOCUMENT_CATEGORIES: { label: string; value: DocumentType | 'all' }[] = [
   { label: 'All Documents', value: 'all' },
@@ -340,102 +341,86 @@ export default function MyDocuments() {
 
       {/* Upload Document Responsive Modal */}
       {isUploadOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-lg rounded-t-2xl sm:rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
-              <div>
-                <h3 className="text-base font-bold text-neutral-900">Upload Document</h3>
-                <p className="text-xs text-neutral-500 mt-0.5">Upload personal identity documents, certificates, or letters.</p>
-              </div>
-              <button
+        <Modal
+          isOpen
+          onClose={() => setIsUploadOpen(false)}
+          title="Upload Document"
+          subtitle="Upload personal identity documents, certificates, or letters."
+          size="md"
+          closeOnBackdrop={false}
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              uploadMutation.mutate()
+            }}
+            className="space-y-3"
+          >
+            <FormField label="Document Title" required hint="e.g. Aadhaar Card, Passport, Degree Certificate">
+              <Input
+                value={uploadTitle}
+                onChange={(e) => setUploadTitle(e.target.value)}
+                placeholder="Enter document title"
+                required
+              />
+            </FormField>
+
+            <FormField label="Category / Document Type" required>
+              <Select
+                value={uploadType}
+                onChange={(e) => setUploadType(e.target.value as DocumentType)}
+              >
+                <option value="id_proof">Identity Proof (Aadhaar / Passport / Voter ID)</option>
+                <option value="address_proof">Address Proof (Utility Bill / Rent Agreement)</option>
+                <option value="experience_certificate">Experience / Relieving Certificate</option>
+                <option value="offer_letter">Offer Letter</option>
+                <option value="other">Other Document</option>
+              </Select>
+            </FormField>
+
+            <FormField label="Select File" required hint="Supported formats: PDF, PNG, JPG (Max 10MB)">
+              <input
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg,.webp"
+                onChange={(e) => {
+                  const file = e.target.files?.[0] || null
+                  setSelectedFile(file)
+                  if (file && !uploadTitle) {
+                    setUploadTitle(file.name.replace(/\.[^/.]+$/, ''))
+                  }
+                }}
+                required
+                className="w-full text-xs text-neutral-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100 cursor-pointer"
+              />
+            </FormField>
+
+            <label className="flex items-center gap-2.5 cursor-pointer pt-1">
+              <input
+                type="checkbox"
+                checked={isConfidential}
+                onChange={(e) => setIsConfidential(e.target.checked)}
+                className="w-4 h-4 rounded text-teal-600 focus:ring-teal-500 border-neutral-300"
+              />
+              <span className="text-xs text-neutral-700">
+                Mark as Confidential (visible only to you and HR administrators)
+              </span>
+            </label>
+
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-200">
+              <Button
                 type="button"
                 onClick={() => setIsUploadOpen(false)}
-                className="p-2 text-neutral-400 hover:text-neutral-600 rounded-lg cursor-pointer"
+                variant="secondary" size="sm"
               >
-                <i className="fa-solid fa-xmark" />
-              </button>
+                Cancel
+              </Button>
+              <Button size="sm" type="submit" disabled={uploadMutation.isPending || !selectedFile}>
+                {uploadMutation.isPending && <i className="fa-solid fa-circle-notch fa-spin text-xs" />}
+                <span>{uploadMutation.isPending ? 'Uploading...' : 'Upload Document'}</span>
+              </Button>
             </div>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                uploadMutation.mutate()
-              }}
-              className="space-y-4 pt-4"
-            >
-              <FormField label="Document Title" required hint="e.g. Aadhaar Card, Passport, Degree Certificate">
-                <input
-                  type="text"
-                  value={uploadTitle}
-                  onChange={(e) => setUploadTitle(e.target.value)}
-                  placeholder="Enter document title"
-                  required
-                  className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
-                />
-              </FormField>
-
-              <FormField label="Category / Document Type" required>
-                <select
-                  value={uploadType}
-                  onChange={(e) => setUploadType(e.target.value as DocumentType)}
-                  className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
-                >
-                  <option value="id_proof">Identity Proof (Aadhaar / Passport / Voter ID)</option>
-                  <option value="address_proof">Address Proof (Utility Bill / Rent Agreement)</option>
-                  <option value="experience_certificate">Experience / Relieving Certificate</option>
-                  <option value="offer_letter">Offer Letter</option>
-                  <option value="other">Other Document</option>
-                </select>
-              </FormField>
-
-              <FormField label="Select File" required hint="Supported formats: PDF, PNG, JPG (Max 10MB)">
-                <input
-                  type="file"
-                  accept=".pdf,.png,.jpg,.jpeg,.webp"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0] || null
-                    setSelectedFile(file)
-                    if (file && !uploadTitle) {
-                      setUploadTitle(file.name.replace(/\.[^/.]+$/, ''))
-                    }
-                  }}
-                  required
-                  className="w-full text-xs text-neutral-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100 cursor-pointer"
-                />
-              </FormField>
-
-              <label className="flex items-center gap-2.5 cursor-pointer pt-1">
-                <input
-                  type="checkbox"
-                  checked={isConfidential}
-                  onChange={(e) => setIsConfidential(e.target.checked)}
-                  className="w-4 h-4 rounded text-teal-600 focus:ring-teal-500 border-neutral-300"
-                />
-                <span className="text-xs text-neutral-700">
-                  Mark as Confidential (visible only to you and HR administrators)
-                </span>
-              </label>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-200">
-                <button
-                  type="button"
-                  onClick={() => setIsUploadOpen(false)}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold text-neutral-600 hover transition cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={uploadMutation.isPending || !selectedFile}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-600 text-white font-semibold text-xs hover:bg-teal-700 disabled:opacity-50 transition cursor-pointer"
-                >
-                  {uploadMutation.isPending && <i className="fa-solid fa-circle-notch fa-spin text-xs" />}
-                  <span>{uploadMutation.isPending ? 'Uploading...' : 'Upload Document'}</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </Modal>
       )}
 
       {/* Delete Confirmation */}

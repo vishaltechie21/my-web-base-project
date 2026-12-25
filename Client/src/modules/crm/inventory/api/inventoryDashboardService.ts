@@ -78,10 +78,6 @@ class InventoryDashboardService {
     this.user = user
   }
 
-  private ensureUser(): CrmUserProfile {
-    if (!this.user) throw new Error('User not authenticated')
-    return this.user
-  }
 
   private getHeaders(): Record<string, string> {
     const authHeaders = getAuthHeaders()

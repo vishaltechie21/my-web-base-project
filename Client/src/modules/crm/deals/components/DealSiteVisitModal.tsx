@@ -10,6 +10,7 @@ import { useAuthorizationAccess } from '@core/auth/authorization-context'
 import { canSelectProjectInDealStage } from '@shared/utils/unitsAccess'
 import { formatDate } from '@shared/utils/dateFormat'
 import type { Project } from '@shared/types/project'
+import { Button, FormField, Input, Modal, ModalActions, Select } from '@shared/components/ui'
 
 const bringSwalToFront = () => {
   const container = document.querySelector('.swal2-container') as HTMLElement | null
@@ -435,198 +436,18 @@ export default function DealSiteVisitModal({
   const isProjectSelectionValid = showProjectPicker ? Boolean(selectedProjectId) : isCustomProjectNameValid
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-
-      <div
-        className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
-          backdropFilter: 'blur(4px)'
-        }}
-        onClick={handleCancel}
-        aria-hidden="true"
-      />
-
-
-      <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-2xl mx-4 border border-neutral-200">
-
-        <div className="flex items-center justify-between p-6 border-b border-neutral-200">
-          <h2 className="text-2xl font-semibold text-neutral-800">Schedule Site Visit</h2>
-          <button
-            onClick={handleCancel}
-            className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-1 hover:bg-neutral-100 rounded cursor-pointer"
-          >
-            <i className="fas fa-times text-xl"></i>
-          </button>
-        </div>
-
-
-        <div className="p-6 space-y-6">
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-
-            <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
-                <i className="fas fa-calendar mr-2 text-primary"></i>
-                Preferred Date *
-              </label>
-              <div className="relative">
-                <input
-                  type="date"
-                  value={preferredDate}
-                  onChange={(e) => setPreferredDate(e.target.value)}
-                  className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                />
-              </div>
-              <p className="mt-1 text-xs text-neutral-500">Select the preferred date</p>
-            </div>
-
-
-            <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
-                <i className="fas fa-clock mr-2 text-info"></i>
-                Preferred Time *
-              </label>
-              <div className="relative">
-                <select
-                  value={preferredTime}
-                  onChange={(e) => setPreferredTime(e.target.value)}
-                  className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
-                  style={{
-                    backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
-                    backgroundPosition: 'right 0.5rem center',
-                    backgroundRepeat: 'no-repeat',
-                    backgroundSize: '1.2em 1.2em'
-                  }}
-                >
-                  <option value="">Select time</option>
-                  {preferredDate === todayIsoDate && availableTimeSlots.length === 0 && (
-                    <option value="" disabled>
-                      No future slots available today
-                    </option>
-                  )}
-                  {availableTimeSlots.map((time) => (
-                    <option key={time} value={time}>
-                      {time}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <p className="mt-1 text-xs text-neutral-500">
-                {preferredDate === todayIsoDate
-                  ? 'Past time slots are hidden automatically so you can only choose future times today.'
-                  : 'Select the preferred time.'}
-              </p>
-            </div>
-
-
-            <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
-                <i className="fas fa-building mr-2 text-success"></i>
-                Select Project <span className="text-error">*</span>
-              </label>
-              <div className="relative">
-                {showProjectPicker ? (
-                  loadingProjects ? (
-                    <div className="w-full px-4 py-2 border-2 border-neutral-200 rounded-lg bg-neutral-50 flex items-center justify-center">
-                      <i className="fas fa-spinner fa-spin mr-2 text-primary"></i>
-                      <span className="text-neutral-600">Loading projects...</span>
-                    </div>
-                  ) : (
-                    <select
-                      value={selectedProjectId}
-                      onChange={(e) => setSelectedProjectId(e.target.value)}
-                      className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
-                      style={{
-                        backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
-                        backgroundPosition: 'right 0.5rem center',
-                        backgroundRepeat: 'no-repeat',
-                        backgroundSize: '1.2em 1.2em'
-                      }}
-                    >
-                      <option value="">
-                        {projects.length === 0 ? 'No projects assigned to you' : 'Select a project'}
-                      </option>
-                      {projects.map((project) => (
-                        <option key={project.id} value={project.id}>
-                          {project.name}
-                        </option>
-                      ))}
-                    </select>
-                  )
-                ) : (
-                  <input
-                    type="text"
-                    value={projectNameInput}
-                    onChange={(e) => setProjectNameInput(e.target.value)}
-                    placeholder="Enter the project or property name"
-                    className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                  />
-                )}
-              </div>
-              <p className="mt-1 text-xs text-neutral-500">
-                {showProjectPicker
-                  ? 'Select or change the project to visit'
-                  : 'Enter the project or property name (must include letters)'}
-              </p>
-            </div>
-
-
-            <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
-                <i className="fas fa-users mr-2 text-warning"></i>
-                Number of Visitors
-              </label>
-              <div className="relative">
-                <select
-                  value={numberOfVisitors}
-                  onChange={(e) => setNumberOfVisitors(e.target.value)}
-                  className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
-                  style={{
-                    backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
-                    backgroundPosition: 'right 0.5rem center',
-                    backgroundRepeat: 'no-repeat',
-                    backgroundSize: '1.2em 1.2em'
-                  }}
-                >
-                  {Array.from({ length: 10 }, (_, i) => i + 1).map((num) => (
-                    <option key={num} value={num.toString()}>
-                      {num} {num === 1 ? 'Person' : 'People'}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <p className="mt-1 text-xs text-neutral-500">Number of visitors (optional)</p>
-            </div>
-          </div>
-
-
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Stage
-            </label>
-            <div className="relative">
-              <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary rounded-l-lg"></div>
-              <input
-                type="text"
-                value="Site Visit"
-                readOnly
-                className="w-full pl-4 py-2 border border-neutral-300 rounded-lg bg-neutral-50 text-neutral-700 cursor-not-allowed"
-              />
-            </div>
-          </div>
-        </div>
-
-
-        <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
-          <button
-            onClick={handleCancel}
-            disabled={isSaving}
-            className="px-4 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200 cursor-pointer"
-          >
+    <Modal
+      isOpen
+      onClose={handleCancel}
+      title="Schedule Site Visit"
+      size="lg"
+      footer={
+        <ModalActions>
+          <Button variant="secondary" size="sm" onClick={handleCancel} disabled={isSaving}>
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
+            size="sm"
             onClick={handleSave}
             disabled={
               isSaving ||
@@ -635,7 +456,6 @@ export default function DealSiteVisitModal({
               !isProjectSelectionValid ||
               (showProjectPicker && loadingProjects)
             }
-            className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center cursor-pointer"
           >
             {isSaving ? (
               <>
@@ -648,9 +468,112 @@ export default function DealSiteVisitModal({
                 Save
               </>
             )}
-          </button>
+          </Button>
+        </ModalActions>
+      }
+    >
+      <div className="space-y-3">
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+
+          <FormField label="Preferred Date" required hint="Select the preferred date">
+            <div className="relative">
+              <Input
+                type="date"
+                value={preferredDate}
+                onChange={(e) => setPreferredDate(e.target.value)}
+              />
+            </div>
+          </FormField>
+
+
+          <FormField label="Preferred Time" required>
+            <div className="relative">
+              <Select value={preferredTime} onChange={(e) => setPreferredTime(e.target.value)}>
+                <option value="">Select time</option>
+                {preferredDate === todayIsoDate && availableTimeSlots.length === 0 && (
+                  <option value="" disabled>
+                    No future slots available today
+                  </option>
+                )}
+                {availableTimeSlots.map((time) => (
+                  <option key={time} value={time}>
+                    {time}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <p className="mt-1 text-xs text-neutral-500">
+              {preferredDate === todayIsoDate
+                ? 'Past time slots are hidden automatically so you can only choose future times today.'
+                : 'Select the preferred time.'}
+            </p>
+          </FormField>
+
+
+          <FormField label="Select Project" required>
+            <div className="relative">
+              {showProjectPicker ? (
+                loadingProjects ? (
+                  <div className="w-full px-3 py-2 border-2 border-neutral-200 rounded-lg bg-neutral-50 flex items-center justify-center">
+                    <i className="fas fa-spinner fa-spin mr-2 text-primary"></i>
+                    <span className="text-neutral-600">Loading projects...</span>
+                  </div>
+                ) : (
+                  <Select
+                    value={selectedProjectId}
+                    onChange={(e) => setSelectedProjectId(e.target.value)}
+                  >
+                    <option value="">
+                      {projects.length === 0 ? 'No projects assigned to you' : 'Select a project'}
+                    </option>
+                    {projects.map((project) => (
+                      <option key={project.id} value={project.id}>
+                        {project.name}
+                      </option>
+                    ))}
+                  </Select>
+                )
+              ) : (
+                <Input
+                  value={projectNameInput}
+                  onChange={(e) => setProjectNameInput(e.target.value)}
+                  placeholder="Enter the project or property name"
+                />
+              )}
+            </div>
+            <p className="mt-1 text-xs text-neutral-500">
+              {showProjectPicker
+                ? 'Select or change the project to visit'
+                : 'Enter the project or property name (must include letters)'}
+            </p>
+          </FormField>
+
+
+          <FormField label="Number of Visitors" hint="Number of visitors (optional)">
+            <div className="relative">
+              <Select
+                value={numberOfVisitors}
+                onChange={(e) => setNumberOfVisitors(e.target.value)}
+              >
+                {Array.from({ length: 10 }, (_, i) => i + 1).map((num) => (
+                  <option key={num} value={num.toString()}>
+                    {num} {num === 1 ? 'Person' : 'People'}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </FormField>
         </div>
+
+
+        <FormField label="Stage">
+          <div className="relative">
+            <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary rounded-l-lg"></div>
+            <Input value="Site Visit" readOnly />
+          </div>
+        </FormField>
       </div>
-    </div>
+    </Modal>
   )
 }

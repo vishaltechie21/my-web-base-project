@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { whatsappService, type WhatsAppWorkflow, type WhatsAppWorkflowStep } from '@crm/integrations/api/whatsappService';
 import { mockWorkflows, mockSteps } from './demo';
+import { Input } from '@shared/components/ui';
 
 interface ChatMessage {
   id: string;
@@ -637,13 +638,12 @@ export default function WhatsAppDemoChat() {
 
             {/* Chat Footer Input */}
             <form onSubmit={handleSendMessage} className="p-2.5 bg-[#f0f2f5] flex items-center gap-2 border-t border-neutral-200">
-              <input
-                type="text"
+              <Input
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
                 placeholder="Type a message..."
                 disabled={isWaitingDelay}
-                className="flex-1 bg-white border border-neutral-200 rounded-lg px-3 py-2 text-[11px] text-neutral-700 placeholder-neutral-400 focus:outline-none focus:border-green-500 disabled:opacity-50 disabled:cursor-not-allowed shadow-inner"
+                className="flex-1"
               />
               <button
                 type="submit"

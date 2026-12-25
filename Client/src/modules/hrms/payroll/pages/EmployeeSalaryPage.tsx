@@ -21,6 +21,7 @@ import {
   useStatutoryConfigs,
 } from '../hooks/usePayrollQueries';
 import type { EmployeeSalaryAssignment } from '../types';
+import { Modal } from '@shared/components/ui';
 
 type EmployeeSalaryTabKey = 'assign' | 'approve' | 'revisions';
 
@@ -773,33 +774,23 @@ export default function EmployeeSalaryPage() {
 
         {/* Quick CTC Simulator Modal */}
         {simulatorOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/50 backdrop-blur-xs">
-            <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
-              <div className="bg-[#F4FBF9] border-b border-[#E2F2EE] px-5 py-3.5 flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-bold text-neutral-900">CTC &amp; LOP Simulator</h3>
-                  <p className="text-[11px] text-neutral-500">
-                    Test CTC packages and pro-rata calculations using active structures &amp; slabs
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSimulatorOpen(false)}
-                  className="text-neutral-400 hover:text-neutral-700 p-1.5 cursor-pointer"
-                >
-                  <i className="fas fa-times" />
-                </button>
-              </div>
-              <div className="p-4 sm:p-5 overflow-y-auto bg-neutral-50/40">
-                <SalaryCalculatorTab
-                  structures={structures}
-                  components={components}
-                  statutoryConfig={statutoryConfig}
-                  settings={settings}
-                />
-              </div>
+          <Modal
+            isOpen
+            onClose={() => setSimulatorOpen(false)}
+            title="CTC &amp; LOP Simulator"
+            subtitle="Test CTC packages and pro-rata calculations using active structures &amp; slabs"
+            size="full"
+            closeOnBackdrop={false}
+          >
+            <div className="bg-neutral-50/40">
+              <SalaryCalculatorTab
+                structures={structures}
+                components={components}
+                statutoryConfig={statutoryConfig}
+                settings={settings}
+              />
             </div>
-          </div>
+          </Modal>
         )}
       </div>
     </PayrollAccessGate>

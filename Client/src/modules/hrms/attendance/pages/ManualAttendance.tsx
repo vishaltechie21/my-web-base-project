@@ -9,6 +9,8 @@ import type { CrmUserProfile } from '@shared/types/user'
 import { hasPermissionSync } from '@shared/utils/permissions'
 import Swal from 'sweetalert2'
 import { PageHeader } from '@shared/components/ui/PageHeader'
+import { Button, Input, Select, Textarea, FormField, EntryForm } from '@shared/components/ui'
+import { EntryGrid } from '@shared/components/workbench'
 
 interface ManualFormState {
   employee_id: string
@@ -27,8 +29,6 @@ interface ManualFormState {
 const PRESET_REMARKS = ['Arrived Early', 'Arrived On Time', 'Arrived Late']
 
 // compact form input styling
-const inputClass =
-  'w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50'
 
 const getInitialForm = (employeeId = ''): ManualFormState => ({
   employee_id: employeeId,
@@ -43,28 +43,6 @@ const getInitialForm = (employeeId = ''): ManualFormState => ({
 /* ============================================================================
  * Reusable UI pieces
  * ========================================================================== */
-
-function Field({
-  label,
-  required,
-  hint,
-  children
-}: {
-  label: string
-  required?: boolean
-  hint?: React.ReactNode
-  children: React.ReactNode
-}) {
-  return (
-    <div>
-      <label className="mb-1 block text-xs font-medium text-neutral-700">
-        {label} {required && <span className="text-error">*</span>}
-      </label>
-      {children}
-      {hint && <p className="mt-1 text-[11px] text-neutral-500">{hint}</p>}
-    </div>
-  )
-}
 
 function Alert({
   tone,
@@ -366,7 +344,7 @@ export default function ManualAttendance() {
                       text: `Short leave marked and balance updated. Remaining: ${balance.available_days - 1}`,
                       icon: 'success',
                       toast: true,
-                      position: 'top-end',
+                      position: 'bottom',
                       timer: 3000,
                       showConfirmButton: false
                     })
@@ -384,7 +362,7 @@ export default function ManualAttendance() {
                   text: 'Could not find a leave type named "Short Leave" to deduct from.',
                   icon: 'info',
                   toast: true,
-                  position: 'top-end',
+                  position: 'bottom',
                   timer: 5000
                 })
               }
@@ -394,7 +372,7 @@ export default function ManualAttendance() {
                 text: 'Leave type "Short Leave" or "SL" not found. Please ensure it exists in Leave Settings.',
                 icon: 'warning',
                 toast: true,
-                position: 'top-end',
+                position: 'bottom',
                 timer: 5000
               })
             }
@@ -525,27 +503,19 @@ export default function ManualAttendance() {
         ) : (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             {/* ------------------------- Form ------------------------- */}
-            <form onSubmit={handleSubmit} className="min-w-0 space-y-5 sm:space-y-6 lg:col-span-2">
-              <Field label="Employee" required>
-                <div className="relative mb-2">
-                  <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-neutral-400">
-                    <i className="fas fa-search"></i>
-                  </span>
-                  <input
-                    type="text"
-                    placeholder="Search employee by name or email..."
-                    value={employeeSearch}
-                    onChange={(e) => setEmployeeSearch(e.target.value)}
-                    className={`${inputClass} pl-10`}
-                  />
-                </div>
-                <select
+            <EntryForm onSubmit={handleSubmit} className="min-w-0 lg:col-span-2">
+              <FormField label="Employee" required>
+                <div className="mb-2"><Input icon="fas fa-search"
+                  placeholder="Search employee by name or email..."
+                  value={employeeSearch}
+                  onChange={(e) => setEmployeeSearch(e.target.value)}
+                /></div>
+                <Select
                   value={form.employee_id}
                   onChange={(e) => {
                     setForm({ ...form, employee_id: e.target.value })
                     setAttendanceMarked(false)
                   }}
-                  className={inputClass}
                   required
                 >
                   <option value="">Select employee</option>
@@ -554,11 +524,11 @@ export default function ManualAttendance() {
                       {emp.name} ({emp.email})
                     </option>
                   ))}
-                </select>
+                </Select>
                 {searchLower && filteredEmployees.length === 0 && (
                   <p className="mt-1.5 text-sm text-error">No employees match your search.</p>
                 )}
-              </Field>
+              </FormField>
 
               {/* Mode toggle */}
               <div className="grid grid-cols-2 gap-1 rounded-lg bg-neutral-100 p-1">
@@ -586,46 +556,44 @@ export default function ManualAttendance() {
               </div>
 
               {/* Date + Status */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
-                <Field label="Date" required>
-                  <input
+              <div className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
+                <FormField label="Date" required>
+                  <Input
                     type="date"
                     value={form.date}
                     onChange={(e) => {
                       setForm({ ...form, date: e.target.value })
                       setAttendanceMarked(false)
                     }}
-                    className={inputClass}
                     required
                   />
-                </Field>
+                </FormField>
 
                 {isLeaveMode ? (
-                  <Field label="Leave Status" required>
-                    <select
+                  <FormField label="Leave Status" required>
+                    <Select
                       value={form.status}
                       onChange={(e) => setForm({ ...form, status: e.target.value as AttendanceStatus })}
-                      className={inputClass}
                       required
                     >
                       <option value="absent">Absent</option>
                       <option value="half_day">Half Day</option>
                       <option value="on_leave">On Leave</option>
                       <option value="short_leave">Short Leave</option>
-                    </select>
-                  </Field>
+                    </Select>
+                  </FormField>
                 ) : (
-                  <Field label="Status" required>
+                  <FormField label="Status" required>
                     <div className="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-base text-neutral-600 sm:text-sm">
                       Present
                     </div>
-                  </Field>
+                  </FormField>
                 )}
               </div>
 
               {/* Short leave time */}
               {isLeaveMode && form.status === 'short_leave' && (
-                <Field
+                <FormField
                   label="Going Out Time"
                   required
                   hint={
@@ -635,50 +603,47 @@ export default function ManualAttendance() {
                     </>
                   }
                 >
-                  <input
+                  <Input
                     type="time"
                     value={form.time}
                     onChange={(e) => setForm({ ...form, time: e.target.value })}
-                    className={inputClass}
                     required
                   />
-                </Field>
+                </FormField>
               )}
 
               {/* Action type + time */}
               {form.form_mode === 'attendance' && (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
-                  <Field label="Action Type" required>
-                    <select
+                <EntryGrid className="!p-0">
+                  <FormField label="Action Type" required>
+                    <Select
                       value={form.action_type}
                       onChange={(e) => {
                         setForm({ ...form, action_type: e.target.value as 'check_in' | 'check_out' })
                         setAttendanceMarked(false)
                       }}
-                      className={inputClass}
                       required
                     >
                       <option value="check_in">Check-in</option>
                       <option value="check_out">Check-out</option>
-                    </select>
-                  </Field>
-                  <Field label="Time" required>
-                    <input
+                    </Select>
+                  </FormField>
+                  <FormField label="Time" required>
+                    <Input
                       type="time"
                       value={form.time}
                       onChange={(e) => setForm({ ...form, time: e.target.value })}
-                      className={inputClass}
                       required
                     />
-                  </Field>
-                </div>
+                  </FormField>
+                </EntryGrid>
               )}
 
               {/* Remarks */}
-              <Field label="Remarks">
+              <FormField label="Remarks">
                 {showPresetRemarks ? (
                   <div className="space-y-2">
-                    <select
+                    <Select
                       value={isPresetRemark ? form.remarks : form.remarks ? 'Custom Remark' : ''}
                       onChange={(e) =>
                         setForm({
@@ -686,34 +651,31 @@ export default function ManualAttendance() {
                           remarks: e.target.value !== 'Custom Remark' ? e.target.value : ''
                         })
                       }
-                      className={inputClass}
                     >
                       <option value="">Automatic (Based on Shift)</option>
                       <option value="Arrived Early">Arrived Early</option>
                       <option value="Arrived On Time">Arrived On Time</option>
                       <option value="Arrived Late">Arrived Late</option>
                       <option value="Custom Remark">Custom Remark</option>
-                    </select>
+                    </Select>
                     {!isPresetRemark && (
-                      <textarea
+                      <Textarea
                         value={form.remarks}
                         onChange={(e) => setForm({ ...form, remarks: e.target.value })}
-                        className={inputClass}
                         rows={2}
                         placeholder="Custom remarks..."
                       />
                     )}
                   </div>
                 ) : (
-                  <textarea
+                  <Textarea
                     value={form.remarks}
                     onChange={(e) => setForm({ ...form, remarks: e.target.value })}
-                    className={inputClass}
                     rows={3}
                     placeholder="Optional remarks..."
                   />
                 )}
-              </Field>
+              </FormField>
 
               {attendanceMarked && (
                 <Alert tone="warning" icon="fa-exclamation-triangle">
@@ -722,27 +684,27 @@ export default function ManualAttendance() {
               )}
 
               {/* Actions: stacked full-width on mobile, right-aligned on desktop */}
-              <div className="flex flex-col-reverse gap-2 border-t border-neutral-200 pt-4 sm:flex-row sm:justify-end sm:gap-3">
-                <button
-                  type="button"
+              <div className="flex flex-col-reverse gap-2 border-t border-neutral-200 pt-2 sm:flex-row sm:justify-end sm:gap-3">
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() => {
                     setForm(getInitialForm(employees[0]?.id ?? ''))
                     setAttendanceMarked(false)
                   }}
-                  className="rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-sm font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-60 cursor-pointer"
                   disabled={submitting || checkingAttendance}
                 >
                   Reset
-                </button>
-                <button
+                </Button>
+                <Button
+                  size="sm"
                   type="submit"
-                  className="rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                   disabled={submitting || checkingAttendance || !form.employee_id}
                 >
                   {submitLabel}
-                </button>
+                </Button>
               </div>
-            </form>
+            </EntryForm>
 
             {/* ------------------------- Guide ------------------------- */}
             <div className="min-w-0 lg:col-span-1">

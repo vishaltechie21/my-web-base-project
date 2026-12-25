@@ -23,6 +23,7 @@ import { pageAgentsFromCallLogRows } from '@shared/utils/pageAgentOptions';
 import { FieldSelectionModal } from '@shared/components/modals/FieldSelectionModal';
 import { CALL_EXPORT_FIELDS, ExportUtils } from '@crm/leads/utils/exportUtils';
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
+import { FormField, Select, PageHeader } from '@shared/components/ui';
 
 interface CallLog {
   id: string;
@@ -656,56 +657,51 @@ export default function CompletedCalls() {
           )}
 
 
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-            <div className="flex items-center">
-              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <i className="fas fa-phone text-white text-xl"></i>
-              </div>
-              <div>
-                <h1 className="text-4xl font-bold text-neutral-800 mb-2">Completed Calls</h1>
-                <p className="text-neutral-600 text-lg">View and manage all completed calls</p>
-              </div>
-            </div>
+          <PageHeader
+            title="Completed Calls"
+            subtitle="View and manage all completed calls"
+            icon="fas fa-phone"
+            actions={
+              <div className="flex items-center space-x-3">
+                <div className="relative">
+                  <input
+                    type="text"
+                    placeholder="Search by phone..."
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    className="pl-10 pr-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent w-full md:w-64 transition-all duration-200"
+                  />
+                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                </div>
 
-            <div className="flex items-center space-x-3">
-              <div className="relative">
-                <input
-                  type="text"
-                  placeholder="Search by phone..."
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  className="pl-10 pr-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent w-full md:w-64 transition-all duration-200"
-                />
-                <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-              </div>
-
-              <div className="relative group">
-                <button
-                  data-filter-toggle="true"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setShowZohoFilters(!showZohoFilters);
-                  }}
-                  className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
-                    ? 'bg-primary text-white border-2 border-primary shadow-md'
-                    : 'bg-white text-primary border-2 border-primary hover:bg-primary-50 shadow-sm hover:shadow'
-                    } relative`}
-                >
-                  <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-white' : 'text-primary'}`} data-filter-toggle="true"></i>
-                  <span data-filter-toggle="true">
-                    {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
-                  </span>
-                  {activeZohoFiltersCount > 0 && (
-                    <span
-                      data-filter-toggle="true"
-                      className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-white/20 text-white' : 'bg-primary/10 text-primary'}`}>
-                      {activeZohoFiltersCount}
+                <div className="relative group">
+                  <button
+                    data-filter-toggle="true"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowZohoFilters(!showZohoFilters);
+                    }}
+                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
+                      ? 'bg-primary text-white border-2 border-primary shadow-md'
+                      : 'bg-white text-primary border-2 border-primary hover:bg-primary-50 shadow-sm hover:shadow'
+                      } relative`}
+                  >
+                    <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-white' : 'text-primary'}`} data-filter-toggle="true"></i>
+                    <span data-filter-toggle="true">
+                      {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
                     </span>
-                  )}
-                </button>
+                    {activeZohoFiltersCount > 0 && (
+                      <span
+                        data-filter-toggle="true"
+                        className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-white/20 text-white' : 'bg-primary/10 text-primary'}`}>
+                        {activeZohoFiltersCount}
+                      </span>
+                    )}
+                  </button>
+                </div>
               </div>
-            </div>
-          </div>
+            }
+          />
 
 
           {(activeZohoFiltersCount > 0 || filters.searchTerm || filters.callType !== 'all' || filters.agentId || filters.leadId) && (
@@ -860,12 +856,8 @@ export default function CompletedCalls() {
                         View {startIndex}-{endIndex} of total {totalCallsCount} calls
                       </p>
                     </div>
-                    <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
-                      <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
-                        <i className="fas fa-list-ul text-primary"></i>
-                        Show:
-                      </label>
-                      <select
+                    <FormField inline label="Show:">
+                      <Select
                         value={callLimit}
                         onChange={(e) => {
                           const nextValue = Number(e.target.value)
@@ -876,14 +868,13 @@ export default function CompletedCalls() {
                           }
                           setCurrentPage(1); // Reset to first page when limit changes
                         }}
-                        className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
                       >
                         <option value={10}>10 calls</option>
                         <option value={20}>20 calls</option>
                         <option value={50}>50 calls</option>
                         <option value={100}>100 calls</option>
-                      </select>
-                    </div>
+                      </Select>
+                    </FormField>
                   </div>
                 </div>
 

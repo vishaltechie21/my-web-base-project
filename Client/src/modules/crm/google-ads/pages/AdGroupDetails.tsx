@@ -6,6 +6,7 @@ import type { GoogleAdsAdGroup } from '@crm/google-ads/types';
 import { GoogleAdsManagementService } from '@crm/google-ads/api/GoogleAdsManagementService';
 import GoogleAdsMetricCard from '@crm/google-ads/components/GoogleAdsMetricCard';
 import GoogleAdsStatusBadge from '@crm/google-ads/components/GoogleAdsStatusBadge';
+import { PageHeader } from '@shared/components/ui';
 
 export default function GoogleAdsAdGroupDetails() {
   const navigate = useNavigate();
@@ -39,23 +40,12 @@ export default function GoogleAdsAdGroupDetails() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      <div className="flex flex-col mb-8">
-        <div className="flex items-center mb-2">
-          <button
-            onClick={() => navigate(-1)}
-            className="mr-4 p-2 rounded-lg text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 transition-colors cursor-pointer"
-          >
-            <i className="fas fa-arrow-left text-xl"></i>
-          </button>
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-layer-group text-white text-xl"></i>
-          </div>
-          <h1 className="text-4xl font-bold text-neutral-800">Ad Group Details</h1>
-        </div>
-        <div className="ml-14 pl-2">
-          <p className="text-neutral-600 text-lg">{adGroup?.adGroupName ?? '—'}</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Ad Group Details"
+        subtitle={adGroup?.adGroupName ?? '—'}
+        icon="fas fa-layer-group"
+        onBack={() => navigate(-1)}
+      />
 
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
         {loading ? (

@@ -12,6 +12,8 @@ import { getLeaveBalanceMetrics } from '@hrms/leaves/utils/leaveBalanceMetrics'
 import { isHrmsTeamOnly } from '@shared/utils/hrmsTeamOnly'
 import { PageBanner } from '@shared/components/ui/PageBanner'
 import { LeaveTypeChip } from '@hrms/leaves/components/LeaveTypeChip'
+import { Button, FormField, Input, Select, Textarea, EntryForm } from '@shared/components/ui'
+import { EntryGrid } from '@shared/components/workbench'
 
 function getDefaultQuota(type: LeaveType): number {
   if (type.is_short_leave) {
@@ -404,20 +406,13 @@ export default function LeaveApply() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
           {/* Form Column */}
           <div className="lg:col-span-2 bg-white border border-neutral-200 rounded-xl p-5 sm:p-6 shadow-2xs">
-            <form onSubmit={handleSubmit} className="space-y-5">
+            <EntryForm onSubmit={handleSubmit}>
               {/* Leave Type */}
-              <div>
-                <label
-                  htmlFor="apply-leave-type"
-                  className="block text-sm font-medium text-neutral-800 mb-1.5"
-                >
-                  Leave Type <span className="text-rose-600">*</span>
-                </label>
-                <select
+              <FormField label="Leave Type" htmlFor="apply-leave-type" required>
+                <Select
                   id="apply-leave-type"
                   value={formData.leave_type_id}
                   onChange={(e) => handleLeaveTypeChange(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary cursor-pointer bg-white"
                   required
                 >
                   <option value="">Select leave type</option>
@@ -428,13 +423,12 @@ export default function LeaveApply() {
                         : `${type.name} (Max: ${type.max_days_per_year} days/year)`}
                     </option>
                   ))}
-                </select>
+                </Select>
                 {visibleLeaveTypes.length === 0 && (
                   <p className="text-xs text-neutral-500 mt-1.5">
                     No active leave types are currently available for your account. Please contact HR.
                   </p>
                 )}
-
                 {selectedType?.is_short_leave && (
                   <div className="mt-2.5 flex items-start gap-2 p-2.5 bg-sky-50 border border-sky-200 rounded-lg text-xs text-sky-900">
                     <i className="fas fa-clock mt-0.5 text-sky-600 shrink-0" aria-hidden="true" />
@@ -446,7 +440,6 @@ export default function LeaveApply() {
                     </span>
                   </div>
                 )}
-
                 {!selectedType?.is_short_leave &&
                   selectedType?.max_days_per_month &&
                   selectedType.max_days_per_month > 0 && (
@@ -458,19 +451,13 @@ export default function LeaveApply() {
                       </span>
                     </div>
                   )}
-              </div>
+              </FormField>
 
               {/* Dates / Time */}
               {isShortLeave ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label
-                      htmlFor="apply-sl-date"
-                      className="block text-sm font-medium text-neutral-800 mb-1.5"
-                    >
-                      Leave Date <span className="text-rose-600">*</span>
-                    </label>
-                    <input
+                <EntryGrid className="!p-0">
+                  <FormField label="Leave Date" htmlFor="apply-sl-date" required>
+                    <Input
                       id="apply-sl-date"
                       type="date"
                       value={formData.sl_date || ''}
@@ -483,42 +470,30 @@ export default function LeaveApply() {
                           end_date: e.target.value,
                         }))
                       }
-                      className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary cursor-pointer"
                       required
                     />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="apply-sl-time"
-                      className="block text-sm font-medium text-neutral-800 mb-1.5"
-                    >
-                      Start Time <span className="text-rose-600">*</span>
-                    </label>
-                    <input
+                  </FormField>
+                  <FormField
+                    label="Start Time"
+                    htmlFor="apply-sl-time"
+                    required
+                    hint="Select the time within your shift when the Short Leave should start."
+                  >
+                    <Input
                       id="apply-sl-time"
                       type="time"
                       value={formData.sl_start_time || ''}
                       onChange={(e) =>
                         setFormData((prev) => ({ ...prev, sl_start_time: e.target.value }))
                       }
-                      className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary cursor-pointer"
                       required
                     />
-                    <p className="mt-1 text-xs text-neutral-500">
-                      Select the time within your shift when the Short Leave should start.
-                    </p>
-                  </div>
-                </div>
+                  </FormField>
+                </EntryGrid>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label
-                      htmlFor="apply-start-date"
-                      className="block text-sm font-medium text-neutral-800 mb-1.5"
-                    >
-                      Start Date <span className="text-rose-600">*</span>
-                    </label>
-                    <input
+                <EntryGrid className="!p-0">
+                  <FormField label="Start Date" htmlFor="apply-start-date" required>
+                    <Input
                       id="apply-start-date"
                       type="date"
                       value={formData.start_date}
@@ -527,7 +502,6 @@ export default function LeaveApply() {
                       }
                       min={isSickLeave ? undefined : todayStr}
                       max={isSickLeave ? todayStr : undefined}
-                      className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary cursor-pointer"
                       required
                     />
                     {isSickLeave && (
@@ -535,15 +509,9 @@ export default function LeaveApply() {
                         Sick Leave can only be applied for today or past dates.
                       </p>
                     )}
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="apply-end-date"
-                      className="block text-sm font-medium text-neutral-800 mb-1.5"
-                    >
-                      End Date <span className="text-rose-600">*</span>
-                    </label>
-                    <input
+                  </FormField>
+                  <FormField label="End Date" htmlFor="apply-end-date" required>
+                    <Input
                       id="apply-end-date"
                       type="date"
                       value={formData.end_date}
@@ -552,16 +520,15 @@ export default function LeaveApply() {
                       }
                       min={formData.start_date || (isSickLeave ? undefined : todayStr)}
                       max={isSickLeave ? todayStr : undefined}
-                      className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary cursor-pointer"
                       required
                     />
-                  </div>
-                </div>
+                  </FormField>
+                </EntryGrid>
               )}
 
               {/* Duration & Working Day Plan Info */}
               {!isShortLeave && totalDays > 0 && (
-                <div className="rounded-lg border border-teal-200 bg-teal-50/70 px-4 py-3 flex items-center justify-between">
+                <div className="rounded-lg border border-teal-200 bg-teal-50/70 px-3 py-2 flex items-center justify-between">
                   <span className="text-sm font-medium text-neutral-700">Requested Working Days</span>
                   <span className="text-base font-bold text-[#0D9488] tabular-nums">
                     {totalDays} {totalDays === 1 ? 'day' : 'days'}
@@ -591,36 +558,25 @@ export default function LeaveApply() {
               )}
 
               {/* Reason */}
-              <div>
-                <label
-                  htmlFor="apply-reason"
-                  className="block text-sm font-medium text-neutral-800 mb-1.5"
-                >
-                  Reason <span className="text-rose-600">*</span>
-                </label>
-                <textarea
+              <FormField label="Reason" htmlFor="apply-reason" required>
+                <Textarea
                   id="apply-reason"
                   value={formData.reason}
                   onChange={(e) => setFormData((prev) => ({ ...prev, reason: e.target.value }))}
                   placeholder="Provide a brief reason for your leave request..."
                   rows={4}
                   maxLength={500}
-                  className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
                   required
                 />
                 <p className="mt-1 text-xs text-neutral-500 text-right">
                   {formData.reason.length}/500
                 </p>
-              </div>
+              </FormField>
 
-              <div className="flex justify-end gap-2.5 pt-4 border-t border-neutral-200">
-                <button
-                  type="button"
-                  onClick={() => navigate('/hrms/leaves')}
-                  className="px-4 py-2 text-sm font-medium text-neutral-700 border border-neutral-300 rounded-lg hover:bg-neutral-50 transition-colors cursor-pointer"
-                >
+              <div className="flex justify-end gap-2.5 pt-2 border-t border-neutral-200">
+                <Button variant="secondary" size="sm" onClick={() => navigate('/hrms/leaves')}>
                   Cancel
-                </button>
+                </Button>
                 <button
                   type="submit"
                   disabled={!isFormValid || submitting}
@@ -637,7 +593,7 @@ export default function LeaveApply() {
                   <span>{submitting ? 'Submitting...' : 'Submit Request'}</span>
                 </button>
               </div>
-            </form>
+            </EntryForm>
           </div>
 
           {/* Live Balance Sidebar Card */}

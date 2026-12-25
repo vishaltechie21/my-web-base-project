@@ -6,7 +6,8 @@ import { getOrganizationAuthMode } from '../authorization/authContextLoader.js'
 import { shouldEnforceNewAuthorization } from '../authorization/authMode.js'
 import { subscriptionGuard } from './subscriptionGuard.js'
 
-const JWT_SECRET = process.env.JWT_SECRET || 'your-default-secret-change-me-in-production'
+import { JWT_SECRET } from '../config/jwt.js'
+import { TtlCache } from '../utils/ttlCache.js'
 
 export interface CustomRequest extends Request {
   userId?: string | undefined;
@@ -23,26 +24,31 @@ export interface CustomRequest extends Request {
 }
 
 interface CachedSession {
-  id?: string;
+  id?: string | undefined;
   is_active: boolean;
-  expiresAt: number;
 }
 
 const SESSION_CACHE_TTL_MS = 45 * 1000; // 45 seconds TTL
-const sessionCache = new Map<string, CachedSession>();
+const sessionCache = new TtlCache<CachedSession>(SESSION_CACHE_TTL_MS);
+
+async function loadSession(token: string, userId: string): Promise<CachedSession> {
+  // limit(1) because a token stored twice must still be checked, not error.
+  const { data, error } = await supabase
+    .from('user_sessions')
+    .select('id, is_active')
+    .eq('session_token', token)
+    .eq('user_id', userId)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  // No row means the session is not tracked, which is allowed.
+  return data ? { id: data.id, is_active: data.is_active !== false } : { is_active: true };
+}
 
 /** Invalidate cached session (e.g. on logout or revocation) */
 export function invalidateSessionCache(token?: string, userId?: string): void {
-  if (token) {
-    sessionCache.delete(token);
-  }
-  if (userId) {
-    for (const [key] of sessionCache.entries()) {
-      if (key.includes(userId)) {
-        sessionCache.delete(key);
-      }
-    }
-  }
+  if (token) sessionCache.deleteWhere((key) => key.startsWith(`${token}:`));
+  if (userId) sessionCache.deleteWhere((key) => key.endsWith(`:${userId}`));
 }
 
 /**
@@ -92,48 +98,17 @@ export async function authenticateJWT(req: CustomRequest, res: Response, next: N
     }
 
     let currentSessionId: string | undefined;
-    const cacheKey = `${token}:${decoded.userId}`;
-    const cachedSession = sessionCache.get(cacheKey);
-
-    if (cachedSession && cachedSession.expiresAt > Date.now()) {
-      if (!cachedSession.is_active) {
-        console.log('❌ Session has been revoked (cached):', { userId: decoded.userId });
+    try {
+      const session = await sessionCache.get(`${token}:${decoded.userId}`, () =>
+        loadSession(token, decoded.userId)
+      );
+      if (!session.is_active) {
         res.status(403).json({ success: false, error: 'Session has been revoked. Please log in again.' });
         return;
       }
-      currentSessionId = cachedSession.id;
-    } else {
-      // Check if the session has been revoked (is_active = false in user_sessions)
-      try {
-        const { data: sessionData } = await supabase
-          .from('user_sessions')
-          .select('id, is_active')
-          .eq('session_token', token)
-          .eq('user_id', decoded.userId)
-          .single()
-
-        if (sessionData) {
-          currentSessionId = sessionData.id;
-          sessionCache.set(cacheKey, {
-            id: sessionData.id,
-            is_active: sessionData.is_active !== false,
-            expiresAt: Date.now() + SESSION_CACHE_TTL_MS,
-          });
-
-          if (sessionData.is_active === false) {
-            console.log('❌ Session has been revoked:', { userId: decoded.userId });
-            res.status(403).json({ success: false, error: 'Session has been revoked. Please log in again.' })
-            return
-          }
-        } else {
-          sessionCache.set(cacheKey, {
-            is_active: true,
-            expiresAt: Date.now() + SESSION_CACHE_TTL_MS,
-          });
-        }
-      } catch (dbError) {
-        console.log('⚠️ Session tracking query failed (table may not exist), allowing request:', dbError instanceof Error ? dbError.message : 'Unknown error');
-      }
+      currentSessionId = session.id;
+    } catch (dbError) {
+      console.warn('Session tracking query failed, allowing request:', dbError instanceof Error ? dbError.message : dbError);
     }
 
     req.userId = decoded.userId
@@ -151,8 +126,6 @@ export async function authenticateJWT(req: CustomRequest, res: Response, next: N
   } catch (err) {
     console.error('❌ JWT verification error:', {
       error: err instanceof Error ? err.message : String(err),
-      tokenStart: token.substring(0, 20),
-      jwtSecret: JWT_SECRET.substring(0, 10) + '***'
     });
     res.status(403).json({ success: false, error: 'Invalid or expired token' })
   }

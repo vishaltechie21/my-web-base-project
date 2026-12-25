@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import { whatsappService, type WhatsAppTemplate, type WhatsAppWorkflow, type WhatsAppWorkflowStepInsert, type WhatsAppButton } from '@crm/integrations/api/whatsappService';
 import type { Json } from '@shared/types/db';
+import { FormField, Input, Select } from '@shared/components/ui';
 
 export default function WhatsAppWorkflowBuilder() {
   const { id } = useParams<{ id: string }>();
@@ -323,62 +324,45 @@ export default function WhatsAppWorkflowBuilder() {
 
                       
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div className="space-y-2">
-                          <label className="text-xs font-bold text-neutral-500 uppercase tracking-wide">Select Template</label>
-                          <div className="relative">
-                            <select
-                              value={step.template_name}
-                              onChange={(e) => handleUpdateStep(index, 'template_name', e.target.value)}
-                              className="w-full pl-4 pr-10 py-3 rounded-xl border border-neutral-200 text-sm focus:ring-2 focus:ring-green-500/20 focus:border-green-500 outline-none appearance-none bg-white transition-all"
-                            >
-                              <option value="">Select a template...</option>
-                              {templates.map(t => (
-                                <option key={t.id} value={t.name}>{t.name}</option>
-                              ))}
-                              <option value="jan_health_ins_offer">jan_health_ins_offer</option>
-                            </select>
-                            <i className="fas fa-chevron-down absolute right-4 top-3.5 text-neutral-400 pointer-events-none"></i>
-                          </div>
-                        </div>
+                        <FormField label="Select Template">
+                          <Select
+                            value={step.template_name}
+                            onChange={(e) => handleUpdateStep(index, 'template_name', e.target.value)}
+                          >
+                            <option value="">Select a template...</option>
+                            {templates.map(t => (
+                              <option key={t.id} value={t.name}>{t.name}</option>
+                            ))}
+                            <option value="jan_health_ins_offer">jan_health_ins_offer</option>
+                          </Select>
+                        </FormField>
 
-                        <div className="space-y-2">
-                          <label className="text-xs font-bold text-neutral-500 uppercase tracking-wide">Language Code</label>
-                          <input
-                            type="text"
+                        <FormField label="Language Code">
+                          <Input
                             value={metadata.language ?? 'en'}
                             onChange={(e) => handleUpdateStep(index, 'language', e.target.value)}
-                            className="w-full px-4 py-3 rounded-xl border border-neutral-200 text-sm focus:ring-2 focus:ring-green-500/20 focus:border-green-500 outline-none transition-all"
                           />
-                        </div>
+                        </FormField>
 
-                        <div className="space-y-2">
-                          <label className="text-xs font-bold text-neutral-500 uppercase tracking-wide">Wait Time (Min)</label>
-                          <div className="relative">
-                            <i className="far fa-clock absolute left-4 top-3.5 text-neutral-400"></i>
-                            <input
-                              type="number"
-                              value={step.delay_minutes || 0}
-                              onChange={(e) => handleUpdateStep(index, 'delay_minutes', e.target.value)}
-                              className="w-full pl-10 pr-4 py-3 rounded-xl border border-neutral-200 text-sm focus:ring-2 focus:ring-green-500/20 focus:border-green-500 outline-none transition-all"
-                            />
-                          </div>
-                        </div>
+                        <FormField label="Wait Time (Min)">
+                          <Input icon="far fa-clock"
+                            type="number"
+                            value={step.delay_minutes || 0}
+                            onChange={(e) => handleUpdateStep(index, 'delay_minutes', e.target.value)}
+                          />
+                        </FormField>
 
-                        <div className="space-y-2">
-                          <label className="text-xs font-bold text-neutral-500 uppercase tracking-wide">Image Header URL</label>
-                          <input
-                            type="text"
+                        <FormField label="Image Header URL">
+                          <Input
                             value={metadata.image_header_url ?? ''}
                             onChange={(e) => handleUpdateStep(index, 'image_header_url', e.target.value)}
-                            className="w-full px-4 py-3 rounded-xl border border-neutral-200 text-sm focus:ring-2 focus:ring-green-500/20 focus:border-green-500 outline-none text-blue-600 transition-all"
                           />
-                        </div>
+                        </FormField>
                       </div>
 
                       
                       {getTemplateButtons(step.template_name).length > 0 && (
-                        <div className="pt-6 border-t border-neutral-100">
-                          <label className="text-xs font-bold text-neutral-500 uppercase tracking-wide mb-4 block">Template Buttons & Actions</label>
+                        <FormField label="Template Buttons & Actions">
                           <div className="space-y-3">
                             {getTemplateButtons(step.template_name).map((btn: WhatsAppButton, i: number) => (
                               <div key={i} className="flex items-center gap-4 bg-neutral-50 p-3 rounded-xl border border-neutral-200">
@@ -394,23 +378,22 @@ export default function WhatsAppWorkflowBuilder() {
                                 {btn.type !== 'URL' && (
                                   <div className="flex items-center gap-2">
                                     <span className="text-xs text-neutral-400 font-medium">Action:</span>
-                                    <select
+                                    <Select
                                       value={typeof (metadata.buttons?.[i] as { action?: Json | undefined })?.action === 'string'
                                         ? (metadata.buttons?.[i] as { action?: Json | undefined })?.action as string
                                         : 'Continue Workflow'}
                                       onChange={(e) => handleUpdateButtonAction(index, i, 'action', e.target.value)}
-                                      className="text-xs border border-neutral-200 rounded-lg px-3 py-2 bg-white outline-none focus:border-green-500 focus:ring-2 focus:ring-green-500/10 font-medium text-neutral-700"
                                     >
                                       <option value="Continue Workflow">Continue Workflow</option>
                                       <option value="Start New Workflow">Start New Workflow</option>
                                       <option value="End Conversation">End Conversation</option>
-                                    </select>
+                                    </Select>
                                   </div>
                                 )}
                               </div>
                             ))}
                           </div>
-                        </div>
+                        </FormField>
                       )}
                     </div>
                   </div>

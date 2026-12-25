@@ -115,7 +115,7 @@ export default function LeaveApprovals() {
           timer: 1800,
           showConfirmButton: false,
           toast: true,
-          position: 'top-end',
+          position: 'bottom',
         })
         void loadLeaveRequests()
       } else {
@@ -179,7 +179,7 @@ export default function LeaveApprovals() {
           timer: 1800,
           showConfirmButton: false,
           toast: true,
-          position: 'top-end',
+          position: 'bottom',
         })
         void loadLeaveRequests()
       } else {

@@ -8,6 +8,7 @@ import { StatCardRow } from '@shared/components/StatCards'
 import StatusBadge from '@shared/components/ui/StatusBadge'
 import { EmptyState } from '@shared/components/ui/EmptyState'
 import { toast } from 'sonner'
+import { Button, Modal } from '@shared/components/ui'
 
 const DEFAULT_POLICIES: PolicyDocument[] = [
   {
@@ -303,98 +304,85 @@ export default function MyPolicies() {
 
       {/* Read & Acknowledge Responsive Modal */}
       {activePolicy && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-lg rounded-t-2xl sm:rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
-              <div>
-                <h3 className="text-base font-bold text-neutral-900">
-                  {activePolicy.title}
-                </h3>
-                <p className="text-xs text-neutral-500 mt-0.5">
-                  Version: {activePolicy.version} • Category: {activePolicy.category}
-                </p>
+        <Modal
+          isOpen
+          onClose={() => setActivePolicy(null)}
+          title={activePolicy.title}
+          subtitle={<>Version: {activePolicy.version} • Category: {activePolicy.category}</>}
+          size="md"
+          closeOnBackdrop={false}
+        >
+          <div className="space-y-3">
+            <div className="p-3 rounded-lg bg-neutral-50 text-xs space-y-2">
+              <p className="font-semibold text-neutral-700">Policy Summary:</p>
+              <p className="text-neutral-600 leading-relaxed">{activePolicy.summary}</p>
+            </div>
+
+            <div className="p-3 rounded-lg border border-neutral-200 space-y-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-neutral-500">Effective Date:</span>
+                <span className="font-semibold text-neutral-800">{activePolicy.effective_date}</span>
               </div>
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-neutral-500">Compliance Status:</span>
+                <span className="font-semibold text-neutral-800">
+                  {activePolicy.mandatory ? 'Mandatory for all employees' : 'Optional / Informational'}
+                </span>
+              </div>
+              {activePolicy.file_url && (
+                <div className="pt-2 border-t border-neutral-100">
+                  <a
+                    href={activePolicy.file_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 text-xs font-semibold text-teal-600 hover:text-teal-700 hover:underline"
+                  >
+                    <i className="fa-solid fa-arrow-up-right-from-square" />
+                    <span>Open Full Policy Document (PDF)</span>
+                  </a>
+                </div>
+              )}
+            </div>
+
+            {/* Acknowledge Action Box */}
+            <div className="p-3 rounded-lg bg-teal-50 border border-teal-200/80 text-xs space-y-3">
+              <p className="text-teal-900 font-semibold">
+                Digital Declaration & Sign-off
+              </p>
+              <p className="text-teal-800/80 leading-relaxed text-[11px]">
+                By clicking &quot;I Acknowledge &amp; Accept&quot;, you declare that you have read, understood, and agreed to adhere to all terms, responsibilities, and guidelines outlined in this policy document.
+              </p>
+
+              {ackMap[activePolicy.id] ? (
+                <div className="flex items-center gap-2 text-emerald-700 font-semibold pt-1">
+                  <i className="fa-solid fa-circle-check" />
+                  <span>
+                    You acknowledged this policy on{' '}
+                    {new Date(ackMap[activePolicy.id]).toLocaleString()}
+                  </span>
+                </div>
+              ) : (
+                <Button
+                  size="sm"
+                  onClick={() => handleAcknowledge(activePolicy)}
+                  className="w-full"
+                >
+                  I Acknowledge &amp; Accept
+                </Button>
+              )}
+            </div>
+
+            <div className="flex justify-end pt-2">
               <button
                 type="button"
                 onClick={() => setActivePolicy(null)}
-                className="p-2 text-neutral-400 hover:text-neutral-600 rounded-lg cursor-pointer"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-neutral-600 hover transition cursor-pointer"
               >
-                <i className="fa-solid fa-xmark" />
+                Close
               </button>
             </div>
-
-            <div className="space-y-4 pt-4">
-              <div className="p-4 rounded-xl bg-neutral-50 text-xs space-y-2">
-                <p className="font-semibold text-neutral-700">Policy Summary:</p>
-                <p className="text-neutral-600 leading-relaxed">{activePolicy.summary}</p>
-              </div>
-
-              <div className="p-4 rounded-xl border border-neutral-200 space-y-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-neutral-500">Effective Date:</span>
-                  <span className="font-semibold text-neutral-800">{activePolicy.effective_date}</span>
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-neutral-500">Compliance Status:</span>
-                  <span className="font-semibold text-neutral-800">
-                    {activePolicy.mandatory ? 'Mandatory for all employees' : 'Optional / Informational'}
-                  </span>
-                </div>
-                {activePolicy.file_url && (
-                  <div className="pt-2 border-t border-neutral-100">
-                    <a
-                      href={activePolicy.file_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 text-xs font-semibold text-teal-600 hover:text-teal-700 hover:underline"
-                    >
-                      <i className="fa-solid fa-arrow-up-right-from-square" />
-                      <span>Open Full Policy Document (PDF)</span>
-                    </a>
-                  </div>
-                )}
-              </div>
-
-              {/* Acknowledge Action Box */}
-              <div className="p-4 rounded-xl bg-teal-50 border border-teal-200/80 text-xs space-y-3">
-                <p className="text-teal-900 font-semibold">
-                  Digital Declaration & Sign-off
-                </p>
-                <p className="text-teal-800/80 leading-relaxed text-[11px]">
-                  By clicking &quot;I Acknowledge &amp; Accept&quot;, you declare that you have read, understood, and agreed to adhere to all terms, responsibilities, and guidelines outlined in this policy document.
-                </p>
-
-                {ackMap[activePolicy.id] ? (
-                  <div className="flex items-center gap-2 text-emerald-700 font-semibold pt-1">
-                    <i className="fa-solid fa-circle-check" />
-                    <span>
-                      You acknowledged this policy on{' '}
-                      {new Date(ackMap[activePolicy.id]).toLocaleString()}
-                    </span>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => handleAcknowledge(activePolicy)}
-                    className="w-full py-2.5 rounded-xl bg-teal-600 text-white font-semibold text-xs hover:bg-teal-700 transition shadow-sm cursor-pointer"
-                  >
-                    I Acknowledge &amp; Accept
-                  </button>
-                )}
-              </div>
-
-              <div className="flex justify-end pt-2">
-                <button
-                  type="button"
-                  onClick={() => setActivePolicy(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-neutral-600 hover transition cursor-pointer"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

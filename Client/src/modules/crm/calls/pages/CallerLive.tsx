@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import PageBanner from '@shared/components/ui/PageBanner';
 import { supabase } from '@core/supabase/client';
 import { useProfile } from '@shared/hooks/useProfile';
+import { useVisibleInterval } from '@shared/hooks/useVisibleInterval';
 import { useAuth } from '@core/auth/auth-context';
 import { metaSocket } from '@core/realtime/socket';
 import { formatCallTime } from '@crm/calls/utils/timeFormat';
@@ -316,9 +317,13 @@ export default function CallerLivePage() {
             return;
         }
         loadLiveCalls();
-        const interval = setInterval(loadLiveCalls, 30000);
-        return () => clearInterval(interval);
     }, [user, isAuthenticated, authLoading, profileLoading, navigate, loadLiveCalls]);
+
+    useVisibleInterval(
+        () => void loadLiveCalls(),
+        30000,
+        isAuthenticated && !authLoading && !profileLoading
+    );
 
     const handleAction = (type: 'monitor' | 'transfer', _call: LiveCall) => {
         Swal.fire({

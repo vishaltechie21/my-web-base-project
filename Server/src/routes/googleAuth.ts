@@ -2,10 +2,11 @@ import { Router, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { verifyGoogleIdToken } from '../services/googleAuthVerification.js';
 import { supabase } from '../config/database.js';
+import { selfSignupRole } from '../authorization/userAssignment.js';
 import { getDeviceInfo, getLocationFromIp, getClientIp, isPrivateIp, cleanIpPrefix, getCountryName } from '../utils/sessionUtils.js';
 
 const router = Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'your-default-secret-change-me-in-production';
+import { JWT_SECRET, JWT_SIGN_OPTIONS } from '../config/jwt.js';
 
 /**
  * POST /api/auth/google/verify
@@ -182,8 +183,6 @@ router.post('/verify', async (req: Request, res: Response) => {
         // Other common mappings
         'agent': 'agent',
         'manager': 'manager',
-        'admin': 'administrator',
-        'administrator': 'administrator',
       };
 
       // Convert to lowercase and check mapping
@@ -194,14 +193,9 @@ router.post('/verify', async (req: Request, res: Response) => {
         userRole = roleMapping[userRole.toLowerCase()];
       }
 
-      // Validate role is in enum
-      const validRoles = ['administrator', 'agent', 'channel_partner', 'hr', 'independent_agent',
-        'manager', 'organization', 'other', 'sub_admin', 'super_admin', 'user'];
-
-      if (!validRoles.includes(userRole)) {
-        console.log('⚠️ [Google Auth API] Invalid role:', userRole, '- defaulting to "user"');
-        userRole = 'user';
-      }
+      // `role` comes from an unauthenticated request. Staff and admin roles are
+      // assigned by someone who already holds them, never claimed at sign-up.
+      userRole = selfSignupRole(userRole);
 
       console.log('📋 [Google Auth API] Table: users');
       console.log('👥 [Google Auth API] Requested role:', role);
@@ -275,7 +269,7 @@ router.post('/verify', async (req: Request, res: Response) => {
         organizationId: user.organization_id
       },
       JWT_SECRET,
-      { expiresIn: '24h' }
+      JWT_SIGN_OPTIONS
     );
 
     // Create user session record
@@ -313,7 +307,8 @@ router.post('/verify', async (req: Request, res: Response) => {
           location_country: country,
           user_agent: userAgent,
           is_active: true,
-          login_at: new Date().toISOString()
+          login_at: new Date().toISOString(),
+          last_activity_at: new Date().toISOString()
         })
         .select('id')
         .single();

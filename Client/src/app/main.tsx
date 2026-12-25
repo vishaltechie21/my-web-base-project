@@ -6,8 +6,13 @@ import { loadRuntimePublicConfig } from '@shared/config/runtimeConfig'
 import { installApiActivityInterceptor } from '@shared/utils/apiActivityInterceptor'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from '@core/http/queryClient'
+import { installDedupeFetch } from '@core/http/dedupeFetch'
+import { ToastContainer } from 'react-toastify'
+import 'react-toastify/dist/ReactToastify.css'
+import './toast.css'
 
 installApiActivityInterceptor()
+installDedupeFetch()
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -47,6 +52,28 @@ async function bootstrap() {
       <StrictMode>
         <QueryClientProvider client={queryClient}>
           <App />
+          {/*
+            Mounted once, here, for the whole app.
+
+            Without a container, every `toast(...)` call is a silent no-op:
+            react-toastify renders messages into this element and drops them
+            when none is mounted. There were 240 toast calls across 55 files
+            and no container anywhere, so no success or failure message in
+            CRM, HRMS, Accounts or Hospital has ever reached the screen —
+            including "Patient registered as UHID…" and the errors behind a
+            failed save.
+          */}
+          <ToastContainer
+            position="bottom-center"
+            className="app-toasts"
+            limit={3}
+            autoClose={4000}
+            newestOnTop
+            closeOnClick
+            pauseOnHover
+            draggable={false}
+            theme="light"
+          />
         </QueryClientProvider>
       </StrictMode>,
     )

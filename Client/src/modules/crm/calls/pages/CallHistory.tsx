@@ -24,6 +24,7 @@ import {
 } from '@shared/utils/zohoFilters';
 import { pageAgentsFromCallLogRows } from '@shared/utils/pageAgentOptions';
 import type { CrmUserProfile } from '@shared/types/user';
+import { FormField, Select } from '@shared/components/ui';
 
 interface CallLog {
     id: string;
@@ -823,30 +824,25 @@ export default function CallHistoryPage() {
                                     </p>
                                 </div>
 
-                                <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
-                                    <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
-                                        <i className="fas fa-list-ul text-primary"></i>
-                                        Show:
-                                    </label>
-                                    <select
-                                        value={callLimit}
-                                        onChange={(e) => {
-                                            const nextValue = Number(e.target.value);
-                                            setCallLimit(nextValue);
-                                            const nextSearchParams = withCallsPerPageInSearchParams(searchParams, nextValue);
-                                            if (nextSearchParams.toString() !== searchParams.toString()) {
-                                                setSearchParams(nextSearchParams, { replace: true });
-                                            }
-                                            setCurrentPage(1);
-                                        }}
-                                        className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
-                                    >
-                                        <option value={10}>10 calls</option>
-                                        <option value={20}>20 calls</option>
-                                        <option value={50}>50 calls</option>
-                                        <option value={100}>100 calls</option>
-                                    </select>
-                                </div>
+                                <FormField inline label="Show:">
+                                  <Select
+                                    value={callLimit}
+                                    onChange={(e) => {
+                                        const nextValue = Number(e.target.value);
+                                        setCallLimit(nextValue);
+                                        const nextSearchParams = withCallsPerPageInSearchParams(searchParams, nextValue);
+                                        if (nextSearchParams.toString() !== searchParams.toString()) {
+                                            setSearchParams(nextSearchParams, { replace: true });
+                                        }
+                                        setCurrentPage(1);
+                                    }}
+                                  >
+                                    <option value={10}>10 calls</option>
+                                    <option value={20}>20 calls</option>
+                                    <option value={50}>50 calls</option>
+                                    <option value={100}>100 calls</option>
+                                  </Select>
+                                </FormField>
                             </div>
 
                             {callLogs.length === 0 ? (

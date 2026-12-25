@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useEffect } from 'react'
 import { EmptyState } from './EmptyState'
 import { TableSkeleton } from './TableSkeleton'
+import { useFormSurface } from './form-surface'
+import { TABLE_HEADER } from '@shared/components/workbench/tokens'
 import { ResponsiveMobileCards, type ResponsiveTableColumn } from './ResponsiveTable'
 
 export type TableDensity = 'compact' | 'comfortable'
@@ -135,6 +137,7 @@ export default function DataTable<T extends { id: string | number }>({
   mobileFallback = false,
   renderMobileCard,
 }: DataTableProps<T>) {
+  const inSearchTab = useFormSurface() === 'search'
   const emptyTitle = initialEmptyTitle || emptyMessage || 'No records match your filters'
   const isSearchActive = searchable !== undefined ? searchable : showSearch
   const sourceData = useMemo(() => rows ?? data ?? [], [rows, data])
@@ -498,7 +501,11 @@ export default function DataTable<T extends { id: string | number }>({
           >
             <table className={`w-full text-left border-collapse ${fixedLayout ? 'table-fixed' : ''}`}>
               <thead className={stickyHeader ? 'sticky top-0 z-10 shadow-[0_1px_0_0_rgba(0,0,0,0.06)]' : ''}>
-                <tr className="border-b border-neutral-200 text-[11px] uppercase font-bold text-neutral-600 tracking-wider bg-neutral-50">
+                <tr
+                  className={`border-b border-neutral-200 text-[11px] uppercase font-bold tracking-wider ${
+                    inSearchTab ? TABLE_HEADER : 'text-neutral-600 bg-neutral-50'
+                  }`}
+                >
                   {bulkActions && bulkActions.length > 0 && (
                     <th className={`${headerPaddingClass} w-10`}>
                       <div className="flex items-center justify-center">
@@ -525,7 +532,10 @@ export default function DataTable<T extends { id: string | number }>({
                     >
                       <div className={`flex items-center gap-1.5 ${getHeaderJustifyClass(col.align)}`}>
                         {col.icon && (
-                          <i className={`fas ${col.icon} text-[10px] text-neutral-500`} aria-hidden="true" />
+                          <i
+                            className={`fas ${col.icon} text-[10px] ${inSearchTab ? 'opacity-70' : 'text-neutral-500'}`}
+                            aria-hidden="true"
+                          />
                         )}
                         <span>{col.header}</span>
                       </div>

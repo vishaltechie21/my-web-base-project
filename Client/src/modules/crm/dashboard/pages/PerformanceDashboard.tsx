@@ -20,6 +20,7 @@ import { useFeatures } from '@shared/hooks/useFeatures'
 import { canUserViewTaskPerformance } from '@shared/utils/crmAccess'
 import { fetchVisibleTeamUsers, hasTeamVisibility } from '@shared/utils/teamVisibility'
 import { taskBelongsToUser } from '@crm/dashboard/utils/taskPerformance'
+import { FormField, Select } from '@shared/components/ui';
 
 // Define colors matching the theme
 const COLORS = {
@@ -557,12 +558,10 @@ export default function PerformanceDashboard() {
                 />
               </div>
               <div className="flex items-center gap-3">
-                <div className="flex items-center gap-2">
-                  <label className="text-sm text-neutral-600">Sort</label>
-                  <select
+                <FormField inline label="Sort">
+                  <Select
                     value={rankingSort}
                     onChange={(e) => setRankingSort(e.target.value as RankingSortOption)}
-                    className="text-sm border border-neutral-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
                   >
                     <option value="completion_desc">Completion Rate: High to Low</option>
                     <option value="completion_asc">Completion Rate: Low to High</option>
@@ -572,22 +571,20 @@ export default function PerformanceDashboard() {
                     <option value="completed_asc">Completed: Low to High</option>
                     <option value="name_asc">Name: A to Z</option>
                     <option value="name_desc">Name: Z to A</option>
-                  </select>
-                </div>
-                <div className="flex items-center gap-2">
-                  <label className="text-sm text-neutral-600">Show</label>
-                  <select
+                  </Select>
+                </FormField>
+                <FormField inline label="Show">
+                  <Select
                     value={rankingItemsPerPage}
                     onChange={(e) => setRankingItemsPerPage(Number(e.target.value))}
-                    className="text-sm border border-neutral-300 rounded-lg px-2 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
                   >
                     {RANKINGS_PAGE_SIZE_OPTIONS.map((size) => (
                       <option key={size} value={size}>
                         {size}
                       </option>
                     ))}
-                  </select>
-                </div>
+                  </Select>
+                </FormField>
               </div>
             </div>
             <div className="overflow-x-auto overflow-y-auto max-h-[500px] pr-2 custom-scrollbar">
@@ -738,7 +735,7 @@ export default function PerformanceDashboard() {
               text: 'Task has been created successfully.',
               icon: 'success',
               toast: true,
-              position: 'top-end',
+              position: 'bottom',
               showConfirmButton: false,
               timer: 3000
             })

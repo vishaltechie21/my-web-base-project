@@ -4,6 +4,7 @@ import { API_BASE_URL, PRODUCTION_API_BASE_URL } from '@core/http/api';
 import { supabase } from '@core/supabase/client';
 import { useProfile } from '@shared/hooks/useProfile';
 import Swal from 'sweetalert2';
+import { FormField, Input, Select, PageHeader } from '@shared/components/ui';
 
 interface IvrWaleConfigData {
   id?: string;
@@ -254,27 +255,12 @@ export default function IvrWaleConfig() {
 
   return (
     <div className="mx-auto w-full max-w-7xl relative">
-      <div className="mb-8">
-        <div className="flex items-center mb-6">
-          <button
-            onClick={() => navigate('/organization/integrations/calling')}
-            className="mr-4 p-2 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
-          >
-            <i className="fas fa-arrow-left text-xl"></i>
-          </button>
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-phone-alt text-white text-xl"></i>
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">IVRWale Integration</h1>
-              <p className="text-neutral-600 text-lg">
-                Configure DID routing and call logs mapping for IVRWale
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="IVRWale Integration"
+        subtitle="Configure DID routing and call logs mapping for IVRWale"
+        icon="fas fa-phone-alt"
+        onBack={() => navigate('/organization/integrations/calling')}
+      />
 
       {error && (
         <div className="mb-6 p-4 bg-error/10 border border-error/20 rounded-lg">
@@ -333,82 +319,61 @@ export default function IvrWaleConfig() {
 
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <label className="block text-sm font-semibold text-neutral-700 mb-2">
-                Platform Name *
-              </label>
-              <input
-                type="text"
+            <FormField label="Platform Name" required>
+              <Input
                 value={formData.platform_name}
                 onChange={(e) => handleInputChange('platform_name', e.target.value)}
-                className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                 placeholder="e.g. IVRWale Inbound"
               />
-            </div>
+            </FormField>
 
-            <div>
-              <label className="block text-sm font-semibold text-neutral-700 mb-2">
-                Status
-              </label>
-              <select
+            <FormField label="Status">
+              <Select
                 value={formData.status}
                 onChange={(e) => handleInputChange('status', e.target.value)}
-                className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary bg-white transition-colors duration-200"
               >
                 <option value="Active">Active</option>
                 <option value="Inactive">Inactive</option>
-              </select>
-            </div>
+              </Select>
+            </FormField>
           </div>
 
-          <div>
-            <label className="block text-sm font-semibold text-neutral-700 mb-2">
-              API Token / Key *
-            </label>
-            <input
+          <FormField
+            label="API Token / Key"
+            required
+            hint="Required for fetching missed calls history and validating API connection."
+          >
+            <Input
               type="password"
               value={formData.api_token}
               onChange={(e) => handleInputChange('api_token', e.target.value)}
-              className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
               placeholder="Enter your IVRWale API Token"
             />
-            <p className="text-xs text-neutral-500 mt-1">
-              Required for fetching missed calls history and validating API connection.
-            </p>
-          </div>
+          </FormField>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <label className="block text-sm font-semibold text-neutral-700 mb-2">
-                DID / Company Number *
-              </label>
-              <input
-                type="text"
+            <FormField
+              label="DID / Company Number"
+              required
+              hint="The company landing number calls are forwarded to."
+            >
+              <Input
                 value={formData.did_number}
                 onChange={(e) => handleInputChange('did_number', e.target.value)}
-                className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                 placeholder="e.g. +91XXXXXXXXXX"
               />
-              <p className="text-xs text-neutral-500 mt-1">
-                The company landing number calls are forwarded to.
-              </p>
-            </div>
+            </FormField>
 
-            <div>
-              <label className="block text-sm font-semibold text-neutral-700 mb-2">
-                Virtual / Pilot Number (Optional)
-              </label>
-              <input
-                type="text"
+            <FormField
+              label="Virtual / Pilot Number (Optional)"
+              hint="Alternate caller pilot ID if configured."
+            >
+              <Input
                 value={formData.virtual_number}
                 onChange={(e) => handleInputChange('virtual_number', e.target.value)}
-                className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                 placeholder="e.g. +91XXXXXXXXXX"
               />
-              <p className="text-xs text-neutral-500 mt-1">
-                Alternate caller pilot ID if configured.
-              </p>
-            </div>
+            </FormField>
           </div>
         </div>
 

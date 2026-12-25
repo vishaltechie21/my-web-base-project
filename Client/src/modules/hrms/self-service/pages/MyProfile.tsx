@@ -7,6 +7,7 @@ import StatusBadge from '@shared/components/ui/StatusBadge'
 import PageHeader from '@shared/components/ui/PageHeader'
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 import { toast } from 'sonner'
+import { Button, Input, Modal, ModalActions, Textarea, EntryForm } from '@shared/components/ui'
 
 export default function MyProfile() {
   const { data: profile, loading: profileLoading, refetch } = useProfile()
@@ -192,10 +193,10 @@ export default function MyProfile() {
       </div>
 
       {/* 2. Profile Form & Approval Triggers */}
-      <form id="my-profile-direct-form" onSubmit={handleSaveDirect} className="space-y-6">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <EntryForm id="my-profile-direct-form" onSubmit={handleSaveDirect}>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-4 gap-y-1">
           {/* Left Col: Direct Editable Contact & Personal Details */}
-          <div className="bg-white p-5 sm:p-6 rounded-xl border border-neutral-200/80 shadow-2xs space-y-4">
+          <div className="bg-white p-3 rounded-lg border border-neutral-200/80 shadow-2xs space-y-2">
             <div className="border-b border-neutral-100 pb-3 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-semibold text-neutral-900">Personal & Contact Info</h3>
@@ -211,49 +212,44 @@ export default function MyProfile() {
               required={isFieldDirect('phone')}
               hint={isFieldDirect('phone') ? 'Your primary mobile number.' : 'Requires approval to change.'}
             >
-              <input
+              <Input
                 type="tel"
                 value={formData.phone}
                 onChange={e => setFormData({ ...formData, phone: e.target.value })}
                 disabled={!isFieldDirect('phone')}
-                className="w-full text-xs px-3 py-2 border border-neutral-300 rounded-lg outline-none focus:border-primary disabled disabled:text-neutral-500"
               />
             </FormField>
 
             <FormField label="Emergency Contact Person & Phone">
-              <input
-                type="text"
+              <Input
                 value={formData.emergency_contact}
                 onChange={e => setFormData({ ...formData, emergency_contact: e.target.value })}
                 placeholder="e.g. John Doe (+91 9876543210)"
                 disabled={!isFieldDirect('emergency_contact')}
-                className="w-full text-xs px-3 py-2 border border-neutral-300 rounded-lg outline-none focus:border-primary disabled disabled:text-neutral-500"
               />
             </FormField>
 
             <FormField label="Current Residential Address">
-              <textarea
+              <Textarea
                 rows={2}
                 value={formData.current_address}
                 onChange={e => setFormData({ ...formData, current_address: e.target.value })}
                 disabled={!isFieldDirect('current_address')}
-                className="w-full text-xs px-3 py-2 border border-neutral-300 rounded-lg outline-none focus:border-primary disabled disabled:text-neutral-500"
               />
             </FormField>
 
             <FormField label="About Me / Bio">
-              <textarea
+              <Textarea
                 rows={2}
                 value={formData.bio}
                 onChange={e => setFormData({ ...formData, bio: e.target.value })}
                 disabled={!isFieldDirect('bio')}
-                className="w-full text-xs px-3 py-2 border border-neutral-300 rounded-lg outline-none focus:border-primary disabled disabled:text-neutral-500"
               />
             </FormField>
           </div>
 
           {/* Right Col: Identity & Financial (Approval Required Fields) */}
-          <div className="bg-white p-5 sm:p-6 rounded-xl border border-neutral-200/80 shadow-2xs space-y-4">
+          <div className="bg-white p-3 rounded-lg border border-neutral-200/80 shadow-2xs space-y-2">
             <div className="border-b border-neutral-100 pb-3 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-semibold text-neutral-900">Legal Identity & Financial</h3>
@@ -265,146 +261,131 @@ export default function MyProfile() {
             </div>
 
             {/* Legal Full Name */}
-            <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-200 flex items-center justify-between gap-3">
+            <div className="p-3 bg-neutral-50 rounded-lg border border-neutral-200 flex items-center justify-between gap-3">
               <div>
                 <label className="text-[11px] font-bold text-neutral-500 uppercase tracking-wider block">Legal Full Name</label>
                 <div className="text-xs font-bold text-neutral-900 mt-0.5">{profile?.name}</div>
               </div>
               {isFieldApproval('name') && (
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() => setRequestModalField({ id: 'name', label: 'Legal Full Name', currentValue: profile?.name || '' })}
-                  className="px-2.5 py-1 text-xs font-semibold text-teal-600 hover:bg-teal-50 rounded-lg border border-teal-200 transition-colors cursor-pointer shrink-0"
+                  className="shrink-0"
                 >
                   Request Change
-                </button>
+                </Button>
               )}
             </div>
 
             {/* Designation / Role */}
-            <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-200 flex items-center justify-between gap-3">
+            <div className="p-3 bg-neutral-50 rounded-lg border border-neutral-200 flex items-center justify-between gap-3">
               <div>
                 <label className="text-[11px] font-bold text-neutral-500 uppercase tracking-wider block">Official Designation</label>
                 <div className="text-xs font-bold text-neutral-900 mt-0.5">{profile?.designation || 'Not specified'}</div>
               </div>
               {isFieldApproval('designation') && (
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() => setRequestModalField({ id: 'designation', label: 'Designation', currentValue: profile?.designation || '' })}
-                  className="px-2.5 py-1 text-xs font-semibold text-teal-600 hover:bg-teal-50 rounded-lg border border-teal-200 transition-colors cursor-pointer shrink-0"
+                  className="shrink-0"
                 >
                   Request Change
-                </button>
+                </Button>
               )}
             </div>
 
             {/* Bank Details */}
-            <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-200 flex items-center justify-between gap-3">
+            <div className="p-3 bg-neutral-50 rounded-lg border border-neutral-200 flex items-center justify-between gap-3">
               <div>
                 <label className="text-[11px] font-bold text-neutral-500 uppercase tracking-wider block">Bank Account & IFSC</label>
                 <div className="text-xs font-mono font-bold text-neutral-900 mt-0.5">{formData.bank_account}</div>
               </div>
               {isFieldApproval('bank_account') && (
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() => setRequestModalField({ id: 'bank_account', label: 'Bank Account & IFSC', currentValue: formData.bank_account })}
-                  className="px-2.5 py-1 text-xs font-semibold text-teal-600 hover:bg-teal-50 rounded-lg border border-teal-200 transition-colors cursor-pointer shrink-0"
+                  className="shrink-0"
                 >
                   Request Change
-                </button>
+                </Button>
               )}
             </div>
 
             {/* PAN Card */}
-            <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-200 flex items-center justify-between gap-3">
+            <div className="p-3 bg-neutral-50 rounded-lg border border-neutral-200 flex items-center justify-between gap-3">
               <div>
                 <label className="text-[11px] font-bold text-neutral-500 uppercase tracking-wider block">PAN Number</label>
                 <div className="text-xs font-mono font-bold text-neutral-900 mt-0.5">{formData.pan_number}</div>
               </div>
               {isFieldApproval('pan_number') && (
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() => setRequestModalField({ id: 'pan_number', label: 'PAN Card Number', currentValue: formData.pan_number })}
-                  className="px-2.5 py-1 text-xs font-semibold text-teal-600 hover:bg-teal-50 rounded-lg border border-teal-200 transition-colors cursor-pointer shrink-0"
+                  className="shrink-0"
                 >
                   Request Change
-                </button>
+                </Button>
               )}
             </div>
           </div>
         </div>
-      </form>
+      </EntryForm>
 
       {/* 3. Request Change Modal: responsive bottom-sheet <768px, centered dialog >=768px */}
       {Boolean(requestModalField) && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
-          onClick={() => setRequestModalField(null)}
-        >
-          <div
-            className="flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl sm:max-w-md sm:rounded-xl border border-neutral-200"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-4">
-              <div>
-                <h2 className="text-base font-bold text-neutral-900">Request Change: {requestModalField?.label}</h2>
-                <p className="text-xs text-neutral-500">This update requires review from your Reporting Manager and HR.</p>
-              </div>
-              <button
+        <Modal
+          isOpen
+          onClose={() => setRequestModalField(null)}
+          title={<>Request Change: {requestModalField?.label}</>}
+          subtitle="This update requires review from your Reporting Manager and HR."
+          size="sm"
+          footer={
+            <ModalActions>
+              <Button
                 type="button"
                 onClick={() => setRequestModalField(null)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-400 hover:text-neutral-700 hover cursor-pointer"
-              >
-                <i className="fa-solid fa-times" />
-              </button>
-            </div>
-
-            <div className="p-5 overflow-y-auto space-y-4">
-              <div className="p-3 bg-neutral-50 rounded-lg border border-neutral-200">
-                <span className="text-[11px] text-neutral-400 font-bold uppercase tracking-wider">Current Value</span>
-                <div className="text-xs font-semibold text-neutral-700 mt-0.5">{requestModalField?.currentValue || '(Empty)'}</div>
-              </div>
-
-              <FormField label="Proposed New Value" required>
-                <input
-                  type="text"
-                  value={requestValue}
-                  onChange={e => setRequestValue(e.target.value)}
-                  placeholder={`Enter new ${requestModalField?.label}...`}
-                  className="w-full text-xs px-3 py-2 border border-neutral-300 rounded-lg outline-none focus:border-primary"
-                />
-              </FormField>
-
-              <FormField label="Reason for Change / Documentation Reference" required>
-                <textarea
-                  rows={2}
-                  value={requestReason}
-                  onChange={e => setRequestReason(e.target.value)}
-                  placeholder="Provide reason or document proof reference for HR..."
-                  className="w-full text-xs px-3 py-2 border border-neutral-300 rounded-lg outline-none focus:border-primary"
-                />
-              </FormField>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-neutral-200 bg-neutral-50">
-              <button
-                type="button"
-                onClick={() => setRequestModalField(null)}
-                className="px-3.5 py-2 text-xs font-semibold text-neutral-700 hover rounded-lg cursor-pointer"
+                variant="secondary" size="sm"
               >
                 Cancel
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                size="sm"
                 onClick={handleSubmitApprovalRequest}
                 disabled={submittingRequest || !requestValue.trim()}
-                className="px-4 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg shadow-xs cursor-pointer disabled:opacity-50"
               >
                 Submit for Approval
-              </button>
+              </Button>
+            </ModalActions>
+          }
+        >
+          <div className="space-y-3">
+            <div className="p-3 bg-neutral-50 rounded-lg border border-neutral-200">
+              <span className="text-[11px] text-neutral-400 font-bold uppercase tracking-wider">Current Value</span>
+              <div className="text-xs font-semibold text-neutral-700 mt-0.5">{requestModalField?.currentValue || '(Empty)'}</div>
             </div>
+
+            <FormField label="Proposed New Value" required>
+              <Input
+                value={requestValue}
+                onChange={e => setRequestValue(e.target.value)}
+                placeholder={`Enter new ${requestModalField?.label}...`}
+              />
+            </FormField>
+
+            <FormField label="Reason for Change / Documentation Reference" required>
+              <Textarea
+                rows={2}
+                value={requestReason}
+                onChange={e => setRequestReason(e.target.value)}
+                placeholder="Provide reason or document proof reference for HR..."
+              />
+            </FormField>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

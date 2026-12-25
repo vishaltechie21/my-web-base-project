@@ -44,6 +44,7 @@ import {
   Pie,
   Label,
 } from "recharts";
+import { Input, Select, Textarea, FormField, Modal, Button } from '@shared/components/ui';
 
 type TaskAssignableUser = {
   id: string;
@@ -93,11 +94,7 @@ const PRIORITY_COLORS: Record<string, string> = {
 };
 
 // text-base on mobile stops iOS from zooming into the field on focus
-const inputClass =
-  "w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-base text-neutral-800 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 sm:text-sm";
 
-const compactInputClass =
-  "w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base text-neutral-800 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 sm:text-sm";
 
 function useDebounce<T>(value: T, delay: number): T {
   const [debounced, setDebounced] = useState<T>(value);
@@ -178,107 +175,6 @@ const toIsoDueDate = (value: string) => {
   if (Number.isNaN(date.getTime())) throw new Error("Invalid due date format");
   return date.toISOString();
 };
-
-/* ============================================================================
- * Reusable UI pieces
- * ========================================================================== */
-
-function FormField({
-  label,
-  required,
-  hint,
-  children,
-}: {
-  label: React.ReactNode;
-  required?: boolean;
-  hint?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <label className="mb-1.5 block text-sm font-medium text-neutral-700">
-        {label} {required && <span className="text-error">*</span>}
-      </label>
-      {children}
-      {hint}
-    </div>
-  );
-}
-
-/** Bottom sheet on mobile, centered dialog on desktop. */
-function ModalShell({
-  title,
-  icon,
-  onClose,
-  size = "lg",
-  children,
-  footer,
-}: {
-  title: string;
-  icon?: string;
-  onClose: () => void;
-  size?: "md" | "lg";
-  children: React.ReactNode;
-  footer?: React.ReactNode;
-}) {
-  useEffect(() => {
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [onClose]);
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        className={`flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl sm:rounded-lg ${
-          size === "lg" ? "sm:max-w-2xl" : "sm:max-w-md"
-        }`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex flex-shrink-0 items-center justify-between gap-3 border-b border-neutral-200 px-4 py-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            {icon && (
-              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-primary shadow-lg">
-                <i className={`fas ${icon} text-white`}></i>
-              </div>
-            )}
-            <h2 className="min-w-0 break-words text-lg font-bold text-neutral-900 sm:text-2xl">
-              {title}
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-100 hover:text-neutral-700 cursor-pointer"
-            aria-label="Close"
-          >
-            <i className="fas fa-times text-lg"></i>
-          </button>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">{children}</div>
-
-        {footer && (
-          <div className="flex-shrink-0 border-t border-neutral-200 bg-neutral-50 px-4 py-3 sm:px-6 sm:py-4">
-            {footer}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
 
 function ChartCard({
   title,
@@ -1437,23 +1333,17 @@ export default function Tasks() {
           {showInlineFilters && (
             <div className="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4 sm:grid-cols-2 lg:grid-cols-4">
               <FormField label="Search">
-                <div className="relative">
-                  <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-sm text-neutral-400"></i>
-                  <input
-                    type="text"
-                    value={inlineSearchTerm}
-                    onChange={(e) => setInlineSearchTerm(e.target.value)}
-                    placeholder="Title or assigned to..."
-                    className={`${compactInputClass} pl-9`}
-                  />
-                </div>
+                <Input icon="fas fa-search"
+                  value={inlineSearchTerm}
+                  onChange={(e) => setInlineSearchTerm(e.target.value)}
+                  placeholder="Title or assigned to..."
+                />
               </FormField>
 
               <FormField label="Status">
-                <select
+                <Select
                   value={inlineStatusFilter}
                   onChange={(e) => setInlineStatusFilter(e.target.value)}
-                  className={compactInputClass}
                 >
                   <option value="all">All</option>
                   {activeTab === "current" ? (
@@ -1468,38 +1358,35 @@ export default function Tasks() {
                       <option value="cancelled">Cancelled</option>
                     </>
                   )}
-                </select>
+                </Select>
               </FormField>
 
               <FormField label="Priority">
-                <select
+                <Select
                   value={inlinePriorityFilter}
                   onChange={(e) => setInlinePriorityFilter(e.target.value)}
-                  className={compactInputClass}
                 >
                   <option value="all">All</option>
                   <option value="low">Low</option>
                   <option value="normal">Normal</option>
                   <option value="high">High</option>
                   <option value="urgent">Urgent</option>
-                </select>
+                </Select>
               </FormField>
 
               <FormField label="Due Date">
                 <div className="grid grid-cols-2 gap-2">
-                  <input
+                  <Input
                     type="date"
                     value={inlineDateFrom}
                     onChange={(e) => setInlineDateFrom(e.target.value)}
-                    className={compactInputClass}
                     aria-label="Due date from"
                   />
-                  <input
+                  <Input
                     type="date"
                     value={inlineDateTo}
                     onChange={(e) => setInlineDateTo(e.target.value)}
                     min={inlineDateFrom || undefined}
-                    className={compactInputClass}
                     aria-label="Due date to"
                   />
                 </div>
@@ -1717,26 +1604,25 @@ export default function Tasks() {
 
       {/* ======================= Create task modal ======================= */}
       {showCreateModal && (
-        <ModalShell
+        <Modal
+          isOpen
+          size="lg"
           title="Create Task"
           onClose={resetCreateModal}
           footer={
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
-              <button
-                onClick={resetCreateModal}
-                className="rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-sm font-medium text-neutral-700 hover:bg-neutral-50 cursor-pointer"
-              >
+              <Button variant="secondary" size="sm" onClick={resetCreateModal}>
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
+                size="sm"
                 onClick={handleCreateTask}
                 disabled={
                   !createForm.title || !createForm.assigned_to || !createForm.due_date || !!uploadStatus
                 }
-                className="rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
               >
                 Create Task
-              </button>
+              </Button>
             </div>
           }
         >
@@ -1755,8 +1641,7 @@ export default function Tasks() {
                 ) : undefined
               }
             >
-              <input
-                type="text"
+              <Input
                 value={createForm.title}
                 onChange={(e) => {
                   const value = e.target.value;
@@ -1764,7 +1649,6 @@ export default function Tasks() {
                   const error = validateInputLength(value, "text", TITLE_MAX);
                   setCreateFormErrors((prev) => ({ ...prev, title: error || undefined }));
                 }}
-                className={inputClass}
                 placeholder="Enter task title"
                 maxLength={TITLE_MAX}
                 required
@@ -1787,7 +1671,7 @@ export default function Tasks() {
                 )
               }
             >
-              <textarea
+              <Textarea
                 value={createForm.description}
                 onChange={(e) => {
                   const value = e.target.value;
@@ -1795,7 +1679,6 @@ export default function Tasks() {
                   const error = validateInputLength(value, "text", DESCRIPTION_MAX);
                   setCreateFormErrors((prev) => ({ ...prev, description: error || undefined }));
                 }}
-                className={inputClass}
                 placeholder="Enter task description"
                 rows={4}
                 maxLength={DESCRIPTION_MAX}
@@ -1816,18 +1699,17 @@ export default function Tasks() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <FormField label="Priority">
-                <select
+                <Select
                   value={createForm.priority}
                   onChange={(e) =>
                     setCreateForm({ ...createForm, priority: e.target.value as HrmsTaskPriority })
                   }
-                  className={inputClass}
                 >
                   <option value="low">Low</option>
                   <option value="normal">Normal</option>
                   <option value="high">High</option>
                   <option value="urgent">Urgent</option>
-                </select>
+                </Select>
               </FormField>
 
               <FormField
@@ -1835,13 +1717,12 @@ export default function Tasks() {
                 required
                 hint={<p className="mt-1 text-xs text-neutral-500">Time is in 24-hour format (HH:mm)</p>}
               >
-                <input
+                <Input
                   type="datetime-local"
                   value={createForm.due_date}
                   onChange={(e) => setCreateForm({ ...createForm, due_date: e.target.value })}
                   min={getNowLocalInput()}
                   step="60"
-                  className={inputClass}
                   required
                 />
               </FormField>
@@ -1855,11 +1736,10 @@ export default function Tasks() {
                 </p>
               }
             >
-              <input
+              <Input
                 type="number"
                 value={createForm.update_reminder_hours}
                 disabled
-                className="w-full cursor-not-allowed rounded-lg border border-neutral-200 bg-neutral-100 px-3 py-2.5 text-base text-neutral-500 sm:text-sm"
                 placeholder="24"
               />
             </FormField>
@@ -1923,34 +1803,33 @@ export default function Tasks() {
               )}
             </FormField>
           </div>
-        </ModalShell>
+        </Modal>
       )}
 
       {/* ======================= Task details modal ======================= */}
       {selectedTask && (
-        <ModalShell
+        <Modal
+          isOpen
+          size="lg"
           title={selectedTask.title}
-          icon="fa-tasks"
+          icon="fas fa-tasks"
           onClose={() => setSelectedTask(null)}
           footer={
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
-              <button
-                onClick={() => setSelectedTask(null)}
-                className="rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-sm font-medium text-neutral-700 hover:bg-neutral-50 cursor-pointer"
-              >
+              <Button variant="secondary" size="sm" onClick={() => setSelectedTask(null)}>
                 Close
-              </button>
+              </Button>
               {canCompleteTask(selectedTask) && (
-                <button
+                <Button type="button"
                   onClick={() => {
                     handleUpdateTaskStatus(selectedTask.id, "completed");
                     setSelectedTask(null);
                   }}
-                  className="rounded-lg bg-success px-4 py-2.5 text-sm font-medium text-white hover:bg-success/90 cursor-pointer"
+                  size="sm"
                 >
                   <i className="fas fa-check mr-2"></i>
                   Mark as Completed
-                </button>
+                </Button>
               )}
             </div>
           }
@@ -2072,7 +1951,7 @@ export default function Tasks() {
               </DetailRow>
             )}
           </div>
-        </ModalShell>
+        </Modal>
       )}
     </div>
   );

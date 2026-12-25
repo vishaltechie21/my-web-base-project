@@ -7,6 +7,7 @@ import type { CrmUserProfile } from '@shared/types/user'
 import Loader from '@shared/components/Loader'
 import Swal from 'sweetalert2'
 import { PageHeader } from '@shared/components/ui/PageHeader'
+import { Button, FormField, Input, Modal, Select, Textarea } from '@shared/components/ui'
 
 export default function Performance() {
   const { data: profile } = useProfile()
@@ -499,142 +500,100 @@ function KPIModal({
   }
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="p-6 border-b border-neutral-200">
-          <div className="flex justify-between items-center">
-            <h2 className="text-2xl font-bold text-neutral-900">
-              {isEditMode ? 'Edit KPI' : 'Assign KPI'}
-            </h2>
-            <button
-              onClick={onClose}
-              className="text-neutral-500 hover:text-neutral-900"
-            >
-              <i className="fas fa-times text-xl"></i>
-            </button>
-          </div>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {!isEditMode && (
-            <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
-                Employee <span className="text-error">*</span>
-              </label>
-              <select
-                value={formData.userId}
-                onChange={(e) => setFormData({ ...formData, userId: e.target.value })}
-                className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                required
-                disabled={isEditMode}
-              >
-                <option value="">Select Employee</option>
-                {employees.map((emp) => (
-                  <option key={emp.id} value={emp.id}>
-                    {emp.name} ({emp.email})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              KPI Template <span className="text-error">*</span>
-            </label>
-            <select
-              value={formData.kpi_template_id}
-              onChange={(e) => setFormData({ ...formData, kpi_template_id: e.target.value })}
-              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+    <Modal
+      isOpen
+      onClose={onClose}
+      title={isEditMode ? 'Edit KPI' : 'Assign KPI'}
+      size="lg"
+      closeOnBackdrop={false}
+    >
+      <form onSubmit={handleSubmit} className="space-y-3">
+        {!isEditMode && (
+          <FormField label="Employee" required>
+            <Select
+              value={formData.userId}
+              onChange={(e) => setFormData({ ...formData, userId: e.target.value })}
               required
               disabled={isEditMode}
             >
-              <option value="">Select KPI Template</option>
-              {templates.map((template) => (
-                <option key={template.id} value={template.id}>
-                  {template.name} {template.target_value ? `(${template.target_value} ${template.unit || ''})` : ''}
+              <option value="">Select Employee</option>
+              {employees.map((emp) => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.name} ({emp.email})
                 </option>
               ))}
-            </select>
-          </div>
+            </Select>
+          </FormField>
+        )}
 
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Period <span className="text-error">*</span>
-            </label>
-            <input
-              type="text"
-              value={formData.period}
-              onChange={(e) => setFormData({ ...formData, period: e.target.value })}
-              placeholder="e.g., Q1 2024, January 2024"
-              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-              required
-            />
-          </div>
+        <FormField label="KPI Template" required>
+          <Select
+            value={formData.kpi_template_id}
+            onChange={(e) => setFormData({ ...formData, kpi_template_id: e.target.value })}
+            required
+            disabled={isEditMode}
+          >
+            <option value="">Select KPI Template</option>
+            {templates.map((template) => (
+              <option key={template.id} value={template.id}>
+                {template.name} {template.target_value ? `(${template.target_value} ${template.unit || ''})` : ''}
+              </option>
+            ))}
+          </Select>
+        </FormField>
 
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Target Value <span className="text-error">*</span>
-            </label>
-            <input
-              type="number"
-              value={formData.target_value}
-              onChange={(e) => setFormData({ ...formData, target_value: parseFloat(e.target.value) || 0 })}
-              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-              required
-              min="0"
-              step="0.01"
-            />
-          </div>
+        <FormField label="Period" required>
+          <Input
+            value={formData.period}
+            onChange={(e) => setFormData({ ...formData, period: e.target.value })}
+            placeholder="e.g., Q1 2024, January 2024"
+            required
+          />
+        </FormField>
 
-          {canUpdateValue && (
-            <>
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">
-                  Actual Value
-                </label>
-                <input
-                  type="number"
-                  value={formData.actual_value || ''}
-                  onChange={(e) => setFormData({ ...formData, actual_value: e.target.value ? parseFloat(e.target.value) : undefined })}
-                  className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                  min="0"
-                  step="0.01"
-                />
-              </div>
+        <FormField label="Target Value" required>
+          <Input
+            type="number"
+            value={formData.target_value}
+            onChange={(e) => setFormData({ ...formData, target_value: parseFloat(e.target.value) || 0 })}
+            required
+            min="0"
+            step="0.01"
+          />
+        </FormField>
 
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">
-                  Notes
-                </label>
-                <textarea
-                  value={formData.notes}
-                  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                  className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                  rows={3}
-                />
-              </div>
-            </>
-          )}
+        {canUpdateValue && (
+          <>
+            <FormField label="Actual Value">
+              <Input
+                type="number"
+                value={formData.actual_value || ''}
+                onChange={(e) => setFormData({ ...formData, actual_value: e.target.value ? parseFloat(e.target.value) : undefined })}
+                min="0"
+                step="0.01"
+              />
+            </FormField>
 
-          <div className="flex justify-end gap-3 pt-4 border-t border-neutral-200">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-6 py-2 border border-neutral-300 rounded-lg text-neutral-700 hover:bg-neutral-50 transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors"
-            >
-              {isEditMode ? 'Update' : 'Assign'} KPI
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+            <FormField label="Notes">
+              <Textarea
+                value={formData.notes}
+                onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                rows={3}
+              />
+            </FormField>
+          </>
+        )}
+
+        <div className="flex justify-end gap-3 pt-2 border-t border-neutral-200">
+          <Button variant="secondary" size="sm" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button size="sm" type="submit">
+            {isEditMode ? 'Update' : 'Assign'} KPI
+          </Button>
+        </div>
+      </form>
+    </Modal>
   )
 }
 
@@ -703,193 +662,139 @@ function AppraisalModal({
   }
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="p-6 border-b border-neutral-200">
-          <div className="flex justify-between items-center">
-            <h2 className="text-2xl font-bold text-neutral-900">
-              {isEditMode ? 'Edit Appraisal' : 'Create Appraisal'}
-            </h2>
-            <button
-              onClick={onClose}
-              className="text-neutral-500 hover:text-neutral-900"
-            >
-              <i className="fas fa-times text-xl"></i>
-            </button>
-          </div>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {!isEditMode && (
-            <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
-                Employee <span className="text-error">*</span>
-              </label>
-              <select
-                value={formData.userId}
-                onChange={(e) => setFormData({ ...formData, userId: e.target.value })}
-                className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                required
-              >
-                <option value="">Select Employee</option>
-                {employees.map((emp) => (
-                  <option key={emp.id} value={emp.id}>
-                    {emp.name} ({emp.email})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Appraisal Period <span className="text-error">*</span>
-            </label>
-            <input
-              type="text"
-              value={formData.appraisal_period}
-              onChange={(e) => setFormData({ ...formData, appraisal_period: e.target.value })}
-              placeholder="e.g., Annual 2024, Q1 2024"
-              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+    <Modal
+      isOpen
+      onClose={onClose}
+      title={isEditMode ? 'Edit Appraisal' : 'Create Appraisal'}
+      size="lg"
+      closeOnBackdrop={false}
+    >
+      <form onSubmit={handleSubmit} className="space-y-3">
+        {!isEditMode && (
+          <FormField label="Employee" required>
+            <Select
+              value={formData.userId}
+              onChange={(e) => setFormData({ ...formData, userId: e.target.value })}
               required
-              disabled={isEditMode && !canEditDetails}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
-                Start Date <span className="text-error">*</span>
-              </label>
-              <input
-                type="date"
-                value={formData.start_date}
-                onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
-                className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                required
-                disabled={isEditMode && !canEditDetails}
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
-                End Date <span className="text-error">*</span>
-              </label>
-              <input
-                type="date"
-                value={formData.end_date}
-                onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
-                className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                required
-                disabled={isEditMode && !canEditDetails}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Reviewer <span className="text-error">*</span>
-            </label>
-            <select
-              value={formData.reviewer_id}
-              onChange={(e) => setFormData({ ...formData, reviewer_id: e.target.value })}
-              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-              required
-              disabled={isEditMode && !canEditDetails}
             >
-              <option value="">Select Reviewer</option>
-              {employees.filter(emp => emp.role === 'manager' || emp.role === 'hr' || emp.role === 'organization').map((emp) => (
+              <option value="">Select Employee</option>
+              {employees.map((emp) => (
                 <option key={emp.id} value={emp.id}>
                   {emp.name} ({emp.email})
                 </option>
               ))}
-            </select>
-          </div>
+            </Select>
+          </FormField>
+        )}
 
-          {isEditMode && canEditDetails && (
-            <>
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">
-                  Status
-                </label>
-                <select
-                  value={formData.status}
-                  onChange={(e) => setFormData({ ...formData, status: e.target.value as AppraisalStatus })}
-                  className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                >
-                  <option value="draft">Draft</option>
-                  <option value="in_progress">In Progress</option>
-                  <option value="completed">Completed</option>
-                  <option value="cancelled">Cancelled</option>
-                </select>
-              </div>
+        <FormField label="Appraisal Period" required>
+          <Input
+            value={formData.appraisal_period}
+            onChange={(e) => setFormData({ ...formData, appraisal_period: e.target.value })}
+            placeholder="e.g., Annual 2024, Q1 2024"
+            required
+            disabled={isEditMode && !canEditDetails}
+          />
+        </FormField>
 
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">
-                  Overall Rating (1-5)
-                </label>
-                <input
-                  type="number"
-                  value={formData.overall_rating || ''}
-                  onChange={(e) => setFormData({ ...formData, overall_rating: e.target.value ? parseFloat(e.target.value) : undefined })}
-                  className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                  min="1"
-                  max="5"
-                  step="0.1"
+        <div className="grid grid-cols-2 gap-3">
+          <FormField label="Start Date" required>
+            <Input
+              type="date"
+              value={formData.start_date}
+              onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
+              required
+              disabled={isEditMode && !canEditDetails}
+            />
+          </FormField>
+
+          <FormField label="End Date" required>
+            <Input
+              type="date"
+              value={formData.end_date}
+              onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
+              required
+              disabled={isEditMode && !canEditDetails}
+            />
+          </FormField>
+        </div>
+
+        <FormField label="Reviewer" required>
+          <Select
+            value={formData.reviewer_id}
+            onChange={(e) => setFormData({ ...formData, reviewer_id: e.target.value })}
+            required
+            disabled={isEditMode && !canEditDetails}
+          >
+            <option value="">Select Reviewer</option>
+            {employees.filter(emp => emp.role === 'manager' || emp.role === 'hr' || emp.role === 'organization').map((emp) => (
+              <option key={emp.id} value={emp.id}>
+                {emp.name} ({emp.email})
+              </option>
+            ))}
+          </Select>
+        </FormField>
+
+        {isEditMode && canEditDetails && (
+          <>
+            <FormField label="Status">
+              <Select
+                value={formData.status}
+                onChange={(e) => setFormData({ ...formData, status: e.target.value as AppraisalStatus })}
+              >
+                <option value="draft">Draft</option>
+                <option value="in_progress">In Progress</option>
+                <option value="completed">Completed</option>
+                <option value="cancelled">Cancelled</option>
+              </Select>
+            </FormField>
+
+            <FormField label="Overall Rating (1-5)">
+              <Input
+                type="number"
+                value={formData.overall_rating || ''}
+                onChange={(e) => setFormData({ ...formData, overall_rating: e.target.value ? parseFloat(e.target.value) : undefined })}
+                min="1"
+                max="5"
+                step="0.1"
+              />
+            </FormField>
+          </>
+        )}
+
+        {isEditMode && (
+          <>
+            {isEmployee && (
+              <FormField label="Employee Comments">
+                <Textarea
+                  value={formData.employee_comments}
+                  onChange={(e) => setFormData({ ...formData, employee_comments: e.target.value })}
+                  rows={3}
                 />
-              </div>
-            </>
-          )}
+              </FormField>
+            )}
 
-          {isEditMode && (
-            <>
-              {isEmployee && (
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">
-                    Employee Comments
-                  </label>
-                  <textarea
-                    value={formData.employee_comments}
-                    onChange={(e) => setFormData({ ...formData, employee_comments: e.target.value })}
-                    className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                    rows={3}
-                  />
-                </div>
-              )}
+            {canEditDetails && (
+              <FormField label="Manager Comments">
+                <Textarea
+                  value={formData.manager_comments}
+                  onChange={(e) => setFormData({ ...formData, manager_comments: e.target.value })}
+                  rows={3}
+                />
+              </FormField>
+            )}
+          </>
+        )}
 
-              {canEditDetails && (
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">
-                    Manager Comments
-                  </label>
-                  <textarea
-                    value={formData.manager_comments}
-                    onChange={(e) => setFormData({ ...formData, manager_comments: e.target.value })}
-                    className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                    rows={3}
-                  />
-                </div>
-              )}
-            </>
-          )}
-
-          <div className="flex justify-end gap-3 pt-4 border-t border-neutral-200">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-6 py-2 border border-neutral-300 rounded-lg text-neutral-700 hover:bg-neutral-50 transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors"
-            >
-              {isEditMode ? 'Update' : 'Create'} Appraisal
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className="flex justify-end gap-3 pt-2 border-t border-neutral-200">
+          <Button variant="secondary" size="sm" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button size="sm" type="submit">
+            {isEditMode ? 'Update' : 'Create'} Appraisal
+          </Button>
+        </div>
+      </form>
+    </Modal>
   )
 }

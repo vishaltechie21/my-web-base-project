@@ -6,11 +6,13 @@ export interface PageHeaderBreadcrumb {
 }
 
 export interface PageHeaderProps {
-  title: string
-  subtitle?: string
+  title: React.ReactNode
+  subtitle?: React.ReactNode
   icon?: string | React.ReactNode
   breadcrumbs?: PageHeaderBreadcrumb[]
   actions?: React.ReactNode
+  /** Shows a back arrow before the title. */
+  onBack?: () => void
   className?: string
 }
 
@@ -20,6 +22,7 @@ export function PageHeader({
   icon,
   breadcrumbs,
   actions,
+  onBack,
   className = '',
 }: PageHeaderProps) {
   return (
@@ -44,6 +47,17 @@ export function PageHeader({
           </nav>
         )}
         <div className="flex items-center gap-2.5">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label="Go back"
+              title="Go back"
+              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-800"
+            >
+              <i className="fa-solid fa-arrow-left text-sm" aria-hidden />
+            </button>
+          )}
           {icon && (
             <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary-50 text-primary shrink-0">
               {typeof icon === 'string' ? <i className={`${icon} text-sm`} aria-hidden /> : icon}

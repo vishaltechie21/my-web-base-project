@@ -5,7 +5,6 @@ import { fetchPlotsByIdsForDeal, fetchProjectNameForDeal, fetchBlockNameForDeal 
 import { timelineService } from '@shared/api/timelineService'
 import { ProjectService } from '@shared/api/projectService'
 import { unitReleaseRequestService } from '@shared/api/unitReleaseRequestService'
-import { NumberInput } from '@shared/components/NumberInput'
 import { useFeatures } from '@shared/hooks/useFeatures'
 import { usePermissions } from '@core/auth/permissions-context'
 import { useAuthorizationAccess } from '@core/auth/authorization-context'
@@ -14,6 +13,7 @@ import { hasPermissionSync } from '@shared/utils/permissions'
 import { useProfile } from '@shared/hooks/useProfile'
 import { useActivityLog } from '@shared/hooks/useActivityLog'
 import { DEAL_VALUE_DIGIT_LIMIT, formatDealValueInput, isDealValueWithinLimit } from '@crm/deals/utils/dealValue'
+import { Button, FormField, Input, Modal, ModalActions, Select, Textarea } from '@shared/components/ui'
 
 const bringSwalToFront = () => {
   const container = document.querySelector('.swal2-container') as HTMLElement | null
@@ -416,136 +416,20 @@ export default function DealClosedLostModal({
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 z-9999 flex items-center justify-center p-4">
-      
-      <div
-        className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
-          backdropFilter: 'blur(4px)'
-        }}
-        onClick={handleCancel}
-        aria-hidden="true"
-      />
-
-      
-      <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-md mx-4">
-        
-        <div className="flex items-center justify-between p-6 border-b border-neutral-200">
-          <h2 className="text-2xl font-semibold text-neutral-800">Verify Details</h2>
-          <button
-            onClick={handleCancel}
-            className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-1 hover:bg-neutral-100 rounded"
-          >
-            <i className="fas fa-times text-xl"></i>
-          </button>
-        </div>
-
-        
-        <div className="p-6 space-y-6">
-          
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Budget *
-            </label>
-            <div className="relative">
-              <div className="absolute left-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
-                <i className="fas fa-indian-rupee-sign text-neutral-500"></i>
-              </div>
-              <NumberInput
-                value={budget}
-                onChange={(e) => setBudget(formatDealValueInput(e.target.value))}
-                placeholder="Enter budget"
-                min="0"
-                step="0.01"
-                className="w-full pl-8 pr-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-              />
-            </div>
-            <p className="mt-1 text-xs text-neutral-500">
-              Enter the budget for this deal (max {DEAL_VALUE_DIGIT_LIMIT} digits before the decimal)
-            </p>
-          </div>
-
-          
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Reason for Loss *
-            </label>
-            <div className="relative">
-              <select
-                value={lossReason}
-                onChange={(e) => {
-                  setLossReason(e.target.value)
-                  if (e.target.value !== 'Other') {
-                    setCustomReason('')
-                  }
-                }}
-                className="w-full pl-4 pr-10 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
-                style={{
-                  backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
-                  backgroundPosition: 'right 0.5rem center',
-                  backgroundRepeat: 'no-repeat',
-                  backgroundSize: '1.2em 1.2em'
-                }}
-              >
-                <option value="">Select a reason...</option>
-                {LOSS_REASONS.map((reason) => (
-                  <option key={reason} value={reason}>
-                    {reason}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <p className="mt-1 text-xs text-neutral-500">Reason will be saved to the database</p>
-          </div>
-
-          
-          {showCustomReason && (
-            <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
-                Please specify the reason *
-              </label>
-              <textarea
-                value={customReason}
-                onChange={(e) => setCustomReason(e.target.value)}
-                placeholder="Enter the reason for losing this deal..."
-                rows={4}
-                className="w-full pl-4 pr-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none"
-              />
-              <p className="mt-1 text-xs text-neutral-500">Provide details about why this deal was lost</p>
-            </div>
-          )}
-
-          
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Stage
-            </label>
-            <div className="relative">
-              <div className="absolute left-0 top-0 bottom-0 w-1 bg-error rounded-l-lg"></div>
-              <input
-                type="text"
-                value="Closed Lost"
-                readOnly
-                className="w-full pl-4 py-2 border border-neutral-300 rounded-lg bg-neutral-50 text-neutral-700 cursor-not-allowed"
-              />
-            </div>
-          </div>
-        </div>
-
-        
-        <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
-          <button
-            onClick={handleCancel}
-            disabled={isSaving}
-            className="px-4 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200"
-          >
+    <Modal
+      isOpen
+      onClose={handleCancel}
+      title="Verify Details"
+      size="sm"
+      footer={
+        <ModalActions>
+          <Button variant="secondary" size="sm" onClick={handleCancel} disabled={isSaving}>
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
+            size="sm"
             onClick={handleSave}
             disabled={isSaving || !budget || !lossReason || (showCustomReason && !customReason.trim()) || !hasValuesChanged}
-            className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
           >
             {isSaving ? (
               <>
@@ -558,9 +442,74 @@ export default function DealClosedLostModal({
                 Save
               </>
             )}
-          </button>
-        </div>
+          </Button>
+        </ModalActions>
+      }
+    >
+      <div className="space-y-3">
+          
+        <FormField label="Budget" required>
+          <Input icon="fas fa-indian-rupee-sign"
+            type="number"
+            value={budget}
+            onChange={(e) => setBudget(formatDealValueInput(e.target.value))}
+            placeholder="Enter budget"
+            min="0"
+            step="0.01"
+          />
+          <p className="mt-1 text-xs text-neutral-500">
+            Enter the budget for this deal (max {DEAL_VALUE_DIGIT_LIMIT} digits before the decimal)
+          </p>
+        </FormField>
+
+          
+        <FormField label="Reason for Loss" required hint="Reason will be saved to the database">
+          <div className="relative">
+            <Select
+              value={lossReason}
+              onChange={(e) => {
+                setLossReason(e.target.value)
+                if (e.target.value !== 'Other') {
+                  setCustomReason('')
+                }
+              }}
+              className="pr-10"
+            >
+              <option value="">Select a reason...</option>
+              {LOSS_REASONS.map((reason) => (
+                <option key={reason} value={reason}>
+                  {reason}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </FormField>
+
+          
+        {showCustomReason && (
+          <FormField
+            label="Please specify the reason"
+            required
+            hint="Provide details about why this deal was lost"
+          >
+            <Textarea
+              value={customReason}
+              onChange={(e) => setCustomReason(e.target.value)}
+              placeholder="Enter the reason for losing this deal..."
+              rows={4}
+              className="resize-none"
+            />
+          </FormField>
+        )}
+
+          
+        <FormField label="Stage">
+          <div className="relative">
+            <div className="absolute left-0 top-0 bottom-0 w-1 bg-error rounded-l-lg"></div>
+            <Input value="Closed Lost" readOnly />
+          </div>
+        </FormField>
       </div>
-    </div>
+    </Modal>
   )
 }

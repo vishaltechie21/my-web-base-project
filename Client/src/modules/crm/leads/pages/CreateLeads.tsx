@@ -32,6 +32,9 @@ import {
   MAX_TITLE_LENGTH,
 } from "@shared/utils/inputSanitizers";
 import { shouldAutoAssignLeadToCreator } from "@shared/utils/crmAccess";
+import { FormField, Input, Select, Textarea, PageHeader, EntryForm } from '@shared/components/ui'
+import { FormActions } from '@shared/components/ui/FormActions';
+import { EntrySection, EntryGrid } from '@shared/components/workbench';
 
 type LeadFormState = {
   id: string;
@@ -991,797 +994,459 @@ const LeadForm: React.FC = () => {
     }
   };
 
+  const handleCancel = () => {
+    if (hasAnyInput) {
+      void attemptNavigation("/leads");
+    } else {
+      handleFormReset();
+      navigate("/leads");
+    }
+  };
+
   return (
-    <div className="bg-neutral-50">
-      <div className="mx-auto w-full max-w-7xl">
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center">
-              <button
-                type="button"
-                onClick={() => void attemptNavigation("/leads?status=all")}
-                className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
-                title="Back to Leads"
+    <div className="mx-auto max-w-7xl space-y-2.5 p-3 sm:p-4">
+      <PageHeader
+        title="Create Lead"
+        subtitle="Add a new lead to your CRM system"
+        icon="fas fa-user-plus"
+        onBack={() => void attemptNavigation("/leads?status=all")}
+      />
+
+      <EntryForm
+        id="lead-form"
+        onSubmit={handleSubmit}
+        onCancel={handleCancel}
+        aria-label="Create lead"
+        noValidate
+      >
+        <EntrySection title="Basic Details" icon="fas fa-address-card">
+          <EntryGrid columns={3}>
+            <FormField label="Title" error={errors.title}>
+              <Input
+                value={form.title}
+                onChange={(e) => {
+                  const original = e.target.value;
+                  const sanitized = sanitizeTitleInput(original);
+                  updateField("title", sanitized);
+                  const msg = validateTitleInput(
+                    sanitized,
+                    original,
+                    MAX_TITLE_LENGTH,
+                  );
+                  setErrors((prev) => {
+                    const next = { ...prev };
+                    if (msg) next.title = msg;
+                    else delete next.title;
+                    return next;
+                  });
+                }}
+                placeholder="e.g., CEO, Director, Manager"
+                maxLength={MAX_TITLE_LENGTH}
+                invalid={!!errors.title}
+              />
+            </FormField>
+
+            <FormField label="Company" htmlFor="company" error={errors.company}>
+              <Input
+                id="company"
+                value={form.company}
+                onChange={(e) => {
+                  const original = e.target.value;
+                  const truncated = original.slice(0, MAX_COMPANY_LENGTH);
+                  updateField("company", truncated);
+                  const msg = validateCompanyInput(truncated, original);
+                  setErrors((prev) => {
+                    const next = { ...prev };
+                    if (msg) next.company = msg;
+                    else delete next.company;
+                    return next;
+                  });
+                }}
+                placeholder="Enter company name"
+                maxLength={MAX_COMPANY_LENGTH}
+                invalid={!!errors.company}
+              />
+            </FormField>
+            <FormField label="Salutation">
+              <Select
+                value={form.salutation}
+                onChange={(e) =>
+                  updateField("salutation", e.target.value)
+                }
               >
-                <i className="fas fa-arrow-left text-xl"></i>
-              </button>
-              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <i className="fas fa-user-plus text-white text-xl"></i>
-              </div>
-              <h1 className="text-4xl font-bold text-neutral-800">
-                Create Lead
-              </h1>
-            </div>
-          </div>
-          <div className="ml-14 pl-2">
-            <p className="text-neutral-600 text-lg">
-              Add a new lead to your CRM system
-            </p>
-          </div>
-        </div>
+                <option value=""></option>
+                <option>Mr.</option>
+                <option>Ms.</option>
+                <option>Mrs.</option>
+                <option>Dr.</option>
+              </Select>
+            </FormField>
+            <FormField
+              label="First Name"
+              required
+              error={errors.firstName}
+            >
+              <Input
+                value={form.firstName}
+                onChange={(e) => {
+                  const original = e.target.value;
+                  const sanitized = sanitizeNameInput(original);
+                  updateField("firstName", sanitized);
+                  const nameError = validateNameInput(
+                    sanitized,
+                    original,
+                  );
+                  setErrors((prev) => {
+                    const next = { ...prev };
+                    if (nameError) next.firstName = nameError;
+                    else delete next.firstName;
+                    return next;
+                  });
+                }}
+                maxLength={MAX_NAME_LENGTH}
+                placeholder="Enter first name"
+                required
+                invalid={!!errors.firstName}
+              />
+            </FormField>
 
-        <div>
-          <form
-            id="lead-form"
-            onSubmit={handleSubmit}
-            className="bg-white rounded-2xl shadow-lg border border-neutral-200"
-            aria-labelledby="form-title"
-            noValidate
-          >
-            <div className="px-8 py-5 border-b border-neutral-200 bg-neutral-50">
-              <h2
-                id="form-title"
-                className="text-lg font-bold text-neutral-900 flex items-center"
+            <FormField label="Last Name" error={errors.lastName}>
+              <Input
+                value={form.lastName}
+                onChange={(e) => {
+                  const original = e.target.value;
+                  const sanitized = sanitizeNameInput(original);
+                  updateField("lastName", sanitized);
+                  const nameError = validateNameInput(
+                    sanitized,
+                    original,
+                  );
+                  setErrors((prev) => {
+                    const next = { ...prev };
+                    if (nameError) next.lastName = nameError;
+                    else delete next.lastName;
+                    return next;
+                  });
+                }}
+                maxLength={MAX_NAME_LENGTH}
+                placeholder="Enter last name"
+                invalid={Boolean(errors.lastName)}
+              />
+            </FormField>
+
+            <FormField label="Full Name">
+              <Input
+                value={form.fullName}
+                readOnly
+                disabled
+                placeholder="Auto-generated from first + last name"
+              />
+            </FormField>
+
+            <FormField label="Date of Birth" error={errors.dateOfBirth}>
+              <Input
+                type="date"
+                value={form.dateOfBirth}
+                onChange={(e) => updateField("dateOfBirth", e.target.value)}
+                max={maxDateOfBirth}
+                invalid={!!errors.dateOfBirth}
+              />
+            </FormField>
+          </EntryGrid>
+        </EntrySection>
+
+        <EntrySection title="Contact Information" icon="fas fa-phone">
+          <EntryGrid columns={3}>
+            <FormField label="Email" error={errors.email}>
+              <Input
+                type="email"
+                value={form.email}
+                onChange={(e) =>
+                  updateField(
+                    "email",
+                    e.target.value.slice(0, MAX_EMAIL_LENGTH),
+                  )
+                }
+                onBlur={handleEmailBlur}
+                maxLength={MAX_EMAIL_LENGTH}
+                placeholder="e.g., john.doe@example.com"
+                invalid={Boolean(errors.email)}
+              />
+            </FormField>
+
+            <FormField label="Mobile" required error={errors.phone}>
+              <Input
+                type="tel"
+                value={
+                  form.phone.startsWith("+91")
+                    ? form.phone.substring(3)
+                    : form.phone.replace(/\D/g, "")
+                }
+                onChange={handlePhoneChange}
+                onBlur={handlePhoneBlur}
+                maxLength={10}
+                placeholder="9876543210"
+                invalid={Boolean(errors.phone)}
+                prefix="+91"
+              />
+            </FormField>
+
+            <FormField label="Alternate Number" error={errors.mobile}>
+              <Input
+                type="tel"
+                value={
+                  form.mobile.startsWith("+91")
+                    ? form.mobile.substring(3)
+                    : form.mobile.replace(/\D/g, "")
+                }
+                onChange={handleMobileChange}
+                maxLength={10}
+                placeholder="Enter mobile number"
+                invalid={Boolean(errors.mobile)}
+                prefix="+91"
+              />
+            </FormField>
+
+            <FormField label="Fax">
+              <Input
+                type="tel"
+                value={form.fax}
+                onChange={(e) =>
+                  updateField("fax", sanitizeFaxInput(e.target.value))
+                }
+                placeholder="e.g., +1234567890"
+                maxLength={15}
+              />
+            </FormField>
+
+            <FormField label="Secondary Email" error={errors.secondaryEmail}>
+              <Input
+                type="email"
+                value={form.secondaryEmail}
+                onChange={(e) =>
+                  updateField(
+                    "secondaryEmail",
+                    e.target.value.slice(0, MAX_EMAIL_LENGTH),
+                  )
+                }
+                placeholder="e.g., alternate@example.com"
+                maxLength={MAX_EMAIL_LENGTH}
+                invalid={!!errors.secondaryEmail}
+              />
+            </FormField>
+
+            <FormField label="WhatsApp No.">
+              <Input
+                type="tel"
+                value={
+                  form.skypeId.startsWith("+91")
+                    ? form.skypeId.substring(3)
+                    : form.skypeId.replace(/\D/g, "")
+                }
+                onChange={handleWhatsAppChange}
+                maxLength={10}
+                placeholder="9876543210"
+                prefix="+91"
+              />
+            </FormField>
+
+            <FormField label="Twitter">
+              <Input
+                value={form.twitter}
+                onChange={(e) =>
+                  updateField("twitter", e.target.value.slice(0, 15))
+                }
+                placeholder="@username"
+                maxLength={15}
+                invalid={!!errors.twitter}
+              />
+            </FormField>
+          </EntryGrid>
+        </EntrySection>
+
+        <EntrySection title="Address Information" icon="fas fa-map-marker-alt">
+          <EntryGrid columns={3}>
+            <FormField
+              label="Street"
+              error={errors.street}
+              className="md:col-span-full"
+            >
+              <Input
+                value={form.street}
+                onChange={(e) =>
+                  updateField(
+                    "street",
+                    sanitizeAlphaNumericInput(e.target.value).slice(
+                      0,
+                      MAX_ADDRESS_LENGTH,
+                    ),
+                  )
+                }
+                placeholder="Enter street address"
+                maxLength={MAX_ADDRESS_LENGTH}
+                invalid={!!errors.street}
+              />
+            </FormField>
+
+            <FormField label="City" error={errors.city}>
+              <Input
+                value={form.city}
+                onChange={(e) =>
+                  updateField(
+                    "city",
+                    sanitizeAlphaInput(e.target.value).slice(
+                      0,
+                      MAX_GENERAL_TEXT_LENGTH,
+                    ),
+                  )
+                }
+                placeholder="Enter city name"
+                invalid={!!errors.city}
+              />
+            </FormField>
+
+            <FormField label="State" error={errors.state}>
+              <Input
+                value={form.state}
+                onChange={(e) =>
+                  updateField(
+                    "state",
+                    sanitizeAlphaInput(e.target.value).slice(
+                      0,
+                      MAX_GENERAL_TEXT_LENGTH,
+                    ),
+                  )
+                }
+                placeholder="Enter state or province"
+                invalid={!!errors.state}
+              />
+            </FormField>
+
+            <FormField label="Postal Code" error={errors.postalCode}>
+              <Input
+                value={form.postalCode}
+                onChange={(e) =>
+                  updateField(
+                    "postalCode",
+                    sanitizePostalCodeInput(e.target.value),
+                  )
+                }
+                placeholder="Enter postal/zip code"
+                invalid={!!errors.postalCode}
+              />
+            </FormField>
+
+            <FormField label="Country" error={errors.country}>
+              <Input
+                value={form.country}
+                onChange={(e) =>
+                  updateField(
+                    "country",
+                    sanitizeAlphaInput(e.target.value).slice(
+                      0,
+                      MAX_GENERAL_TEXT_LENGTH,
+                    ),
+                  )
+                }
+                placeholder="Enter country name"
+                invalid={!!errors.country}
+              />
+            </FormField>
+          </EntryGrid>
+        </EntrySection>
+
+        <EntrySection title="Lead Information" icon="fas fa-briefcase">
+          <EntryGrid columns={3}>
+            <FormField label="Lead Source" required error={errors.leadSource}>
+              <Select
+                value={form.leadSource}
+                onChange={(e) => updateField("leadSource", e.target.value)}
+                required
+                invalid={!!errors.leadSource}
               >
-                <i className="fas fa-address-card text-primary mr-3"></i>
-                Lead Information
-              </h2>
-              <p className="text-sm text-neutral-600 mt-1 ml-8">
-                Basic details about the lead
-              </p>
-            </div>
+                <option value="">Select Lead Source...</option>
+                {leadSourceOptions.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
 
-            <div className="px-8 py-6">
-              <div className="space-y-6 mb-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-neutral-700">
-                      Title
-                    </label>
-                    <input
-                      type="text"
-                      value={form.title}
-                      onChange={(e) => {
-                        const original = e.target.value;
-                        const sanitized = sanitizeTitleInput(original);
-                        updateField("title", sanitized);
-                        const msg = validateTitleInput(
-                          sanitized,
-                          original,
-                          MAX_TITLE_LENGTH,
-                        );
-                        setErrors((prev) => {
-                          const next = { ...prev };
-                          if (msg) next.title = msg;
-                          else delete next.title;
-                          return next;
-                        });
-                      }}
-                      placeholder="e.g., CEO, Director, Manager"
-                      maxLength={MAX_TITLE_LENGTH}
-                      className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${errors.title ? "border-error focus:ring-error/20 focus:border-error" : "border-neutral-300 focus:ring-primary/20 focus:border-primary"}`}
-                      aria-invalid={!!errors.title}
-                      aria-describedby={
-                        errors.title ? "title-error" : undefined
-                      }
-                    />
-                    {errors.title && (
-                      <p
-                        id="title-error"
-                        className="text-xs text-error mt-1"
-                        role="alert"
-                      >
-                        {errors.title}
-                      </p>
-                    )}
-                  </div>
+            <FormField label="Industry" className="relative">
+              <Select
+                value={form.industry}
+                onChange={(e) => updateField("industry", e.target.value)}
+              >
+                {industryOptions.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
 
-                  <div>
-                    <label
-                      htmlFor="company"
-                      className="block text-sm font-medium text-neutral-700"
-                    >
-                      Company
-                    </label>
-                    <input
-                      id="company"
-                      type="text"
-                      value={form.company}
-                      onChange={(e) => {
-                        const original = e.target.value;
-                        const truncated = original.slice(0, MAX_COMPANY_LENGTH);
-                        updateField("company", truncated);
-                        const msg = validateCompanyInput(truncated, original);
-                        setErrors((prev) => {
-                          const next = { ...prev };
-                          if (msg) next.company = msg;
-                          else delete next.company;
-                          return next;
-                        });
-                      }}
-                      placeholder="Enter company name"
-                      maxLength={MAX_COMPANY_LENGTH}
-                      className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${errors.company ? "border-error focus:ring-error/20 focus:border-error" : "border-neutral-300 focus:ring-primary/20 focus:border-primary"}`}
-                      aria-invalid={!!errors.company}
-                      aria-describedby={
-                        errors.company ? "company-error" : undefined
-                      }
-                    />
-                    {errors.company && (
-                      <p
-                        id="company-error"
-                        className="text-xs text-error mt-1"
-                        role="alert"
-                      >
-                        {errors.company}
-                      </p>
-                    )}
-                  </div>
-                </div>
+            <FormField label="Priority">
+              <Select
+                value={form.priority}
+                onChange={(e) => updateField("priority", e.target.value)}
+              >
+                {priorityOptions.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+          </EntryGrid>
+        </EntrySection>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <div className="grid grid-cols-4 gap-2">
-                    <div className="col-span-1">
-                      <label className="block text-sm font-medium text-neutral-700">
-                        Salutation
-                      </label>
-                      <select
-                        value={form.salutation}
-                        onChange={(e) =>
-                          updateField("salutation", e.target.value)
-                        }
-                        className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors cursor-pointer"
-                      >
-                        <option value=""></option>
-                        <option>Mr.</option>
-                        <option>Ms.</option>
-                        <option>Mrs.</option>
-                        <option>Dr.</option>
-                      </select>
-                    </div>
-                    <div className="col-span-3">
-                      <label className="block text-sm font-medium text-neutral-700">
-                        First Name<span className="text-error"> *</span>
-                      </label>
-                      <input
-                        type="text"
-                        value={form.firstName}
-                        onChange={(e) => {
-                          const original = e.target.value;
-                          const sanitized = sanitizeNameInput(original);
-                          updateField("firstName", sanitized);
-                          const nameError = validateNameInput(
-                            sanitized,
-                            original,
-                          );
-                          setErrors((prev) => {
-                            const next = { ...prev };
-                            if (nameError) next.firstName = nameError;
-                            else delete next.firstName;
-                            return next;
-                          });
-                        }}
-                        maxLength={MAX_NAME_LENGTH}
-                        placeholder="Enter first name"
-                        className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${
-                          errors.firstName
-                            ? "border-error focus:ring-error/20 focus:border-error"
-                            : "border-neutral-300 focus:ring-primary/20 focus:border-primary"
-                        }`}
-                        aria-invalid={!!errors.firstName}
-                        aria-describedby={
-                          errors.firstName ? "firstname-error" : undefined
-                        }
-                        required
-                      />
-                      {errors.firstName && (
-                        <p
-                          id="firstname-error"
-                          className="text-xs text-error mt-1"
-                          role="alert"
-                        >
-                          {errors.firstName}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-neutral-700">
-                      Last Name
-                    </label>
-                    <input
-                      type="text"
-                      value={form.lastName}
-                      onChange={(e) => {
-                        const original = e.target.value;
-                        const sanitized = sanitizeNameInput(original);
-                        updateField("lastName", sanitized);
-                        const nameError = validateNameInput(
-                          sanitized,
-                          original,
-                        );
-                        setErrors((prev) => {
-                          const next = { ...prev };
-                          if (nameError) next.lastName = nameError;
-                          else delete next.lastName;
-                          return next;
-                        });
-                      }}
-                      maxLength={MAX_NAME_LENGTH}
-                      placeholder="Enter last name"
-                      className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${
-                        errors.lastName
-                          ? "border-error focus:ring-error/20 focus:border-error"
-                          : "border-neutral-300 focus:ring-primary/20 focus:border-primary"
-                      }`}
-                    />
-                    {errors.lastName && (
-                      <p className="mt-1 text-xs text-error" role="alert">
-                        {errors.lastName}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-neutral-700">
-                      Full Name
-                    </label>
-                    <input
-                      type="text"
-                      value={form.fullName}
-                      readOnly
-                      disabled
-                      placeholder="Auto-generated from first + last name"
-                      className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-neutral-100 text-neutral-600 placeholder-neutral-400 cursor-not-allowed"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="my-6 border-t border-neutral-200"></div>
-              <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
-                <i className="fas fa-phone text-primary mr-2"></i>
-                Contact Information
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700">
-                    Email
-                  </label>
-                  <input
-                    type="email"
-                    value={form.email}
-                    onChange={(e) =>
-                      updateField(
-                        "email",
-                        e.target.value.slice(0, MAX_EMAIL_LENGTH),
-                      )
-                    }
-                    onBlur={handleEmailBlur}
-                    maxLength={MAX_EMAIL_LENGTH}
-                    placeholder="e.g., john.doe@example.com"
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${errors.email ? "border-error focus:ring-error/20 focus:border-error" : "border-neutral-300 focus:ring-primary/20 focus:border-primary"}`}
-                  />
-                  {errors.email && (
-                    <p className="text-xs text-error mt-1">{errors.email}</p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700">
-                    Mobile<span className="text-error"> *</span>
-                  </label>
-                  <div className="mt-1 flex rounded-lg shadow-sm">
-                    <span className="inline-flex items-center px-4 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
-                      +91
-                    </span>
-                    <input
-                      type="tel"
-                      value={
-                        form.phone.startsWith("+91")
-                          ? form.phone.substring(3)
-                          : form.phone.replace(/\D/g, "")
-                      }
-                      onChange={handlePhoneChange}
-                      onBlur={handlePhoneBlur}
-                      maxLength={10}
-                      placeholder="9876543210"
-                      className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-4 py-2.5 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.phone ? "border-error focus:ring-error/20" : ""}`}
-                    />
-                  </div>
-                  {errors.phone && (
-                    <p className="text-xs text-error mt-1">{errors.phone}</p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700">
-                    Alternate Number
-                  </label>
-                  <div className="mt-1 flex rounded-lg shadow-sm">
-                    <span className="inline-flex items-center px-4 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
-                      +91
-                    </span>
-                    <input
-                      type="tel"
-                      value={
-                        form.mobile.startsWith("+91")
-                          ? form.mobile.substring(3)
-                          : form.mobile.replace(/\D/g, "")
-                      }
-                      onChange={handleMobileChange}
-                      maxLength={10}
-                      placeholder="Enter mobile number"
-                      className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-4 py-2.5 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.mobile ? "border-error focus:ring-error/20" : ""}`}
-                    />
-                  </div>
-                  {errors.mobile && (
-                    <p className="text-xs text-error mt-1">{errors.mobile}</p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700">
-                    Fax
-                  </label>
-                  <input
-                    type="tel"
-                    value={form.fax}
-                    onChange={(e) =>
-                      updateField("fax", sanitizeFaxInput(e.target.value))
-                    }
-                    placeholder="e.g., +1234567890"
-                    maxLength={15}
-                    className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700">
-                    Secondary Email
-                  </label>
-                  <input
-                    type="email"
-                    value={form.secondaryEmail}
-                    onChange={(e) =>
-                      updateField(
-                        "secondaryEmail",
-                        e.target.value.slice(0, MAX_EMAIL_LENGTH),
-                      )
-                    }
-                    placeholder="e.g., alternate@example.com"
-                    maxLength={MAX_EMAIL_LENGTH}
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${errors.secondaryEmail ? "border-error focus:ring-error/20 focus:border-error" : "border-neutral-300 focus:ring-primary/20 focus:border-primary"}`}
-                    aria-invalid={!!errors.secondaryEmail}
-                    aria-describedby={
-                      errors.secondaryEmail ? "secondaryemail-error" : undefined
-                    }
-                  />
-                  {errors.secondaryEmail && (
-                    <p
-                      id="secondaryemail-error"
-                      className="text-xs text-error mt-1"
-                      role="alert"
-                    >
-                      {errors.secondaryEmail}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700">
-                    WhatsApp No.
-                  </label>
-                  <div className="mt-1 flex rounded-lg shadow-sm">
-                    <span className="inline-flex items-center px-4 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
-                      +91
-                    </span>
-                    <input
-                      type="tel"
-                      value={
-                        form.skypeId.startsWith("+91")
-                          ? form.skypeId.substring(3)
-                          : form.skypeId.replace(/\D/g, "")
-                      }
-                      onChange={handleWhatsAppChange}
-                      maxLength={10}
-                      placeholder="9876543210"
-                      className="flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-4 py-2.5 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700">
-                    Twitter
-                  </label>
-                  <input
-                    type="text"
-                    value={form.twitter}
-                    onChange={(e) =>
-                      updateField("twitter", e.target.value.slice(0, 15))
-                    }
-                    placeholder="@username"
-                    maxLength={15}
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${errors.twitter ? "border-error focus:ring-error/20 focus:border-error" : "border-neutral-300 focus:ring-primary/20 focus:border-primary"}`}
-                    aria-invalid={!!errors.twitter}
-                    aria-describedby={
-                      errors.twitter ? "twitter-error" : undefined
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="my-6 border-t border-neutral-200"></div>
-              <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
-                <i className="fas fa-map-marker-alt text-primary mr-2"></i>
-                Address Information
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-                <div className="md:col-span-2 lg:col-span-3">
-                  <label className="block text-sm font-medium text-neutral-700">
-                    Street
-                  </label>
-                  <input
-                    type="text"
-                    value={form.street}
-                    onChange={(e) =>
-                      updateField(
-                        "street",
-                        sanitizeAlphaNumericInput(e.target.value).slice(
-                          0,
-                          MAX_ADDRESS_LENGTH,
-                        ),
-                      )
-                    }
-                    placeholder="Enter street address"
-                    maxLength={MAX_ADDRESS_LENGTH}
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${errors.street ? "border-error focus:ring-error/20 focus:border-error" : "border-neutral-300 focus:ring-primary/20 focus:border-primary"}`}
-                    aria-invalid={!!errors.street}
-                    aria-describedby={
-                      errors.street ? "street-error" : undefined
-                    }
-                  />
-                  {errors.street && (
-                    <p
-                      id="street-error"
-                      className="text-xs text-error mt-1"
-                      role="alert"
-                    >
-                      {errors.street}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700">
-                    City
-                  </label>
-                  <input
-                    type="text"
-                    value={form.city}
-                    onChange={(e) =>
-                      updateField(
-                        "city",
-                        sanitizeAlphaInput(e.target.value).slice(
-                          0,
-                          MAX_GENERAL_TEXT_LENGTH,
-                        ),
-                      )
-                    }
-                    placeholder="Enter city name"
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.city ? "border-error focus:ring-error/20" : "border-neutral-300"}`}
-                    aria-invalid={!!errors.city}
-                    aria-describedby={errors.city ? "city-error" : undefined}
-                  />
-                  {errors.city && (
-                    <p
-                      id="city-error"
-                      className="text-xs text-error mt-1"
-                      role="alert"
-                    >
-                      {errors.city}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700">
-                    State
-                  </label>
-                  <input
-                    type="text"
-                    value={form.state}
-                    onChange={(e) =>
-                      updateField(
-                        "state",
-                        sanitizeAlphaInput(e.target.value).slice(
-                          0,
-                          MAX_GENERAL_TEXT_LENGTH,
-                        ),
-                      )
-                    }
-                    placeholder="Enter state or province"
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.state ? "border-error focus:ring-error/20" : "border-neutral-300"}`}
-                    aria-invalid={!!errors.state}
-                    aria-describedby={errors.state ? "state-error" : undefined}
-                  />
-                  {errors.state && (
-                    <p
-                      id="state-error"
-                      className="text-xs text-error mt-1"
-                      role="alert"
-                    >
-                      {errors.state}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700">
-                    Postal Code
-                  </label>
-                  <input
-                    type="text"
-                    value={form.postalCode}
-                    onChange={(e) =>
-                      updateField(
-                        "postalCode",
-                        sanitizePostalCodeInput(e.target.value),
-                      )
-                    }
-                    placeholder="Enter postal/zip code"
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.postalCode ? "border-error focus:ring-error/20" : "border-neutral-300"}`}
-                    aria-invalid={!!errors.postalCode}
-                    aria-describedby={
-                      errors.postalCode ? "postalcode-error" : undefined
-                    }
-                  />
-                  {errors.postalCode && (
-                    <p
-                      id="postalcode-error"
-                      className="text-xs text-error mt-1"
-                      role="alert"
-                    >
-                      {errors.postalCode}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700">
-                    Country
-                  </label>
-                  <input
-                    type="text"
-                    value={form.country}
-                    onChange={(e) =>
-                      updateField(
-                        "country",
-                        sanitizeAlphaInput(e.target.value).slice(
-                          0,
-                          MAX_GENERAL_TEXT_LENGTH,
-                        ),
-                      )
-                    }
-                    placeholder="Enter country name"
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.country ? "border-error focus:ring-error/20" : "border-neutral-300"}`}
-                    aria-invalid={!!errors.country}
-                    aria-describedby={
-                      errors.country ? "country-error" : undefined
-                    }
-                  />
-                  {errors.country && (
-                    <p
-                      id="country-error"
-                      className="text-xs text-error mt-1"
-                      role="alert"
-                    >
-                      {errors.country}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="my-6 border-t border-neutral-200"></div>
-              <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
-                <i className="fas fa-briefcase text-primary mr-2"></i>
-                Lead Information
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700">
-                    Lead Source<span className="text-error"> *</span>
-                  </label>
-                  <select
-                    value={form.leadSource}
-                    onChange={(e) => updateField("leadSource", e.target.value)}
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors cursor-pointer ${errors.leadSource ? "border-error focus:ring-error/20" : ""}`}
-                    aria-invalid={!!errors.leadSource}
-                    aria-describedby={
-                      errors.leadSource ? "leadsource-error" : undefined
-                    }
-                    required
+        <EntrySection title="Description" icon="fas fa-align-left">
+          <div className="space-y-2 px-3 py-2">
+            <FormField label="Description" htmlFor="description" error={errors.description}>
+              <Textarea
+                id="description"
+                value={form.description}
+                onChange={(e) => updateField("description", e.target.value)}
+                rows={3}
+                placeholder="Enter additional notes or details about the lead... (Minimum 20 characters)"
+                maxLength={MAX_GENERAL_TEXT_LENGTH}
+                invalid={!!errors.description}
+              />
+              <div className="mt-0.5 flex items-center justify-between text-[11px]">
+                <span className="text-neutral-500">
+                  Character count:{" "}
+                  <span
+                    className={`font-semibold ${
+                      countCharacters(form.description) < 20
+                        ? "text-error"
+                        : "text-neutral-700"
+                    }`}
                   >
-                    <option value="">Select Lead Source...</option>
-                    {leadSourceOptions.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                  {errors.leadSource && (
-                    <p
-                      id="leadsource-error"
-                      className="text-xs text-error mt-1"
-                      role="alert"
-                    >
-                      {errors.leadSource}
-                    </p>
-                  )}
-                </div>
-
-                <div className="relative">
-                  <label className="block text-sm font-medium text-neutral-700">
-                    Industry
-                  </label>
-                  <select
-                    value={form.industry}
-                    onChange={(e) => updateField("industry", e.target.value)}
-                    className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors cursor-pointer"
-                  >
-                    {industryOptions.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700">
-                    Priority
-                  </label>
-                  <select
-                    value={form.priority}
-                    onChange={(e) => updateField("priority", e.target.value)}
-                    className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors cursor-pointer"
-                  >
-                    {priorityOptions.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="my-6 border-t border-neutral-200"></div>
-              <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
-                <i className="fas fa-info-circle text-primary mr-2"></i>
-                Additional Information
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700">
-                    Date of Birth
-                  </label>
-                  <input
-                    type="date"
-                    value={form.dateOfBirth}
-                    onChange={(e) => updateField("dateOfBirth", e.target.value)}
-                    max={maxDateOfBirth}
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.dateOfBirth ? "border-error focus:ring-error/20" : "border-neutral-300"}`}
-                    aria-invalid={!!errors.dateOfBirth}
-                    aria-describedby={
-                      errors.dateOfBirth ? "dob-error" : undefined
-                    }
-                  />
-                  {errors.dateOfBirth && (
-                    <p
-                      id="dob-error"
-                      className="text-xs text-error mt-1"
-                      role="alert"
-                    >
-                      {errors.dateOfBirth}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="my-6 border-t border-neutral-200"></div>
-              <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
-                <i className="fas fa-align-left text-primary mr-2"></i>
-                Description
-              </h3>
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-neutral-700 mb-2">
-                  Description
-                </label>
-                <textarea
-                  id="description"
-                  value={form.description}
-                  onChange={(e) => updateField("description", e.target.value)}
-                  rows={4}
-                  placeholder="Enter additional notes or details about the lead... (Minimum 20 characters)"
-                  maxLength={MAX_GENERAL_TEXT_LENGTH}
-                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors resize-y ${errors.description ? "border-error focus:ring-error/20 focus:border-error" : "border-neutral-300 focus:ring-primary/20 focus:border-primary"}`}
-                  aria-invalid={!!errors.description}
-                  aria-describedby={
-                    errors.description ? "description-error" : undefined
-                  }
-                />
-                <div className="mt-2 flex items-center justify-between text-sm">
-                  <span className="text-neutral-500">
-                    Character count:{" "}
-                    <span
-                      className={`font-semibold ${
-                        countCharacters(form.description) < 20
-                          ? "text-error"
-                          : "text-neutral-700"
-                      }`}
-                    >
-                      {countCharacters(form.description)}
-                    </span>
+                    {countCharacters(form.description)}
                   </span>
-                  {countCharacters(form.description) < 20 &&
-                    countCharacters(form.description) > 0 &&
-                    !errors.description && (
-                      <span className="text-error text-xs font-medium">
-                        Minimum 20 characters required
-                      </span>
-                    )}
-                </div>
-                {errors.description && (
-                  <p
-                    id="description-error"
-                    className="text-xs text-error mt-1"
-                    role="alert"
-                  >
-                    {errors.description}
-                  </p>
-                )}
+                </span>
+                {countCharacters(form.description) < 20 &&
+                  countCharacters(form.description) > 0 &&
+                  !errors.description && (
+                    <span className="text-error font-medium">
+                      Minimum 20 characters required
+                    </span>
+                  )}
               </div>
+            </FormField>
+          </div>
+        </EntrySection>
 
-              <div className="mt-6 flex items-center gap-3">
-                <button
-                  type="submit"
-                  disabled={isSubmitting || profileLoading}
-                  className="bg-error text-white px-4 py-2 rounded hover:bg-error-dark transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isSubmitting ? "Saving..." : "Save Lead"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (hasAnyInput) {
-                      void attemptNavigation("/leads");
-                    } else {
-                      handleFormReset();
-                      navigate("/leads");
-                    }
-                  }}
-                  disabled={isSubmitting}
-                  className="px-4 py-2 rounded border bg-white hover:bg-neutral-50 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
-      </div>
+      </EntryForm>
+
+      <FormActions
+        formId="lead-form"
+        submitLabel="Save Lead"
+        onCancel={handleCancel}
+        saving={isSubmitting}
+        disabled={profileLoading}
+      />
     </div>
   );
 };

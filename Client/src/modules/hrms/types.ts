@@ -2,9 +2,6 @@
 import type {
   EmployeeProfile,
   EmploymentType,
-  EmploymentStatus,
-  HRMSDocument,
-  DocumentType,
 } from '@shared/types/hrms'
 
 // Attendance

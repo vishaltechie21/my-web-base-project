@@ -4,7 +4,6 @@ import { useProfile } from '@shared/hooks/useProfile'
 import { ProjectService } from '@shared/api/projectService'
 import { ProjectAgentService } from '@shared/api/projectAgentService'
 import type { Plot, CreatePlotData, UpdatePlotData, PlotStatus, HoldEntry } from '@shared/types/project'
-import { NumberInput } from '@shared/components/NumberInput'
 import Swal from 'sweetalert2'
 import UnitTimelineModal from '@crm/inventory/components/UnitTimelineModal'
 import {
@@ -24,6 +23,7 @@ import { notifyUnitEvent } from '@shared/utils/notifications'
 import { supabase } from '@core/supabase/client'
 import { usePermissions } from '@core/auth/permissions-context'
 import type { OrganizationPermission } from '@shared/types/user'
+import { Button, FormField, Input, Modal, Select, Textarea } from '@shared/components/ui'
 
 
 interface PlotDetailsModalProps {
@@ -1184,986 +1184,792 @@ export default function PlotDetailsModal({
     (isSoldOrRegistry && !isSoldByValid)
 
   const modalContent = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      
-      <div
-        className="absolute inset-0 backdrop-blur-sm transition-opacity cursor-pointer"
-        style={{
-          backgroundColor: 'var(--color-background-overlay)',
-          backdropFilter: 'blur(4px)'
-        }}
-        onClick={handleClose}
-        aria-hidden="true"
-      />
+    <Modal
+      isOpen
+      onClose={handleClose}
+      title={isEffectivelyReadOnly ? 'View Unit' : (plot ? 'Edit Unit' : 'Add Unit')}
+      subtitle={<>Grid Position: Row {gridRow + 1}, Col {gridCol + 1}</>}
+      size="xl"
+      disableDismiss={submitting}
+    >
+      <form onSubmit={handleSubmit} className="flex flex-col">
+        <div className="p-3 space-y-3 overflow-y-auto max-h-[60vh]">
+            
+          <FormField label="Unit Number" required error={errors.plot_number}>
+            <Input
+              value={formData.plot_number}
+              onChange={(e) => updateField('plot_number', e.target.value)}
+              onBlur={(e) => {
+                const error = validateUnitNumber(e.target.value)
+                if (error) {
+                  setErrors(prev => ({ ...prev, plot_number: error }))
+                } else if (errors.plot_number) {
+                  setErrors(prev => ({ ...prev, plot_number: undefined }))
+                }
+              }}
+              maxLength={MAX_UNIT_NUMBER_LENGTH}
+              placeholder={`e.g., Unit No. 1 (Max ${MAX_UNIT_NUMBER_LENGTH} chars)`}
+              required
+              disabled={submitting || isGeneralReadOnly}
+              readOnly={isGeneralReadOnly}
+              invalid={Boolean(errors.plot_number)}
+            />
+          </FormField>
 
-      
-      <div className="relative bg-white rounded-lg shadow-xl max-w-3xl w-full transform transition-all">
-        
-        <div
-          className="px-6 py-4 text-white rounded-t-lg"
-          style={{
-            background: formData.status === 'resell'
-              ? 'linear-gradient(to right, #166534, #d4af37, #000000)' // Green-Gold-Black gradient for Resell
-              : formData.status === 'sold' || formData.status === 'registry'
-                ? 'linear-gradient(to right, var(--color-error), #b91c1c)' // Red gradient for Sold
-                : formData.status === 'hold' || formData.status === 'strong_hold'
-                  ? 'linear-gradient(to right, var(--color-warning), #d97706)' // Orange/Yellow for Hold
-                  : 'linear-gradient(to right, var(--color-success), #15803d)' // Green for Available
-          }}
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-xl font-bold">
-                {isEffectivelyReadOnly ? 'View Unit' : (plot ? 'Edit Unit' : 'Add Unit')}
-              </h2>
-              <p className="text-success-light text-sm mt-1">
-                Grid Position: Row {gridRow + 1}, Col {gridCol + 1}
-              </p>
-            </div>
-            <button
-              onClick={handleClose}
-              disabled={submitting}
-              className="text-white hover:text-neutral-300 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            
+          <FormField
+            label="Unit Location"
+            required
+            error={errors.unit_location}
+            hint="Mention landmarks or access notes to help agents locate the unit quickly."
+          >
+            <Input
+              value={unitLocation}
+              onChange={(e) => {
+                const val = e.target.value
+                setUnitLocation(val)
+                // Immediate validation for Unit Location
+                if (val.length >= MAX_UNIT_LOCATION_LENGTH) {
+                  setErrors(prev => ({
+                    ...prev,
+                    unit_location: `You have reached the maximum character limit for the unit location (${MAX_UNIT_LOCATION_LENGTH} characters)`
+                  }))
+                } else if (errors.unit_location) {
+                  setErrors(prev => ({ ...prev, unit_location: undefined }))
+                }
+              }}
+              onBlur={(e) => {
+                const error = validateUnitLocation(e.target.value)
+                if (error) {
+                  setErrors(prev => ({ ...prev, unit_location: error }))
+                } else if (errors.unit_location) {
+                  setErrors(prev => ({ ...prev, unit_location: undefined }))
+                }
+              }}
+              maxLength={MAX_UNIT_LOCATION_LENGTH}
+              placeholder={`e.g., Near 30ft road (Max ${MAX_UNIT_LOCATION_LENGTH} chars)`}
+              required
+              disabled={submitting || isGeneralReadOnly}
+              readOnly={isGeneralReadOnly}
+              invalid={Boolean(errors.unit_location)}
+            />
+          </FormField>
+
+            
+          <FormField
+            label="Unit Description"
+            error={errors.unit_description}
+            hint="Optional description of the unit. Must contain at least one alphabet character."
+          >
+            <Textarea
+              value={unitDescription}
+              onChange={(e) => {
+                const val = e.target.value
+                // Block input if max length reached
+                if (val.length > MAX_UNIT_DESCRIPTION_LENGTH) {
+                  setErrors(prev => ({
+                    ...prev,
+                    unit_description: `You have reached the maximum character limit for the unit description (${MAX_UNIT_DESCRIPTION_LENGTH} characters)`
+                  }))
+                  return // Block update
+                }
+
+                setUnitDescription(val)
+
+                // Show warning at limit
+                if (val.length === MAX_UNIT_DESCRIPTION_LENGTH) {
+                  setErrors(prev => ({
+                    ...prev,
+                    unit_description: `You have reached the maximum character limit for the unit description (${MAX_UNIT_DESCRIPTION_LENGTH} characters)`
+                  }))
+                } else if (errors.unit_description) {
+                  setErrors(prev => ({ ...prev, unit_description: undefined }))
+                }
+              }}
+              onBlur={(e) => {
+                const error = validateUnitDescription(e.target.value)
+                if (error) {
+                  setErrors(prev => ({ ...prev, unit_description: error }))
+                } else if (errors.unit_description) {
+                  setErrors(prev => ({ ...prev, unit_description: undefined }))
+                }
+              }}
+              maxLength={MAX_UNIT_DESCRIPTION_LENGTH}
+              placeholder={`Enter unit description (Max ${MAX_UNIT_DESCRIPTION_LENGTH} chars, optional)`}
+              rows={3}
+              disabled={submitting || isGeneralReadOnly}
+              readOnly={isGeneralReadOnly}
+              invalid={Boolean(errors.unit_description)}
+            />
+          </FormField>
+
+            
+          <FormField label="Unit Status" required error={errors.status}>
+            <Select
+              value={formData.status}
+              onChange={(e) => updateField('status', e.target.value as PlotStatus)}
+              required
+              disabled={submitting || isGeneralReadOnly}
+              invalid={Boolean(errors.status)}
             >
-              <i className="fas fa-times text-xl"></i>
-            </button>
-          </div>
-        </div>
+              {PLOT_STATUSES.filter(status => {
+                if (status.value === 'resell') {
+                  // Always show if it's the current status to avoid confusion
+                  if (formData.status === 'resell') return true
+                  // Show if administrator, organization, or has edit_unit_resell permission
+                  const hasResellPerm = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermission('edit_unit_resell')
+                  if (!hasResellPerm) return false
+                  // AND only if the unit was previously Sold or Registered
+                  const wasSoldOrRegistered = plot?.status === 'sold' || plot?.status === 'registry'
+                  return wasSoldOrRegistered || profile?.role === 'organization' || profile?.role === 'administrator'
+                }
+                return true
+              }).map((status) => (
+                <option key={status.value} value={status.value}>
+                  {status.label}
+                </option>
+              ))}
+            </Select>
+          </FormField>
 
-        
-        <form onSubmit={handleSubmit} className="flex flex-col max-h-[75vh]">
-          <div className="p-6 space-y-4 overflow-y-auto max-h-[60vh]">
-            
-            <div>
-              <label className="block text-sm font-medium text-neutral-600 mb-1">
-                Unit Number <span className="text-error">*</span>
-              </label>
-              <input
-                type="text"
-                value={formData.plot_number}
-                onChange={(e) => updateField('plot_number', e.target.value)}
-                onBlur={(e) => {
-                  const error = validateUnitNumber(e.target.value)
-                  if (error) {
-                    setErrors(prev => ({ ...prev, plot_number: error }))
-                  } else if (errors.plot_number) {
-                    setErrors(prev => ({ ...prev, plot_number: undefined }))
-                  }
-                }}
-                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.plot_number
-                  ? 'border-error focus:ring-error'
-                  : 'border-neutral-300 focus:ring-success'
-                  } ${isGeneralReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
-                maxLength={MAX_UNIT_NUMBER_LENGTH}
-                placeholder={`e.g., Unit No. 1 (Max ${MAX_UNIT_NUMBER_LENGTH} chars)`}
+          {isHoldStatus && (
+            canShowAssignableUsersDropdown ? (
+              <FormField
+                label="Hold By"
                 required
-                disabled={submitting || isGeneralReadOnly}
-                readOnly={isGeneralReadOnly}
-              />
-              {errors.plot_number && (
-                <p className="text-error text-xs mt-1">{errors.plot_number}</p>
-              )}
-            </div>
-
-            
-            <div>
-              <label className="block text-sm font-medium text-neutral-600 mb-1">
-                Unit Location <span className="text-error">*</span>
-              </label>
-              <input
-                type="text"
-                value={unitLocation}
-                onChange={(e) => {
-                  const val = e.target.value
-                  setUnitLocation(val)
-                  // Immediate validation for Unit Location
-                  if (val.length >= MAX_UNIT_LOCATION_LENGTH) {
-                    setErrors(prev => ({
-                      ...prev,
-                      unit_location: `You have reached the maximum character limit for the unit location (${MAX_UNIT_LOCATION_LENGTH} characters)`
-                    }))
-                  } else if (errors.unit_location) {
-                    setErrors(prev => ({ ...prev, unit_location: undefined }))
-                  }
-                }}
-                onBlur={(e) => {
-                  const error = validateUnitLocation(e.target.value)
-                  if (error) {
-                    setErrors(prev => ({ ...prev, unit_location: error }))
-                  } else if (errors.unit_location) {
-                    setErrors(prev => ({ ...prev, unit_location: undefined }))
-                  }
-                }}
-                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.unit_location ? 'border-error focus:ring-error' : 'border-neutral-300 focus:ring-success'
-                  } ${isGeneralReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
-                maxLength={MAX_UNIT_LOCATION_LENGTH}
-                placeholder={`e.g., Near 30ft road (Max ${MAX_UNIT_LOCATION_LENGTH} chars)`}
-                required
-                disabled={submitting || isGeneralReadOnly}
-                readOnly={isGeneralReadOnly}
-              />
-              {errors.unit_location && (
-                <p className="text-error text-xs mt-1">{errors.unit_location}</p>
-              )}
-              <p className="text-xs text-neutral-500 mt-1">
-                Mention landmarks or access notes to help agents locate the unit quickly.
-              </p>
-            </div>
-
-            
-            <div>
-              <label className="block text-sm font-medium text-neutral-600 mb-1">
-                Unit Description
-              </label>
-              <textarea
-                value={unitDescription}
-                onChange={(e) => {
-                  const val = e.target.value
-                  // Block input if max length reached
-                  if (val.length > MAX_UNIT_DESCRIPTION_LENGTH) {
-                    setErrors(prev => ({
-                      ...prev,
-                      unit_description: `You have reached the maximum character limit for the unit description (${MAX_UNIT_DESCRIPTION_LENGTH} characters)`
-                    }))
-                    return // Block update
-                  }
-
-                  setUnitDescription(val)
-
-                  // Show warning at limit
-                  if (val.length === MAX_UNIT_DESCRIPTION_LENGTH) {
-                    setErrors(prev => ({
-                      ...prev,
-                      unit_description: `You have reached the maximum character limit for the unit description (${MAX_UNIT_DESCRIPTION_LENGTH} characters)`
-                    }))
-                  } else if (errors.unit_description) {
-                    setErrors(prev => ({ ...prev, unit_description: undefined }))
-                  }
-                }}
-                onBlur={(e) => {
-                  const error = validateUnitDescription(e.target.value)
-                  if (error) {
-                    setErrors(prev => ({ ...prev, unit_description: error }))
-                  } else if (errors.unit_description) {
-                    setErrors(prev => ({ ...prev, unit_description: undefined }))
-                  }
-                }}
-                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.unit_description ? 'border-error focus:ring-error' : 'border-neutral-300 focus:ring-success'
-                  } ${isGeneralReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
-                maxLength={MAX_UNIT_DESCRIPTION_LENGTH}
-                placeholder={`Enter unit description (Max ${MAX_UNIT_DESCRIPTION_LENGTH} chars, optional)`}
-                rows={3}
-                disabled={submitting || isGeneralReadOnly}
-                readOnly={isGeneralReadOnly}
-              />
-              {errors.unit_description && (
-                <p className="text-error text-xs mt-1">{errors.unit_description}</p>
-              )}
-              <p className="text-xs text-neutral-500 mt-1">
-                Optional description of the unit. Must contain at least one alphabet character.
-              </p>
-            </div>
-
-            
-            <div>
-              <label className="block text-sm font-medium text-neutral-600 mb-1">
-                Unit Status <span className="text-error">*</span>
-              </label>
-              <select
-                value={formData.status}
-                onChange={(e) => updateField('status', e.target.value as PlotStatus)}
-                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.status
-                  ? 'border-error focus:ring-error'
-                  : 'border-neutral-300 focus:ring-success'
-                  } ${isGeneralReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
-                required
-                disabled={submitting || isGeneralReadOnly}
+                error={(!isHoldByValid && formData.hold_by && !errors.hold_by) ? "Please pick a user from your organization" : undefined}
+                hint="This overrides the hold owner set during deal stages."
               >
-                {PLOT_STATUSES.filter(status => {
-                  if (status.value === 'resell') {
-                    // Always show if it's the current status to avoid confusion
-                    if (formData.status === 'resell') return true
-                    // Show if administrator, organization, or has edit_unit_resell permission
-                    const hasResellPerm = profile?.role === 'administrator' || profile?.role === 'organization' || hasPermission('edit_unit_resell')
-                    if (!hasResellPerm) return false
-                    // AND only if the unit was previously Sold or Registered
-                    const wasSoldOrRegistered = plot?.status === 'sold' || plot?.status === 'registry'
-                    return wasSoldOrRegistered || profile?.role === 'organization' || profile?.role === 'administrator'
-                  }
-                  return true
-                }).map((status) => (
-                  <option key={status.value} value={status.value}>
-                    {status.label}
-                  </option>
-                ))}
-              </select>
-              {errors.status && (
-                <p className="text-error text-xs mt-1">{errors.status}</p>
-              )}
-            </div>
-
-            {isHoldStatus && (
-              canShowAssignableUsersDropdown ? (
-                <div className="space-y-1.5">
-                  <label className="block text-sm font-medium text-neutral-600">
-                    Hold By <span className="text-error">*</span>
-                  </label>
-                  <select
-                    value={formData.hold_by}
-                    onChange={(e) => updateField('hold_by', e.target.value)}
-                    disabled={submitting || isGeneralReadOnly}
-                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.hold_by || (!isHoldByValid && formData.hold_by)
-                      ? 'border-error focus:ring-error'
-                      : 'border-neutral-300 focus:ring-success'
-                      } ${isGeneralReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
-                    required={isHoldStatus}
-                  >
-                    <option value="">Select User</option>
-                    {userSuggestions.map((name) => (
-                      <option key={name} value={name}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                  {errors.hold_by && (
-                    <p className="text-error text-xs mt-1">{errors.hold_by}</p>
-                  )}
-                  {!isHoldByValid && formData.hold_by && !errors.hold_by && (
-                    <p className="text-error text-xs mt-1">Please pick a user from your organization</p>
-                  )}
-                  <p className="text-xs text-neutral-500 mt-1">
-                    This overrides the hold owner set during deal stages.
-                  </p>
-                </div>
-              ) : (
-                <UserSuggestionInput
-                  label="Hold By"
-                  placeholder="Agent or salesperson name"
+                <Select
                   value={formData.hold_by}
-                  onChange={(val) => updateField('hold_by', val)}
-                  suggestions={userSuggestions}
+                  onChange={(e) => updateField('hold_by', e.target.value)}
                   disabled={submitting || isGeneralReadOnly}
-                  error={errors.hold_by || (!isHoldByValid ? 'Please pick a user from your organization' : undefined)}
-                  helperText="This overrides the hold owner set during deal stages."
-                />
-              )
-            )}
-
-            {isHoldStatus && (
-              <div>
-                <label className="block text-sm font-medium text-neutral-600 mb-1">
-                  Hold Till <span className="text-error">*</span>
-                </label>
-                <input
-                  type="date"
-                  value={formData.hold_valid_till}
-                  onChange={(e) => updateField('hold_valid_till', e.target.value)}
-                  min={new Date().toISOString().slice(0, 10)}
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.hold_valid_till
-                    ? 'border-error focus:ring-error'
-                    : 'border-neutral-300 focus:ring-warning'
-                    } ${isGeneralReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
-                  disabled={submitting || isGeneralReadOnly}
-                  required
-                />
-                {errors.hold_valid_till && (
-                  <p className="text-error text-xs mt-1">{errors.hold_valid_till}</p>
-                )}
-                <p className="text-xs text-neutral-500 mt-1">
-                  The unit will automatically release after this date.
-                </p>
-              </div>
-            )}
-
-            
-            {isSoldOrRegistry && (
-              <div>
-                <label className="block text-sm font-medium text-neutral-600 mb-1">
-                  {UI_TERMINOLOGY.SOLD_TO} <span className="text-error">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={formData.sold_to}
-                  onChange={(e) => updateField('sold_to', e.target.value)}
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.sold_to
-                    ? 'border-error focus:ring-error'
-                    : 'border-neutral-300 focus:ring-success'
-                    } ${isSaleReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
-                  placeholder="Buyer name"
-                  required={isSoldOrRegistry}
-                  disabled={submitting || isSaleReadOnly}
-                  readOnly={isSaleReadOnly}
-                />
-                {errors.sold_to && (
-                  <p className="text-error text-xs mt-1">{errors.sold_to}</p>
-                )}
-              </div>
-            )}
-
-            
-            {isSoldOrRegistry && (
-              canShowAssignableUsersDropdown ? (
-                <div className="space-y-1.5">
-                  <label className="block text-sm font-medium text-neutral-600">
-                    {UI_TERMINOLOGY.SOLD_BY} <span className="text-error">*</span>
-                  </label>
-                  <select
-                    value={formData.sold_by}
-                    onChange={(e) => updateField('sold_by', e.target.value)}
-                    disabled={submitting || isSaleReadOnly}
-                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.sold_by || (!isSoldByValid && formData.sold_by)
-                      ? 'border-error focus:ring-error'
-                      : 'border-neutral-300 focus:ring-success'
-                      } ${isSaleReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
-                    required={isSoldOrRegistry}
-                  >
-                    <option value="">Select User</option>
-                    {userSuggestions.map((name) => (
-                      <option key={name} value={name}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                  {errors.sold_by && (
-                    <p className="text-error text-xs mt-1">{errors.sold_by}</p>
-                  )}
-                  {!isSoldByValid && formData.sold_by && !errors.sold_by && (
-                    <p className="text-error text-xs mt-1">Please pick a user from your organization</p>
-                  )}
-                  <p className="text-xs text-neutral-500 mt-1">
-                    Select the agent responsible for closing this unit.
-                  </p>
-                </div>
-              ) : (
-                <UserSuggestionInput
-                  label={UI_TERMINOLOGY.SOLD_BY}
-                  placeholder="Agent/Salesperson name"
-                  value={formData.sold_by}
-                  onChange={(val) => updateField('sold_by', val)}
-                  suggestions={userSuggestions}
-                  disabled={submitting || isSaleReadOnly}
-                  error={errors.sold_by || (!isSoldByValid ? 'Please pick a user from your organization' : undefined)}
-                  helperText="Select the agent responsible for closing this unit."
-                />
-              )
-            )}
-
-            
-            {isSoldOrRegistry && (
-              <div>
-                <label className="block text-sm font-medium text-neutral-600 mb-1">
-                  {UI_TERMINOLOGY.SOLD_DATE} <span className="text-error">*</span>
-                </label>
-                <input
-                  type="date"
-                  value={formData.sold_date}
-                  onChange={(e) => {
-                    updateField('sold_date', e.target.value)
-                    if (e.target.value.trim() && errors.sold_date) {
-                      setErrors(prev => ({ ...prev, sold_date: undefined }))
-                    }
-                  }}
-                  onBlur={(e) => {
-                    if (!e.target.value.trim()) {
-                      setErrors(prev => ({ ...prev, sold_date: `${UI_TERMINOLOGY.SOLD_DATE} is required` }))
-                    } else if (errors.sold_date) {
-                      setErrors(prev => ({ ...prev, sold_date: undefined }))
-                    }
-                  }}
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.sold_date
-                    ? 'border-error focus:ring-error'
-                    : 'border-neutral-300 focus:ring-success'
-                    } ${isSaleReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
-                  required={isSoldOrRegistry}
-                  disabled={submitting || isSaleReadOnly}
-                />
-                {errors.sold_date && (
-                  <p className="text-error text-xs mt-1">{errors.sold_date}</p>
-                )}
-              </div>
-            )}
-
-            
-            {formData.status === 'registry' && (
-              <div>
-                <label className="block text-sm font-medium text-neutral-600 mb-1">
-                  Registry Name
-                </label>
-                <input
-                  type="text"
-                  value={formData.registry_name}
-                  onChange={(e) => updateField('registry_name', e.target.value)}
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 border-neutral-300 focus:ring-success ${isSaleReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
-                  placeholder="Registry holder name"
-                  disabled={submitting || isSaleReadOnly}
-                />
-              </div>
-            )}
-
-            
-            {formData.status === 'sold' && (
-              <div>
-                <label className="block text-sm font-medium text-neutral-600 mb-1">
-                  Expected Registry Date <span className="text-error">*</span>
-                </label>
-                <input
-                  type="date"
-                  value={formData.expected_registry_date}
-                  onChange={(e) => updateField('expected_registry_date', e.target.value)}
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.expected_registry_date
-                    ? 'border-error focus:ring-error'
-                    : 'border-neutral-300 focus:ring-success'
-                    } ${isEffectivelyReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
-                  required
-                  disabled={submitting || isEffectivelyReadOnly}
-                />
-                {errors.expected_registry_date && (
-                  <p className="text-error text-xs mt-1">{errors.expected_registry_date}</p>
-                )}
-                <p className="text-xs text-neutral-500 mt-1">
-                  Expected date of registry for this unit.
-                </p>
-              </div>
-            )}
-
-            {formData.status === 'sold' && (
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-neutral-600 mb-1">
-                    Overdue Price Date <span className="text-error">*</span>
-                  </label>
-                  <input
-                    type="date"
-                    value={formData.overdue_price_date}
-                    onChange={(e) => updateField('overdue_price_date', e.target.value)}
-                    min={new Date(new Date().setDate(new Date().getDate() + 1)).toISOString().slice(0, 10)}
-                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.overdue_price_date
-                      ? 'border-error focus:ring-error'
-                      : 'border-neutral-300 focus:ring-success'
-                      } ${isEffectivelyReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
-                    disabled={submitting || isEffectivelyReadOnly}
-                    required
-                  />
-                  {errors.overdue_price_date && (
-                    <p className="text-error text-xs mt-1">{errors.overdue_price_date}</p>
-                  )}
-                  <p className="text-xs text-neutral-500 mt-1">
-                    Date after which overdue price applies. Only future dates allowed.
-                  </p>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-neutral-600 mb-1">
-                    Overdue Price <span className="text-error">*</span>
-                  </label>
-                  <input
-                    type="number"
-                    value={formData.overdue_price}
-                    onChange={(e) => updateField('overdue_price', e.target.value)}
-                    placeholder="Enter overdue price"
-                    min="0"
-                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.overdue_price
-                      ? 'border-error focus:ring-error'
-                      : 'border-neutral-300 focus:ring-success'
-                      } ${isEffectivelyReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
-                    disabled={submitting || isEffectivelyReadOnly}
-                    required
-                  />
-                  {errors.overdue_price && (
-                    <p className="text-error text-xs mt-1">{errors.overdue_price}</p>
-                  )}
-                  <p className="text-xs text-neutral-500 mt-1">
-                    Price to apply after overdue date.
-                  </p>
-                </div>
-              </div>
-            )}
-
-            
-            {formData.status === 'registry' && (
-              <div>
-                <label className="block text-sm font-medium text-neutral-600 mb-1">
-                  Registry Date <span className="text-error">*</span>
-                </label>
-                <input
-                  type="date"
-                  value={formData.registry_date}
-                  onChange={(e) => updateField('registry_date', e.target.value)}
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.registry_date
-                    ? 'border-error focus:ring-error'
-                    : 'border-neutral-300 focus:ring-success'
-                    } ${isEffectivelyReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
-                  required
-                  disabled={submitting || isEffectivelyReadOnly}
-                />
-                {errors.registry_date && (
-                  <p className="text-error text-xs mt-1">{errors.registry_date}</p>
-                )}
-                <p className="text-xs text-neutral-500 mt-1">
-                  Actual or final date of registry.
-                </p>
-              </div>
-            )}
-
-            
-            <div>
-              <label className="block text-sm font-medium text-neutral-600 mb-1">
-                Unit Size
-              </label>
-              <div className="flex items-center gap-3">
-                <NumberInput
-                  value={plotSizeValue}
-                  onChange={(e) => {
-                    const sanitized = e.target.value.replace(/[^0-9.]/g, '')
-                    setPlotSizeValue(sanitized)
-                    if (errors.plot_size || errors.dimensions) {
-                      setErrors(prev => ({ ...prev, plot_size: undefined, dimensions: undefined }))
-                    }
-                  }}
-                  className={`flex-1 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.plot_size
-                    ? 'border-error focus:ring-error'
-                    : 'border-neutral-300 focus:ring-success'
-                    } ${isGeneralReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
-                  placeholder="e.g., 1200"
-                  min="0"
-                  step="0.01"
-                  disabled={submitting || isGeneralReadOnly}
-                />
-                <select
-                  value={plotSizeUnit}
-                  onChange={(e) => {
-                    const newUnit = e.target.value as UnitSizeUnit
-                    setPlotSizeUnit(newUnit)
-                    // If changing to gaj, lock dimension unit to ft
-                    if (newUnit === 'gaj') {
-                      setDimensionUnit('ft')
-                    }
-                    if (errors.plot_size || errors.dimensions) {
-                      setErrors(prev => ({ ...prev, plot_size: undefined, dimensions: undefined }))
-                    }
-                  }}
-                  className={`px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success text-sm font-medium ${isGeneralReadOnly
-                    ? 'bg-neutral-100 cursor-not-allowed text-neutral-500'
-                    : 'bg-white'
-                    }`}
-                  disabled={submitting || isGeneralReadOnly}
+                  required={isHoldStatus}
+                  invalid={Boolean(errors.hold_by || (!isHoldByValid && formData.hold_by))}
                 >
-                  {UNIT_SIZE_UNITS.map(unit => (
-                    <option key={unit} value={unit}>
-                      {unit.toUpperCase()}
+                  <option value="">Select User</option>
+                  {userSuggestions.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
                     </option>
                   ))}
-                </select>
-              </div>
-              {errors.plot_size && (
-                <p className="text-error text-xs mt-1">{errors.plot_size}</p>
-              )}
-              <p className="text-xs text-neutral-500 mt-1">
-                Enter numeric value and select measurement unit.
-              </p>
-            </div>
+                </Select>
+                {errors.hold_by && (
+                  <p className="text-error text-xs mt-1">{errors.hold_by}</p>
+                )}
+              </FormField>
+            ) : (
+              <UserSuggestionInput
+                label="Hold By"
+                placeholder="Agent or salesperson name"
+                value={formData.hold_by}
+                onChange={(val) => updateField('hold_by', val)}
+                suggestions={userSuggestions}
+                disabled={submitting || isGeneralReadOnly}
+                error={errors.hold_by || (!isHoldByValid ? 'Please pick a user from your organization' : undefined)}
+                helperText="This overrides the hold owner set during deal stages."
+              />
+            )
+          )}
+
+          {isHoldStatus && (
+            <FormField
+              label="Hold Till"
+              required
+              error={errors.hold_valid_till}
+              hint="The unit will automatically release after this date."
+            >
+              <Input
+                type="date"
+                value={formData.hold_valid_till}
+                onChange={(e) => updateField('hold_valid_till', e.target.value)}
+                min={new Date().toISOString().slice(0, 10)}
+                disabled={submitting || isGeneralReadOnly}
+                required
+                invalid={Boolean(errors.hold_valid_till)}
+              />
+            </FormField>
+          )}
 
             
-            <div className="border-t border-neutral-200 pt-4">
-              <div className="flex items-center gap-2 mb-3">
-                <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
-                  <i className="fas fa-ruler-combined text-primary text-sm"></i>
-                </div>
-                <div className="flex-1">
-                  <label className="block text-sm font-semibold text-neutral-700">
-                    Dimensions
-                    {plotSizeUnit === 'gaj' && (
-                      <span className="ml-2 text-xs font-normal text-neutral-500">(Optional)</span>
-                    )}
-                  </label>
-                </div>
-              </div>
+          {isSoldOrRegistry && (
+            <FormField label={<>{UI_TERMINOLOGY.SOLD_TO}</>} required error={errors.sold_to}>
+              <Input
+                value={formData.sold_to}
+                onChange={(e) => updateField('sold_to', e.target.value)}
+                placeholder="Buyer name"
+                required={isSoldOrRegistry}
+                disabled={submitting || isSaleReadOnly}
+                readOnly={isSaleReadOnly}
+                invalid={Boolean(errors.sold_to)}
+              />
+            </FormField>
+          )}
 
-              {plotSizeUnit === 'gaj' && (
-                <div className="mb-4 p-3 bg-warning/10 border border-warning/20 rounded-lg">
-                  <div className="flex items-start gap-2">
-                    <i className="fas fa-info-circle text-warning mt-0.5"></i>
-                    <p className="text-xs text-neutral-700 leading-relaxed">
-                      When unit size is in <span className="font-semibold">Gaj</span>, dimensions are optional and don't need to match the unit size. Dimension unit is locked to <span className="font-semibold">"ft"</span>.
-                    </p>
-                  </div>
-                </div>
-              )}
-              {plotSizeUnit !== 'gaj' && (
-                <div className="mb-4 p-2.5 bg-info/5 border border-info/20 rounded-lg">
-                  <p className="text-xs text-neutral-600 flex items-center gap-1.5">
-                    <i className="fas fa-calculator text-info text-xs"></i>
-                    <span><span className="font-semibold">Width × Length</span> should equal the Unit Size above</span>
+            
+          {isSoldOrRegistry && (
+            canShowAssignableUsersDropdown ? (
+              <FormField
+                label={<>{UI_TERMINOLOGY.SOLD_BY}</>}
+                required
+                error={(!isSoldByValid && formData.sold_by && !errors.sold_by) ? "Please pick a user from your organization" : undefined}
+                hint="Select the agent responsible for closing this unit."
+              >
+                <Select
+                  value={formData.sold_by}
+                  onChange={(e) => updateField('sold_by', e.target.value)}
+                  disabled={submitting || isSaleReadOnly}
+                  required={isSoldOrRegistry}
+                  invalid={Boolean(errors.sold_by || (!isSoldByValid && formData.sold_by))}
+                >
+                  <option value="">Select User</option>
+                  {userSuggestions.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </Select>
+                {errors.sold_by && (
+                  <p className="text-error text-xs mt-1">{errors.sold_by}</p>
+                )}
+              </FormField>
+            ) : (
+              <UserSuggestionInput
+                label={UI_TERMINOLOGY.SOLD_BY}
+                placeholder="Agent/Salesperson name"
+                value={formData.sold_by}
+                onChange={(val) => updateField('sold_by', val)}
+                suggestions={userSuggestions}
+                disabled={submitting || isSaleReadOnly}
+                error={errors.sold_by || (!isSoldByValid ? 'Please pick a user from your organization' : undefined)}
+                helperText="Select the agent responsible for closing this unit."
+              />
+            )
+          )}
+
+            
+          {isSoldOrRegistry && (
+            <FormField label={<>{UI_TERMINOLOGY.SOLD_DATE}</>} required error={errors.sold_date}>
+              <Input
+                type="date"
+                value={formData.sold_date}
+                onChange={(e) => {
+                  updateField('sold_date', e.target.value)
+                  if (e.target.value.trim() && errors.sold_date) {
+                    setErrors(prev => ({ ...prev, sold_date: undefined }))
+                  }
+                }}
+                onBlur={(e) => {
+                  if (!e.target.value.trim()) {
+                    setErrors(prev => ({ ...prev, sold_date: `${UI_TERMINOLOGY.SOLD_DATE} is required` }))
+                  } else if (errors.sold_date) {
+                    setErrors(prev => ({ ...prev, sold_date: undefined }))
+                  }
+                }}
+                required={isSoldOrRegistry}
+                disabled={submitting || isSaleReadOnly}
+                invalid={Boolean(errors.sold_date)}
+              />
+            </FormField>
+          )}
+
+            
+          {formData.status === 'registry' && (
+            <FormField label="Registry Name">
+              <Input
+                value={formData.registry_name}
+                onChange={(e) => updateField('registry_name', e.target.value)}
+                placeholder="Registry holder name"
+                disabled={submitting || isSaleReadOnly}
+              />
+            </FormField>
+          )}
+
+            
+          {formData.status === 'sold' && (
+            <FormField
+              label="Expected Registry Date"
+              required
+              error={errors.expected_registry_date}
+              hint="Expected date of registry for this unit."
+            >
+              <Input
+                type="date"
+                value={formData.expected_registry_date}
+                onChange={(e) => updateField('expected_registry_date', e.target.value)}
+                required
+                disabled={submitting || isEffectivelyReadOnly}
+                invalid={Boolean(errors.expected_registry_date)}
+              />
+            </FormField>
+          )}
+
+          {formData.status === 'sold' && (
+            <div className="grid grid-cols-2 gap-3">
+              <FormField
+                label="Overdue Price Date"
+                required
+                error={errors.overdue_price_date}
+                hint="Date after which overdue price applies. Only future dates allowed."
+              >
+                <Input
+                  type="date"
+                  value={formData.overdue_price_date}
+                  onChange={(e) => updateField('overdue_price_date', e.target.value)}
+                  min={new Date(new Date().setDate(new Date().getDate() + 1)).toISOString().slice(0, 10)}
+                  disabled={submitting || isEffectivelyReadOnly}
+                  required
+                  invalid={Boolean(errors.overdue_price_date)}
+                />
+              </FormField>
+              <FormField
+                label="Overdue Price"
+                required
+                error={errors.overdue_price}
+                hint="Price to apply after overdue date."
+              >
+                <Input
+                  type="number"
+                  value={formData.overdue_price}
+                  onChange={(e) => updateField('overdue_price', e.target.value)}
+                  placeholder="Enter overdue price"
+                  min="0"
+                  disabled={submitting || isEffectivelyReadOnly}
+                  required
+                  invalid={Boolean(errors.overdue_price)}
+                />
+              </FormField>
+            </div>
+          )}
+
+            
+          {formData.status === 'registry' && (
+            <FormField
+              label="Registry Date"
+              required
+              error={errors.registry_date}
+              hint="Actual or final date of registry."
+            >
+              <Input
+                type="date"
+                value={formData.registry_date}
+                onChange={(e) => updateField('registry_date', e.target.value)}
+                required
+                disabled={submitting || isEffectivelyReadOnly}
+                invalid={Boolean(errors.registry_date)}
+              />
+            </FormField>
+          )}
+
+            
+          <FormField
+            label="Unit Size"
+            error={errors.plot_size}
+            hint="Enter numeric value and select measurement unit."
+          >
+            <div className="flex items-center gap-3">
+              <Input
+                type="number"
+                value={plotSizeValue}
+                onChange={(e) => {
+                  const sanitized = e.target.value.replace(/[^0-9.]/g, '')
+                  setPlotSizeValue(sanitized)
+                  if (errors.plot_size || errors.dimensions) {
+                    setErrors(prev => ({ ...prev, plot_size: undefined, dimensions: undefined }))
+                  }
+                }}
+                placeholder="e.g., 1200"
+                min="0"
+                step="0.01"
+                disabled={submitting || isGeneralReadOnly}
+                invalid={Boolean(errors.plot_size)}
+                className="flex-1"
+              />
+              <Select
+                value={plotSizeUnit}
+                onChange={(e) => {
+                  const newUnit = e.target.value as UnitSizeUnit
+                  setPlotSizeUnit(newUnit)
+                  // If changing to gaj, lock dimension unit to ft
+                  if (newUnit === 'gaj') {
+                    setDimensionUnit('ft')
+                  }
+                  if (errors.plot_size || errors.dimensions) {
+                    setErrors(prev => ({ ...prev, plot_size: undefined, dimensions: undefined }))
+                  }
+                }}
+                disabled={submitting || isGeneralReadOnly}
+              >
+                {UNIT_SIZE_UNITS.map(unit => (
+                  <option key={unit} value={unit}>
+                    {unit.toUpperCase()}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </FormField>
+
+            
+          <div className="border-t border-neutral-200 pt-2">
+            <div className="flex items-center gap-2 mb-3">
+              <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
+                <i className="fas fa-ruler-combined text-primary text-sm"></i>
+              </div>
+              <div className="flex-1">
+                <label className="block text-sm font-semibold text-neutral-700">
+                  Dimensions
+                  {plotSizeUnit === 'gaj' && (
+                    <span className="ml-2 text-xs font-normal text-neutral-500">(Optional)</span>
+                  )}
+                </label>
+              </div>
+            </div>
+
+            {plotSizeUnit === 'gaj' && (
+              <div className="mb-2 p-3 bg-warning/10 border border-warning/20 rounded-lg">
+                <div className="flex items-start gap-2">
+                  <i className="fas fa-info-circle text-warning mt-0.5"></i>
+                  <p className="text-xs text-neutral-700 leading-relaxed">
+                    When unit size is in <span className="font-semibold">Gaj</span>, dimensions are optional and don't need to match the unit size. Dimension unit is locked to <span className="font-semibold">"ft"</span>.
                   </p>
                 </div>
-              )}
+              </div>
+            )}
+            {plotSizeUnit !== 'gaj' && (
+              <div className="mb-2 p-2.5 bg-info/5 border border-info/20 rounded-lg">
+                <p className="text-xs text-neutral-600 flex items-center gap-1.5">
+                  <i className="fas fa-calculator text-info text-xs"></i>
+                  <span><span className="font-semibold">Width × Length</span> should equal the Unit Size above</span>
+                </p>
+              </div>
+            )}
 
               
-              <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4 space-y-4">
-                <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4 space-y-4">
+            <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-3 space-y-3">
+              <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-3 space-y-3">
                   
-                  <div className="flex items-center gap-2 mb-2 pb-2 border-b border-neutral-200">
-                    <input
-                      type="checkbox"
-                      id="irregular-dims"
-                      checked={isIrregular}
-                      disabled={submitting || isGeneralReadOnly}
-                      onChange={(e) => {
-                        setIsIrregular(e.target.checked)
-                        // Reset side inputs when toggling
-                        if (!e.target.checked) {
-                          setWidthSide1('')
-                          setWidthSide2('')
-                          setLengthSide1('')
-                          setLengthSide2('')
-                        }
-                      }}
-                      className="rounded border-neutral-300 text-primary focus:ring-primary cursor-pointer disabled:cursor-not-allowed"
-                    />
-                    <label
-                      htmlFor="irregular-dims"
-                      className={`text-sm font-medium select-none cursor-pointer ${isGeneralReadOnly ? 'text-neutral-400 cursor-not-allowed' : 'text-neutral-700'}`}
-                    >
-                      Irregular Dimensions (Calculate Average)
-                    </label>
-                  </div>
+                <div className="flex items-center gap-2 mb-2 pb-2 border-b border-neutral-200">
+                  <input
+                    type="checkbox"
+                    id="irregular-dims"
+                    checked={isIrregular}
+                    disabled={submitting || isGeneralReadOnly}
+                    onChange={(e) => {
+                      setIsIrregular(e.target.checked)
+                      // Reset side inputs when toggling
+                      if (!e.target.checked) {
+                        setWidthSide1('')
+                        setWidthSide2('')
+                        setLengthSide1('')
+                        setLengthSide2('')
+                      }
+                    }}
+                    className="rounded border-neutral-300 text-primary focus:ring-primary cursor-pointer disabled:cursor-not-allowed"
+                  />
+                  <label
+                    htmlFor="irregular-dims"
+                    className={`text-sm font-medium select-none cursor-pointer ${isGeneralReadOnly ? 'text-neutral-400 cursor-not-allowed' : 'text-neutral-700'}`}
+                  >
+                    Irregular Dimensions (Calculate Average)
+                  </label>
+                </div>
 
-                  {!isIrregular ? (
-                    <div className="grid grid-cols-2 gap-4">
+                {!isIrregular ? (
+                  <div className="grid grid-cols-2 gap-3">
                       
-                      <div className="space-y-1.5">
-                        <label className="block text-xs font-semibold text-neutral-700 flex items-center gap-1.5">
-                          <i className="fas fa-arrows-alt-h text-neutral-500 text-xs"></i>
-                          Width
+                    <FormField label="Width" error={errors.width}>
+                      <div className="relative">
+                        <Input
+                          type="number"
+                          value={width}
+                          onChange={(e) => {
+                            const sanitized = e.target.value.replace(/[^0-9.]/g, '')
+                            setWidth(sanitized)
+                            if (errors.width || errors.dimensions) {
+                              setErrors(prev => ({ ...prev, width: undefined, dimensions: undefined }))
+                            }
+                          }}
+                          placeholder="0.00"
+                          min="0"
+                          step="0.01"
+                          disabled={submitting || isGeneralReadOnly}
+                          invalid={Boolean(errors.width)}
+                        />
+                      </div>
+                    </FormField>
+
+                      
+                    <FormField label="Length" error={errors.length}>
+                      <div className="relative">
+                        <Input
+                          type="number"
+                          value={length}
+                          onChange={(e) => {
+                            const sanitized = e.target.value.replace(/[^0-9.]/g, '')
+                            setLength(sanitized)
+                            if (errors.length || errors.dimensions) {
+                              setErrors(prev => ({ ...prev, length: undefined, dimensions: undefined }))
+                            }
+                          }}
+                          placeholder="0.00"
+                          min="0"
+                          step="0.01"
+                          disabled={submitting || isGeneralReadOnly}
+                          invalid={Boolean(errors.length)}
+                        />
+                      </div>
+                    </FormField>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3">
+                      
+                    <div className="p-3 bg-white rounded-lg border border-neutral-200 shadow-sm space-y-3">
+                      <div className="flex items-center justify-between border-b border-neutral-100 pb-2">
+                        <label className="text-xs font-bold text-neutral-700 uppercase tracking-wide flex items-center gap-1.5">
+                          <i className="fas fa-arrows-alt-h text-primary/70"></i>
+                          Avg Width
                         </label>
-                        <div className="relative">
-                          <NumberInput
-                            value={width}
+                        <span className="font-mono text-sm font-bold text-primary bg-primary/5 px-2 py-0.5 rounded">
+                          {width || '0.00'}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <FormField label="Width 1">
+                          <Input
+                            type="number"
+                            value={widthSide1}
                             onChange={(e) => {
-                              const sanitized = e.target.value.replace(/[^0-9.]/g, '')
-                              setWidth(sanitized)
+                              const val = e.target.value.replace(/[^0-9.]/g, '')
+                              setWidthSide1(val)
                               if (errors.width || errors.dimensions) {
                                 setErrors(prev => ({ ...prev, width: undefined, dimensions: undefined }))
                               }
                             }}
-                            className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all ${errors.width
-                              ? 'border-error focus:ring-error bg-error-light/30'
-                              : (isGeneralReadOnly ? 'bg-neutral-100 border-neutral-300 cursor-not-allowed text-neutral-500' : 'border-neutral-300 focus:ring-primary focus:border-primary bg-white')
-                              }`}
                             placeholder="0.00"
-                            min="0"
-                            step="0.01"
                             disabled={submitting || isGeneralReadOnly}
                           />
-                        </div>
-                        {errors.width && (
-                          <p className="text-error text-xs mt-1 flex items-center gap-1">
-                            <i className="fas fa-exclamation-circle text-xs"></i>
-                            {errors.width}
-                          </p>
-                        )}
+                        </FormField>
+                        <FormField label="Width 2">
+                          <Input
+                            type="number"
+                            value={widthSide2}
+                            onChange={(e) => {
+                              const val = e.target.value.replace(/[^0-9.]/g, '')
+                              setWidthSide2(val)
+                              if (errors.width || errors.dimensions) {
+                                setErrors(prev => ({ ...prev, width: undefined, dimensions: undefined }))
+                              }
+                            }}
+                            placeholder="0.00"
+                            disabled={submitting || isGeneralReadOnly}
+                          />
+                        </FormField>
                       </div>
+                      {errors.width && (
+                        <p className="text-error text-[10px] mt-1 break-words leading-tight">
+                          {errors.width}
+                        </p>
+                      )}
+                    </div>
 
                       
-                      <div className="space-y-1.5">
-                        <label className="block text-xs font-semibold text-neutral-700 flex items-center gap-1.5">
-                          <i className="fas fa-arrows-alt-v text-neutral-500 text-xs"></i>
-                          Length
+                    <div className="p-3 bg-white rounded-lg border border-neutral-200 shadow-sm space-y-3">
+                      <div className="flex items-center justify-between border-b border-neutral-100 pb-2">
+                        <label className="text-xs font-bold text-neutral-700 uppercase tracking-wide flex items-center gap-1.5">
+                          <i className="fas fa-arrows-alt-v text-primary/70"></i>
+                          Avg Length
                         </label>
-                        <div className="relative">
-                          <NumberInput
-                            value={length}
+                        <span className="font-mono text-sm font-bold text-primary bg-primary/5 px-2 py-0.5 rounded">
+                          {length || '0.00'}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <FormField label="Length 1">
+                          <Input
+                            type="number"
+                            value={lengthSide1}
                             onChange={(e) => {
-                              const sanitized = e.target.value.replace(/[^0-9.]/g, '')
-                              setLength(sanitized)
+                              const val = e.target.value.replace(/[^0-9.]/g, '')
+                              setLengthSide1(val)
                               if (errors.length || errors.dimensions) {
                                 setErrors(prev => ({ ...prev, length: undefined, dimensions: undefined }))
                               }
                             }}
-                            className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all ${errors.length
-                              ? 'border-error focus:ring-error bg-error-light/30'
-                              : (isGeneralReadOnly ? 'bg-neutral-100 border-neutral-300 cursor-not-allowed text-neutral-500' : 'border-neutral-300 focus:ring-primary focus:border-primary bg-white')
-                              }`}
                             placeholder="0.00"
-                            min="0"
-                            step="0.01"
                             disabled={submitting || isGeneralReadOnly}
                           />
-                        </div>
-                        {errors.length && (
-                          <p className="text-error text-xs mt-1 flex items-center gap-1">
-                            <i className="fas fa-exclamation-circle text-xs"></i>
-                            {errors.length}
-                          </p>
-                        )}
+                        </FormField>
+                        <FormField label="Length 2">
+                          <Input
+                            type="number"
+                            value={lengthSide2}
+                            onChange={(e) => {
+                              const val = e.target.value.replace(/[^0-9.]/g, '')
+                              setLengthSide2(val)
+                              if (errors.length || errors.dimensions) {
+                                setErrors(prev => ({ ...prev, length: undefined, dimensions: undefined }))
+                              }
+                            }}
+                            placeholder="0.00"
+                            disabled={submitting || isGeneralReadOnly}
+                          />
+                        </FormField>
                       </div>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-2 gap-4">
-                      
-                      <div className="p-3 bg-white rounded-lg border border-neutral-200 shadow-sm space-y-3">
-                        <div className="flex items-center justify-between border-b border-neutral-100 pb-2">
-                          <label className="text-xs font-bold text-neutral-700 uppercase tracking-wide flex items-center gap-1.5">
-                            <i className="fas fa-arrows-alt-h text-primary/70"></i>
-                            Avg Width
-                          </label>
-                          <span className="font-mono text-sm font-bold text-primary bg-primary/5 px-2 py-0.5 rounded">
-                            {width || '0.00'}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          <div className="space-y-1">
-                            <label className="text-[10px] uppercase font-semibold text-neutral-500">Width 1</label>
-                            <NumberInput
-                              value={widthSide1}
-                              onChange={(e) => {
-                                const val = e.target.value.replace(/[^0-9.]/g, '')
-                                setWidthSide1(val)
-                                if (errors.width || errors.dimensions) {
-                                  setErrors(prev => ({ ...prev, width: undefined, dimensions: undefined }))
-                                }
-                              }}
-                              className="w-full px-2 py-1.5 text-sm border border-neutral-200 rounded focus:border-primary focus:ring-1 focus:ring-primary outline-none"
-                              placeholder="0.00"
-                              disabled={submitting || isGeneralReadOnly}
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <label className="text-[10px] uppercase font-semibold text-neutral-500">Width 2</label>
-                            <NumberInput
-                              value={widthSide2}
-                              onChange={(e) => {
-                                const val = e.target.value.replace(/[^0-9.]/g, '')
-                                setWidthSide2(val)
-                                if (errors.width || errors.dimensions) {
-                                  setErrors(prev => ({ ...prev, width: undefined, dimensions: undefined }))
-                                }
-                              }}
-                              className="w-full px-2 py-1.5 text-sm border border-neutral-200 rounded focus:border-primary focus:ring-1 focus:ring-primary outline-none"
-                              placeholder="0.00"
-                              disabled={submitting || isGeneralReadOnly}
-                            />
-                          </div>
-                        </div>
-                        {errors.width && (
-                          <p className="text-error text-[10px] mt-1 break-words leading-tight">
-                            {errors.width}
-                          </p>
-                        )}
-                      </div>
-
-                      
-                      <div className="p-3 bg-white rounded-lg border border-neutral-200 shadow-sm space-y-3">
-                        <div className="flex items-center justify-between border-b border-neutral-100 pb-2">
-                          <label className="text-xs font-bold text-neutral-700 uppercase tracking-wide flex items-center gap-1.5">
-                            <i className="fas fa-arrows-alt-v text-primary/70"></i>
-                            Avg Length
-                          </label>
-                          <span className="font-mono text-sm font-bold text-primary bg-primary/5 px-2 py-0.5 rounded">
-                            {length || '0.00'}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          <div className="space-y-1">
-                            <label className="text-[10px] uppercase font-semibold text-neutral-500">Length 1</label>
-                            <NumberInput
-                              value={lengthSide1}
-                              onChange={(e) => {
-                                const val = e.target.value.replace(/[^0-9.]/g, '')
-                                setLengthSide1(val)
-                                if (errors.length || errors.dimensions) {
-                                  setErrors(prev => ({ ...prev, length: undefined, dimensions: undefined }))
-                                }
-                              }}
-                              className="w-full px-2 py-1.5 text-sm border border-neutral-200 rounded focus:border-primary focus:ring-1 focus:ring-primary outline-none"
-                              placeholder="0.00"
-                              disabled={submitting || isGeneralReadOnly}
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <label className="text-[10px] uppercase font-semibold text-neutral-500">Length 2</label>
-                            <NumberInput
-                              value={lengthSide2}
-                              onChange={(e) => {
-                                const val = e.target.value.replace(/[^0-9.]/g, '')
-                                setLengthSide2(val)
-                                if (errors.length || errors.dimensions) {
-                                  setErrors(prev => ({ ...prev, length: undefined, dimensions: undefined }))
-                                }
-                              }}
-                              className="w-full px-2 py-1.5 text-sm border border-neutral-200 rounded focus:border-primary focus:ring-1 focus:ring-primary outline-none"
-                              placeholder="0.00"
-                              disabled={submitting || isGeneralReadOnly}
-                            />
-                          </div>
-                        </div>
-                        {errors.length && (
-                          <p className="text-error text-[10px] mt-1 break-words leading-tight">
-                            {errors.length}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  
-                  <div className="space-y-1.5 pt-2 border-t border-neutral-200">
-                    <label className="block text-xs font-semibold text-neutral-700 flex items-center gap-1.5">
-                      <i className="fas fa-ruler text-neutral-500 text-xs"></i>
-                      Dimension Unit
-                    </label>
-                    <div className="relative">
-                      <select
-                        value={dimensionUnit}
-                        onChange={(e) => {
-                          setDimensionUnit(e.target.value as DimensionUnit)
-                          if (errors.dimensions) {
-                            setErrors(prev => ({ ...prev, dimensions: undefined }))
-                          }
-                        }}
-                        disabled={submitting || plotSizeUnit === 'gaj' || isGeneralReadOnly}
-                        className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all text-sm font-medium ${plotSizeUnit === 'gaj' || isGeneralReadOnly
-                          ? 'bg-neutral-100 border-neutral-300 cursor-not-allowed text-neutral-500'
-                          : 'bg-white border-neutral-300 focus:ring-primary focus:border-primary text-neutral-700'
-                          }`}
-                      >
-                        {(plotSizeUnit === 'gaj' ? ['ft'] : DIMENSION_UNITS).map(unit => (
-                          <option key={unit} value={unit}>
-                            {unit.toUpperCase()}
-                          </option>
-                        ))}
-                      </select>
-                      {plotSizeUnit === 'gaj' && (
-                        <div className="mt-2 flex items-center gap-1.5 text-xs text-neutral-500">
-                          <i className="fas fa-lock text-xs"></i>
-                          <span>Dimension unit is locked to "ft" when unit size is in "gaj"</span>
-                        </div>
+                      {errors.length && (
+                        <p className="text-error text-[10px] mt-1 break-words leading-tight">
+                          {errors.length}
+                        </p>
                       )}
                     </div>
                   </div>
-                </div>
-
-                {errors.dimensions && (
-                  <div className="mt-3 p-3 bg-error-light border border-error/30 rounded-lg">
-                    <p className="text-error text-xs flex items-center gap-2">
-                      <i className="fas fa-exclamation-triangle"></i>
-                      <span>{errors.dimensions}</span>
-                    </p>
-                  </div>
                 )}
+
+                  
+                <FormField label="Dimension Unit">
+                  <div className="relative">
+                    <Select
+                      value={dimensionUnit}
+                      onChange={(e) => {
+                        setDimensionUnit(e.target.value as DimensionUnit)
+                        if (errors.dimensions) {
+                          setErrors(prev => ({ ...prev, dimensions: undefined }))
+                        }
+                      }}
+                      disabled={submitting || plotSizeUnit === 'gaj' || isGeneralReadOnly}
+                    >
+                      {(plotSizeUnit === 'gaj' ? ['ft'] : DIMENSION_UNITS).map(unit => (
+                        <option key={unit} value={unit}>
+                          {unit.toUpperCase()}
+                        </option>
+                      ))}
+                    </Select>
+                    {plotSizeUnit === 'gaj' && (
+                      <div className="mt-2 flex items-center gap-1.5 text-xs text-neutral-500">
+                        <i className="fas fa-lock text-xs"></i>
+                        <span>Dimension unit is locked to "ft" when unit size is in "gaj"</span>
+                      </div>
+                    )}
+                  </div>
+                </FormField>
               </div>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-neutral-600 mb-1">
-                {formData.status === 'resell' ? 'Resell Price' : 'Price'} <span className="text-error">*</span>
-              </label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-600 font-medium">
-                  ₹
-                </span>
-                <NumberInput
-                  value={formData.price}
-                  onChange={(e) => updateField('price', e.target.value)}
-                  onBlur={(e) => {
-                    const error = validatePrice(e.target.value, true)
-                    if (error) {
-                      setErrors(prev => ({ ...prev, price: error }))
-                    } else if (errors.price) {
-                      setErrors(prev => ({ ...prev, price: undefined }))
-                    }
-                  }}
-                  className={`w-full pl-8 pr-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.price
-                    ? 'border-error focus:ring-error'
-                    : 'border-neutral-300 focus:ring-success'
-                    } ${isGeneralReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
-                  placeholder="0.00"
-                  min="0"
-                  step="0.01"
-                  required
-                  disabled={submitting || isGeneralReadOnly}
-                />
-              </div>
-              {errors.price && (
-                <p className="text-error text-xs mt-1">{errors.price}</p>
-              )}
-              {formData.price && !errors.price && (
-                <p className="text-neutral-500 text-xs mt-1">
-                  {Number(formData.price).toLocaleString('en-IN', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                  })}
-                </p>
-              )}
-            </div>
-            {isEffectivelyReadOnly && (
-              <div className="bg-warning-light border border-warning rounded-lg p-3">
-                <div className="flex items-center gap-2">
-                  <i className="fas fa-info-circle text-warning"></i>
-                  <p className="text-sm text-neutral-700">
-                    This unit is sold and cannot be edited.{(isAdministrator || hasPermission('view_unit_timeline')) && " You can view the timeline to see its complete history."}
+
+              {errors.dimensions && (
+                <div className="mt-3 p-3 bg-error-light border border-error/30 rounded-lg">
+                  <p className="text-error text-xs flex items-center gap-2">
+                    <i className="fas fa-exclamation-triangle"></i>
+                    <span>{errors.dimensions}</span>
                   </p>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
+          <FormField
+            label={<>{formData.status === 'resell' ? 'Resell Price' : 'Price'}</>}
+            required
+            error={errors.price}
+          >
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-600 font-medium">
+                ₹
+              </span>
+              <Input
+                type="number"
+                value={formData.price}
+                onChange={(e) => updateField('price', e.target.value)}
+                onBlur={(e) => {
+                  const error = validatePrice(e.target.value, true)
+                  if (error) {
+                    setErrors(prev => ({ ...prev, price: error }))
+                  } else if (errors.price) {
+                    setErrors(prev => ({ ...prev, price: undefined }))
+                  }
+                }}
+                placeholder="0.00"
+                min="0"
+                step="0.01"
+                required
+                disabled={submitting || isGeneralReadOnly}
+                invalid={Boolean(errors.price)}
+                className="pl-8"
+              />
+            </div>
+            {formData.price && !errors.price && (
+              <p className="text-neutral-500 text-xs mt-1">
+                {Number(formData.price).toLocaleString('en-IN', {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2
+                })}
+              </p>
+            )}
+          </FormField>
+          {isEffectivelyReadOnly && (
+            <div className="bg-warning-light border border-warning rounded-lg p-3">
+              <div className="flex items-center gap-2">
+                <i className="fas fa-info-circle text-warning"></i>
+                <p className="text-sm text-neutral-700">
+                  This unit is sold and cannot be edited.{(isAdministrator || hasPermission('view_unit_timeline')) && " You can view the timeline to see its complete history."}
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
 
           
-          <div className="flex items-center justify-between space-x-3 px-6 py-4 border-t border-neutral-200">
-            <div className="flex items-center space-x-3">
-              {plot && (isAdministrator || hasPermission('view_unit_timeline')) && (
-                <button
-                  type="button"
-                  onClick={() => setShowTimelineModal(true)}
-                  disabled={submitting}
-                  className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
-                >
-                  <i className="fas fa-history mr-2"></i>
-                  Timeline
-                </button>
-              )}
-              {plot && isAdministrator && UI_TERMINOLOGY.ENABLE_UNIT_DELETION && (
-                <button
-                  type="button"
-                  onClick={handleDelete}
-                  disabled={submitting}
-                  className="px-4 py-2 bg-error text-white text-sm font-medium rounded-md hover:bg-error-dark transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
-                >
-                  <i className="fas fa-trash-alt mr-2"></i>
-                  Delete
-                </button>
-              )}
-            </div>
-            <div className="flex items-center space-x-3">
-              <button
-                type="button"
-                onClick={handleClose}
+        <div className="flex items-center justify-between space-x-3 px-3 py-2 border-t border-neutral-200">
+          <div className="flex items-center space-x-3">
+            {plot && (isAdministrator || hasPermission('view_unit_timeline')) && (
+              <Button
+                size="sm"
+                icon="fas fa-history"
+                onClick={() => setShowTimelineModal(true)}
                 disabled={submitting}
-                className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-600 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Cancel
-              </button>
-              {canEditUnit && (
-                <button
-                  type="submit"
-                  disabled={disableSubmitButton}
-                  className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {submitting ? (
-                    <>
-                      <i className="fas fa-spinner fa-spin mr-2"></i>
-                      Saving...
-                    </>
-                  ) : (
-                    <>
-                      {plot ? 'Update' : 'Create'}
-                    </>
-                  )}
-                </button>
-              )}
-            </div>
+                Timeline
+              </Button>
+            )}
+            {plot && isAdministrator && UI_TERMINOLOGY.ENABLE_UNIT_DELETION && (
+              <Button
+                variant="danger"
+                size="sm"
+                icon="fas fa-trash-alt"
+                onClick={handleDelete}
+                disabled={submitting}
+              >
+                Delete
+              </Button>
+            )}
           </div>
-        </form>
-      </div >
-    </div >
+          <div className="flex items-center space-x-3">
+            <Button
+              type="button"
+              onClick={handleClose}
+              disabled={submitting}
+              variant="secondary" size="sm"
+            >
+              Cancel
+            </Button>
+            {canEditUnit && (
+              <Button
+                type="submit"
+                disabled={disableSubmitButton}
+                size="sm"
+              >
+                {submitting ? (
+                  <>
+                    <i className="fas fa-spinner fa-spin mr-2"></i>
+                    Saving...
+                  </>
+                ) : (
+                  <>
+                    {plot ? 'Update' : 'Create'}
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
+        </div>
+      </form>
+    </Modal>
   )
 
   // Render modal using portal to document body
@@ -2225,13 +2031,9 @@ function UserSuggestionInput({
     .slice(0, 6)
 
   return (
-    <div className="space-y-1.5">
-      <label className="block text-sm font-medium text-neutral-600">
-        {label} <span className="text-error">*</span>
-      </label>
+    <FormField label={<>{label}</>} required error={error}>
       <div className="relative">
-        <input
-          type="text"
+        <Input
           value={query}
           onChange={(e) => {
             setQuery(e.target.value)
@@ -2242,8 +2044,7 @@ function UserSuggestionInput({
           placeholder={placeholder}
           disabled={disabled}
           autoComplete="off"
-          className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${error ? 'border-error focus:ring-error' : 'border-neutral-300 focus:ring-primary'
-            } ${disabled ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
+          invalid={Boolean(error)}
         />
         {isOpen && filtered.length > 0 && (
           <div className="absolute z-50 mt-1 w-full bg-white border border-neutral-200 rounded-lg shadow-lg max-h-40 overflow-auto">
@@ -2267,7 +2068,6 @@ function UserSuggestionInput({
         )}
       </div>
       {helperText && <p className="text-xs text-neutral-500">{helperText}</p>}
-      {error && <p className="text-error text-xs">{error}</p>}
-    </div>
+    </FormField>
   )
 }

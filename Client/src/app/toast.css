@@ -1,0 +1,90 @@
+/*
+ * The one look for short messages: a white card at the bottom centre.
+ *
+ * Covers react-toastify (`toast.success(...)`) and SweetAlert toasts
+ * (`Swal.fire({ toast: true })`), so the two cannot be told apart on screen.
+ */
+.Toastify__toast-container.app-toasts {
+  width: auto;
+  max-width: min(92vw, 440px);
+  padding: 0;
+  /* Said again because the library pins it to the left edge on phones. */
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+.app-toasts .Toastify__toast,
+.swal2-popup.swal2-toast {
+  --toast-accent: #0284c7;
+  box-sizing: border-box;
+  width: auto;
+  min-width: min(92vw, 300px);
+  max-width: min(92vw, 440px);
+  min-height: 0;
+  border: 1px solid color-mix(in srgb, var(--toast-accent) 25%, #e5e7eb);
+  border-radius: 14px;
+  background: #fff;
+  color: #1f2937;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  box-shadow: 0 12px 32px -8px rgb(15 23 42 / 0.28);
+}
+
+.app-toasts .Toastify__toast {
+  margin: 8px auto 0;
+  padding: 12px 38px 12px 12px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.app-toasts .Toastify__toast--success,
+.swal2-popup.swal2-toast.swal2-icon-success {
+  --toast-accent: #059669;
+}
+.app-toasts .Toastify__toast--error,
+.swal2-popup.swal2-toast.swal2-icon-error {
+  --toast-accent: #e11d48;
+}
+.app-toasts .Toastify__toast--warning,
+.swal2-popup.swal2-toast.swal2-icon-warning {
+  --toast-accent: #d97706;
+}
+
+/* The icon sits in a softly tinted circle. */
+.app-toasts .Toastify__toast-icon {
+  width: 30px;
+  height: 30px;
+  margin-inline-end: 10px;
+  padding: 7px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--toast-accent) 14%, #fff);
+}
+.app-toasts .Toastify__toast-icon svg {
+  fill: var(--toast-accent);
+}
+
+.app-toasts .Toastify__close-button {
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+}
+
+.app-toasts .Toastify__progress-bar--wrp {
+  height: 3px;
+}
+.app-toasts .Toastify__progress-bar {
+  background: var(--toast-accent);
+}
+
+.swal2-container.swal2-bottom {
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+}
+.swal2-popup.swal2-toast .swal2-title {
+  font-size: 13px;
+  font-weight: 600;
+}

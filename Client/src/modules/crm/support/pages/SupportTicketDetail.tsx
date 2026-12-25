@@ -6,6 +6,7 @@ import { useProfile } from "@shared/hooks/useProfile";
 import { usePermissions } from "@core/auth/permissions-context";
 import { SupportTicketService } from "@crm/support/api/supportTicketService";
 import type { TicketStatus, TicketWithMessages } from "@crm/support/types";
+import { Button, Input, PageHeader, Modal, ModalActions } from '@shared/components/ui';
 
 type DetailTab = "information" | "conversation" | "timeline";
 
@@ -368,35 +369,6 @@ export default function SupportTicketDetail() {
   //   return format(date, 'MM/dd/yyyy');
   // };
 
-  const _statusAction = useMemo(() => {
-    if (!ticket) return null;
-
-    switch (ticket.status) {
-      case "pending":
-        return {
-          label: "Mark as In Progress",
-          icon: "fas fa-play",
-          nextStatus: "in_progress" as TicketStatus,
-          className: "bg-primary text-white hover:bg-primary-dark",
-        };
-      case "in_progress":
-        return {
-          label: "Mark as Resolved",
-          icon: "fas fa-check",
-          nextStatus: "resolved" as TicketStatus,
-          className: "bg-success text-white hover:bg-success-dark",
-        };
-      case "resolved":
-        return {
-          label: "Close Ticket",
-          icon: "fas fa-lock",
-          nextStatus: "closed" as TicketStatus,
-          className: "bg-neutral-700 text-white hover:bg-neutral-800",
-        };
-      default:
-        return null;
-    }
-  }, [ticket]);
 
   // // statusAction variable unused - keep useMemo wrapper for existing implementation
   // const statusAction = useMemo(() => {
@@ -567,30 +539,12 @@ export default function SupportTicketDetail() {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-8 flex items-start justify-between gap-4">
-        <div className="flex items-start">
-          <button
-            onClick={() => navigate("/support-tickets")}
-            className="mr-4 mt-1 rounded-lg p-2 text-neutral-600 transition-colors duration-200 hover:bg-neutral-100 hover:text-neutral-800"
-            type="button"
-          >
-            <i className="fas fa-arrow-left text-xl"></i>
-          </button>
-          <div>
-            <div className="mb-2 flex items-center">
-              <div className="mr-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-white shadow-lg">
-                <i className="fas fa-ticket-alt text-xl"></i>
-              </div>
-              <h1 className="text-4xl font-bold text-neutral-800">
-                Ticket Details
-              </h1>
-            </div>
-            <p className="text-lg text-neutral-600">
-              View and manage support ticket information
-            </p>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="Ticket Details"
+        subtitle="View and manage support ticket information"
+        icon="fas fa-ticket-alt"
+        onBack={() => navigate("/support-tickets")}
+      />
 
       <div className="mb-6 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
         <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
@@ -1189,45 +1143,40 @@ export default function SupportTicketDetail() {
 
       {/* Deadline Modal */}
       {showDeadlineModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/50 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-6 shadow-2xl">
-            <h3 className="mb-4 text-lg font-semibold text-neutral-900">
-              Set Deadline
-            </h3>
-            <p className="mb-4 text-sm text-neutral-600">
-              Please select a deadline for resolving this ticket.
-            </p>
-
-            <input
-              type="datetime-local"
-              value={deadline}
-              onChange={(e) => setDeadline(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-neutral-800 shadow-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
-              min={new Date().toISOString().slice(0, 16)}
-            />
-
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
+        <Modal
+          isOpen
+          onClose={() => {}}
+          title="Set Deadline"
+          subtitle="Please select a deadline for resolving this ticket."
+          hideCloseButton
+          disableDismiss
+          size="sm"
+          footer={
+            <ModalActions>
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={() => {
                   setShowDeadlineModal(false);
                   setDeadline("");
                   setSelectedStatus(null);
                 }}
-                className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-50"
               >
                 Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleDeadlineSubmit}
-                className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-dark"
-              >
+              </Button>
+              <Button size="sm" onClick={handleDeadlineSubmit}>
                 Set Deadline
-              </button>
-            </div>
-          </div>
-        </div>
+              </Button>
+            </ModalActions>
+          }
+        >
+          <Input
+            type="datetime-local"
+            value={deadline}
+            onChange={(e) => setDeadline(e.target.value)}
+            min={new Date().toISOString().slice(0, 16)}
+          />
+        </Modal>
       )}
     </div>
   );

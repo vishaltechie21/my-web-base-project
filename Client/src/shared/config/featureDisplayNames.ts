@@ -27,6 +27,7 @@ export const FEATURE_DISPLAY_NAMES: Partial<Record<CRMFeature, string>> = {
   hrms_onboarding: 'Boarding',
   hrms_departments: 'Department',
   hrms_payroll: 'Payroll Management',
+  hospital: 'Hospital Management',
 }
 
 export function getFeatureDisplayName(feature: CRMFeature): string {

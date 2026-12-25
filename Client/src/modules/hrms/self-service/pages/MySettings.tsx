@@ -7,6 +7,8 @@ import FormField from '@shared/components/ui/FormField'
 import StatusBadge from '@shared/components/ui/StatusBadge'
 import ConfirmDialog from '@shared/components/ui/ConfirmDialog'
 import { toast } from 'sonner'
+import { Button, Input, EntryForm } from '@shared/components/ui'
+import { EntryGrid } from '@shared/components/workbench'
 
 export default function MySettings() {
   const { data: profile } = useProfile()
@@ -153,9 +155,8 @@ export default function MySettings() {
       </div>
 
       {/* Notification Preferences */}
-      <form
+      <EntryForm
         onSubmit={handleSaveNotifications}
-        className="p-5 sm:p-6 rounded-2xl bg-white border border-neutral-200/80 shadow-sm space-y-4"
       >
         <div className="flex items-center gap-2.5 pb-2 border-b border-neutral-100">
           <i className="fa-solid fa-bell text-teal-600" />
@@ -217,35 +218,30 @@ export default function MySettings() {
         </div>
 
         <div className="flex justify-end pt-2">
-          <button
-            type="submit"
-            className="px-5 py-2 rounded-xl bg-teal-600 text-white font-semibold text-xs hover:bg-teal-700 transition"
-          >
+          <Button size="sm" type="submit">
             Save Preferences
-          </button>
+          </Button>
         </div>
-      </form>
+      </EntryForm>
 
       {/* Password & Security */}
-      <form
+      <EntryForm
         onSubmit={handlePasswordSubmit}
-        className="p-5 sm:p-6 rounded-2xl bg-white border border-neutral-200/80 shadow-sm space-y-4"
       >
         <div className="flex items-center gap-2.5 pb-2 border-b border-neutral-100">
           <i className="fa-solid fa-lock text-teal-600" />
           <h2 className="font-bold text-sm text-neutral-900">Security & Password</h2>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-2">
           <FormField label="Current Password" required>
             <div className="relative">
-              <input
+              <Input
                 type={showPassword ? 'text' : 'password'}
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 required
                 placeholder="Enter current password"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 bg-white text-neutral-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none"
               />
               <button
                 type="button"
@@ -257,29 +253,27 @@ export default function MySettings() {
             </div>
           </FormField>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <EntryGrid className="!p-0">
             <FormField label="New Password" required hint="At least 8 characters">
-              <input
+              <Input
                 type={showPassword ? 'text' : 'password'}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 required
                 placeholder="Enter new password"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 bg-white text-neutral-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none"
               />
             </FormField>
 
             <FormField label="Confirm New Password" required>
-              <input
+              <Input
                 type={showPassword ? 'text' : 'password'}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
                 placeholder="Re-type new password"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 bg-white text-neutral-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none"
               />
             </FormField>
-          </div>
+          </EntryGrid>
 
           {/* Strength bar */}
           {newPassword && (
@@ -299,16 +293,16 @@ export default function MySettings() {
         </div>
 
         <div className="flex justify-end pt-2">
-          <button
+          <Button
+            size="sm"
             type="submit"
             disabled={isChangingPassword || !currentPassword || !newPassword || !confirmPassword}
-            className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-teal-600 text-white font-semibold text-xs hover:bg-teal-700 disabled:opacity-50 transition"
           >
             {isChangingPassword && <i className="fa-solid fa-circle-notch fa-spin text-xs" />}
             <span>Update Password</span>
-          </button>
+          </Button>
         </div>
-      </form>
+      </EntryForm>
 
       {/* Active Session & Logout */}
       <div className="p-5 sm:p-6 rounded-2xl bg-white border border-neutral-200/80 shadow-sm space-y-4">

@@ -4,6 +4,7 @@ import { useProfile } from '@shared/hooks/useProfile'
 import { ProjectService } from '@shared/api/projectService'
 import { unitReleaseRequestService } from '@shared/api/unitReleaseRequestService'
 import { formatDatePreserveInput } from '@shared/utils/dateFormat'
+import { PageHeader } from '@shared/components/ui'
 
 interface LeadInfo {
     id: string
@@ -235,15 +236,11 @@ export default function OverdueUnits() {
 
     return (
         <div className="p-6">
-            <div className="mb-6">
-                <div className="flex items-center mb-2">
-                    <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                        <i className="fas fa-clock text-white text-xl"></i>
-                    </div>
-                    <h1 className="text-4xl font-bold text-neutral-800">Overdue Units</h1>
-                </div>
-                <p className="text-neutral-600 text-lg">Manage units that have exceeded their hold period.</p>
-            </div>
+            <PageHeader
+              title="Overdue Units"
+              subtitle="Manage units that have exceeded their hold period."
+              icon="fas fa-clock"
+            />
 
             {loading ? (
                 <div className="flex justify-center py-12">

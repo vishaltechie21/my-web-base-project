@@ -1,10 +1,10 @@
-import { API_BASE_URL } from '@core/http/api'
+import { API_BASE_URL, readStoredSessionRaw } from '@core/http/api'
 import type { CrmUserProfile } from '@shared/types/user'
 
 const BASE = `${API_BASE_URL}/api/session-context`
 
 function buildAuthHeaders(): HeadersInit {
-  const savedSession = localStorage.getItem('user_session')
+  const savedSession = readStoredSessionRaw()
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   }

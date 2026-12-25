@@ -14,6 +14,7 @@ import {
   useSalaryStructures,
   useStatutoryConfigs,
 } from '../hooks/usePayrollQueries';
+import { Modal } from '@shared/components/ui';
 
 type SetupTabKey = 'components' | 'structures';
 
@@ -162,36 +163,24 @@ export default function SalarySetupPage() {
 
         {/* Quick CTC Simulator Drawer/Modal for Testing Structures */}
         {simulatorOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/50 backdrop-blur-xs">
-            <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
-              <div className="bg-[#F4FBF9] border-b border-[#E2F2EE] px-5 py-3.5 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <i className="fas fa-calculator text-[#0D9488]" />
-                  <div>
-                    <h3 className="text-sm font-bold text-neutral-900">CTC &amp; Structure Simulator</h3>
-                    <p className="text-[11px] text-neutral-500">
-                      Preview exact monthly salary breakup across structures, days, and LOP scenarios
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSimulatorOpen(false)}
-                  className="text-neutral-400 hover:text-neutral-700 p-1.5 cursor-pointer"
-                >
-                  <i className="fas fa-times" />
-                </button>
-              </div>
-              <div className="p-4 sm:p-5 overflow-y-auto bg-neutral-50/40">
-                <SalaryCalculatorTab
-                  structures={structures}
-                  components={components}
-                  statutoryConfig={statutoryConfig}
-                  settings={settings}
-                />
-              </div>
+          <Modal
+            isOpen
+            onClose={() => setSimulatorOpen(false)}
+            title="CTC &amp; Structure Simulator"
+            subtitle="Preview exact monthly salary breakup across structures, days, and LOP scenarios"
+            icon="fas fa-calculator"
+            size="full"
+            closeOnBackdrop={false}
+          >
+            <div className="bg-neutral-50/40">
+              <SalaryCalculatorTab
+                structures={structures}
+                components={components}
+                statutoryConfig={statutoryConfig}
+                settings={settings}
+              />
             </div>
-          </div>
+          </Modal>
         )}
       </div>
     </PayrollAccessGate>

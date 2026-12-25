@@ -20,6 +20,7 @@ import type { CrmUserProfile } from '@shared/types/user'
 import { hasPermissionSync } from '@shared/utils/permissions'
 import OtpVerificationModal from './OtpVerificationModal'
 import { API_BASE_URL } from '@core/http/api'
+import { Button, FormField, Input, Select, Modal } from '@shared/components/ui'
 
 const bringSwalToFront = () => {
   const container = document.querySelector('.swal2-container') as HTMLElement | null
@@ -1084,216 +1085,173 @@ export default function DealNegotiationPlotModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      <div
-        className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
-          backdropFilter: 'blur(4px)'
-        }}
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-5xl mx-4 border border-neutral-200 max-h-[90vh] flex flex-col">
-        <div className="flex items-center justify-between p-6 border-b border-neutral-200">
-          <div>
-            <h2 className="text-2xl font-semibold text-neutral-900">Move Deal to Negotiation</h2>
-            <p className="text-neutral-500 text-sm mt-1">
-              Reserve a unit for {leadName || 'this lead'} and mark the deal as Negotiation.
-              {leadAssignedTo === profile?.id && (
-                <span className="block mt-1 text-primary font-medium">You are assigned to this lead.</span>
+    <Modal
+      isOpen
+      onClose={onClose}
+      title="Move Deal to Negotiation"
+      subtitle={<>Reserve a unit for {leadName || 'this lead'} and mark the deal as Negotiation. {leadAssignedTo === profile?.id && ( <span className="block mt-1 text-primary font-medium">You are assigned to this lead.</span> )}</>}
+      size="full"
+     footer={
+<div className="flex items-center justify-end gap-3">
+  <Button variant="secondary" size="sm" onClick={onClose} disabled={saving}>
+    Cancel
+  </Button>
+  <Button
+    size="sm"
+    onClick={handleSave}
+    disabled={saving || !selectedProjectId || selectedUnitIds.size === 0 || !holdByName.trim() || !holdExpiryDate || !hasValuesChanged}
+  >
+    {saving ? (
+      <>
+        <i className="fas fa-spinner fa-spin mr-2" />
+        Saving...
+      </>
+    ) : (
+      <>
+        <i className="fas fa-handshake mr-2" />
+        Move to Negotiation
+      </>
+    )}
+  </Button>
+</div>
+}
+>
+      <div className="space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-1 space-y-6">
+            <FormField label="Project" required>
+              {loadingProjects ? (
+                <div className="flex items-center justify-center py-6 text-neutral-500">
+                  <i className="fas fa-spinner fa-spin mr-2" />
+                  Loading projects...
+                </div>
+              ) : (
+                <Select
+                  value={selectedProjectId}
+                  onChange={(event) => setSelectedProjectId(event.target.value)}
+                >
+                  <option value="">Select Project</option>
+                  {projects.map(project => (
+                    <option key={project.id} value={project.id}>
+                      {project.name}
+                    </option>
+                  ))}
+                </Select>
               )}
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-1 hover:bg-neutral-100 rounded"
-          >
-            <i className="fas fa-times text-xl" />
-          </button>
-        </div>
+            </FormField>
 
-        <div className="p-6 space-y-6 overflow-y-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-1 space-y-6">
-              <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm">
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Project <span className="text-error">*</span></label>
-                {loadingProjects ? (
-                  <div className="flex items-center justify-center py-6 text-neutral-500">
-                    <i className="fas fa-spinner fa-spin mr-2" />
-                    Loading projects...
-                  </div>
-                ) : (
-                  <select
-                    value={selectedProjectId}
-                    onChange={(event) => setSelectedProjectId(event.target.value)}
-                    className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                  >
-                    <option value="">Select Project</option>
-                    {projects.map(project => (
-                      <option key={project.id} value={project.id}>
-                        {project.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-
-              {sectionOptions.length > 0 && (
-                <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm">
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">Section</label>
-                  <select
-                    value={selectedSectionId}
-                    onChange={(event) => setSelectedSectionId(event.target.value)}
-                    className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                  >
-                    <option value="">All Sections</option>
-                    {sectionOptions.map(section => (
-                      <option key={section.id} value={section.id}>
-                        {section.name}
-                      </option>
-                    ))}
-                  </select>
-                  <p className="text-xs text-neutral-500 mt-2">Sections represent blocks/towers/wings. "All Sections" includes unassigned units.</p>
-                </div>
-              )}
-
-              <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm">
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Search Units</label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={searchTerm}
-                    onChange={(event) => setSearchTerm(event.target.value)}
-                    placeholder="Search by unit number"
-                    className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                  />
-                  <i className="fas fa-search absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
-                </div>
-              </div>
-            </div>
-
-            <div className="lg:col-span-2 space-y-6">
-              <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-lg font-semibold text-neutral-900 flex items-center gap-2">
-                    <i className="fas fa-layer-group text-primary" />
-                    Quoted Units on Hold
-                  </h3>
-                  <span className="text-sm text-neutral-500">
-                    {filteredUnits.length} unit{filteredUnits.length !== 1 ? 's' : ''} found
-                  </span>
-                </div>
-
-                {loadingUnits ? (
-                  <div className="flex items-center justify-center py-10 text-neutral-500">
-                    <i className="fas fa-spinner fa-spin mr-2" />
-                    Loading units...
-                  </div>
-                ) : (
-                  <UnitSelectionList
-                    units={filteredUnits}
-                    selectedUnitIds={selectedUnitIds}
-                    selectionMode="multiple"
-                    onSelect={handleUnitSelection}
-                    className="max-h-[360px] overflow-y-auto pr-1"
-                    allowedUnitIds={currentLeadPlotIds}
-                    currentHoldByName={holdByName}
-                    hidePriceInTooltip={profile?.role === 'agent'} // Hide price in tooltip for agents
-                  />
-                )}
-              </div>
-
-              <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-3">Hold Type <span className="text-error">*</span></label>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {HOLD_STATUS_OPTIONS.map(option => (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() => setHoldStatus(option.value)}
-                        className={`border rounded-lg p-3 text-left transition ${holdStatus === option.value
-                          ? 'border-primary bg-primary/5'
-                          : 'border-neutral-200 hover:border-primary'
-                          }`}
-                      >
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="font-semibold text-neutral-900">{option.label}</span>
-                          {holdStatus === option.value && <i className="fas fa-check text-primary" />}
-                        </div>
-                        <p className="text-sm text-neutral-500">{option.description}</p>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">Hold By <span className="text-error">*</span></label>
-                  <input
-                    type="text"
-                    value={holdByName}
-                    readOnly
-                    disabled
-                    className="w-full px-4 py-2 border-2 border-neutral-300 rounded-lg bg-neutral-50 text-neutral-700 cursor-not-allowed"
-                  />
-                  <p className="text-xs text-neutral-500 mt-2">
-                    This field is automatically set to the logged-in user's name.
-                  </p>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">
-                    <i className="fas fa-calendar-times mr-2 text-warning"></i>
-                    Hold Expiry Date <span className="text-error">*</span>
-                  </label>
-                  <input
-                    type="date"
-                    value={holdExpiryDate}
-                    onChange={(e) => setHoldExpiryDate(e.target.value)}
-                    min={new Date().toISOString().split('T')[0]}
-                    className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                    required
-                  />
-                  <p className="text-xs text-neutral-500 mt-2">
-                    Date when the hold expires. Must be a future date.{' '}
-                    {holdExpiryDate ? '' : 'If not provided, this will inherit from the quotation expiry date.'}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
-          <button
-            onClick={onClose}
-            disabled={saving}
-            className="px-4 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleSave}
-            disabled={saving || !selectedProjectId || selectedUnitIds.size === 0 || !holdByName.trim() || !holdExpiryDate || !hasValuesChanged}
-            className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
-          >
-            {saving ? (
-              <>
-                <i className="fas fa-spinner fa-spin mr-2" />
-                Saving...
-              </>
-            ) : (
-              <>
-                <i className="fas fa-handshake mr-2" />
-                Move to Negotiation
-              </>
+            {sectionOptions.length > 0 && (
+              <FormField
+                label="Section"
+                hint={"Sections represent blocks/towers/wings. \"All Sections\" includes unassigned units."}
+              >
+                <Select
+                  value={selectedSectionId}
+                  onChange={(event) => setSelectedSectionId(event.target.value)}
+                >
+                  <option value="">All Sections</option>
+                  {sectionOptions.map(section => (
+                    <option key={section.id} value={section.id}>
+                      {section.name}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
             )}
-          </button>
+
+            <FormField label="Search Units">
+              <div className="relative">
+                <Input
+                  value={searchTerm}
+                  onChange={(event) => setSearchTerm(event.target.value)}
+                  placeholder="Search by unit number"
+                />
+                <i className="fas fa-search absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+              </div>
+            </FormField>
+          </div>
+
+          <div className="lg:col-span-2 space-y-6">
+            <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold text-neutral-900 flex items-center gap-2">
+                  <i className="fas fa-layer-group text-primary" />
+                  Quoted Units on Hold
+                </h3>
+                <span className="text-sm text-neutral-500">
+                  {filteredUnits.length} unit{filteredUnits.length !== 1 ? 's' : ''} found
+                </span>
+              </div>
+
+              {loadingUnits ? (
+                <div className="flex items-center justify-center py-10 text-neutral-500">
+                  <i className="fas fa-spinner fa-spin mr-2" />
+                  Loading units...
+                </div>
+              ) : (
+                <UnitSelectionList
+                  units={filteredUnits}
+                  selectedUnitIds={selectedUnitIds}
+                  selectionMode="multiple"
+                  onSelect={handleUnitSelection}
+                  className="max-h-[360px] overflow-y-auto pr-1"
+                  allowedUnitIds={currentLeadPlotIds}
+                  currentHoldByName={holdByName}
+                  hidePriceInTooltip={profile?.role === 'agent'} // Hide price in tooltip for agents
+                />
+              )}
+            </div>
+
+            <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-neutral-700 mb-3">Hold Type <span className="text-error">*</span></label>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {HOLD_STATUS_OPTIONS.map(option => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => setHoldStatus(option.value)}
+                      className={`border rounded-lg p-3 text-left transition ${holdStatus === option.value
+                        ? 'border-primary bg-primary/5'
+                        : 'border-neutral-200 hover:border-primary'
+                        }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="font-semibold text-neutral-900">{option.label}</span>
+                        {holdStatus === option.value && <i className="fas fa-check text-primary" />}
+                      </div>
+                      <p className="text-sm text-neutral-500">{option.description}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <FormField
+                label="Hold By"
+                required
+                hint="This field is automatically set to the logged-in user's name."
+              >
+                <Input value={holdByName} readOnly disabled />
+              </FormField>
+
+              <FormField label="Hold Expiry Date" required>
+                <Input
+                  type="date"
+                  value={holdExpiryDate}
+                  onChange={(e) => setHoldExpiryDate(e.target.value)}
+                  min={new Date().toISOString().split('T')[0]}
+                  required
+                />
+                <p className="text-xs text-neutral-500 mt-2">
+                  Date when the hold expires. Must be a future date.{' '}
+                  {holdExpiryDate ? '' : 'If not provided, this will inherit from the quotation expiry date.'}
+                </p>
+              </FormField>
+            </div>
+          </div>
         </div>
       </div>
-
+      
       <OtpVerificationModal
         isOpen={showOtpModal}
         onClose={() => setShowOtpModal(false)}
@@ -1312,6 +1270,6 @@ export default function DealNegotiationPlotModal({
         phoneNumber={profile?.phone || ''}
         loading={isOtpVerifying}
       />
-    </div>
+    </Modal>
   )
 }

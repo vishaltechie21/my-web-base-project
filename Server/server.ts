@@ -1,6 +1,7 @@
 import './src/config/env.js';
 import express, { type Request, type Response } from 'express';
 import cors from 'cors';
+import compression from 'compression';
 import http from 'http';
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import { SERVER_CONFIG } from './src/config/constants.js';
@@ -113,6 +114,20 @@ import sessionManagementRoutes from './src/routes/sessionManagement.js';
 import supportTicketRoutes from './src/routes/supportTicket.js';
 import portalSettingsRoutes from './src/routes/portalSettings.js';
 import orgSubscriptionRoutes from './src/routes/orgSubscription.js';
+// Hospital Management (HMS)
+import hospitalDashboardRoutes from './src/routes/hospitalDashboard.js';
+import hospitalPatientRoutes from './src/routes/hospitalPatients.js';
+import hospitalAppointmentRoutes from './src/routes/hospitalAppointments.js';
+import hospitalDoctorRoutes from './src/routes/hospitalDoctors.js';
+import publicHospitalDoctorRoutes from './src/routes/publicHospitalDoctors.js';
+import hospitalStaffRoutes from './src/routes/hospitalStaff.js';
+import hospitalDepartmentRoutes from './src/routes/hospitalDepartments.js';
+import hospitalPrescriptionRoutes from './src/routes/hospitalPrescriptions.js';
+import hospitalLabRoutes from './src/routes/hospitalLab.js';
+import hospitalPharmacyRoutes from './src/routes/hospitalPharmacy.js';
+import hospitalBillingRoutes from './src/routes/hospitalBilling.js';
+import hospitalIpdRoutes from './src/routes/hospitalIpd.js';
+import accountsRoutes from './src/routes/accounts.js';
 import { OrgSubscriptionService } from './src/services/orgSubscriptionService.js';
 
 
@@ -181,7 +196,12 @@ io.on('connection', (socket: Socket) => {
 
 // Middleware
 
+app.use(compression());
+
 app.use(cors({
+  // Every API call carries Authorization, so without this the browser keeps
+  // sending an extra OPTIONS request before the real one.
+  maxAge: 86400,
   origin: '*',
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: [
@@ -436,6 +456,10 @@ const handleCallerDeskWebhook = async (req: express.Request, res: express.Respon
 app.post('/callerdesk/webhook/:token', handleCallerDeskWebhook);
 app.post('/api/callerdesk/webhook/:token', handleCallerDeskWebhook);
 
+// Public (unauthenticated) doctor profiles — MUST be mounted before any
+// `app.use('/', ...)` router that runs `extractUserFromHeaders` globally.
+app.use('/api/public/hospital/doctors', publicHospitalDoctorRoutes);
+
 // Routes
 app.use('/api/google-ads', googleAdsRoutes);
 app.use('/api/google-ads-management', googleAdsManagementRoutes);
@@ -518,6 +542,24 @@ app.use('/api/manager', managerRoutes);
 app.use('/api/call-logs', callLogRoutes);
 app.use('/api/support-tickets', supportTicketRoutes);
 app.use('/api/portal-settings', portalSettingsRoutes);
+
+// ── Hospital Management (HMS) ──
+// Each router calls authenticateJWT itself and gates every route with an
+// authz.hospital.* middleware, so there is no blanket module guard here.
+app.use('/api/hospital/dashboard', hospitalDashboardRoutes);
+app.use('/api/hospital/patients', hospitalPatientRoutes);
+app.use('/api/hospital/appointments', hospitalAppointmentRoutes);
+app.use('/api/hospital/doctors', hospitalDoctorRoutes);
+app.use('/api/hospital/departments', hospitalDepartmentRoutes);
+app.use('/api/hospital/prescriptions', hospitalPrescriptionRoutes);
+app.use('/api/hospital/lab', hospitalLabRoutes);
+app.use('/api/hospital/pharmacy', hospitalPharmacyRoutes);
+app.use('/api/hospital/billing', hospitalBillingRoutes);
+app.use('/api/hospital/ipd', hospitalIpdRoutes);
+app.use('/api/hospital/staff', hospitalStaffRoutes);
+
+// ── Unified Accounts & Ledger ──
+app.use('/api/accounts', accountsRoutes);
 
 // WhatsApp Integration Webhook (Tokenized)
 // This matches the format: /api/integrations/whatsapp/webhook/:token

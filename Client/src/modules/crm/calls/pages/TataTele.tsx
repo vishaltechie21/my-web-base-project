@@ -24,6 +24,7 @@ import { FieldSelectionModal } from '@shared/components/modals/FieldSelectionMod
 import { CALL_EXPORT_FIELDS, ExportUtils } from '@crm/leads/utils/exportUtils';
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
 import { getTeamScopeUserIds, hasTeamVisibility } from '@shared/utils/teamVisibility';
+import { FormField, Select, PageHeader } from '@shared/components/ui';
 
 interface CallLog {
     id: string;
@@ -767,19 +768,11 @@ export default function TataTelePage() {
                     )}
 
 
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-                        <div className="flex items-center">
-                            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                                <i className="fas fa-building text-white text-xl"></i>
-                            </div>
-                            <div>
-                                <h1 className="text-4xl font-bold text-neutral-800 mb-2">Tata Tele</h1>
-                                <p className="text-neutral-600 text-lg">
-                                    View and manage all Tata Tele calls
-                                </p>
-                            </div>
-                        </div>
-
+                    <PageHeader
+                      title="Tata Tele"
+                      subtitle="View and manage all Tata Tele calls"
+                      icon="fas fa-building"
+                      actions={
                         <div className="flex items-center space-x-3">
                             <div className="relative">
                                 <input
@@ -818,7 +811,8 @@ export default function TataTelePage() {
                                 </button>
                             </div>
                         </div>
-                    </div>
+                      }
+                    />
 
 
                     {(activeZohoFiltersCount > 0 || filters.searchTerm || filters.callType !== 'all' || filters.agentId || filters.leadId) && (
@@ -998,30 +992,25 @@ export default function TataTelePage() {
                                                 View {startIndex}-{endIndex} of total {totalCallsCount} calls
                                             </p>
                                         </div>
-                                        <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
-                                            <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
-                                                <i className="fas fa-list-ul text-primary"></i>
-                                                Show:
-                                            </label>
-                                            <select
-                                                value={callLimit}
-                                                onChange={(e) => {
-                                                    const nextValue = Number(e.target.value);
-                                                    setCallLimit(nextValue);
-                                                    const nextSearchParams = withCallsPerPageInSearchParams(searchParams, nextValue);
-                                                    if (nextSearchParams.toString() !== searchParams.toString()) {
-                                                        setSearchParams(nextSearchParams, { replace: true });
-                                                    }
-                                                    setCurrentPage(1);
-                                                }}
-                                                className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
-                                            >
-                                                <option value={10}>10 calls</option>
-                                                <option value={20}>20 calls</option>
-                                                <option value={50}>50 calls</option>
-                                                <option value={100}>100 calls</option>
-                                            </select>
-                                        </div>
+                                        <FormField inline label="Show:">
+                                          <Select
+                                            value={callLimit}
+                                            onChange={(e) => {
+                                                const nextValue = Number(e.target.value);
+                                                setCallLimit(nextValue);
+                                                const nextSearchParams = withCallsPerPageInSearchParams(searchParams, nextValue);
+                                                if (nextSearchParams.toString() !== searchParams.toString()) {
+                                                    setSearchParams(nextSearchParams, { replace: true });
+                                                }
+                                                setCurrentPage(1);
+                                            }}
+                                          >
+                                            <option value={10}>10 calls</option>
+                                            <option value={20}>20 calls</option>
+                                            <option value={50}>50 calls</option>
+                                            <option value={100}>100 calls</option>
+                                          </Select>
+                                        </FormField>
                                     </div>
                                 </div>
 

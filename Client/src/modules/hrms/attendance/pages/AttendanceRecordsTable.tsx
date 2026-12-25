@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import type { WorkingShift, AttendanceStatus, AttendanceSource } from '@hrms/types'
 import type { CrmUserProfile } from '@shared/types/user'
-import { StatCard } from '@shared/components/StatCards'
+import { FormField, Select } from '@shared/components/ui'
 
 export interface AttendanceDisplayRecord {
   id: string
@@ -105,20 +105,6 @@ export default function AttendanceRecordsTable({
   filteredRecords,
   totalRecordsCount,
   isDateRangeActive,
-  totalEmployees,
-  todayPresent,
-  todayAbsent,
-  todayOnLeave,
-  todayLate,
-  cardOrder,
-  draggedIndex,
-  dragOverIndex,
-  onDragStart,
-  onDragOver,
-  onDragEnd,
-  onDrop,
-  selectedStatusFilter,
-  onStatusFilterChange,
   itemsPerPage,
   isPaginating,
   onItemsPerPageChange,
@@ -198,23 +184,18 @@ export default function AttendanceRecordsTable({
             {totalRecordsCount > 0 && (
               <>
               {/* Items per page selector */}
-              <div className="flex items-center space-x-1.5 sm:space-x-2 bg-primary/5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-primary/10">
-                <label className="text-[11px] sm:text-xs font-semibold text-neutral-700 flex items-center gap-1">
-                  <i className="fas fa-list-ul text-primary text-[10px] sm:text-xs"></i>
-                  <span className="text-[11px] sm:text-xs">Show:</span>
-                </label>
-                <select
+              <FormField inline label="Show:">
+                <Select
                   value={itemsPerPage}
                   onChange={(e) => onItemsPerPageChange(Number(e.target.value))}
                   disabled={isPaginating}
-                  className="px-1.5 py-0.5 bg-white border border-primary/30 rounded text-xs font-medium text-neutral-800 shadow-2xs focus:outline-none focus:ring-1 focus:ring-primary h-7 sm:h-8"
                 >
                   <option value={10}>10 items</option>
                   <option value={20}>20 items</option>
                   <option value={50}>50 items</option>
                   <option value={100}>100 items</option>
-                </select>
-              </div>
+                </Select>
+              </FormField>
 
               {/* Shift filter dropdown */}
               {availableShifts.length > 0 && (

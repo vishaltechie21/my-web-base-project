@@ -21,6 +21,7 @@ import {
   useUpdatePayrollSettings,
   useUpdatePayslipTemplate,
 } from '../hooks/usePayrollQueries';
+import { Button, FormField, Input, Select } from '@shared/components/ui';
 
 export type SettingsSection = 'statutory' | 'general' | 'templates';
 
@@ -309,91 +310,75 @@ export default function PayrollSettingsTab({
           onSubmit={handleSaveGeneral}
           className="bg-white rounded-2xl border border-neutral-200/80 p-5 space-y-4 shadow-2xs"
         >
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-            <div>
-              <label className="block font-semibold text-neutral-700 mb-1">Pay Cycle</label>
-              <select
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <FormField label="Pay Cycle">
+              <Select
                 value={payCycle}
                 onChange={(e) => setPayCycle(e.target.value as PayCycle)}
                 disabled={!canConfigure}
-                className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-white"
               >
                 <option value="monthly">Monthly</option>
                 <option value="bi_weekly">Bi-Weekly</option>
                 <option value="weekly">Weekly</option>
-              </select>
-            </div>
+              </Select>
+            </FormField>
 
-            <div>
-              <label className="block font-semibold text-neutral-700 mb-1">
-                Paid Days / Pro-Rata Basis
-              </label>
-              <select
+            <FormField label="Paid Days / Pro-Rata Basis">
+              <Select
                 value={daysBasis}
                 onChange={(e) => setDaysBasis(e.target.value as DaysBasis)}
                 disabled={!canConfigure}
-                className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-white"
               >
                 <option value="calendar">Actual Calendar Days (28/29/30/31)</option>
                 <option value="fixed_30">Fixed 30 Days Basis</option>
                 <option value="working_days">Exclude Weekends & Holidays Basis</option>
-              </select>
-            </div>
+              </Select>
+            </FormField>
 
-            <div>
-              <label className="block font-semibold text-neutral-700 mb-1">Rounding Rule</label>
-              <select
+            <FormField label="Rounding Rule">
+              <Select
                 value={roundingRule}
                 onChange={(e) => setRoundingRule(e.target.value as RoundingRule)}
                 disabled={!canConfigure}
-                className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-white"
               >
                 <option value="round_half_up">Standard Half-Up (2 decimals)</option>
                 <option value="round_up">Always Round Up (2 decimals)</option>
                 <option value="round_down">Always Round Down (2 decimals)</option>
                 <option value="nearest_whole_rupee">Nearest Whole Rupee</option>
                 <option value="none">No Intermediate Rounding</option>
-              </select>
-            </div>
+              </Select>
+            </FormField>
 
-            <div>
-              <label className="block font-semibold text-neutral-700 mb-1">
-                Financial Year Start Month
-              </label>
-              <select
+            <FormField label="Financial Year Start Month">
+              <Select
                 value={fyStart}
                 onChange={(e) => setFyStart(e.target.value)}
                 disabled={!canConfigure}
-                className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-white"
               >
                 <option value="4">April (India FY)</option>
                 <option value="1">January (Calendar FY)</option>
-              </select>
-            </div>
+              </Select>
+            </FormField>
 
-            <div>
-              <label className="block font-semibold text-neutral-700 mb-1">Default Pay Day of Month</label>
-              <input
+            <FormField label="Default Pay Day of Month">
+              <Input
                 type="number"
                 min={1}
                 max={31}
                 value={payDay}
                 onChange={(e) => setPayDay(e.target.value)}
                 disabled={!canConfigure}
-                className="w-full px-3 py-2 border border-neutral-200 rounded-lg"
               />
-            </div>
+            </FormField>
 
-            <div>
-              <label className="block font-semibold text-neutral-700 mb-1">Currency Code</label>
-              <input
-                type="text"
+            <FormField label="Currency Code">
+              <Input
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value.toUpperCase())}
                 disabled={!canConfigure}
-                className="w-full px-3 py-2 border border-neutral-200 rounded-lg font-mono"
+                className="font-mono"
               />
-            </div>
+            </FormField>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
@@ -438,13 +423,9 @@ export default function PayrollSettingsTab({
 
           {canConfigure && (
             <div className="flex justify-end pt-2 border-t border-neutral-100">
-              <button
-                type="submit"
-                disabled={updateSettingsMut.isPending}
-                className="px-4 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold cursor-pointer"
-              >
+              <Button size="sm" type="submit" disabled={updateSettingsMut.isPending}>
                 {updateSettingsMut.isPending ? 'Saving...' : 'Save Payroll Rules'}
-              </button>
+              </Button>
             </div>
           )}
         </form>
@@ -469,45 +450,37 @@ export default function PayrollSettingsTab({
               )}
             </div>
             <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="block font-semibold text-neutral-600 mb-0.5">Employee Rate (%)</label>
-                <input
+              <FormField label="Employee Rate (%)">
+                <Input
                   type="number"
                   step="0.01"
                   value={pfConfig.ee_rate_percent}
                   onChange={(e) => setPfConfig({ ...pfConfig, ee_rate_percent: Number(e.target.value) })}
-                  className="w-full px-2.5 py-1.5 border border-neutral-200 rounded-lg"
                 />
-              </div>
-              <div>
-                <label className="block font-semibold text-neutral-600 mb-0.5">Employer Rate (%)</label>
-                <input
+              </FormField>
+              <FormField label="Employer Rate (%)">
+                <Input
                   type="number"
                   step="0.01"
                   value={pfConfig.er_rate_percent}
                   onChange={(e) => setPfConfig({ ...pfConfig, er_rate_percent: Number(e.target.value) })}
-                  className="w-full px-2.5 py-1.5 border border-neutral-200 rounded-lg"
                 />
-              </div>
-              <div>
-                <label className="block font-semibold text-neutral-600 mb-0.5">Statutory Wage Ceiling (₹)</label>
-                <input
+              </FormField>
+              <FormField label="Statutory Wage Ceiling (₹)">
+                <Input
                   type="number"
                   value={pfConfig.wage_ceiling}
                   onChange={(e) => setPfConfig({ ...pfConfig, wage_ceiling: Number(e.target.value) })}
-                  className="w-full px-2.5 py-1.5 border border-neutral-200 rounded-lg"
                 />
-              </div>
-              <div>
-                <label className="block font-semibold text-neutral-600 mb-0.5">EPS Share (%)</label>
-                <input
+              </FormField>
+              <FormField label="EPS Share (%)">
+                <Input
                   type="number"
                   step="0.01"
                   value={pfConfig.eps_rate_percent}
                   onChange={(e) => setPfConfig({ ...pfConfig, eps_rate_percent: Number(e.target.value) })}
-                  className="w-full px-2.5 py-1.5 border border-neutral-200 rounded-lg"
                 />
-              </div>
+              </FormField>
             </div>
           </div>
 
@@ -527,35 +500,29 @@ export default function PayrollSettingsTab({
               )}
             </div>
             <div className="grid grid-cols-3 gap-2.5">
-              <div>
-                <label className="block font-semibold text-neutral-600 mb-0.5">EE Rate (%)</label>
-                <input
+              <FormField label="EE Rate (%)">
+                <Input
                   type="number"
                   step="0.01"
                   value={esiConfig.ee_rate_percent}
                   onChange={(e) => setEsiConfig({ ...esiConfig, ee_rate_percent: Number(e.target.value) })}
-                  className="w-full px-2.5 py-1.5 border border-neutral-200 rounded-lg"
                 />
-              </div>
-              <div>
-                <label className="block font-semibold text-neutral-600 mb-0.5">ER Rate (%)</label>
-                <input
+              </FormField>
+              <FormField label="ER Rate (%)">
+                <Input
                   type="number"
                   step="0.01"
                   value={esiConfig.er_rate_percent}
                   onChange={(e) => setEsiConfig({ ...esiConfig, er_rate_percent: Number(e.target.value) })}
-                  className="w-full px-2.5 py-1.5 border border-neutral-200 rounded-lg"
                 />
-              </div>
-              <div>
-                <label className="block font-semibold text-neutral-600 mb-0.5">Gross Ceiling (₹)</label>
-                <input
+              </FormField>
+              <FormField label="Gross Ceiling (₹)">
+                <Input
                   type="number"
                   value={esiConfig.wage_ceiling}
                   onChange={(e) => setEsiConfig({ ...esiConfig, wage_ceiling: Number(e.target.value) })}
-                  className="w-full px-2.5 py-1.5 border border-neutral-200 rounded-lg"
                 />
-              </div>
+              </FormField>
             </div>
           </div>
 
@@ -674,16 +641,9 @@ export default function PayrollSettingsTab({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="sm:col-span-2">
-                    <label className="block font-semibold text-neutral-700 mb-1">Template Name</label>
-                    <input
-                      type="text"
-                      required
-                      value={tplName}
-                      onChange={(e) => setTplName(e.target.value)}
-                      className="w-full px-3 py-1.5 border border-neutral-200 rounded-lg"
-                    />
-                  </div>
+                  <FormField label="Template Name" className="sm:col-span-2">
+                    <Input required value={tplName} onChange={(e) => setTplName(e.target.value)} />
+                  </FormField>
                   <div>
                     <label className="block font-semibold text-neutral-700 mb-1">Brand Accent Color</label>
                     <input
@@ -783,10 +743,8 @@ export default function PayrollSettingsTab({
                   ))}
                 </div>
 
-                <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">Footer Note</label>
-                  <input
-                    type="text"
+                <FormField label="Footer Note">
+                  <Input
                     value={tplLayout.footer?.note || ''}
                     onChange={(e) =>
                       setTplLayout({
@@ -794,17 +752,13 @@ export default function PayrollSettingsTab({
                         footer: { ...tplLayout.footer, note: e.target.value },
                       })
                     }
-                    className="w-full px-3 py-1.5 border border-neutral-200 rounded-lg"
                   />
-                </div>
+                </FormField>
 
                 <div className="flex justify-end pt-2">
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-xl bg-[#0D9488] text-white font-semibold cursor-pointer"
-                  >
+                  <Button size="sm" type="submit">
                     Save Template
-                  </button>
+                  </Button>
                 </div>
               </form>
             ) : (

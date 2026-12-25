@@ -196,7 +196,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
             try {
               new Notification(newNotification.title, {
                 body: newNotification.body,
-                icon: '/logo.png',
+                icon: '/icons/icon-192.png',
                 tag: `notif-${newNotification.id}`
               });
             } catch (err) {

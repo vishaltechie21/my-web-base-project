@@ -17,6 +17,7 @@ import { removeSingleZohoFilterValue } from '@shared/utils/zohoFilters'
 import { pageAgentsFromUserRows } from '@shared/utils/pageAgentOptions'
 import ApplicationSourceStats from '@hrms/recruitment/components/ApplicationSourceStats'
 import { PageHeader } from '@shared/components/ui/PageHeader'
+import { FormField } from '@shared/components/ui'
 
 
 const STATUS_LABELS: Record<string, { label: string; color: string; bg: string; icon: string }> = {
@@ -640,11 +641,7 @@ export default function JobApplicationsDashboard() {
                 <span>Bulk Select</span>
               </button>
               
-              <div className="flex items-center space-x-3 bg-primary/5 px-4 py-1.5 rounded-xl">
-                <label className="text-sm font-bold text-neutral-600 flex items-center gap-2">
-                  <i className="fas fa-layer-group text-primary/70"></i>
-                  Show:
-                </label>
+              <FormField label="Show:">
                 <CustomSelect
                   value={itemsPerPage}
                   onChange={(val) => {
@@ -660,7 +657,7 @@ export default function JobApplicationsDashboard() {
                   ]}
                   className="w-32"
                 />
-              </div>
+              </FormField>
             </div>
           </div>
         </div>

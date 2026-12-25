@@ -1,14 +1,22 @@
 {
   "name": "Vishray CRM",
   "short_name": "Vishray",
+  "description": "CRM, HRMS, Accounts and Hospital management in one workspace.",
   "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#ffffff",
   "theme_color": "#20AE9B",
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "CRM", "url": "/dashboard", "description": "Leads, deals and tasks" },
+    { "name": "HRMS", "url": "/hrms", "description": "Employees, attendance and leave" },
+    { "name": "Accounts", "url": "/accounts/dashboard", "description": "Ledgers, vouchers and reports" },
+    { "name": "Hospital", "url": "/hospital/dashboard", "description": "Patients, appointments and billing" }
   ]
 }

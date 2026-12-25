@@ -6,6 +6,7 @@ import { ProjectService } from '@shared/api/projectService'
 import { useProfile } from '@shared/hooks/useProfile'
 import type { Project } from '@shared/types/project'
 import { formatDate } from '@shared/utils/dateFormat'
+import { Button, FormField, Input, Modal, ModalActions, Select } from '@shared/components/ui'
 
 interface DealQualifiedModalProps {
   isOpen: boolean
@@ -236,98 +237,20 @@ export default function DealQualifiedModal({
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      
-      <div
-        className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
-          backdropFilter: 'blur(4px)'
-        }}
-        onClick={handleCancel}
-        aria-hidden="true"
-      />
-
-      
-      <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-2xl mx-4 border border-neutral-200">
-        
-        <div className="flex items-center justify-between p-6 border-b border-neutral-200">
-          <h2 className="text-2xl font-semibold text-neutral-800">Qualify Deal - Select Project</h2>
-          <button
-            onClick={handleCancel}
-            className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-1 hover:bg-neutral-100 rounded cursor-pointer"
-          >
-            <i className="fas fa-times text-xl"></i>
-          </button>
-        </div>
-
-        
-        <div className="p-6 space-y-6">
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              <i className="fas fa-building mr-2 text-primary"></i>
-              Select Project <span className="text-error">*</span>
-            </label>
-            <div className="relative">
-              {loadingProjects ? (
-                <div className="w-full px-4 py-2 border-2 border-neutral-200 rounded-lg bg-neutral-50 flex items-center justify-center">
-                  <i className="fas fa-spinner fa-spin mr-2 text-primary"></i>
-                  <span className="text-neutral-600">Loading projects...</span>
-                </div>
-              ) : (
-                <select
-                  value={selectedProjectId}
-                  onChange={(e) => setSelectedProjectId(e.target.value)}
-                  className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
-                  style={{
-                    backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
-                    backgroundPosition: 'right 0.5rem center',
-                    backgroundRepeat: 'no-repeat',
-                    backgroundSize: '1.2em 1.2em'
-                  }}
-                >
-                  <option value="">Select a project</option>
-                  {projects.map((project) => (
-                    <option key={project.id} value={project.id}>
-                      {project.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-            <p className="mt-1 text-xs text-neutral-500">Select the project this lead is qualified for</p>
-          </div>
-
-          
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Stage
-            </label>
-            <div className="relative">
-              <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary rounded-l-lg"></div>
-              <input
-                type="text"
-                value="Qualified"
-                readOnly
-                className="w-full pl-4 py-2 border border-neutral-300 rounded-lg bg-neutral-50 text-neutral-700 cursor-not-allowed"
-              />
-            </div>
-          </div>
-        </div>
-
-        
-        <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
-          <button
-            onClick={handleCancel}
-            disabled={isSaving}
-            className="px-4 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200 cursor-pointer"
-          >
+    <Modal
+      isOpen
+      onClose={handleCancel}
+      title="Qualify Deal - Select Project"
+      size="lg"
+      footer={
+        <ModalActions>
+          <Button variant="secondary" size="sm" onClick={handleCancel} disabled={isSaving}>
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
+            size="sm"
             onClick={handleSave}
             disabled={isSaving || !selectedProjectId || loadingProjects || !hasValuesChanged}
-            className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center cursor-pointer"
           >
             {isSaving ? (
               <>
@@ -340,9 +263,46 @@ export default function DealQualifiedModal({
                 Qualify Deal
               </>
             )}
-          </button>
-        </div>
+          </Button>
+        </ModalActions>
+      }
+    >
+      <div className="space-y-3">
+        <FormField
+          label="Select Project"
+          required
+          hint="Select the project this lead is qualified for"
+        >
+          <div className="relative">
+            {loadingProjects ? (
+              <div className="w-full px-3 py-2 border-2 border-neutral-200 rounded-lg bg-neutral-50 flex items-center justify-center">
+                <i className="fas fa-spinner fa-spin mr-2 text-primary"></i>
+                <span className="text-neutral-600">Loading projects...</span>
+              </div>
+            ) : (
+              <Select
+                value={selectedProjectId}
+                onChange={(e) => setSelectedProjectId(e.target.value)}
+              >
+                <option value="">Select a project</option>
+                {projects.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </div>
+        </FormField>
+
+          
+        <FormField label="Stage">
+          <div className="relative">
+            <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary rounded-l-lg"></div>
+            <Input value="Qualified" readOnly />
+          </div>
+        </FormField>
       </div>
-    </div>
+    </Modal>
   )
 }

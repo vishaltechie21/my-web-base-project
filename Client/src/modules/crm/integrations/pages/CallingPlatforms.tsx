@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '@shared/hooks/useProfile';
 import { supabase } from '@core/supabase/client';
+import { PageHeader } from '@shared/components/ui';
 
 interface CallingPlatformConfig {
   id: string;
@@ -146,12 +147,10 @@ export default function CallingPlatforms() {
     <div className="mx-auto w-full max-w-7xl">
       
       <div className="mb-8">
-        <div className="flex items-center mb-2">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-phone text-white text-xl"></i>
-          </div>
-          <h1 className="text-4xl font-bold text-neutral-800">Calling Platforms</h1>
-        </div>
+        <PageHeader
+          title="Calling Platforms"
+          icon="fas fa-phone"
+        />
         <p className="text-neutral-600 text-lg mb-6">
           Integrate and manage your calling platforms for seamless communication
         </p>

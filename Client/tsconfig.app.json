@@ -31,6 +31,7 @@
       "@crm/*":      ["src/modules/crm/*"],
       "@hrms/*":     ["src/modules/hrms/*"],
       "@accounts/*": ["src/modules/accounts/*"],
+      "@hospital/*": ["src/modules/hospital/*"],
       "@admin/*":    ["src/modules/admin/*"]
     }
   },

@@ -10,6 +10,7 @@ import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable
 import StatusBadge from '@shared/components/ui/StatusBadge'
 import { FilterBar } from '@shared/components/ui/FilterBar'
 import { LeaveTypeChip } from '@hrms/leaves/components/LeaveTypeChip'
+import { Button, FormField, Input, Modal } from '@shared/components/ui'
 
 interface LeaveTypeFormState {
   name: string
@@ -683,406 +684,350 @@ export default function LeaveTypesPage() {
       />
 
       {showCreateForm && canManageLeaveTypes && (
-        <div
-          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
-          onClick={() => void handleClose()}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="leave-type-modal-title"
+        <Modal
+          isOpen
+          onClose={() => void handleClose()}
+          title={editingType ? 'Edit Leave Type' : 'Create Leave Type'}
+          size="sm"
         >
-          <div
-            className="bg-white rounded-xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto shadow-xl border border-neutral-200"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between mb-4">
-              <h2 id="leave-type-modal-title" className="text-xl font-semibold text-neutral-900">
-                {editingType ? 'Edit Leave Type' : 'Create Leave Type'}
-              </h2>
-              <button
-                type="button"
-                onClick={() => void handleClose()}
-                aria-label="Close modal"
-                className="text-neutral-500 hover:text-neutral-700 cursor-pointer p-1 rounded-lg"
-              >
-                <i className="fas fa-times text-lg" aria-hidden="true" />
-              </button>
+          <form id="leave-type-form" onSubmit={handleSubmit} className="space-y-3">
+            <FormField label="Leave Type Name" required error={nameError}>
+              <Input
+                maxLength={MAX_NAME_LENGTH}
+                value={formData.name}
+                onChange={(e) => {
+                  const value = e.target.value
+                  setFormData({ ...formData, name: value })
+                  if (value.length > MAX_NAME_LENGTH) {
+                    setNameError(`Leave Type Name cannot exceed ${MAX_NAME_LENGTH} characters`)
+                  } else if (/\d/.test(value)) {
+                    setNameError('Leave Type Name cannot contain digits')
+                  } else {
+                    setNameError(null)
+                  }
+                }}
+                placeholder="e.g., Sick Leave, Casual Leave"
+                required
+                invalid={Boolean(nameError)}
+              />
+            </FormField>
+
+            {/* Short Leave Mode */}
+            <div className="flex items-center p-3 bg-amber-50 border border-amber-200 rounded-lg">
+              <input
+                type="checkbox"
+                id="is_short_leave"
+                checked={formData.is_short_leave}
+                onChange={(e) => {
+                  const isShort = e.target.checked
+                  setFormData({
+                    ...formData,
+                    is_short_leave: isShort,
+                    ...(isShort
+                      ? {
+                          carry_forward_allowed: false,
+                          max_carry_forward_days: '',
+                          is_encashable: false,
+                          requires_approval: true,
+                          probation_eligible: false,
+                          probation_months_required: 3,
+                          max_days_per_year: 0,
+                          max_days_per_month: '',
+                          max_hours_per_leave: '',
+                          max_leaves_per_month: '',
+                        }
+                      : {
+                          max_hours_per_leave: '',
+                          max_leaves_per_month: '',
+                          max_days_per_year: '',
+                          max_days_per_month: '',
+                        }),
+                  })
+                  setMaxDaysError(null)
+                  setMaxDaysPerMonthError(null)
+                }}
+                className="w-4 h-4 text-amber-600 border-amber-300 rounded focus:ring-amber-500"
+              />
+              <label htmlFor="is_short_leave" className="ml-2 text-sm font-medium text-amber-900">
+                Short Leave (Hour-based)
+              </label>
             </div>
 
-            <form id="leave-type-form" onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-1.5">
-                  Leave Type Name <span className="text-rose-600">*</span>
-                </label>
-                <input
-                  type="text"
-                  maxLength={MAX_NAME_LENGTH}
-                  value={formData.name}
-                  onChange={(e) => {
-                    const value = e.target.value
-                    setFormData({ ...formData, name: value })
-                    if (value.length > MAX_NAME_LENGTH) {
-                      setNameError(`Leave Type Name cannot exceed ${MAX_NAME_LENGTH} characters`)
-                    } else if (/\d/.test(value)) {
-                      setNameError('Leave Type Name cannot contain digits')
-                    } else {
-                      setNameError(null)
-                    }
-                  }}
-                  placeholder="e.g., Sick Leave, Casual Leave"
-                  className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 ${
-                    nameError
-                      ? 'border-rose-500 focus:ring-rose-500/30'
-                      : 'border-neutral-300 focus:ring-primary/40'
-                  }`}
-                  required
-                />
-                {nameError && <p className="mt-1 text-xs text-rose-600">{nameError}</p>}
-              </div>
-
-              {/* Short Leave Mode */}
-              <div className="flex items-center p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                <input
-                  type="checkbox"
-                  id="is_short_leave"
-                  checked={formData.is_short_leave}
-                  onChange={(e) => {
-                    const isShort = e.target.checked
-                    setFormData({
-                      ...formData,
-                      is_short_leave: isShort,
-                      ...(isShort
-                        ? {
-                            carry_forward_allowed: false,
-                            max_carry_forward_days: '',
-                            is_encashable: false,
-                            requires_approval: true,
-                            probation_eligible: false,
-                            probation_months_required: 3,
-                            max_days_per_year: 0,
-                            max_days_per_month: '',
-                            max_hours_per_leave: '',
-                            max_leaves_per_month: '',
-                          }
-                        : {
-                            max_hours_per_leave: '',
-                            max_leaves_per_month: '',
-                            max_days_per_year: '',
-                            max_days_per_month: '',
-                          }),
-                    })
-                    setMaxDaysError(null)
-                    setMaxDaysPerMonthError(null)
-                  }}
-                  className="w-4 h-4 text-amber-600 border-amber-300 rounded focus:ring-amber-500"
-                />
-                <label htmlFor="is_short_leave" className="ml-2 text-sm font-medium text-amber-900">
-                  Short Leave (Hour-based)
-                </label>
-              </div>
-
-              {formData.is_short_leave ? (
-                <>
-                  <div>
-                    <label className="block text-sm font-medium text-neutral-700 mb-1.5">
-                      Max Hours Per Leave <span className="text-rose-600">*</span>
-                    </label>
-                    <input
-                      type="number"
-                      min="0.5"
-                      max="12"
-                      step="0.5"
-                      value={
-                        formData.max_hours_per_leave === '' ||
-                        formData.max_hours_per_leave === null
-                          ? ''
-                          : formData.max_hours_per_leave
-                      }
-                      onChange={(e) => {
-                        const raw = e.target.value
-                        if (raw === '') {
-                          setFormData({ ...formData, max_hours_per_leave: '' })
-                          return
-                        }
-                        const val = parseFloat(raw)
-                        if (!Number.isNaN(val) && val <= 12) {
-                          setFormData({ ...formData, max_hours_per_leave: val })
-                        }
-                      }}
-                      placeholder="e.g., 2"
-                      className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-neutral-700 mb-1.5">
-                      Max Leaves Per Month <span className="text-rose-600">*</span>
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      max="30"
-                      value={
-                        formData.max_leaves_per_month === '' ||
-                        formData.max_leaves_per_month === null
-                          ? ''
-                          : formData.max_leaves_per_month
-                      }
-                      onChange={(e) => {
-                        const raw = e.target.value
-                        if (raw === '') {
-                          setFormData({
-                            ...formData,
-                            max_leaves_per_month: '',
-                            max_days_per_year: 0,
-                          })
-                          return
-                        }
-                        const val = parseInt(raw, 10)
-                        if (!Number.isNaN(val) && val <= 30) {
-                          setFormData({
-                            ...formData,
-                            max_leaves_per_month: val,
-                            max_days_per_year: val * 12,
-                          })
-                        }
-                      }}
-                      placeholder="e.g., 3"
-                      className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40"
-                      required
-                    />
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div>
-                    <label className="block text-sm font-medium text-neutral-700 mb-1.5">
-                      Max Days Per Year <span className="text-rose-600">*</span>
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      max={MAX_DAYS_LIMIT}
-                      value={formData.max_days_per_year}
-                      onChange={(e) => {
-                        const raw = e.target.value
-                        if (raw.length > 3) return
-                        const value = raw === '' ? '' : parseInt(raw, 10) || ''
-                        setFormData({ ...formData, max_days_per_year: value })
-                        if (typeof value === 'number' && value > MAX_DAYS_LIMIT) {
-                          setMaxDaysError(`Cannot exceed ${MAX_DAYS_LIMIT} days`)
-                        } else if (typeof value === 'number' && value <= 0) {
-                          setMaxDaysError('Must be greater than 0')
-                        } else {
-                          setMaxDaysError(null)
-                        }
-                      }}
-                      className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40"
-                      required
-                    />
-                    {maxDaysError && <p className="mt-1 text-xs text-rose-600">{maxDaysError}</p>}
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-neutral-700 mb-1.5">
-                      Max Days Per Month <span className="text-xs text-neutral-500">(Optional)</span>
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      max="31"
-                      value={
-                        formData.max_days_per_month === '' || formData.max_days_per_month === null
-                          ? ''
-                          : formData.max_days_per_month
-                      }
-                      onChange={(e) => {
-                        const raw = e.target.value
-                        if (raw === '') {
-                          setFormData({ ...formData, max_days_per_month: '' })
-                          setMaxDaysPerMonthError(null)
-                          return
-                        }
-                        const val = parseInt(raw, 10)
-                        if (Number.isNaN(val) || val > 31) return
-                        setFormData((prev) => {
-                          const minYearly = val * 12
-                          const currYearly =
-                            typeof prev.max_days_per_year === 'number' ? prev.max_days_per_year : 0
-                          return {
-                            ...prev,
-                            max_days_per_month: val,
-                            max_days_per_year: currYearly < minYearly ? minYearly : currYearly,
-                          }
-                        })
-                        setMaxDaysPerMonthError(null)
-                      }}
-                      placeholder="e.g., 1"
-                      className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40"
-                    />
-                    {maxDaysPerMonthError && (
-                      <p className="mt-1 text-xs text-rose-600">{maxDaysPerMonthError}</p>
-                    )}
-                  </div>
-                </>
-              )}
-
-              <div className={`flex items-center ${formData.is_short_leave ? 'opacity-50' : ''}`}>
-                <input
-                  type="checkbox"
-                  id="carry_forward"
-                  checked={formData.carry_forward_allowed}
-                  disabled={formData.is_short_leave}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      carry_forward_allowed: e.target.checked,
-                      max_carry_forward_days: e.target.checked
-                        ? formData.max_carry_forward_days
-                        : '',
-                    })
-                  }
-                  className="w-4 h-4 text-primary border-neutral-300 rounded"
-                />
-                <label htmlFor="carry_forward" className="ml-2 text-sm text-neutral-700">
-                  Allow carry forward to next year
-                </label>
-              </div>
-
-              {formData.carry_forward_allowed && (
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-1">
-                    Max Carry Forward Days <span className="text-xs text-neutral-500">(Optional)</span>
-                  </label>
-                  <input
+            {formData.is_short_leave ? (
+              <>
+                <FormField label="Max Hours Per Leave" required>
+                  <Input
                     type="number"
-                    min="0"
+                    min="0.5"
+                    max="12"
+                    step="0.5"
                     value={
-                      formData.max_carry_forward_days === null ? '' : formData.max_carry_forward_days
+                      formData.max_hours_per_leave === '' ||
+                      formData.max_hours_per_leave === null
+                        ? ''
+                        : formData.max_hours_per_leave
                     }
                     onChange={(e) => {
                       const raw = e.target.value
                       if (raw === '') {
-                        setFormData({ ...formData, max_carry_forward_days: '' })
-                      } else {
-                        const n = parseInt(raw, 10)
-                        if (!Number.isNaN(n) && n >= 0) {
-                          setFormData({ ...formData, max_carry_forward_days: n })
-                        }
+                        setFormData({ ...formData, max_hours_per_leave: '' })
+                        return
+                      }
+                      const val = parseFloat(raw)
+                      if (!Number.isNaN(val) && val <= 12) {
+                        setFormData({ ...formData, max_hours_per_leave: val })
                       }
                     }}
-                    placeholder="Leave blank for unlimited"
-                    className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    placeholder="e.g., 2"
+                    required
                   />
-                </div>
-              )}
-
-              <div className={`flex items-center ${formData.is_short_leave ? 'opacity-50' : ''}`}>
-                <input
-                  type="checkbox"
-                  id="is_encashable"
-                  checked={formData.is_encashable}
-                  disabled={formData.is_short_leave}
-                  onChange={(e) => setFormData({ ...formData, is_encashable: e.target.checked })}
-                  className="w-4 h-4 text-primary border-neutral-300 rounded"
-                />
-                <label htmlFor="is_encashable" className="ml-2 text-sm text-neutral-700">
-                  Encashable (unused leave can be cashed out)
-                </label>
-              </div>
-
-              <div className={`flex items-center ${formData.is_short_leave ? 'opacity-50' : ''}`}>
-                <input
-                  type="checkbox"
-                  id="probation_eligible"
-                  checked={formData.probation_eligible}
-                  disabled={formData.is_short_leave}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      probation_eligible: e.target.checked,
-                      probation_months_required: e.target.checked
-                        ? 0
-                        : formData.probation_months_required || 3,
-                    })
-                  }
-                  className="w-4 h-4 text-primary border-neutral-300 rounded"
-                />
-                <label htmlFor="probation_eligible" className="ml-2 text-sm text-neutral-700">
-                  Available during probation
-                </label>
-              </div>
-
-              {!formData.probation_eligible && (
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-1">
-                    Months of Service Required
-                  </label>
-                  <input
+                </FormField>
+                <FormField label="Max Leaves Per Month" required>
+                  <Input
                     type="number"
-                    min="0"
-                    max="24"
-                    value={formData.probation_months_required}
+                    min="1"
+                    max="30"
+                    value={
+                      formData.max_leaves_per_month === '' ||
+                      formData.max_leaves_per_month === null
+                        ? ''
+                        : formData.max_leaves_per_month
+                    }
                     onChange={(e) => {
-                      const val = parseInt(e.target.value, 10)
-                      if (!Number.isNaN(val) && val >= 0) {
-                        setFormData({ ...formData, probation_months_required: val })
+                      const raw = e.target.value
+                      if (raw === '') {
+                        setFormData({
+                          ...formData,
+                          max_leaves_per_month: '',
+                          max_days_per_year: 0,
+                        })
+                        return
+                      }
+                      const val = parseInt(raw, 10)
+                      if (!Number.isNaN(val) && val <= 30) {
+                        setFormData({
+                          ...formData,
+                          max_leaves_per_month: val,
+                          max_days_per_year: val * 12,
+                        })
                       }
                     }}
-                    className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    placeholder="e.g., 3"
+                    required
                   />
-                </div>
-              )}
+                </FormField>
+              </>
+            ) : (
+              <>
+                <FormField label="Max Days Per Year" required error={maxDaysError}>
+                  <Input
+                    type="number"
+                    min="1"
+                    max={MAX_DAYS_LIMIT}
+                    value={formData.max_days_per_year}
+                    onChange={(e) => {
+                      const raw = e.target.value
+                      if (raw.length > 3) return
+                      const value = raw === '' ? '' : parseInt(raw, 10) || ''
+                      setFormData({ ...formData, max_days_per_year: value })
+                      if (typeof value === 'number' && value > MAX_DAYS_LIMIT) {
+                        setMaxDaysError(`Cannot exceed ${MAX_DAYS_LIMIT} days`)
+                      } else if (typeof value === 'number' && value <= 0) {
+                        setMaxDaysError('Must be greater than 0')
+                      } else {
+                        setMaxDaysError(null)
+                      }
+                    }}
+                    required
+                  />
+                </FormField>
 
-              <div className={`flex items-center ${formData.is_short_leave ? 'opacity-50' : ''}`}>
-                <input
-                  type="checkbox"
-                  id="requires_approval"
-                  checked={formData.requires_approval}
-                  disabled={formData.is_short_leave}
-                  onChange={(e) =>
-                    setFormData({ ...formData, requires_approval: e.target.checked })
+                <FormField
+                  label={<>Max Days Per Month <span className="text-xs text-neutral-500">(Optional)</span></>}
+                  error={maxDaysPerMonthError}
+                >
+                  <Input
+                    type="number"
+                    min="1"
+                    max="31"
+                    value={
+                      formData.max_days_per_month === '' || formData.max_days_per_month === null
+                        ? ''
+                        : formData.max_days_per_month
+                    }
+                    onChange={(e) => {
+                      const raw = e.target.value
+                      if (raw === '') {
+                        setFormData({ ...formData, max_days_per_month: '' })
+                        setMaxDaysPerMonthError(null)
+                        return
+                      }
+                      const val = parseInt(raw, 10)
+                      if (Number.isNaN(val) || val > 31) return
+                      setFormData((prev) => {
+                        const minYearly = val * 12
+                        const currYearly =
+                          typeof prev.max_days_per_year === 'number' ? prev.max_days_per_year : 0
+                        return {
+                          ...prev,
+                          max_days_per_month: val,
+                          max_days_per_year: currYearly < minYearly ? minYearly : currYearly,
+                        }
+                      })
+                      setMaxDaysPerMonthError(null)
+                    }}
+                    placeholder="e.g., 1"
+                  />
+                </FormField>
+              </>
+            )}
+
+            <div className={`flex items-center ${formData.is_short_leave ? 'opacity-50' : ''}`}>
+              <input
+                type="checkbox"
+                id="carry_forward"
+                checked={formData.carry_forward_allowed}
+                disabled={formData.is_short_leave}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    carry_forward_allowed: e.target.checked,
+                    max_carry_forward_days: e.target.checked
+                      ? formData.max_carry_forward_days
+                      : '',
+                  })
+                }
+                className="w-4 h-4 text-primary border-neutral-300 rounded"
+              />
+              <label htmlFor="carry_forward" className="ml-2 text-sm text-neutral-700">
+                Allow carry forward to next year
+              </label>
+            </div>
+
+            {formData.carry_forward_allowed && (
+              <FormField
+                label={<>Max Carry Forward Days <span className="text-xs text-neutral-500">(Optional)</span></>}
+              >
+                <Input
+                  type="number"
+                  min="0"
+                  value={
+                    formData.max_carry_forward_days === null ? '' : formData.max_carry_forward_days
                   }
-                  className="w-4 h-4 text-primary border-neutral-300 rounded"
+                  onChange={(e) => {
+                    const raw = e.target.value
+                    if (raw === '') {
+                      setFormData({ ...formData, max_carry_forward_days: '' })
+                    } else {
+                      const n = parseInt(raw, 10)
+                      if (!Number.isNaN(n) && n >= 0) {
+                        setFormData({ ...formData, max_carry_forward_days: n })
+                      }
+                    }
+                  }}
+                  placeholder="Leave blank for unlimited"
                 />
-                <label htmlFor="requires_approval" className="ml-2 text-sm text-neutral-700">
-                  Requires approval
-                </label>
-              </div>
+              </FormField>
+            )}
 
-              <div className="flex justify-end gap-2.5 pt-4 border-t border-neutral-200">
-                <button
-                  type="button"
-                  onClick={() => void handleClose()}
-                  className="px-4 py-2 text-sm border border-neutral-300 rounded-lg hover:bg-neutral-50 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={
-                    !formData.name.trim() ||
-                    Boolean(nameError) ||
-                    Boolean(maxDaysError) ||
-                    (editingType !== null && !hasUnsavedChanges) ||
-                    (formData.is_short_leave
-                      ? formData.max_hours_per_leave === '' ||
-                        formData.max_hours_per_leave === null ||
-                        Number(formData.max_hours_per_leave) <= 0 ||
-                        formData.max_leaves_per_month === '' ||
-                        formData.max_leaves_per_month === null ||
-                        Number(formData.max_leaves_per_month) <= 0
-                      : formData.max_days_per_year === '' ||
-                        typeof formData.max_days_per_year !== 'number' ||
-                        formData.max_days_per_year <= 0)
-                  }
-                  className="px-4 py-2 text-sm font-medium rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white transition-colors cursor-pointer disabled:bg-neutral-200 disabled:text-neutral-500 disabled:cursor-not-allowed"
-                >
-                  {editingType ? 'Update' : 'Create'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className={`flex items-center ${formData.is_short_leave ? 'opacity-50' : ''}`}>
+              <input
+                type="checkbox"
+                id="is_encashable"
+                checked={formData.is_encashable}
+                disabled={formData.is_short_leave}
+                onChange={(e) => setFormData({ ...formData, is_encashable: e.target.checked })}
+                className="w-4 h-4 text-primary border-neutral-300 rounded"
+              />
+              <label htmlFor="is_encashable" className="ml-2 text-sm text-neutral-700">
+                Encashable (unused leave can be cashed out)
+              </label>
+            </div>
+
+            <div className={`flex items-center ${formData.is_short_leave ? 'opacity-50' : ''}`}>
+              <input
+                type="checkbox"
+                id="probation_eligible"
+                checked={formData.probation_eligible}
+                disabled={formData.is_short_leave}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    probation_eligible: e.target.checked,
+                    probation_months_required: e.target.checked
+                      ? 0
+                      : formData.probation_months_required || 3,
+                  })
+                }
+                className="w-4 h-4 text-primary border-neutral-300 rounded"
+              />
+              <label htmlFor="probation_eligible" className="ml-2 text-sm text-neutral-700">
+                Available during probation
+              </label>
+            </div>
+
+            {!formData.probation_eligible && (
+              <FormField label="Months of Service Required">
+                <Input
+                  type="number"
+                  min="0"
+                  max="24"
+                  value={formData.probation_months_required}
+                  onChange={(e) => {
+                    const val = parseInt(e.target.value, 10)
+                    if (!Number.isNaN(val) && val >= 0) {
+                      setFormData({ ...formData, probation_months_required: val })
+                    }
+                  }}
+                />
+              </FormField>
+            )}
+
+            <div className={`flex items-center ${formData.is_short_leave ? 'opacity-50' : ''}`}>
+              <input
+                type="checkbox"
+                id="requires_approval"
+                checked={formData.requires_approval}
+                disabled={formData.is_short_leave}
+                onChange={(e) =>
+                  setFormData({ ...formData, requires_approval: e.target.checked })
+                }
+                className="w-4 h-4 text-primary border-neutral-300 rounded"
+              />
+              <label htmlFor="requires_approval" className="ml-2 text-sm text-neutral-700">
+                Requires approval
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-2.5 pt-2 border-t border-neutral-200">
+              <Button variant="secondary" size="sm" onClick={() => void handleClose()}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                type="submit"
+                disabled={
+                  !formData.name.trim() ||
+                  Boolean(nameError) ||
+                  Boolean(maxDaysError) ||
+                  (editingType !== null && !hasUnsavedChanges) ||
+                  (formData.is_short_leave
+                    ? formData.max_hours_per_leave === '' ||
+                      formData.max_hours_per_leave === null ||
+                      Number(formData.max_hours_per_leave) <= 0 ||
+                      formData.max_leaves_per_month === '' ||
+                      formData.max_leaves_per_month === null ||
+                      Number(formData.max_leaves_per_month) <= 0
+                    : formData.max_days_per_year === '' ||
+                      typeof formData.max_days_per_year !== 'number' ||
+                      formData.max_days_per_year <= 0)
+                }
+              >
+                {editingType ? 'Update' : 'Create'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   )

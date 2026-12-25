@@ -11,6 +11,7 @@ import { DefaultRulesService } from '@shared/api/defaultRulesService';
 import type { AssignmentRule, AssignmentMethod } from '@crm/lead-management/types';
 import Swal from 'sweetalert2';
 import { StatCard } from '@shared/components/StatCards';
+import { PageHeader } from '@shared/components/ui';
 
 const ASSIGNMENT_METHOD_META: Record<
   AssignmentMethod | 'performance_based' | 'custom',
@@ -283,36 +284,34 @@ export default function LeadManagement() {
 
       <div className="mb-6 sm:mb-8">
         <div className="flex flex-col space-y-2">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between space-y-4 sm:space-y-0">
-            <div className="flex items-center space-x-3 sm:space-x-4">
-              <div className="flex h-12 w-12 sm:h-16 sm:w-16 items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-primary shadow-lg">
-                <i className="fas fa-sitemap text-lg sm:text-2xl text-white"></i>
+          <PageHeader
+            title="Lead Rules"
+            icon="fas fa-sitemap"
+            actions={
+              <div className="flex items-center space-x-2 sm:space-x-3">
+                {/* searchbar for the rules  */}
+                <div className="relative">
+                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                  <input
+                    type="text"
+                    placeholder="Search by rule, algorithm, agent..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
+                  />
+                </div>
+                {UI_TERMINOLOGY.SHOW_CREATE_RULE_BUTTON && (
+                  <button
+                    onClick={handleCreateRule}
+                    className="inline-flex items-center px-4 py-2 bg-gradient-primary text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer"
+                  >
+                    <i className="fas fa-plus mr-2"></i>
+                    Create Rule
+                  </button>
+                )}
               </div>
-              <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-neutral-900 truncate">Lead Rules</h1>
-            </div>
-            <div className="flex items-center space-x-2 sm:space-x-3">
-              {/* searchbar for the rules  */}
-              <div className="relative">
-                <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                <input
-                  type="text"
-                  placeholder="Search by rule, algorithm, agent..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
-                />
-              </div>
-              {UI_TERMINOLOGY.SHOW_CREATE_RULE_BUTTON && (
-                <button
-                  onClick={handleCreateRule}
-                  className="inline-flex items-center px-4 py-2 bg-gradient-primary text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer"
-                >
-                  <i className="fas fa-plus mr-2"></i>
-                  Create Rule
-                </button>
-              )}
-            </div>
-          </div>
+            }
+          />
           <p className="mt-1 sm:mt-2 text-sm sm:text-base lg:text-lg text-neutral-600">Manage lead rules for automatic lead distribution</p>
         </div>
       </div>

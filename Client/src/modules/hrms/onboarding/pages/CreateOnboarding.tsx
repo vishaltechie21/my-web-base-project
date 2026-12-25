@@ -19,6 +19,8 @@ import { PageHeader } from '@shared/components/ui/PageHeader'
 import { FormField } from '@shared/components/ui/FormField'
 import { useUnsavedChangesPrompt } from '@shared/hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '@shared/hooks/useNavigationGuard'
+import { EntryGrid, EntrySection } from '@shared/components/workbench'
+import { Button, Input, Select, Textarea, EntryForm } from '@shared/components/ui'
 
 const PHONE_LENGTH = 10
 const AADHAAR_LENGTH = 12
@@ -73,8 +75,6 @@ const EMPTY_FORM: OnboardingForm = {
 const inputClass =
   'w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-800 placeholder-neutral-400 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 shadow-2xs transition-all duration-150'
 
-const selectClass =
-  'w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-800 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 shadow-2xs cursor-pointer transition-all duration-150'
 
 /** Today in the user's local timezone as YYYY-MM-DD (toISOString is UTC and can be off by a day in IST). */
 const getLocalIsoDate = () => {
@@ -86,57 +86,6 @@ const getLocalIsoDate = () => {
 /* ============================================================================
  * Reusable UI pieces
  * ========================================================================== */
-
-function Field({
-  label,
-  required,
-  hint,
-  fullWidth,
-  children
-}: {
-  label: string
-  required?: boolean
-  hint?: React.ReactNode
-  fullWidth?: boolean
-  children: React.ReactNode
-}) {
-  return (
-    <div className={`min-w-0 ${fullWidth ? 'sm:col-span-2 lg:col-span-3' : ''}`}>
-      <FormField
-        label={label}
-        required={required}
-        hint={typeof hint === 'string' ? hint : undefined}
-      >
-        {children}
-        {typeof hint !== 'string' ? hint : null}
-      </FormField>
-    </div>
-  )
-}
-
-function Section({
-  title,
-  icon,
-  children
-}: {
-  title: string
-  icon: string
-  children: React.ReactNode
-}) {
-  return (
-    <section className="border-b border-neutral-100 pb-3.5 last:border-b-0 last:pb-0">
-      <div className="mb-2 flex items-center gap-1.5">
-        <div className="flex h-5 w-5 items-center justify-center rounded-md bg-primary-50 text-primary text-[10px]">
-          <i className={`fas ${icon}`}></i>
-        </div>
-        <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-700">
-          {title}
-        </h3>
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">{children}</div>
-    </section>
-  )
-}
 
 /* ============================================================================
  * Page
@@ -605,72 +554,64 @@ export default function CreateOnboarding() {
         </div>
       )}
 
-      <form
+      <EntryForm
         onSubmit={handleSubmit}
-        className="space-y-4 rounded-xl border border-neutral-200/80 bg-white p-4 sm:p-5 shadow-2xs"
       >
         {/* ---------------- Basic information ---------------- */}
-        <Section title="Basic Information" icon="fa-user">
-          <Field label="Employee ID" hint="Leave blank to auto-generate">
-            <input
-              type="text"
-              value={formData.employee_id || ''}
-              onChange={(e) => {
-                const value = e.target.value.trim().toUpperCase()
-                setFormData({ ...formData, employee_id: value })
-              }}
-              className={`${inputClass} uppercase`}
-              placeholder="EMP-YYYYMMDD-XXX"
-            />
-          </Field>
+        <EntrySection title="Basic Information" icon="fas fa-user">
+          <EntryGrid columns={3}>
+            <FormField label="Employee ID" hint="Leave blank to auto-generate">
+              <Input
+                value={formData.employee_id || ''}
+                onChange={(e) => {
+                  const value = e.target.value.trim().toUpperCase()
+                  setFormData({ ...formData, employee_id: value })
+                }}
+                placeholder="EMP-YYYYMMDD-XXX"
+                className="uppercase"
+              />
+            </FormField>
 
-          <Field
-            label="Name"
-            required
-            hint={`Only letters and spaces allowed, up to ${MAX_NAME_LENGTH} characters`}
-          >
-            <input
-              type="text"
-              value={formData.name}
-              onChange={(e) => {
-                const value = sanitizeAlphabeticInput(e.target.value)
-                setFormData({ ...formData, name: value })
-              }}
-              maxLength={MAX_NAME_LENGTH}
-              className={inputClass}
-              autoComplete="off"
+            <FormField
+              label="Name"
               required
-            />
-          </Field>
+              hint={`Only letters and spaces allowed, up to ${MAX_NAME_LENGTH} characters`}
+            >
+              <Input
+                value={formData.name}
+                onChange={(e) => {
+                  const value = sanitizeAlphabeticInput(e.target.value)
+                  setFormData({ ...formData, name: value })
+                }}
+                maxLength={MAX_NAME_LENGTH}
+                autoComplete="off"
+                required
+              />
+            </FormField>
 
-          <Field label="Email" required hint="Enter a valid email address">
-            <input
-              type="email"
-              inputMode="email"
-              value={formData.email}
-              onChange={(e) => {
-                const value = e.target.value.trim()
-                setFormData({ ...formData, email: value })
-              }}
-              onBlur={(e) => {
-                const value = e.target.value.trim()
-                if (value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-                  setError('Please enter a valid email address')
-                } else {
-                  setError(null)
-                }
-              }}
-              className={inputClass}
-              required
-            />
-          </Field>
+            <FormField label="Email" required hint="Enter a valid email address">
+              <Input
+                type="email"
+                inputMode="email"
+                value={formData.email}
+                onChange={(e) => {
+                  const value = e.target.value.trim()
+                  setFormData({ ...formData, email: value })
+                }}
+                onBlur={(e) => {
+                  const value = e.target.value.trim()
+                  if (value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+                    setError('Please enter a valid email address')
+                  } else {
+                    setError(null)
+                  }
+                }}
+                required
+              />
+            </FormField>
 
-          <Field label="Phone" hint="Indian mobile format, 10 digits only">
-            <div className="flex rounded-lg border border-neutral-300 bg-white focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/30 shadow-2xs">
-              <span className="inline-flex items-center border-r border-neutral-200 bg-neutral-50 px-2.5 text-xs text-neutral-600 font-medium">
-                +91
-              </span>
-              <input
+            <FormField label="Phone" hint="Indian mobile format, 10 digits only">
+              <Input
                 type="tel"
                 inputMode="numeric"
                 maxLength={PHONE_LENGTH}
@@ -679,324 +620,307 @@ export default function CreateOnboarding() {
                   const digits = e.target.value.replace(/\D/g, '').slice(0, PHONE_LENGTH)
                   setFormData({ ...formData, phone: digits })
                 }}
-                className="min-w-0 flex-1 rounded-r-lg bg-white px-2.5 py-1.5 text-xs text-neutral-800 placeholder-neutral-400 focus:outline-none"
                 placeholder="9876543210"
+                prefix="+91"
               />
-            </div>
-          </Field>
+            </FormField>
 
-          <Field label="Date of Birth" hint="Optional; must be a past date">
-            <input
-              type="date"
-              value={formData.date_of_birth || ''}
-              max={todayIsoDate}
-              onChange={(e) => setFormData({ ...formData, date_of_birth: e.target.value })}
-              className={inputClass}
-            />
-          </Field>
+            <FormField label="Date of Birth" hint="Optional; must be a past date">
+              <Input
+                type="date"
+                value={formData.date_of_birth || ''}
+                max={todayIsoDate}
+                onChange={(e) => setFormData({ ...formData, date_of_birth: e.target.value })}
+              />
+            </FormField>
 
-          <Field label="Source">
-            <select
-              value={formData.source}
-              onChange={(e) => setFormData({ ...formData, source: e.target.value as OnboardingSource })}
-              className={selectClass}
-            >
-              <option value="portal">Portal</option>
-              <option value="walk-in">Walk-in</option>
-              <option value="referral">Referral</option>
-            </select>
-          </Field>
-        </Section>
+            <FormField label="Source">
+              <Select
+                value={formData.source}
+                onChange={(e) => setFormData({ ...formData, source: e.target.value as OnboardingSource })}
+              >
+                <option value="portal">Portal</option>
+                <option value="walk-in">Walk-in</option>
+                <option value="referral">Referral</option>
+              </Select>
+            </FormField>
+          </EntryGrid>
+        </EntrySection>
 
         {/* ---------------- Employment details ---------------- */}
-        <Section title="Employment Details" icon="fa-briefcase">
-          <Field label="Department" required>
-            <select
-              value={formData.department}
-              onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-              className={selectClass}
-              required
-            >
-              <option value="">Select Department</option>
-              {departments.map((dept) => (
-                <option key={dept.id || dept.name} value={dept.name}>
-                  {dept.name}
-                </option>
-              ))}
-            </select>
-          </Field>
+        <EntrySection title="Employment Details" icon="fas fa-briefcase">
+          <EntryGrid columns={3}>
+            <FormField label="Department" required>
+              <Select
+                value={formData.department}
+                onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                required
+              >
+                <option value="">Select Department</option>
+                {departments.map((dept) => (
+                  <option key={dept.id || dept.name} value={dept.name}>
+                    {dept.name}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
 
-          <Field label="Employment Type" required>
-            <select
-              value={formData.employment_type}
-              onChange={(e) =>
-                setFormData({ ...formData, employment_type: e.target.value as EmploymentType })
-              }
-              className={selectClass}
-              required
-            >
-              <option value="full_time">Full Time</option>
-              <option value="part_time">Part Time</option>
-              <option value="contract">Contract</option>
-              <option value="intern">Intern</option>
-            </select>
-          </Field>
+            <FormField label="Employment Type" required>
+              <Select
+                value={formData.employment_type}
+                onChange={(e) =>
+                  setFormData({ ...formData, employment_type: e.target.value as EmploymentType })
+                }
+                required
+              >
+                <option value="full_time">Full Time</option>
+                <option value="part_time">Part Time</option>
+                <option value="contract">Contract</option>
+                <option value="intern">Intern</option>
+              </Select>
+            </FormField>
 
-          <Field
-            label="Probation Status"
-            hint="Probation employees typically have restricted leave access"
-          >
-            <select
-              value={formData.is_probation ? 'probation' : 'regular'}
-              onChange={(e) => setFormData({ ...formData, is_probation: e.target.value === 'probation' })}
-              className={selectClass}
+            <FormField
+              label="Probation Status"
+              hint="Probation employees typically have restricted leave access"
             >
-              <option value="regular">Regular Employee</option>
-              <option value="probation">Probation Period</option>
-            </select>
-          </Field>
+              <Select
+                value={formData.is_probation ? 'probation' : 'regular'}
+                onChange={(e) => setFormData({ ...formData, is_probation: e.target.value === 'probation' })}
+              >
+                <option value="regular">Regular Employee</option>
+                <option value="probation">Probation Period</option>
+              </Select>
+            </FormField>
 
-          <Field label="Role" required>
-            <select
-              value={formData.role}
-              onChange={(e) => {
-                const newRole = e.target.value as 'agent' | 'manager' | 'other'
-                setFormData({
-                  ...formData,
-                  role: newRole,
-                  profile_type: newRole === 'other' ? formData.profile_type : undefined,
-                  reporting_manager_id: newRole === 'manager' ? '' : formData.reporting_manager_id
-                })
-              }}
-              className={selectClass}
-              required
-            >
-              <option value="agent">Agent</option>
-              <option value="manager">Manager</option>
-              <option value="other">Other</option>
-            </select>
-          </Field>
-
-          {formData.role === 'other' && (
-            <Field
-              label="Designation"
-              required
-              hint="Only letters allowed (e.g. Site Manager, Engineer)"
-            >
-              <input
-                type="text"
-                value={formData.profile_type || ''}
+            <FormField label="Role" required>
+              <Select
+                value={formData.role}
                 onChange={(e) => {
-                  const value = e.target.value.replace(/[^A-Za-z\s]/g, '')
-                  setFormData({ ...formData, profile_type: value })
-                  setError(null)
+                  const newRole = e.target.value as 'agent' | 'manager' | 'other'
+                  setFormData({
+                    ...formData,
+                    role: newRole,
+                    profile_type: newRole === 'other' ? formData.profile_type : undefined,
+                    reporting_manager_id: newRole === 'manager' ? '' : formData.reporting_manager_id
+                  })
                 }}
-                className={inputClass}
-                placeholder="Enter Designation"
+                required
+              >
+                <option value="agent">Agent</option>
+                <option value="manager">Manager</option>
+                <option value="other">Other</option>
+              </Select>
+            </FormField>
+
+            {formData.role === 'other' && (
+              <FormField
+                label="Designation"
+                required
+                hint="Only letters allowed (e.g. Site Manager, Engineer)"
+              >
+                <Input
+                  value={formData.profile_type || ''}
+                  onChange={(e) => {
+                    const value = e.target.value.replace(/[^A-Za-z\s]/g, '')
+                    setFormData({ ...formData, profile_type: value })
+                    setError(null)
+                  }}
+                  placeholder="Enter Designation"
+                  required
+                />
+              </FormField>
+            )}
+
+            <FormField label="Salary" hint="Enter a positive number (no negative values)">
+              <Input
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                min="0"
+                value={formData.salary || ''}
+                onChange={(e) => {
+                  const value = e.target.value
+                  if (value === '') {
+                    setFormData({ ...formData, salary: undefined })
+                  } else {
+                    const numValue = parseFloat(value)
+                    if (numValue >= 0) setFormData({ ...formData, salary: numValue })
+                  }
+                }}
+                placeholder="e.g. 50000"
+              />
+            </FormField>
+
+            <FormField label="Date of Joining" required>
+              <Input
+                type="date"
+                value={formData.date_of_joining}
+                onChange={(e) => setFormData({ ...formData, date_of_joining: e.target.value })}
                 required
               />
-            </Field>
-          )}
-
-          <Field label="Salary" hint="Enter a positive number (no negative values)">
-            <input
-              type="number"
-              inputMode="decimal"
-              step="0.01"
-              min="0"
-              value={formData.salary || ''}
-              onChange={(e) => {
-                const value = e.target.value
-                if (value === '') {
-                  setFormData({ ...formData, salary: undefined })
-                } else {
-                  const numValue = parseFloat(value)
-                  if (numValue >= 0) setFormData({ ...formData, salary: numValue })
-                }
-              }}
-              className={inputClass}
-              placeholder="e.g. 50000"
-            />
-          </Field>
-
-          <Field label="Date of Joining" required>
-            <input
-              type="date"
-              value={formData.date_of_joining}
-              onChange={(e) => setFormData({ ...formData, date_of_joining: e.target.value })}
-              className={inputClass}
-              required
-            />
-          </Field>
-        </Section>
+            </FormField>
+          </EntryGrid>
+        </EntrySection>
 
         {/* ---------------- Assignments ---------------- */}
-        <Section title="Assignments" icon="fa-users">
-          <Field label="HR Manager" required>
-            <select
-              value={formData.hr_manager_id}
-              onChange={(e) => setFormData({ ...formData, hr_manager_id: e.target.value })}
-              className={selectClass}
-              required
-            >
-              <option value="">Select HR Manager</option>
-              {hrManagers.map((hr) => (
-                <option key={hr.id} value={hr.id}>
-                  {hr.name} ({hr.email})
-                </option>
-              ))}
-            </select>
-          </Field>
+        <EntrySection title="Assignments" icon="fas fa-users">
+          <EntryGrid columns={3}>
+            <FormField label="HR Manager" required>
+              <Select
+                value={formData.hr_manager_id}
+                onChange={(e) => setFormData({ ...formData, hr_manager_id: e.target.value })}
+                required
+              >
+                <option value="">Select HR Manager</option>
+                {hrManagers.map((hr) => (
+                  <option key={hr.id} value={hr.id}>
+                    {hr.name} ({hr.email})
+                  </option>
+                ))}
+              </Select>
+            </FormField>
 
-          <Field label="Reporting Manager" required={formData.role !== 'manager'}>
-            <select
-              value={formData.reporting_manager_id || ''}
-              onChange={(e) =>
-                setFormData({ ...formData, reporting_manager_id: e.target.value || undefined })
-              }
-              disabled={formData.role === 'manager' || !canEditReportingManager}
-              required={formData.role !== 'manager' && canEditReportingManager}
-              className={`${selectClass} disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:opacity-50`}
-            >
-              <option value="">{formData.role === 'manager' ? 'N/A' : 'Select Reporting Manager'}</option>
-              {managers.map((manager) => (
-                <option key={manager.id} value={manager.id}>
-                  {manager.name} ({manager.email})
-                </option>
-              ))}
-            </select>
-          </Field>
-        </Section>
+            <FormField label="Reporting Manager" required={formData.role !== 'manager'}>
+              <Select
+                value={formData.reporting_manager_id || ''}
+                onChange={(e) =>
+                  setFormData({ ...formData, reporting_manager_id: e.target.value || undefined })
+                }
+                disabled={formData.role === 'manager' || !canEditReportingManager}
+                required={formData.role !== 'manager' && canEditReportingManager}
+              >
+                <option value="">{formData.role === 'manager' ? 'N/A' : 'Select Reporting Manager'}</option>
+                {managers.map((manager) => (
+                  <option key={manager.id} value={manager.id}>
+                    {manager.name} ({manager.email})
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+          </EntryGrid>
+        </EntrySection>
 
         {/* ---------------- Personal information ---------------- */}
-        <Section title="Personal Information" icon="fa-id-card">
-          <Field
-            label="Address"
-            fullWidth
-            hint={`Letters, numbers, spaces, commas, periods and hyphens only (max ${MAX_ADDRESS_LENGTH} characters)`}
-          >
-            <textarea
-              value={formData.address}
-              onChange={(e) => {
-                // Allow alphanumeric, spaces, commas, periods, hyphens, and newlines
-                const lines = e.target.value.split('\n')
-                const sanitizedValue = lines.map((line) => line.replace(/[^A-Za-z0-9\s,.-]/g, '')).join('\n')
-                const limitedValue = sanitizedValue.slice(0, MAX_ADDRESS_LENGTH)
-                const limitError = validateInputLength(limitedValue, 'address', MAX_ADDRESS_LENGTH)
-                if (sanitizedValue.length > MAX_ADDRESS_LENGTH && error !== addressLimitMessage) {
-                  setError(addressLimitMessage)
-                } else if (!limitError && error === addressLimitMessage) {
-                  setError(null)
-                }
-                setFormData({ ...formData, address: limitedValue })
-              }}
-              rows={2}
-              className={`${inputClass} resize-none`}
-              placeholder="Enter residential or permanent address"
-            />
-          </Field>
+        <EntrySection title="Personal Information" icon="fas fa-id-card">
+          <EntryGrid columns={3}>
+            <FormField
+              label="Address"
+              className="lg:col-span-full"
+              hint={`Letters, numbers, spaces, commas, periods and hyphens only (max ${MAX_ADDRESS_LENGTH} characters)`}
+            >
+              <Textarea
+                value={formData.address}
+                onChange={(e) => {
+                  // Allow alphanumeric, spaces, commas, periods, hyphens, and newlines
+                  const lines = e.target.value.split('\n')
+                  const sanitizedValue = lines.map((line) => line.replace(/[^A-Za-z0-9\s,.-]/g, '')).join('\n')
+                  const limitedValue = sanitizedValue.slice(0, MAX_ADDRESS_LENGTH)
+                  const limitError = validateInputLength(limitedValue, 'address', MAX_ADDRESS_LENGTH)
+                  if (sanitizedValue.length > MAX_ADDRESS_LENGTH && error !== addressLimitMessage) {
+                    setError(addressLimitMessage)
+                  } else if (!limitError && error === addressLimitMessage) {
+                    setError(null)
+                  }
+                  setFormData({ ...formData, address: limitedValue })
+                }}
+                rows={2}
+                placeholder="Enter residential or permanent address"
+                className="resize-none"
+              />
+            </FormField>
 
-          <Field label="Aadhaar Number">
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={AADHAAR_LENGTH}
-              value={formData.aadhaar}
-              onChange={(e) => {
-                const digits = e.target.value.replace(/\D/g, '').slice(0, AADHAAR_LENGTH)
-                setFormData({ ...formData, aadhaar: digits })
-              }}
-              className={inputClass}
-              placeholder="12 digit Aadhaar"
-            />
-          </Field>
+            <FormField label="Aadhaar Number">
+              <Input
+                inputMode="numeric"
+                maxLength={AADHAAR_LENGTH}
+                value={formData.aadhaar}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/\D/g, '').slice(0, AADHAAR_LENGTH)
+                  setFormData({ ...formData, aadhaar: digits })
+                }}
+                placeholder="12 digit Aadhaar"
+              />
+            </FormField>
 
-          <Field label="PAN Number">
-            <input
-              type="text"
-              maxLength={PAN_LENGTH}
-              value={formData.pan}
-              onChange={(e) => {
-                const value = e.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, PAN_LENGTH)
-                setFormData({ ...formData, pan: value })
-              }}
-              className={`${inputClass} tracking-wider`}
-              placeholder="ABCDE1234F"
-              autoCapitalize="characters"
-            />
-          </Field>
-        </Section>
+            <FormField label="PAN Number">
+              <Input
+                maxLength={PAN_LENGTH}
+                value={formData.pan}
+                onChange={(e) => {
+                  const value = e.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, PAN_LENGTH)
+                  setFormData({ ...formData, pan: value })
+                }}
+                placeholder="ABCDE1234F"
+                autoCapitalize="characters"
+              />
+            </FormField>
+          </EntryGrid>
+        </EntrySection>
 
         {/* ---------------- Bank details ---------------- */}
-        <Section title="Bank Details" icon="fa-university">
-          <Field label="Bank Account Number">
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={BANK_ACCOUNT_MAX_LENGTH}
-              value={formData.bank_account}
-              onChange={(e) => {
-                const value = e.target.value.replace(/\D/g, '').slice(0, BANK_ACCOUNT_MAX_LENGTH)
-                setFormData((prev) => ({ ...prev, bank_account: value }))
-              }}
-              className={inputClass}
-              placeholder="Numbers only (max 30 digits)"
-            />
-          </Field>
+        <EntrySection title="Bank Details" icon="fas fa-university">
+          <EntryGrid columns={3}>
+            <FormField label="Bank Account Number">
+              <Input
+                inputMode="numeric"
+                maxLength={BANK_ACCOUNT_MAX_LENGTH}
+                value={formData.bank_account}
+                onChange={(e) => {
+                  const value = e.target.value.replace(/\D/g, '').slice(0, BANK_ACCOUNT_MAX_LENGTH)
+                  setFormData((prev) => ({ ...prev, bank_account: value }))
+                }}
+                placeholder="Numbers only (max 30 digits)"
+              />
+            </FormField>
 
-          <Field
-            label="IFSC Code"
-            hint="Format: 4 letters + 0 + 6 alphanumeric (e.g., ABCD0123456)"
-          >
-            <input
-              type="text"
-              maxLength={11}
-              value={formData.bank_ifsc}
-              onChange={(e) => {
-                // IFSC format: 4 letters + 0 + 6 alphanumeric (e.g., ABCD0123456)
-                const value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')
-                let formatted = value
-                if (value.length > 0) {
-                  const firstFour = value.slice(0, 4).replace(/[^A-Z]/g, '')
-                  if (value.length > 4) {
-                    const fifth = value[4] === '0' ? '0' : ''
-                    const rest = value.slice(5).replace(/[^A-Z0-9]/g, '').slice(0, 6)
-                    formatted = firstFour + (fifth ? fifth + rest : '')
-                  } else {
-                    formatted = firstFour
+            <FormField
+              label="IFSC Code"
+              hint="Format: 4 letters + 0 + 6 alphanumeric (e.g., ABCD0123456)"
+            >
+              <Input
+                maxLength={11}
+                value={formData.bank_ifsc}
+                onChange={(e) => {
+                  // IFSC format: 4 letters + 0 + 6 alphanumeric (e.g., ABCD0123456)
+                  const value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')
+                  let formatted = value
+                  if (value.length > 0) {
+                    const firstFour = value.slice(0, 4).replace(/[^A-Z]/g, '')
+                    if (value.length > 4) {
+                      const fifth = value[4] === '0' ? '0' : ''
+                      const rest = value.slice(5).replace(/[^A-Z0-9]/g, '').slice(0, 6)
+                      formatted = firstFour + (fifth ? fifth + rest : '')
+                    } else {
+                      formatted = firstFour
+                    }
                   }
-                }
-                setFormData({ ...formData, bank_ifsc: formatted })
-              }}
-              className={`${inputClass} tracking-wider`}
-              placeholder="ABCD0123456"
-              autoCapitalize="characters"
-            />
-          </Field>
-        </Section>
+                  setFormData({ ...formData, bank_ifsc: formatted })
+                }}
+                placeholder="ABCD0123456"
+                autoCapitalize="characters"
+              />
+            </FormField>
+          </EntryGrid>
+        </EntrySection>
 
         {/* ---------------- Emergency contact ---------------- */}
-        <Section title="Emergency Contact" icon="fa-phone">
-          <Field label="Contact Name">
-            <input
-              type="text"
-              maxLength={CONTACT_NAME_MAX_LENGTH}
-              value={formData.emergency_contact_name}
-              onChange={(e) => {
-                const value = e.target.value.replace(/[^A-Za-z\s]/g, '').slice(0, CONTACT_NAME_MAX_LENGTH)
-                setFormData({ ...formData, emergency_contact_name: value })
-              }}
-              className={inputClass}
-              placeholder="Letters only (max 30)"
-            />
-          </Field>
+        <EntrySection title="Emergency Contact" icon="fas fa-phone">
+          <EntryGrid columns={3}>
+            <FormField label="Contact Name">
+              <Input
+                maxLength={CONTACT_NAME_MAX_LENGTH}
+                value={formData.emergency_contact_name}
+                onChange={(e) => {
+                  const value = e.target.value.replace(/[^A-Za-z\s]/g, '').slice(0, CONTACT_NAME_MAX_LENGTH)
+                  setFormData({ ...formData, emergency_contact_name: value })
+                }}
+                placeholder="Letters only (max 30)"
+              />
+            </FormField>
 
-          <Field label="Contact Phone">
-            <div className="flex rounded-lg border border-neutral-300 bg-white focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/30 shadow-2xs">
-              <span className="inline-flex items-center border-r border-neutral-200 bg-neutral-50 px-2.5 text-xs text-neutral-600 font-medium">
-                +91
-              </span>
-              <input
+            <FormField label="Contact Phone">
+              <Input
                 type="tel"
                 inputMode="numeric"
                 maxLength={PHONE_LENGTH}
@@ -1005,71 +929,68 @@ export default function CreateOnboarding() {
                   const value = e.target.value.replace(/\D/g, '').slice(0, PHONE_LENGTH)
                   setFormData({ ...formData, emergency_contact_phone: value })
                 }}
-                className="min-w-0 flex-1 rounded-r-lg bg-white px-2.5 py-1.5 text-xs text-neutral-800 placeholder-neutral-400 focus:outline-none"
                 placeholder="10-digit number"
+                prefix="+91"
               />
-            </div>
-          </Field>
+            </FormField>
 
-          <Field label="Relation">
-            <input
-              type="text"
-              value={formData.emergency_contact_relation}
-              onChange={(e) => {
-                const value = e.target.value.replace(/[^A-Za-z\s]/g, '')
-                setFormData({ ...formData, emergency_contact_relation: value })
-              }}
-              placeholder="e.g., Spouse, Parent, Sibling"
-              className={inputClass}
-            />
-          </Field>
-        </Section>
+            <FormField label="Relation">
+              <Input
+                value={formData.emergency_contact_relation}
+                onChange={(e) => {
+                  const value = e.target.value.replace(/[^A-Za-z\s]/g, '')
+                  setFormData({ ...formData, emergency_contact_relation: value })
+                }}
+                placeholder="e.g., Spouse, Parent, Sibling"
+              />
+            </FormField>
+          </EntryGrid>
+        </EntrySection>
 
         {/* ---------------- Resume ---------------- */}
-        <Section title="Resume Upload" icon="fa-file-pdf">
-          <Field
-            label="Resume (PDF/DOC)"
-            fullWidth
-            hint={
-              formData.resume ? (
-                `Selected: ${formData.resume.name} (${(formData.resume.size / 1024).toFixed(1)} KB)`
-              ) : (
-                'Max file size 10MB'
-              )
-            }
-          >
-            <input
-              type="file"
-              accept=".pdf,.doc,.docx"
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                if (file) {
-                  if (file.size > 10 * 1024 * 1024) {
-                    setError('File size must be less than 10MB')
-                    return
+        <EntrySection title="Resume Upload" icon="fas fa-file-pdf">
+          <EntryGrid columns={3}>
+            <FormField
+              label="Resume (PDF/DOC)"
+              className="lg:col-span-full"
+              hint={
+                formData.resume ? (
+                  `Selected: ${formData.resume.name} (${(formData.resume.size / 1024).toFixed(1)} KB)`
+                ) : (
+                  'Max file size 10MB'
+                )
+              }
+            >
+              <input
+                type="file"
+                accept=".pdf,.doc,.docx"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  if (file) {
+                    if (file.size > 10 * 1024 * 1024) {
+                      setError('File size must be less than 10MB')
+                      return
+                    }
+                    setFormData({ ...formData, resume: file })
                   }
-                  setFormData({ ...formData, resume: file })
-                }
-              }}
-              className={`${inputClass} file:mr-2.5 file:rounded-md file:border-0 file:bg-primary/10 file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-primary cursor-pointer`}
-            />
-          </Field>
-        </Section>
+                }}
+                className={`${inputClass} file:mr-2.5 file:rounded-md file:border-0 file:bg-primary/10 file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-primary cursor-pointer`}
+              />
+            </FormField>
+          </EntryGrid>
+        </EntrySection>
 
         {/* ---------------- Actions ---------------- */}
-        <div className="flex flex-col-reverse gap-2.5 border-t border-neutral-200/80 pt-4 sm:flex-row sm:justify-end sm:gap-3">
-          <button
-            type="button"
+        <div className="flex flex-col-reverse gap-2.5 border-t border-neutral-200/80 pt-2 sm:flex-row sm:justify-end sm:gap-3">
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => void attemptNavigation('/hrms/onboarding')}
-            className="w-full sm:w-auto inline-flex items-center justify-center rounded-lg border border-neutral-300 bg-white px-4 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50 shadow-2xs transition-colors cursor-pointer"
+            className="w-full sm:w-auto"
           >
             Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full sm:w-auto inline-flex items-center justify-center rounded-lg bg-primary px-5 py-2 text-xs font-medium text-white hover:bg-primary-dark shadow-2xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-          >
+          </Button>
+          <Button size="sm" type="submit" disabled={submitting} className="w-full sm:w-auto">
             {submitting ? (
               <>
                 <i className="fas fa-spinner fa-spin mr-1.5"></i>
@@ -1081,9 +1002,9 @@ export default function CreateOnboarding() {
                 Create Onboarding
               </>
             )}
-          </button>
+          </Button>
         </div>
-      </form>
+      </EntryForm>
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { StageProgress } from '@hrms/recruitment/api/recruitmentService'
+import { Button, FormField, Input, Modal, ModalActions, Select, Textarea } from '@shared/components/ui'
 
 interface StageCompletionModalProps {
   stage: StageProgress
@@ -123,167 +124,179 @@ export default function StageCompletionModal({ stage, onConfirm, onCancel, loadi
     onConfirm({ notes, feedback, doj: finalDoj })
   }
 
-  const inputCls = 'w-full px-3 py-2 border border-neutral-300 rounded-lg text-sm focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none transition-all'
-  const selectCls = inputCls
-  const labelCls = 'block text-xs font-semibold text-neutral-600 mb-1.5'
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onCancel}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 max-h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-neutral-100 flex items-center justify-between flex-shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center">
-              <i className={`fas ${stageType === 'interview' ? 'fa-comments' : stageType === 'verification' ? 'fa-shield-alt' : stageType === 'salary' ? 'fa-rupee-sign' : stageType === 'offer' ? 'fa-file-signature' : 'fa-check-circle'} text-blue-600`}></i>
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-neutral-800">Complete: {stageName}</h2>
-              <p className="text-xs text-neutral-400 capitalize">{stageType.replace('_', ' ')} round</p>
-            </div>
-          </div>
-          <button onClick={onCancel} className="w-8 h-8 rounded-lg hover:bg-neutral-100 flex items-center justify-center text-neutral-400 hover:text-neutral-600 transition-colors cursor-pointer">
-            <i className="fas fa-times"></i>
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="px-6 py-5 overflow-y-auto flex-1 space-y-4">
-          {/* ── Interview Fields ── */}
-          {stageType === 'interview' && (
-            <>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={labelCls}>Interviewer Name</label>
-                  <input value={interviewer} onChange={e => setInterviewer(e.target.value)} className={inputCls} placeholder="e.g. John Doe" />
-                </div>
-                <div>
-                  <label className={labelCls}>Interview Mode</label>
-                  <select value={interviewMode} onChange={e => setInterviewMode(e.target.value)} className={selectCls}>
-                    <option value="in_person">In Person</option>
-                    <option value="video_call">Video Call</option>
-                    <option value="phone_call">Phone Call</option>
-                  </select>
-                </div>
-              </div>
-              <div className="p-4 bg-white rounded-xl border border-neutral-200 shadow-sm space-y-1">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-neutral-400 mb-2 flex items-center gap-2">
-                  <i className="fas fa-star-half-alt text-primary"></i>
-                  Interview Scorecard
-                </p>
-                <RatingInput label="Confidence" value={confidenceRating} onChange={setConfidenceRating} />
-                <RatingInput label="Communication" value={communicationRating} onChange={setCommunicationRating} />
-                <RatingInput label="Professionalism" value={professionalismRating} onChange={setProfessionalismRating} />
-                <RatingInput label="Cultural Fit" value={culturalFitRating} onChange={setCulturalFitRating} />
-              </div>
-
-            </>
-          )}
-
-          {/* ── Verification Fields ── */}
-          {stageType === 'verification' && (
-            <>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={labelCls}>Verification Status</label>
-                  <select value={verificationStatus} onChange={e => setVerificationStatus(e.target.value)} className={selectCls}>
-                    <option value="clear">Clear</option>
-                    <option value="discrepancy">Discrepancy Found</option>
-                    <option value="pending_docs">Pending Documents</option>
-                  </select>
-                </div>
-                <div>
-                  <label className={labelCls}>Verification Method</label>
-                  <select value={verificationMethod} onChange={e => setVerificationMethod(e.target.value)} className={selectCls}>
-                    <option value="internal">Internal</option>
-                    <option value="third_party">Third-Party Agency</option>
-                    <option value="self_declared">Self Declared</option>
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className={labelCls}>Verified By</label>
-                <input value={verifiedBy} onChange={e => setVerifiedBy(e.target.value)} className={inputCls} placeholder="Name of verifier or agency" />
-              </div>
-            </>
-          )}
-
-          {/* ── Salary Negotiation Fields ── */}
-          {stageType === 'salary' && (
-            <>
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className={labelCls}>Current CTC</label>
-                  <input value={currentCTC} onChange={e => setCurrentCTC(e.target.value)} className={inputCls} placeholder="e.g. 8 LPA" />
-                </div>
-                <div>
-                  <label className={labelCls}>Expected CTC</label>
-                  <input value={expectedCTC} onChange={e => setExpectedCTC(e.target.value)} className={inputCls} placeholder="e.g. 12 LPA" />
-                </div>
-                <div>
-                  <label className={labelCls}>Offered CTC</label>
-                  <input value={offeredCTC} onChange={e => setOfferedCTC(e.target.value)} className={inputCls} placeholder="e.g. 10 LPA" />
-                </div>
-              </div>
-              <div>
-                <label className={labelCls}>Negotiation Outcome</label>
-                <select value={negotiationOutcome} onChange={e => setNegotiationOutcome(e.target.value)} className={selectCls}>
-                  <option value="agreed">Candidate Agreed</option>
-                  <option value="counter_offered">Counter Offered</option>
-                  <option value="declined">Candidate Declined</option>
-                </select>
-              </div>
-            </>
-          )}
-
-          {/* ── Offer Letter Fields ── */}
-          {stageType === 'offer' && (
-            <>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={labelCls}>Date of Joining <span className="text-red-500">*</span></label>
-                  <input type="date" value={doj} onChange={e => setDoj(e.target.value)} className={inputCls} />
-                </div>
-                <div>
-                  <label className={labelCls}>Designation</label>
-                  <input value={designation} onChange={e => setDesignation(e.target.value)} className={inputCls} placeholder="e.g. SDE-2" />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={labelCls}>Final Offered CTC</label>
-                  <input value={offerCTC} onChange={e => setOfferCTC(e.target.value)} className={inputCls} placeholder="e.g. 10 LPA" />
-                </div>
-                <div>
-                  <label className={labelCls}>Probation Period</label>
-                  <select value={probationPeriod} onChange={e => setProbationPeriod(e.target.value)} className={selectCls}>
-                    <option value="1 month">1 Month</option>
-                    <option value="3 months">3 Months</option>
-                    <option value="6 months">6 Months</option>
-                  </select>
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* ── Generic / Notes ── */}
-          <div>
-            <label className={labelCls}>Notes / Remarks</label>
-            <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={3} className={inputCls} placeholder="Any observations or feedback..." />
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="px-6 py-4 border-t border-neutral-100 flex items-center justify-end gap-3 flex-shrink-0">
-          <button onClick={onCancel} disabled={loading} className="px-4 py-2.5 rounded-lg text-sm font-medium text-neutral-600 hover:bg-neutral-100 transition-colors cursor-pointer disabled:opacity-50">Cancel</button>
-          <button
+    <Modal
+      isOpen
+      onClose={onCancel}
+      title={<>Complete: {stageName}</>}
+      subtitle={<>{stageType.replace('_', ' ')} round</>}
+      size="md"
+      footer={
+        <ModalActions>
+          <Button type="button" onClick={onCancel} disabled={loading} variant="secondary" size="sm">Cancel</Button>
+          <Button
+            size="sm"
             onClick={handleSubmit}
             disabled={loading || (stageType === 'offer' && !doj)}
-            className="px-5 py-2.5 rounded-lg text-sm font-bold bg-primary text-white hover:bg-primary/80 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center gap-2"
           >
             {loading ? <><i className="fas fa-spinner fa-spin"></i> Processing...</> : <><i className="fas fa-check"></i> Complete Stage</>}
-          </button>
-        </div>
+          </Button>
+        </ModalActions>
+      }
+    >
+      <div className="space-y-3">
+        {/* ── Interview Fields ── */}
+        {stageType === 'interview' && (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Interviewer Name">
+                <Input
+                  value={interviewer}
+                  onChange={e => setInterviewer(e.target.value)}
+                  placeholder="e.g. John Doe"
+                />
+              </FormField>
+              <FormField label="Interview Mode">
+                <Select value={interviewMode} onChange={e => setInterviewMode(e.target.value)}>
+                  <option value="in_person">In Person</option>
+                  <option value="video_call">Video Call</option>
+                  <option value="phone_call">Phone Call</option>
+                </Select>
+              </FormField>
+            </div>
+            <div className="p-3 bg-white rounded-lg border border-neutral-200 shadow-sm space-y-1">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-neutral-400 mb-2 flex items-center gap-2">
+                <i className="fas fa-star-half-alt text-primary"></i>
+                Interview Scorecard
+              </p>
+              <RatingInput label="Confidence" value={confidenceRating} onChange={setConfidenceRating} />
+              <RatingInput label="Communication" value={communicationRating} onChange={setCommunicationRating} />
+              <RatingInput label="Professionalism" value={professionalismRating} onChange={setProfessionalismRating} />
+              <RatingInput label="Cultural Fit" value={culturalFitRating} onChange={setCulturalFitRating} />
+            </div>
+
+          </>
+        )}
+
+        {/* ── Verification Fields ── */}
+        {stageType === 'verification' && (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Verification Status">
+                <Select
+                  value={verificationStatus}
+                  onChange={e => setVerificationStatus(e.target.value)}
+                >
+                  <option value="clear">Clear</option>
+                  <option value="discrepancy">Discrepancy Found</option>
+                  <option value="pending_docs">Pending Documents</option>
+                </Select>
+              </FormField>
+              <FormField label="Verification Method">
+                <Select
+                  value={verificationMethod}
+                  onChange={e => setVerificationMethod(e.target.value)}
+                >
+                  <option value="internal">Internal</option>
+                  <option value="third_party">Third-Party Agency</option>
+                  <option value="self_declared">Self Declared</option>
+                </Select>
+              </FormField>
+            </div>
+            <FormField label="Verified By">
+              <Input
+                value={verifiedBy}
+                onChange={e => setVerifiedBy(e.target.value)}
+                placeholder="Name of verifier or agency"
+              />
+            </FormField>
+          </>
+        )}
+
+        {/* ── Salary Negotiation Fields ── */}
+        {stageType === 'salary' && (
+          <>
+            <div className="grid grid-cols-3 gap-3">
+              <FormField label="Current CTC">
+                <Input
+                  value={currentCTC}
+                  onChange={e => setCurrentCTC(e.target.value)}
+                  placeholder="e.g. 8 LPA"
+                />
+              </FormField>
+              <FormField label="Expected CTC">
+                <Input
+                  value={expectedCTC}
+                  onChange={e => setExpectedCTC(e.target.value)}
+                  placeholder="e.g. 12 LPA"
+                />
+              </FormField>
+              <FormField label="Offered CTC">
+                <Input
+                  value={offeredCTC}
+                  onChange={e => setOfferedCTC(e.target.value)}
+                  placeholder="e.g. 10 LPA"
+                />
+              </FormField>
+            </div>
+            <FormField label="Negotiation Outcome">
+              <Select
+                value={negotiationOutcome}
+                onChange={e => setNegotiationOutcome(e.target.value)}
+              >
+                <option value="agreed">Candidate Agreed</option>
+                <option value="counter_offered">Counter Offered</option>
+                <option value="declined">Candidate Declined</option>
+              </Select>
+            </FormField>
+          </>
+        )}
+
+        {/* ── Offer Letter Fields ── */}
+        {stageType === 'offer' && (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Date of Joining" required>
+                <Input type="date" value={doj} onChange={e => setDoj(e.target.value)} />
+              </FormField>
+              <FormField label="Designation">
+                <Input
+                  value={designation}
+                  onChange={e => setDesignation(e.target.value)}
+                  placeholder="e.g. SDE-2"
+                />
+              </FormField>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Final Offered CTC">
+                <Input
+                  value={offerCTC}
+                  onChange={e => setOfferCTC(e.target.value)}
+                  placeholder="e.g. 10 LPA"
+                />
+              </FormField>
+              <FormField label="Probation Period">
+                <Select value={probationPeriod} onChange={e => setProbationPeriod(e.target.value)}>
+                  <option value="1 month">1 Month</option>
+                  <option value="3 months">3 Months</option>
+                  <option value="6 months">6 Months</option>
+                </Select>
+              </FormField>
+            </div>
+          </>
+        )}
+
+        {/* ── Generic / Notes ── */}
+        <FormField label="Notes / Remarks">
+          <Textarea
+            value={notes}
+            onChange={e => setNotes(e.target.value)}
+            rows={3}
+            placeholder="Any observations or feedback..."
+          />
+        </FormField>
       </div>
-    </div>
+    </Modal>
   )
 }

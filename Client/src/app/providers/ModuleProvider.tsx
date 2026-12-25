@@ -15,7 +15,7 @@ import {
 } from '@shared/utils/resolveHomeRoute'
 import { hasRolePrefix, toCanonicalPath } from '@shared/utils/canonicalRoutes'
 
-const PUBLIC_PATHS = new Set(['/login', '/privacy', '/terms', '/support'])
+const PUBLIC_PATHS = new Set(['/login', '/hospital/login', '/privacy', '/terms', '/support'])
 
 export function ModuleProvider({ children }: { children: ReactNode }) {
   const location = useLocation()
@@ -43,6 +43,9 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
     if (pathname.startsWith('/accounts')) {
       return 'accounts'
     }
+    if (pathname.startsWith('/hospital')) {
+      return 'hospital'
+    }
     return 'crm'
   }, [])
 
@@ -50,7 +53,7 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
     const pathname = location.pathname
     const fullPath = `${pathname}${location.search}`
 
-    if (PUBLIC_PATHS.has(pathname)) {
+    if (PUBLIC_PATHS.has(pathname) || pathname.startsWith('/dr/')) {
       return
     }
 

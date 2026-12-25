@@ -5,6 +5,7 @@ import { WebsiteManagementService, type Website } from '@crm/inventory/api/websi
 import { formatDate } from '@shared/utils/dateFormat';
 import { API_BASE_URL } from '@core/http/api';
 import { toast } from 'sonner';
+import { PageHeader } from '@shared/components/ui';
 
 export default function WebsiteIntegrations() {
   const { data: user, loading: profileLoading } = useProfile();
@@ -75,12 +76,10 @@ export default function WebsiteIntegrations() {
     <div className="mx-auto w-full max-w-7xl">
       
       <div className="mb-8">
-        <div className="flex items-center mb-2">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-globe text-white text-xl"></i>
-          </div>
-          <h1 className="text-4xl font-bold text-neutral-800">Website Integrations</h1>
-        </div>
+        <PageHeader
+          title="Website Integrations"
+          icon="fas fa-globe"
+        />
         <p className="text-neutral-600 text-lg mb-6">
           Capture leads directly from your website forms and landing pages
         </p>

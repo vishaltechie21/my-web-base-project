@@ -10,6 +10,7 @@ import Swal from 'sweetalert2';
 import RuleSelectionModal from '@crm/integrations/components/RuleSelectionModal';
 import PlatformConfigModal from '@crm/integrations/components/PlatformConfigModal';
 import { API_BASE_URL } from '@core/http/api';
+import { PageHeader } from '@shared/components/ui';
 
 interface MetaWebhookConfigRow {
   id: string;
@@ -497,12 +498,10 @@ export default function AdPlatforms() {
     <div className="mx-auto w-full max-w-7xl">
       
       <div className="mb-8">
-        <div className="flex items-center mb-2">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-bullhorn text-white text-xl"></i>
-          </div>
-          <h1 className="text-4xl font-bold text-neutral-800">Ad Platforms</h1>
-        </div>
+        <PageHeader
+          title="Ad Platforms"
+          icon="fas fa-bullhorn"
+        />
         <p className="text-neutral-600 text-lg">
           Connect your advertising platforms to automatically import leads into your CRM
         </p>

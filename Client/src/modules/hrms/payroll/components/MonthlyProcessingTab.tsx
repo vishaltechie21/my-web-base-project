@@ -18,6 +18,7 @@ import { PayrollRunService } from '../api/payrollRunService';
 import { PayslipService } from '../api/payslipService';
 import { generateDynamicPayslipPDF } from '../utils/payslipPdfGenerator';
 import PayslipModal from './PayslipModal';
+import { Button, FormField, Input, Modal } from '@shared/components/ui';
 
 interface MonthlyProcessingTabProps {
   organizationId: string;
@@ -899,114 +900,77 @@ export default function MonthlyProcessingTab({
 
       {/* Edit Paid Days / LOP / OT Modal */}
       {editingRow && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden">
-            <div className="bg-[#F4FBF9] border-b border-[#E2F2EE] px-5 py-3.5 flex items-center justify-between shrink-0">
-              <div>
-                <h3 className="text-sm font-bold text-neutral-900">
-                  Adjust Days & Overtime — {editingRow.employee?.name}
-                </h3>
-                <p className="text-[11px] text-neutral-500">
-                  Recalculates pro-rata earnings, statutory deductions & run totals immediately
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingRow(null)}
-                className="text-neutral-400 hover:text-neutral-700 cursor-pointer"
-              >
-                <i className="fas fa-times" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveOverrides} className="p-5 space-y-3 text-xs overflow-y-auto">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">
-                    Paid Days (Max {editingRow.days_in_month})
-                  </label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    min={0}
-                    max={editingRow.days_in_month}
-                    value={editPaidDays}
-                    onChange={(e) => {
-                      const val = Number(e.target.value || 0);
-                      setEditPaidDays(e.target.value);
-                      setEditLopDays(String(Math.max(0, editingRow.days_in_month - val)));
-                    }}
-                    className="w-full px-3 py-2 border border-neutral-200 rounded-lg"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-rose-600 mb-1">LOP / Unpaid Days</label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    min={0}
-                    max={editingRow.days_in_month}
-                    value={editLopDays}
-                    onChange={(e) => {
-                      const val = Number(e.target.value || 0);
-                      setEditLopDays(e.target.value);
-                      setEditPaidDays(String(Math.max(0, editingRow.days_in_month - val)));
-                    }}
-                    className="w-full px-3 py-2 border border-rose-200 rounded-lg"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">Present Days</label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    min={0}
-                    value={editPresentDays}
-                    onChange={(e) => setEditPresentDays(e.target.value)}
-                    className="w-full px-3 py-2 border border-neutral-200 rounded-lg"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">Overtime Hours</label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    min={0}
-                    value={editOtHours}
-                    onChange={(e) => setEditOtHours(e.target.value)}
-                    className="w-full px-3 py-2 border border-neutral-200 rounded-lg"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block font-semibold text-neutral-700 mb-1">Payroll Remarks</label>
-                <input
-                  type="text"
-                  value={editNotes}
-                  onChange={(e) => setEditNotes(e.target.value)}
-                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg"
+        <Modal
+          isOpen
+          onClose={() => setEditingRow(null)}
+          title={<>Adjust Days & Overtime — {editingRow.employee?.name}</>}
+          subtitle="Recalculates pro-rata earnings, statutory deductions & run totals immediately"
+          size="sm"
+          closeOnBackdrop={false}
+        >
+          <form onSubmit={handleSaveOverrides} className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label={<>Paid Days (Max {editingRow.days_in_month})</>}>
+                <Input
+                  type="number"
+                  step="0.5"
+                  min={0}
+                  max={editingRow.days_in_month}
+                  value={editPaidDays}
+                  onChange={(e) => {
+                    const val = Number(e.target.value || 0);
+                    setEditPaidDays(e.target.value);
+                    setEditLopDays(String(Math.max(0, editingRow.days_in_month - val)));
+                  }}
                 />
-              </div>
+              </FormField>
+              <FormField label="LOP / Unpaid Days">
+                <Input
+                  type="number"
+                  step="0.5"
+                  min={0}
+                  max={editingRow.days_in_month}
+                  value={editLopDays}
+                  onChange={(e) => {
+                    const val = Number(e.target.value || 0);
+                    setEditLopDays(e.target.value);
+                    setEditPaidDays(String(Math.max(0, editingRow.days_in_month - val)));
+                  }}
+                />
+              </FormField>
+              <FormField label="Present Days">
+                <Input
+                  type="number"
+                  step="0.5"
+                  min={0}
+                  value={editPresentDays}
+                  onChange={(e) => setEditPresentDays(e.target.value)}
+                />
+              </FormField>
+              <FormField label="Overtime Hours">
+                <Input
+                  type="number"
+                  step="0.5"
+                  min={0}
+                  value={editOtHours}
+                  onChange={(e) => setEditOtHours(e.target.value)}
+                />
+              </FormField>
+            </div>
+            <FormField label="Payroll Remarks">
+              <Input value={editNotes} onChange={(e) => setEditNotes(e.target.value)} />
+            </FormField>
 
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setEditingRow(null)}
-                  className="px-4 py-2 rounded-xl border border-neutral-200 font-semibold cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={overrideMutation.isPending}
-                  className="px-4 py-2 rounded-xl bg-[#0D9488] text-white font-semibold cursor-pointer"
-                >
-                  {overrideMutation.isPending ? 'Recalculating...' : 'Apply & Recalculate'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="pt-2 flex justify-end gap-2">
+              <Button variant="secondary" size="sm" onClick={() => setEditingRow(null)}>
+                Cancel
+              </Button>
+              <Button size="sm" type="submit" disabled={overrideMutation.isPending}>
+                {overrideMutation.isPending ? 'Recalculating...' : 'Apply & Recalculate'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {/* Payslip Preview & PDF Download Modal */}

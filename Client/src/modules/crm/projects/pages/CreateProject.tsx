@@ -8,9 +8,10 @@ import { ProjectAgentService } from '@shared/api/projectAgentService'
 import { RuleManagementService } from '@crm/integrations/api/ruleManagementService'
 import type { CreateProjectData, CreateBlockData } from '@shared/types/project'
 import type { Agent } from '@crm/lead-management/types'
-import { NumberInput } from '@shared/components/NumberInput'
 import Swal from 'sweetalert2'
 import { usePermissions } from '@core/auth/permissions-context'
+import { Button, FormField, Input, Textarea, PageHeader, EntryForm } from '@shared/components/ui'
+import { EntrySection } from '@shared/components/workbench'
 
 export default function CreateProject() {
   const navigate = useNavigate()
@@ -811,389 +812,204 @@ export default function CreateProject() {
     <div className="bg-neutral-50">
       <div className="mx-auto w-full max-w-7xl">
         
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center">
-              <button
-                type="button"
-                onClick={handleBack}
-                className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
-                title="Back to Projects"
-              >
-                <i className="fas fa-arrow-left text-xl"></i>
-              </button>
-              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <i className="fas fa-warehouse text-white text-xl"></i>
-              </div>
-              <div>
-                <h1 className="text-4xl font-bold text-neutral-800 mb-2">Create Project</h1>
-                <p className="text-neutral-600 text-lg">Add a new real estate project to your inventory</p>
-              </div>
-            </div>
-          </div>
-        </div>
+        <PageHeader
+          title="Create Project"
+          subtitle="Add a new real estate project to your inventory"
+          icon="fas fa-warehouse"
+          onBack={() => void handleBack()}
+        />
 
         <div>
-          <form
+          <EntryForm
             id="project-form"
             onSubmit={handleSubmit}
-            className="bg-background-secondary rounded-2xl shadow-lg border border-neutral-200"
-            aria-labelledby="form-title"
+            aria-label="Create project"
             noValidate
           >
-            <div className="px-8 py-5 border-b border-neutral-200 bg-neutral-50">
-              <h2 id="form-title" className="text-lg font-bold text-neutral-900 flex items-center">
-                <i className="fas fa-warehouse text-primary mr-3"></i>
-                Project Information
-              </h2>
-              <p className="text-sm text-neutral-600 mt-1 ml-8">Basic details about the project</p>
-            </div>
-
-            <div className="px-8 py-6">
-              <div className="space-y-6">
+            <EntrySection title="Project Information" icon="fas fa-warehouse">
+              <div className="px-3 py-2">
+                <div className="space-y-2">
                 
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-3">
-                    Project Logo
-                  </label>
-                  <div className="flex items-center gap-6">
-                    <div className="relative group">
-                      <div className={`w-24 h-24 rounded-2xl border-2 border-dashed flex items-center justify-center overflow-hidden transition-all duration-200 ${logoPreview ? 'border-primary/50 bg-primary/5' : 'border-neutral-300 bg-neutral-50 hover:border-primary/50'}`}>
-                        {logoPreview ? (
-                          <img src={logoPreview} alt="Project Logo" className="w-full h-full object-contain" />
-                        ) : (
-                          <i className="fas fa-image text-3xl text-neutral-400 group-hover:text-primary/50"></i>
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-700 mb-3">
+                      Project Logo
+                    </label>
+                    <div className="flex items-center gap-3">
+                      <div className="relative group">
+                        <div className={`w-24 h-24 rounded-2xl border-2 border-dashed flex items-center justify-center overflow-hidden transition-all duration-200 ${logoPreview ? 'border-primary/50 bg-primary/5' : 'border-neutral-300 bg-neutral-50 hover:border-primary/50'}`}>
+                          {logoPreview ? (
+                            <img src={logoPreview} alt="Project Logo" className="w-full h-full object-contain" />
+                          ) : (
+                            <i className="fas fa-image text-3xl text-neutral-400 group-hover:text-primary/50"></i>
+                          )}
+                        </div>
+                        {logoPreview && (
+                          <button
+                            type="button"
+                            onClick={handleRemoveLogo}
+                            className="absolute -top-2 -right-2 w-7 h-7 bg-error text-white rounded-full flex items-center justify-center shadow-lg hover:bg-error-dark transition-colors cursor-pointer"
+                            title="Remove Logo"
+                          >
+                            <i className="fas fa-times text-xs"></i>
+                          </button>
                         )}
                       </div>
-                      {logoPreview && (
-                        <button
-                          type="button"
-                          onClick={handleRemoveLogo}
-                          className="absolute -top-2 -right-2 w-7 h-7 bg-error text-white rounded-full flex items-center justify-center shadow-lg hover:bg-error-dark transition-colors cursor-pointer"
-                          title="Remove Logo"
+                      <div className="flex flex-col gap-2">
+                        <label 
+                          className="inline-flex items-center px-4 py-2 bg-white border border-neutral-300 rounded-lg text-sm font-semibold text-neutral-700 hover:bg-neutral-50 hover:border-primary transition-all cursor-pointer shadow-sm"
                         >
-                          <i className="fas fa-times text-xs"></i>
-                        </button>
-                      )}
-                    </div>
-                    <div className="flex flex-col gap-2">
-                      <label 
-                        className="inline-flex items-center px-4 py-2 bg-white border border-neutral-300 rounded-lg text-sm font-semibold text-neutral-700 hover:bg-neutral-50 hover:border-primary transition-all cursor-pointer shadow-sm"
-                      >
-                        <i className="fas fa-upload mr-2 text-primary"></i>
-                        {logoPreview ? 'Change Logo' : 'Upload Logo'}
-                        <input
-                          type="file"
-                          className="hidden"
-                          accept="image/*"
-                          onChange={handleLogoChange}
-                        />
-                      </label>
+                          <i className="fas fa-upload mr-2 text-primary"></i>
+                          {logoPreview ? 'Change Logo' : 'Upload Logo'}
+                          <input
+                            type="file"
+                            className="hidden"
+                            accept="image/*"
+                            onChange={handleLogoChange}
+                          />
+                        </label>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-              <div className="space-y-4">
-                <div>
-                  <label htmlFor="name" className="block text-sm font-medium text-neutral-700 mb-1">
-                    Project Name<span className="text-error"> *</span>
-                  </label>
-                  <input
-                    id="name"
-                    type="text"
-                    value={formData.name}
-                    onChange={(e) => updateField('name', e.target.value)}
-                    onBlur={(e) => {
-                      const error = validateProjectName(e.target.value)
-                      if (error) {
-                        setErrors(prev => ({ ...prev, name: error }))
-                      } else {
-                        setErrors(prev => {
-                          const newErrors = { ...prev }
-                          delete newErrors.name
-                          return newErrors
-                        })
-                      }
-                    }}
-                    maxLength={MAX_PROJECT_NAME_LENGTH}
-                    placeholder="e.g., Green Valley Residency"
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors?.name ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
-                    aria-invalid={!!errors?.name}
-                    aria-describedby={errors?.name ? 'name-error' : undefined}
-                    required
-                  />
-                  {errors?.name && (
-                    <p id="name-error" className="text-xs text-error mt-1" role="alert">
-                      {errors.name}
-                    </p>
-                  )}
-                  {!errors?.name && (
-                    <p className="text-xs text-neutral-500 mt-1">
-                      Must contain at least one letter. Max {MAX_PROJECT_NAME_LENGTH} characters.
-                    </p>
-                  )}
-                </div>
-
-                
-                <div>
-                  <label htmlFor="description" className="block text-sm font-medium text-neutral-700 mb-1">
-                    Description
-                  </label>
-                  <textarea
-                    id="description"
-                    value={formData.description || ''}
-                    onChange={(e) => updateField('description', e.target.value)}
-                    onBlur={(e) => {
-                      const error = validateDescription(e.target.value)
-                      if (error) {
-                        setErrors(prev => ({ ...prev, description: error }))
-                      } else {
-                        setErrors(prev => {
-                          const newErrors = { ...prev }
-                          delete newErrors.description
-                          return newErrors
-                        })
-                      }
-                    }}
-                    maxLength={MAX_DESCRIPTION_LENGTH}
-                    placeholder="Enter project description (optional)"
-                    rows={4}
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-none ${errors?.description ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
-                    aria-invalid={!!errors?.description}
-                    aria-describedby={errors?.description ? 'description-error' : undefined}
-                  />
-                  {errors?.description && (
-                    <p id="description-error" className="text-xs text-error mt-1" role="alert">
-                      {errors?.description}
-                    </p>
-                  )}
-                  {!errors?.description && formData.description && (
-                    <p className="text-xs text-neutral-500 mt-1">
-                      {formData.description.length}/{MAX_DESCRIPTION_LENGTH} characters
-                    </p>
-                  )}
-                </div>
-
-                
-                <div>
-                  <label htmlFor="address" className="block text-sm font-medium text-neutral-700 mb-1">
-                    Project Address<span className="text-error"> *</span>
-                  </label>
-                  <textarea
-                    id="address"
-                    value={formData.address}
-                    onChange={(e) => updateField('address', e.target.value)}
-                    onBlur={(e) => {
-                      const error = validateProjectAddress(e.target.value)
-                      if (error) {
-                        setErrors(prev => ({ ...prev, address: error }))
-                      } else {
-                        setErrors(prev => {
-                          const newErrors = { ...prev }
-                          delete newErrors.address
-                          return newErrors
-                        })
-                      }
-                    }}
-                    maxLength={MAX_ADDRESS_LENGTH}
-                    placeholder="e.g., 123 Main Street, City, State, ZIP"
-                    rows={3}
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-none ${errors?.address ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
-                    aria-invalid={!!errors?.address}
-                    aria-describedby={errors?.address ? 'address-error' : undefined}
-                    required
-                  />
-                  {errors?.address && (
-                    <p id="address-error" className="text-xs text-error mt-1" role="alert">
-                      {errors?.address}
-                    </p>
-                  )}
-                  {!errors?.address && formData.address.length < MAX_ADDRESS_LENGTH && (
-                    <p className="text-xs text-neutral-500 mt-1">
-                      Enter a proper address with street name, city, state, and ZIP code
-                    </p>
-                  )}
-                </div>
-
-                
-                <div>
-                  <label htmlFor="number_of_plots" className="block text-sm font-medium text-neutral-700 mb-1">
-                    Number of Units<span className="text-error"> *</span>
-                  </label>
-                  <NumberInput
-                    id="number_of_plots"
-                    value={formData.number_of_plots || ''}
-                    onFocus={(e) => {
-                      // Auto-select all text when input is focused for better UX
-                      e.target.select()
-                    }}
-                    onChange={(e) => {
-                      const inputValue = e.target.value
-                      // Allow empty string, 0, or valid positive numbers
-                      if (inputValue === '') {
-                        updateField('number_of_plots', 0)
-                      } else {
-                        // Limit to 4 characters first (since 9999 is max)
-                        if (inputValue.length > 4) {
-                          return
-                        }
-                        const numValue = parseInt(inputValue, 10)
-                        // Allow 0 and positive numbers, but strictly enforce MAX_PLOTS
-                        if (!isNaN(numValue) && numValue >= 0) {
-                          if (numValue <= MAX_PLOTS) {
-                            updateField('number_of_plots', numValue)
-                            // Show error if limit reached
-                            if (numValue === MAX_PLOTS) {
-                              setErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
-                            } else {
-                              // Clear error if below limit
-                              setErrors(prev => {
-                                const newErrors = { ...prev }
-                                delete newErrors.number_of_plots
-                                return newErrors
-                              })
-                            }
+                  <div className="space-y-2">
+                    <FormField
+                      label="Project Name"
+                      htmlFor="name"
+                      required
+                      error={(errors?.name) ? errors.name : undefined}
+                    >
+                      <Input
+                        id="name"
+                        value={formData.name}
+                        onChange={(e) => updateField('name', e.target.value)}
+                        onBlur={(e) => {
+                          const error = validateProjectName(e.target.value)
+                          if (error) {
+                            setErrors(prev => ({ ...prev, name: error }))
+                          } else {
+                            setErrors(prev => {
+                              const newErrors = { ...prev }
+                              delete newErrors.name
+                              return newErrors
+                            })
                           }
-                        }
-                      }
-                    }}
-                    onBlur={(e) => {
-                      const val = parseInt(e.target.value, 10)
-                      if (!isNaN(val) && val < 1) {
-                        setErrors(prev => ({ ...prev, number_of_plots: 'Number of units must be at least 1' }))
-                      } else if (!isNaN(val) && val === MAX_PLOTS) {
-                        setErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
-                      } else {
-                        setErrors(prev => {
-                          const newErrors = { ...prev }
-                          delete newErrors.number_of_plots
-                          return newErrors
-                        })
-                      }
-                    }}
-                    min={0}
-                    placeholder="e.g., 20"
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors?.number_of_plots ? 'border-error focus:ring-error/20' : ''}`}
-                    aria-invalid={!!errors?.number_of_plots}
-                    aria-describedby={errors?.number_of_plots ? 'number_of_plots-error' : undefined}
-                    required
-                  />
-                  {errors?.number_of_plots && (
-                    <p id="number_of_plots-error" className="text-xs text-error mt-1" role="alert">
-                      {errors.number_of_plots}
-                    </p>
-                  )}
-                  {formData.number_of_plots > 0 && !hasBlocks && (() => {
-                    const gridDims = calculateGridDimensions(formData.number_of_plots)
-                    return (
-                      <p className="text-xs text-neutral-500 mt-1">
-                        This will create a {gridDims.rows}×{gridDims.cols} grid layout with exactly {formData.number_of_plots} units
-                      </p>
-                    )
-                  })()}
-                </div>
-
-                
-                <div className="border border-dashed border-neutral-200 rounded-xl p-6 bg-white">
-                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <h3 className="text-lg font-semibold text-neutral-900 flex items-center">
-                        <i className="fas fa-th-large text-primary mr-3"></i>
-                        Sections & Blocks
-                      </h3>
-                      <p className="text-sm text-neutral-600 mt-1">
-                        Divide units into manageable sections (blocks/towers/wings). Ensure the total units across all sections equals the project total.
-                      </p>
-                      <p className={`text-sm mt-2 ${isBlockAllocationValid ? 'text-success' : 'text-error'}`}>
-                        Total Allocated: {totalBlockPlots} / {formData.number_of_plots || 0} units
-                      </p>
-                      {formData.number_of_plots > 0 && remainingPlots > 0 && hasBlocks && (
-                        <p className="text-xs text-warning mt-1">
-                          {remainingPlots} units still need to be allocated.
+                        }}
+                        maxLength={MAX_PROJECT_NAME_LENGTH}
+                        placeholder="e.g., Green Valley Residency"
+                        required
+                        invalid={!!errors?.name}
+                      />
+                      {!errors?.name && (
+                        <p className="text-xs text-neutral-500 mt-1">
+                          Must contain at least one letter. Max {MAX_PROJECT_NAME_LENGTH} characters.
                         </p>
                       )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleToggleBlockForm}
-                      className="self-start px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer disabled:opacity-50"
-                      disabled={!formData.number_of_plots || formData.number_of_plots < 1}
+                    </FormField>
+
+                
+                    <FormField label="Description" htmlFor="description" error={errors?.description}>
+                      <Textarea
+                        id="description"
+                        value={formData.description || ''}
+                        onChange={(e) => updateField('description', e.target.value)}
+                        onBlur={(e) => {
+                          const error = validateDescription(e.target.value)
+                          if (error) {
+                            setErrors(prev => ({ ...prev, description: error }))
+                          } else {
+                            setErrors(prev => {
+                              const newErrors = { ...prev }
+                              delete newErrors.description
+                              return newErrors
+                            })
+                          }
+                        }}
+                        maxLength={MAX_DESCRIPTION_LENGTH}
+                        placeholder="Enter project description (optional)"
+                        rows={4}
+                        invalid={!!errors?.description}
+                        className="resize-none"
+                      />
+                      {!errors?.description && formData.description && (
+                        <p className="text-xs text-neutral-500 mt-1">
+                          {formData.description.length}/{MAX_DESCRIPTION_LENGTH} characters
+                        </p>
+                      )}
+                    </FormField>
+
+                
+                    <FormField
+                      label="Project Address"
+                      htmlFor="address"
+                      required
+                      error={errors?.address}
                     >
-                      <i className="fas fa-plus mr-2"></i>
-                      {showBlockForm ? 'Hide Section Form' : 'Add Section'}
-                    </button>
-                  </div>
+                      <Textarea
+                        id="address"
+                        value={formData.address}
+                        onChange={(e) => updateField('address', e.target.value)}
+                        onBlur={(e) => {
+                          const error = validateProjectAddress(e.target.value)
+                          if (error) {
+                            setErrors(prev => ({ ...prev, address: error }))
+                          } else {
+                            setErrors(prev => {
+                              const newErrors = { ...prev }
+                              delete newErrors.address
+                              return newErrors
+                            })
+                          }
+                        }}
+                        maxLength={MAX_ADDRESS_LENGTH}
+                        placeholder="e.g., 123 Main Street, City, State, ZIP"
+                        rows={3}
+                        required
+                        invalid={!!errors?.address}
+                        className="resize-none"
+                      />
+                      {!errors?.address && formData.address.length < MAX_ADDRESS_LENGTH && (
+                        <p className="text-xs text-neutral-500 mt-1">
+                          Enter a proper address with street name, city, state, and ZIP code
+                        </p>
+                      )}
+                    </FormField>
 
-                  {blockSectionError && (
-                    <div className="mt-4 bg-error-light border border-error-light rounded-lg p-3 text-sm text-error">
-                      {blockSectionError}
-                    </div>
-                  )}
-
-                  {showBlockForm && (
-                    <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-                      <div>
-                        <label className="block text-sm font-medium text-neutral-700 mb-1">
-                          Section Name (Block/Tower)<span className="text-error"> *</span>
-                        </label>
-                        <input
-                          type="text"
-                          value={blockForm.name}
-                          onChange={(e) => handleBlockFieldChange('name', e.target.value)}
-                          onBlur={(e) => {
-                            const error = validateBlockName(e.target.value)
-                            if (error) {
-                              setBlockFormErrors(prev => ({ ...prev, name: error }))
-                            } else {
-                              setBlockFormErrors(prev => {
-                                const newErrors = { ...prev }
-                                delete newErrors.name
-                                return newErrors
-                              })
-                            }
-                          }}
-                          maxLength={MAX_BLOCK_NAME_LENGTH}
-                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors?.name ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
-                          placeholder="e.g., Tower A"
-                          disabled={!formData.number_of_plots}
-                          aria-invalid={!!blockFormErrors?.name}
-                          aria-describedby={blockFormErrors?.name ? 'block-name-error' : undefined}
-                        />
-                        {blockFormErrors?.name && (
-                          <p id="block-name-error" className="text-xs text-error mt-1" role="alert">
-                            {blockFormErrors?.name}
-                          </p>
-                        )}
-                        {!blockFormErrors?.name && (
-                          <p className="text-xs text-neutral-500 mt-1">
-                            Must contain at least one letter. Max {MAX_BLOCK_NAME_LENGTH} characters.
-                          </p>
-                        )}
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-medium text-neutral-700 mb-1">
-                          Number of Units<span className="text-error"> *</span>
-                        </label>
-                        <NumberInput
-                          value={blockForm.number_of_plots || ''}
-                          min={0}
-                          onChange={(e) => {
-                            let inputValue = e.target.value
-                            // Limit to 4 characters first
+                
+                    <FormField
+                      label="Number of Units"
+                      htmlFor="number_of_plots"
+                      required
+                      error={(errors?.number_of_plots) ? errors.number_of_plots : undefined}
+                    >
+                      <Input
+                        type="number"
+                        id="number_of_plots"
+                        value={formData.number_of_plots || ''}
+                        onFocus={(e) => {
+                          // Auto-select all text when input is focused for better UX
+                          e.target.select()
+                        }}
+                        onChange={(e) => {
+                          const inputValue = e.target.value
+                          // Allow empty string, 0, or valid positive numbers
+                          if (inputValue === '') {
+                            updateField('number_of_plots', 0)
+                          } else {
+                            // Limit to 4 characters first (since 9999 is max)
                             if (inputValue.length > 4) {
-                              inputValue = inputValue.slice(0, 4)
+                              return
                             }
-                            const val = Number(inputValue)
-                            if (!isNaN(val) && val >= 0) {
-                              if (val <= MAX_PLOTS) {
-                                handleBlockNumberPlotsChange(val)
+                            const numValue = parseInt(inputValue, 10)
+                            // Allow 0 and positive numbers, but strictly enforce MAX_PLOTS
+                            if (!isNaN(numValue) && numValue >= 0) {
+                              if (numValue <= MAX_PLOTS) {
+                                updateField('number_of_plots', numValue)
                                 // Show error if limit reached
-                                if (val === MAX_PLOTS) {
-                                  setBlockFormErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
+                                if (numValue === MAX_PLOTS) {
+                                  setErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
                                 } else {
                                   // Clear error if below limit
-                                  setBlockFormErrors(prev => {
+                                  setErrors(prev => {
                                     const newErrors = { ...prev }
                                     delete newErrors.number_of_plots
                                     return newErrors
@@ -1201,350 +1017,471 @@ export default function CreateProject() {
                                 }
                               }
                             }
-                          }}
-                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors?.number_of_plots ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
-                          placeholder="e.g., 10"
-                          disabled={!formData.number_of_plots}
-                          onBlur={(e) => {
-                            const val = parseInt(e.target.value, 10)
-                            if (!isNaN(val) && val < 1) {
-                              setBlockFormErrors(prev => ({ ...prev, number_of_plots: 'Number of units must be at least 1' }))
-                            } else if (!isNaN(val) && val === MAX_PLOTS) {
-                              setBlockFormErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
-                            } else {
-                              setBlockFormErrors(prev => {
-                                const newErrors = { ...prev }
-                                delete newErrors.number_of_plots
-                                return newErrors
-                              })
-                            }
-                          }}
-                        />
-                        {blockFormErrors?.number_of_plots && <p className="text-xs text-error mt-1">{blockFormErrors?.number_of_plots}</p>}
-                      </div>
-
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="block text-sm font-medium text-neutral-700">
-                            Grid Rows<span className="text-error"> *</span>
-                          </label>
-                          {blockForm.number_of_plots > 0 && (() => {
-                            const suggested = calculateGridDimensions(blockForm.number_of_plots)
-                            const currentCapacity = (blockForm.grid_rows || 0) * (blockForm.grid_cols || 0)
-                            const isOptimal = blockForm.grid_rows === suggested.rows && blockForm.grid_cols === suggested.cols
-                            if (!isOptimal && currentCapacity >= blockForm.number_of_plots) {
-                              return (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setBlockForm(prev => ({
-                                      ...prev,
-                                      grid_rows: suggested.rows,
-                                      grid_cols: suggested.cols
-                                    }))
-                                    if (blockFormErrors?.grid_rows) {
-                                      setBlockFormErrors(prev => ({ ...prev, grid_rows: undefined }))
-                                    }
-                                  }}
-                                  className="text-xs text-primary hover:text-primary-dark font-medium"
-                                  title={`Use optimal grid: ${suggested.rows}×${suggested.cols}`}
-                                >
-                                  Use {suggested.rows}×{suggested.cols}
-                                </button>
-                              )
-                            }
-                            return null
-                          })()}
-                        </div>
-                        <NumberInput
-                          value={blockForm.grid_rows || ''}
-                          min={0}
-                          onChange={(e) => handleBlockFieldChange('grid_rows', Number(e.target.value))}
-                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors?.grid_rows ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
-                          placeholder="e.g., 4"
-                          disabled={!formData.number_of_plots}
-                        />
-                        {blockFormErrors?.grid_rows && <p className="text-xs text-error mt-1">{blockFormErrors?.grid_rows}</p>}
-                        {blockForm.number_of_plots > 0 && blockForm.grid_rows && blockForm.grid_cols && (() => {
-                          const capacity = blockForm.grid_rows * blockForm.grid_cols
-                          const suggested = calculateGridDimensions(blockForm.number_of_plots)
-                          if (capacity >= blockForm.number_of_plots && (blockForm.grid_rows !== suggested.rows || blockForm.grid_cols !== suggested.cols)) {
-                            return (
-                              <p className="text-xs text-neutral-500 mt-1">
-                                Grid: {capacity} cells ({blockForm.number_of_plots} units) • Suggested: {suggested.rows}×{suggested.cols}
-                              </p>
-                            )
                           }
-                          return null
-                        })()}
-                      </div>
+                        }}
+                        onBlur={(e) => {
+                          const val = parseInt(e.target.value, 10)
+                          if (!isNaN(val) && val < 1) {
+                            setErrors(prev => ({ ...prev, number_of_plots: 'Number of units must be at least 1' }))
+                          } else if (!isNaN(val) && val === MAX_PLOTS) {
+                            setErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
+                          } else {
+                            setErrors(prev => {
+                              const newErrors = { ...prev }
+                              delete newErrors.number_of_plots
+                              return newErrors
+                            })
+                          }
+                        }}
+                        min={0}
+                        placeholder="e.g., 20"
+                        required
+                        invalid={!!errors?.number_of_plots}
+                      />
+                      {formData.number_of_plots > 0 && !hasBlocks && (() => {
+                        const gridDims = calculateGridDimensions(formData.number_of_plots)
+                        return (
+                          <p className="text-xs text-neutral-500 mt-1">
+                            This will create a {gridDims.rows}×{gridDims.cols} grid layout with exactly {formData.number_of_plots} units
+                          </p>
+                        )
+                      })()}
+                    </FormField>
 
-                      <div>
-                        <label className="block text-sm font-medium text-neutral-700 mb-1">
-                          Grid Columns<span className="text-error"> *</span>
-                        </label>
-                        <NumberInput
-                          value={blockForm.grid_cols || ''}
-                          min={0}
-                          onChange={(e) => handleBlockFieldChange('grid_cols', Number(e.target.value))}
-                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors?.grid_cols ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
-                          placeholder="e.g., 5"
-                          disabled={!formData.number_of_plots}
-                        />
-                        {blockFormErrors?.grid_cols && <p className="text-xs text-error mt-1">{blockFormErrors?.grid_cols}</p>}
-                      </div>
-
-                      <div className="md:col-span-2 flex flex-wrap gap-3">
-                        <button
-                          type="button"
-                          onClick={handleAddBlockAndClose}
-                          className="px-5 py-2 bg-success text-white rounded-lg hover:bg-success-dark focus:outline-none focus:ring-2 focus:ring-success focus:ring-offset-2 transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                
+                    <div className="border border-dashed border-neutral-200 rounded-lg p-3 bg-white">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                          <h3 className="text-sm font-semibold text-neutral-900 flex items-center">
+                            <i className="fas fa-th-large text-primary mr-3"></i>
+                            Sections & Blocks
+                          </h3>
+                          <p className="text-sm text-neutral-600 mt-1">
+                            Divide units into manageable sections (blocks/towers/wings). Ensure the total units across all sections equals the project total.
+                          </p>
+                          <p className={`text-sm mt-2 ${isBlockAllocationValid ? 'text-success' : 'text-error'}`}>
+                            Total Allocated: {totalBlockPlots} / {formData.number_of_plots || 0} units
+                          </p>
+                          {formData.number_of_plots > 0 && remainingPlots > 0 && hasBlocks && (
+                            <p className="text-xs text-warning mt-1">
+                              {remainingPlots} units still need to be allocated.
+                            </p>
+                          )}
+                        </div>
+                        <Button
+                          size="sm"
+                          icon="fas fa-plus"
+                          onClick={handleToggleBlockForm}
                           disabled={!formData.number_of_plots || formData.number_of_plots < 1}
                         >
-                          <i className="fas fa-save mr-2"></i>
-                          Save & Close
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleAddBlock}
-                          className="px-5 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                          disabled={!formData.number_of_plots || formData.number_of_plots < 1}
-                        >
-                          <i className="fas fa-plus mr-2"></i>
-                          Save & Add Another
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            resetBlockForm()
-                            setShowBlockForm(false)
-                          }}
-                          className="px-5 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 focus:outline-none focus:ring-2 focus:ring-neutral-500 focus:ring-offset-2 transition-colors duration-200 cursor-pointer"
-                        >
-                          Cancel
-                        </button>
+                          {showBlockForm ? 'Hide Section Form' : 'Add Section'}
+                        </Button>
                       </div>
-                    </div>
-                  )}
 
-                  {blocks.length > 0 && (
-                    <div className="mt-6 space-y-4">
-                      {blocks.map((block, index) => (
-                        <div key={`${block.name}-${index}`} className="border border-neutral-200 rounded-lg p-4 bg-neutral-50">
-                          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                            <div>
-                              <h4 className="text-base font-semibold text-neutral-900">{block.name}</h4>
-                              <p className="text-sm text-neutral-600">
-                                {block.number_of_plots} units • Grid {block.grid_rows}×{block.grid_cols}
+                      {blockSectionError && (
+                        <div className="mt-2 bg-error-light border border-error-light rounded-lg p-3 text-sm text-error">
+                          {blockSectionError}
+                        </div>
+                      )}
+
+                      {showBlockForm && (
+                        <div className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 md:grid-cols-2">
+                          <FormField
+                            label="Section Name (Block/Tower)"
+                            required
+                            error={blockFormErrors?.name}
+                          >
+                            <Input
+                              value={blockForm.name}
+                              onChange={(e) => handleBlockFieldChange('name', e.target.value)}
+                              onBlur={(e) => {
+                                const error = validateBlockName(e.target.value)
+                                if (error) {
+                                  setBlockFormErrors(prev => ({ ...prev, name: error }))
+                                } else {
+                                  setBlockFormErrors(prev => {
+                                    const newErrors = { ...prev }
+                                    delete newErrors.name
+                                    return newErrors
+                                  })
+                                }
+                              }}
+                              maxLength={MAX_BLOCK_NAME_LENGTH}
+                              placeholder="e.g., Tower A"
+                              disabled={!formData.number_of_plots}
+                              invalid={!!blockFormErrors?.name}
+                            />
+                            {!blockFormErrors?.name && (
+                              <p className="text-xs text-neutral-500 mt-1">
+                                Must contain at least one letter. Max {MAX_BLOCK_NAME_LENGTH} characters.
                               </p>
+                            )}
+                          </FormField>
+
+                          <FormField
+                            label="Number of Units"
+                            required
+                            error={blockFormErrors?.number_of_plots}
+                          >
+                            <Input
+                              type="number"
+                              value={blockForm.number_of_plots || ''}
+                              min={0}
+                              onChange={(e) => {
+                                let inputValue = e.target.value
+                                // Limit to 4 characters first
+                                if (inputValue.length > 4) {
+                                  inputValue = inputValue.slice(0, 4)
+                                }
+                                const val = Number(inputValue)
+                                if (!isNaN(val) && val >= 0) {
+                                  if (val <= MAX_PLOTS) {
+                                    handleBlockNumberPlotsChange(val)
+                                    // Show error if limit reached
+                                    if (val === MAX_PLOTS) {
+                                      setBlockFormErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
+                                    } else {
+                                      // Clear error if below limit
+                                      setBlockFormErrors(prev => {
+                                        const newErrors = { ...prev }
+                                        delete newErrors.number_of_plots
+                                        return newErrors
+                                      })
+                                    }
+                                  }
+                                }
+                              }}
+                              placeholder="e.g., 10"
+                              disabled={!formData.number_of_plots}
+                              onBlur={(e) => {
+                                const val = parseInt(e.target.value, 10)
+                                if (!isNaN(val) && val < 1) {
+                                  setBlockFormErrors(prev => ({ ...prev, number_of_plots: 'Number of units must be at least 1' }))
+                                } else if (!isNaN(val) && val === MAX_PLOTS) {
+                                  setBlockFormErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
+                                } else {
+                                  setBlockFormErrors(prev => {
+                                    const newErrors = { ...prev }
+                                    delete newErrors.number_of_plots
+                                    return newErrors
+                                  })
+                                }
+                              }}
+                              invalid={Boolean(blockFormErrors?.number_of_plots)}
+                            />
+                          </FormField>
+
+                          <div>
+                            <div className="flex items-center justify-between mb-1">
+                              <label className="block text-sm font-medium text-neutral-700">
+                                Grid Rows<span className="text-error"> *</span>
+                              </label>
+                              {blockForm.number_of_plots > 0 && (() => {
+                                const suggested = calculateGridDimensions(blockForm.number_of_plots)
+                                const currentCapacity = (blockForm.grid_rows || 0) * (blockForm.grid_cols || 0)
+                                const isOptimal = blockForm.grid_rows === suggested.rows && blockForm.grid_cols === suggested.cols
+                                if (!isOptimal && currentCapacity >= blockForm.number_of_plots) {
+                                  return (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setBlockForm(prev => ({
+                                          ...prev,
+                                          grid_rows: suggested.rows,
+                                          grid_cols: suggested.cols
+                                        }))
+                                        if (blockFormErrors?.grid_rows) {
+                                          setBlockFormErrors(prev => ({ ...prev, grid_rows: undefined }))
+                                        }
+                                      }}
+                                      className="text-xs text-primary hover:text-primary-dark font-medium"
+                                      title={`Use optimal grid: ${suggested.rows}×${suggested.cols}`}
+                                    >
+                                      Use {suggested.rows}×{suggested.cols}
+                                    </button>
+                                  )
+                                }
+                                return null
+                              })()}
                             </div>
+                            <Input
+                              type="number"
+                              value={blockForm.grid_rows || ''}
+                              min={0}
+                              onChange={(e) => handleBlockFieldChange('grid_rows', Number(e.target.value))}
+                              placeholder="e.g., 4"
+                              disabled={!formData.number_of_plots}
+                              invalid={Boolean(blockFormErrors?.grid_rows)}
+                            />
+                            {blockFormErrors?.grid_rows && <p className="text-xs text-error mt-1">{blockFormErrors?.grid_rows}</p>}
+                            {blockForm.number_of_plots > 0 && blockForm.grid_rows && blockForm.grid_cols && (() => {
+                              const capacity = blockForm.grid_rows * blockForm.grid_cols
+                              const suggested = calculateGridDimensions(blockForm.number_of_plots)
+                              if (capacity >= blockForm.number_of_plots && (blockForm.grid_rows !== suggested.rows || blockForm.grid_cols !== suggested.cols)) {
+                                return (
+                                  <p className="text-xs text-neutral-500 mt-1">
+                                    Grid: {capacity} cells ({blockForm.number_of_plots} units) • Suggested: {suggested.rows}×{suggested.cols}
+                                  </p>
+                                )
+                              }
+                              return null
+                            })()}
+                          </div>
+
+                          <FormField label="Grid Columns" required error={blockFormErrors?.grid_cols}>
+                            <Input
+                              type="number"
+                              value={blockForm.grid_cols || ''}
+                              min={0}
+                              onChange={(e) => handleBlockFieldChange('grid_cols', Number(e.target.value))}
+                              placeholder="e.g., 5"
+                              disabled={!formData.number_of_plots}
+                              invalid={Boolean(blockFormErrors?.grid_cols)}
+                            />
+                          </FormField>
+
+                          <div className="md:col-span-2 flex flex-wrap gap-3">
                             <button
                               type="button"
-                              onClick={() => handleRemoveBlock(index)}
-                              className="text-error hover:text-error-dark text-sm font-medium cursor-pointer"
+                              onClick={handleAddBlockAndClose}
+                              className="px-5 py-2 bg-success text-white rounded-lg hover:bg-success-dark focus:outline-none focus:ring-2 focus:ring-success focus:ring-offset-2 transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                              disabled={!formData.number_of_plots || formData.number_of_plots < 1}
                             >
-                              <i className="fas fa-trash mr-2"></i>
-                              Remove
+                              <i className="fas fa-save mr-2"></i>
+                              Save & Close
+                            </button>
+                            <Button
+                              size="sm"
+                              icon="fas fa-plus"
+                              onClick={handleAddBlock}
+                              disabled={!formData.number_of_plots || formData.number_of_plots < 1}
+                            >
+                              Save & Add Another
+                            </Button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                resetBlockForm()
+                                setShowBlockForm(false)
+                              }}
+                              className="px-5 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 focus:outline-none focus:ring-2 focus:ring-neutral-500 focus:ring-offset-2 transition-colors duration-200 cursor-pointer"
+                            >
+                              Cancel
                             </button>
                           </div>
                         </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
+                      )}
 
-            
-            <div className="mt-8 pt-6 border-t border-neutral-200">
-                <div className="mb-4">
-                  <h3 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
-                    <i className="fas fa-users text-primary mr-3"></i>
-                    Assigned Members
-                  </h3>
-                  <p className="text-sm text-neutral-600 ml-8">
-                    Select team members who can view and select this project in deal stages. Members can also be assigned via assignment rules.
-                  </p>
-                </div>
-
-                {loadingAgents ? (
-                  <div className="flex items-center justify-center py-8">
-                    <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary-200 border-t-primary"></div>
-                    <span className="ml-3 text-sm text-neutral-600">Loading members...</span>
-                  </div>
-                ) : (
-                  <>
-                    
-                    {assignedAgentIds.length > 0 && (
-                      <div className="mb-4 flex flex-wrap gap-2">
-                        {availableAgents
-                          .filter(agent => assignedAgentIds.includes(agent.id))
-                          .map(agent => (
-                            <div 
-                              key={`chip-${agent.id}`}
-                              className="inline-flex items-center bg-primary/10 text-primary border border-primary/20 rounded-full px-3 py-1 text-sm font-medium"
-                            >
-                              <i className="fas fa-user-check mr-2 text-xs"></i>
-                              {agent.name}
-                              {!lockedAgentIds.has(agent.id) ? (
+                      {blocks.length > 0 && (
+                        <div className="mt-2 space-y-2">
+                          {blocks.map((block, index) => (
+                            <div key={`${block.name}-${index}`} className="border border-neutral-200 rounded-lg p-3 bg-neutral-50">
+                              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                <div>
+                                  <h4 className="text-sm font-semibold text-neutral-900">{block.name}</h4>
+                                  <p className="text-sm text-neutral-600">
+                                    {block.number_of_plots} units • Grid {block.grid_rows}×{block.grid_cols}
+                                  </p>
+                                </div>
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    setAssignedAgentIds(prev => prev.filter(id => id !== agent.id))
-                                    setHasFormChanges(true)
-                                  }}
-                                  className="ml-2 hover:text-primary-dark cursor-pointer transition-colors"
-                                  title="Remove selection"
+                                  onClick={() => handleRemoveBlock(index)}
+                                  className="text-error hover:text-error-dark text-sm font-medium cursor-pointer"
                                 >
-                                  <i className="fas fa-times text-xs"></i>
+                                  <i className="fas fa-trash mr-2"></i>
+                                  Remove
                                 </button>
-                              ) : (
-                                <i className="fas fa-lock ml-2 text-[10px] opacity-60" title="Permanently locked"></i>
-                              )}
+                              </div>
                             </div>
                           ))}
-                      </div>
-                    )}
-
-                    
-                    <div className="relative mb-3">
-                      <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs"></i>
-                      <input
-                        type="text"
-                        value={agentSearch}
-                        onChange={(e) => setAgentSearch(e.target.value)}
-                        placeholder="Search members by name or email..."
-                        className="w-full pl-8 pr-4 py-2 text-sm rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
-                      />
-                      {agentSearch && (
-                        <button
-                          type="button"
-                          onClick={() => setAgentSearch('')}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600"
-                        >
-                          <i className="fas fa-times text-xs"></i>
-                        </button>
-                      )}
-                    </div>
-                    <div className="border border-neutral-300 rounded-lg bg-neutral-50 p-4 max-h-64 overflow-y-auto">
-                      {availableAgents.filter(agent =>
-                        agent.name.toLowerCase().includes(agentSearch.toLowerCase()) ||
-                        agent.email.toLowerCase().includes(agentSearch.toLowerCase())
-                      ).length === 0 ? (
-                        <p className="text-center text-neutral-500 py-4 text-sm">
-                          {agentSearch ? `No members found for "${agentSearch}"` : 'No members available in your organization'}
-                        </p>
-                      ) : (
-                        <div className="space-y-3">
-                          {availableAgents
-                            .filter(agent =>
-                              agent.name.toLowerCase().includes(agentSearch.toLowerCase()) ||
-                              agent.email.toLowerCase().includes(agentSearch.toLowerCase())
-                            )
-                            .map((agent) => (
-
-                          <label
-                            key={agent.id}
-                            className="flex items-center space-x-3 p-3 hover:bg-white rounded-lg cursor-pointer transition-colors"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={assignedAgentIds.includes(agent.id)}
-                              disabled={lockedAgentIds.has(agent.id) && assignedAgentIds.includes(agent.id)}
-                              onChange={async (e) => {
-                                if (e.target.checked) {
-                                  setAssignedAgentIds(prev => [...prev, agent.id])
-                                  setHasFormChanges(true)
-                                } else {
-                                  // Prevent deselection if agent is locked (was saved with this project)
-                                  if (lockedAgentIds.has(agent.id)) {
-                                    await Swal.fire({
-                                      title: 'Cannot Remove Agent',
-                                      text: 'This agent was saved with this project and cannot be removed. Agents are permanently locked after saving.',
-                                      icon: 'warning',
-                                      confirmButtonText: 'OK'
-                                    })
-                                    return
-                                  }
-
-                                  // Allow free deselection before saving (no protection check here)
-                                  setAssignedAgentIds(prev => prev.filter(id => id !== agent.id))
-                                  setHasFormChanges(true)
-                                }
-                              }}
-                              className="h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
-                            />
-                            <div className="flex-1 min-w-0">
-                              <div className="text-sm font-medium text-neutral-900 truncate">
-                                <i className="fas fa-user mr-2 text-info"></i>
-                                {agent.name}
-                                {lockedAgentIds.has(agent.id) && (
-                                  <span className="ml-2 text-xs text-primary" title="This agent was saved with this project and is permanently locked">
-                                    <i className="fas fa-lock"></i>
-                                  </span>
-                                )}
-                              </div>
-                              <div className="text-xs text-neutral-500 truncate">{agent.email}</div>
-                            </div>
-                          </label>
-                          ))
-                          }
                         </div>
                       )}
-                    </div>
-                  </>
-                )}
-
-                {assignedAgentIds.length > 0 && (
-                  <div className="mt-4 bg-primary-50 p-4 rounded-lg border border-primary-200">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h4 className="text-sm font-medium text-primary-900">Assignment Summary</h4>
-                        <div className="mt-1 text-xs text-primary-700">
-                           <p className="font-medium">{assignedAgentIds.length} member{assignedAgentIds.length !== 1 ? 's' : ''} will be assigned to this project</p>
-                           <p className="mt-1">These members will be able to see and select this project in deal stages.</p>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <div className="text-lg font-bold text-primary-900">
-                          {assignedAgentIds.length}
-                        </div>
-                        <div className="text-xs text-primary-600">Members</div>
-                      </div>
                     </div>
                   </div>
-                )}
-              </div>
+                </div>
 
-              
-              <div className="mt-8 flex items-center justify-end gap-4 pt-6 border-t border-neutral-200">
-                <button
-                  type="button"
-                  onClick={handleBack}
-                  className="px-6 py-2.5 text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-500 focus:ring-offset-2 transition-colors duration-200 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-6 py-2.5 bg-primary text-white rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {submitting ? (
-                    <>
-                      <i className="fas fa-spinner fa-spin mr-2"></i>
-                      Creating...
-                    </>
+            
+                <div className="mt-2 pt-2 border-t border-neutral-200">
+                  <div className="mb-2">
+                    <h3 className="text-sm font-semibold text-neutral-900 flex items-center mb-1">
+                      <i className="fas fa-users text-primary mr-3"></i>
+                      Assigned Members
+                    </h3>
+                    <p className="text-sm text-neutral-600 ml-8">
+                      Select team members who can view and select this project in deal stages. Members can also be assigned via assignment rules.
+                    </p>
+                  </div>
+
+                  {loadingAgents ? (
+                    <div className="flex items-center justify-center py-8">
+                      <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary-200 border-t-primary"></div>
+                      <span className="ml-3 text-sm text-neutral-600">Loading members...</span>
+                    </div>
                   ) : (
                     <>
-                      <i className="fas fa-save mr-2"></i>
-                      Create Project
+                    
+                      {assignedAgentIds.length > 0 && (
+                        <div className="mb-2 flex flex-wrap gap-2">
+                          {availableAgents
+                            .filter(agent => assignedAgentIds.includes(agent.id))
+                            .map(agent => (
+                              <div 
+                                key={`chip-${agent.id}`}
+                                className="inline-flex items-center bg-primary/10 text-primary border border-primary/20 rounded-full px-3 py-1 text-sm font-medium"
+                              >
+                                <i className="fas fa-user-check mr-2 text-xs"></i>
+                                {agent.name}
+                                {!lockedAgentIds.has(agent.id) ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setAssignedAgentIds(prev => prev.filter(id => id !== agent.id))
+                                      setHasFormChanges(true)
+                                    }}
+                                    className="ml-2 hover:text-primary-dark cursor-pointer transition-colors"
+                                    title="Remove selection"
+                                  >
+                                    <i className="fas fa-times text-xs"></i>
+                                  </button>
+                                ) : (
+                                  <i className="fas fa-lock ml-2 text-[10px] opacity-60" title="Permanently locked"></i>
+                                )}
+                              </div>
+                            ))}
+                        </div>
+                      )}
+
+                    
+                      <div className="relative mb-3">
+                        <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs"></i>
+                        <Input
+                          value={agentSearch}
+                          onChange={(e) => setAgentSearch(e.target.value)}
+                          placeholder="Search members by name or email..."
+                          className="pl-8"
+                        />
+                        {agentSearch && (
+                          <button
+                            type="button"
+                            onClick={() => setAgentSearch('')}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600"
+                          >
+                            <i className="fas fa-times text-xs"></i>
+                          </button>
+                        )}
+                      </div>
+                      <div className="border border-neutral-300 rounded-lg bg-neutral-50 p-3 max-h-64 overflow-y-auto">
+                        {availableAgents.filter(agent =>
+                          agent.name.toLowerCase().includes(agentSearch.toLowerCase()) ||
+                          agent.email.toLowerCase().includes(agentSearch.toLowerCase())
+                        ).length === 0 ? (
+                          <p className="text-center text-neutral-500 py-4 text-sm">
+                            {agentSearch ? `No members found for "${agentSearch}"` : 'No members available in your organization'}
+                          </p>
+                        ) : (
+                          <div className="space-y-3">
+                            {availableAgents
+                              .filter(agent =>
+                                agent.name.toLowerCase().includes(agentSearch.toLowerCase()) ||
+                                agent.email.toLowerCase().includes(agentSearch.toLowerCase())
+                              )
+                              .map((agent) => (
+
+                            <label
+                              key={agent.id}
+                              className="flex items-center space-x-3 p-3 hover:bg-white rounded-lg cursor-pointer transition-colors"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={assignedAgentIds.includes(agent.id)}
+                                disabled={lockedAgentIds.has(agent.id) && assignedAgentIds.includes(agent.id)}
+                                onChange={async (e) => {
+                                  if (e.target.checked) {
+                                    setAssignedAgentIds(prev => [...prev, agent.id])
+                                    setHasFormChanges(true)
+                                  } else {
+                                    // Prevent deselection if agent is locked (was saved with this project)
+                                    if (lockedAgentIds.has(agent.id)) {
+                                      await Swal.fire({
+                                        title: 'Cannot Remove Agent',
+                                        text: 'This agent was saved with this project and cannot be removed. Agents are permanently locked after saving.',
+                                        icon: 'warning',
+                                        confirmButtonText: 'OK'
+                                      })
+                                      return
+                                    }
+
+                                    // Allow free deselection before saving (no protection check here)
+                                    setAssignedAgentIds(prev => prev.filter(id => id !== agent.id))
+                                    setHasFormChanges(true)
+                                  }
+                                }}
+                                className="h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                              />
+                              <div className="flex-1 min-w-0">
+                                <div className="text-sm font-medium text-neutral-900 truncate">
+                                  <i className="fas fa-user mr-2 text-info"></i>
+                                  {agent.name}
+                                  {lockedAgentIds.has(agent.id) && (
+                                    <span className="ml-2 text-xs text-primary" title="This agent was saved with this project and is permanently locked">
+                                      <i className="fas fa-lock"></i>
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-xs text-neutral-500 truncate">{agent.email}</div>
+                              </div>
+                            </label>
+                            ))
+                            }
+                          </div>
+                        )}
+                      </div>
                     </>
                   )}
-                </button>
+
+                  {assignedAgentIds.length > 0 && (
+                    <div className="mt-2 bg-primary-50 p-3 rounded-lg border border-primary-200">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <h4 className="text-sm font-medium text-primary-900">Assignment Summary</h4>
+                          <div className="mt-1 text-xs text-primary-700">
+                            <p className="font-medium">{assignedAgentIds.length} member{assignedAgentIds.length !== 1 ? 's' : ''} will be assigned to this project</p>
+                            <p className="mt-1">These members will be able to see and select this project in deal stages.</p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-lg font-bold text-primary-900">
+                            {assignedAgentIds.length}
+                          </div>
+                          <div className="text-xs text-primary-600">Members</div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+              
+                <div className="mt-2 flex items-center justify-end gap-3 pt-2 border-t border-neutral-200">
+                  <Button variant="secondary" size="sm" onClick={handleBack}>
+                    Cancel
+                  </Button>
+                  <Button size="sm" type="submit" disabled={submitting}>
+                    {submitting ? (
+                      <>
+                        <i className="fas fa-spinner fa-spin mr-2"></i>
+                        Creating...
+                      </>
+                    ) : (
+                      <>
+                        <i className="fas fa-save mr-2"></i>
+                        Create Project
+                      </>
+                    )}
+                  </Button>
+                </div>
               </div>
-            </div>
-          </form>
+            </EntrySection>
+          </EntryForm>
         </div>
       </div>
     </div>

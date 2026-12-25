@@ -12,7 +12,6 @@ import {
 } from '@crm/deals/api/dealInventoryReadApi'
 import { QuotationService } from '@crm/deals/api/quotationService'
 import { useProfile } from '@shared/hooks/useProfile'
-import { NumberInput } from '@shared/components/NumberInput'
 import { UnitSelectionList } from '@crm/inventory/components/UnitSelectionList'
 import { useFeatures } from '@shared/hooks/useFeatures'
 import { usePermissions } from '@core/auth/permissions-context'
@@ -22,6 +21,7 @@ import { formatDate } from '@shared/utils/dateFormat'
 import { validateNotesInput, sanitizeNotesInput } from '@shared/utils/inputSanitizers'
 import type { Project, ProjectWithPlots, Plot, HoldEntry } from '@shared/types/project'
 import type { Json } from '@shared/types/db'
+import { Button, FormField, Input, Modal, ModalActions, Select, Textarea } from '@shared/components/ui'
 
 interface DealQuotationModalProps {
   isOpen: boolean
@@ -1719,435 +1719,20 @@ export default function DealQuotationModal({
   const today = new Date().toISOString().split('T')[0]
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      
-      <div
-        className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
-          backdropFilter: 'blur(4px)'
-        }}
-        onClick={handleCancel}
-        aria-hidden="true"
-      />
-
-      
-      <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-4xl mx-4 border border-neutral-200 max-h-[90vh] overflow-y-auto">
-        
-        <div className="flex items-center justify-between p-6 border-b border-neutral-200 sticky top-0 bg-white z-10">
-          <h2 className="text-2xl font-semibold text-neutral-800">Create Quotation</h2>
-          <button
-            onClick={handleCancel}
-            className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-1 hover:bg-neutral-100 rounded cursor-pointer"
-          >
-            <i className="fas fa-times text-xl"></i>
-          </button>
-        </div>
-
-        
-        <div className="p-6 space-y-6">
-          
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              <i className="fas fa-building mr-2 text-primary"></i>
-              Select Project <span className="text-error">*</span>
-            </label>
-            <div className="relative">
-              {loadingProjects ? (
-                <div className="w-full px-4 py-2 border-2 border-neutral-200 rounded-lg bg-neutral-50 flex items-center justify-center">
-                  <i className="fas fa-spinner fa-spin mr-2 text-primary"></i>
-                  <span className="text-neutral-600">Loading projects...</span>
-                </div>
-              ) : (
-                <select
-                  value={selectedProjectId}
-                  onChange={(e) => setSelectedProjectId(e.target.value)}
-                  className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
-                  style={{
-                    backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
-                    backgroundPosition: 'right 0.5rem center',
-                    backgroundRepeat: 'no-repeat',
-                    backgroundSize: '1.2em 1.2em'
-                  }}
-                >
-                  <option value="">Select a project</option>
-                  {projects.map((project) => (
-                    <option key={project.id} value={project.id}>
-                      {project.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-            <p className="mt-1 text-xs text-neutral-500">Select or change the project for quotation</p>
-          </div>
-
-          
-          {hasInventoryFeature && existingNegotiationUnits.size > 0 && (
-            <div className="border-t border-neutral-200 pt-6 space-y-4">
-              <div className="bg-warning/10 border border-warning/30 rounded-lg p-4">
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex-1">
-                    <h3 className="text-sm font-semibold text-neutral-800 mb-1">
-                      <i className="fas fa-info-circle mr-2 text-warning"></i>
-                      Existing Units from Negotiation Stage
-                    </h3>
-                    <p className="text-xs text-neutral-600 mb-2">
-                      {existingNegotiationUnitDetails.length > 0 ? (
-                        <>
-                          Unit{existingNegotiationUnitDetails.length > 1 ? 's' : ''}{' '}
-                          <strong>
-                            {existingNegotiationUnitDetails.map(u => u.plot_number).join(', ')}
-                          </strong>{' '}
-                          {existingNegotiationUnitDetails.length > 1 ? 'are' : 'is'} currently on hold from the Negotiation stage.
-                        </>
-                      ) : (
-                        <>
-                          {existingNegotiationUnits.size} unit{existingNegotiationUnits.size > 1 ? 's' : ''}{' '}
-                          {existingNegotiationUnits.size > 1 ? 'are' : 'is'} currently on hold from the Negotiation stage.
-                        </>
-                      )}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <label className="flex items-center cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={keepExistingUnits}
-                        onChange={(e) => {
-                          setKeepExistingUnits(e.target.checked)
-                          const newSelectedIds = new Set(selectedUnitIds)
-                          if (e.target.checked) {
-                            // Add all existing negotiation units
-                            existingNegotiationUnits.forEach(unitId => {
-                              newSelectedIds.add(unitId)
-                            })
-                          } else {
-                            // Remove all existing negotiation units
-                            existingNegotiationUnits.forEach(unitId => {
-                              newSelectedIds.delete(unitId)
-                            })
-                          }
-                          setSelectedUnitIds(newSelectedIds)
-                        }}
-                        className="w-4 h-4 text-primary border-primary rounded focus:ring-primary cursor-pointer"
-                      />
-                      <span className="ml-2 text-sm text-neutral-700">
-                        Keep {existingNegotiationUnits.size > 1 ? 'these units' : 'this unit'} in the quotation
-                      </span>
-                    </label>
-                  </div>
-                  {!keepExistingUnits && (
-                    <span className="text-xs text-warning font-medium">
-                      Unit{existingNegotiationUnits.size > 1 ? 's' : ''} will be released when quotation is saved
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-
-          
-          {hasInventoryFeature && selectedProjectId && projectDetails && (
-            <div className={`border-t border-neutral-200 pt-6 space-y-4 ${existingNegotiationUnits.size > 0 ? 'mt-0' : ''}`}>
-              <div className="flex items-center justify-between">
-                <label className="block text-sm font-medium text-neutral-700">
-                  <i className="fas fa-layer-group mr-2 text-primary"></i>
-                  Select Units {existingNegotiationUnits.size > 0 && keepExistingUnits ? '(Existing units included)' : '(Optional)'} - Will be set to Hold
-                </label>
-                {selectedUnitIds.size > 0 && (
-                  <span className="text-xs text-neutral-500">
-                    {selectedUnitIds.size} unit{selectedUnitIds.size !== 1 ? 's' : ''} selected
-                  </span>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                
-                <div className="space-y-4">
-                  {sectionOptions.length > 0 && (
-                    <div>
-                      <label className="block text-xs font-medium text-neutral-700 mb-2">Section</label>
-                      <select
-                        value={selectedSectionId}
-                        onChange={(e) => setSelectedSectionId(e.target.value)}
-                        className="w-full px-3 py-2 text-sm border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
-                        style={{
-                          backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
-                          backgroundPosition: 'right 0.5rem center',
-                          backgroundRepeat: 'no-repeat',
-                          backgroundSize: '1em 1em'
-                        }}
-                      >
-                        <option value="">All Sections</option>
-                        {sectionOptions.map(section => (
-                          <option key={section.id} value={section.id}>
-                            {section.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-
-                  <div>
-                    <label className="block text-xs font-medium text-neutral-700 mb-2">Search Units</label>
-                    <div className="space-y-2">
-                      <select
-                        value={searchField}
-                        onChange={(e) => setSearchField(e.target.value as 'number' | 'size' | 'location')}
-                        className="w-full px-3 py-2 text-sm border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary bg-white font-medium"
-                      >
-                        <option value="number">Unit Number</option>
-                        <option value="size">Unit Size</option>
-                        <option value="location">Unit Location</option>
-                      </select>
-                      <div className="relative">
-                        <input
-                          type="text"
-                          value={searchTerm}
-                          onChange={(e) => setSearchTerm(e.target.value)}
-                          placeholder={
-                            searchField === 'number'
-                              ? 'Search by unit number'
-                              : searchField === 'size'
-                                ? 'Search by unit size'
-                                : 'Search by unit location'
-                          }
-                          className="w-full px-3 py-2 text-sm border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                        />
-                        <i className="fas fa-search absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs" />
-                      </div>
-                    </div>
-                  </div>
-
-                  
-                  {selectedUnits.length > 0 && (
-                    <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
-                      <div className="text-xs font-semibold text-neutral-700 mb-2">Selected Units & Prices:</div>
-                      <div className="space-y-2 max-h-64 overflow-y-auto">
-                        {selectedUnits.map(unit => (
-                          <div
-                            key={unit.id}
-                            className="bg-white border border-primary/30 rounded px-2 py-2 space-y-1"
-                          >
-                            <div className="flex items-center justify-between">
-                              <span className="font-medium text-neutral-900 text-xs">{unit.plot_number}</span>
-                              <button
-                                type="button"
-                                onClick={() => handleUnitToggle(unit.id)}
-                                className="text-error hover:text-error-dark cursor-pointer text-xs"
-                              >
-                                <i className="fas fa-times"></i>
-                              </button>
-                            </div>
-                            <div className="space-y-1">
-                              <div className="flex items-center gap-1">
-                                <span className="text-xs text-neutral-600">₹</span>
-                                <NumberInput
-                                  value={unitPrices.get(unit.id) || ''}
-                                  onChange={(e) => handleUnitPriceChange(unit.id, e.target.value)}
-                                  onBlur={(e) => {
-                                    // Validate on blur to ensure errors are shown even if user didn't type
-                                    const error = validateUnitPrice(e.target.value)
-                                    const newErrors = new Map(unitPriceErrors)
-                                    if (error) {
-                                      newErrors.set(unit.id, error)
-                                    } else {
-                                      newErrors.delete(unit.id)
-                                    }
-                                    setUnitPriceErrors(newErrors)
-                                  }}
-                                  placeholder="Enter price"
-                                  className={`flex-1 px-2 py-1 text-xs border rounded focus:ring-1 focus:ring-primary focus:outline-none ${unitPriceErrors.has(unit.id)
-                                    ? 'border-error focus:border-error focus:ring-error'
-                                    : 'border-primary/30 focus:border-primary'
-                                    }`}
-                                  min="0"
-                                  step="0.01"
-                                />
-                              </div>
-                              {unitPriceErrors.has(unit.id) && (
-                                <p className="text-xs text-error ml-4">
-                                  {unitPriceErrors.get(unit.id)}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                      {selectedUnits.length > 0 && (
-                        <div className="mt-2 pt-2 border-t border-primary/20 text-xs">
-                          <div className="flex justify-between items-center">
-                            <span className="text-neutral-700 font-medium">Total:</span>
-                            <span className="text-primary font-semibold">
-                              ₹{quotationAmount && Number(quotationAmount) > 0 ? Number(quotationAmount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'}
-                            </span>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                
-                <div className="lg:col-span-2">
-                  {loadingUnits ? (
-                    <div className="flex items-center justify-center py-8 text-neutral-500">
-                      <i className="fas fa-spinner fa-spin mr-2"></i>
-                      <span>Loading units...</span>
-                    </div>
-                  ) : (
-                    <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-3">
-                      <div className="text-xs text-neutral-500 mb-2">
-                        Click on available units to select/deselect
-                      </div>
-                      {filteredUnits.length > 0 ? (
-                        <div className="max-h-64 overflow-y-auto pr-1">
-                          <UnitSelectionList
-                            units={filteredUnits}
-                            selectionMode="multiple"
-                            selectedUnitIds={selectedUnitIds}
-                            onSelect={handleUnitToggle}
-                            holdFallbackDate={quotationDate || undefined}
-                            allowedUnitIds={leadPlotIds} // Allow units linked to this lead to be reselected
-                            currentHoldByName={profile?.name || undefined} // Allow units held by current user to be reselected
-                            hidePriceInTooltip={profile?.role === 'agent'} // Hide price in tooltip for agents
-                          />
-                        </div>
-                      ) : (
-                        <div className="text-center py-8 text-neutral-500 text-sm">
-                          No units found
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            
-            <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
-                <span className="text-success font-semibold mr-2">₹</span>
-                Quotation Amount <span className="text-error">*</span>
-                {hasInventoryFeature && selectedUnitIds.size > 0 && (
-                  <span className="ml-2 text-xs text-neutral-500">(Auto-calculated from unit prices)</span>
-                )}
-              </label>
-              <NumberInput
-                value={quotationAmount}
-                onChange={(e) => setQuotationAmount(e.target.value)}
-                placeholder="Enter amount"
-                className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                disabled={hasInventoryFeature && selectedUnitIds.size > 0}
-                readOnly={hasInventoryFeature && selectedUnitIds.size > 0}
-              />
-              <p className="mt-1 text-xs text-neutral-500">
-                {hasInventoryFeature && selectedUnitIds.size > 0
-                  ? 'Total is calculated from unit prices above'
-                  : 'Enter the quotation amount'}
-              </p>
-            </div>
-
-            
-            <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
-                <i className="fas fa-calendar mr-2 text-info"></i>
-                Quotation Date <span className="text-error">*</span>
-              </label>
-              <input
-                type="date"
-                value={quotationDate}
-                readOnly
-                disabled
-                className="w-full px-4 py-2 border-2 border-primary rounded-lg bg-neutral-100 cursor-not-allowed opacity-75"
-              />
-              <p className="mt-1 text-xs text-neutral-500">Date when quotation is created (automatically set to today)</p>
-            </div>
-
-            
-            <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
-                <i className="fas fa-calendar-times mr-2 text-warning"></i>
-                Expiry Date (Optional)
-              </label>
-              <input
-                type="date"
-                value={expiryDate}
-                onChange={(e) => setExpiryDate(e.target.value)}
-                min={quotationDate || today}
-                className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-              />
-              <p className="mt-1 text-xs text-neutral-500">Date when quotation expires (optional)</p>
-            </div>
-          </div>
-
-          
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              <i className="fas fa-sticky-note mr-2 text-neutral-500"></i>
-              Notes (Optional)
-            </label>
-            <textarea
-              value={notes}
-              onChange={(e) => {
-                const sanitized = sanitizeNotesInput(e.target.value)
-                setNotes(sanitized)
-                const error = validateNotesInput(sanitized)
-                setNotesError(error)
-              }}
-              onBlur={() => {
-                const error = validateNotesInput(notes)
-                setNotesError(error)
-              }}
-              placeholder="Add any additional notes about the quotation..."
-              rows={4}
-              className={`w-full px-4 py-2 border-2 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none ${notesError ? 'border-error' : 'border-primary'
-                }`}
-            />
-            {notesError ? (
-              <p className="mt-1 text-xs text-error">{notesError}</p>
-            ) : (
-              <p className="mt-1 text-xs text-neutral-500">
-                Additional notes or remarks (max 100 words, must contain at least one alphabet)
-              </p>
-            )}
-          </div>
-
-          
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Stage
-            </label>
-            <div className="relative">
-              <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary rounded-l-lg"></div>
-              <input
-                type="text"
-                value="Quotation"
-                readOnly
-                className="w-full pl-4 py-2 border border-neutral-300 rounded-lg bg-neutral-50 text-neutral-700 cursor-not-allowed"
-              />
-            </div>
-          </div>
-        </div>
-
-        
-        <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg sticky bottom-0">
-          <button
-            onClick={handleCancel}
-            disabled={isSaving}
-            className="px-4 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200 cursor-pointer"
-          >
+    <Modal
+      isOpen
+      onClose={handleCancel}
+      title="Create Quotation"
+      size="xl"
+      footer={
+        <ModalActions>
+          <Button variant="secondary" size="sm" onClick={handleCancel} disabled={isSaving}>
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
+            size="sm"
             onClick={handleSave}
             disabled={isSaving || !selectedProjectId || !quotationAmount || !quotationDate || loadingProjects || !hasValuesChanged}
-            className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center cursor-pointer"
           >
             {isSaving ? (
               <>
@@ -2160,9 +1745,349 @@ export default function DealQuotationModal({
                 Save Quotation
               </>
             )}
-          </button>
+          </Button>
+        </ModalActions>
+      }
+    >
+      <div className="space-y-3">
+          
+        <FormField
+          label="Select Project"
+          required
+          hint="Select or change the project for quotation"
+        >
+          <div className="relative">
+            {loadingProjects ? (
+              <div className="w-full px-3 py-2 border-2 border-neutral-200 rounded-lg bg-neutral-50 flex items-center justify-center">
+                <i className="fas fa-spinner fa-spin mr-2 text-primary"></i>
+                <span className="text-neutral-600">Loading projects...</span>
+              </div>
+            ) : (
+              <Select
+                value={selectedProjectId}
+                onChange={(e) => setSelectedProjectId(e.target.value)}
+              >
+                <option value="">Select a project</option>
+                {projects.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </div>
+        </FormField>
+
+          
+        {hasInventoryFeature && existingNegotiationUnits.size > 0 && (
+          <div className="border-t border-neutral-200 pt-2 space-y-3">
+            <div className="bg-warning/10 border border-warning/30 rounded-lg p-3">
+              <div className="flex items-start justify-between mb-3">
+                <div className="flex-1">
+                  <h3 className="text-sm font-semibold text-neutral-800 mb-1">
+                    <i className="fas fa-info-circle mr-2 text-warning"></i>
+                    Existing Units from Negotiation Stage
+                  </h3>
+                  <p className="text-xs text-neutral-600 mb-2">
+                    {existingNegotiationUnitDetails.length > 0 ? (
+                      <>
+                        Unit{existingNegotiationUnitDetails.length > 1 ? 's' : ''}{' '}
+                        <strong>
+                          {existingNegotiationUnitDetails.map(u => u.plot_number).join(', ')}
+                        </strong>{' '}
+                        {existingNegotiationUnitDetails.length > 1 ? 'are' : 'is'} currently on hold from the Negotiation stage.
+                      </>
+                    ) : (
+                      <>
+                        {existingNegotiationUnits.size} unit{existingNegotiationUnits.size > 1 ? 's' : ''}{' '}
+                        {existingNegotiationUnits.size > 1 ? 'are' : 'is'} currently on hold from the Negotiation stage.
+                      </>
+                    )}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <label className="flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={keepExistingUnits}
+                      onChange={(e) => {
+                        setKeepExistingUnits(e.target.checked)
+                        const newSelectedIds = new Set(selectedUnitIds)
+                        if (e.target.checked) {
+                          // Add all existing negotiation units
+                          existingNegotiationUnits.forEach(unitId => {
+                            newSelectedIds.add(unitId)
+                          })
+                        } else {
+                          // Remove all existing negotiation units
+                          existingNegotiationUnits.forEach(unitId => {
+                            newSelectedIds.delete(unitId)
+                          })
+                        }
+                        setSelectedUnitIds(newSelectedIds)
+                      }}
+                      className="w-4 h-4 text-primary border-primary rounded focus:ring-primary cursor-pointer"
+                    />
+                    <span className="ml-2 text-sm text-neutral-700">
+                      Keep {existingNegotiationUnits.size > 1 ? 'these units' : 'this unit'} in the quotation
+                    </span>
+                  </label>
+                </div>
+                {!keepExistingUnits && (
+                  <span className="text-xs text-warning font-medium">
+                    Unit{existingNegotiationUnits.size > 1 ? 's' : ''} will be released when quotation is saved
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+          
+        {hasInventoryFeature && selectedProjectId && projectDetails && (
+          <div className={`border-t border-neutral-200 pt-6 space-y-4 ${existingNegotiationUnits.size > 0 ? 'mt-0' : ''}`}>
+            <div className="flex items-center justify-between">
+              <label className="block text-sm font-medium text-neutral-700">
+                <i className="fas fa-layer-group mr-2 text-primary"></i>
+                Select Units {existingNegotiationUnits.size > 0 && keepExistingUnits ? '(Existing units included)' : '(Optional)'} - Will be set to Hold
+              </label>
+              {selectedUnitIds.size > 0 && (
+                <span className="text-xs text-neutral-500">
+                  {selectedUnitIds.size} unit{selectedUnitIds.size !== 1 ? 's' : ''} selected
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+                
+              <div className="space-y-3">
+                {sectionOptions.length > 0 && (
+                  <FormField label="Section">
+                    <Select
+                      value={selectedSectionId}
+                      onChange={(e) => setSelectedSectionId(e.target.value)}
+                    >
+                      <option value="">All Sections</option>
+                      {sectionOptions.map(section => (
+                        <option key={section.id} value={section.id}>
+                          {section.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </FormField>
+                )}
+
+                <FormField label="Search Units">
+                  <div className="space-y-2">
+                    <Select
+                      value={searchField}
+                      onChange={(e) => setSearchField(e.target.value as 'number' | 'size' | 'location')}
+                    >
+                      <option value="number">Unit Number</option>
+                      <option value="size">Unit Size</option>
+                      <option value="location">Unit Location</option>
+                    </Select>
+                    <div className="relative">
+                      <Input
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        placeholder={
+                          searchField === 'number'
+                            ? 'Search by unit number'
+                            : searchField === 'size'
+                              ? 'Search by unit size'
+                              : 'Search by unit location'
+                        }
+                      />
+                      <i className="fas fa-search absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs" />
+                    </div>
+                  </div>
+                </FormField>
+
+                  
+                {selectedUnits.length > 0 && (
+                  <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
+                    <div className="text-xs font-semibold text-neutral-700 mb-2">Selected Units & Prices:</div>
+                    <div className="space-y-2 max-h-64 overflow-y-auto">
+                      {selectedUnits.map(unit => (
+                        <div
+                          key={unit.id}
+                          className="bg-white border border-primary/30 rounded px-2 py-2 space-y-1"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-medium text-neutral-900 text-xs">{unit.plot_number}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleUnitToggle(unit.id)}
+                              className="text-error hover:text-error-dark cursor-pointer text-xs"
+                            >
+                              <i className="fas fa-times"></i>
+                            </button>
+                          </div>
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-1">
+                              <span className="text-xs text-neutral-600">₹</span>
+                              <Input
+                                type="number"
+                                value={unitPrices.get(unit.id) || ''}
+                                onChange={(e) => handleUnitPriceChange(unit.id, e.target.value)}
+                                onBlur={(e) => {
+                                  // Validate on blur to ensure errors are shown even if user didn't type
+                                  const error = validateUnitPrice(e.target.value)
+                                  const newErrors = new Map(unitPriceErrors)
+                                  if (error) {
+                                    newErrors.set(unit.id, error)
+                                  } else {
+                                    newErrors.delete(unit.id)
+                                  }
+                                  setUnitPriceErrors(newErrors)
+                                }}
+                                placeholder="Enter price"
+                                min="0"
+                                step="0.01"
+                                invalid={Boolean(unitPriceErrors.has(unit.id))}
+                                className="flex-1"
+                              />
+                            </div>
+                            {unitPriceErrors.has(unit.id) && (
+                              <p className="text-xs text-error ml-4">
+                                {unitPriceErrors.get(unit.id)}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    {selectedUnits.length > 0 && (
+                      <div className="mt-2 pt-2 border-t border-primary/20 text-xs">
+                        <div className="flex justify-between items-center">
+                          <span className="text-neutral-700 font-medium">Total:</span>
+                          <span className="text-primary font-semibold">
+                            ₹{quotationAmount && Number(quotationAmount) > 0 ? Number(quotationAmount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+                
+              <div className="lg:col-span-2">
+                {loadingUnits ? (
+                  <div className="flex items-center justify-center py-8 text-neutral-500">
+                    <i className="fas fa-spinner fa-spin mr-2"></i>
+                    <span>Loading units...</span>
+                  </div>
+                ) : (
+                  <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-3">
+                    <div className="text-xs text-neutral-500 mb-2">
+                      Click on available units to select/deselect
+                    </div>
+                    {filteredUnits.length > 0 ? (
+                      <div className="max-h-64 overflow-y-auto pr-1">
+                        <UnitSelectionList
+                          units={filteredUnits}
+                          selectionMode="multiple"
+                          selectedUnitIds={selectedUnitIds}
+                          onSelect={handleUnitToggle}
+                          holdFallbackDate={quotationDate || undefined}
+                          allowedUnitIds={leadPlotIds} // Allow units linked to this lead to be reselected
+                          currentHoldByName={profile?.name || undefined} // Allow units held by current user to be reselected
+                          hidePriceInTooltip={profile?.role === 'agent'} // Hide price in tooltip for agents
+                        />
+                      </div>
+                    ) : (
+                      <div className="text-center py-8 text-neutral-500 text-sm">
+                        No units found
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            
+          <FormField
+            label={<><span className="text-success font-semibold mr-2">₹</span> Quotation Amount <span className="text-error">*</span> {hasInventoryFeature && selectedUnitIds.size > 0 && ( <span className="ml-2 text-xs text-neutral-500">(Auto-calculated from unit prices)</span> )}</>}
+            required
+          >
+            <Input
+              type="number"
+              value={quotationAmount}
+              onChange={(e) => setQuotationAmount(e.target.value)}
+              placeholder="Enter amount"
+              disabled={hasInventoryFeature && selectedUnitIds.size > 0}
+              readOnly={hasInventoryFeature && selectedUnitIds.size > 0}
+            />
+            <p className="mt-1 text-xs text-neutral-500">
+              {hasInventoryFeature && selectedUnitIds.size > 0
+                ? 'Total is calculated from unit prices above'
+                : 'Enter the quotation amount'}
+            </p>
+          </FormField>
+
+            
+          <FormField
+            label="Quotation Date"
+            required
+            hint="Date when quotation is created (automatically set to today)"
+          >
+            <Input type="date" value={quotationDate} readOnly disabled />
+          </FormField>
+
+            
+          <FormField label="Expiry Date (Optional)" hint="Date when quotation expires (optional)">
+            <Input
+              type="date"
+              value={expiryDate}
+              onChange={(e) => setExpiryDate(e.target.value)}
+              min={quotationDate || today}
+            />
+          </FormField>
         </div>
+
+          
+        <FormField label="Notes (Optional)">
+          <Textarea
+            value={notes}
+            onChange={(e) => {
+              const sanitized = sanitizeNotesInput(e.target.value)
+              setNotes(sanitized)
+              const error = validateNotesInput(sanitized)
+              setNotesError(error)
+            }}
+            onBlur={() => {
+              const error = validateNotesInput(notes)
+              setNotesError(error)
+            }}
+            placeholder="Add any additional notes about the quotation..."
+            rows={4}
+            invalid={Boolean(notesError)}
+            className="resize-none"
+          />
+          {notesError ? (
+            <p className="mt-1 text-xs text-error">{notesError}</p>
+          ) : (
+            <p className="mt-1 text-xs text-neutral-500">
+              Additional notes or remarks (max 100 words, must contain at least one alphabet)
+            </p>
+          )}
+        </FormField>
+
+          
+        <FormField label="Stage">
+          <div className="relative">
+            <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary rounded-l-lg"></div>
+            <Input value="Quotation" readOnly />
+          </div>
+        </FormField>
       </div>
-    </div>
+    </Modal>
   )
 }

@@ -23,6 +23,7 @@ import {
 import { StatCard } from '@shared/components/StatCards'
 import '@shared/components/GlobalBirthdayBanner.css'
 import { Confetti } from '@shared/components/CelebrationEffects'
+import { FormField, Select } from '@shared/components/ui'
 
 /* ============================================================================
  * Constants & helpers
@@ -914,15 +915,8 @@ export default function Employees() {
                   </p>
                 </div>
 
-                <div className="flex items-center justify-between gap-3 rounded-lg bg-primary/5 px-3 py-2 sm:justify-start sm:px-4">
-                  <label
-                    htmlFor="employees-per-page"
-                    className="flex items-center gap-2 text-sm font-semibold text-neutral-700"
-                  >
-                    <i className="fas fa-list-ul text-primary"></i>
-                    Show:
-                  </label>
-                  <select
+                <FormField inline label="Show:" htmlFor="employees-per-page">
+                  <Select
                     id="employees-per-page"
                     value={itemsPerPage}
                     onChange={(e) => {
@@ -935,14 +929,13 @@ export default function Employees() {
                       handlePageChange(1)
                     }}
                     disabled={isPaginating}
-                    className="cursor-pointer rounded-lg border border-primary/30 bg-white px-3 py-1.5 text-sm font-medium text-neutral-800 shadow-sm transition-all duration-200 hover:border-primary/50 hover:bg-primary/5 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <option value={10}>10 items</option>
                     <option value={20}>20 items</option>
                     <option value={50}>50 items</option>
                     <option value={100}>100 items</option>
-                  </select>
-                </div>
+                  </Select>
+                </FormField>
               </div>
             </div>
 

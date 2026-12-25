@@ -3,6 +3,7 @@ import { API_BASE_URL } from '@core/http/api';
 import { supabase } from '@core/supabase/client';
 import { useProfile } from '@shared/hooks/useProfile';
 import PasswordInput from '@shared/components/PasswordInput';
+import { FormField, Input, PageHeader } from '@shared/components/ui';
 
 interface TataTeleConfig {
   id?: string;
@@ -171,27 +172,12 @@ export default function TataTeleConfig() {
   return (
     <div className="mx-auto w-full max-w-7xl">
       
-      <div className="mb-8">
-        <div className="flex items-center mb-6">
-          <button
-            onClick={() => window.history.back()}
-            className="mr-4 p-2 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors duration-200"
-          >
-            <i className="fas fa-arrow-left text-xl"></i>
-          </button>
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-phone text-white text-xl"></i>
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Tata Tele Configuration</h1>
-              <p className="text-neutral-600 text-lg">
-                Configure your Tata Tele Smartflo integration for call management
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="Tata Tele Configuration"
+        subtitle="Configure your Tata Tele Smartflo integration for call management"
+        icon="fas fa-phone"
+        onBack={() => window.history.back()}
+      />
 
       
       {error && (
@@ -253,75 +239,57 @@ export default function TataTeleConfig() {
 
         <div className="space-y-6">
           
-          <div>
-            <label className="block text-sm font-semibold text-neutral-700 mb-2">
-              <i className="fas fa-key text-primary mr-2"></i>
-              Smartflo API Key *
-            </label>
-            <input
-              type="text"
+          <FormField
+            label="Smartflo API Key"
+            required
+            hint="Your API key from Tata Tele Smartflo dashboard"
+          >
+            <Input
               value={formData.smartflo_api_key}
               onChange={(e) => handleInputChange('smartflo_api_key', e.target.value)}
-              className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
               placeholder="Enter your Smartflo API Key"
             />
-            <p className="text-xs text-neutral-500 mt-1">
-              Your API key from Tata Tele Smartflo dashboard
-            </p>
-          </div>
+          </FormField>
 
           
-          <div>
-            <label className="block text-sm font-semibold text-neutral-700 mb-2">
-              <i className="fas fa-lock text-primary mr-2"></i>
-              Smartflo API Secret *
-            </label>
+          <FormField
+            label="Smartflo API Secret"
+            required
+            hint="Your API secret from Tata Tele Smartflo dashboard"
+          >
             <PasswordInput
               value={formData.smartflo_api_secret}
               onChange={(e) => handleInputChange('smartflo_api_secret', e.target.value)}
               className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
               placeholder="Enter your Smartflo API Secret"
             />
-            <p className="text-xs text-neutral-500 mt-1">
-              Your API secret from Tata Tele Smartflo dashboard
-            </p>
-          </div>
+          </FormField>
 
           
-          <div>
-            <label className="block text-sm font-semibold text-neutral-700 mb-2">
-              <i className="fas fa-id-card text-primary mr-2"></i>
-              Smartflo Account ID *
-            </label>
-            <input
-              type="text"
+          <FormField
+            label="Smartflo Account ID"
+            required
+            hint="Your account identifier from Tata Tele Smartflo"
+          >
+            <Input
               value={formData.smartflo_account_id}
               onChange={(e) => handleInputChange('smartflo_account_id', e.target.value)}
-              className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
               placeholder="Enter your Smartflo Account ID"
             />
-            <p className="text-xs text-neutral-500 mt-1">
-              Your account identifier from Tata Tele Smartflo
-            </p>
-          </div>
+          </FormField>
 
           
-          <div>
-            <label className="block text-sm font-semibold text-neutral-700 mb-2">
-              <i className="fas fa-phone text-primary mr-2"></i>
-              Smartflo Phone Number *
-            </label>
-            <input
-              type="text"
+          <FormField
+            label="Smartflo Phone Number"
+            required
+            hint="The phone number assigned to your Tata Tele Smartflo account"
+          >
+            <Input
               value={formData.smartflo_phone_number}
               onChange={(e) => handleInputChange('smartflo_phone_number', e.target.value)}
-              className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
               placeholder="Enter your Smartflo phone number"
             />
-            <p className="text-xs text-neutral-500 mt-1">
-              The phone number assigned to your Tata Tele Smartflo account
-            </p>
-          </div>
+          </FormField>
 
           
           <div>
