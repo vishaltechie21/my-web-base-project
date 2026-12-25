@@ -519,7 +519,7 @@ export default function AppLayout() {
                       alt={displayName}
                       className="w-8 h-8 object-cover rounded-lg border border-white/80 shadow-sm"
                       onError={(e) => {
-                        (e.target as HTMLImageElement).src = '/logo.png'
+                        (e.target as HTMLImageElement).src = '/icons/v-logo.png'
                       }}
                     />
                   ) : displayName ? (

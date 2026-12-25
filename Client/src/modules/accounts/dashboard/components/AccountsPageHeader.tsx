@@ -1,4 +1,5 @@
 import React from 'react';
+import ModuleStatCard, { type ModuleStatTone } from '@shared/components/ui/ModuleStatCard';
 
 export interface AccountsMetric {
   label: string;
@@ -6,14 +7,19 @@ export interface AccountsMetric {
   change?: string;
   isPositive?: boolean;
   icon?: string;
+  tone?: ModuleStatTone;
+  hint?: string;
+  onClick?: () => void;
 }
+
+const DEFAULT_METRIC_TONES: ModuleStatTone[] = ['primary', 'blue', 'amber', 'emerald'];
 
 export interface AccountsPageHeaderProps {
   title: string;
   subtitle?: string;
   badge?: string;
   metrics?: AccountsMetric[];
-  children?: React.ReactNode; // Actions / Buttons slot
+  children?: React.ReactNode;
 }
 
 export const AccountsPageHeader: React.FC<AccountsPageHeaderProps> = ({
@@ -21,11 +27,10 @@ export const AccountsPageHeader: React.FC<AccountsPageHeaderProps> = ({
   subtitle,
   badge,
   metrics = [],
-  children
+  children,
 }) => {
   return (
     <div className="mb-6 space-y-4">
-      {/* Top Row: Title, Badge, and Action Buttons */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-3">
@@ -39,47 +44,34 @@ export const AccountsPageHeader: React.FC<AccountsPageHeaderProps> = ({
             )}
           </div>
           {subtitle && (
-            <p className="mt-1 text-xs text-neutral-500 sm:text-sm">
-              {subtitle}
-            </p>
+            <p className="mt-1 text-xs text-neutral-500 sm:text-sm">{subtitle}</p>
           )}
         </div>
 
-        {/* Action Buttons Slot */}
-        {children && (
-          <div className="flex flex-wrap items-center gap-2">
-            {children}
-          </div>
-        )}
+        {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
       </div>
 
-      {/* Metrics Row (if provided) */}
       {metrics.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 pt-1">
+        <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2 lg:grid-cols-4 sm:gap-4">
           {metrics.map((metric, idx) => (
-            <div
-              key={idx}
-              className="rounded-xl border border-neutral-200/80 bg-white p-3.5 shadow-xs transition-shadow hover:shadow-sm"
-            >
-              <div className="flex items-center justify-between text-neutral-500">
-                <span className="text-xs font-medium uppercase tracking-wider">{metric.label}</span>
-                {metric.icon && <i className={`${metric.icon} text-sm text-neutral-400`} />}
-              </div>
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-lg font-bold text-neutral-900 sm:text-xl">
-                  {metric.value}
-                </span>
-                {metric.change && (
-                  <span
-                    className={`text-xs font-semibold ${
-                      metric.isPositive ? 'text-emerald-600' : 'text-rose-600'
-                    }`}
-                  >
-                    {metric.change}
-                  </span>
-                )}
-              </div>
-            </div>
+            <ModuleStatCard
+              key={metric.label}
+              label={metric.label}
+              value={metric.value}
+              icon={metric.icon}
+              tone={
+                metric.tone ??
+                (metric.isPositive === true
+                  ? 'emerald'
+                  : metric.isPositive === false
+                  ? 'rose'
+                  : DEFAULT_METRIC_TONES[idx % DEFAULT_METRIC_TONES.length])
+              }
+              badge={metric.change}
+              badgePositive={metric.isPositive}
+              hint={metric.hint}
+              onClick={metric.onClick}
+            />
           ))}
         </div>
       )}

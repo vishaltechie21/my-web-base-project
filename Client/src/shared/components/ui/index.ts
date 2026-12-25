@@ -28,6 +28,8 @@ export type { MenuProps, MenuItemProps } from './Menu';
 export { Modal, ModalActions } from './Modal';
 export type { ModalProps, ModalSize } from './Modal';
 export { ConfirmDialog } from './ConfirmDialog';
+export { InstallAppButton } from './InstallAppButton';
+export type { InstallAppButtonProps } from './InstallAppButton';
 export type { ConfirmDialogProps } from './ConfirmDialog';
 
 // Forms — layout

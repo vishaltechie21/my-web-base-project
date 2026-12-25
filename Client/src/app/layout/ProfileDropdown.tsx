@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { useAuth } from '@core/auth/auth-context'
 import { useNavigate, useLocation } from 'react-router-dom'
 import Avatar from '@shared/components/Avatar'
+import { InstallAppButton } from '@shared/components/ui'
 import Swal from 'sweetalert2'
 import { useNavigationGuard } from '@shared/hooks/useNavigationGuard'
 import { useModule } from '@app/providers/module-context'
@@ -174,6 +175,14 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
                   <span>Profile Settings</span>
                 </button>
 
+
+                {/*
+                  Returns null unless the app can actually be installed, so on
+                  a browser that cannot this leaves no dead menu item behind.
+                */}
+                <div className="px-1 py-0.5">
+                  <InstallAppButton size="sm" variant="ghost" fullWidth />
+                </div>
                 <div className="border-t border-neutral-100 my-1" />
 
                 <button

@@ -1469,13 +1469,13 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
               alt={profile?.name || 'Profile'}
               className="h-8 w-8 object-cover shadow-sm rounded-lg border border-white/80"
               onError={(e) => {
-                (e.target as HTMLImageElement).src = '/logo.png';
+                (e.target as HTMLImageElement).src = '/icons/v-logo.png';
               }}
             />
           ) : profile?.name ? (
             <Avatar name={profile.name} size="sm" className="rounded-lg border border-white/80 shadow-sm" />
           ) : (
-            <img src="/logo.png" alt="Vishray Logo" className="h-7 w-7 object-contain shadow-sm rounded-md" />
+            <img src="/icons/v-logo.png" alt="Vishray Logo" className="h-7 w-7 object-contain shadow-sm rounded-md" />
           )}
         </div>
 
