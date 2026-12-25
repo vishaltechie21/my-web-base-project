@@ -1,10 +1,12 @@
+import { formatMoney, formatCount, formatDate, formatDateTime, toDate, toNumber, errorMessage } from '@shared/utils/formatters';
+export { formatMoney, formatCount, formatDate, formatDateTime, toDate, toNumber, errorMessage };
 /**
  * Formatting, labels and bench-workflow helpers shared by the laboratory pages.
  *
  * Kept beside the lab pages rather than in a cross-module util because the
  * hospital module ships its lab and pharmacy areas as self-contained folders.
  */
-import { differenceInMinutes, format, isValid, parseISO } from 'date-fns';
+import { differenceInMinutes } from 'date-fns';
 import type { HmsLabOrderStatus, HmsLabPriority } from '@hospital/types';
 
 /** Placeholder lab masthead for printed reports. There is no organisation
@@ -18,36 +20,11 @@ export const LAB_DETAILS = {
 } as const;
 
 /** `₹1,23,456.00` with Indian digit grouping. Negatives render as `-₹1,000.00`. */
-export function formatMoney(value: number | null | undefined): string {
-  const amount = typeof value === 'number' && Number.isFinite(value) ? value : 0;
-  const sign = amount < 0 ? '-' : '';
-  return `${sign}₹${Math.abs(amount).toLocaleString('en-IN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
 
 /** Plain grouped number, used for counts. */
-export function formatCount(value: number | null | undefined): string {
-  const count = typeof value === 'number' && Number.isFinite(value) ? value : 0;
-  return count.toLocaleString('en-IN');
-}
 
-export function toDate(value: string | null | undefined): Date | null {
-  if (!value) return null;
-  const parsed = parseISO(value);
-  return isValid(parsed) ? parsed : null;
-}
 
-export function formatDate(value: string | null | undefined, pattern = 'dd MMM yyyy'): string {
-  const parsed = toDate(value);
-  return parsed ? format(parsed, pattern) : '--';
-}
 
-export function formatDateTime(value: string | null | undefined): string {
-  const parsed = toDate(value);
-  return parsed ? format(parsed, 'dd MMM yyyy, hh:mm a') : '--';
-}
 
 /** How long an order has been waiting on the bench, e.g. `2h 15m`. */
 export function waitingFor(value: string | null | undefined): string {
@@ -68,17 +45,8 @@ export function waitingMinutes(value: string | null | undefined): number {
   return Math.max(0, differenceInMinutes(new Date(), parsed));
 }
 
-export function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : 'Something went wrong';
-}
 
 /** Parses a controlled numeric text input. Blank / junk reads as 0. */
-export function toNumber(value: string | number | null | undefined): number {
-  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
-  if (value === null || value === undefined) return 0;
-  const parsed = Number.parseFloat(String(value).trim());
-  return Number.isFinite(parsed) ? parsed : 0;
-}
 
 // ---------------------------------------------------------------------------
 // Priority

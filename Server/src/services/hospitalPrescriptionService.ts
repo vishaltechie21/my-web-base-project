@@ -1,3 +1,4 @@
+import { ServiceError } from '../utils/serviceHelpers.js';
 import { supabase } from '../config/database.js';
 import type {
   HmsPaginatedResult,
@@ -37,13 +38,10 @@ export const PRESCRIPTION_STATUSES: readonly HmsPrescriptionStatus[] = [
   'cancelled',
 ] as const;
 
-export class HospitalPrescriptionServiceError extends Error {
-  readonly statusCode: number;
-
+export class HospitalPrescriptionServiceError extends ServiceError {
   constructor(message: string, statusCode = 400) {
-    super(message);
+    super(message, statusCode);
     this.name = 'HospitalPrescriptionServiceError';
-    this.statusCode = statusCode;
   }
 }
 

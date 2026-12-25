@@ -1,26 +1,13 @@
-import { differenceInCalendarDays, format, isValid, parseISO, startOfDay } from 'date-fns';
+import { formatMoney, formatDate, todayInputValue } from '@shared/utils/formatters';
+export { formatMoney, formatDate, todayInputValue };
+import { differenceInCalendarDays, isValid, parseISO, startOfDay } from 'date-fns';
 import type { HmsPrescriptionStatus } from '@hospital/types';
 
 /** Rupees with exactly two decimals and Indian digit grouping. */
-export function formatMoney(value: number | null | undefined): string {
-  const amount = typeof value === 'number' && Number.isFinite(value) ? value : 0;
-  return `₹${amount.toLocaleString('en-IN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
 
 /** ISO date or timestamp -> display string. Returns an em dash for empty/bad input. */
-export function formatDate(value: string | null | undefined, pattern = 'dd MMM yyyy'): string {
-  if (!value) return '—';
-  const parsed = parseISO(value);
-  return isValid(parsed) ? format(parsed, pattern) : '—';
-}
 
 /** Today as `yyyy-MM-dd`, for <input type="date"> defaults. */
-export function todayInputValue(): string {
-  return format(new Date(), 'yyyy-MM-dd');
-}
 
 /**
  * Whole days a follow-up is past due. Negative means it is still ahead,

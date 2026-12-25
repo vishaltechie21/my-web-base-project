@@ -1,3 +1,4 @@
+import { sanitizeSearchTerm, ServiceError } from '../utils/serviceHelpers.js';
 import { supabase } from '../config/database.js';
 import type {
   HmsLabOrder,
@@ -54,13 +55,10 @@ const OPEN_ITEM_STATUSES = '(completed,cancelled)';
 /** Clinical urgency, highest first. Plain text sorts alphabetically, which is wrong. */
 const PRIORITY_RANK: Record<string, number> = { stat: 0, urgent: 1, routine: 2 };
 
-export class HospitalLabServiceError extends Error {
-  readonly statusCode: number;
-
+export class HospitalLabServiceError extends ServiceError {
   constructor(message: string, statusCode = 400) {
-    super(message);
+    super(message, statusCode);
     this.name = 'HospitalLabServiceError';
-    this.statusCode = statusCode;
   }
 }
 
@@ -218,10 +216,6 @@ function addDays(date: string, days: number): string {
 }
 
 /** Strips characters that would break PostgREST's `or(...)` filter grammar. */
-function sanitizeSearchTerm(term: string): string {
-  return term.replace(/[,()*\\]/g, ' ').trim();
-}
-
 function mapLabOrder(row: LabOrderRow): HmsLabOrderWithItems {
   const { items, patient, doctor, ...header } = row;
   return {

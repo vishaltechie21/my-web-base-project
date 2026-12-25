@@ -6,6 +6,7 @@
  * defined in migration 099_accounts_cross_module_links.sql.
  */
 
+import { round2, sanitizeSearch, resolvePage, paginate, ServiceError } from '../utils/serviceHelpers.js';
 import { supabase } from '../config/database.js';
 import type {
   AccBalanceType,
@@ -27,15 +28,10 @@ import type {
   AccVoucherType,
 } from '../types/accounts.js';
 
-export class AccountsServiceError extends Error {
-  readonly statusCode: number;
-  readonly details: unknown;
-
+export class AccountsServiceError extends ServiceError {
   constructor(message: string, statusCode = 400, details?: unknown) {
-    super(message);
+    super(message, statusCode, details);
     this.name = 'AccountsServiceError';
-    this.statusCode = statusCode;
-    this.details = details ?? null;
   }
 }
 
@@ -63,42 +59,6 @@ export function resolveAccountsScope(
   return { organizationId: userOrganizationId || userId, actorId: userId };
 }
 
-const DEFAULT_PAGE_SIZE = 25;
-const MAX_PAGE_SIZE = 100;
-
-function resolvePage(input: { page?: unknown; limit?: unknown }) {
-  const rawPage = Number(input.page);
-  const rawLimit = Number(input.limit);
-  const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
-  const limit =
-    Number.isFinite(rawLimit) && rawLimit >= 1
-      ? Math.min(Math.floor(rawLimit), MAX_PAGE_SIZE)
-      : DEFAULT_PAGE_SIZE;
-  const from = (page - 1) * limit;
-  return { page, limit, from, to: from + limit - 1 };
-}
-
-function paginate<T>(rows: T[], total: number, p: { page: number; limit: number }): AccPaginatedResult<T> {
-  return {
-    data: rows,
-    total,
-    page: p.page,
-    limit: p.limit,
-    totalPages: p.limit > 0 ? Math.ceil(total / p.limit) : 0,
-  };
-}
-
-function sanitizeSearch(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const cleaned = value.replace(/[%_,()\\*]/g, ' ').trim();
-  return cleaned.length > 0 ? cleaned : null;
-}
-
-function round2(value: unknown): number {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return 0;
-  return Math.round((n + Number.EPSILON) * 100) / 100;
-}
 
 function currentIndianFY(date = new Date()): string {
   const year = date.getFullYear();
@@ -755,4 +715,40 @@ export class AccountsService {
       by_source_module: bySource,
     };
   }
+}
+
+/**
+ * Ledger lookups shared by the module bridges.
+ *
+ * `accountsCrmService`, `accountsHospitalService` and `accountsHrmsService`
+ * each carried a byte-identical copy of both of these. They already import
+ * from this file, so there is no cycle in exporting them here.
+ */
+export async function getLedgerMapByCode(
+  scope: AccountsScope,
+  codes: string[]
+): Promise<Map<string, string>> {
+  const { data, error } = await supabase
+    .from('acc_ledgers')
+    .select('id, code')
+    .eq('organization_id', scope.organizationId)
+    .in('code', codes);
+  if (error) throw new AccountsServiceError(error.message, 500);
+  const map = new Map<string, string>();
+  for (const row of (data ?? []) as Array<{ id: string; code: string | null }>) {
+    if (row.code) map.set(row.code, row.id);
+  }
+  return map;
+}
+
+/** Resolve a ledger id by code, or fail with a message that says what to do. */
+export function requireLedger(map: Map<string, string>, code: string): string {
+  const id = map.get(code);
+  if (!id) {
+    throw new AccountsServiceError(
+      `Missing required ledger "${code}". Click "Setup Default CoA" on Accounts Dashboard first.`,
+      422
+    );
+  }
+  return id;
 }

@@ -19,6 +19,7 @@
  *     `idx_hms_patients_org_mobile`).
  *   * Medical history fans out into four parallel queries — never one per row.
  */
+import { sanitizeSearchTerm, paginate, ServiceError } from '../utils/serviceHelpers.js';
 import { supabase } from '../config/database.js';
 import {
   HMS_APPOINTMENT_DETAIL_SELECT,
@@ -47,13 +48,10 @@ import type {
 // ---------------------------------------------------------------------------
 
 /** Service error carrying the HTTP status the controller should answer with. */
-export class HospitalPatientError extends Error {
-  readonly status: number;
-
+export class HospitalPatientError extends ServiceError {
   constructor(message: string, status = 400) {
-    super(message);
+    super(message, status);
     this.name = 'HospitalPatientError';
-    this.status = status;
   }
 }
 
@@ -190,22 +188,6 @@ function resolvePagination(page?: number, limit?: number): {
   return { page: safePage, limit: safeLimit, offset: (safePage - 1) * safeLimit };
 }
 
-function paginate<T>(
-  rows: T[],
-  count: number | null,
-  page: number,
-  limit: number
-): HmsPaginatedResult<T> {
-  const total = count ?? rows.length;
-  return {
-    data: rows,
-    total,
-    page,
-    limit,
-    totalPages: limit > 0 ? Math.ceil(total / limit) : 0,
-  };
-}
-
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 function rangeStart(value: string): string {
@@ -221,10 +203,6 @@ function rangeEnd(value: string): string {
  * characters that would change its meaning (and the LIKE wildcards) before
  * interpolating a user supplied term.
  */
-function sanitizeSearchTerm(term: string): string {
-  return term.replace(/[,()"'\\%*]/g, ' ').trim();
-}
-
 function requireString(value: unknown, field: string): string {
   if (typeof value !== 'string' || value.trim().length === 0) {
     throw new HospitalPatientError(`${field} is required`, 400);
@@ -327,7 +305,7 @@ export class HospitalPatientService {
     if (error) throw error;
 
     const rows = ((data as HmsPatient[] | null) ?? []).map(withComputedAge);
-    return paginate(rows, count ?? null, page, limit);
+    return paginate(rows, count ?? rows.length, { page, limit });
   }
 
   /** One patient with emergency contacts embedded and `computed_age`. Null when out of scope. */

@@ -11,44 +11,16 @@
  *   - Visiting doctors: TDS Sec 194J @ 10% (threshold Rs 50,000/FY per Budget 2025)
  */
 
+import { round2 } from '../utils/serviceHelpers.js';
 import { supabase } from '../config/database.js';
 import {
   AccountsService,
   AccountsServiceError,
   type AccountsScope,
+  getLedgerMapByCode,
+  requireLedger,
 } from './accountsService.js';
 import type { AccVoucherLineInput } from '../types/accounts.js';
-
-function round2(v: unknown): number {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return 0;
-  return Math.round((n + Number.EPSILON) * 100) / 100;
-}
-
-async function getLedgerMapByCode(scope: AccountsScope, codes: string[]): Promise<Map<string, string>> {
-  const { data, error } = await supabase
-    .from('acc_ledgers')
-    .select('id, code')
-    .eq('organization_id', scope.organizationId)
-    .in('code', codes);
-  if (error) throw new AccountsServiceError(error.message, 500);
-  const map = new Map<string, string>();
-  for (const row of (data ?? []) as Array<{ id: string; code: string | null }>) {
-    if (row.code) map.set(row.code, row.id);
-  }
-  return map;
-}
-
-function requireLedger(map: Map<string, string>, code: string): string {
-  const id = map.get(code);
-  if (!id) {
-    throw new AccountsServiceError(
-      `Missing required ledger "${code}". Click "Setup Default CoA" on Accounts Dashboard first.`,
-      422
-    );
-  }
-  return id;
-}
 
 export class AccountsHospitalService {
   // -------------------------------------------------------------------------

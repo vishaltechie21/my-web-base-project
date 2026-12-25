@@ -1,10 +1,12 @@
+import { formatMoney, formatDate, todayInputValue } from '@shared/utils/formatters';
+export { formatMoney, formatDate, todayInputValue };
 /**
  * Small formatting helpers shared by the doctor pages.
  *
  * These live inside the doctors module on purpose: each hospital area keeps its
  * own copy rather than reaching across module folders for three one-liners.
  */
-import { format, isValid, parseISO } from 'date-fns';
+import { format } from 'date-fns';
 import type { HmsDoctor } from '@hospital/types';
 
 /** Sunday-first, matching `hms_doctor_availability.day_of_week` (0 = Sunday). */
@@ -21,20 +23,8 @@ export const DAY_NAMES = [
 export const DAY_SHORT_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
 /** Rupees with exactly two decimals and Indian digit grouping. */
-export function formatMoney(value: number | null | undefined): string {
-  const amount = typeof value === 'number' && Number.isFinite(value) ? value : 0;
-  return `₹${amount.toLocaleString('en-IN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
 
 /** ISO date or timestamp -> display string. Returns an em dash for empty/bad input. */
-export function formatDate(value: string | null | undefined, pattern = 'dd MMM yyyy'): string {
-  if (!value) return '—';
-  const parsed = parseISO(value);
-  return isValid(parsed) ? format(parsed, pattern) : '—';
-}
 
 /** `HH:MM` / `HH:MM:SS` wall-clock time -> `09:00 AM`. */
 export function formatTimeOfDay(value: string | null | undefined): string {
@@ -64,9 +54,6 @@ export function initialsOf(name: string | null | undefined): string {
 }
 
 /** Today as `yyyy-MM-dd`, for <input type="date"> defaults. */
-export function todayInputValue(): string {
-  return format(new Date(), 'yyyy-MM-dd');
-}
 
 /** Identity values for a doctor, all of them owned by the joined `users` row. */
 export interface DoctorIdentity {

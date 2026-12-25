@@ -1,3 +1,5 @@
+import { formatMoney, formatCount, formatDate, formatTime, formatDateTime, toDate, errorMessage, DASH } from '@shared/utils/formatters';
+export { formatMoney, formatCount, formatDate, formatTime, formatDateTime, toDate, errorMessage, DASH };
 /**
  * Formatting helpers shared by the hospital module pages.
  *
@@ -5,37 +7,16 @@
  * through date-fns, and `errorMessage` gives every catch block the same
  * fallback text so the toasts stay consistent.
  */
-import { format, isValid, parseISO } from 'date-fns';
+import { format } from 'date-fns';
 import type { HmsDoctor, HmsGender, HmsPatient } from '@hospital/types';
 
 /** Placeholder for a value the API did not send. */
-export const DASH = '—';
 
-export function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : 'Something went wrong';
-}
 
 /** Parses an API date (`2026-01-31` or a full ISO timestamp). */
-export function toDate(value: string | null | undefined): Date | null {
-  if (!value) return null;
-  const parsed = parseISO(value);
-  return isValid(parsed) ? parsed : null;
-}
 
-export function formatDate(value: string | null | undefined, fallback = DASH): string {
-  const parsed = toDate(value);
-  return parsed ? format(parsed, 'dd MMM yyyy') : fallback;
-}
 
-export function formatTime(value: string | null | undefined, fallback = DASH): string {
-  const parsed = toDate(value);
-  return parsed ? format(parsed, 'hh:mm a') : fallback;
-}
 
-export function formatDateTime(value: string | null | undefined, fallback = DASH): string {
-  const parsed = toDate(value);
-  return parsed ? format(parsed, 'dd MMM yyyy, hh:mm a') : fallback;
-}
 
 /** `yyyy-MM-dd`, the shape every hospital endpoint accepts for a date filter. */
 export function dayKey(value: Date | string | null | undefined): string {
@@ -47,20 +28,7 @@ export function dayKey(value: Date | string | null | undefined): string {
  * Numeric columns can arrive as strings from the database driver, so coerce
  * before formatting rather than trusting the declared type at runtime.
  */
-export function formatMoney(value: number | string | null | undefined): string {
-  const amount = typeof value === 'string' ? Number(value) : value;
-  const safe = typeof amount === 'number' && Number.isFinite(amount) ? amount : 0;
-  return `₹${safe.toLocaleString('en-IN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
 
-export function formatCount(value: number | string | null | undefined): string {
-  const count = typeof value === 'string' ? Number(value) : value;
-  const safe = typeof count === 'number' && Number.isFinite(count) ? count : 0;
-  return safe.toLocaleString('en-IN');
-}
 
 export const GENDER_LABELS: Record<HmsGender, string> = {
   male: 'Male',

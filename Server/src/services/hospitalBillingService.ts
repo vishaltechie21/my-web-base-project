@@ -22,6 +22,7 @@
  * patient and doctor comes back in ONE embedded select, never N+1.
  */
 
+import { sanitizeSearch, resolvePage, paginate, ServiceError } from '../utils/serviceHelpers.js';
 import { supabase } from '../config/database.js';
 import type {
   HmsEncounterType,
@@ -40,15 +41,10 @@ import type {
 // ---------------------------------------------------------------------------
 
 /** Carries the HTTP status the controller should surface. */
-export class BillingServiceError extends Error {
-  readonly statusCode: number;
-  readonly details: unknown;
-
+export class BillingServiceError extends ServiceError {
   constructor(message: string, statusCode = 400, details?: unknown) {
-    super(message);
+    super(message, statusCode, details);
     this.name = 'BillingServiceError';
-    this.statusCode = statusCode;
-    this.details = details ?? null;
   }
 }
 
@@ -93,8 +89,6 @@ function requireOrganizationId(scope: HospitalScope): string {
 // Constants / small helpers
 // ---------------------------------------------------------------------------
 
-const DEFAULT_PAGE_SIZE = 25;
-const MAX_PAGE_SIZE = 100;
 /** PostgREST caps a single response; aggregates page through in these chunks. */
 const FETCH_CHUNK = 1000;
 /** UNIQUE (organization_id, invoice_no / receipt_no) collisions are retried. */
@@ -163,28 +157,6 @@ interface ResolvedPage {
   to: number;
 }
 
-function resolvePage(input: PageInput): ResolvedPage {
-  const rawPage = Number(input.page);
-  const rawLimit = Number(input.limit);
-  const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
-  const limit =
-    Number.isFinite(rawLimit) && rawLimit >= 1
-      ? Math.min(Math.floor(rawLimit), MAX_PAGE_SIZE)
-      : DEFAULT_PAGE_SIZE;
-  const from = (page - 1) * limit;
-  return { page, limit, from, to: from + limit - 1 };
-}
-
-function paginate<T>(rows: T[], total: number, page: ResolvedPage): HmsPaginatedResult<T> {
-  return {
-    data: rows,
-    total,
-    page: page.page,
-    limit: page.limit,
-    totalPages: page.limit > 0 ? Math.ceil(total / page.limit) : 0,
-  };
-}
-
 function toNumber(value: unknown, fallback = 0): number {
   if (value === null || value === undefined || value === '') return fallback;
   const parsed = typeof value === 'number' ? value : Number(value);
@@ -210,12 +182,6 @@ function isIsoDate(value: unknown): value is string {
 }
 
 /** Strip characters that would otherwise act as wildcards / PostgREST syntax. */
-function sanitizeSearch(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const cleaned = value.replace(/[%_,()\\*]/g, ' ').trim();
-  return cleaned.length > 0 ? cleaned : null;
-}
-
 function isUniqueViolation(error: unknown): boolean {
   return (
     typeof error === 'object' &&

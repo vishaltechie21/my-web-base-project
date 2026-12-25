@@ -15,6 +15,7 @@
  *   * Ordering is restricted to columns that the schema actually indexes
  *     (`idx_hms_appointments_org_scheduled`, `idx_hms_appointments_org_live`).
  */
+import { paginate, ServiceError } from '../utils/serviceHelpers.js';
 import { supabase } from '../config/database.js';
 import type {
   HmsAppointment,
@@ -29,13 +30,10 @@ import type {
 // ---------------------------------------------------------------------------
 
 /** Service error carrying the HTTP status the controller should answer with. */
-export class HospitalAppointmentError extends Error {
-  readonly status: number;
-
+export class HospitalAppointmentError extends ServiceError {
   constructor(message: string, status = 400) {
-    super(message);
+    super(message, status);
     this.name = 'HospitalAppointmentError';
-    this.status = status;
   }
 }
 
@@ -262,22 +260,6 @@ function resolvePagination(page?: number, limit?: number): {
   return { page: safePage, limit: safeLimit, offset: (safePage - 1) * safeLimit };
 }
 
-function paginate<T>(
-  rows: T[],
-  count: number | null,
-  page: number,
-  limit: number
-): HmsPaginatedResult<T> {
-  const total = count ?? rows.length;
-  return {
-    data: rows,
-    total,
-    page,
-    limit,
-    totalPages: limit > 0 ? Math.ceil(total / limit) : 0,
-  };
-}
-
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 function rangeStart(value: string): string {
@@ -382,7 +364,7 @@ export class HospitalAppointmentService {
     if (error) throw error;
 
     const rows = ((data as HmsAppointmentRow[] | null) ?? []).map(toAppointmentDetail);
-    return paginate(rows, count ?? null, page, limit);
+    return paginate(rows, count ?? rows.length, { page, limit });
   }
 
   /**
@@ -427,7 +409,7 @@ export class HospitalAppointmentService {
     if (error) throw error;
 
     const rows = ((data as HmsAppointmentRow[] | null) ?? []).map(toAppointmentDetail);
-    return paginate(rows, count ?? null, page, limit);
+    return paginate(rows, count ?? rows.length, { page, limit });
   }
 
   /** One appointment with patient, doctor and department names. Null when out of scope. */

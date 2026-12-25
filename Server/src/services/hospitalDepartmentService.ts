@@ -1,3 +1,4 @@
+import { sanitizeSearchTerm, ServiceError } from '../utils/serviceHelpers.js';
 import { supabase } from '../config/database.js';
 import type { HmsDepartment, HmsPaginatedResult } from '../types/hospital.js';
 
@@ -15,13 +16,10 @@ const MAX_PAGE_SIZE = 100;
 /** Live appointment statuses -- cancelled / no-show rows free the slot again. */
 const LIVE_APPOINTMENT_STATUSES = '(cancelled,no_show)';
 
-export class HospitalDepartmentServiceError extends Error {
-  readonly statusCode: number;
-
+export class HospitalDepartmentServiceError extends ServiceError {
   constructor(message: string, statusCode = 400) {
-    super(message);
+    super(message, statusCode);
     this.name = 'HospitalDepartmentServiceError';
-    this.statusCode = statusCode;
   }
 }
 
@@ -63,10 +61,6 @@ function resolvePagination(
 }
 
 /** Strips characters that would break PostgREST's `or(...)` filter grammar. */
-function sanitizeSearchTerm(term: string): string {
-  return term.replace(/[,()*\\]/g, ' ').trim();
-}
-
 function optionalText(value: unknown, field: string): string | null {
   if (value === null || value === undefined) return null;
   if (typeof value !== 'string') {

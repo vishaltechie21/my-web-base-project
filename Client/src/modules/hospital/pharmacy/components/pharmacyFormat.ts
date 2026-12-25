@@ -1,10 +1,12 @@
+import { differenceInCalendarDays } from 'date-fns';
+import { formatMoney, formatCount, formatDate, formatDateTime, toDate, toNumber, errorMessage, todayInputValue } from '@shared/utils/formatters';
+export { formatMoney, formatCount, formatDate, formatDateTime, toDate, toNumber, errorMessage, todayInputValue };
 /**
  * Formatting, labels and stock heuristics shared by the pharmacy pages.
  *
  * Kept beside the pharmacy pages rather than in a cross-module util because the
  * hospital module ships its lab and pharmacy areas as self-contained folders.
  */
-import { differenceInCalendarDays, format, isValid, parseISO } from 'date-fns';
 import type {
   HmsInventoryBatch,
   HmsInventoryCategory,
@@ -14,20 +16,8 @@ import type {
 } from '@hospital/types';
 
 /** `₹1,23,456.00` with Indian digit grouping. Negatives render as `-₹1,000.00`. */
-export function formatMoney(value: number | null | undefined): string {
-  const amount = typeof value === 'number' && Number.isFinite(value) ? value : 0;
-  const sign = amount < 0 ? '-' : '';
-  return `${sign}₹${Math.abs(amount).toLocaleString('en-IN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
 
 /** Plain grouped number, used for quantities and counts. */
-export function formatCount(value: number | null | undefined): string {
-  const count = typeof value === 'number' && Number.isFinite(value) ? value : 0;
-  return count.toLocaleString('en-IN');
-}
 
 /** Quantity with an explicit sign, for the stock ledger. */
 export function formatSignedQuantity(value: number | null | undefined): string {
@@ -36,38 +26,13 @@ export function formatSignedQuantity(value: number | null | undefined): string {
   return `${sign}${quantity.toLocaleString('en-IN')}`;
 }
 
-export function toDate(value: string | null | undefined): Date | null {
-  if (!value) return null;
-  const parsed = parseISO(value);
-  return isValid(parsed) ? parsed : null;
-}
 
-export function formatDate(value: string | null | undefined, pattern = 'dd MMM yyyy'): string {
-  const parsed = toDate(value);
-  return parsed ? format(parsed, pattern) : '--';
-}
 
-export function formatDateTime(value: string | null | undefined): string {
-  const parsed = toDate(value);
-  return parsed ? format(parsed, 'dd MMM yyyy, hh:mm a') : '--';
-}
 
 /** Value for a native `<input type="date">`, defaulted to today. */
-export function todayInputValue(): string {
-  return format(new Date(), 'yyyy-MM-dd');
-}
 
-export function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : 'Something went wrong';
-}
 
 /** Parses a controlled numeric text input. Blank / junk reads as 0. */
-export function toNumber(value: string | number | null | undefined): number {
-  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
-  if (value === null || value === undefined) return 0;
-  const parsed = Number.parseFloat(String(value).trim());
-  return Number.isFinite(parsed) ? parsed : 0;
-}
 
 // ---------------------------------------------------------------------------
 // Categories

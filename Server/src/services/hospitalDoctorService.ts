@@ -1,3 +1,4 @@
+import { sanitizeSearchTerm, ServiceError } from '../utils/serviceHelpers.js';
 import { supabase } from '../config/database.js';
 import type {
   HmsAvailabilityStatus,
@@ -57,13 +58,10 @@ const AVAILABILITY_STATUSES: readonly HmsAvailabilityStatus[] = [
 ];
 const CONSULTATION_MODES: readonly HmsConsultationMode[] = ['opd', 'online', 'both'];
 
-export class HospitalDoctorServiceError extends Error {
-  readonly statusCode: number;
-
+export class HospitalDoctorServiceError extends ServiceError {
   constructor(message: string, statusCode = 400) {
-    super(message);
+    super(message, statusCode);
     this.name = 'HospitalDoctorServiceError';
-    this.statusCode = statusCode;
   }
 }
 
@@ -145,10 +143,6 @@ function resolvePagination(
   const safePage = Math.max(Math.trunc(page ?? 1) || 1, 1);
   const from = (safePage - 1) * safeLimit;
   return { page: safePage, limit: safeLimit, from, to: from + safeLimit - 1 };
-}
-
-function sanitizeSearchTerm(term: string): string {
-  return term.replace(/[,()*\\]/g, ' ').trim();
 }
 
 function readString(value: unknown): string | undefined {
