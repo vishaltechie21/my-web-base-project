@@ -382,4 +382,42 @@ export class HospitalDoctorController {
       sendError(res, error);
     }
   }
+
+  /** GET /api/public/hospital/doctors/:id (unauthenticated) */
+  static async getPublicProfile(req: Request, res: Response): Promise<void> {
+    try {
+      const id = req.params['id'];
+      if (!id) {
+        res.status(400).json({ success: false, error: 'Doctor id is required' });
+        return;
+      }
+
+      const profile = await HospitalDoctorService.getPublicProfile(id);
+      res.json({ success: true, data: profile });
+    } catch (error) {
+      sendError(res, error);
+    }
+  }
+
+  /** GET /api/public/hospital/doctors/:id/slots?date=YYYY-MM-DD (unauthenticated) */
+  static async getPublicSlots(req: Request, res: Response): Promise<void> {
+    try {
+      const id = req.params['id'];
+      if (!id) {
+        res.status(400).json({ success: false, error: 'Doctor id is required' });
+        return;
+      }
+
+      const date = queryString(req.query['date']);
+      if (!date) {
+        res.status(400).json({ success: false, error: 'date is required in YYYY-MM-DD format' });
+        return;
+      }
+
+      const slots = await HospitalDoctorService.getPublicSlots(id, date);
+      res.json({ success: true, data: slots });
+    } catch (error) {
+      sendError(res, error);
+    }
+  }
 }

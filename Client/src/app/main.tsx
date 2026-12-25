@@ -9,6 +9,7 @@ import { queryClient } from '@core/http/queryClient'
 import { installDedupeFetch } from '@core/http/dedupeFetch'
 import { ToastContainer } from 'react-toastify'
 import 'react-toastify/dist/ReactToastify.css'
+import './toast.css'
 
 installApiActivityInterceptor()
 installDedupeFetch()
@@ -63,7 +64,9 @@ async function bootstrap() {
             failed save.
           */}
           <ToastContainer
-            position="top-right"
+            position="bottom-center"
+            className="app-toasts"
+            limit={3}
             autoClose={4000}
             newestOnTop
             closeOnClick

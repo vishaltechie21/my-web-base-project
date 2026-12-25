@@ -336,7 +336,7 @@ export default function LeaveCalendarPage() {
         timer: 1800,
         showConfirmButton: false,
         toast: true,
-        position: 'top-end',
+        position: 'bottom',
       })
       void loadCalendarData()
     } catch (error) {
@@ -374,7 +374,7 @@ export default function LeaveCalendarPage() {
         timer: 1800,
         showConfirmButton: false,
         toast: true,
-        position: 'top-end',
+        position: 'bottom',
       })
       void loadCalendarData()
     } catch (error) {

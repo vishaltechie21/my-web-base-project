@@ -261,7 +261,7 @@ export default function TeamLeaves() {
           timer: 2000,
           showConfirmButton: false,
           toast: true,
-          position: 'top-end',
+          position: 'bottom',
         })
         await loadTeamLeaves()
       } else {
@@ -317,7 +317,7 @@ export default function TeamLeaves() {
           timer: 2000,
           showConfirmButton: false,
           toast: true,
-          position: 'top-end',
+          position: 'bottom',
         })
         await loadTeamLeaves()
       } else {

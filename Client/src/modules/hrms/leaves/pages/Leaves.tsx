@@ -316,7 +316,7 @@ export default function Leaves() {
         timer: 1800,
         showConfirmButton: false,
         toast: true,
-        position: 'top-end',
+        position: 'bottom',
       })
       setRefreshKey((k) => k + 1)
     } catch (error) {
@@ -360,7 +360,7 @@ export default function Leaves() {
         timer: 1800,
         showConfirmButton: false,
         toast: true,
-        position: 'top-end',
+        position: 'bottom',
       })
       setRefreshKey((k) => k + 1)
     } catch (error) {
@@ -423,7 +423,7 @@ export default function Leaves() {
         timer: 1800,
         showConfirmButton: false,
         toast: true,
-        position: 'top-end',
+        position: 'bottom',
       })
       setRefreshKey((k) => k + 1)
     } catch (error) {

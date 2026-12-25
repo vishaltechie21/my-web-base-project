@@ -941,7 +941,7 @@ export default function CallDetails() {
                     title: 'Saved!',
                     text: 'Call description has been updated successfully.',
                     toast: true,
-                    position: 'top-end',
+                    position: 'bottom',
                     showConfirmButton: false,
                     timer: 3000,
                     timerProgressBar: true,

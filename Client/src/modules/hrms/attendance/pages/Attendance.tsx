@@ -1419,7 +1419,7 @@ export default function Attendance() {
         timer: 2000,
         showConfirmButton: false,
         toast: true,
-        position: 'top-end',
+        position: 'bottom',
       })
     } catch (error) {
       console.error('Check-in error:', error)
@@ -1430,7 +1430,7 @@ export default function Attendance() {
         timer: 3000,
         showConfirmButton: false,
         toast: true,
-        position: 'top-end',
+        position: 'bottom',
       })
     } finally {
       setIsCheckingIn(false)
@@ -1469,7 +1469,7 @@ export default function Attendance() {
         timer: 2000,
         showConfirmButton: false,
         toast: true,
-        position: 'top-end',
+        position: 'bottom',
       })
     } catch (error) {
       await Swal.fire({

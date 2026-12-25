@@ -25,6 +25,9 @@ const Login = lazy(() => import('@app/pages/auth/Login'));
 const PrivacyPolicy = lazy(() => import('@app/pages/auth/PrivacyPolicy'));
 const TermsOfService = lazy(() => import('@app/pages/auth/TermsOfService'));
 const Support = lazy(() => import('@app/pages/auth/Support'));
+const PublicDoctorProfilePage = lazy(
+  () => import('@hospital/doctors/pages/PublicDoctorProfilePage')
+);
 const NoAccess = lazy(() => import('@app/pages/NoAccess'));
 const Dashboard = lazy(() => import('@crm/dashboard/pages/Dashboard'));
 
@@ -265,6 +268,7 @@ export default function AppRoutes() {
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/terms" element={<TermsOfService />} />
         <Route path="/support" element={<Support />} />
+        <Route path="/dr/:id" element={<PublicDoctorProfilePage />} />
         <Route
           element={
             <ProtectedRoute>

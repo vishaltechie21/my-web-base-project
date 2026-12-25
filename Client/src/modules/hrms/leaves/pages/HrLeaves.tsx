@@ -113,7 +113,7 @@ export default function HrLeaves() {
         timer: 1800,
         showConfirmButton: false,
         toast: true,
-        position: 'top-end',
+        position: 'bottom',
       })
     } catch (err) {
       console.error('Failed to update leave status:', err)

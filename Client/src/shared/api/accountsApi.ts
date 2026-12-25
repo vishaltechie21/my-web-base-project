@@ -1,4 +1,5 @@
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
+import { fetchWithRetry } from '@core/http/fetchWithRetry';
 import type {
   AccCostCenter,
   AccCrmCancellationRow,
@@ -48,7 +49,7 @@ function toQueryString(query?: QueryParams): string {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${BASE}${path}`, {
+  const response = await fetchWithRetry(`${BASE}${path}`, {
     ...init,
     headers: { ...getAuthHeaders(), ...(init.headers || {}) },
   });

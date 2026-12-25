@@ -952,6 +952,160 @@ export class HospitalDoctorService {
     return slots;
   }
 
+  /**
+   * Public, unauthenticated doctor profile for shareable `/dr/:id` pages.
+   * Only exposes clinic-safe display fields — never personal email or phone.
+   */
+  static async getPublicProfile(doctorId: string): Promise<{
+    id: string;
+    name: string;
+    profile_image: string | null;
+    specialization: string | null;
+    department_name: string | null;
+    registration_no: string | null;
+    qualifications: Array<{ degree: string; institution?: string; year?: number }>;
+    experience_years: number | null;
+    consultation_fee: number;
+    follow_up_fee: number;
+    follow_up_window_days: number;
+    default_slot_minutes: number;
+    languages: string[];
+    bio: string | null;
+    hospital: {
+      name: string;
+      profile_image: string | null;
+      phone: string | null;
+      email: string | null;
+    };
+    weekly_schedule: Array<{
+      id: string;
+      day_of_week: number;
+      start_time: string | null;
+      end_time: string | null;
+      consultation_mode: HmsConsultationMode;
+      location: string | null;
+    }>;
+  }> {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(doctorId)) {
+      throw new HospitalDoctorServiceError('Doctor not found', 404);
+    }
+
+    const PUBLIC_DOCTOR_SELECT =
+      'id,organization_id,registration_no,specialization,qualifications,experience_years,consultation_fee,follow_up_fee,follow_up_window_days,default_slot_minutes,languages,bio,is_active,' +
+      'user:users!hms_doctors_user_id_fkey(name,profile_image),' +
+      'department:hms_departments!hms_doctors_department_id_fkey(name)';
+
+    const { data, error } = await supabase
+      .from('hms_doctors')
+      .select(PUBLIC_DOCTOR_SELECT)
+      .eq('id', doctorId)
+      .eq('is_active', true)
+      .maybeSingle();
+
+    if (error) throw new HospitalDoctorServiceError(error.message, 500);
+    if (!data) throw new HospitalDoctorServiceError('Doctor not found', 404);
+
+    const row = data as unknown as DoctorRow & { organization_id: string };
+    const embeddedUser = Array.isArray(row.user) ? row.user[0] : row.user;
+    const embeddedDept = Array.isArray(row.department) ? row.department[0] : row.department;
+
+    const [orgResult, scheduleResult] = await Promise.all([
+      supabase
+        .from('users')
+        .select('name,profile_image,phone,email')
+        .eq('id', row.organization_id)
+        .maybeSingle(),
+      supabase
+        .from('hms_doctor_availability')
+        .select('id,day_of_week,start_time,end_time,consultation_mode,location')
+        .eq('organization_id', row.organization_id)
+        .eq('doctor_id', doctorId)
+        .eq('record_type', 'recurring')
+        .eq('status', 'available')
+        .order('day_of_week', { ascending: true })
+        .order('start_time', { ascending: true }),
+    ]);
+
+    const org = orgResult.data as
+      | { name?: string | null; profile_image?: string | null; phone?: string | null; email?: string | null }
+      | null;
+
+    const scheduleRows = (scheduleResult.data ?? []) as Array<{
+      id: string;
+      day_of_week: number | null;
+      start_time: string | null;
+      end_time: string | null;
+      consultation_mode: string | null;
+      location: string | null;
+    }>;
+
+    const qualifications = Array.isArray(row.qualifications) ? row.qualifications : [];
+    const languages = Array.isArray(row.languages) ? row.languages : [];
+
+    return {
+      id: row.id,
+      name: embeddedUser?.name?.trim() || 'Doctor',
+      profile_image: embeddedUser?.profile_image?.trim() || null,
+      specialization: row.specialization ?? null,
+      department_name: embeddedDept?.name?.trim() || null,
+      registration_no: row.registration_no ?? null,
+      qualifications,
+      experience_years: row.experience_years ?? null,
+      consultation_fee: Number(row.consultation_fee ?? 0),
+      follow_up_fee: Number(row.follow_up_fee ?? 0),
+      follow_up_window_days: Number(row.follow_up_window_days ?? 0),
+      default_slot_minutes: Number(row.default_slot_minutes ?? FALLBACK_SLOT_MINUTES),
+      languages,
+      bio: row.bio ?? null,
+      hospital: {
+        name: org?.name?.trim() || 'Hospital',
+        profile_image: org?.profile_image?.trim() || null,
+        phone: org?.phone?.trim() || null,
+        email: org?.email?.trim() || null,
+      },
+      weekly_schedule: scheduleRows
+        .filter((item) => typeof item.day_of_week === 'number')
+        .map((item) => ({
+          id: item.id,
+          day_of_week: item.day_of_week as number,
+          start_time: item.start_time ?? null,
+          end_time: item.end_time ?? null,
+          consultation_mode: toConsultationMode(item.consultation_mode),
+          location: item.location ?? null,
+        })),
+    };
+  }
+
+  /**
+   * Public, unauthenticated slot lookup for `/dr/:id`.
+   * Returns only availability timing + mode (never patient details).
+   */
+  static async getPublicSlots(
+    doctorId: string,
+    date: string
+  ): Promise<
+    Array<{
+      start_at: string;
+      end_at: string;
+      slot_minutes: number;
+      is_available: boolean;
+      consultation_mode: HmsConsultationMode;
+    }>
+  > {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(doctorId)) {
+      throw new HospitalDoctorServiceError('Doctor not found', 404);
+    }
+
+    const slots = await HospitalDoctorService.getSlots(null, doctorId, date);
+    return slots.map(({ start_at, end_at, slot_minutes, is_available, consultation_mode }) => ({
+      start_at,
+      end_at,
+      slot_minutes,
+      is_available,
+      consultation_mode,
+    }));
+  }
+
   /** Loads the doctor's id + organization so later writes stay tenant scoped. */
   private static async loadDoctorRow(
     organizationId: string | null,

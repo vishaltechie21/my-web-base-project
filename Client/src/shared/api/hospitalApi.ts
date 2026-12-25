@@ -1,4 +1,5 @@
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
+import { fetchWithRetry } from '@core/http/fetchWithRetry';
 import type {
   HmsAppointment,
   HmsDashboardStats,
@@ -68,7 +69,7 @@ async function requestEnvelope<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<ApiEnvelope<T>> {
-  const response = await fetch(`${BASE}${path}`, {
+  const response = await fetchWithRetry(`${BASE}${path}`, {
     ...init,
     headers: { ...getAuthHeaders(), ...(init.headers || {}) },
   });

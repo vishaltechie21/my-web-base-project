@@ -53,7 +53,7 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
     const pathname = location.pathname
     const fullPath = `${pathname}${location.search}`
 
-    if (PUBLIC_PATHS.has(pathname)) {
+    if (PUBLIC_PATHS.has(pathname) || pathname.startsWith('/dr/')) {
       return
     }
 

@@ -119,6 +119,7 @@ import hospitalDashboardRoutes from './src/routes/hospitalDashboard.js';
 import hospitalPatientRoutes from './src/routes/hospitalPatients.js';
 import hospitalAppointmentRoutes from './src/routes/hospitalAppointments.js';
 import hospitalDoctorRoutes from './src/routes/hospitalDoctors.js';
+import publicHospitalDoctorRoutes from './src/routes/publicHospitalDoctors.js';
 import hospitalStaffRoutes from './src/routes/hospitalStaff.js';
 import hospitalDepartmentRoutes from './src/routes/hospitalDepartments.js';
 import hospitalPrescriptionRoutes from './src/routes/hospitalPrescriptions.js';
@@ -454,6 +455,10 @@ const handleCallerDeskWebhook = async (req: express.Request, res: express.Respon
 // Register for both paths
 app.post('/callerdesk/webhook/:token', handleCallerDeskWebhook);
 app.post('/api/callerdesk/webhook/:token', handleCallerDeskWebhook);
+
+// Public (unauthenticated) doctor profiles — MUST be mounted before any
+// `app.use('/', ...)` router that runs `extractUserFromHeaders` globally.
+app.use('/api/public/hospital/doctors', publicHospitalDoctorRoutes);
 
 // Routes
 app.use('/api/google-ads', googleAdsRoutes);

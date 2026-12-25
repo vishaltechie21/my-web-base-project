@@ -344,7 +344,7 @@ export default function ManualAttendance() {
                       text: `Short leave marked and balance updated. Remaining: ${balance.available_days - 1}`,
                       icon: 'success',
                       toast: true,
-                      position: 'top-end',
+                      position: 'bottom',
                       timer: 3000,
                       showConfirmButton: false
                     })
@@ -362,7 +362,7 @@ export default function ManualAttendance() {
                   text: 'Could not find a leave type named "Short Leave" to deduct from.',
                   icon: 'info',
                   toast: true,
-                  position: 'top-end',
+                  position: 'bottom',
                   timer: 5000
                 })
               }
@@ -372,7 +372,7 @@ export default function ManualAttendance() {
                 text: 'Leave type "Short Leave" or "SL" not found. Please ensure it exists in Leave Settings.',
                 icon: 'warning',
                 toast: true,
-                position: 'top-end',
+                position: 'bottom',
                 timer: 5000
               })
             }

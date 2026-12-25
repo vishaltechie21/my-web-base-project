@@ -218,7 +218,7 @@ export default function ClickToCall({
         text: `Opening status change to "${nextStatus}"`,
         icon: 'info',
         toast: true,
-        position: 'top-end',
+        position: 'bottom',
         timer: 3000,
         timerProgressBar: true,
         showConfirmButton: false

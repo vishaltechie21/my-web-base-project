@@ -735,7 +735,7 @@ export default function PerformanceDashboard() {
               text: 'Task has been created successfully.',
               icon: 'success',
               toast: true,
-              position: 'top-end',
+              position: 'bottom',
               showConfirmButton: false,
               timer: 3000
             })
