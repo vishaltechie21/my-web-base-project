@@ -5,6 +5,7 @@ import AccountsPageHeader from '@accounts/dashboard/components/AccountsPageHeade
 import AccountsActionButtons from '@accounts/dashboard/components/AccountsActionButtons';
 import AccountsTableView, { type AccountsTableColumn } from '@accounts/dashboard/components/AccountsTableView';
 import AccountsErrorBanner from '@accounts/dashboard/components/AccountsErrorBanner';
+import { StatCard } from '@shared/components/StatCards';
 import { accountsApi } from '@shared/api/accountsApi';
 import type { AccDashboardSummary, AccSourceModule, AccVoucher } from '@accounts/types';
 
@@ -190,31 +191,22 @@ export const AccountsDashboard: React.FC = () => {
       {/* Connected Module Breakdown */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
         {[
-          { key: 'crm' as const, label: 'CRM (Real Estate)', icon: 'fa-solid fa-building', cls: 'bg-sky-50 text-sky-700', path: '/accounts/vouchers/sales-invoice' },
-          { key: 'hrms' as const, label: 'HRMS & Payroll', icon: 'fa-solid fa-users-gear', cls: 'bg-violet-50 text-violet-700', path: '/accounts/vouchers/journal' },
-          { key: 'hospital' as const, label: 'Hospital (HMS)', icon: 'fa-solid fa-hospital', cls: 'bg-emerald-50 text-emerald-700', path: '/accounts/vouchers/receipt' },
-          { key: 'manual' as const, label: 'Manual Entries', icon: 'fa-solid fa-pen-to-square', cls: 'bg-neutral-100 text-neutral-700', path: '/accounts/vouchers/payment' },
+          { key: 'crm' as const, label: 'CRM (Real Estate)', icon: 'fa-solid fa-building', tone: 'sky', path: '/accounts/vouchers/sales-invoice' },
+          { key: 'hrms' as const, label: 'HRMS & Payroll', icon: 'fa-solid fa-users-gear', tone: 'purple', path: '/accounts/vouchers/journal' },
+          { key: 'hospital' as const, label: 'Hospital (HMS)', icon: 'fa-solid fa-hospital', tone: 'emerald', path: '/accounts/vouchers/receipt' },
+          { key: 'manual' as const, label: 'Manual Entries', icon: 'fa-solid fa-pen-to-square', tone: 'neutral', path: '/accounts/vouchers/payment' },
         ].map((mod) => {
           const stats = bySource?.[mod.key] ?? { count: 0, total_amount: 0 };
           return (
-            <button
+            <StatCard
               key={mod.key}
-              type="button"
+              title={mod.label}
+              value={formatInr(stats.total_amount)}
+              icon={mod.icon}
+              subtext={`${stats.count} posted`}
+              color={mod.tone}
               onClick={() => navigate(mod.path)}
-              className="flex cursor-pointer items-center justify-between rounded-xl border border-neutral-200/80 bg-white p-3.5 text-left shadow-xs transition hover:border-primary/40 hover:shadow-sm"
-            >
-              <div className="flex items-center gap-3">
-                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${mod.cls}`}>
-                  <i className={`${mod.icon} text-sm`} />
-                </span>
-                <div>
-                  <div className="text-xs font-bold text-neutral-900">{mod.label}</div>
-                  <div className="text-[11px] text-neutral-500">
-                    {stats.count} posted · {formatInr(stats.total_amount)}
-                  </div>
-                </div>
-              </div>
-            </button>
+            />
           );
         })}
       </div>

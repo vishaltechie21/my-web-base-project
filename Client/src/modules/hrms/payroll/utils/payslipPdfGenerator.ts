@@ -52,12 +52,14 @@ export async function generateDynamicPayslipPDF(payload: PayslipDetailPayload): 
   if (layout.header?.showLogo !== false) {
     try {
       const img = new Image();
-      img.src = '/logo.png';
+      img.src = '/icons/v-logo-512.png';
       await new Promise((resolve, reject) => {
         img.onload = resolve;
         img.onerror = reject;
       });
-      doc.addImage(img, 'PNG', 14, 10, 22, 11);
+      // 11x11, not the old 22x11: that box was shaped for the wide wordmark,
+      // and the V is square — drawing it into 2:1 would stretch it flat.
+      doc.addImage(img, 'PNG', 14, 10, 11, 11);
     } catch {
       // Non-fatal if logo missing
     }

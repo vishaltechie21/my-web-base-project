@@ -409,7 +409,7 @@ export default function ReportsPage() {
 
     // Add corporate logo to right side of header
     try {
-      const response = await fetch('/logo.png');
+      const response = await fetch('/icons/v-logo-512.png');
       if (response.ok) {
         const blob = await response.blob();
         const base64data = await new Promise<string>((resolve) => {

@@ -154,7 +154,7 @@ export default function PayslipModal({
                 <div className="flex items-center gap-3">
                   {layout.header?.showLogo !== false && (
                     <img
-                      src="/logo.png"
+                      src="/icons/v-logo-512.png"
                       alt="Logo"
                       className="w-11 h-11 object-contain rounded-lg border border-neutral-100"
                       onError={(e) => {

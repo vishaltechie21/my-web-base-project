@@ -27,11 +27,13 @@ import VLogoLoader from '@shared/components/VLogoLoader'
 import { TabsProvider } from '@app/providers/TabsContext'
 import WorkspaceTabBar from './tabs/WorkspaceTabBar'
 import TableCompactEnhancer from './TableCompactEnhancer'
+import GlobalCommandPalette from './GlobalCommandPalette'
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false)
   const [addNewOpen, setAddNewOpen] = useState(false)
+  const [commandOpen, setCommandOpen] = useState(false)
   
   const [autoSidebarMode, setAutoSidebarMode] = useState(true)
   const [userData, setUserData] = useState<{
@@ -59,6 +61,17 @@ export default function AppLayout() {
   const showModuleToggle = true
 
   const location = useLocation()
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setCommandOpen((prev) => !prev)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   const pageHint = useMemo(() => {
     const path = location.pathname
@@ -742,6 +755,21 @@ export default function AppLayout() {
 
 
 
+              {/* Quick Search (Ctrl+K) */}
+              <button
+                type="button"
+                onClick={() => setCommandOpen(true)}
+                className="inline-flex items-center gap-2 rounded-xl border border-neutral-200/90 bg-white px-2.5 py-1 text-xs text-neutral-500 shadow-2xs transition hover:border-primary/40 hover:text-neutral-800 cursor-pointer"
+                title="Search menu (Ctrl+K)"
+                aria-label="Open quick search menu"
+              >
+                <i className="fa-solid fa-magnifying-glass text-[11px] text-neutral-400" aria-hidden />
+                <span className="hidden md:inline font-medium">Search...</span>
+                <kbd className="hidden sm:inline rounded border border-neutral-200 bg-neutral-50 px-1 py-0.5 font-mono text-[9px] font-bold text-neutral-400">
+                  Ctrl K
+                </kbd>
+              </button>
+
               {/* Notifications */}
               <NotificationCentre />
 
@@ -769,6 +797,20 @@ export default function AppLayout() {
           </div>
           <CallOverlay />
           <TableCompactEnhancer />
+          <GlobalCommandPalette
+            open={commandOpen}
+            onClose={() => setCommandOpen(false)}
+            allowedModules={{
+              crm: showCrmModule,
+              hrms: showHrmsModule,
+              accounts: showAccountsModule,
+              hospital: showHospitalModule,
+            }}
+            onSelect={async (path, mod) => {
+              const ok = await attemptNavigation(path)
+              if (ok) setActiveModule(mod)
+            }}
+          />
         </main>
       </div>
     </div>
