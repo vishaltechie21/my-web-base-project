@@ -3,6 +3,7 @@ import { useProfile } from '@shared/hooks/useProfile'
 import { ProjectService } from '@shared/api/projectService'
 import { formatDatePreserveInput } from '@shared/utils/dateFormat'
 import type { OverduePriceUnit } from '@shared/types/project'
+import { PageHeader } from '@shared/components/ui'
 
 export default function OverduePriceUnits() {
     const { data: profile } = useProfile()
@@ -33,15 +34,11 @@ export default function OverduePriceUnits() {
 
     return (
         <div className="p-6">
-            <div className="mb-6">
-                <div className="flex items-center mb-2">
-                    <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                        <i className="fas fa-indian-rupee-sign text-white text-xl"></i>
-                    </div>
-                    <h1 className="text-4xl font-bold text-neutral-800">Overdue Price Units</h1>
-                </div>
-                <p className="text-neutral-600 text-lg">Booked units that have passed their overdue price date without update.</p>
-            </div>
+            <PageHeader
+              title="Overdue Price Units"
+              subtitle="Booked units that have passed their overdue price date without update."
+              icon="fas fa-indian-rupee-sign"
+            />
 
             {loading ? (
                 <div className="flex justify-center py-12">

@@ -18,6 +18,8 @@ import type {
 } from '@hrms/types'
 import { usePermissions } from '@core/auth/permissions-context'
 import { hasPermissionSync } from '@shared/utils/permissions'
+import { Button, FormField, EntryForm, Input } from '@shared/components/ui'
+import { EntryGrid } from '@shared/components/workbench'
 
 interface PlanFormState {
   plan_name: string
@@ -48,15 +50,6 @@ const EMPTY_FORM: ShiftFormState = {
  * ========================================================================== */
 
 type Accent = 'primary' | 'success'
-
-// text-base on mobile stops iOS from zooming into the field on focus
-const inputBase =
-  'w-full rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-base text-neutral-900 transition-colors focus:outline-none focus:ring-2 sm:text-sm'
-
-const inputClassByAccent: Record<Accent, string> = {
-  primary: `${inputBase} focus:border-primary focus:ring-primary/40`,
-  success: `${inputBase} focus:border-success focus:ring-success/40`
-}
 
 const escapeHtml = (value: string) =>
   value
@@ -141,28 +134,6 @@ function SectionHeader({
   )
 }
 
-function Field({
-  label,
-  required,
-  hint,
-  children
-}: {
-  label: string
-  required?: boolean
-  hint?: string
-  children: React.ReactNode
-}) {
-  return (
-    <div>
-      <label className="mb-1.5 block text-sm font-medium text-neutral-700">
-        {label} {required && <span className="text-error">*</span>}
-      </label>
-      {children}
-      {hint && <p className="mt-1.5 text-xs text-neutral-500">{hint}</p>}
-    </div>
-  )
-}
-
 /** Card shell with title + close button + sticky-friendly action row. Used by both forms. */
 const FormCard = ({
   title,
@@ -215,18 +186,13 @@ const FormCard = ({
         </button>
       </div>
 
-      <form onSubmit={onSubmit}>
+      <EntryForm onSubmit={onSubmit}>
         {children}
 
-        <div className="mt-6 flex flex-col-reverse gap-2 border-t border-neutral-200 pt-4 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={saving}
-            className="rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-50 disabled:opacity-50 cursor-pointer"
-          >
+        <div className="mt-2 flex flex-col-reverse gap-2 border-t border-neutral-200 pt-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
+          <Button variant="secondary" size="sm" onClick={onClose} disabled={saving}>
             Cancel
-          </button>
+          </Button>
           <button
             type="submit"
             disabled={saving}
@@ -245,7 +211,7 @@ const FormCard = ({
             )}
           </button>
         </div>
-      </form>
+      </EntryForm>
     </div>
   )
 }
@@ -825,47 +791,41 @@ export default function WorkingShifts() {
           onClose={handleCancel}
           onSubmit={handleSubmit}
         >
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
-            <Field label="Shift Name" required>
-              <input
-                type="text"
+          <EntryGrid className="!p-0">
+            <FormField label="Shift Name" required>
+              <Input
                 value={formData.shift_name}
                 onChange={(e) => setFormData({ ...formData, shift_name: e.target.value })}
                 placeholder="e.g. Morning Shift"
                 maxLength={50}
-                className={inputClassByAccent.primary}
                 required
               />
-            </Field>
+            </FormField>
 
-            <div className="grid grid-cols-2 gap-4 sm:contents">
-              <Field label="Start Time" required>
-                <input
-                  type="time"
-                  value={formData.start_time}
-                  onChange={(e) => setFormData({ ...formData, start_time: e.target.value })}
-                  className={inputClassByAccent.primary}
-                  required
-                />
-              </Field>
+            <FormField label="Start Time" required>
+              <Input
+                type="time"
+                value={formData.start_time}
+                onChange={(e) => setFormData({ ...formData, start_time: e.target.value })}
+                required
+              />
+            </FormField>
 
-              <Field label="End Time" required>
-                <input
-                  type="time"
-                  value={formData.end_time}
-                  onChange={(e) => setFormData({ ...formData, end_time: e.target.value })}
-                  className={inputClassByAccent.primary}
-                  required
-                />
-              </Field>
-            </div>
+            <FormField label="End Time" required>
+              <Input
+                type="time"
+                value={formData.end_time}
+                onChange={(e) => setFormData({ ...formData, end_time: e.target.value })}
+                required
+              />
+            </FormField>
 
-            <Field
+            <FormField
               label="Grace Time (minutes)"
               required
               hint="Additional time after start for on-time arrivals"
             >
-              <input
+              <Input
                 type="number"
                 inputMode="numeric"
                 value={formData.grace_minutes}
@@ -874,11 +834,10 @@ export default function WorkingShifts() {
                 }
                 min={0}
                 max={120}
-                className={inputClassByAccent.primary}
                 required
               />
-            </Field>
-          </div>
+            </FormField>
+          </EntryGrid>
         </FormCard>
       )}
 
@@ -990,19 +949,17 @@ export default function WorkingShifts() {
           onClose={handlePlanCancel}
           onSubmit={handlePlanSubmit}
         >
-          <div className="space-y-5 sm:space-y-6">
+          <div className="space-y-3">
             <div className="max-w-md">
-              <Field label="Plan Name" required>
-                <input
-                  type="text"
+              <FormField label="Plan Name" required>
+                <Input
                   value={planFormData.plan_name}
                   onChange={(e) => setPlanFormData({ ...planFormData, plan_name: e.target.value })}
                   placeholder="e.g. Standard Mon–Fri"
                   maxLength={50}
-                  className={inputClassByAccent.success}
                   required
                 />
-              </Field>
+              </FormField>
             </div>
 
             <div>

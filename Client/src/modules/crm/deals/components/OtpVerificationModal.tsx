@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { Button, Input, Modal } from '@shared/components/ui'
 
 interface OtpVerificationModalProps {
     isOpen: boolean
@@ -97,82 +98,72 @@ export default function OtpVerificationModal({
     if (!isOpen) return null
 
     return (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
-            <div
-                className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-                onClick={onClose}
-            />
-            <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-md p-8 border border-neutral-200">
-                <div className="text-center mb-8">
-                    <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <i className="fas fa-shield-alt text-2xl text-primary" />
-                    </div>
-                    <h2 className="text-2xl font-bold text-neutral-900">
-                        Verify {action === 'sold' ? 'Unit Sale' : action === 'registry' ? 'Registry' : 'Strong Hold'}
-                    </h2>
-                    <p className="text-neutral-500 mt-2">
-                        An OTP has been sent via SMS to <strong>registered phone number</strong>
-                    </p>
-                </div>
+        <Modal
+          isOpen
+          onClose={onClose}
+          title={<>Verify {action === 'sold' ? 'Unit Sale' : action === 'registry' ? 'Registry' : 'Strong Hold'}</>}
+          subtitle={<>An OTP has been sent via SMS to <strong>registered phone number</strong></>}
+          hideCloseButton
+          icon="fas fa-shield-alt"
+          size="sm"
+        >
+          <form onSubmit={handleSubmit} className="space-y-8">
+              <div className="flex justify-center gap-2">
+                  {otp.map((data, index) => (
+                      <Input
+                        key={index}
+                        maxLength={1}
+                        value={data}
+                        onChange={(e) => handleChange(e.target, index)}
+                        onKeyDown={(e) => handleKeyDown(e, index)}
+                        onPaste={index === 0 ? handlePaste : undefined}
+                        className="w-12 text-center font-bold"
+                      />
+                  ))}
+              </div>
 
-                <form onSubmit={handleSubmit} className="space-y-8">
-                    <div className="flex justify-center gap-2">
-                        {otp.map((data, index) => (
-                            <input
-                                key={index}
-                                type="text"
-                                maxLength={1}
-                                value={data}
-                                onChange={(e) => handleChange(e.target, index)}
-                                onKeyDown={(e) => handleKeyDown(e, index)}
-                                onPaste={index === 0 ? handlePaste : undefined}
-                                className="w-12 h-14 text-center text-2xl font-bold border-2 border-neutral-200 rounded-lg focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all outline-none"
-                            />
-                        ))}
-                    </div>
+              <div className="text-center">
+                  {canResend ? (
+                      <button
+                          type="button"
+                          onClick={handleResendClick}
+                          className="text-primary font-semibold hover:underline"
+                      >
+                          Resend OTP
+                      </button>
+                  ) : (
+                      <p className="text-neutral-400">
+                          Resend OTP in <span className="font-mono text-neutral-900">{timer}s</span>
+                      </p>
+                  )}
+              </div>
 
-                    <div className="text-center">
-                        {canResend ? (
-                            <button
-                                type="button"
-                                onClick={handleResendClick}
-                                className="text-primary font-semibold hover:underline"
-                            >
-                                Resend OTP
-                            </button>
-                        ) : (
-                            <p className="text-neutral-400">
-                                Resend OTP in <span className="font-mono text-neutral-900">{timer}s</span>
-                            </p>
-                        )}
-                    </div>
-
-                    <div className="flex gap-3">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            disabled={loading}
-                            className="flex-1 px-4 py-3 text-neutral-700 bg-neutral-100 rounded-lg font-semibold hover:bg-neutral-200 transition-colors"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={loading || otp.some(d => d === '')}
-                            className="flex-1 px-4 py-3 text-white bg-primary rounded-lg font-semibold hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                        >
-                            {loading ? (
-                                <>
-                                    <i className="fas fa-spinner fa-spin" />
-                                    Verifying...
-                                </>
-                            ) : (
-                                'Verify & Save'
-                            )}
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
+              <div className="flex gap-3">
+                  <button
+                      type="button"
+                      onClick={onClose}
+                      disabled={loading}
+                      className="flex-1 px-4 py-3 text-neutral-700 bg-neutral-100 rounded-lg font-semibold hover:bg-neutral-200 transition-colors"
+                  >
+                      Cancel
+                  </button>
+                  <Button
+                    size="sm"
+                    type="submit"
+                    disabled={loading || otp.some(d => d === '')}
+                    className="flex-1"
+                  >
+                    {loading ? (
+                        <>
+                            <i className="fas fa-spinner fa-spin" />
+                            Verifying...
+                        </>
+                    ) : (
+                        'Verify & Save'
+                    )}
+                  </Button>
+              </div>
+          </form>
+        </Modal>
     )
 }

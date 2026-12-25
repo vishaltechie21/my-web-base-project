@@ -5,6 +5,7 @@ import { updateLeadApi } from '@shared/api/leadsServerApi'
 import type { Database } from '@shared/types/db'
 import { useProfile } from '@shared/hooks/useProfile'
 import { notifyLeadStatusChange } from '@shared/utils/notifications'
+import { Button, FormField, Textarea, Modal, ModalActions } from '@shared/components/ui'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
@@ -314,165 +315,27 @@ export default function StatusChangeModal({
   const remainingChars = Math.max(0, MIN_DESCRIPTION_LENGTH - trimmedLength)
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      
-      <div
-        className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{
-          backgroundColor: 'var(--color-background-overlay)',
-          backdropFilter: 'blur(4px)'
-        }}
-        aria-hidden="true"
-      />
-
-      
-      <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-lg mx-4 border border-neutral-200">
-        
-        <div className="flex items-center gap-4 p-6 border-b border-neutral-200 bg-gradient-to-r from-primary-50 to-white">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center shadow-lg">
-            <i className="fas fa-exchange-alt text-white text-xl"></i>
-          </div>
-          <div className="flex-1">
-            <h2 className="text-2xl font-semibold text-neutral-800">Status Change</h2>
-            <p className="text-sm text-neutral-600 mt-0.5">Update lead status with description</p>
-          </div>
-        </div>
-
-        
-        <div className="p-6 space-y-6">
-          
-          <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
-            <p className="text-xs font-medium text-neutral-600 uppercase tracking-wide mb-3">Status Transition</p>
-            <div className="flex items-center justify-between gap-4">
-              
-              <div className="flex-1">
-                <p className="text-xs font-medium text-neutral-600 mb-2">From</p>
-                <div className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 ${getStatusColor(oldStatus)} font-semibold`}>
-                  <i className={`fas ${getStatusIcon(oldStatus)} text-sm`}></i>
-                  <span className="text-sm">{oldStatus || 'Not Contacted'}</span>
-                </div>
-              </div>
-
-              
-              <div className="flex-shrink-0 pt-6">
-                <div className="w-10 h-10 rounded-full bg-primary-light flex items-center justify-center">
-                  <i className="fas fa-arrow-right text-primary text-lg"></i>
-                </div>
-              </div>
-
-              
-              <div className="flex-1 text-right">
-                <p className="text-xs font-medium text-neutral-600 mb-2">To</p>
-                <div className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 ${getStatusColor(activeNewStatus)} font-semibold ml-auto`}>
-                  <i className={`fas ${getStatusIcon(activeNewStatus)} text-sm`}></i>
-                  <span className="text-sm">{activeNewStatus}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          
-
-          
-          {activeNewStatus === 'Contacted' && onAddTask && (
-            <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
-              <label className="flex items-center space-x-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={createTask}
-                  onChange={(e) => setCreateTask(e.target.checked)}
-                  className="form-checkbox h-5 w-5 text-primary rounded border-neutral-300 focus:ring-primary transition duration-150 ease-in-out"
-                />
-                <div>
-                  <span className="text-sm font-medium text-neutral-800">Create Follow-up Task</span>
-                  <p className="text-xs text-neutral-500">Schedule a follow-up activity for this lead</p>
-                </div>
-              </label>
-            </div>
-          )}
-
-          
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-3 flex items-center gap-2">
-              <i className="fas fa-file-alt text-primary"></i>
-              <span>Status Change Description</span>
-              <span className="text-error font-bold">*</span>
-            </label>
-            <div className="relative">
-              <textarea
-                value={description}
-                onChange={handleDescriptionChange}
-                placeholder="Provide a detailed explanation for this status change. Describe what happened, why the status changed, and any relevant context..."
-                rows={6}
-                className={`w-full px-4 py-3 pr-12 border-2 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none text-sm text-neutral-900 placeholder-neutral-400 transition-all duration-200 ${!isDescriptionValid
-                  ? 'border-neutral-300'
-                  : 'border-success-light'
-                  }`}
-              />
-              <div className="absolute right-3 top-3">
-                {isDescriptionValid ? (
-                  <i className="fas fa-check-circle text-success text-lg"></i>
-                ) : (
-                  <i className="fas fa-exclamation-circle text-error text-lg"></i>
-                )}
-              </div>
-            </div>
-
-            
-            <div className="mt-3 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                {!isDescriptionValid ? (
-                  <>
-                    <i className="fas fa-info-circle text-error text-xs"></i>
-                    <span className="text-xs font-medium text-error">
-                      {!hasActualText && trimmedLength >= MIN_DESCRIPTION_LENGTH
-                        ? 'Description must contain actual text, not just spaces or special characters'
-                        : `${remainingChars} more ${remainingChars === 1 ? 'character' : 'characters'} required`
-                      }
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <i className="fas fa-check-circle text-success text-xs"></i>
-                    <span className="text-xs font-medium text-success">Description meets minimum requirement</span>
-                  </>
-                )}
-              </div>
-              <div className={`text-xs font-semibold px-2 py-1 rounded ${isDescriptionValid
-                ? 'bg-success-light text-success-dark'
-                : 'bg-error-light text-error-dark'
-                }`}>
-                {trimmedLength} / {MIN_DESCRIPTION_LENGTH}
-              </div>
-            </div>
-
-            
-            <div className="mt-2 h-1.5 bg-neutral-200 rounded-full overflow-hidden">
-              <div
-                className={`h-full transition-all duration-300 ${isDescriptionValid ? 'bg-success' : 'bg-error'
-                  }`}
-                style={{ width: `${Math.min(100, (trimmedLength / MIN_DESCRIPTION_LENGTH) * 100)}%` }}
-              ></div>
-            </div>
-          </div>
-        </div>
-
-        
-        <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
-          <button
+    <Modal
+      isOpen
+      onClose={() => {}}
+      title="Status Change"
+      subtitle="Update lead status with description"
+      hideCloseButton
+      disableDismiss
+      icon="fas fa-exchange-alt"
+      size="md"
+      footer={
+        <ModalActions>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon="fas fa-times"
             onClick={handleCancel}
             disabled={isSaving}
-            className="px-5 py-2.5 text-sm font-medium text-neutral-700 bg-white border-2 border-neutral-300 rounded-lg hover:bg-neutral-50 hover:border-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-all duration-200 flex items-center gap-2"
           >
-            <i className="fas fa-times"></i>
             Cancel
-          </button>
-
-          <button
-            onClick={handleSave}
-            disabled={isSaving || !isDescriptionValid}
-            className="px-5 py-2.5 text-sm font-medium text-white bg-primary border-2 border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shadow-md hover:shadow-lg"
-          >
+          </Button>
+          <Button size="sm" onClick={handleSave} disabled={isSaving || !isDescriptionValid}>
             {isSaving ? (
               <>
                 <i className="fas fa-spinner fa-spin"></i>
@@ -484,9 +347,115 @@ export default function StatusChangeModal({
                 Save Changes
               </>
             )}
-          </button>
+          </Button>
+        </ModalActions>
+      }
+    >
+      <div className="space-y-6">
+          
+        <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
+          <p className="text-xs font-medium text-neutral-600 uppercase tracking-wide mb-3">Status Transition</p>
+          <div className="flex items-center justify-between gap-4">
+              
+            <div className="flex-1">
+              <p className="text-xs font-medium text-neutral-600 mb-2">From</p>
+              <div className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 ${getStatusColor(oldStatus)} font-semibold`}>
+                <i className={`fas ${getStatusIcon(oldStatus)} text-sm`}></i>
+                <span className="text-sm">{oldStatus || 'Not Contacted'}</span>
+              </div>
+            </div>
+
+              
+            <div className="flex-shrink-0 pt-6">
+              <div className="w-10 h-10 rounded-full bg-primary-light flex items-center justify-center">
+                <i className="fas fa-arrow-right text-primary text-lg"></i>
+              </div>
+            </div>
+
+              
+            <div className="flex-1 text-right">
+              <p className="text-xs font-medium text-neutral-600 mb-2">To</p>
+              <div className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 ${getStatusColor(activeNewStatus)} font-semibold ml-auto`}>
+                <i className={`fas ${getStatusIcon(activeNewStatus)} text-sm`}></i>
+                <span className="text-sm">{activeNewStatus}</span>
+              </div>
+            </div>
+          </div>
         </div>
+
+          
+
+          
+        {activeNewStatus === 'Contacted' && onAddTask && (
+          <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
+            <label className="flex items-center space-x-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={createTask}
+                onChange={(e) => setCreateTask(e.target.checked)}
+                className="form-checkbox h-5 w-5 text-primary rounded border-neutral-300 focus:ring-primary transition duration-150 ease-in-out"
+              />
+              <div>
+                <span className="text-sm font-medium text-neutral-800">Create Follow-up Task</span>
+                <p className="text-xs text-neutral-500">Schedule a follow-up activity for this lead</p>
+              </div>
+            </label>
+          </div>
+        )}
+
+          
+        <FormField label="Status Change Description" required>
+          <div className="relative">
+            <Textarea
+              value={description}
+              onChange={handleDescriptionChange}
+              placeholder="Provide a detailed explanation for this status change. Describe what happened, why the status changed, and any relevant context..."
+              rows={6}
+              className="pr-12 resize-none"
+            />
+            <div className="absolute right-3 top-3">
+              {isDescriptionValid ? (
+                <i className="fas fa-check-circle text-success text-lg"></i>
+              ) : (
+                <i className="fas fa-exclamation-circle text-error text-lg"></i>
+              )}
+            </div>
+          </div>
+          <div className="mt-3 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              {!isDescriptionValid ? (
+                <>
+                  <i className="fas fa-info-circle text-error text-xs"></i>
+                  <span className="text-xs font-medium text-error">
+                    {!hasActualText && trimmedLength >= MIN_DESCRIPTION_LENGTH
+                      ? 'Description must contain actual text, not just spaces or special characters'
+                      : `${remainingChars} more ${remainingChars === 1 ? 'character' : 'characters'} required`
+                    }
+                  </span>
+                </>
+              ) : (
+                <>
+                  <i className="fas fa-check-circle text-success text-xs"></i>
+                  <span className="text-xs font-medium text-success">Description meets minimum requirement</span>
+                </>
+              )}
+            </div>
+            <div className={`text-xs font-semibold px-2 py-1 rounded ${isDescriptionValid
+              ? 'bg-success-light text-success-dark'
+              : 'bg-error-light text-error-dark'
+              }`}>
+              {trimmedLength} / {MIN_DESCRIPTION_LENGTH}
+            </div>
+          </div>
+          <div className="mt-2 h-1.5 bg-neutral-200 rounded-full overflow-hidden">
+            <div
+              className={`h-full transition-all duration-300 ${isDescriptionValid ? 'bg-success' : 'bg-error'
+                }`}
+              style={{ width: `${Math.min(100, (trimmedLength / MIN_DESCRIPTION_LENGTH) * 100)}%` }}
+            ></div>
+          </div>
+        </FormField>
       </div>
-    </div >
+    </Modal>
   )
 }

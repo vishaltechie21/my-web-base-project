@@ -12,6 +12,7 @@ import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable
 import StatusBadge from '@shared/components/ui/StatusBadge'
 import { FilterBar } from '@shared/components/ui/FilterBar'
 import { HolidayDetailsModal, HolidayFormModal } from './LeaveModals'
+import { FormField, Select } from '@shared/components/ui'
 
 type HolidayScopeFilter = 'all' | 'upcoming' | 'custom' | 'fixed'
 
@@ -262,23 +263,18 @@ export default function HolidaysPage() {
         onRefreshClick={() => void loadHolidays()}
         isRefreshing={loading}
         actions={
-          <div className="flex items-center gap-2">
-            <label htmlFor="holidays-year-select" className="sr-only">
-              Select Year
-            </label>
-            <select
+          <FormField inline label="Select Year" htmlFor="holidays-year-select">
+            <Select
               id="holidays-year-select"
               value={year}
               onChange={(e) => setYear(parseInt(e.target.value, 10))}
-              className="px-2.5 py-1.5 text-xs font-medium border border-neutral-200 rounded-lg bg-white text-neutral-800 focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
             >
               {yearOptions.map((y) => (
                 <option key={y} value={y}>
                   {y}
                 </option>
               ))}
-            </select>
-
+            </Select>
             {canManageHolidays && (
               <button
                 type="button"
@@ -292,7 +288,7 @@ export default function HolidaysPage() {
                 <span>Add Holiday</span>
               </button>
             )}
-          </div>
+          </FormField>
         }
       >
         <StatCardRow items={statItems} columns={4} loading={loading && holidays.length === 0} />

@@ -10,6 +10,7 @@ import StatusBadge from '@shared/components/ui/StatusBadge'
 import FormField from '@shared/components/ui/FormField'
 import { EmptyState } from '@shared/components/ui/EmptyState'
 import { toast } from 'sonner'
+import { Button, Input, Modal, Select, Textarea } from '@shared/components/ui'
 
 const TICKET_CATEGORIES = [
   'IT Support',
@@ -331,100 +332,84 @@ export default function MyHelpdesk() {
 
       {/* Create Ticket Responsive Modal */}
       {isCreateOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-lg rounded-t-2xl sm:rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
-              <div>
-                <h3 className="text-base font-bold text-neutral-900">Raise Support Ticket</h3>
-                <p className="text-xs text-neutral-500 mt-0.5">Submit an inquiry to the internal support desk.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsCreateOpen(false)}
-                className="p-2 text-neutral-400 hover:text-neutral-600 rounded-lg cursor-pointer"
-              >
-                <i className="fa-solid fa-xmark" />
-              </button>
+        <Modal
+          isOpen
+          onClose={() => setIsCreateOpen(false)}
+          title="Raise Support Ticket"
+          subtitle="Submit an inquiry to the internal support desk."
+          size="md"
+          closeOnBackdrop={false}
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              createMutation.mutate()
+            }}
+            className="space-y-3"
+          >
+            <FormField label="Subject" required hint="Brief summary of the issue or request">
+              <Input
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                placeholder="e.g. Need VPN setup credentials"
+                required
+              />
+            </FormField>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <FormField label="Category" required>
+                <Select value={category} onChange={(e) => setCategory(e.target.value)}>
+                  {TICKET_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+
+              <FormField label="Priority" required>
+                <Select
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value as TicketPriority)}
+                  className="capitalize"
+                >
+                  <option value="low">Low Priority</option>
+                  <option value="medium">Medium Priority</option>
+                  <option value="high">High Priority</option>
+                  <option value="urgent">Urgent</option>
+                </Select>
+              </FormField>
             </div>
 
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                createMutation.mutate()
-              }}
-              className="space-y-4 pt-4"
-            >
-              <FormField label="Subject" required hint="Brief summary of the issue or request">
-                <input
-                  type="text"
-                  value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
-                  placeholder="e.g. Need VPN setup credentials"
-                  required
-                  className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
-                />
-              </FormField>
+            <FormField label="Detailed Description" required hint="Include any steps to reproduce or specific details">
+              <Textarea
+                rows={4}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Describe your issue or request in detail..."
+                required
+              />
+            </FormField>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <FormField label="Category" required>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
-                  >
-                    {TICKET_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-                </FormField>
-
-                <FormField label="Priority" required>
-                  <select
-                    value={priority}
-                    onChange={(e) => setPriority(e.target.value as TicketPriority)}
-                    className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 text-xs focus:ring-2 focus:ring-teal-500 outline-none capitalize"
-                  >
-                    <option value="low">Low Priority</option>
-                    <option value="medium">Medium Priority</option>
-                    <option value="high">High Priority</option>
-                    <option value="urgent">Urgent</option>
-                  </select>
-                </FormField>
-              </div>
-
-              <FormField label="Detailed Description" required hint="Include any steps to reproduce or specific details">
-                <textarea
-                  rows={4}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Describe your issue or request in detail..."
-                  required
-                  className="w-full px-3.5 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 text-xs focus:ring-2 focus:ring-teal-500 outline-none resize-y"
-                />
-              </FormField>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-200">
-                <button
-                  type="button"
-                  onClick={() => setIsCreateOpen(false)}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold text-neutral-600 hover transition cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={createMutation.isPending || !subject.trim() || !description.trim()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-600 text-white font-semibold text-xs hover:bg-teal-700 disabled:opacity-50 transition cursor-pointer"
-                >
-                  {createMutation.isPending && <i className="fa-solid fa-circle-notch fa-spin text-xs" />}
-                  <span>{createMutation.isPending ? 'Creating...' : 'Create Ticket'}</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-200">
+              <Button
+                type="button"
+                onClick={() => setIsCreateOpen(false)}
+                variant="secondary" size="sm"
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                type="submit"
+                disabled={createMutation.isPending || !subject.trim() || !description.trim()}
+              >
+                {createMutation.isPending && <i className="fa-solid fa-circle-notch fa-spin text-xs" />}
+                <span>{createMutation.isPending ? 'Creating...' : 'Create Ticket'}</span>
+              </Button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {/* Ticket Details & Conversation Responsive Drawer/Modal */}
@@ -538,17 +523,17 @@ export default function MyHelpdesk() {
                     }}
                     className="flex items-center gap-2"
                   >
-                    <input
-                      type="text"
+                    <Input
                       placeholder="Type your reply..."
                       value={replyMessage}
                       onChange={(e) => setReplyMessage(e.target.value)}
-                      className="flex-1 px-3.5 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
+                      className="flex-1"
                     />
-                    <button
+                    <Button
+                      size="sm"
                       type="submit"
                       disabled={replyMutation.isPending || !replyMessage.trim()}
-                      className="px-4 py-2 rounded-lg bg-teal-600 text-white font-semibold text-xs hover:bg-teal-700 disabled:opacity-50 transition shrink-0 inline-flex items-center gap-1.5 cursor-pointer"
+                      className="shrink-0"
                     >
                       {replyMutation.isPending ? (
                         <i className="fa-solid fa-circle-notch fa-spin text-xs" />
@@ -556,7 +541,7 @@ export default function MyHelpdesk() {
                         <i className="fa-solid fa-paper-plane text-xs" />
                       )}
                       <span>Send</span>
-                    </button>
+                    </Button>
                   </form>
                 </div>
               </div>

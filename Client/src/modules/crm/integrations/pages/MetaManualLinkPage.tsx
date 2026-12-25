@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useProfile } from '@shared/hooks/useProfile';
 import { API_BASE_URL } from '@core/http/api';
+import { Button, FormField, Input, Textarea, EntryForm, Select } from '@shared/components/ui';
 
 interface MetaForm {
     id: string;
@@ -409,279 +410,260 @@ export default function MetaManualLinkPage() {
 
     return (
         <div className="max-w-4xl mx-auto p-6">
-            <div className="mb-8">
-                <h1 className="text-3xl font-bold text-neutral-800">
-                    {step === 1 && 'Connect Meta Ads'}
-                    {step === 2 && 'Sync Lead Forms'}
-                    {step === 3 && 'Configure Webhooks'}
-                </h1>
-                <p className="text-neutral-600 mt-2">
-                    {step === 1 && 'Enter your Page ID and Access Token to connect your Meta account.'}
-                    {step === 2 && 'Select active forms to sync and fetch past leads.'}
-                    {step === 3 && 'Enable real-time lead delivery via Webhooks.'}
-                </p>
+          <div className="mb-8">
+            <h1 className="text-3xl font-bold text-neutral-800">
+              {step === 1 && 'Connect Meta Ads'}
+              {step === 2 && 'Sync Lead Forms'}
+              {step === 3 && 'Configure Webhooks'}
+            </h1>
+            <p className="text-neutral-600 mt-2">
+              {step === 1 && 'Enter your Page ID and Access Token to connect your Meta account.'}
+              {step === 2 && 'Select active forms to sync and fetch past leads.'}
+              {step === 3 && 'Enable real-time lead delivery via Webhooks.'}
+            </p>
 
                 
-                <div className="flex items-center mt-6 space-x-4">
-                    <div className={`flex items-center ${step >= 1 ? 'text-primary' : 'text-neutral-400'}`}>
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${step >= 1 ? 'border-primary bg-primary text-white' : 'border-neutral-300'}`}>1</div>
-                        <span className="ml-2 font-medium">Credentials</span>
-                    </div>
-                    <div className="w-16 h-0.5 bg-neutral-200"></div>
-                    <div className={`flex items-center ${step >= 2 ? 'text-primary' : 'text-neutral-400'}`}>
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${step >= 2 ? 'border-primary bg-primary text-white' : 'border-neutral-300'}`}>2</div>
-                        <span className="ml-2 font-medium">Sync Forms</span>
-                    </div>
-                    <div className="w-16 h-0.5 bg-neutral-200"></div>
-                    <div className={`flex items-center ${step >= 3 ? 'text-primary' : 'text-neutral-400'}`}>
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${step >= 3 ? 'border-primary bg-primary text-white' : 'border-neutral-300'}`}>3</div>
-                        <span className="ml-2 font-medium">Webhooks</span>
-                    </div>
-                </div>
+            <div className="flex items-center mt-6 space-x-4">
+              <div className={`flex items-center ${step >= 1 ? 'text-primary' : 'text-neutral-400'}`}>
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${step >= 1 ? 'border-primary bg-primary text-white' : 'border-neutral-300'}`}>1</div>
+                <span className="ml-2 font-medium">Credentials</span>
+              </div>
+              <div className="w-16 h-0.5 bg-neutral-200"></div>
+              <div className={`flex items-center ${step >= 2 ? 'text-primary' : 'text-neutral-400'}`}>
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${step >= 2 ? 'border-primary bg-primary text-white' : 'border-neutral-300'}`}>2</div>
+                <span className="ml-2 font-medium">Sync Forms</span>
+              </div>
+              <div className="w-16 h-0.5 bg-neutral-200"></div>
+              <div className={`flex items-center ${step >= 3 ? 'text-primary' : 'text-neutral-400'}`}>
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${step >= 3 ? 'border-primary bg-primary text-white' : 'border-neutral-300'}`}>3</div>
+                <span className="ml-2 font-medium">Webhooks</span>
+              </div>
             </div>
+          </div>
 
-            {error && (
-                <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded mb-6 flex items-center">
-                    <i className="fas fa-exclamation-circle mr-2"></i>
-                    {error}
-                </div>
-            )}
+          {error && (
+              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded mb-6 flex items-center">
+                <i className="fas fa-exclamation-circle mr-2"></i>
+                {error}
+              </div>
+          )}
 
-            {successMsg && (
-                <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded mb-6 flex items-center">
-                    <i className="fas fa-check-circle mr-2"></i>
-                    {successMsg}
-                </div>
-            )}
+          {successMsg && (
+              <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded mb-6 flex items-center">
+                <i className="fas fa-check-circle mr-2"></i>
+                {successMsg}
+              </div>
+          )}
 
             
-            {step === 1 && (
-                <div className="bg-white rounded-xl shadow-lg p-6">
-                    <form onSubmit={handleSaveCredentials}>
-                        <div className="mb-4">
-                            <label className="block text-sm font-medium text-neutral-700 mb-1">Page ID</label>
-                            <input
-                                type="text"
-                                value={pageId}
-                                onChange={(e) => setPageId(e.target.value)}
-                                className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                                placeholder="Enter your Facebook Page ID"
+          {step === 1 && (
+              <div className="bg-white rounded-xl shadow-lg p-6">
+                <EntryForm onSubmit={handleSaveCredentials}>
+                  <FormField label="Page ID">
+                    <Input
+                      value={pageId}
+                      onChange={(e) => setPageId(e.target.value)}
+                      placeholder="Enter your Facebook Page ID"
+                    />
+                  </FormField>
+                  <FormField
+                    label="Page Access Token"
+                    hint="Ensure you have 'leads_retrieval' and 'pages_show_list' permissions."
+                  >
+                    <Textarea
+                      value={pageToken}
+                      onChange={(e) => setPageToken(e.target.value)}
+                      placeholder="Enter your long-lived Page Access Token"
+                    />
+                  </FormField>
+                  <div className="flex justify-end">
+                    <Button size="sm" type="submit" disabled={loading}>
+                      {loading ? <i className="fas fa-spinner fa-spin mr-2"></i> : null}
+                      Next: Sync Forms
+                    </Button>
+                  </div>
+                </EntryForm>
+              </div>
+          )}
+
+            
+          {step === 2 && (
+              <div className="space-y-6">
+                <div className="bg-white rounded-xl shadow-lg overflow-hidden">
+                  <div className="px-6 py-4 border-b border-neutral-100 flex justify-between items-center">
+                    <h2 className="text-lg font-bold text-neutral-800">Active Lead Gen Forms</h2>
+                      <button
+                          onClick={() => config && fetchFormsFromMeta(config)}
+                          className="text-primary hover:text-primary-dark text-sm"
+                      >
+                          <i className="fas fa-sync mr-1"></i> Refresh List
+                      </button>
+                  </div>
+
+                  {loading && activeForms.length === 0 ? (
+                      <div className="p-8 text-center text-neutral-500">
+                          <i className="fas fa-spinner fa-spin text-2xl mb-2"></i>
+                          <p>Loading forms from Meta...</p>
+                      </div>
+                  ) : activeForms.length === 0 ? (
+                      <div className="p-8 text-center text-neutral-500">
+                          <p>No forms found. Check if your Page ID is correct and has active Lead Forms.</p>
+                      </div>
+                  ) : (
+                      <table className="w-full text-left">
+                          <thead className="bg-neutral-50 border-b border-neutral-100">
+                              <tr>
+                                  <th className="px-6 py-3 text-xs font-semibold text-neutral-500 uppercase">Form Name</th>
+                                  <th className="px-6 py-3 text-xs font-semibold text-neutral-500 uppercase">Status</th>
+                                  <th className="px-6 py-3 text-xs font-semibold text-neutral-500 uppercase">Leads Count</th>
+                                  <th className="px-6 py-3 text-xs font-semibold text-neutral-500 uppercase">Assignment Rule</th>
+                                  <th className="px-6 py-3 text-xs font-semibold text-neutral-500 uppercase text-right">Action</th>
+                              </tr>
+                          </thead>
+                          <tbody className="divide-y divide-neutral-100">
+                              {activeForms.map((form) => (
+                                  <tr key={form.id} className="hover:bg-neutral-50">
+                                      <td className="px-6 py-4">
+                                          <div className="font-medium text-neutral-800">{form.name}</div>
+                                          <div className="text-xs text-neutral-500">ID: {form.id}</div>
+                                      </td>
+                                      <td className="px-6 py-4">
+                                          <span className={`px-2 py-1 rounded text-xs font-medium ${form.status === 'ACTIVE' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'
+                                              }`}>
+                                              {form.status}
+                                          </span>
+                                      </td>
+                                      <td className="px-6 py-4 text-neutral-600">
+                                          {form.leads_count}
+                                      </td>
+                                      <td className="px-6 py-4">
+                                          <Select
+                                            value={form.rule_id || ''}
+                                            onChange={(e) => handleRuleChange(form, e.target.value)}
+                                            disabled={syncingMap[form.id]}
+                                          >
+                                            <option value="">Manual Assignment</option>
+                                            {rules.map(rule => (
+                                                <option key={rule.id} value={rule.id}>{rule.name}</option>
+                                            ))}
+                                          </Select>
+                                      </td>
+                                      <td className="px-6 py-4 text-right">
+                                          {form.is_synced ? (
+                                              <span className="text-green-600 text-sm font-medium">
+                                                  <i className="fas fa-check mr-1"></i> Synced
+                                              </span>
+                                          ) : (
+                                              <button
+                                                  onClick={() => handleSyncForm(form)}
+                                                  disabled={syncingMap[form.id]}
+                                                  className="bg-primary text-white px-3 py-1.5 rounded text-sm hover:bg-primary-dark disabled:opacity-50"
+                                              >
+                                                  {syncingMap[form.id] ? (
+                                                      <><i className="fas fa-spinner fa-spin mr-1"></i> Syncing...</>
+                                                  ) : (
+                                                      'Sync Now'
+                                                  )}
+                                              </button>
+                                          )}
+                                      </td>
+                                  </tr>
+                              ))}
+                          </tbody>
+                      </table>
+                  )}
+                </div>
+
+                <div className="flex justify-end">
+                    <button
+                        onClick={handleNextStep}
+                        className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark"
+                    >
+                        Next: Configure Webhooks
+                    </button>
+                </div>
+              </div>
+          )}
+
+            
+          {step === 3 && (
+              <div className="space-y-6">
+                  <div className="bg-white rounded-xl shadow-lg p-6">
+                      <h2 className="text-xl font-bold text-neutral-800 mb-4">Configure App Webhook Subscription</h2>
+                      <p className="text-neutral-600 mb-6">
+                          Enter your Meta App ID and App Secret to configure the webhook subscription for your app.
+                          This tells Meta where to send the lead data.
+                      </p>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                          <FormField label="App ID">
+                            <Input
+                              value={appId}
+                              onChange={(e) => setAppId(e.target.value)}
+                              placeholder="Enter your Meta App ID"
                             />
-                        </div>
-                        <div className="mb-6">
-                            <label className="block text-sm font-medium text-neutral-700 mb-1">Page Access Token</label>
-                            <textarea
-                                value={pageToken}
-                                onChange={(e) => setPageToken(e.target.value)}
-                                className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary h-32"
-                                placeholder="Enter your long-lived Page Access Token"
+                          </FormField>
+                          <FormField label="App Secret">
+                            <Input
+                              type="password"
+                              value={appSecret}
+                              onChange={(e) => setAppSecret(e.target.value)}
+                              placeholder="Enter your Meta App Secret"
                             />
-                            <p className="text-xs text-neutral-500 mt-1">
-                                Ensure you have 'leads_retrieval' and 'pages_show_list' permissions.
-                            </p>
-                        </div>
-                        <div className="flex justify-end">
-                            <button
-                                type="submit"
-                                disabled={loading}
-                                className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark disabled:opacity-50 flex items-center"
-                            >
-                                {loading ? <i className="fas fa-spinner fa-spin mr-2"></i> : null}
-                                Next: Sync Forms
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            )}
-
-            
-            {step === 2 && (
-                <div className="space-y-6">
-                    <div className="bg-white rounded-xl shadow-lg overflow-hidden">
-                        <div className="px-6 py-4 border-b border-neutral-100 flex justify-between items-center">
-                            <h2 className="text-lg font-bold text-neutral-800">Active Lead Gen Forms</h2>
-                            <button
-                                onClick={() => config && fetchFormsFromMeta(config)}
-                                className="text-primary hover:text-primary-dark text-sm"
-                            >
-                                <i className="fas fa-sync mr-1"></i> Refresh List
-                            </button>
-                        </div>
-
-                        {loading && activeForms.length === 0 ? (
-                            <div className="p-8 text-center text-neutral-500">
-                                <i className="fas fa-spinner fa-spin text-2xl mb-2"></i>
-                                <p>Loading forms from Meta...</p>
-                            </div>
-                        ) : activeForms.length === 0 ? (
-                            <div className="p-8 text-center text-neutral-500">
-                                <p>No forms found. Check if your Page ID is correct and has active Lead Forms.</p>
-                            </div>
-                        ) : (
-                            <table className="w-full text-left">
-                                <thead className="bg-neutral-50 border-b border-neutral-100">
-                                    <tr>
-                                        <th className="px-6 py-3 text-xs font-semibold text-neutral-500 uppercase">Form Name</th>
-                                        <th className="px-6 py-3 text-xs font-semibold text-neutral-500 uppercase">Status</th>
-                                        <th className="px-6 py-3 text-xs font-semibold text-neutral-500 uppercase">Leads Count</th>
-                                        <th className="px-6 py-3 text-xs font-semibold text-neutral-500 uppercase">Assignment Rule</th>
-                                        <th className="px-6 py-3 text-xs font-semibold text-neutral-500 uppercase text-right">Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-neutral-100">
-                                    {activeForms.map((form) => (
-                                        <tr key={form.id} className="hover:bg-neutral-50">
-                                            <td className="px-6 py-4">
-                                                <div className="font-medium text-neutral-800">{form.name}</div>
-                                                <div className="text-xs text-neutral-500">ID: {form.id}</div>
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <span className={`px-2 py-1 rounded text-xs font-medium ${form.status === 'ACTIVE' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'
-                                                    }`}>
-                                                    {form.status}
-                                                </span>
-                                            </td>
-                                            <td className="px-6 py-4 text-neutral-600">
-                                                {form.leads_count}
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <select
-                                                    value={form.rule_id || ''}
-                                                    onChange={(e) => handleRuleChange(form, e.target.value)}
-                                                    disabled={syncingMap[form.id]}
-                                                    className="w-full text-sm border-neutral-300 rounded-md focus:ring-primary focus:border-primary"
-                                                >
-                                                    <option value="">Manual Assignment</option>
-                                                    {rules.map(rule => (
-                                                        <option key={rule.id} value={rule.id}>{rule.name}</option>
-                                                    ))}
-                                                </select>
-                                            </td>
-                                            <td className="px-6 py-4 text-right">
-                                                {form.is_synced ? (
-                                                    <span className="text-green-600 text-sm font-medium">
-                                                        <i className="fas fa-check mr-1"></i> Synced
-                                                    </span>
-                                                ) : (
-                                                    <button
-                                                        onClick={() => handleSyncForm(form)}
-                                                        disabled={syncingMap[form.id]}
-                                                        className="bg-primary text-white px-3 py-1.5 rounded text-sm hover:bg-primary-dark disabled:opacity-50"
-                                                    >
-                                                        {syncingMap[form.id] ? (
-                                                            <><i className="fas fa-spinner fa-spin mr-1"></i> Syncing...</>
-                                                        ) : (
-                                                            'Sync Now'
-                                                        )}
-                                                    </button>
-                                                )}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        )}
-                    </div>
-
-                    <div className="flex justify-end">
-                        <button
-                            onClick={handleNextStep}
-                            className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark"
-                        >
-                            Next: Configure Webhooks
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            
-            {step === 3 && (
-                <div className="space-y-6">
-                    <div className="bg-white rounded-xl shadow-lg p-6">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4">Configure App Webhook Subscription</h2>
-                        <p className="text-neutral-600 mb-6">
-                            Enter your Meta App ID and App Secret to configure the webhook subscription for your app.
-                            This tells Meta where to send the lead data.
-                        </p>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                            <div>
-                                <label className="block text-sm font-medium text-neutral-700 mb-1">App ID</label>
-                                <input
-                                    type="text"
-                                    value={appId}
-                                    onChange={(e) => setAppId(e.target.value)}
-                                    className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                                    placeholder="Enter your Meta App ID"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-neutral-700 mb-1">App Secret</label>
-                                <input
-                                    type="password"
-                                    value={appSecret}
-                                    onChange={(e) => setAppSecret(e.target.value)}
-                                    className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                                    placeholder="Enter your Meta App Secret"
-                                />
-                            </div>
-                        </div>
+                          </FormField>
+                      </div>
 
                         
-                        <div className="bg-neutral-50 px-4 py-3 rounded-lg border border-neutral-200 mb-6">
-                            <h4 className="text-xs font-bold text-neutral-500 uppercase mb-2">System Webhook Settings</h4>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                                <div>
-                                    <label className="text-neutral-500 block mb-1">Callback URL:</label>
-                                    <input
-                                        type="text"
-                                        value={callbackUrl}
-                                        onChange={(e) => setCallbackUrl(e.target.value)}
-                                        className="w-full px-3 py-2 bg-white rounded border border-neutral-300 text-neutral-800 text-sm font-mono focus:ring-1 focus:ring-primary"
-                                        placeholder="Enter Callback URL"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="text-neutral-500 block mb-1">Verify Token:</label>
-                                    <input
-                                        type="text"
-                                        value={verifyToken}
-                                        onChange={(e) => setVerifyToken(e.target.value)}
-                                        className="w-full px-3 py-2 bg-white rounded border border-neutral-300 text-neutral-800 text-sm font-mono focus:ring-1 focus:ring-primary"
-                                        placeholder="Enter Verify Token"
-                                    />
-                                </div>
-                            </div>
-                        </div>
+                      <div className="bg-neutral-50 px-4 py-3 rounded-lg border border-neutral-200 mb-6">
+                          <h4 className="text-xs font-bold text-neutral-500 uppercase mb-2">System Webhook Settings</h4>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                              <FormField label="Callback URL:">
+                                <Input
+                                  value={callbackUrl}
+                                  onChange={(e) => setCallbackUrl(e.target.value)}
+                                  placeholder="Enter Callback URL"
+                                  className="font-mono"
+                                />
+                              </FormField>
+                              <FormField label="Verify Token:">
+                                <Input
+                                  value={verifyToken}
+                                  onChange={(e) => setVerifyToken(e.target.value)}
+                                  placeholder="Enter Verify Token"
+                                  className="font-mono"
+                                />
+                              </FormField>
+                          </div>
+                      </div>
 
-                        <div className="flex justify-end space-x-3">
-                            <button
-                                onClick={handleConfigureWebhook}
-                                disabled={loading}
-                                className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 font-semibold disabled:opacity-50"
-                            >
-                                {loading ? <i className="fas fa-spinner fa-spin mr-2"></i> : null}
-                                {loading ? 'Configuring...' : 'Configure Webhook'}
-                            </button>
-                        </div>
-                    </div>
+                      <div className="flex justify-end space-x-3">
+                          <button
+                              onClick={handleConfigureWebhook}
+                              disabled={loading}
+                              className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 font-semibold disabled:opacity-50"
+                          >
+                              {loading ? <i className="fas fa-spinner fa-spin mr-2"></i> : null}
+                              {loading ? 'Configuring...' : 'Configure Webhook'}
+                          </button>
+                      </div>
+                  </div>
 
-                    <div className="flex justify-between">
-                        <button
-                            onClick={() => setStep(2)}
-                            className="text-neutral-500 hover:text-neutral-700 px-4 py-2"
-                        >
-                            <i className="fas fa-arrow-left mr-2"></i> Back
-                        </button>
-                        <button
-                            onClick={handleFinish}
-                            className="bg-neutral-800 text-white px-6 py-2 rounded-lg hover:bg-neutral-900"
-                        >
-                            Finish & Go to Configuration
-                        </button>
-                    </div>
-                </div>
-            )}
+                  <div className="flex justify-between">
+                      <button
+                          onClick={() => setStep(2)}
+                          className="text-neutral-500 hover:text-neutral-700 px-4 py-2"
+                      >
+                          <i className="fas fa-arrow-left mr-2"></i> Back
+                      </button>
+                      <button
+                          onClick={handleFinish}
+                          className="bg-neutral-800 text-white px-6 py-2 rounded-lg hover:bg-neutral-900"
+                      >
+                          Finish & Go to Configuration
+                      </button>
+                  </div>
+              </div>
+          )}
         </div>
     );
 }

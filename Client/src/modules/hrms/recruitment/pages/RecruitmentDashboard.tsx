@@ -16,6 +16,7 @@ import { CustomSelect } from '@shared/components/ui/CustomSelect'
 import { removeSingleZohoFilterValue } from '@shared/utils/zohoFilters'
 import { pageAgentsFromUserRows } from '@shared/utils/pageAgentOptions'
 import { PageHeader } from '@shared/components/ui/PageHeader'
+import { FormField } from '@shared/components/ui'
 
 const STATUS_LABELS: Record<string, { label: string; color: string; bg: string; icon: string }> = {
   in_progress: { label: 'In Progress', color: 'text-blue-700', bg: 'bg-blue-50 border-blue-200', icon: 'fa-spinner' },
@@ -627,11 +628,7 @@ export default function RecruitmentDashboard() {
                       <span>Bulk Select</span>
                     </button>
 
-                    <div className="flex items-center space-x-3 bg-primary/5 px-4 py-1.5 rounded-xl">
-                      <label className="text-sm font-bold text-neutral-600 flex items-center gap-2">
-                        <i className="fas fa-layer-group text-primary/70"></i>
-                        Show:
-                      </label>
+                    <FormField label="Show:">
                       <CustomSelect
                         value={itemsPerPage}
                         onChange={(val) => {
@@ -647,7 +644,7 @@ export default function RecruitmentDashboard() {
                         ]}
                         className="w-32"
                       />
-                    </div>
+                    </FormField>
                   </div>
                 </div>
               </div>

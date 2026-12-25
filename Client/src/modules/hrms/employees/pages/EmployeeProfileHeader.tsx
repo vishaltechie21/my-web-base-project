@@ -1,4 +1,3 @@
-import React from 'react'
 import type { CrmUserProfile } from '@shared/types/user'
 import type { EmployeeProfile } from '@hrms/types'
 

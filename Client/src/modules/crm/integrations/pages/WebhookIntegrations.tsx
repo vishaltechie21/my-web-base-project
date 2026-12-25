@@ -4,6 +4,7 @@ import { useProfile } from '@shared/hooks/useProfile';
 import { supabase } from '@core/supabase/client';
 import { RuleManagementService } from '@crm/integrations/api/ruleManagementService';
 import { API_BASE_URL } from '@core/http/api';
+import { PageHeader } from '@shared/components/ui';
 
 interface MetaWebhookConfig {
   id: string;
@@ -351,12 +352,10 @@ Please check the backend server logs for more details.`;
     <div className="mx-auto w-full max-w-7xl">
       
       <div className="mb-8">
-        <div className="flex items-center mb-2">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-code text-white text-xl"></i>
-          </div>
-          <h1 className="text-4xl font-bold text-neutral-800">Webhook Integrations</h1>
-        </div>
+        <PageHeader
+          title="Webhook Integrations"
+          icon="fas fa-code"
+        />
         <p className="text-neutral-600 text-lg mb-6">
           Configure webhooks to automatically receive leads from external platforms
         </p>

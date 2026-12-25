@@ -8,6 +8,7 @@ import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable
 import { StatCardRow } from '@shared/components/StatCards'
 import StatusBadge from '@shared/components/ui/StatusBadge'
 import { EmptyState } from '@shared/components/ui/EmptyState'
+import { Modal } from '@shared/components/ui'
 
 export default function MyDirectory() {
   const { data: profile } = useProfile()
@@ -347,98 +348,85 @@ export default function MyDirectory() {
 
       {/* Colleague Details Responsive Modal */}
       {selectedColleague && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-md rounded-t-2xl sm:rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
-              <div>
-                <h3 className="font-bold text-base text-neutral-900">
-                  {selectedColleague.name}
-                </h3>
-                <p className="text-xs text-neutral-500 mt-0.5">
-                  {selectedColleague.designation || 'Staff Member'}
-                </p>
+        <Modal
+          isOpen
+          onClose={() => setSelectedColleague(null)}
+          title={selectedColleague.name}
+          subtitle={selectedColleague.designation || 'Staff Member'}
+          size="sm"
+          closeOnBackdrop={false}
+        >
+          <div className="space-y-3">
+            <div className="text-center py-2">
+              {selectedColleague.profile_image ? (
+                <img
+                  src={selectedColleague.profile_image}
+                  alt={selectedColleague.name}
+                  className="w-20 h-20 rounded-full object-cover mx-auto border-2 border-teal-500 shadow-md mb-3"
+                />
+              ) : (
+                <div className="w-20 h-20 rounded-full bg-teal-100 text-teal-800 flex items-center justify-center font-bold text-2xl mx-auto shadow-sm mb-3">
+                  {selectedColleague.name.charAt(0).toUpperCase()}
+                </div>
+              )}
+              <h3 className="font-bold text-sm text-neutral-900">
+                {selectedColleague.name}
+              </h3>
+              <p className="text-xs text-neutral-500 mt-0.5">
+                {selectedColleague.designation || 'Team Member'}
+              </p>
+              <div className="mt-2.5">
+                <StatusBadge label={selectedColleague.role.toUpperCase()} tone="teal" />
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedColleague(null)}
-                className="p-2 text-neutral-400 hover:text-neutral-600 rounded-lg cursor-pointer"
-              >
-                <i className="fa-solid fa-xmark" />
-              </button>
             </div>
 
-            <div className="space-y-6 pt-4">
-              <div className="text-center py-2">
-                {selectedColleague.profile_image ? (
-                  <img
-                    src={selectedColleague.profile_image}
-                    alt={selectedColleague.name}
-                    className="w-20 h-20 rounded-full object-cover mx-auto border-2 border-teal-500 shadow-md mb-3"
-                  />
-                ) : (
-                  <div className="w-20 h-20 rounded-full bg-teal-100 text-teal-800 flex items-center justify-center font-bold text-2xl mx-auto shadow-sm mb-3">
-                    {selectedColleague.name.charAt(0).toUpperCase()}
-                  </div>
-                )}
-                <h3 className="font-bold text-base text-neutral-900">
-                  {selectedColleague.name}
-                </h3>
-                <p className="text-xs text-neutral-500 mt-0.5">
-                  {selectedColleague.designation || 'Team Member'}
-                </p>
-                <div className="mt-2.5">
-                  <StatusBadge label={selectedColleague.role.toUpperCase()} tone="teal" />
-                </div>
-              </div>
-
-              <div className="space-y-3 p-4 rounded-xl bg-neutral-50 text-xs">
-                <div>
-                  <p className="text-neutral-400 font-medium">Work Email</p>
-                  <a
-                    href={`mailto:${selectedColleague.email}`}
-                    className="font-semibold text-teal-600 hover:underline mt-0.5 block truncate"
-                  >
-                    {selectedColleague.email}
-                  </a>
-                </div>
-                {selectedColleague.phone && (
-                  <div>
-                    <p className="text-neutral-400 font-medium">Phone</p>
-                    <a
-                      href={`tel:${selectedColleague.phone}`}
-                      className="font-semibold text-neutral-800 mt-0.5 block"
-                    >
-                      {selectedColleague.phone}
-                    </a>
-                  </div>
-                )}
-                <div>
-                  <p className="text-neutral-400 font-medium">Account Status</p>
-                  <p className="font-semibold text-emerald-600 mt-0.5 capitalize">
-                    {selectedColleague.status || 'Active'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex gap-2">
+            <div className="space-y-3 p-3 rounded-lg bg-neutral-50 text-xs">
+              <div>
+                <p className="text-neutral-400 font-medium">Work Email</p>
                 <a
                   href={`mailto:${selectedColleague.email}`}
-                  className="flex-1 py-2 rounded-lg bg-teal-600 text-white font-semibold text-xs text-center hover:bg-teal-700 transition"
+                  className="font-semibold text-teal-600 hover:underline mt-0.5 block truncate"
                 >
-                  Send Email
+                  {selectedColleague.email}
                 </a>
-                {selectedColleague.phone && (
+              </div>
+              {selectedColleague.phone && (
+                <div>
+                  <p className="text-neutral-400 font-medium">Phone</p>
                   <a
                     href={`tel:${selectedColleague.phone}`}
-                    className="px-4 py-2 rounded-lg border border-neutral-300 text-neutral-700 font-semibold text-xs text-center hover transition"
+                    className="font-semibold text-neutral-800 mt-0.5 block"
                   >
-                    Call
+                    {selectedColleague.phone}
                   </a>
-                )}
+                </div>
+              )}
+              <div>
+                <p className="text-neutral-400 font-medium">Account Status</p>
+                <p className="font-semibold text-emerald-600 mt-0.5 capitalize">
+                  {selectedColleague.status || 'Active'}
+                </p>
               </div>
             </div>
+
+            <div className="flex gap-2">
+              <a
+                href={`mailto:${selectedColleague.email}`}
+                className="flex-1 py-2 rounded-lg bg-teal-600 text-white font-semibold text-xs text-center hover:bg-teal-700 transition"
+              >
+                Send Email
+              </a>
+              {selectedColleague.phone && (
+                <a
+                  href={`tel:${selectedColleague.phone}`}
+                  className="px-4 py-2 rounded-lg border border-neutral-300 text-neutral-700 font-semibold text-xs text-center hover transition"
+                >
+                  Call
+                </a>
+              )}
+            </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

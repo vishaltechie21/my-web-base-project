@@ -18,11 +18,7 @@ const getHeaders = () => ({
 });
 
 export class RuleManagementService {
-  private static readonly ASSIGNABLE_AGENT_ROLES: Agent['role'][] = ['agent', 'independent_agent', 'channel_partner'];
 
-  private static isAssignableAgentRole(role: unknown): role is Agent['role'] {
-    return typeof role === 'string' && this.ASSIGNABLE_AGENT_ROLES.includes(role as Agent['role']);
-  }
 
   private static async fetchUsers(params: {
     organizationId: string;

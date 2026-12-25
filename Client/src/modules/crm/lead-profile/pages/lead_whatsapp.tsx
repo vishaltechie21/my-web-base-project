@@ -8,6 +8,7 @@ import { timelineService } from '@shared/api/timelineService';
 import { supabase } from '@core/supabase/client';
 import { metaSocket } from '@core/realtime/socket';
 import type { WhatsAppTemplate } from '@crm/integrations/api/whatsappService';
+import { FormField, Select, Textarea, PageHeader } from '@shared/components/ui';
 
 interface Message {
     id: string;
@@ -339,23 +340,12 @@ export default function LeadWhatsapp() {
         <div className="mx-auto w-full max-w-7xl">
             
             <div className="mb-8">
-                <div className="flex items-center mb-6">
-                    <button
-                        onClick={() => navigate(-1)}
-                        className="mr-4 p-2 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors duration-200"
-                    >
-                        <i className="fas fa-arrow-left text-xl"></i>
-                    </button>
-                    <div className="w-12 h-12 bg-success rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                        <i className="fab fa-whatsapp text-white text-xl"></i>
-                    </div>
-                    <div>
-                        <h1 className="text-4xl font-bold text-neutral-800 mb-2">WhatsApp Messaging</h1>
-                        <p className="text-neutral-600 text-lg">
-                            {phoneNumber ? `Send messages to ${decodeURIComponent(phoneNumber)}` : 'WhatsApp messaging'}
-                        </p>
-                    </div>
-                </div>
+                <PageHeader
+                  title="WhatsApp Messaging"
+                  subtitle={phoneNumber ? `Send messages to ${decodeURIComponent(phoneNumber)}` : 'WhatsApp messaging'}
+                  icon="fab fa-whatsapp"
+                  onBack={() => navigate(-1)}
+                />
 
                 
                 <div className="flex space-x-1 bg-neutral-100 p-1 rounded-lg w-fit">
@@ -386,7 +376,7 @@ export default function LeadWhatsapp() {
             {activeTab === 'template' ? (
                 <div className="space-y-6">
                     
-                    <div className="bg-white rounded-lg shadow-lg border p-6">
+                    <div className="bg-white rounded-lg border space-y-3 p-4">
                         <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                             <i className="fas fa-file-alt mr-3 text-success"></i>
                             Template Messaging
@@ -404,21 +394,19 @@ export default function LeadWhatsapp() {
                         </div>
 
                         
-                        <div className="mb-6">
-                            <label className="block text-sm font-medium text-neutral-600 mb-2">Template Type</label>
-                            <select
-                                value={templateType}
-                                onChange={(e) => setTemplateType(e.target.value)}
-                                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-success focus:border-success transition-colors duration-200"
-                            >
-                                <option value="all">All Templates</option>
-                                <option value="greeting">Greeting</option>
-                                <option value="followup">Follow Up</option>
-                                <option value="reminder">Reminder</option>
-                                <option value="gratitude">Thank You</option>
-                                <option value="marketing">Marketing</option>
-                            </select>
-                        </div>
+                        <FormField label="Template Type">
+                          <Select
+                            value={templateType}
+                            onChange={(e) => setTemplateType(e.target.value)}
+                          >
+                            <option value="all">All Templates</option>
+                            <option value="greeting">Greeting</option>
+                            <option value="followup">Follow Up</option>
+                            <option value="reminder">Reminder</option>
+                            <option value="gratitude">Thank You</option>
+                            <option value="marketing">Marketing</option>
+                          </Select>
+                        </FormField>
 
                         
                         <div className="mb-6">
@@ -466,34 +454,33 @@ export default function LeadWhatsapp() {
 
                         
                         {selectedTemplate && (
-                            <div className="mb-6">
-                                <label className="block text-sm font-medium text-neutral-600 mb-2">Edit Template Message</label>
-                                <div className="border border-neutral-300 rounded-lg p-4 bg-neutral-50">
-                                    <textarea
-                                        value={editableTemplate}
-                                        onChange={(e) => setEditableTemplate(e.target.value)}
-                                        className="w-full h-32 p-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-success focus:border-success resize-none"
-                                        placeholder="Edit your message here..."
-                                    />
-                                    <div className="flex items-center justify-between mt-2">
-                                        <span className="text-xs text-neutral-500">
-                                            {editableTemplate.length} characters
-                                        </span>
-                                        <button
-                                            onClick={() => {
-                                                const template = templates.find(t => t.id === selectedTemplate)
-                                                if (template) {
-                                                    const body = template.components.find(c => c.type === 'BODY')?.text || '';
-                                                    setEditableTemplate(body)
-                                                }
-                                            }}
-                                            className="text-xs text-success hover:text-success-dark font-medium"
-                                        >
-                                            Reset to original
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
+                            <FormField label="Edit Template Message">
+                              <div className="border border-neutral-300 rounded-lg p-4 bg-neutral-50">
+                                  <Textarea
+                                    value={editableTemplate}
+                                    onChange={(e) => setEditableTemplate(e.target.value)}
+                                    placeholder="Edit your message here..."
+                                    className="resize-none"
+                                  />
+                                  <div className="flex items-center justify-between mt-2">
+                                      <span className="text-xs text-neutral-500">
+                                          {editableTemplate.length} characters
+                                      </span>
+                                      <button
+                                          onClick={() => {
+                                              const template = templates.find(t => t.id === selectedTemplate)
+                                              if (template) {
+                                                  const body = template.components.find(c => c.type === 'BODY')?.text || '';
+                                                  setEditableTemplate(body)
+                                              }
+                                          }}
+                                          className="text-xs text-success hover:text-success-dark font-medium"
+                                      >
+                                          Reset to original
+                                      </button>
+                                  </div>
+                              </div>
+                            </FormField>
                         )}
 
                         
@@ -519,7 +506,7 @@ export default function LeadWhatsapp() {
             ) : (
                 <div className="space-y-6">
                     
-                    <div className="bg-white rounded-lg shadow-lg border p-6">
+                    <div className="bg-white rounded-lg border space-y-3 p-4">
                         <div className="flex items-center justify-between mb-4">
                             <h2 className="text-xl font-bold text-neutral-800 flex items-center">
                                 <i className="fas fa-comments mr-3 text-success"></i>
@@ -595,56 +582,53 @@ export default function LeadWhatsapp() {
                         </div>
 
                         
-                        <div className="mb-6">
-                            <label className="block text-sm font-medium text-neutral-600 mb-2">Type Your Message</label>
-                            <div className="mb-4">
-                                <textarea
-                                    value={sessionMessage}
-                                    onChange={(e) => setSessionMessage(e.target.value)}
-                                    onKeyPress={handleKeyPress}
-                                    disabled={loading || !leadId}
-                                    className="w-full p-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-success focus:border-success resize-none disabled:bg-neutral-100 disabled:cursor-not-allowed"
-                                    placeholder={leadId ? "Type your message here... (Press Enter to send)" : "Lead entry required to send messages"}
-                                    rows={3}
-                                />
-                                <div className="flex items-center justify-between mt-2">
-                                    <span className="text-xs text-neutral-500">
-                                        {sessionMessage.length} characters
-                                    </span>
-                                    <span className="text-xs text-neutral-400">
-                                        Press Enter to send
-                                    </span>
-                                </div>
-                            </div>
-
-                            
-                            <div className="flex space-x-3">
-                                <button
-                                    onClick={handleSendSessionMessage}
-                                    disabled={!sessionMessage.trim() || !phoneNumber || loading || !leadId}
-                                    className="px-6 py-3 bg-success text-white rounded-lg hover:bg-success-dark disabled:bg-neutral-400 disabled:cursor-not-allowed transition-colors duration-200 flex items-center justify-center font-semibold"
-                                >
-                                    {loading ? (
-                                        <>
-                                            <i className="fas fa-spinner fa-spin mr-2"></i>
-                                            Sending...
-                                        </>
-                                    ) : (
-                                        <>
-                                            <i className="fab fa-whatsapp mr-2"></i>
-                                            Send
-                                        </>
-                                    )}
-                                </button>
-                                <button
-                                    onClick={() => alert('Exporting chat history...')}
-                                    className="px-6 py-3 border border-neutral-300 text-neutral-700 rounded-lg hover:bg-neutral-50 transition-colors duration-200 flex items-center justify-center"
-                                >
-                                    <i className="fas fa-download mr-2"></i>
-                                    Export Chat
-                                </button>
-                            </div>
-                        </div>
+                        <FormField label="Type Your Message">
+                          <div className="mb-4">
+                              <Textarea
+                                value={sessionMessage}
+                                onChange={(e) => setSessionMessage(e.target.value)}
+                                onKeyPress={handleKeyPress}
+                                disabled={loading || !leadId}
+                                placeholder={leadId ? "Type your message here... (Press Enter to send)" : "Lead entry required to send messages"}
+                                rows={3}
+                                className="resize-none"
+                              />
+                              <div className="flex items-center justify-between mt-2">
+                                  <span className="text-xs text-neutral-500">
+                                      {sessionMessage.length} characters
+                                  </span>
+                                  <span className="text-xs text-neutral-400">
+                                      Press Enter to send
+                                  </span>
+                              </div>
+                          </div>
+                          <div className="flex space-x-3">
+                              <button
+                                  onClick={handleSendSessionMessage}
+                                  disabled={!sessionMessage.trim() || !phoneNumber || loading || !leadId}
+                                  className="px-6 py-3 bg-success text-white rounded-lg hover:bg-success-dark disabled:bg-neutral-400 disabled:cursor-not-allowed transition-colors duration-200 flex items-center justify-center font-semibold"
+                              >
+                                  {loading ? (
+                                      <>
+                                          <i className="fas fa-spinner fa-spin mr-2"></i>
+                                          Sending...
+                                      </>
+                                  ) : (
+                                      <>
+                                          <i className="fab fa-whatsapp mr-2"></i>
+                                          Send
+                                      </>
+                                  )}
+                              </button>
+                              <button
+                                  onClick={() => alert('Exporting chat history...')}
+                                  className="px-6 py-3 border border-neutral-300 text-neutral-700 rounded-lg hover:bg-neutral-50 transition-colors duration-200 flex items-center justify-center"
+                              >
+                                  <i className="fas fa-download mr-2"></i>
+                                  Export Chat
+                              </button>
+                          </div>
+                        </FormField>
                     </div>
                 </div>
             )}

@@ -22,7 +22,7 @@ export interface EntryFieldProps {
   /** Shown as a `?` bubble beside the label. */
   help?: string;
   error?: string;
-  hint?: string;
+  hint?: ReactNode;
   className?: string;
   children: ReactNode;
 }
@@ -73,7 +73,7 @@ export function EntryField({
         {error ? (
           <p className="mt-0.5 text-[10px] font-medium leading-tight text-rose-600">{error}</p>
         ) : (
-          hint && <p className="mt-0.5 text-[10px] leading-tight text-neutral-400">{hint}</p>
+          hint && <div className="mt-0.5 text-[10px] leading-tight text-neutral-400">{hint}</div>
         )}
       </div>
     </div>

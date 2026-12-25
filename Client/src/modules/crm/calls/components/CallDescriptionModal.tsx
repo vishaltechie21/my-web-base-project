@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '@core/supabase/client'
 import Swal from 'sweetalert2'
 import { createAutoTimelineEvent } from '@crm/activities/utils/timelineUtils'
+import { Button, FormField, Textarea, Modal, ModalActions } from '@shared/components/ui'
 
 interface CallDescriptionModalProps {
   isOpen: boolean
@@ -159,90 +160,27 @@ export default function CallDescriptionModal({
   const isDescriptionValid = validateDescription(description).isValid
 
   return (
-    <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-[9999] p-4">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-        
-        <div className="sticky top-0 bg-primary p-6 rounded-t-2xl shadow-md z-10">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">
-              <i className="fas fa-comment-dots text-2xl text-white"></i>
-            </div>
-            <div>
-              <h2 className="text-2xl font-bold text-white">Add Call Description</h2>
-              <p className="text-white text-sm mt-1 opacity-90">Provide details about the call</p>
-            </div>
-          </div>
-        </div>
-
-        
-        <div className="p-6 space-y-6">
-          
-          {callDetails && (
-            <div className="bg-primary-50 border border-primary-200 rounded-lg p-4">
-              <div className="flex items-center gap-2 text-primary-dark mb-2">
-                <i className="fas fa-info-circle"></i>
-                <span className="font-semibold">Call Information</span>
-              </div>
-              <div className="text-sm text-neutral-700 space-y-1">
-                <p>Duration: {callDetails.duration} seconds</p>
-                {callDetails.call_status && (
-                  <p>Status: {callDetails.call_status}</p>
-                )}
-              </div>
-            </div>
-          )}
-
-          
-          <div>
-            <label className="block text-sm font-semibold text-neutral-800 mb-3 flex items-center gap-2">
-              <i className="fas fa-file-alt text-primary"></i>
-              <span>Call Description</span>
-              <span className="text-error">*</span>
-            </label>
-            <textarea
-              value={description}
-              onChange={handleDescriptionChange}
-              placeholder="Provide a detailed explanation about the call. Describe what happened, what was discussed, and any relevant context..."
-              rows={6}
-              className={`w-full px-4 py-3 border-2 rounded-lg focus:ring-2 focus:ring-primary transition-all duration-200 text-sm resize-none ${trimmedLength > 0 && !isDescriptionValid
-                ? 'border-error focus:border-error'
-                : 'border-neutral-300 focus:border-primary'
-                }`}
-            />
-            <div className="flex justify-between items-center mt-2">
-              {remainingChars > 0 ? (
-                <p className="text-sm text-error flex items-center gap-1">
-                  <i className="fas fa-exclamation-circle"></i>
-                  {remainingChars} more characters required
-                </p>
-              ) : (
-                <p className="text-sm text-success flex items-center gap-1">
-                  <i className="fas fa-check-circle"></i>
-                  Description is valid
-                </p>
-              )}
-              <p className="text-sm text-neutral-500">
-                {trimmedLength} / {MIN_DESCRIPTION_LENGTH}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        
-        <div className="sticky bottom-0 bg-neutral-50 px-6 py-4 rounded-b-2xl border-t border-neutral-200 flex justify-end gap-3">
-          <button
+    <Modal
+      isOpen
+      onClose={() => {}}
+      title="Add Call Description"
+      subtitle="Provide details about the call"
+      hideCloseButton
+      disableDismiss
+      icon="fas fa-comment-dots"
+      size="lg"
+      footer={
+        <ModalActions>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon="fas fa-times"
             onClick={onClose}
             disabled={isSaving}
-            className="px-6 py-2.5 border-2 border-neutral-300 text-neutral-700 rounded-lg hover:bg-neutral-100 transition-colors duration-200 font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
-            <i className="fas fa-times"></i>
             Cancel
-          </button>
-          <button
-            onClick={handleSave}
-            disabled={isSaving || !isDescriptionValid}
-            className="px-6 py-2.5 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shadow-md"
-          >
+          </Button>
+          <Button size="sm" onClick={handleSave} disabled={isSaving || !isDescriptionValid}>
             {isSaving ? (
               <>
                 <i className="fas fa-spinner fa-spin"></i>
@@ -254,10 +192,56 @@ export default function CallDescriptionModal({
                 Save Description
               </>
             )}
-          </button>
-        </div>
+          </Button>
+        </ModalActions>
+      }
+    >
+      <div className="space-y-6">
+          
+        {callDetails && (
+          <div className="bg-primary-50 border border-primary-200 rounded-lg p-4">
+            <div className="flex items-center gap-2 text-primary-dark mb-2">
+              <i className="fas fa-info-circle"></i>
+              <span className="font-semibold">Call Information</span>
+            </div>
+            <div className="text-sm text-neutral-700 space-y-1">
+              <p>Duration: {callDetails.duration} seconds</p>
+              {callDetails.call_status && (
+                <p>Status: {callDetails.call_status}</p>
+              )}
+            </div>
+          </div>
+        )}
+
+          
+        <FormField label="Call Description" required>
+          <Textarea
+            value={description}
+            onChange={handleDescriptionChange}
+            placeholder="Provide a detailed explanation about the call. Describe what happened, what was discussed, and any relevant context..."
+            rows={6}
+            invalid={trimmedLength > 0 && !isDescriptionValid}
+            className="resize-none"
+          />
+          <div className="flex justify-between items-center mt-2">
+            {remainingChars > 0 ? (
+              <p className="text-sm text-error flex items-center gap-1">
+                <i className="fas fa-exclamation-circle"></i>
+                {remainingChars} more characters required
+              </p>
+            ) : (
+              <p className="text-sm text-success flex items-center gap-1">
+                <i className="fas fa-check-circle"></i>
+                Description is valid
+              </p>
+            )}
+            <p className="text-sm text-neutral-500">
+              {trimmedLength} / {MIN_DESCRIPTION_LENGTH}
+            </p>
+          </div>
+        </FormField>
       </div>
-    </div>
+    </Modal>
   )
 }
 

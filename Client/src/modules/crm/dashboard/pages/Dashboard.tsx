@@ -29,7 +29,6 @@ import DashboardRecentActivities from '@crm/dashboard/components/DashboardRecent
 import DashboardDoughnutChart from '@crm/dashboard/components/DashboardDoughnutChart'
 import MissedCallNotifications from '@crm/calls/components/MissedCallNotifications'
 
-import type { PipelineAnalyticsData } from '@crm/dashboard/api/dashboardService'
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 
@@ -104,7 +103,6 @@ export default function Dashboard() {
   const [sourceTotal, setSourceTotal] = useState(0)
 
   /* ── misc state ── */
-  const [contactedLeadsCount, setContactedLeadsCount] = useState(0)
   const [projects, setProjects] = useState<{ id: string; name: string; number_of_plots?: number }[]>([])
   const [cardOrder, setCardOrder] = useState<string[]>([])
 
@@ -172,10 +170,7 @@ export default function Dashboard() {
     if (!dashboardData) return
     if (dashboardData.systemAnalytics?.length)  setAnalyticsData(dashboardData.systemAnalytics)
     if (dashboardData.pipelineAnalytics?.length) setPipelineAnalyticsData(dashboardData.pipelineAnalytics)
-    if (profile?.role === 'agent' && dashboardData.agentLeadCounts) {
-      setContactedLeadsCount(dashboardData.agentLeadCounts.contacted ?? 0)
-    }
-  }, [dashboardData, profile?.role])
+  }, [dashboardData])
 
   /* ── load analytics on date range change ── */
   const loadAnalytics = useCallback(async () => {

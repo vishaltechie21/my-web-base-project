@@ -7,6 +7,7 @@ import { buildPhoneVariants } from '@shared/utils/phoneUtils';
 import Swal from 'sweetalert2';
 import { API_BASE_URL } from '@core/http/api';
 import { getTeamScopeUserIds, hasTeamVisibility } from '@shared/utils/teamVisibility';
+import { PageHeader, Textarea } from '@shared/components/ui';
 
 interface CallDetails {
   id: string;
@@ -535,23 +536,12 @@ export default function CallDetails() {
   return (
     <div className="mx-auto w-full max-w-7xl">
       {/* Header */}
-      <div>
-        <div className="flex items-center mb-2">
-          <button
-            onClick={() => navigate(-1)}
-            className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
-          >
-            <i className="fas fa-arrow-left text-xl"></i>
-          </button>
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-phone text-white text-xl"></i>
-          </div>
-          <h1 className="text-4xl font-bold text-neutral-800">Call Details</h1>
-        </div>
-        <p className="text-neutral-600 text-lg">
-          Detailed information about {callDetails.calling_platform === 'ivrwale' ? 'IVRWale ID' : callDetails.calling_platform === 'tata_tele' ? 'Smartflo Call ID' : 'Caller Desk ID'}: {callDetails.smartflo_call_id}
-        </p>
-      </div>
+      <PageHeader
+        title="Call Details"
+        subtitle={<>Detailed information about {callDetails.calling_platform === 'ivrwale' ? 'IVRWale ID' : callDetails.calling_platform === 'tata_tele' ? 'Smartflo Call ID' : 'Caller Desk ID'}: {callDetails.smartflo_call_id}</>}
+        icon="fas fa-phone"
+        onBack={() => navigate(-1)}
+      />
 
       
       <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
@@ -986,11 +976,11 @@ export default function CallDetails() {
         </h2>
 
         <div className="space-y-4">
-          <textarea
+          <Textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Enter detailed call description..."
-            className="w-full h-40 p-4 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent resize-none text-neutral-800 bg-white"
+            className="resize-none"
           />
         </div>
       </div>

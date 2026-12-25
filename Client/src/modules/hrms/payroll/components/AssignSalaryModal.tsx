@@ -11,6 +11,7 @@ import type { StatutoryConfigsMap } from '../api/statutoryConfigService';
 import type { PayrollUserBasic } from '../api/payrollUsersHelper';
 import { useAssignSalary, useBulkAssignSalary } from '../hooks/usePayrollQueries';
 import { calculateSalary } from '../engine/calculator';
+import { Button, FormField, Input, Select } from '@shared/components/ui';
 
 interface OverrideDraft {
   component_id: string;
@@ -405,11 +406,11 @@ export default function AssignSalaryModal({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col">
-          <div className="flex-1 min-h-0 overflow-y-auto p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="flex-1 min-h-0 overflow-y-auto p-3 grid grid-cols-1 lg:grid-cols-12 gap-3">
             {/* Left Column: Inputs (7 cols) */}
-            <div className="lg:col-span-7 space-y-4">
+            <div className="lg:col-span-7 space-y-3">
               {errorMsg && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
+                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
                   <i className="fas fa-exclamation-circle" />
                   <span>{errorMsg}</span>
                 </div>
@@ -417,15 +418,11 @@ export default function AssignSalaryModal({
 
               {/* Employee Selector (Single vs Bulk) */}
               {assignMode === 'single' ? (
-                <div>
-                  <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                    Employee <span className="text-rose-500">*</span>
-                  </label>
-                  <select
+                <FormField label="Employee" required>
+                  <Select
                     value={selectedEmpId}
                     onChange={(e) => setSelectedEmpId(e.target.value)}
                     disabled={Boolean(editingAssignment)}
-                    className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-lg bg-white disabled:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20 focus:border-[#0D9488]"
                   >
                     <option value="">-- Select Employee --</option>
                     {employees.map((emp) => (
@@ -434,10 +431,10 @@ export default function AssignSalaryModal({
                         {emp.department ? ` — ${emp.department}` : ''}
                       </option>
                     ))}
-                  </select>
-                </div>
+                  </Select>
+                </FormField>
               ) : (
-                <div className="border border-neutral-200 rounded-xl p-3 bg-neutral-50/70 space-y-2">
+                <div className="border border-neutral-200 rounded-lg p-3 bg-neutral-50/70 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-neutral-800">
                       Select Employees ({selectedBulkIds.length} selected)
@@ -459,12 +456,10 @@ export default function AssignSalaryModal({
                       </button>
                     </div>
                   </div>
-                  <input
-                    type="text"
+                  <Input
                     value={empSearch}
                     onChange={(e) => setEmpSearch(e.target.value)}
                     placeholder="Filter employees by name, code or department..."
-                    className="w-full px-2.5 py-1.5 text-xs border border-neutral-200 rounded-lg bg-white"
                   />
                   <div className="max-h-36 overflow-y-auto divide-y divide-neutral-100 bg-white rounded-lg border border-neutral-200">
                     {filteredBulkEmployees.map((emp) => {
@@ -500,15 +495,11 @@ export default function AssignSalaryModal({
 
               {/* Salary Structure + Input Mode */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                    Salary Structure <span className="text-rose-500">*</span>
-                  </label>
-                  <select
+                <FormField label="Salary Structure" required>
+                  <Select
                     value={structureId}
                     onChange={(e) => setStructureId(e.target.value)}
                     required
-                    className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20 focus:border-[#0D9488]"
                   >
                     <option value="">-- Select Structure --</option>
                     {structures.map((s) => (
@@ -516,8 +507,8 @@ export default function AssignSalaryModal({
                         {s.name} {!s.is_active ? '(Inactive)' : ''}
                       </option>
                     ))}
-                  </select>
-                </div>
+                  </Select>
+                </FormField>
 
                 <div>
                   <label className="block text-xs font-semibold text-neutral-700 mb-1">
@@ -558,62 +549,48 @@ export default function AssignSalaryModal({
 
               {/* Amount & Dates */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                    {inputMode === 'ctc' ? 'Annual CTC (INR)' : 'Monthly Gross (INR)'}{' '}
-                    <span className="text-rose-500">*</span>
-                  </label>
-                  <input
+                <FormField
+                  label={<>{inputMode === 'ctc' ? 'Annual CTC (INR)' : 'Monthly Gross (INR)'}{' '}</>}
+                  required
+                >
+                  <Input
                     type="number"
                     min={0}
                     step="100"
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                     required
-                    className="w-full px-3 py-2 text-sm font-bold border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20 focus:border-[#0D9488]"
+                    className="font-bold"
                   />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                    Effective From <span className="text-rose-500">*</span>
-                  </label>
-                  <input
+                </FormField>
+                <FormField label="Effective From" required>
+                  <Input
                     type="date"
                     value={effectiveFrom}
                     onChange={(e) => setEffectiveFrom(e.target.value)}
                     required
-                    className="w-full px-3 py-2 text-xs border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20 focus:border-[#0D9488]"
                   />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                    Effective To (Optional)
-                  </label>
-                  <input
+                </FormField>
+                <FormField label="Effective To (Optional)">
+                  <Input
                     type="date"
                     value={effectiveTo}
                     onChange={(e) => setEffectiveTo(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20 focus:border-[#0D9488]"
                   />
-                </div>
+                </FormField>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                  Assignment / Revision Reason
-                </label>
-                <input
-                  type="text"
+              <FormField label="Assignment / Revision Reason">
+                <Input
                   value={revisionReason}
                   onChange={(e) => setRevisionReason(e.target.value)}
                   placeholder="e.g. Initial Joining Offer, Annual Appraisal FY 26-27, Confirmation"
-                  className="w-full px-3 py-2 text-xs border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20 focus:border-[#0D9488]"
                 />
-              </div>
+              </FormField>
 
               {/* Per-component Employee Overrides (Single Mode) */}
               {assignMode === 'single' && selectedStructure && (
-                <div className="border border-neutral-200 rounded-xl overflow-hidden">
+                <div className="border border-neutral-200 rounded-lg overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setShowOverrides(!showOverrides)}
@@ -645,7 +622,7 @@ export default function AssignSalaryModal({
                               </span>
                             </div>
                             <div className="col-span-4">
-                              <select
+                              <Select
                                 value={draft.mode}
                                 onChange={(e) =>
                                   setOverridesMap((prev) => ({
@@ -657,16 +634,15 @@ export default function AssignSalaryModal({
                                     },
                                   }))
                                 }
-                                className="w-full px-2 py-1 text-[11px] border border-neutral-200 rounded-md"
                               >
                                 <option value="none">Structure Default</option>
                                 <option value="fixed">Fixed ₹ / mo</option>
                                 <option value="percentage">% Override</option>
-                              </select>
+                              </Select>
                             </div>
                             <div className="col-span-3">
                               {draft.mode !== 'none' && (
-                                <input
+                                <Input
                                   type="number"
                                   step="0.01"
                                   value={draft.value}
@@ -680,7 +656,6 @@ export default function AssignSalaryModal({
                                     }))
                                   }
                                   placeholder={draft.mode === 'fixed' ? '₹ amt' : '%'}
-                                  className="w-full px-2 py-1 text-[11px] border border-neutral-200 rounded-md"
                                 />
                               )}
                             </div>
@@ -711,7 +686,7 @@ export default function AssignSalaryModal({
                   </div>
                 </label>
               ) : (
-                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2">
+                <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2">
                   <i className="fas fa-shield-alt mt-0.5" />
                   <span>
                     Saved assignments enter <strong>Pending Admin Approval</strong>. Payroll locking requires an Administrator to approve assigned salary structures.
@@ -721,7 +696,7 @@ export default function AssignSalaryModal({
             </div>
 
             {/* Right Column: Live Monthly Breakup Preview (5 cols) */}
-            <div className="lg:col-span-5 bg-[#F4FBF9] border border-[#E2F2EE] rounded-2xl p-4 flex flex-col space-y-3">
+            <div className="lg:col-span-5 bg-[#F4FBF9] border border-[#E2F2EE] rounded-lg p-3 flex flex-col space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0D9488]">
                   <i className="fas fa-receipt mr-1.5" />
@@ -737,7 +712,7 @@ export default function AssignSalaryModal({
               {liveBreakup ? (
                 <>
                   <div className="grid grid-cols-2 gap-2">
-                    <div className="bg-white rounded-xl p-2.5 border border-[#E2F2EE]">
+                    <div className="bg-white rounded-lg p-2.5 border border-[#E2F2EE]">
                       <div className="text-[10px] font-bold uppercase text-neutral-400">
                         Monthly Gross
                       </div>
@@ -745,7 +720,7 @@ export default function AssignSalaryModal({
                         ₹{Math.round(liveBreakup.gross).toLocaleString('en-IN')}
                       </div>
                     </div>
-                    <div className="bg-white rounded-xl p-2.5 border border-[#E2F2EE]">
+                    <div className="bg-white rounded-lg p-2.5 border border-[#E2F2EE]">
                       <div className="text-[10px] font-bold uppercase text-emerald-600">
                         Est. Net In-Hand
                       </div>
@@ -753,7 +728,7 @@ export default function AssignSalaryModal({
                         ₹{Math.round(liveBreakup.netPay).toLocaleString('en-IN')}
                       </div>
                     </div>
-                    <div className="bg-white rounded-xl p-2.5 border border-[#E2F2EE]">
+                    <div className="bg-white rounded-lg p-2.5 border border-[#E2F2EE]">
                       <div className="text-[10px] font-bold uppercase text-rose-500">
                         EE Deductions
                       </div>
@@ -761,7 +736,7 @@ export default function AssignSalaryModal({
                         -₹{Math.round(liveBreakup.totalDeductions).toLocaleString('en-IN')}
                       </div>
                     </div>
-                    <div className="bg-white rounded-xl p-2.5 border border-[#E2F2EE]">
+                    <div className="bg-white rounded-lg p-2.5 border border-[#E2F2EE]">
                       <div className="text-[10px] font-bold uppercase text-sky-600">
                         Annualized CTC
                       </div>
@@ -771,7 +746,7 @@ export default function AssignSalaryModal({
                     </div>
                   </div>
 
-                  <div className="bg-white rounded-xl border border-[#E2F2EE] flex-1 overflow-y-auto max-h-72 divide-y divide-neutral-100">
+                  <div className="bg-white rounded-lg border border-[#E2F2EE] flex-1 overflow-y-auto max-h-72 divide-y divide-neutral-100">
                     {liveBreakup.lines.map((line) => (
                       <div
                         key={line.componentCode}
@@ -800,7 +775,7 @@ export default function AssignSalaryModal({
                   </div>
                 </>
               ) : (
-                <div className="flex-1 flex items-center justify-center text-xs text-neutral-500 text-center p-6">
+                <div className="flex-1 flex items-center justify-center text-xs text-neutral-500 text-center p-3">
                   Select a structure and enter compensation amount to preview exact component breakup.
                 </div>
               )}
@@ -808,20 +783,11 @@ export default function AssignSalaryModal({
           </div>
 
           {/* Footer */}
-          <div className="px-5 py-3.5 bg-neutral-50 border-t border-neutral-200 flex items-center justify-end gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSubmitting}
-              className="px-4 py-2 text-xs font-semibold text-neutral-700 bg-white border border-neutral-200 hover:bg-neutral-100 rounded-xl cursor-pointer"
-            >
+          <div className="px-3 py-3.5 bg-neutral-50 border-t border-neutral-200 flex items-center justify-end gap-2 shrink-0">
+            <Button variant="secondary" size="sm" onClick={onClose} disabled={isSubmitting}>
               Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="px-4 py-2 text-xs font-semibold text-white bg-[#0D9488] hover:bg-[#0B7F74] rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-            >
+            </Button>
+            <Button size="sm" type="submit" disabled={isSubmitting}>
               {isSubmitting && <i className="fas fa-spinner fa-spin" />}
               <span>
                 {editingAssignment
@@ -830,7 +796,7 @@ export default function AssignSalaryModal({
                   ? `Assign to ${selectedBulkIds.length} Employees`
                   : 'Save Salary Assignment'}
               </span>
-            </button>
+            </Button>
           </div>
         </form>
       </div>

@@ -15,6 +15,7 @@ import { WorkingDayPlanService, DAY_LABELS } from '@hrms/attendance/api/workingD
 import Swal from 'sweetalert2'
 import { UserService } from '@shared/api/userService'
 import { previewDocument } from '@hrms/documents/utils/documentPreview'
+import { FormField, Select, Modal, Button } from '@shared/components/ui'
 
 /* ----------------------------- Helpers ----------------------------- */
 
@@ -125,51 +126,6 @@ function InfoField({ label, value }: { label: string; value: string | React.Reac
     </div>
   )
 }
-
-function ModalShell({
-  title,
-  subtitle,
-  onClose,
-  children,
-  footer
-}: {
-  title: string
-  subtitle?: string
-  onClose: () => void
-  children: React.ReactNode
-  footer?: React.ReactNode
-}) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
-      <div
-        className="absolute inset-0 backdrop-blur-sm"
-        style={{ backgroundColor: 'var(--color-background-overlay)' }}
-        onClick={onClose}
-        aria-hidden="true"
-      />
-      <div className="relative flex max-h-[90vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl sm:max-w-lg sm:rounded-xl">
-        <div className="flex items-start justify-between gap-3 border-b border-neutral-200 px-5 py-4">
-          <div className="min-w-0">
-            <h2 className="text-lg font-bold text-neutral-900">{title}</h2>
-            {subtitle && <p className="mt-0.5 truncate text-sm text-neutral-500">{subtitle}</p>}
-          </div>
-          <button
-            onClick={onClose}
-            className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-100 cursor-pointer"
-            aria-label="Close"
-          >
-            <i className="fas fa-times"></i>
-          </button>
-        </div>
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <div className="border-t border-neutral-200 bg-neutral-50 px-5 py-3">{footer}</div>}
-      </div>
-    </div>
-  )
-}
-
-const selectClass =
-  'w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50'
 
 /* ----------------------------- Main component ----------------------------- */
 
@@ -792,15 +748,11 @@ function ShiftSection({
   return (
     <Card title="Working Shift" icon="fa-business-time">
       {canManageShifts && shifts.length > 0 ? (
-        <div className="space-y-2">
-          <label className="block text-xs font-medium uppercase tracking-wide text-neutral-500">
-            Assign Shift
-          </label>
-          <select
+        <FormField label="Assign Shift">
+          <Select
             value={selectedShiftId}
             onChange={(e) => handleAssignShift(e.target.value)}
             disabled={saving}
-            className={selectClass}
           >
             <option value="">No Shift Assigned</option>
             {shifts.map((shift) => (
@@ -808,13 +760,13 @@ function ShiftSection({
                 {shift.shift_name} ({formatTime12(shift.start_time)} - {formatTime12(shift.end_time)})
               </option>
             ))}
-          </select>
+          </Select>
           {saving && (
             <p className="flex items-center text-xs text-primary">
               <i className="fas fa-spinner fa-spin mr-1"></i> Saving...
             </p>
           )}
-        </div>
+        </FormField>
       ) : currentShift ? (
         <div className="space-y-2">
           <p className="text-sm font-semibold text-neutral-900">{currentShift.shift_name}</p>
@@ -866,15 +818,11 @@ function ManagerSection({
     <Card title="Reporting Manager" icon="fa-user-tie">
       {canManageManagers ? (
         <div className="space-y-3">
-          <div>
-            <label className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-neutral-500">
-              Assign Manager
-            </label>
-            <select
+          <FormField label="Assign Manager">
+            <Select
               value={reportingManager?.id || ''}
               onChange={(e) => handleManagerChange(e.target.value)}
               disabled={saving}
-              className={selectClass}
             >
               <option value="">No Manager Assigned</option>
               {availableManagers.map((m) => (
@@ -882,8 +830,8 @@ function ManagerSection({
                   {m.name} ({m.email})
                 </option>
               ))}
-            </select>
-          </div>
+            </Select>
+          </FormField>
           {saving && (
             <p className="flex items-center text-xs text-primary">
               <i className="fas fa-spinner fa-spin mr-1"></i> Saving...
@@ -1041,20 +989,23 @@ function WorkingDaysSection({
       </Card>
 
       {showModal && (
-        <ModalShell
+        <Modal
+          isOpen
+          size="md"
           title="Assign Working Day Plan"
           subtitle={employee.name}
           onClose={() => setShowModal(false)}
           footer={
             assignedPlanId ? (
-              <button
+              <Button
+                variant="danger"
+                size="sm"
+                icon="fas fa-times-circle"
                 onClick={() => handleAssign('')}
                 disabled={saving}
-                className="rounded-md bg-error px-3 py-1.5 text-xs font-semibold text-white hover:bg-error-light disabled:opacity-50 cursor-pointer"
               >
-                <i className="fas fa-times-circle mr-1"></i>
                 Remove Plan
-              </button>
+              </Button>
             ) : undefined
           }
         >
@@ -1104,7 +1055,7 @@ function WorkingDaysSection({
               )
             })
           )}
-        </ModalShell>
+        </Modal>
       )}
     </>
   )

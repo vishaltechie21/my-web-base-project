@@ -6,6 +6,7 @@ import StatusBadge from '@shared/components/ui/StatusBadge'
 import PageHeader from '@shared/components/ui/PageHeader'
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 import { toast } from 'sonner'
+import { Button, Input, Modal, ModalActions, Select } from '@shared/components/ui'
 
 interface PolicyDocument {
   id: string
@@ -199,13 +200,13 @@ export default function PortalAnnouncementsPolicies() {
               <div className="text-xs font-bold text-neutral-900">Max Pinned Notices</div>
               <p className="text-[11px] text-neutral-500 mt-0.5">Maximum announcements featured at top of home board.</p>
             </div>
-            <input
+            <Input
               type="number"
               min={1}
               max={10}
               value={config.pinned_announcements_limit}
               onChange={e => setConfig({ ...config, pinned_announcements_limit: parseInt(e.target.value) || 3 })}
-              className="w-16 text-center text-xs px-2 py-1.5 border border-neutral-300 rounded-lg outline-none focus:border-primary"
+              className="w-16 text-center"
             />
           </div>
         </div>
@@ -285,106 +286,83 @@ export default function PortalAnnouncementsPolicies() {
 
       {/* Add Policy Modal: responsive bottom-sheet <768px, centered dialog >=768px */}
       {isAddModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
-          onClick={() => setIsAddModalOpen(false)}
-        >
-          <div
-            className="flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl sm:max-w-md sm:rounded-xl border border-neutral-200"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-4">
-              <div>
-                <h2 className="text-base font-bold text-neutral-900">Upload New Policy Document</h2>
-                <p className="text-xs text-neutral-500">Publish a handbook or compliance standard to the Employee Portal.</p>
-              </div>
-              <button
+        <Modal
+          isOpen
+          onClose={() => setIsAddModalOpen(false)}
+          title="Upload New Policy Document"
+          subtitle="Publish a handbook or compliance standard to the Employee Portal."
+          size="sm"
+          footer={
+            <ModalActions>
+              <Button
                 type="button"
                 onClick={() => setIsAddModalOpen(false)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 cursor-pointer"
-              >
-                <i className="fa-solid fa-times" />
-              </button>
-            </div>
-
-            <div className="p-5 overflow-y-auto space-y-4">
-              <FormField label="Policy Document Title" required>
-                <input
-                  type="text"
-                  value={newPolicy.title}
-                  onChange={e => setNewPolicy({ ...newPolicy, title: e.target.value })}
-                  placeholder="e.g. Workplace Safety & Fire Drill Protocol"
-                  className="w-full text-xs px-3 py-2 border border-neutral-300 rounded-lg outline-none focus:border-primary"
-                />
-              </FormField>
-
-              <FormField label="Category">
-                <select
-                  value={newPolicy.category}
-                  onChange={e => setNewPolicy({ ...newPolicy, category: e.target.value })}
-                  className="w-full text-xs px-3 py-2 border border-neutral-300 rounded-lg outline-none focus:border-primary bg-white"
-                >
-                  <option value="General">General & Workplace</option>
-                  <option value="HR">HR & Benefits</option>
-                  <option value="IT & Security">IT & Information Security</option>
-                  <option value="Health & Safety">Health & Safety</option>
-                </select>
-              </FormField>
-
-              <FormField label="PDF / Document File">
-                <div className="flex items-center gap-2">
-                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 transition-colors cursor-pointer border border-neutral-300">
-                    <i className="fa-solid fa-cloud-arrow-up text-xs" />
-                    <span>{uploading ? 'Uploading...' : 'Choose File'}</span>
-                    <input
-                      type="file"
-                      accept=".pdf,.doc,.docx"
-                      onChange={handleFileUpload}
-                      disabled={uploading}
-                      className="hidden"
-                    />
-                  </label>
-                  {newPolicy.document_url && (
-                    <span className="text-xs text-emerald-600 font-semibold flex items-center gap-1">
-                      <i className="fa-solid fa-check text-xs" /> File uploaded
-                    </span>
-                  )}
-                </div>
-              </FormField>
-
-              <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-200 flex items-center justify-between">
-                <div>
-                  <div className="text-xs font-bold text-neutral-800">Mandatory Acknowledgement</div>
-                  <p className="text-[11px] text-neutral-500">Employee must read and click "Acknowledge" on their portal.</p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={newPolicy.requires_acknowledgement}
-                  onChange={e => setNewPolicy({ ...newPolicy, requires_acknowledgement: e.target.checked })}
-                  className="w-4 h-4 text-primary rounded border-neutral-300 cursor-pointer"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-neutral-200 bg-neutral-50">
-              <button
-                type="button"
-                onClick={() => setIsAddModalOpen(false)}
-                className="px-3.5 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-100 rounded-lg cursor-pointer"
+                variant="secondary" size="sm"
               >
                 Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleAddPolicy}
-                disabled={!newPolicy.title}
-                className="px-4 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg shadow-xs cursor-pointer disabled:opacity-50"
-              >
+              </Button>
+              <Button size="sm" onClick={handleAddPolicy} disabled={!newPolicy.title}>
                 Publish Policy
-              </button>
+              </Button>
+            </ModalActions>
+          }
+        >
+          <div className="space-y-3">
+            <FormField label="Policy Document Title" required>
+              <Input
+                value={newPolicy.title}
+                onChange={e => setNewPolicy({ ...newPolicy, title: e.target.value })}
+                placeholder="e.g. Workplace Safety & Fire Drill Protocol"
+              />
+            </FormField>
+
+            <FormField label="Category">
+              <Select
+                value={newPolicy.category}
+                onChange={e => setNewPolicy({ ...newPolicy, category: e.target.value })}
+              >
+                <option value="General">General & Workplace</option>
+                <option value="HR">HR & Benefits</option>
+                <option value="IT & Security">IT & Information Security</option>
+                <option value="Health & Safety">Health & Safety</option>
+              </Select>
+            </FormField>
+
+            <FormField label="PDF / Document File">
+              <div className="flex items-center gap-2">
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 transition-colors cursor-pointer border border-neutral-300">
+                  <i className="fa-solid fa-cloud-arrow-up text-xs" />
+                  <span>{uploading ? 'Uploading...' : 'Choose File'}</span>
+                  <input
+                    type="file"
+                    accept=".pdf,.doc,.docx"
+                    onChange={handleFileUpload}
+                    disabled={uploading}
+                    className="hidden"
+                  />
+                </label>
+                {newPolicy.document_url && (
+                  <span className="text-xs text-emerald-600 font-semibold flex items-center gap-1">
+                    <i className="fa-solid fa-check text-xs" /> File uploaded
+                  </span>
+                )}
+              </div>
+            </FormField>
+
+            <div className="p-3 bg-neutral-50 rounded-lg border border-neutral-200 flex items-center justify-between">
+              <div>
+                <div className="text-xs font-bold text-neutral-800">Mandatory Acknowledgement</div>
+                <p className="text-[11px] text-neutral-500">Employee must read and click "Acknowledge" on their portal.</p>
+              </div>
+              <input
+                type="checkbox"
+                checked={newPolicy.requires_acknowledgement}
+                onChange={e => setNewPolicy({ ...newPolicy, requires_acknowledgement: e.target.checked })}
+                className="w-4 h-4 text-primary rounded border-neutral-300 cursor-pointer"
+              />
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

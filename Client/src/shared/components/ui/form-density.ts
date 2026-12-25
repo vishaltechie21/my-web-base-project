@@ -15,14 +15,8 @@ import { createContext, useContext } from 'react';
  */
 export type FormDensity = 'compact' | 'comfortable';
 
-/**
- * The default is `comfortable`, NOT `compact`, and deliberately so: a
- * `FormField` used on its own — as screens across CRM and HRMS already do —
- * must keep the spacing it has today. `Form` is what opts a screen into
- * compact, and it defaults its own prop that way, so new entry forms are
- * compact without restyling every existing one.
- */
-export const FormDensityContext = createContext<FormDensity>('comfortable');
+/** Compact everywhere, so every form in the app is the same size by default. */
+export const FormDensityContext = createContext<FormDensity>('compact');
 
 export function useFormDensity(): FormDensity {
   return useContext(FormDensityContext);

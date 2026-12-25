@@ -11,6 +11,7 @@ import {
 } from 'recharts'
 import Loader from '@shared/components/Loader'
 import { StatCard } from '@shared/components/StatCards'
+import { PageHeader } from '@shared/components/ui'
 
 // COLORS is used dynamically in statusDistribution cell colors from service
 
@@ -162,11 +163,10 @@ export default function InventoryDashboard() {
     return (
         <div className="mx-auto w-full max-w-7xl pb-12">
 
-            <div className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-3xl font-bold text-neutral-800">Inventory Dashboard</h1>
-                    <p className="text-neutral-500 mt-1">Real-time overview of your units and inventory actions</p>
-                </div>
+            <PageHeader
+              title="Inventory Dashboard"
+              subtitle="Real-time overview of your units and inventory actions"
+              actions={
                 <div className="flex flex-wrap items-center gap-4">
                     <div className="flex items-center gap-2">
                         <span className="text-sm text-neutral-500 font-medium whitespace-nowrap">Time Range:</span>
@@ -182,7 +182,8 @@ export default function InventoryDashboard() {
                         </select>
                     </div>
                 </div>
-            </div>
+              }
+            />
 
             {data.assignedProjectCount === 0 &&
                 profile?.role !== 'organization' &&

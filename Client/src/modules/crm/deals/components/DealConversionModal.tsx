@@ -5,6 +5,7 @@ import { updateLeadApi } from '@shared/api/leadsServerApi'
 import { createAutoTimelineEvent } from '@crm/activities/utils/timelineUtils'
 import { notifyDealConversion } from '@shared/utils/notifications'
 import { useActivityLog } from '@shared/hooks/useActivityLog'
+import { Button, Modal, ModalActions } from '@shared/components/ui'
 
 type Lead = Database['public']['Tables']['leads']['Row']
 
@@ -157,100 +158,20 @@ export default function DealConversionModal({
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      <div
-        className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
-          backdropFilter: 'blur(4px)'
-        }}
-        onClick={handleCancel}
-        aria-hidden="true"
-      />
-
-      <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-lg mx-4">
-        <div className="flex items-center justify-between p-6 border-b border-neutral-200">
-          <h2 className="text-2xl font-semibold text-neutral-800">Convert Lead</h2>
-          <button
-            onClick={handleCancel}
-            className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-1 hover:bg-neutral-100 rounded"
-          >
-            <i className="fas fa-times text-xl"></i>
-          </button>
-        </div>
-
-        <div className="p-6 space-y-6">
-          <div>
-            <p className="text-sm text-neutral-600 mb-1">Converting Lead</p>
-            <p className="text-lg font-semibold text-neutral-900">{leadDisplayName}</p>
-          </div>
-
-          <div className="bg-neutral-50 rounded-lg p-4">
-            <div className="flex items-center">
-              <input
-                type="checkbox"
-                id="createContact"
-                checked={createContact}
-                onChange={(e) => setCreateContact(e.target.checked)}
-                disabled
-                className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary cursor-not-allowed"
-              />
-              <label htmlFor="createContact" className="ml-3 text-sm font-medium text-neutral-700">
-                Create New Contact
-              </label>
-            </div>
-            {createContact && (
-              <div className="mt-3 ml-7">
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center px-3 py-1 rounded-full bg-neutral-200 text-neutral-700 text-sm font-medium">
-                    {leadDisplayName}
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div>
-            <label className="flex items-center">
-              <input
-                type="checkbox"
-                checked={createDeal}
-                onChange={(e) => setCreateDeal(e.target.checked)}
-                className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
-              />
-              <span className="ml-3 text-sm font-medium text-neutral-700">
-                Create a new Deal for this Contact
-              </span>
-            </label>
-          </div>
-
-          {!lead.assigned_to && (
-            <div className="bg-warning-light border border-warning rounded-lg p-4">
-              <div className="flex items-start">
-                <i className="fas fa-exclamation-triangle text-warning mt-0.5 mr-3"></i>
-                <div className="flex-1">
-                  <h3 className="text-sm font-semibold text-warning-dark mb-1">Lead Not Assigned</h3>
-                  <p className="text-sm text-warning-dark">
-                    This lead is not assigned to anyone. Please assign the lead to a team member before converting to a deal.
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
-          <button
-            onClick={handleCancel}
-            disabled={isConverting}
-            className="px-4 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200"
-          >
+    <Modal
+      isOpen
+      onClose={handleCancel}
+      title="Convert Lead"
+      size="md"
+      footer={
+        <ModalActions>
+          <Button variant="secondary" size="sm" onClick={handleCancel} disabled={isConverting}>
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
+            size="sm"
             onClick={handleConvert}
             disabled={isConverting || !createDeal || !lead.assigned_to}
-            className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
           >
             {isConverting ? (
               <>
@@ -263,9 +184,69 @@ export default function DealConversionModal({
                 Convert
               </>
             )}
-          </button>
+          </Button>
+        </ModalActions>
+      }
+    >
+      <div className="space-y-3">
+        <div>
+          <p className="text-sm text-neutral-600 mb-1">Converting Lead</p>
+          <p className="text-lg font-semibold text-neutral-900">{leadDisplayName}</p>
         </div>
+
+        <div className="bg-neutral-50 rounded-lg p-3">
+          <div className="flex items-center">
+            <input
+              type="checkbox"
+              id="createContact"
+              checked={createContact}
+              onChange={(e) => setCreateContact(e.target.checked)}
+              disabled
+              className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary cursor-not-allowed"
+            />
+            <label htmlFor="createContact" className="ml-3 text-sm font-medium text-neutral-700">
+              Create New Contact
+            </label>
+          </div>
+          {createContact && (
+            <div className="mt-3 ml-7">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center px-3 py-1 rounded-full bg-neutral-200 text-neutral-700 text-sm font-medium">
+                  {leadDisplayName}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div>
+          <label className="flex items-center">
+            <input
+              type="checkbox"
+              checked={createDeal}
+              onChange={(e) => setCreateDeal(e.target.checked)}
+              className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
+            />
+            <span className="ml-3 text-sm font-medium text-neutral-700">
+              Create a new Deal for this Contact
+            </span>
+          </label>
+        </div>
+
+        {!lead.assigned_to && (
+          <div className="bg-warning-light border border-warning rounded-lg p-3">
+            <div className="flex items-start">
+              <i className="fas fa-exclamation-triangle text-warning mt-0.5 mr-3"></i>
+              <div className="flex-1">
+                <h3 className="text-sm font-semibold text-warning-dark mb-1">Lead Not Assigned</h3>
+                <p className="text-sm text-warning-dark">
+                  This lead is not assigned to anyone. Please assign the lead to a team member before converting to a deal.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
-    </div>
+    </Modal>
   )
 }

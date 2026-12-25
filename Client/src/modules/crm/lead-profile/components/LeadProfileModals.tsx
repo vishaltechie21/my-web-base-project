@@ -17,6 +17,7 @@ import type { Database } from '@shared/types/db'
 import type { CrmUserProfile } from '@shared/types/user'
 import { createCallTimelineEvent } from '@crm/activities/utils/timelineUtils'
 import type { TaskWithDetails } from '@shared/types/activities'
+import { Button, FormField, Modal, ModalActions, Select } from '@shared/components/ui'
 
 /**
  * Handles rendering of every modal used in the lead profile view to keep the container lean.
@@ -189,417 +190,372 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
 
     return (
         <>
-            {showCallModal && (
-                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-md mx-4">
-                        <div className="flex items-center justify-between p-6 border-b border-neutral-200 bg-gradient-to-r from-primary-50 to-primary-100 rounded-t-xl">
-                            <div className="flex items-center">
-                                <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3">
-                                    <i className="fas fa-phone text-white"></i>
-                                </div>
-                                <h2 className="text-xl font-semibold text-neutral-900">Make a Call</h2>
-                            </div>
-                            <button
-                                onClick={() => setShowCallModal(false)}
-                                className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-2 hover:bg-neutral-100 rounded-lg cursor-pointer"
-                            >
-                                <i className="fas fa-times text-xl"></i>
-                            </button>
-                        </div>
+          {showCallModal && (
+              <Modal
+                isOpen
+                onClose={() => setShowCallModal(false)}
+                title="Make a Call"
+                icon="fas fa-phone"
+                size="sm"
+                closeOnBackdrop={false}
+              >
+                <div>
+                  <div className="mb-2">
+                    <h3 className="text-sm font-semibold text-neutral-800 mb-2">
+                        Call {lead.full_name || lead.first_name || 'Lead'}
+                    </h3>
+                    <p className="text-neutral-600 text-sm mb-4">
+                        Phone: {lead.phone || lead.mobile || 'Not available'}
+                    </p>
+                  </div>
 
-                        <div className="p-6">
-                            <div className="mb-6">
-                                <h3 className="text-lg font-semibold text-neutral-800 mb-2">
-                                    Call {lead.full_name || lead.first_name || 'Lead'}
-                                </h3>
-                                <p className="text-neutral-600 text-sm mb-4">
-                                    Phone: {lead.phone || lead.mobile || 'Not available'}
+                  <div className="flex justify-end space-x-3 pt-2 border-t border-neutral-200">
+                    <Button
+                        type="button"
+                        onClick={() => setShowCallModal(false)}
+                        variant="secondary" size="sm"
+                    >
+                        Cancel
+                    </Button>
+                    <Button
+                        type="button"
+                        onClick={handleCallInit}
+                        size="sm"
+                    >
+                      <i className="fas fa-phone mr-2"></i>
+                        Call Now
+                    </Button>
+                  </div>
+                </div>
+              </Modal>
+          )}
+
+          {showTaskListModal && (
+              <TaskListModal
+                  isOpen={showTaskListModal}
+                  onClose={() => setShowTaskListModal(false)}
+                  onTaskClick={handleTaskClick}
+                  leadId={lead.id}
+                  status={taskListStatus}
+                  title={taskListStatus === 'open' ? 'Open Tasks' : 'Closed Tasks'}
+              />
+          )}
+
+          {showConvertModal && lead && profile && (
+              <DealConversionModal
+                  isOpen={showConvertModal}
+                  onClose={() => setShowConvertModal(false)}
+                  onSuccess={async () => {
+                      await onRefreshLead()
+                      setShowConvertModal(false)
+                  }}
+                  lead={lead}
+                  currentUserId={profile.id}
+              />
+          )}
+
+          {showClosedWonModal && lead && (
+              <DealClosedWonModal
+                  isOpen={showClosedWonModal}
+                  onClose={() => setShowClosedWonModal(false)}
+                  onSuccess={async () => {
+                      await onRefreshLead()
+                      setShowClosedWonModal(false)
+                  }}
+                  leadId={lead.id}
+                  currentDealValue={lead.deal_value}
+              />
+          )}
+
+          {showClosedLostModal && lead && (
+              <DealClosedLostModal
+                  isOpen={showClosedLostModal}
+                  onClose={() => {
+                      setShowClosedLostModal(false)
+                      // Clear any stale reopen request state when closing the modal
+                      setLatestReopenRequest(null)
+                  }}
+                  onSuccess={async () => {
+                      // Clear reopen request state to prevent any automatic triggering
+                      setLatestReopenRequest(null)
+                      await onRefreshLead()
+                      setShowClosedLostModal(false)
+                  }}
+                  leadId={lead.id}
+              />
+          )}
+
+          {showStatusChangeModal && lead && pendingStatusChange && (
+              <StatusChangeModal
+                  isOpen={showStatusChangeModal}
+                  onClose={() => {
+                      setShowStatusChangeModal(false)
+                      setPendingStatusChange(null)
+                  }}
+                  onSuccess={async () => {
+                      await onRefreshLead()
+                      setShowStatusChangeModal(false)
+                      setPendingStatusChange(null)
+                  }}
+                  oldStatus={pendingStatusChange.oldStatus}
+                  newStatus={pendingStatusChange.newStatus}
+                  leadId={lead.id}
+                  lead={lead}
+                  callDetails={pendingStatusChange.callDetails}
+              />
+          )}
+
+          {showQualifiedModal && lead && (
+              <DealQualifiedModal
+                  isOpen={showQualifiedModal}
+                  onClose={() => setShowQualifiedModal(false)}
+                  onSuccess={async () => {
+                      await onRefreshLead()
+                      setShowQualifiedModal(false)
+                  }}
+                  leadId={lead.id}
+                  currentProjectName={lead.project_interested}
+              />
+          )}
+
+          {showSiteVisitModal && lead && (
+              <DealSiteVisitModal
+                  isOpen={showSiteVisitModal}
+                  onClose={() => setShowSiteVisitModal(false)}
+                  onSuccess={async () => {
+                      await onRefreshLead()
+                      setShowSiteVisitModal(false)
+                  }}
+                  leadId={lead.id}
+                  currentSiteVisitData={{
+                      date: lead.date,
+                      time: lead.time,
+                      project_interested: lead.project_interested,
+                      number_of_visitor: lead.number_of_visitor
+                  }}
+              />
+          )}
+
+          {showQuotationModal && lead && (
+              <DealQuotationModal
+                  isOpen={showQuotationModal}
+                  onClose={() => setShowQuotationModal(false)}
+                  onSuccess={async () => {
+                      await onRefreshLead()
+                      setShowQuotationModal(false)
+                  }}
+                  leadId={lead.id}
+                  currentProjectName={lead.project_interested}
+                  currentPlotId={lead.plot_id}
+              />
+          )}
+
+          {showNegotiationModal && lead && (
+              <DealNegotiationPlotModal
+                  isOpen={showNegotiationModal}
+                  onClose={() => setShowNegotiationModal(false)}
+                  onSuccess={async () => {
+                      await onRefreshLead()
+                      setShowNegotiationModal(false)
+                  }}
+                  leadId={lead.id}
+                  leadName={lead.full_name}
+                  assignedUserName={assignedUser?.name || undefined}
+                  currentPlotId={lead.plot_id}
+              />
+          )}
+
+          {showReopenDealModal && lead && (
+              <ReopenDealModal
+                  isOpen={showReopenDealModal}
+                  onClose={async () => {
+                      setShowReopenDealModal(false)
+                      const isDealClosedLost = lead.is_deal === true && lead.deal_stage === 'Closed Lost'
+                      if (isDealClosedLost) {
+                          await handleReopenFetch()
+                      } else {
+                          setLatestReopenRequest(null)
+                      }
+                  }}
+                  onSuccess={async () => {
+                      await onRefreshLead()
+                      const isDealClosedLost = lead.is_deal === true && lead.deal_stage === 'Closed Lost'
+                      if (isDealClosedLost) {
+                          await handleReopenFetch()
+                      } else {
+                          setLatestReopenRequest(null)
+                      }
+                  }}
+                  lead={lead}
+                  userRole={profile?.role}
+                  latestReopenRequest={latestReopenRequest}
+                  onLatestRequestChange={setLatestReopenRequest}
+              />
+          )}
+
+          {showReassignModal && (
+              <Modal
+                isOpen
+                onClose={() => {
+                    setShowReassignModal(false)
+                    setSelectedNewAgent(null)
+                }}
+                title={lead.assigned_to ? `Reassign ${lead.is_deal ? 'Deal' : 'Lead'}` : `Assign Assignee to ${lead.is_deal ? 'Deal' : 'Lead'}`}
+                subtitle={lead.assigned_to ? 'Select a new assignee to reassign' : 'Select an assignee to assign'}
+                size="sm"
+                footer={
+                  <ModalActions>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon="fas fa-times"
+                      onClick={() => {
+                          setShowReassignModal(false)
+                          setSelectedNewAgent(null)
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      size="sm"
+                      icon="fas fa-check"
+                      onClick={() => {
+                          if (!selectedNewAgent) {
+                              void Swal.fire({
+                                  title: 'No Selection',
+                                  text: 'Please select an assignee to reassign to.',
+                                  icon: 'warning',
+                                  timer: 2000,
+                                  showConfirmButton: false
+                              })
+                              return
+                          }
+                          void handleReassign(selectedNewAgent.id, selectedNewAgent.name)
+                      }}
+                      disabled={assignableUsers.length === 0 || loadingAssignableUsers || !selectedNewAgent}
+                    >
+                      {lead.assigned_to ? 'Confirm Reassignment' : 'Assign'}
+                    </Button>
+                  </ModalActions>
+                }
+              >
+                <div className="space-y-3">
+                  {lead.assigned_to && assignedUser && (
+                      <div className="mb-2 p-3 bg-neutral-50 rounded-lg border border-neutral-200">
+                        <p className="text-sm font-medium text-neutral-700 mb-2">
+                          <i className="fas fa-user-circle mr-2 text-primary"></i>
+                            Currently Assigned To:
+                        </p>
+                        <p className="text-base font-semibold text-neutral-900">{assignedUser.name}</p>
+                        {assignedUser.email && (
+                            <p className="text-sm text-neutral-600 mt-1">
+                              <i className="fas fa-envelope mr-1 text-info"></i>
+                              {assignedUser.email}
+                            </p>
+                        )}
+                        {assignedUser.phone && (
+                            <p className="text-sm text-neutral-600 mt-1">
+                              <i className="fas fa-phone mr-1 text-success"></i>
+                              {assignedUser.phone}
+                            </p>
+                        )}
+                      </div>
+                  )}
+
+                  <FormField
+                    label={lead.assigned_to ? 'Select New Assignee *' : 'Select Assignee *'}
+                  >
+                    {loadingAssignableUsers ? (
+                        <div className="flex items-center justify-center p-3 border-2 border-dashed border-neutral-300 rounded-lg bg-neutral-50">
+                          <i className="fas fa-spinner fa-spin text-primary mr-3 text-xl"></i>
+                          <span className="text-neutral-600 font-medium">Loading assignees...</span>
+                        </div>
+                    ) : assignableUsers.length === 0 ? (
+                        <div className="p-3 border-2 border-dashed border-neutral-300 rounded-lg bg-neutral-50 text-center">
+                          <i className="fas fa-users text-neutral-400 text-3xl mb-3"></i>
+                          <p className="text-neutral-600 font-medium">No assignees available</p>
+                          <p className="text-neutral-500 text-sm mt-1">
+                              No users with Assign Lead permission are available in your reporting hierarchy
+                          </p>
+                        </div>
+                    ) : (
+                        <Select
+                          id="reassign-agent-select"
+                          defaultValue=""
+                          onChange={(e) => {
+                              const selectedId = e.target.value
+                              if (selectedId) {
+                                  const user = assignableUsers.find(u => u.id === selectedId) || null
+                                  setSelectedNewAgent(user)
+                              } else {
+                                  setSelectedNewAgent(null)
+                              }
+                          }}
+                        >
+                          <option value="" disabled>Choose an assignee...</option>
+                          {assignableUsers
+                              .filter((user) => user.id !== lead.assigned_to)
+                              .map((user) => (
+                                  <option key={user.id} value={user.id}>
+                                    {user.name} {user.email ? `(${user.email})` : ''} - {user.role}
+                                  </option>
+                              ))}
+                        </Select>
+                    )}
+                    {assignableUsers.length > 0 && (
+                        <p className="mt-2 mb-4 text-xs text-neutral-600">
+                          <i className="fas fa-info-circle mr-1 text-primary"></i>
+                          {profile?.role === 'organization'
+                              ? 'You can assign to any user with Assign Lead permission in your organization'
+                              : 'You can assign to users in your reporting hierarchy who have Assign Lead permission'}
+                        </p>
+                    )}
+                    {selectedNewAgent && (
+                        <div className="mt-2 p-3 bg-success/5 rounded-lg border border-success/20">
+                          <p className="text-sm font-medium text-success-dark mb-2">
+                              <i className="fas fa-check-circle mr-2 text-success"></i>
+                              New Assignee Selected:
+                          </p>
+                            <p className="text-base font-semibold text-neutral-900">{selectedNewAgent.name}</p>
+                            {selectedNewAgent.email && (
+                                <p className="text-sm text-neutral-700 mt-1">
+                                    <i className="fas fa-envelope mr-1 text-info"></i>
+                                    {selectedNewAgent.email}
                                 </p>
-                            </div>
-
-                            <div className="flex justify-end space-x-3 pt-4 border-t border-neutral-200">
-                                <button
-                                    type="button"
-                                    onClick={() => setShowCallModal(false)}
-                                    className="px-6 py-2 text-sm font-medium text-neutral-700 bg-neutral-100 border border-neutral-300 rounded-lg hover:bg-neutral-200 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200 cursor-pointer"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={handleCallInit}
-                                    className="px-6 py-2 text-sm font-medium text-white bg-success border border-transparent rounded-lg hover:bg-success-dark focus:outline-none focus:ring-2 focus:ring-success transition-colors duration-200 flex items-center cursor-pointer"
-                                >
-                                    <i className="fas fa-phone mr-2"></i>
-                                    Call Now
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {showTaskListModal && (
-                <TaskListModal
-                    isOpen={showTaskListModal}
-                    onClose={() => setShowTaskListModal(false)}
-                    onTaskClick={handleTaskClick}
-                    leadId={lead.id}
-                    status={taskListStatus}
-                    title={taskListStatus === 'open' ? 'Open Tasks' : 'Closed Tasks'}
-                />
-            )}
-
-            {showConvertModal && lead && profile && (
-                <DealConversionModal
-                    isOpen={showConvertModal}
-                    onClose={() => setShowConvertModal(false)}
-                    onSuccess={async () => {
-                        await onRefreshLead()
-                        setShowConvertModal(false)
-                    }}
-                    lead={lead}
-                    currentUserId={profile.id}
-                />
-            )}
-
-            {showClosedWonModal && lead && (
-                <DealClosedWonModal
-                    isOpen={showClosedWonModal}
-                    onClose={() => setShowClosedWonModal(false)}
-                    onSuccess={async () => {
-                        await onRefreshLead()
-                        setShowClosedWonModal(false)
-                    }}
-                    leadId={lead.id}
-                    currentDealValue={lead.deal_value}
-                />
-            )}
-
-            {showClosedLostModal && lead && (
-                <DealClosedLostModal
-                    isOpen={showClosedLostModal}
-                    onClose={() => {
-                        setShowClosedLostModal(false)
-                        // Clear any stale reopen request state when closing the modal
-                        setLatestReopenRequest(null)
-                    }}
-                    onSuccess={async () => {
-                        // Clear reopen request state to prevent any automatic triggering
-                        setLatestReopenRequest(null)
-                        await onRefreshLead()
-                        setShowClosedLostModal(false)
-                    }}
-                    leadId={lead.id}
-                />
-            )}
-
-            {showStatusChangeModal && lead && pendingStatusChange && (
-                <StatusChangeModal
-                    isOpen={showStatusChangeModal}
-                    onClose={() => {
-                        setShowStatusChangeModal(false)
-                        setPendingStatusChange(null)
-                    }}
-                    onSuccess={async () => {
-                        await onRefreshLead()
-                        setShowStatusChangeModal(false)
-                        setPendingStatusChange(null)
-                    }}
-                    oldStatus={pendingStatusChange.oldStatus}
-                    newStatus={pendingStatusChange.newStatus}
-                    leadId={lead.id}
-                    lead={lead}
-                    callDetails={pendingStatusChange.callDetails}
-                />
-            )}
-
-            {showQualifiedModal && lead && (
-                <DealQualifiedModal
-                    isOpen={showQualifiedModal}
-                    onClose={() => setShowQualifiedModal(false)}
-                    onSuccess={async () => {
-                        await onRefreshLead()
-                        setShowQualifiedModal(false)
-                    }}
-                    leadId={lead.id}
-                    currentProjectName={lead.project_interested}
-                />
-            )}
-
-            {showSiteVisitModal && lead && (
-                <DealSiteVisitModal
-                    isOpen={showSiteVisitModal}
-                    onClose={() => setShowSiteVisitModal(false)}
-                    onSuccess={async () => {
-                        await onRefreshLead()
-                        setShowSiteVisitModal(false)
-                    }}
-                    leadId={lead.id}
-                    currentSiteVisitData={{
-                        date: lead.date,
-                        time: lead.time,
-                        project_interested: lead.project_interested,
-                        number_of_visitor: lead.number_of_visitor
-                    }}
-                />
-            )}
-
-            {showQuotationModal && lead && (
-                <DealQuotationModal
-                    isOpen={showQuotationModal}
-                    onClose={() => setShowQuotationModal(false)}
-                    onSuccess={async () => {
-                        await onRefreshLead()
-                        setShowQuotationModal(false)
-                    }}
-                    leadId={lead.id}
-                    currentProjectName={lead.project_interested}
-                    currentPlotId={lead.plot_id}
-                />
-            )}
-
-            {showNegotiationModal && lead && (
-                <DealNegotiationPlotModal
-                    isOpen={showNegotiationModal}
-                    onClose={() => setShowNegotiationModal(false)}
-                    onSuccess={async () => {
-                        await onRefreshLead()
-                        setShowNegotiationModal(false)
-                    }}
-                    leadId={lead.id}
-                    leadName={lead.full_name}
-                    assignedUserName={assignedUser?.name || undefined}
-                    currentPlotId={lead.plot_id}
-                />
-            )}
-
-            {showReopenDealModal && lead && (
-                <ReopenDealModal
-                    isOpen={showReopenDealModal}
-                    onClose={async () => {
-                        setShowReopenDealModal(false)
-                        const isDealClosedLost = lead.is_deal === true && lead.deal_stage === 'Closed Lost'
-                        if (isDealClosedLost) {
-                            await handleReopenFetch()
-                        } else {
-                            setLatestReopenRequest(null)
-                        }
-                    }}
-                    onSuccess={async () => {
-                        await onRefreshLead()
-                        const isDealClosedLost = lead.is_deal === true && lead.deal_stage === 'Closed Lost'
-                        if (isDealClosedLost) {
-                            await handleReopenFetch()
-                        } else {
-                            setLatestReopenRequest(null)
-                        }
-                    }}
-                    lead={lead}
-                    userRole={profile?.role}
-                    latestReopenRequest={latestReopenRequest}
-                    onLatestRequestChange={setLatestReopenRequest}
-                />
-            )}
-
-            {showReassignModal && (
-                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-                    <div
-                        className="absolute inset-0 backdrop-blur-sm transition-opacity"
-                        style={{
-                            backgroundColor: 'var(--color-background-overlay)',
-                            backdropFilter: 'blur(4px)'
-                        }}
-                        onClick={() => {
-                            setShowReassignModal(false)
-                            setSelectedNewAgent(null)
-                        }}
-                        aria-hidden="true"
-                    />
-
-                    <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-md mx-4 border border-neutral-200">
-                        <div className="flex items-center justify-between p-6 border-b border-neutral-200 bg-gradient-to-r from-primary/5 to-primary/10">
-                            <div className="flex items-center">
-                                <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3 shadow-sm">
-                                    <i className={`fas ${lead.assigned_to ? 'fa-user-edit' : 'fa-user-plus'} text-white`}></i>
-                                </div>
-                                <div>
-                                    <h2 className="text-xl font-semibold text-neutral-900">
-                                        {lead.assigned_to ? `Reassign ${lead.is_deal ? 'Deal' : 'Lead'}` : `Assign Assignee to ${lead.is_deal ? 'Deal' : 'Lead'}`}
-                                    </h2>
-                                    <p className="text-sm text-neutral-600 mt-0.5">
-                                        {lead.assigned_to ? 'Select a new assignee to reassign' : 'Select an assignee to assign'}
-                                    </p>
-                                </div>
-                            </div>
-                            <button
-                                onClick={() => {
-                                    setShowReassignModal(false)
-                                    setSelectedNewAgent(null)
-                                }}
-                                className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-2 hover:bg-neutral-100 rounded-lg cursor-pointer"
-                            >
-                                <i className="fas fa-times text-xl"></i>
-                            </button>
-                        </div>
-
-                        <div className="p-6">
-                            {lead.assigned_to && assignedUser && (
-                                <div className="mb-6 p-4 bg-neutral-50 rounded-lg border border-neutral-200">
-                                    <p className="text-sm font-medium text-neutral-700 mb-2">
-                                        <i className="fas fa-user-circle mr-2 text-primary"></i>
-                                        Currently Assigned To:
-                                    </p>
-                                    <p className="text-base font-semibold text-neutral-900">{assignedUser.name}</p>
-                                    {assignedUser.email && (
-                                        <p className="text-sm text-neutral-600 mt-1">
-                                            <i className="fas fa-envelope mr-1 text-info"></i>
-                                            {assignedUser.email}
-                                        </p>
-                                    )}
-                                    {assignedUser.phone && (
-                                        <p className="text-sm text-neutral-600 mt-1">
-                                            <i className="fas fa-phone mr-1 text-success"></i>
-                                            {assignedUser.phone}
-                                        </p>
-                                    )}
-                                </div>
                             )}
-
-                            <div className="mb-6">
-                                <label className="block text-sm font-medium text-neutral-700 mb-2">
-                                    <i className="fas fa-user mr-2 text-primary"></i>
-                                    {lead.assigned_to ? 'Select New Assignee *' : 'Select Assignee *'}
-                                </label>
-
-                                {loadingAssignableUsers ? (
-                                    <div className="flex items-center justify-center p-6 border-2 border-dashed border-neutral-300 rounded-lg bg-neutral-50">
-                                        <i className="fas fa-spinner fa-spin text-primary mr-3 text-xl"></i>
-                                        <span className="text-neutral-600 font-medium">Loading assignees...</span>
-                                    </div>
-                                ) : assignableUsers.length === 0 ? (
-                                    <div className="p-6 border-2 border-dashed border-neutral-300 rounded-lg bg-neutral-50 text-center">
-                                        <i className="fas fa-users text-neutral-400 text-3xl mb-3"></i>
-                                        <p className="text-neutral-600 font-medium">No assignees available</p>
-                                        <p className="text-neutral-500 text-sm mt-1">
-                                            No users with Assign Lead permission are available in your reporting hierarchy
-                                        </p>
-                                    </div>
-                                ) : (
-                                    <select
-                                        id="reassign-agent-select"
-                                        className="w-full px-4 py-3 border-2 border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all duration-200 bg-white text-neutral-900 font-medium"
-                                        defaultValue=""
-                                        onChange={(e) => {
-                                            const selectedId = e.target.value
-                                            if (selectedId) {
-                                                const user = assignableUsers.find(u => u.id === selectedId) || null
-                                                setSelectedNewAgent(user)
-                                            } else {
-                                                setSelectedNewAgent(null)
-                                            }
-                                        }}
-                                    >
-                                        <option value="" disabled>Choose an assignee...</option>
-                                        {assignableUsers
-                                            .filter((user) => user.id !== lead.assigned_to)
-                                            .map((user) => (
-                                                <option key={user.id} value={user.id}>
-                                                    {user.name} {user.email ? `(${user.email})` : ''} - {user.role}
-                                                </option>
-                                            ))}
-                                    </select>
-                                )}
-
-                                {assignableUsers.length > 0 && (
-                                    <p className="mt-2 mb-4 text-xs text-neutral-600">
-                                        <i className="fas fa-info-circle mr-1 text-primary"></i>
-                                        {profile?.role === 'organization'
-                                            ? 'You can assign to any user with Assign Lead permission in your organization'
-                                            : 'You can assign to users in your reporting hierarchy who have Assign Lead permission'}
-                                    </p>
-                                )}
-
-                                {selectedNewAgent && (
-                                    <div className="mt-4 p-4 bg-success/5 rounded-lg border border-success/20">
-                                        <p className="text-sm font-medium text-success-dark mb-2">
-                                            <i className="fas fa-check-circle mr-2 text-success"></i>
-                                            New Assignee Selected:
-                                        </p>
-                                        <p className="text-base font-semibold text-neutral-900">{selectedNewAgent.name}</p>
-                                        {selectedNewAgent.email && (
-                                            <p className="text-sm text-neutral-700 mt-1">
-                                                <i className="fas fa-envelope mr-1 text-info"></i>
-                                                {selectedNewAgent.email}
-                                            </p>
-                                        )}
-                                        {selectedNewAgent.phone && (
-                                            <p className="text-sm text-neutral-700 mt-1">
-                                                <i className="fas fa-phone mr-1 text-success"></i>
-                                                {selectedNewAgent.phone}
-                                            </p>
-                                        )}
-                                        {!selectedNewAgent.phone && !selectedNewAgent.email && (
-                                            <p className="text-xs text-neutral-500 mt-1 italic">Contact information not available</p>
-                                        )}
-                                    </div>
-                                )}
-                            </div>
+                            {selectedNewAgent.phone && (
+                                <p className="text-sm text-neutral-700 mt-1">
+                                    <i className="fas fa-phone mr-1 text-success"></i>
+                                    {selectedNewAgent.phone}
+                                </p>
+                            )}
+                            {!selectedNewAgent.phone && !selectedNewAgent.email && (
+                                <p className="text-xs text-neutral-500 mt-1 italic">Contact information not available</p>
+                            )}
                         </div>
-
-                        <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
-                            <button
-                                onClick={() => {
-                                    setShowReassignModal(false)
-                                    setSelectedNewAgent(null)
-                                }}
-                                className="px-4 py-2.5 text-sm font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200 flex items-center gap-2 cursor-pointer"
-                            >
-                                <i className="fas fa-times"></i>
-                                Cancel
-                            </button>
-                            <button
-                                onClick={() => {
-                                    if (!selectedNewAgent) {
-                                        void Swal.fire({
-                                            title: 'No Selection',
-                                            text: 'Please select an assignee to reassign to.',
-                                            icon: 'warning',
-                                            timer: 2000,
-                                            showConfirmButton: false
-                                        })
-                                        return
-                                    }
-                                    void handleReassign(selectedNewAgent.id, selectedNewAgent.name)
-                                }}
-                                disabled={assignableUsers.length === 0 || loadingAssignableUsers || !selectedNewAgent}
-                                className="px-4 py-2.5 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center gap-2 shadow-sm"
-                            >
-                                <i className="fas fa-check"></i>
-                                {lead.assigned_to ? 'Confirm Reassignment' : 'Assign'}
-                            </button>
-                        </div>
-                    </div>
+                    )}
+                  </FormField>
                 </div>
-            )}
+              </Modal>
+          )}
 
             
-            {showCallDescriptionModal && lead && callDescriptionDetails && (
-                <CallDescriptionModal
-                    isOpen={showCallDescriptionModal}
-                    onClose={() => {
-                        setShowCallDescriptionModal(false)
-                        setCallDescriptionDetails(null)
-                    }}
-                    onSuccess={async () => {
-                        await onRefreshLead()
-                        setShowCallDescriptionModal(false)
-                        setCallDescriptionDetails(null)
-                    }}
-                    leadId={lead.id}
-                    callDetails={callDescriptionDetails}
-                />
-            )}
+          {showCallDescriptionModal && lead && callDescriptionDetails && (
+              <CallDescriptionModal
+                  isOpen={showCallDescriptionModal}
+                  onClose={() => {
+                      setShowCallDescriptionModal(false)
+                      setCallDescriptionDetails(null)
+                  }}
+                  onSuccess={async () => {
+                      await onRefreshLead()
+                      setShowCallDescriptionModal(false)
+                      setCallDescriptionDetails(null)
+                  }}
+                  leadId={lead.id}
+                  callDetails={callDescriptionDetails}
+              />
+          )}
         </>
     )
 }

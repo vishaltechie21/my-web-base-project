@@ -9,6 +9,7 @@ import ZohoStyleFilterPanel from '@shared/components/filters/FilterSlidebar';
 import type { ZohoFilterData } from '@shared/components/filters/FilterSlidebar';
 import { countActiveZohoFilters, matchesZohoFilters } from '@shared/utils/zohoFilters';
 import { useFilterClearGuard } from '@shared/hooks/useUnsavedChangesPrompt';
+import { PageHeader } from '@shared/components/ui';
 
 type SortField = 'searchTerm' | 'campaignName' | 'adGroupName' | 'matchType' | 'impressions' | 'clicks' | 'costMicros' | 'conversions' | 'ctr';
 
@@ -184,60 +185,55 @@ export default function GoogleAdsSearchTerms() {
       <div className="flex-1 min-w-0">
         <div className="mx-auto w-full max-w-7xl">
           
-          <div className="flex items-start justify-between mb-8">
-            <div className="flex items-start">
-              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <i className="fas fa-search text-white text-xl"></i>
-              </div>
-              <div className="flex-1">
-                <h1 className="text-4xl font-bold text-neutral-800 mb-2">Search Terms</h1>
-                <p className="text-neutral-600 text-lg">View search terms that triggered your ads</p>
-              </div>
-            </div>
+          <PageHeader
+            title="Search Terms"
+            subtitle="View search terms that triggered your ads"
+            icon="fas fa-search"
+            actions={
+              <div className="flex items-center gap-3">
+                <GoogleAdsSyncIndicator
+                  lastSyncedAt={account?.lastSyncAt ? new Date(account.lastSyncAt) : null}
+                  onSync={handleSync}
+                  syncing={syncing}
+                />
+                {activeZohoFiltersCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleClearZohoFilters}
+                    className="text-sm text-neutral-600 hover:text-neutral-900 mr-2"
+                  >
+                    Clear filters
+                  </button>
+                )}
 
-            <div className="flex items-center gap-3">
-              <GoogleAdsSyncIndicator
-                lastSyncedAt={account?.lastSyncAt ? new Date(account.lastSyncAt) : null}
-                onSync={handleSync}
-                syncing={syncing}
-              />
-              {activeZohoFiltersCount > 0 && (
+                <div className="relative">
+                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                  <input
+                    type="text"
+                    placeholder="Search terms..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64 text-sm"
+                  />
+                </div>
+
                 <button
                   type="button"
-                  onClick={handleClearZohoFilters}
-                  className="text-sm text-neutral-600 hover:text-neutral-900 mr-2"
+                  onClick={() => setShowZohoFilters(!showZohoFilters)}
+                  className="inline-flex items-center px-4 py-2 bg-background-secondary border rounded-lg shadow-sm hover:bg-background-secondary/80 transition-colors"
                 >
-                  Clear filters
+                  <i className="fas fa-filter mr-2 text-neutral-700"></i>
+                  <span className="text-sm font-medium text-neutral-900">{showZohoFilters ? 'Hide Filters' : 'Filters'}</span>
+                  {activeZohoFiltersCount > 0 && (
+                    <span className="ml-2 text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
+                      {activeZohoFiltersCount}
+                    </span>
+                  )}
                 </button>
-              )}
 
-              <div className="relative">
-                <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                <input
-                  type="text"
-                  placeholder="Search terms..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64 text-sm"
-                />
               </div>
-
-              <button
-                type="button"
-                onClick={() => setShowZohoFilters(!showZohoFilters)}
-                className="inline-flex items-center px-4 py-2 bg-background-secondary border rounded-lg shadow-sm hover:bg-background-secondary/80 transition-colors"
-              >
-                <i className="fas fa-filter mr-2 text-neutral-700"></i>
-                <span className="text-sm font-medium text-neutral-900">{showZohoFilters ? 'Hide Filters' : 'Filters'}</span>
-                {activeZohoFiltersCount > 0 && (
-                  <span className="ml-2 text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
-                    {activeZohoFiltersCount}
-                  </span>
-                )}
-              </button>
-
-            </div>
-          </div>
+            }
+          />
 
           
           <div className="mb-6">

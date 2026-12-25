@@ -3,6 +3,7 @@ import { usePortalSettings, useUpdatePortalSetting } from '../hooks/usePortalSet
 import type { PortalHelpdeskNotifications } from '../types'
 import { FormField } from '@shared/components/ui/FormField'
 import PageHeader from '@shared/components/ui/PageHeader'
+import { Input } from '@shared/components/ui'
 
 export default function PortalHelpdeskNotifications() {
   const { data: settings, isLoading } = usePortalSettings()
@@ -93,13 +94,12 @@ export default function PortalHelpdeskNotifications() {
         </div>
 
         <div className="flex items-center gap-2">
-          <input
-            type="text"
+          <Input
             value={newCatInput}
             onChange={e => setNewCatInput(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleAddCategory() } }}
             placeholder="Add new category (e.g. Software Licenses)..."
-            className="text-xs px-3 py-2 border border-neutral-300 rounded-lg outline-none focus:border-primary max-w-sm w-full"
+            className="max-w-sm"
           />
           <button
             type="button"
@@ -139,42 +139,42 @@ export default function PortalHelpdeskNotifications() {
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <FormField label="Low Priority SLA (Hours)">
-            <input
+            <Input
               type="number"
               min={1}
               value={config.sla_hours.low}
               onChange={e => setConfig({ ...config, sla_hours: { ...config.sla_hours, low: parseInt(e.target.value) || 48 } })}
-              className="w-full text-xs px-3 py-2 border border-neutral-300 rounded-lg outline-none focus:border-primary font-mono"
+              className="font-mono"
             />
           </FormField>
 
           <FormField label="Medium Priority SLA">
-            <input
+            <Input
               type="number"
               min={1}
               value={config.sla_hours.medium}
               onChange={e => setConfig({ ...config, sla_hours: { ...config.sla_hours, medium: parseInt(e.target.value) || 24 } })}
-              className="w-full text-xs px-3 py-2 border border-neutral-300 rounded-lg outline-none focus:border-primary font-mono"
+              className="font-mono"
             />
           </FormField>
 
           <FormField label="High Priority SLA">
-            <input
+            <Input
               type="number"
               min={1}
               value={config.sla_hours.high}
               onChange={e => setConfig({ ...config, sla_hours: { ...config.sla_hours, high: parseInt(e.target.value) || 8 } })}
-              className="w-full text-xs px-3 py-2 border border-neutral-300 rounded-lg outline-none focus:border-primary font-mono"
+              className="font-mono"
             />
           </FormField>
 
           <FormField label="Urgent Priority SLA">
-            <input
+            <Input
               type="number"
               min={1}
               value={config.sla_hours.urgent}
               onChange={e => setConfig({ ...config, sla_hours: { ...config.sla_hours, urgent: parseInt(e.target.value) || 4 } })}
-              className="w-full text-xs px-3 py-2 border border-neutral-300 rounded-lg outline-none focus:border-primary font-mono"
+              className="font-mono"
             />
           </FormField>
         </div>

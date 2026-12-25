@@ -32,9 +32,10 @@ import { pageAgentsFromUserRows } from '@shared/utils/pageAgentOptions'
 
 // Sub-components
 import MyAttendanceView from './MyAttendanceView'
-import AttendanceRecordsTable, { type AttendanceDisplayRecord } from './AttendanceRecordsTable'
+import { type AttendanceDisplayRecord } from './AttendanceRecordsTable'
 import MonthlyAttendanceSpreadsheet from './MonthlyAttendanceSpreadsheet'
 import EmployeeMonthlyAttendanceView from './EmployeeMonthlyAttendanceView'
+import { Button, FormField, Input, Modal } from '@shared/components/ui'
 
 // Debounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -193,20 +194,11 @@ export default function Attendance() {
   })
 
   const [currentPage, setCurrentPage] = useState(1)
-  const [itemsPerPage, setItemsPerPage] = useState(() => {
+  const [itemsPerPage] = useState(() => {
     const fromParams = getItemsPerPageFromSearchParams(searchParams)
     return searchParams.has('perPage') ? fromParams : 10
   })
-  const [isPaginating, setIsPaginating] = useState(false)
 
-  const handlePageChange = (newPage: number) => {
-    if (newPage === currentPage) return
-    setIsPaginating(true)
-    setTimeout(() => {
-      setCurrentPage(newPage)
-      setIsPaginating(false)
-    }, 150)
-  }
 
   // Filter state
   const filterPanelRef = useRef<ZohoStyleFilterPanelHandle>(null)
@@ -231,7 +223,7 @@ export default function Attendance() {
 
   // Shift filter state
   const [availableShifts, setAvailableShifts] = useState<WorkingShift[]>([])
-  const [selectedShiftIds, setSelectedShiftIds] = useState<string[]>([])
+  const [selectedShiftIds] = useState<string[]>([])
   const [showShiftDropdown, setShowShiftDropdown] = useState(false)
   const shiftDropdownRef = useRef<HTMLDivElement>(null)
 
@@ -1290,7 +1282,6 @@ export default function Attendance() {
 
     let monthlyPresentDays = 0
     let monthlyLateDays = 0
-    let monthlyHalfDays = 0
     for (const r of recordsInMonth) {
       const st = (r.status || '').toLowerCase()
       if (st === 'present') {
@@ -1298,7 +1289,6 @@ export default function Attendance() {
         const rem = (r.remarks || '').toLowerCase()
         if (rem.includes('late')) monthlyLateDays++
       } else if (st === 'half_day') {
-        monthlyHalfDays++
         monthlyPresentDays += 0.5
       }
     }
@@ -1341,8 +1331,6 @@ export default function Attendance() {
   }, [selectedMonth, attendanceRecords, allApprovedLeaves, employees, uniqueEmployeesCount])
 
   // Pagination
-  const totalItems = filteredDisplayRecords.length
-  const totalPages = Math.ceil(totalItems / itemsPerPage)
   const startIndex = (currentPage - 1) * itemsPerPage
   const endIndex = startIndex + itemsPerPage
   const paginatedRecords = filteredDisplayRecords.slice(startIndex, endIndex)
@@ -1841,71 +1829,56 @@ export default function Attendance() {
 
         {/* Sync Logs Modal */}
         {showSyncModal && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-            <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-xl font-bold text-neutral-900">Sync Biometric Logs</h2>
-                <button
-                  onClick={() => setShowSyncModal(false)}
-                  className="text-neutral-500 hover:text-neutral-700"
+          <Modal
+            isOpen
+            onClose={() => setShowSyncModal(false)}
+            title="Sync Biometric Logs"
+            size="sm"
+            closeOnBackdrop={false}
+            disableDismiss={isSyncing}
+          >
+            <p className="text-sm text-neutral-600 mb-4">
+              Fetch attendance logs from all active biometric devices for the selected date range.
+            </p>
+            <div className="space-y-3">
+              <FormField label="From Date">
+                <Input
+                  type="date"
+                  value={syncRange.from}
+                  onChange={(e) => setSyncRange({ ...syncRange, from: e.target.value })}
+                  max={new Date().toISOString().split('T')[0]}
                   disabled={isSyncing}
-                >
-                  <i className="fas fa-times text-xl"></i>
-                </button>
-              </div>
+                />
+              </FormField>
 
-              <p className="text-sm text-neutral-600 mb-4">
-                Fetch attendance logs from all active biometric devices for the selected date range.
-              </p>
+              <FormField label="To Date">
+                <Input
+                  type="date"
+                  value={syncRange.to}
+                  onChange={(e) => setSyncRange({ ...syncRange, to: e.target.value })}
+                  max={new Date().toISOString().split('T')[0]}
+                  min={syncRange.from}
+                  disabled={isSyncing}
+                />
+              </FormField>
 
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-1">From Date</label>
-                  <input
-                    type="date"
-                    value={syncRange.from}
-                    onChange={(e) => setSyncRange({ ...syncRange, from: e.target.value })}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                    max={new Date().toISOString().split('T')[0]}
-                    disabled={isSyncing}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-1">To Date</label>
-                  <input
-                    type="date"
-                    value={syncRange.to}
-                    onChange={(e) => setSyncRange({ ...syncRange, to: e.target.value })}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                    max={new Date().toISOString().split('T')[0]}
-                    min={syncRange.from}
-                    disabled={isSyncing}
-                  />
-                </div>
-
-                <div className="flex justify-end pt-4">
-                  <button
-                    onClick={handleSyncLogs}
-                    disabled={isSyncing}
-                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {isSyncing ? (
-                      <>
-                        <i className="fas fa-spinner fa-spin mr-2"></i>
-                        Syncing...
-                      </>
-                    ) : (
-                      <>
-                        <i className="fas fa-sync-alt mr-2"></i>
-                        Sync Logs
-                      </>
-                    )}
-                  </button>
-                </div>
+              <div className="flex justify-end pt-2">
+                <Button size="sm" onClick={handleSyncLogs} disabled={isSyncing}>
+                  {isSyncing ? (
+                    <>
+                      <i className="fas fa-spinner fa-spin mr-2"></i>
+                      Syncing...
+                    </>
+                  ) : (
+                    <>
+                      <i className="fas fa-sync-alt mr-2"></i>
+                      Sync Logs
+                    </>
+                  )}
+                </Button>
               </div>
             </div>
-          </div>
+          </Modal>
         )}
       </div>
     </div>

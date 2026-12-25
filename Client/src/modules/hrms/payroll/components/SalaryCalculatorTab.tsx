@@ -4,6 +4,7 @@ import type { PayrollSettings, SalaryComponent, SalaryStructure } from '../types
 import type { StatutoryConfigsMap } from '../api/statutoryConfigService';
 import { calculateSalary } from '../engine/calculator';
 import { numberToWords } from '../engine/words';
+import { FormField, Input, Select } from '@shared/components/ui';
 
 interface SalaryCalculatorTabProps {
   structures?: SalaryStructure[];
@@ -371,12 +372,10 @@ export default function SalaryCalculatorTab({
             )}
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-neutral-700 mb-1">Salary Structure</label>
-            <select
+          <FormField label="Salary Structure">
+            <Select
               value={effectiveStructure.id}
               onChange={(e) => setSelectedStructId(e.target.value)}
-              className="w-full px-3 py-2 text-xs border border-neutral-200 rounded-lg bg-white"
             >
               {activeStructures.length > 0 ? (
                 activeStructures.map((s) => (
@@ -387,8 +386,8 @@ export default function SalaryCalculatorTab({
               ) : (
                 <option value={FALLBACK_STRUCTURE.id}>{FALLBACK_STRUCTURE.name}</option>
               )}
-            </select>
-          </div>
+            </Select>
+          </FormField>
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
@@ -421,19 +420,16 @@ export default function SalaryCalculatorTab({
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                {inputMode === 'ctc' ? 'Annual CTC (₹)' : 'Monthly Gross (₹)'}
-              </label>
-              <input
+            <FormField label={inputMode === 'ctc' ? 'Annual CTC (₹)' : 'Monthly Gross (₹)'}>
+              <Input
                 type="number"
                 min={0}
                 step="1000"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm font-bold border border-neutral-200 rounded-lg"
+                className="font-bold"
               />
-            </div>
+            </FormField>
           </div>
 
           {inputMode === 'ctc' && (
@@ -457,107 +453,83 @@ export default function SalaryCalculatorTab({
               Attendance, Leave & Holiday Breakdown ({result.paidDays}/{totalCalendar} Paid Days)
             </div>
             <div className="grid grid-cols-3 gap-2 text-xs">
-              <div>
-                <label className="block text-[10px] font-semibold text-neutral-500 mb-0.5">Calendar Days</label>
-                <input
+              <FormField label="Calendar Days">
+                <Input
                   type="number"
                   min={28}
                   max={31}
                   value={daysInMonth}
                   onChange={(e) => setDaysInMonth(e.target.value)}
-                  className="w-full px-2 py-1.5 border border-neutral-200 rounded-lg"
                 />
-              </div>
-              <div>
-                <label className="block text-[10px] font-semibold text-neutral-500 mb-0.5">Present Days</label>
-                <input
+              </FormField>
+              <FormField label="Present Days">
+                <Input
                   type="number"
                   min={0}
                   max={31}
                   step="0.5"
                   value={presentDays}
                   onChange={(e) => setPresentDays(e.target.value)}
-                  className="w-full px-2 py-1.5 border border-neutral-200 rounded-lg"
                 />
-              </div>
-              <div>
-                <label className="block text-[10px] font-semibold text-neutral-500 mb-0.5">Paid Leaves</label>
-                <input
+              </FormField>
+              <FormField label="Paid Leaves">
+                <Input
                   type="number"
                   min={0}
                   max={31}
                   step="0.5"
                   value={paidLeaves}
                   onChange={(e) => setPaidLeaves(e.target.value)}
-                  className="w-full px-2 py-1.5 border border-neutral-200 rounded-lg"
                 />
-              </div>
-              <div>
-                <label className="block text-[10px] font-semibold text-neutral-500 mb-0.5">Holidays</label>
-                <input
+              </FormField>
+              <FormField label="Holidays">
+                <Input
                   type="number"
                   min={0}
                   max={15}
                   value={holidays}
                   onChange={(e) => setHolidays(e.target.value)}
-                  className="w-full px-2 py-1.5 border border-neutral-200 rounded-lg"
                 />
-              </div>
-              <div>
-                <label className="block text-[10px] font-semibold text-neutral-500 mb-0.5">Weekly Offs</label>
-                <input
+              </FormField>
+              <FormField label="Weekly Offs">
+                <Input
                   type="number"
                   min={0}
                   max={10}
                   value={weeklyOffs}
                   onChange={(e) => setWeeklyOffs(e.target.value)}
-                  className="w-full px-2 py-1.5 border border-neutral-200 rounded-lg"
                 />
-              </div>
-              <div>
-                <label className="block text-[10px] font-semibold text-rose-600 mb-0.5">Explicit LOP</label>
-                <input
+              </FormField>
+              <FormField label="Explicit LOP">
+                <Input
                   type="number"
                   min={0}
                   max={31}
                   step="0.5"
                   value={lopDays}
                   onChange={(e) => setLopDays(e.target.value)}
-                  className="w-full px-2 py-1.5 border border-rose-200 rounded-lg"
                 />
-              </div>
+              </FormField>
             </div>
 
             <div className="grid grid-cols-3 gap-2 text-xs">
-              <div>
-                <label className="block text-[10px] font-semibold text-neutral-500 mb-0.5">OT Hours</label>
-                <input
+              <FormField label="OT Hours">
+                <Input
                   type="number"
                   min={0}
                   value={overtimeHours}
                   onChange={(e) => setOvertimeHours(e.target.value)}
-                  className="w-full px-2 py-1.5 border border-neutral-200 rounded-lg"
                 />
-              </div>
-              <div>
-                <label className="block text-[10px] font-semibold text-neutral-500 mb-0.5">PT State</label>
-                <select
-                  value={state}
-                  onChange={(e) => setState(e.target.value)}
-                  className="w-full px-2 py-1.5 border border-neutral-200 rounded-lg bg-white"
-                >
+              </FormField>
+              <FormField label="PT State">
+                <Select value={state} onChange={(e) => setState(e.target.value)}>
                   <option value="Maharashtra">Maharashtra</option>
                   <option value="Karnataka">Karnataka</option>
                   <option value="Default">Default / Other</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-[10px] font-semibold text-neutral-500 mb-0.5">Pay Month</label>
-                <select
-                  value={month}
-                  onChange={(e) => setMonth(Number(e.target.value))}
-                  className="w-full px-2 py-1.5 border border-neutral-200 rounded-lg bg-white"
-                >
+                </Select>
+              </FormField>
+              <FormField label="Pay Month">
+                <Select value={month} onChange={(e) => setMonth(Number(e.target.value))}>
                   {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map(
                     (m, i) => (
                       <option key={m} value={i + 1}>
@@ -565,8 +537,8 @@ export default function SalaryCalculatorTab({
                       </option>
                     )
                   )}
-                </select>
-              </div>
+                </Select>
+              </FormField>
             </div>
           </div>
         </div>

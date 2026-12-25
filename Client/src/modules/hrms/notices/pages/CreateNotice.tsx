@@ -8,6 +8,7 @@ import type { NoticePriority, NoticeType } from '@hrms/types'
 import Loader from '@shared/components/Loader'
 import { PageHeader } from '@shared/components/ui/PageHeader'
 import { useUnsavedChangesPrompt } from '@shared/hooks/useUnsavedChangesPrompt'
+import { FormField, Input, Select, Textarea } from '@shared/components/ui'
 
 const ALPHABET_REGEX = /[A-Za-z]/
 const BIRTHDAY_NAME_MAX_LENGTH = 30
@@ -191,76 +192,68 @@ export default function CreateNotice() {
                         </div>
 
                         {/* Title/Celebrant Name */}
-                        <div>
-                            <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                                {formData.notice_type === 'birthday' ? 'Birthday Person Name' : 'Notice Title'}
-                                <span className="text-error font-bold ml-0.5">*</span>
-                            </label>
-                            <input
-                                type="text"
-                                value={formData.title}
-                                onChange={(e) => setFormData({ 
-                                    ...formData, 
-                                    title: e.target.value,
-                                    celebrant_name: formData.notice_type === 'birthday' ? e.target.value : ''
-                                })}
-                                placeholder={formData.notice_type === 'birthday' ? 'Who is celebrating?' : 'Enter a clear title'}
-                                className="w-full px-2.5 py-1.5 rounded-lg border border-neutral-300 focus:ring-1 focus:ring-primary/30 focus:border-primary text-xs text-neutral-800 bg-white shadow-2xs transition-all"
-                                maxLength={BIRTHDAY_NAME_MAX_LENGTH}
-                            />
-                        </div>
+                        <FormField
+                          label={formData.notice_type === 'birthday' ? 'Birthday Person Name' : 'Notice Title'}
+                          required
+                        >
+                          <Input
+                            value={formData.title}
+                            onChange={(e) => setFormData({ 
+                                ...formData, 
+                                title: e.target.value,
+                                celebrant_name: formData.notice_type === 'birthday' ? e.target.value : ''
+                            })}
+                            placeholder={formData.notice_type === 'birthday' ? 'Who is celebrating?' : 'Enter a clear title'}
+                            maxLength={BIRTHDAY_NAME_MAX_LENGTH}
+                          />
+                        </FormField>
 
                         {/* Content/Message */}
-                        <div>
-                            <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                                {formData.notice_type === 'birthday' ? 'Birthday Message' : 'Notice Content'}
-                                <span className="text-error font-bold ml-0.5">*</span>
-                            </label>
-                            <textarea
-                                value={formData.content}
-                                onChange={(e) => setFormData({ ...formData, content: e.target.value })}
-                                placeholder={formData.notice_type === 'birthday' ? 'Write a warm birthday wish...' : 'Detailed information about the announcement'}
-                                className="w-full px-2.5 py-1.5 rounded-lg border border-neutral-300 focus:ring-1 focus:ring-primary/30 focus:border-primary text-xs text-neutral-800 bg-white min-h-[100px] resize-none shadow-2xs transition-all"
-                                maxLength={200}
-                                rows={3}
-                            />
-                            <div className="flex justify-between mt-1 px-0.5">
-                                <p className="text-[11px] text-neutral-400">
-                                    {formData.notice_type === 'birthday' ? 'Max 200 characters (excl. spaces)' : 'Keep it concise and clear'}
-                                </p>
-                                <p className="text-[11px] font-medium text-neutral-500">
-                                    {formData.content.length}/200
-                                </p>
-                            </div>
-                        </div>
+                        <FormField
+                          label={formData.notice_type === 'birthday' ? 'Birthday Message' : 'Notice Content'}
+                          required
+                        >
+                          <Textarea
+                            value={formData.content}
+                            onChange={(e) => setFormData({ ...formData, content: e.target.value })}
+                            placeholder={formData.notice_type === 'birthday' ? 'Write a warm birthday wish...' : 'Detailed information about the announcement'}
+                            maxLength={200}
+                            rows={3}
+                            className="min-h-[100px] resize-none"
+                          />
+                          <div className="flex justify-between mt-1 px-0.5">
+                              <p className="text-[11px] text-neutral-400">
+                                  {formData.notice_type === 'birthday' ? 'Max 200 characters (excl. spaces)' : 'Keep it concise and clear'}
+                              </p>
+                              <p className="text-[11px] font-medium text-neutral-500">
+                                  {formData.content.length}/200
+                              </p>
+                          </div>
+                        </FormField>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             {/* Priority Link (Only for Notice) */}
                             {formData.notice_type === 'notice' && (
-                                <div>
-                                    <label className="block text-xs font-semibold text-neutral-700 mb-1">Priority Level</label>
-                                    <select
-                                        value={formData.priority}
-                                        onChange={(e) => setFormData({ ...formData, priority: e.target.value as NoticePriority })}
-                                        className="w-full px-2.5 py-1.5 rounded-lg border border-neutral-300 focus:ring-1 focus:ring-primary/30 focus:border-primary text-xs bg-white text-neutral-800 shadow-2xs cursor-pointer"
-                                    >
-                                        <option value="low">Low Priority</option>
-                                        <option value="medium">Medium Priority</option>
-                                        <option value="high">High Priority</option>
-                                    </select>
-                                </div>
+                                <FormField label="Priority Level">
+                                  <Select
+                                    value={formData.priority}
+                                    onChange={(e) => setFormData({ ...formData, priority: e.target.value as NoticePriority })}
+                                  >
+                                    <option value="low">Low Priority</option>
+                                    <option value="medium">Medium Priority</option>
+                                    <option value="high">High Priority</option>
+                                  </Select>
+                                </FormField>
                             )}
 
                             {/* Expiry Date */}
-                            <div>
-                                <label className="block text-xs font-semibold text-neutral-700 mb-1">Expiry Date (Optional)</label>
-                                <input
-                                    type="date"
-                                    value={formData.expires_at}
-                                    onChange={(e) => setFormData({ ...formData, expires_at: e.target.value })}
-                                    className="w-full px-2.5 py-1.5 rounded-lg border border-neutral-300 focus:ring-1 focus:ring-primary/30 focus:border-primary text-xs text-neutral-800 bg-white shadow-2xs"
-                                />
-                            </div>
+                            <FormField label="Expiry Date (Optional)">
+                              <Input
+                                type="date"
+                                value={formData.expires_at}
+                                onChange={(e) => setFormData({ ...formData, expires_at: e.target.value })}
+                              />
+                            </FormField>
                         </div>
 
                         {/* Visibility Toggle */}

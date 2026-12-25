@@ -1,4 +1,3 @@
-import React from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import type { Database } from '@shared/types/db'
 import { formatDate } from '@shared/utils/dateFormat'

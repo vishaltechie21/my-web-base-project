@@ -1,11 +1,9 @@
 import React from 'react'
 import Swal from 'sweetalert2'
-import Tooltip from '@shared/components/Tooltip'
-import { PretextContent } from '@shared/components/PretextContent'
 import { timelineService } from '@shared/api/timelineService'
 import { createWhatsAppTimelineEvent, createEmailTimelineEvent } from '@crm/activities/utils/timelineUtils'
 import { OrganizationLeadStatusService } from '@shared/api/organizationLeadStatusService'
-import { getStatusColor, getStatusIcon } from '@crm/lead-profile/utils/leadProfileFormatting'
+import { getStatusColor } from '@crm/lead-profile/utils/leadProfileFormatting'
 import type { Database } from '@shared/types/db'
 import type { CrmUserProfile } from '@shared/types/user'
 import type { ReopenRequest } from '@crm/deals/components/ReopenDealModal'
@@ -273,7 +271,6 @@ export default function LeadProfileHeader({
         return Math.min(100, score);
     })();
     const scoreText = calculatedScore >= 80 ? 'High' : calculatedScore >= 50 ? 'Medium' : 'Low';
-    const scoreColorClass = calculatedScore >= 80 ? 'text-success border-success/30' : calculatedScore >= 50 ? 'text-warning border-warning/30' : 'text-neutral-500 border-neutral-300';
 
     const showConvert = canEditLead && isAssignedLeadOwner(profile, lead.assigned_to) && !lead.is_deal && lead.status === 'Contacted'
     const showAssign = canAssignLead && !assignedUser && profile?.role !== 'administrator' && !isDealClosed

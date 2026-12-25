@@ -9,6 +9,7 @@ import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, valida
 import Loader from '@shared/components/Loader'
 import { PageHeader } from '@shared/components/ui/PageHeader'
 import { UploadService } from '@shared/api/uploadService'
+import { Button, FormField, Input, EntryForm } from '@shared/components/ui'
 
 export default function HrmsProfileSettings() {
   const { data: profile, loading: profileLoading } = useProfile()
@@ -501,22 +502,22 @@ export default function HrmsProfileSettings() {
                   <p className="text-neutral-600 text-sm mt-1">Update your personal information and account details.</p>
                 </div>
 
-                <form onSubmit={handleProfileUpdate} className="space-y-6">
-                  <div className="flex flex-col gap-6 lg:flex-row">
-                    <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-6 lg:w-72">
+                <EntryForm onSubmit={handleProfileUpdate}>
+                  <div className="flex flex-col gap-3 lg:flex-row">
+                    <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3 lg:w-72">
                       <h3 className="text-sm font-semibold text-neutral-700 mb-3">Profile Photo</h3>
-                      <div className="flex flex-col items-center gap-4">
+                      <div className="flex flex-col items-center gap-3">
                         <Avatar name={profile.name} imageSrc={profileImage} size="lg" />
                         <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full justify-center">
                           {profileImage ? (
-                            <button
-                              type="button"
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              icon="fas fa-times"
                               onClick={() => handleProfileImageChange(undefined)}
-                              className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 px-4 py-2 text-sm font-semibold text-neutral-600 hover:bg-neutral-100 transition-colors duration-200"
                             >
-                              <i className="fas fa-times"></i>
                               Remove Photo
-                            </button>
+                            </Button>
                           ) : (
                             <label className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white shadow hover:bg-primary-dark transition-colors duration-200 cursor-pointer">
                               <i className="fas fa-upload"></i>
@@ -537,13 +538,9 @@ export default function HrmsProfileSettings() {
                       )}
                     </div>
 
-                    <div className="space-y-6 lg:flex-1">
-                      <div>
-                        <label htmlFor="name" className="block text-sm font-medium text-neutral-700 mb-2">
-                          Full Name
-                        </label>
-                        <input
-                          type="text"
+                    <div className="space-y-2 lg:flex-1">
+                      <FormField label="Full Name" htmlFor="name" error={nameError}>
+                        <Input
                           id="name"
                           value={formData.name}
                           onChange={(e) => {
@@ -558,23 +555,12 @@ export default function HrmsProfileSettings() {
                             setNameError(error)
                           }}
                           maxLength={MAX_NAME_LENGTH}
-                          className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary ${nameError
-                            ? 'border-error focus:ring-error'
-                            : 'border-neutral-300'
-                            }`}
+                          invalid={Boolean(nameError)}
                         />
-                        {nameError && (
-                          <p className="mt-1 text-xs text-error" role="alert">
-                            {nameError}
-                          </p>
-                        )}
-                      </div>
+                      </FormField>
 
-                      <div>
-                        <label htmlFor="email" className="block text-sm font-medium text-neutral-700 mb-2">
-                          Email Address
-                        </label>
-                        <input
+                      <FormField label="Email Address" htmlFor="email" error={emailError}>
+                        <Input
                           type="email"
                           id="email"
                           value={formData.email}
@@ -593,38 +579,30 @@ export default function HrmsProfileSettings() {
                             }
                           }}
                           maxLength={MAX_EMAIL_LENGTH}
-                          className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary ${emailError
-                            ? 'border-error focus:ring-error'
-                            : 'border-neutral-300'
-                            }`}
+                          invalid={Boolean(emailError)}
                         />
-                        {emailError && (
-                          <p className="mt-1 text-xs text-error" role="alert">
-                            {emailError}
-                          </p>
-                        )}
-                      </div>
+                      </FormField>
                     </div>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row gap-3 justify-end pt-4 border-t border-neutral-200">
-                    <button
-                      type="button"
+                  <div className="flex flex-col sm:flex-row gap-3 justify-end pt-2 border-t border-neutral-200">
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={resetProfileForm}
                       disabled={!hasUnsavedChanges || saving}
-                      className="px-5 py-2 border border-neutral-200 text-neutral-700 rounded-lg hover:bg-neutral-50 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       Cancel
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      size="sm"
                       type="submit"
                       disabled={saving || !hasUnsavedChanges || !!nameError || !!emailError}
-                      className="px-6 py-2 bg-primary text-white rounded-lg font-semibold shadow hover:bg-primary-dark transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       {saving ? 'Saving...' : 'Save Changes'}
-                    </button>
+                    </Button>
                   </div>
-                </form>
+                </EntryForm>
               </div>
             )}
 
@@ -639,11 +617,8 @@ export default function HrmsProfileSettings() {
                   <p className="text-neutral-600 text-sm mt-1">Change your password to keep your account secure.</p>
                 </div>
 
-                <form onSubmit={handlePasswordChange} className="space-y-6">
-                  <div>
-                    <label htmlFor="currentPassword" className="block text-sm font-medium text-neutral-700 mb-2">
-                      Current Password
-                    </label>
+                <EntryForm onSubmit={handlePasswordChange}>
+                  <FormField label="Current Password" htmlFor="currentPassword">
                     <PasswordInput
                       id="currentPassword"
                       value={securityData.currentPassword}
@@ -651,12 +626,9 @@ export default function HrmsProfileSettings() {
                       className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                       placeholder="Enter current password"
                     />
-                  </div>
+                  </FormField>
 
-                  <div>
-                    <label htmlFor="newPassword" className="block text-sm font-medium text-neutral-700 mb-2">
-                      New Password
-                    </label>
+                  <FormField label="New Password" htmlFor="newPassword" error={passwordError}>
                     <PasswordInput
                       id="newPassword"
                       value={securityData.newPassword}
@@ -677,17 +649,13 @@ export default function HrmsProfileSettings() {
                         }`}
                       placeholder={`Between ${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} characters`}
                     />
-                    {passwordError && (
-                      <p className="mt-1 text-xs text-error" role="alert">
-                        {passwordError}
-                      </p>
-                    )}
-                  </div>
+                  </FormField>
 
-                  <div>
-                    <label htmlFor="confirmPassword" className="block text-sm font-medium text-neutral-700 mb-2">
-                      Confirm New Password
-                    </label>
+                  <FormField
+                    label="Confirm New Password"
+                    htmlFor="confirmPassword"
+                    error={confirmPasswordError}
+                  >
                     <PasswordInput
                       id="confirmPassword"
                       value={securityData.confirmPassword}
@@ -706,23 +674,18 @@ export default function HrmsProfileSettings() {
                         }`}
                       placeholder="Confirm new password"
                     />
-                    {confirmPasswordError && (
-                      <p className="mt-1 text-xs text-error" role="alert">
-                        {confirmPasswordError}
-                      </p>
-                    )}
-                  </div>
+                  </FormField>
 
-                  <div className="flex justify-end pt-4 border-t border-neutral-200">
-                    <button
+                  <div className="flex justify-end pt-2 border-t border-neutral-200">
+                    <Button
+                      size="sm"
                       type="submit"
                       disabled={saving || !securityData.currentPassword || !securityData.newPassword || !securityData.confirmPassword || !!passwordError || !!confirmPasswordError}
-                      className="px-6 py-2 bg-primary text-white rounded-lg font-semibold shadow hover:bg-primary-dark transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       {saving ? 'Updating...' : 'Update Password'}
-                    </button>
+                    </Button>
                   </div>
-                </form>
+                </EntryForm>
               </div>
             )}
 
@@ -737,8 +700,8 @@ export default function HrmsProfileSettings() {
                   <p className="text-neutral-600 text-sm mt-1">Customize your application preferences.</p>
                 </div>
 
-                <form onSubmit={handlePreferencesUpdate} className="space-y-6">
-                  <div className="space-y-4">
+                <EntryForm onSubmit={handlePreferencesUpdate}>
+                  <div className="space-y-2">
                     <label className="flex items-center justify-between p-4 border border-neutral-200 rounded-lg hover:bg-neutral-50 cursor-pointer">
                       <div>
                         <div className="text-sm font-medium text-neutral-900">Email Notifications</div>
@@ -755,16 +718,12 @@ export default function HrmsProfileSettings() {
 
                   </div>
 
-                  <div className="flex justify-end pt-4 border-t border-neutral-200">
-                    <button
-                      type="submit"
-                      disabled={saving}
-                      className="px-6 py-2 bg-primary text-white rounded-lg font-semibold shadow hover:bg-primary-dark transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-                    >
+                  <div className="flex justify-end pt-2 border-t border-neutral-200">
+                    <Button size="sm" type="submit" disabled={saving}>
                       {saving ? 'Saving...' : 'Save Preferences'}
-                    </button>
+                    </Button>
                   </div>
-                </form>
+                </EntryForm>
               </div>
             )}
           </div>

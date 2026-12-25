@@ -7,6 +7,7 @@ import Swal from 'sweetalert2'
 import { useUnsavedChangesPrompt } from '@shared/hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '@shared/hooks/useNavigationGuard'
 import { validateInputLength, MAX_GENERAL_TEXT_LENGTH } from '@shared/utils/inputSanitizers'
+import { Button, FormField, Input, Select, Textarea } from '@shared/components/ui'
 
 interface TaskDetailsModalProps {
   isOpen: boolean
@@ -616,19 +617,15 @@ export default function TaskDetailsModal({
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           
           <div className={`grid gap-6 ${(task.task_metadata.due_date || (isEditing && canEditTask)) ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1 md:grid-cols-2'}`}>
-            <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
-              <label className="block text-sm font-semibold text-neutral-700 mb-3">
-                Status
-              </label>
+            <FormField label="Status">
               {isEditing && canEditTask ? (
-                <select
+                <Select
                   value={formData.task_status}
                   onChange={(e) => handleInputChange('task_status', e.target.value)}
-                  className="w-full px-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                 >
                   <option value="open">Open</option>
                   <option value="closed">Closed</option>
-                </select>
+                </Select>
               ) : (
                 <div className="mt-1">
                   <span className={`inline-flex px-4 py-2 rounded-lg text-sm font-medium ${getStatusColor(task.task_metadata.task_status)}`}>
@@ -636,23 +633,19 @@ export default function TaskDetailsModal({
                   </span>
                 </div>
               )}
-            </div>
+            </FormField>
 
-            <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
-              <label className="block text-sm font-semibold text-neutral-700 mb-3">
-                Priority
-              </label>
+            <FormField label="Priority">
               {isEditing && canEditTask ? (
-                <select
+                <Select
                   value={formData.task_priority}
                   onChange={(e) => handleInputChange('task_priority', e.target.value)}
-                  className="w-full px-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                 >
                   <option value="low">Low</option>
                   <option value="normal">Normal</option>
                   <option value="high">High</option>
                   <option value="urgent">Urgent</option>
-                </select>
+                </Select>
               ) : (
                 <div className="mt-1">
                   <span className={`inline-flex px-4 py-2 rounded-lg text-sm font-medium ${getPriorityColor(task.task_metadata.task_priority)}`}>
@@ -660,18 +653,15 @@ export default function TaskDetailsModal({
                   </span>
                 </div>
               )}
-            </div>
+            </FormField>
 
             
             {(task.task_metadata.due_date || (isEditing && canEditTask)) && (
-              <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
-                <label className="block text-sm font-semibold text-neutral-700 mb-3">
-                  Due Date & Time
-                </label>
+              <FormField label="Due Date & Time">
                 {isEditing && canEditTask ? (
                   <div className="space-y-3">
                     <div>
-                      <input
+                      <Input
                         type="date"
                         value={formData.due_date}
                         onChange={(e) => handleInputChange('due_date', e.target.value)}
@@ -682,14 +672,10 @@ export default function TaskDetailsModal({
                           const day = String(today.getDate()).padStart(2, '0')
                           return `${year}-${month}-${day}`
                         })()}
-                        className="w-full px-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                       />
                     </div>
-                    <div>
-                      <label className="block text-xs font-medium text-neutral-600 mb-1">
-                        Time (24-hour format)
-                      </label>
-                      <input
+                    <FormField label="Time (24-hour format)" hint="Leave time empty if not needed">
+                      <Input
                         type="time"
                         value={formData.due_time}
                         onChange={(e) => handleInputChange('due_time', e.target.value)}
@@ -706,12 +692,8 @@ export default function TaskDetailsModal({
                            }
                            return undefined;
                         })()}
-                        className="w-full px-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                       />
-                      <p className="text-xs text-neutral-500 mt-1">
-                        Leave time empty if not needed
-                      </p>
-                    </div>
+                    </FormField>
                   </div>
                 ) : (
                   <div className="flex items-center gap-3 text-neutral-700">
@@ -730,7 +712,7 @@ export default function TaskDetailsModal({
                     </span>
                   </div>
                 )}
-              </div>
+              </FormField>
             )}
           </div>
 
@@ -765,22 +747,18 @@ export default function TaskDetailsModal({
           {renderLeadAssignmentSection()}
 
           
-          <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
-            <label className="block text-sm font-semibold text-neutral-700 mb-3">
-              Description
-            </label>
+          <FormField label="Description">
             {isEditing && canEditTask ? (
               <>
-                <textarea
+                <Textarea
                   value={formData.description}
                   onChange={(e) => handleInputChange('description', e.target.value)}
                   rows={5}
                   maxLength={MAX_GENERAL_TEXT_LENGTH}
-                  aria-invalid={descriptionError ? 'true' : 'false'}
-                  className={`w-full px-4 py-3 bg-white border rounded-lg text-sm focus:outline-none focus:ring-2 transition-all resize-none break-words overflow-wrap-anywhere whitespace-pre-wrap ${descriptionError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
-                    }`}
                   placeholder="Enter task description..."
                   style={{ wordBreak: 'break-word', overflowWrap: 'break-word' }}
+                  invalid={Boolean(descriptionError)}
+                  className="resize-none"
                 />
                 {descriptionError && (
                   <p className="mt-1 text-sm text-error">{descriptionError}</p>
@@ -795,7 +773,7 @@ export default function TaskDetailsModal({
                 )}
               </div>
             )}
-          </div>
+          </FormField>
 
           {renderTaskInformationSection()}
         </div>
@@ -888,13 +866,9 @@ export default function TaskDetailsModal({
 
             <div className="flex items-center gap-2">
               {!isEditing && canEditTask && (
-                <button
-                  onClick={() => setIsEditing(true)}
-                  className="px-3 py-1.5 text-sm bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors flex items-center gap-2"
-                >
-                  <i className="fas fa-edit text-xs" />
+                <Button size="sm" icon="fas fa-edit" onClick={() => setIsEditing(true)}>
                   Edit
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -903,19 +877,15 @@ export default function TaskDetailsModal({
           <div className="flex-1 overflow-y-auto p-6 space-y-6">
             
             <div className={`grid gap-6 ${(task.task_metadata.due_date || (isEditing && canEditTask)) ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1 md:grid-cols-2'}`}>
-              <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
-                <label className="block text-sm font-semibold text-neutral-700 mb-3">
-                  Status
-                </label>
+              <FormField label="Status">
                 {isEditing && canEditTask ? (
-                  <select
+                  <Select
                     value={formData.task_status}
                     onChange={(e) => handleInputChange('task_status', e.target.value)}
-                    className="w-full px-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                   >
                     <option value="open">Open</option>
                     <option value="closed">Closed</option>
-                  </select>
+                  </Select>
                 ) : (
                   <div className="mt-1">
                     <span className={`inline-flex px-4 py-2 rounded-lg text-sm font-medium ${getStatusColor(task.task_metadata.task_status)}`}>
@@ -923,23 +893,19 @@ export default function TaskDetailsModal({
                     </span>
                   </div>
                 )}
-              </div>
+              </FormField>
 
-              <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
-                <label className="block text-sm font-semibold text-neutral-700 mb-3">
-                  Priority
-                </label>
+              <FormField label="Priority">
                 {isEditing && canEditTask ? (
-                  <select
+                  <Select
                     value={formData.task_priority}
                     onChange={(e) => handleInputChange('task_priority', e.target.value)}
-                    className="w-full px-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                   >
                     <option value="low">Low</option>
                     <option value="normal">Normal</option>
                     <option value="high">High</option>
                     <option value="urgent">Urgent</option>
-                  </select>
+                  </Select>
                 ) : (
                   <div className="mt-1">
                     <span className={`inline-flex px-4 py-2 rounded-lg text-sm font-medium ${getPriorityColor(task.task_metadata.task_priority)}`}>
@@ -947,18 +913,15 @@ export default function TaskDetailsModal({
                     </span>
                   </div>
                 )}
-              </div>
+              </FormField>
 
               
               {(task.task_metadata.due_date || (isEditing && canEditTask)) && (
-                <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
-                  <label className="block text-sm font-semibold text-neutral-700 mb-3">
-                    Due Date & Time
-                  </label>
+                <FormField label="Due Date & Time">
                   {isEditing && canEditTask ? (
                     <div className="space-y-3">
                       <div>
-                        <input
+                        <Input
                           type="date"
                           value={formData.due_date}
                           onChange={(e) => handleInputChange('due_date', e.target.value)}
@@ -969,23 +932,15 @@ export default function TaskDetailsModal({
                             const day = String(today.getDate()).padStart(2, '0')
                             return `${year}-${month}-${day}`
                           })()}
-                          className="w-full px-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                         />
                       </div>
-                      <div>
-                        <label className="block text-xs font-medium text-neutral-600 mb-1">
-                          Time (24-hour format)
-                        </label>
-                        <input
+                      <FormField label="Time (24-hour format)" hint="Leave time empty if not needed">
+                        <Input
                           type="time"
                           value={formData.due_time}
                           onChange={(e) => handleInputChange('due_time', e.target.value)}
-                          className="w-full px-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                         />
-                        <p className="text-xs text-neutral-500 mt-1">
-                          Leave time empty if not needed
-                        </p>
-                      </div>
+                      </FormField>
                     </div>
                   ) : (
                     <div className="flex items-center gap-3 text-neutral-700">
@@ -1004,7 +959,7 @@ export default function TaskDetailsModal({
                       </span>
                     </div>
                   )}
-                </div>
+                </FormField>
               )}
             </div>
 
@@ -1039,22 +994,18 @@ export default function TaskDetailsModal({
             {renderLeadAssignmentSection()}
 
             
-            <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
-              <label className="block text-sm font-semibold text-neutral-700 mb-3">
-                Description
-              </label>
+            <FormField label="Description">
               {isEditing && canEditTask ? (
                 <>
-                  <textarea
+                  <Textarea
                     value={formData.description}
                     onChange={(e) => handleInputChange('description', e.target.value)}
                     rows={5}
                     maxLength={MAX_GENERAL_TEXT_LENGTH}
-                    aria-invalid={descriptionError ? 'true' : 'false'}
-                    className={`w-full px-4 py-3 bg-white border rounded-lg text-sm focus:outline-none focus:ring-2 transition-all resize-none break-words overflow-wrap-anywhere whitespace-pre-wrap ${descriptionError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
-                      }`}
                     placeholder="Enter task description..."
                     style={{ wordBreak: 'break-word', overflowWrap: 'break-word' }}
+                    invalid={Boolean(descriptionError)}
+                    className="resize-none"
                   />
                   {descriptionError && (
                     <p className="mt-1 text-sm text-error">{descriptionError}</p>
@@ -1069,7 +1020,7 @@ export default function TaskDetailsModal({
                   )}
                 </div>
               )}
-            </div>
+            </FormField>
 
             {renderTaskInformationSection()}
           </div>
@@ -1078,16 +1029,13 @@ export default function TaskDetailsModal({
           <div className="p-6 border-t border-neutral-200 flex-shrink-0">
             {isEditing ? (
               <div className="flex justify-end gap-2">
-                <button
-                  onClick={handleCancelEdit}
-                  className="px-3 py-1.5 text-sm border border-neutral-300 text-neutral-700 rounded-lg hover:bg-neutral-50 transition-colors"
-                >
+                <Button variant="secondary" size="sm" onClick={handleCancelEdit}>
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
+                  size="sm"
                   onClick={() => { void handleSave() }}
                   disabled={isSubmitting || !hasChanges || Boolean(descriptionError)}
-                  className="px-3 py-1.5 text-sm bg-primary text-white rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
                 >
                   {isSubmitting ? (
                     <>
@@ -1100,16 +1048,13 @@ export default function TaskDetailsModal({
                       Save Changes
                     </>
                   )}
-                </button>
+                </Button>
               </div>
             ) : (
               <div className="flex justify-end">
-                <button
-                  onClick={onClose}
-                  className="px-3 py-1.5 text-sm bg-error text-white rounded-lg hover:bg-error-dark transition-colors cursor-pointer"
-                >
+                <Button variant="danger" size="sm" onClick={onClose}>
                   Close
-                </button>
+                </Button>
               </div>
             )}
           </div>

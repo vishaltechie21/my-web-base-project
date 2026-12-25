@@ -5,6 +5,8 @@ import { RuleManagementService } from '@crm/integrations/api/ruleManagementServi
 import { DefaultRulesService } from '@shared/api/defaultRulesService';
 import { API_BASE_URL } from '@core/http/api';
 import PasswordInput from '@shared/components/PasswordInput';
+import { Button, FormField, Input, Select, PageHeader, EntryForm } from '@shared/components/ui';
+import { EntryGrid } from '@shared/components/workbench';
 
 interface MetaWebhookConfig {
   id?: string;
@@ -517,19 +519,11 @@ export default function MetaWebhookConfig() {
   return (
     <div className="mx-auto w-full max-w-4xl">
       
-      <div className="mb-8">
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fab fa-meta text-white text-xl"></i>
-            </div>
-            <h1 className="text-4xl font-bold text-neutral-800">Meta Assignment Rules</h1>
-          </div>
-        </div>
-        <p className="text-neutral-600 text-lg">
-          Configure automated lead assignment rules for your Meta Ads forms
-        </p>
-      </div>
+      <PageHeader
+        title="Meta Assignment Rules"
+        subtitle="Configure automated lead assignment rules for your Meta Ads forms"
+        icon="fab fa-meta"
+      />
 
       
       <div className="bg-white rounded-lg shadow-lg p-6 mb-8 border border-neutral-200">
@@ -590,19 +584,15 @@ export default function MetaWebhookConfig() {
       <div className="bg-white rounded-lg shadow-lg p-6 mb-8 border border-neutral-200">
         <h3 className="text-lg font-bold text-neutral-800 mb-4">Webhook Configuration</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <label className="block text-sm font-semibold text-neutral-600 mb-2">
-              Webhook URL
-              <span className="ml-2 text-xs font-normal text-neutral-400 bg-neutral-100 px-2 py-0.5 rounded-full">
-                {API_BASE_URL.includes('localhost') ? 'Local Environment' : 'Production Environment'}
-              </span>
-            </label>
+          <FormField
+            label={<>Webhook URL <span className="ml-2 text-xs font-normal text-neutral-400 bg-neutral-100 px-2 py-0.5 rounded-full"> {API_BASE_URL.includes('localhost') ? 'Local Environment' : 'Production Environment'} </span></>}
+            hint="Configure this in your Meta App Dashboard under Webhooks"
+          >
             <div className="flex items-center">
-              <input
-                type="text"
+              <Input
                 readOnly
                 value={`${API_BASE_URL}/webhook/facebook-leadgen`}
-                className="w-full bg-neutral-50 border border-neutral-300 rounded-l-lg px-3 py-2 text-sm text-neutral-700 font-mono"
+                className="font-mono"
               />
               <button
                 onClick={() => {
@@ -616,19 +606,10 @@ export default function MetaWebhookConfig() {
                 <i className="fas fa-copy text-neutral-600"></i>
               </button>
             </div>
-            <p className="text-xs text-neutral-500 mt-1">
-              Configure this in your Meta App Dashboard under Webhooks
-            </p>
-          </div>
-          <div>
-            <label className="block text-sm font-semibold text-neutral-600 mb-2">Verify Token</label>
+          </FormField>
+          <FormField label="Verify Token" hint="Use this token to verify the webhook connection">
             <div className="flex items-center">
-              <input
-                type="text"
-                readOnly
-                value="vishray_secret_token_2024"
-                className="w-full bg-neutral-50 border border-neutral-300 rounded-l-lg px-3 py-2 text-sm text-neutral-700 font-mono"
-              />
+              <Input readOnly value="vishray_secret_token_2024" className="font-mono" />
               <button
                 onClick={() => {
                   navigator.clipboard.writeText("vishray_secret_token_2024");
@@ -641,8 +622,7 @@ export default function MetaWebhookConfig() {
                 <i className="fas fa-copy text-neutral-600"></i>
               </button>
             </div>
-            <p className="text-xs text-neutral-500 mt-1">Use this token to verify the webhook connection</p>
-          </div>
+          </FormField>
         </div>
 
         <div className="mt-6 bg-blue-50 border border-blue-200 rounded-lg p-4 flex flex-col gap-3">
@@ -781,21 +761,17 @@ export default function MetaWebhookConfig() {
             </p>
           </div>
 
-          <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <label className="block text-sm font-semibold text-neutral-600">App ID <span className="text-error">*</span></label>
-                <input
-                  type="text"
+          <EntryForm onSubmit={(e) => { e.preventDefault(); handleSave(); }}>
+            <EntryGrid className="!p-0">
+              <FormField label="App ID" required>
+                <Input
                   placeholder="Enter Meta Ads App ID"
                   value={formData.app_id}
                   onChange={(e) => setFormData(prev => ({ ...prev, app_id: e.target.value }))}
-                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   required
                 />
-              </div>
-              <div className="space-y-2">
-                <label className="block text-sm font-semibold text-neutral-600">App Secret <span className="text-error">*</span></label>
+              </FormField>
+              <FormField label="App Secret" required>
                 <PasswordInput
                   placeholder="Enter Meta Ads App Secret"
                   value={formData.app_secret}
@@ -803,20 +779,16 @@ export default function MetaWebhookConfig() {
                   className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   required
                 />
-              </div>
-              <div className="space-y-2">
-                <label className="block text-sm font-semibold text-neutral-600">Page ID <span className="text-error">*</span></label>
-                <input
-                  type="text"
+              </FormField>
+              <FormField label="Page ID" required>
+                <Input
                   placeholder="Enter Facebook Page ID"
                   value={formData.page_id}
                   onChange={(e) => setFormData(prev => ({ ...prev, page_id: e.target.value }))}
-                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   required
                 />
-              </div>
-              <div className="space-y-2">
-                <label className="block text-sm font-semibold text-neutral-600">Page Token <span className="text-error">*</span></label>
+              </FormField>
+              <FormField label="Page Token" required>
                 <PasswordInput
                   placeholder="Enter Facebook Page Access Token"
                   value={formData.page_token}
@@ -824,31 +796,26 @@ export default function MetaWebhookConfig() {
                   className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   required
                 />
-              </div>
-              <div className="space-y-2 md:col-span-2">
-                <label className="block text-sm font-semibold text-neutral-600">Default Assignment Rule (Fallback)</label>
-                <select
+              </FormField>
+              <FormField
+                label="Default Assignment Rule (Fallback)"
+                hint="This rule will be applied if no form-specific assignment rule is configured."
+                className="md:col-span-2"
+              >
+                <Select
                   value={formData.assignment_rule || ''}
                   onChange={(e) => setFormData(prev => ({ ...prev, assignment_rule: e.target.value || null }))}
-                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200 bg-white"
                 >
                   <option value="">No Default Rule (Recommended: Select one)</option>
                   {rules.map(rule => (
                     <option key={rule.id} value={rule.id}>{rule.rule_name}</option>
                   ))}
-                </select>
-                <p className="text-xs text-neutral-500 mt-1">
-                  This rule will be applied if no form-specific assignment rule is configured.
-                </p>
-              </div>
-            </div>
+                </Select>
+              </FormField>
+            </EntryGrid>
 
             <div className="flex space-x-4">
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-6 py-3 bg-primary text-white font-semibold rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center transition-colors duration-200"
-              >
+              <Button size="sm" type="submit" disabled={saving}>
                 {saving ? (
                   <>
                     <i className="fas fa-spinner fa-spin mr-2"></i>
@@ -860,7 +827,7 @@ export default function MetaWebhookConfig() {
                     {editingConfig ? 'Update Configuration' : 'Create Configuration'}
                   </>
                 )}
-              </button>
+              </Button>
 
               <button
                 type="button"
@@ -881,7 +848,7 @@ export default function MetaWebhookConfig() {
                 Cancel
               </button>
             </div>
-          </form>
+          </EntryForm>
         </div>
       )}
 

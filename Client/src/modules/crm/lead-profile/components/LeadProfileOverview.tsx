@@ -23,6 +23,7 @@ import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NA
 
 const sanitizeAlphaInput = (value: string) => sanitizeAlphabeticInput(value)
 import { hasPermissionSync } from '@shared/utils/permissions'
+import { FormField, Input, Select, Textarea } from '@shared/components/ui'
 
 /**
  * AnimatedCounter component for animating number count-up with highlight effects
@@ -183,16 +184,6 @@ export default function LeadProfileOverview({
             : [])
     const totalEnquiries = lead.total_enquiries ?? lead.enquiry_count ?? (leadSourceEntries.length > 0 ? 1 : 0)
 
-    const leadDetailsVisibleCount = [
-        lead.lead_source,
-        totalEnquiries > 0 ? totalEnquiries : null,
-        lead.subsource,
-        lead.form_name,
-        lead.priority,
-        lead.website,
-        lead.web_page,
-        lead.message
-    ].filter(Boolean).length
     return (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start w-full">
             {/* Left Column */}
@@ -267,72 +258,63 @@ export default function LeadProfileOverview({
                                         </div>
                                     </div>
                                 )}
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Priority</label>
-                                    <div className="relative">
-                                        <select
-                                            value={formData.priority ?? lead.priority ?? 'Normal'}
-                                            disabled
-                                            className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-neutral-100 text-neutral-600 cursor-not-allowed appearance-none"
-                                            aria-readonly="true"
-                                        >
-                                            <option value="Normal">Normal</option>
-                                            <option value="High">High</option>
-                                            <option value="Urgent">Urgent</option>
-                                        </select>
-                                        <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-neutral-400">
-                                            <i className="fas fa-lock"></i>
-                                        </div>
-                                    </div>
-                                    <p className="mt-1 text-xs text-neutral-500 flex items-center">
-                                        <i className="fas fa-lock mr-1"></i>
-                                        Read-only
-                                    </p>
-                                </div>
+                                <FormField label="Priority">
+                                  <div className="relative">
+                                      <Select
+                                        value={formData.priority ?? lead.priority ?? 'Normal'}
+                                        disabled
+                                        aria-readonly="true"
+                                      >
+                                        <option value="Normal">Normal</option>
+                                        <option value="High">High</option>
+                                        <option value="Urgent">Urgent</option>
+                                      </Select>
+                                      <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-neutral-400">
+                                          <i className="fas fa-lock"></i>
+                                      </div>
+                                  </div>
+                                  <p className="mt-1 text-xs text-neutral-500 flex items-center">
+                                      <i className="fas fa-lock mr-1"></i>
+                                      Read-only
+                                  </p>
+                                </FormField>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <div>
-                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Website</label>
-                                        <input
-                                            type="text"
-                                            value={formData.website ?? lead.website ?? ''}
-                                            readOnly
-                                            disabled
-                                            className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-neutral-100 text-neutral-600 cursor-not-allowed"
-                                        />
-                                        <p className="mt-1 text-xs text-neutral-500 flex items-center">
-                                            <i className="fas fa-lock mr-1"></i>
-                                            Read-only
-                                        </p>
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Web Page</label>
-                                        <input
-                                            type="text"
-                                            value={formData.web_page ?? lead.web_page ?? ''}
-                                            readOnly
-                                            disabled
-                                            className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-neutral-100 text-neutral-600 cursor-not-allowed"
-                                        />
-                                        <p className="mt-1 text-xs text-neutral-500 flex items-center">
-                                            <i className="fas fa-lock mr-1"></i>
-                                            Read-only
-                                        </p>
-                                    </div>
+                                    <FormField label="Website">
+                                      <Input
+                                        value={formData.website ?? lead.website ?? ''}
+                                        readOnly
+                                        disabled
+                                      />
+                                      <p className="mt-1 text-xs text-neutral-500 flex items-center">
+                                          <i className="fas fa-lock mr-1"></i>
+                                          Read-only
+                                      </p>
+                                    </FormField>
+                                    <FormField label="Web Page">
+                                      <Input
+                                        value={formData.web_page ?? lead.web_page ?? ''}
+                                        readOnly
+                                        disabled
+                                      />
+                                      <p className="mt-1 text-xs text-neutral-500 flex items-center">
+                                          <i className="fas fa-lock mr-1"></i>
+                                          Read-only
+                                      </p>
+                                    </FormField>
                                 </div>
                                 {lead.message && (
-                                    <div>
-                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Message</label>
-                                        <textarea
-                                            value={lead.message}
-                                            disabled
-                                            readOnly
-                                            className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-neutral-100 text-neutral-600 cursor-not-allowed min-h-[120px] whitespace-pre-line"
-                                        />
-                                        <p className="mt-1 text-xs text-neutral-500 flex items-center">
-                                            <i className="fas fa-lock mr-1"></i>
-                                            Read-only
-                                        </p>
-                                    </div>
+                                    <FormField label="Message">
+                                      <Textarea
+                                        value={lead.message}
+                                        disabled
+                                        readOnly
+                                        className="min-h-[120px]"
+                                      />
+                                      <p className="mt-1 text-xs text-neutral-500 flex items-center">
+                                          <i className="fas fa-lock mr-1"></i>
+                                          Read-only
+                                      </p>
+                                    </FormField>
                                 )}
                             </div>
                         ) : (
@@ -495,75 +477,53 @@ export default function LeadProfileOverview({
 
                         {isEditing ? (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Salutation</label>
-                                    <select
-                                        value={formData?.salutation || ''}
-                                        onChange={(e) => setFormData(prev => ({ ...prev, salutation: e.target.value }))}
-                                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                                    >
-                                        <option value="">Select Salutation</option>
-                                        <option value="Mr.">Mr.</option>
-                                        <option value="Mrs.">Mrs.</option>
-                                        <option value="Ms.">Ms.</option>
-                                        <option value="Dr.">Dr.</option>
-                                        <option value="Prof.">Prof.</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-600 mb-1">First Name</label>
-                                    <input
-                                        type="text"
-                                        value={formData?.first_name || ''}
-                                        maxLength={MAX_NAME_LENGTH}
-                                        onChange={(e) => {
-                                            const firstName = sanitizeAlphaInput(e.target.value)
-                                            const error = validateNameInput(firstName)
-                                            setFirstNameError(error)
-                                            setFormData(prev => ({
-                                                ...prev,
-                                                first_name: firstName,
-                                                full_name: `${firstName} ${prev.last_name || ''}`.trim()
-                                            }))
-                                        }}
-                                        className={`w-full px-3 py-2 border rounded-lg focus:ring-2 ${firstNameError
-                                            ? 'border-error focus:ring-error focus:border-error'
-                                            : 'border-neutral-300 focus:ring-primary focus:border-primary'
-                                            }`}
-                                    />
-                                    {firstNameError && (
-                                        <p className="mt-1 text-xs text-error" role="alert">
-                                            {firstNameError}
-                                        </p>
-                                    )}
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Last Name</label>
-                                    <input
-                                        type="text"
-                                        value={formData?.last_name || ''}
-                                        maxLength={MAX_NAME_LENGTH}
-                                        onChange={(e) => {
-                                            const lastName = sanitizeAlphaInput(e.target.value)
-                                            const error = validateNameInput(lastName)
-                                            setLastNameError(error)
-                                            setFormData(prev => ({
-                                                ...prev,
-                                                last_name: lastName,
-                                                full_name: `${prev.first_name || ''} ${lastName}`.trim()
-                                            }))
-                                        }}
-                                        className={`w-full px-3 py-2 border rounded-lg focus:ring-2 ${lastNameError
-                                            ? 'border-error focus:ring-error focus:border-error'
-                                            : 'border-neutral-300 focus:ring-primary focus:border-primary'
-                                            }`}
-                                    />
-                                    {lastNameError && (
-                                        <p className="mt-1 text-xs text-error" role="alert">
-                                            {lastNameError}
-                                        </p>
-                                    )}
-                                </div>
+                                <FormField label="Salutation">
+                                  <Select
+                                    value={formData?.salutation || ''}
+                                    onChange={(e) => setFormData(prev => ({ ...prev, salutation: e.target.value }))}
+                                  >
+                                    <option value="">Select Salutation</option>
+                                    <option value="Mr.">Mr.</option>
+                                    <option value="Mrs.">Mrs.</option>
+                                    <option value="Ms.">Ms.</option>
+                                    <option value="Dr.">Dr.</option>
+                                    <option value="Prof.">Prof.</option>
+                                  </Select>
+                                </FormField>
+                                <FormField label="First Name" error={firstNameError}>
+                                  <Input
+                                    value={formData?.first_name || ''}
+                                    maxLength={MAX_NAME_LENGTH}
+                                    onChange={(e) => {
+                                        const firstName = sanitizeAlphaInput(e.target.value)
+                                        const error = validateNameInput(firstName)
+                                        setFirstNameError(error)
+                                        setFormData(prev => ({
+                                            ...prev,
+                                            first_name: firstName,
+                                            full_name: `${firstName} ${prev.last_name || ''}`.trim()
+                                        }))
+                                    }}
+                                    invalid={Boolean(firstNameError)}
+                                  />
+                                </FormField>
+                                <FormField label="Last Name" error={lastNameError}>
+                                  <Input
+                                    value={formData?.last_name || ''}
+                                    maxLength={MAX_NAME_LENGTH}
+                                    onChange={(e) => {
+                                        const lastName = sanitizeAlphaInput(e.target.value)
+                                        const error = validateNameInput(lastName)
+                                        setLastNameError(error)
+                                        setFormData(prev => ({
+                                            ...prev,
+                                            last_name: lastName,
+                                            full_name: `${prev.first_name || ''} ${lastName}`.trim()
+                                        }))
+                                    }}
+                                    invalid={Boolean(lastNameError)}
+                                  />
+                                </FormField>
                                 {renderEditableField('Title', formData?.title, 'title')}
                                 {renderEditableField('Email', formData?.email, 'email', 'email')}
                                 {renderEditableField('Secondary Email', formData?.secondary_email, 'secondary_email', 'email')}
@@ -635,24 +595,19 @@ export default function LeadProfileOverview({
                                                     <i className="fas fa-mobile text-info mr-2"></i>
                                                     <h3 className="text-sm font-medium text-neutral-600">Mobile</h3>
                                                 </div>
-                                                <div className="flex rounded-lg shadow-sm">
-                                                    <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
-                                                        +91
-                                                    </span>
-                                                    <input
-                                                        type="tel"
-                                                        value={extractWhatsappDigits(individualFieldValues.mobile ?? lead.mobile ?? '')}
-                                                        onChange={(e) => {
-                                                            const nextDigits = sanitizeWhatsappInputDigits(e.target.value)
-                                                            handleFieldValueChange('mobile', buildWhatsappValue(nextDigits) ?? '')
-                                                        }}
-                                                        maxLength={10}
-                                                        placeholder="9876543210"
-                                                        className="flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
-                                                        autoFocus
-                                                        data-field-input="mobile"
-                                                    />
-                                                </div>
+                                                <Input
+                                                  type="tel"
+                                                  value={extractWhatsappDigits(individualFieldValues.mobile ?? lead.mobile ?? '')}
+                                                  onChange={(e) => {
+                                                      const nextDigits = sanitizeWhatsappInputDigits(e.target.value)
+                                                      handleFieldValueChange('mobile', buildWhatsappValue(nextDigits) ?? '')
+                                                  }}
+                                                  maxLength={10}
+                                                  placeholder="9876543210"
+                                                  autoFocus
+                                                  data-field-input="mobile"
+                                                  prefix="+91"
+                                                />
                                                 <p className="mt-1 text-xs text-neutral-500">Enter up to 10 digits.</p>
                                                 <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls="mobile">
                                                     <button
@@ -766,10 +721,10 @@ export default function LeadProfileOverview({
                         </h2>
                         {isEditing ? (
                             <div>
-                                <textarea
-                                    value={formData.message ?? lead.message ?? ''}
-                                    onChange={(e) => setFormData(prev => ({ ...prev, message: e.target.value }))}
-                                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px]"
+                                <Textarea
+                                  value={formData.message ?? lead.message ?? ''}
+                                  onChange={(e) => setFormData(prev => ({ ...prev, message: e.target.value }))}
+                                  className="min-h-[140px]"
                                 />
                             </div>
                         ) : (
@@ -791,128 +746,120 @@ export default function LeadProfileOverview({
                     </h2>
                     {isEditing ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label className="block text-sm font-medium text-neutral-600 mb-1">Purpose of Buying</label>
-                                <select
-                                    value={formData.purpose_of_buying || ''}
-                                    onChange={(e) => setFormData(prev => ({ ...prev, purpose_of_buying: e.target.value }))}
+                            <FormField label="Purpose of Buying">
+                              <Select
+                                value={formData.purpose_of_buying || ''}
+                                onChange={(e) => setFormData(prev => ({ ...prev, purpose_of_buying: e.target.value }))}
+                                disabled={!canEditRequirements}
+                              >
+                                <option value="">Select Purpose</option>
+                                <option value="Investment">Investment</option>
+                                <option value="Self Use">Self Use</option>
+                                <option value="Resale">Resale</option>
+                                <option value="Rental Income">Rental Income</option>
+                              </Select>
+                            </FormField>
+                            <FormField label="Interested in Location">
+                              <Input
+                                value={formData.interested_in_location || ''}
+                                onChange={(e) => setFormData(prev => ({ ...prev, interested_in_location: e.target.value }))}
+                                disabled={!canEditRequirements}
+                              />
+                            </FormField>
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <FormField label="Purpose of Buying">
+                              <div className="flex items-start gap-2">
+                                  <Select
+                                    value={
+                                        editingFields.has('purpose_of_buying')
+                                            ? (individualFieldValues.purpose_of_buying ?? '')
+                                            : (lead.purpose_of_buying ?? '')
+                                    }
+                                    onFocus={() => {
+                                        if (canEditRequirements && !editingFields.has('purpose_of_buying')) {
+                                            handleStartIndividualEdit('purpose_of_buying')
+                                        }
+                                    }}
+                                    onChange={(e) => {
+                                        if (canEditRequirements) handleFieldValueChange('purpose_of_buying', e.target.value)
+                                    }}
                                     disabled={!canEditRequirements}
-                                    className={`w-full px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${!canEditRequirements ? 'bg-neutral-100 cursor-not-allowed' : ''}`}
-                                >
+                                    aria-readonly={!canEditRequirements}
+                                    className="flex-1 min-w-0"
+                                  >
                                     <option value="">Select Purpose</option>
                                     <option value="Investment">Investment</option>
                                     <option value="Self Use">Self Use</option>
                                     <option value="Resale">Resale</option>
                                     <option value="Rental Income">Rental Income</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-neutral-600 mb-1">Interested in Location</label>
-                                <input
-                                    type="text"
-                                    value={formData.interested_in_location || ''}
-                                    onChange={(e) => setFormData(prev => ({ ...prev, interested_in_location: e.target.value }))}
+                                  </Select>
+                                  {canEditRequirements && editingFields.has('purpose_of_buying') && (
+                                      <div className="flex items-center gap-1.5 mt-0.5 shrink-0" data-field-edit-controls="purpose_of_buying">
+                                          <button
+                                              onClick={() => handleIndividualFieldSave('purpose_of_buying')}
+                                              className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                              title="Save"
+                                              data-field-save="purpose_of_buying"
+                                          >
+                                              <i className="fas fa-check text-sm"></i>
+                                          </button>
+                                          <button
+                                              onClick={() => handleCancelIndividualEdit('purpose_of_buying')}
+                                              className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                              title="Cancel"
+                                              data-field-cancel="purpose_of_buying"
+                                          >
+                                              <i className="fas fa-times text-sm"></i>
+                                          </button>
+                                      </div>
+                                  )}
+                              </div>
+                            </FormField>
+                            <FormField label="Interested in Location">
+                              <div className="flex items-start gap-2">
+                                  <Input
+                                    value={
+                                        editingFields.has('interested_in_location')
+                                            ? (individualFieldValues.interested_in_location ?? '')
+                                            : (lead.interested_in_location ?? '')
+                                    }
+                                    onFocus={() => {
+                                        if (canEditRequirements && !editingFields.has('interested_in_location')) {
+                                            handleStartIndividualEdit('interested_in_location')
+                                        }
+                                    }}
+                                    onChange={(e) => {
+                                        if (canEditRequirements) handleFieldValueChange('interested_in_location', e.target.value)
+                                    }}
                                     disabled={!canEditRequirements}
-                                    className={`w-full px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${!canEditRequirements ? 'bg-neutral-100 cursor-not-allowed' : ''}`}
-                                />
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label className="block text-sm font-medium text-neutral-600 mb-1">Purpose of Buying</label>
-                                <div className="flex items-start gap-2">
-                                    <select
-                                        value={
-                                            editingFields.has('purpose_of_buying')
-                                                ? (individualFieldValues.purpose_of_buying ?? '')
-                                                : (lead.purpose_of_buying ?? '')
-                                        }
-                                        onFocus={() => {
-                                            if (canEditRequirements && !editingFields.has('purpose_of_buying')) {
-                                                handleStartIndividualEdit('purpose_of_buying')
-                                            }
-                                        }}
-                                        onChange={(e) => {
-                                            if (canEditRequirements) handleFieldValueChange('purpose_of_buying', e.target.value)
-                                        }}
-                                        disabled={!canEditRequirements}
-                                        className={`flex-1 min-w-0 px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${!canEditRequirements ? 'bg-neutral-100 text-neutral-600 cursor-not-allowed appearance-none' : ''}`}
-                                        aria-readonly={!canEditRequirements}
-                                    >
-                                        <option value="">Select Purpose</option>
-                                        <option value="Investment">Investment</option>
-                                        <option value="Self Use">Self Use</option>
-                                        <option value="Resale">Resale</option>
-                                        <option value="Rental Income">Rental Income</option>
-                                    </select>
-                                    {canEditRequirements && editingFields.has('purpose_of_buying') && (
-                                        <div className="flex items-center gap-1.5 mt-0.5 shrink-0" data-field-edit-controls="purpose_of_buying">
-                                            <button
-                                                onClick={() => handleIndividualFieldSave('purpose_of_buying')}
-                                                className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                                                title="Save"
-                                                data-field-save="purpose_of_buying"
-                                            >
-                                                <i className="fas fa-check text-sm"></i>
-                                            </button>
-                                            <button
-                                                onClick={() => handleCancelIndividualEdit('purpose_of_buying')}
-                                                className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                                                title="Cancel"
-                                                data-field-cancel="purpose_of_buying"
-                                            >
-                                                <i className="fas fa-times text-sm"></i>
-                                            </button>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-neutral-600 mb-1">Interested in Location</label>
-                                <div className="flex items-start gap-2">
-                                    <input
-                                        type="text"
-                                        value={
-                                            editingFields.has('interested_in_location')
-                                                ? (individualFieldValues.interested_in_location ?? '')
-                                                : (lead.interested_in_location ?? '')
-                                        }
-                                        onFocus={() => {
-                                            if (canEditRequirements && !editingFields.has('interested_in_location')) {
-                                                handleStartIndividualEdit('interested_in_location')
-                                            }
-                                        }}
-                                        onChange={(e) => {
-                                            if (canEditRequirements) handleFieldValueChange('interested_in_location', e.target.value)
-                                        }}
-                                        disabled={!canEditRequirements}
-                                        readOnly={!canEditRequirements}
-                                        className={`flex-1 min-w-0 px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${!canEditRequirements ? 'bg-neutral-100 text-neutral-600 cursor-not-allowed' : ''}`}
-                                        aria-readonly={!canEditRequirements}
-                                    />
-                                    {canEditRequirements && editingFields.has('interested_in_location') && (
-                                        <div className="flex items-center gap-1.5 mt-0.5 shrink-0" data-field-edit-controls="interested_in_location">
-                                            <button
-                                                onClick={() => handleIndividualFieldSave('interested_in_location')}
-                                                className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                                                title="Save"
-                                                data-field-save="interested_in_location"
-                                            >
-                                                <i className="fas fa-check text-sm"></i>
-                                            </button>
-                                            <button
-                                                onClick={() => handleCancelIndividualEdit('interested_in_location')}
-                                                className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                                                title="Cancel"
-                                                data-field-cancel="interested_in_location"
-                                            >
-                                                <i className="fas fa-times text-sm"></i>
-                                            </button>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
+                                    readOnly={!canEditRequirements}
+                                    aria-readonly={!canEditRequirements}
+                                    className="flex-1 min-w-0"
+                                  />
+                                  {canEditRequirements && editingFields.has('interested_in_location') && (
+                                      <div className="flex items-center gap-1.5 mt-0.5 shrink-0" data-field-edit-controls="interested_in_location">
+                                          <button
+                                              onClick={() => handleIndividualFieldSave('interested_in_location')}
+                                              className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                              title="Save"
+                                              data-field-save="interested_in_location"
+                                          >
+                                              <i className="fas fa-check text-sm"></i>
+                                          </button>
+                                          <button
+                                              onClick={() => handleCancelIndividualEdit('interested_in_location')}
+                                              className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                              title="Cancel"
+                                              data-field-cancel="interested_in_location"
+                                          >
+                                              <i className="fas fa-times text-sm"></i>
+                                          </button>
+                                      </div>
+                                  )}
+                              </div>
+                            </FormField>
                         </div>
                     )}
                 </div>
@@ -1062,12 +1009,12 @@ export default function LeadProfileOverview({
                         </h2>
                         {isEditing ? (
                             <div>
-                                <textarea
-                                    value={formData?.description ?? lead.description ?? ''}
-                                    onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
-                                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px] resize-y"
-                                    placeholder="Enter additional notes or details about the lead... (Minimum 20 characters)"
-                                    maxLength={MAX_GENERAL_TEXT_LENGTH}
+                                <Textarea
+                                  value={formData?.description ?? lead.description ?? ''}
+                                  onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
+                                  placeholder="Enter additional notes or details about the lead... (Minimum 20 characters)"
+                                  maxLength={MAX_GENERAL_TEXT_LENGTH}
+                                  className="min-h-[140px]"
                                 />
                                 <div className="mt-2 flex items-center justify-between text-sm">
                                     <span className="text-neutral-500">
@@ -1091,13 +1038,13 @@ export default function LeadProfileOverview({
                             <div>
                                 {editingFields.has('description') ? (
                                     <div className="relative">
-                                        <textarea
-                                            value={individualFieldValues.description !== undefined ? (individualFieldValues.description ?? '') : (lead.description || '')}
-                                            onChange={(e) => handleFieldValueChange('description', e.target.value)}
-                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px] resize-y"
-                                            placeholder="Enter additional notes or details about the lead... (Minimum 20 characters)"
-                                            maxLength={MAX_GENERAL_TEXT_LENGTH}
-                                            autoFocus
+                                        <Textarea
+                                          value={individualFieldValues.description !== undefined ? (individualFieldValues.description ?? '') : (lead.description || '')}
+                                          onChange={(e) => handleFieldValueChange('description', e.target.value)}
+                                          placeholder="Enter additional notes or details about the lead... (Minimum 20 characters)"
+                                          maxLength={MAX_GENERAL_TEXT_LENGTH}
+                                          autoFocus
+                                          className="min-h-[140px]"
                                         />
                                         <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls="description">
                                             <button

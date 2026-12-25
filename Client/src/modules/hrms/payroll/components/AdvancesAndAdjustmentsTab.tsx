@@ -15,6 +15,7 @@ import {
   usePayrollAdjustments,
   useUpdateEmployeeLoan,
 } from '../hooks/usePayrollQueries';
+import { Button, FormField, Input, Modal, Select } from '@shared/components/ui';
 
 interface AdvancesAndAdjustmentsTabProps {
   organizationId: string;
@@ -598,283 +599,219 @@ export default function AdvancesAndAdjustmentsTab({
 
       {/* Create Loan Modal */}
       {loanModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden">
-            <div className="bg-[#F4FBF9] border-b border-[#E2F2EE] px-5 py-3.5 flex items-center justify-between shrink-0">
-              <h3 className="text-sm font-bold text-neutral-900">Issue Employee Salary Advance / Loan</h3>
-              <button
-                type="button"
-                onClick={() => setLoanModalOpen(false)}
-                className="text-neutral-400 hover:text-neutral-700 cursor-pointer"
+        <Modal
+          isOpen
+          onClose={() => setLoanModalOpen(false)}
+          title="Issue Employee Salary Advance / Loan"
+          size="sm"
+          closeOnBackdrop={false}
+        >
+          <form onSubmit={handleCreateLoan} className="space-y-3 text-xs">
+            <FormField label="Employee (Salary Structure Assigned)">
+              <Select
+                value={loanEmpId}
+                onChange={(e) => setLoanEmpId(e.target.value)}
+                required
+                disabled={loanEligibleRoster.length === 0}
               >
-                <i className="fas fa-times" />
-              </button>
-            </div>
-            <form onSubmit={handleCreateLoan} className="p-5 space-y-3 text-xs overflow-y-auto">
-              <div>
-                <label className="block font-semibold text-neutral-700 mb-1">
-                  Employee (Salary Structure Assigned)
-                </label>
-                <select
-                  value={loanEmpId}
-                  onChange={(e) => setLoanEmpId(e.target.value)}
+                {loanEligibleRoster.length === 0 ? (
+                  <option value="">No employees with assigned salary structure</option>
+                ) : (
+                  loanEligibleRoster.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.name} {e.employee_id ? `(${e.employee_id})` : ''}
+                    </option>
+                  ))
+                )}
+              </Select>
+            </FormField>
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Principal Amount (₹)">
+                <Input
+                  type="number"
+                  min={1}
                   required
-                  disabled={loanEligibleRoster.length === 0}
-                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-white disabled:bg-neutral-50"
-                >
-                  {loanEligibleRoster.length === 0 ? (
-                    <option value="">No employees with assigned salary structure</option>
-                  ) : (
-                    loanEligibleRoster.map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {e.name} {e.employee_id ? `(${e.employee_id})` : ''}
-                      </option>
-                    ))
-                  )}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">Principal Amount (₹)</label>
-                  <input
-                    type="number"
-                    min={1}
-                    required
-                    value={loanPrincipal}
-                    onChange={(e) => setLoanPrincipal(e.target.value)}
-                    className="w-full px-3 py-2 border border-neutral-200 rounded-lg"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">Monthly EMI (₹)</label>
-                  <input
-                    type="number"
-                    min={1}
-                    required
-                    value={loanEmi}
-                    onChange={(e) => setLoanEmi(e.target.value)}
-                    className="w-full px-3 py-2 border border-neutral-200 rounded-lg"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">Recovery Start Month</label>
-                  <select
-                    value={loanStartMonth}
-                    onChange={(e) => setLoanStartMonth(Number(e.target.value))}
-                    className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-white"
-                  >
-                    {MONTH_NAMES.map((m, i) => (
-                      <option key={m} value={i + 1}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">Recovery Start Year</label>
-                  <input
-                    type="number"
-                    min={2020}
-                    max={2100}
-                    value={loanStartYear}
-                    onChange={(e) => setLoanStartYear(Number(e.target.value))}
-                    className="w-full px-3 py-2 border border-neutral-200 rounded-lg"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block font-semibold text-neutral-700 mb-1">Reason / Reference</label>
-                <input
-                  type="text"
-                  value={loanReason}
-                  onChange={(e) => setLoanReason(e.target.value)}
-                  placeholder="e.g. Medical Emergency Advance"
-                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg"
+                  value={loanPrincipal}
+                  onChange={(e) => setLoanPrincipal(e.target.value)}
                 />
-              </div>
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setLoanModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-neutral-200 text-neutral-700 font-semibold cursor-pointer"
+              </FormField>
+              <FormField label="Monthly EMI (₹)">
+                <Input
+                  type="number"
+                  min={1}
+                  required
+                  value={loanEmi}
+                  onChange={(e) => setLoanEmi(e.target.value)}
+                />
+              </FormField>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Recovery Start Month">
+                <Select
+                  value={loanStartMonth}
+                  onChange={(e) => setLoanStartMonth(Number(e.target.value))}
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={createLoanMutation.isPending || loanEligibleRoster.length === 0}
-                  className="px-4 py-2 rounded-xl bg-[#0D9488] text-white font-semibold cursor-pointer disabled:opacity-50"
-                >
-                  Save Advance
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+                  {MONTH_NAMES.map((m, i) => (
+                    <option key={m} value={i + 1}>
+                      {m}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+              <FormField label="Recovery Start Year">
+                <Input
+                  type="number"
+                  min={2020}
+                  max={2100}
+                  value={loanStartYear}
+                  onChange={(e) => setLoanStartYear(Number(e.target.value))}
+                />
+              </FormField>
+            </div>
+            <FormField label="Reason / Reference">
+              <Input
+                value={loanReason}
+                onChange={(e) => setLoanReason(e.target.value)}
+                placeholder="e.g. Medical Emergency Advance"
+              />
+            </FormField>
+            <div className="pt-2 flex justify-end gap-2">
+              <Button variant="secondary" size="sm" onClick={() => setLoanModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                type="submit"
+                disabled={createLoanMutation.isPending || loanEligibleRoster.length === 0}
+              >
+                Save Advance
+              </Button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {/* Create Adjustment Modal */}
       {adjModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden">
-            <div className="bg-[#F4FBF9] border-b border-[#E2F2EE] px-5 py-3.5 flex items-center justify-between shrink-0">
-              <h3 className="text-sm font-bold text-neutral-900">
-                Add Adjustment ({MONTH_NAMES[month - 1]} {year})
-              </h3>
-              <button
-                type="button"
-                onClick={() => setAdjModalOpen(false)}
-                className="text-neutral-400 hover:text-neutral-700 cursor-pointer"
+        <Modal
+          isOpen
+          onClose={() => setAdjModalOpen(false)}
+          title={<>Add Adjustment ({MONTH_NAMES[month - 1]} {year})</>}
+          size="sm"
+          closeOnBackdrop={false}
+        >
+          <form onSubmit={handleCreateAdjustment} className="space-y-3 text-xs">
+            <FormField label="Employee (Salary Structure Assigned)">
+              <Select
+                value={adjEmpId}
+                onChange={(e) => setAdjEmpId(e.target.value)}
+                required
+                disabled={adjEligibleRoster.length === 0}
               >
-                <i className="fas fa-times" />
-              </button>
+                {adjEligibleRoster.length === 0 ? (
+                  <option value="">No employees with assigned salary structure</option>
+                ) : (
+                  adjEligibleRoster.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.name} {e.employee_id ? `(${e.employee_id})` : ''}
+                    </option>
+                  ))
+                )}
+              </Select>
+            </FormField>
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Type">
+                <Select
+                  value={adjType}
+                  onChange={(e) => setAdjType(e.target.value as AdjustmentType)}
+                >
+                  <option value="earning">Earning (Bonus / Arrears)</option>
+                  <option value="deduction">One-time Deduction</option>
+                </Select>
+              </FormField>
+              <FormField label="Amount (₹)">
+                <Input
+                  type="number"
+                  min={1}
+                  step="0.01"
+                  required
+                  value={adjAmount}
+                  onChange={(e) => setAdjAmount(e.target.value)}
+                />
+              </FormField>
             </div>
-            <form onSubmit={handleCreateAdjustment} className="p-5 space-y-3 text-xs overflow-y-auto">
-              <div>
-                <label className="block font-semibold text-neutral-700 mb-1">
-                  Employee (Salary Structure Assigned)
-                </label>
-                <select
-                  value={adjEmpId}
-                  onChange={(e) => setAdjEmpId(e.target.value)}
-                  required
-                  disabled={adjEligibleRoster.length === 0}
-                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-white disabled:bg-neutral-50"
-                >
-                  {adjEligibleRoster.length === 0 ? (
-                    <option value="">No employees with assigned salary structure</option>
-                  ) : (
-                    adjEligibleRoster.map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {e.name} {e.employee_id ? `(${e.employee_id})` : ''}
-                      </option>
-                    ))
-                  )}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">Type</label>
-                  <select
-                    value={adjType}
-                    onChange={(e) => setAdjType(e.target.value as AdjustmentType)}
-                    className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-white"
-                  >
-                    <option value="earning">Earning (Bonus / Arrears)</option>
-                    <option value="deduction">One-time Deduction</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-semibold text-neutral-700 mb-1">Amount (₹)</label>
-                  <input
-                    type="number"
-                    min={1}
-                    step="0.01"
-                    required
-                    value={adjAmount}
-                    onChange={(e) => setAdjAmount(e.target.value)}
-                    className="w-full px-3 py-2 border border-neutral-200 rounded-lg"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block font-semibold text-neutral-700 mb-1">Payslip Line Label</label>
-                <input
-                  type="text"
-                  required
-                  value={adjLabel}
-                  onChange={(e) => setAdjLabel(e.target.value)}
-                  placeholder="e.g. Q3 Performance Bonus / Notice Recovery"
-                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold text-neutral-700 mb-1">Reason / Audit Notes</label>
-                <input
-                  type="text"
-                  required
-                  minLength={3}
-                  value={adjReason}
-                  onChange={(e) => setAdjReason(e.target.value)}
-                  placeholder="Detailed justification"
-                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg"
-                />
-              </div>
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAdjModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-neutral-200 text-neutral-700 font-semibold cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={createAdjMutation.isPending || adjEligibleRoster.length === 0}
-                  className="px-4 py-2 rounded-xl bg-[#0D9488] text-white font-semibold cursor-pointer disabled:opacity-50"
-                >
-                  Save Adjustment
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <FormField label="Payslip Line Label">
+              <Input
+                required
+                value={adjLabel}
+                onChange={(e) => setAdjLabel(e.target.value)}
+                placeholder="e.g. Q3 Performance Bonus / Notice Recovery"
+              />
+            </FormField>
+            <FormField label="Reason / Audit Notes">
+              <Input
+                required
+                minLength={3}
+                value={adjReason}
+                onChange={(e) => setAdjReason(e.target.value)}
+                placeholder="Detailed justification"
+              />
+            </FormField>
+            <div className="pt-2 flex justify-end gap-2">
+              <Button variant="secondary" size="sm" onClick={() => setAdjModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                type="submit"
+                disabled={createAdjMutation.isPending || adjEligibleRoster.length === 0}
+              >
+                Save Adjustment
+              </Button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {/* Repayment Ledger Modal */}
       {repaymentLoan && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xl w-full max-w-lg overflow-hidden">
-            <div className="bg-[#F4FBF9] border-b border-[#E2F2EE] px-5 py-3.5 flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-bold text-neutral-900">
-                  EMI Recovery Ledger — {repaymentLoan.employee?.name}
-                </h3>
-                <p className="text-xs text-neutral-500">
-                  Principal ₹{repaymentLoan.principal.toLocaleString('en-IN')} • Outstanding ₹
-                  {repaymentLoan.outstanding.toLocaleString('en-IN')}
-                </p>
+        <Modal
+          isOpen
+          onClose={() => setRepaymentLoan(null)}
+          title={<>EMI Recovery Ledger — {repaymentLoan.employee?.name}</>}
+          subtitle={<>Principal ₹{repaymentLoan.principal.toLocaleString('en-IN')} • Outstanding ₹ {repaymentLoan.outstanding.toLocaleString('en-IN')}</>}
+          size="md"
+          closeOnBackdrop={false}
+        >
+          <div className="space-y-2 text-xs">
+            {loadingRepayments ? (
+              <div className="text-center py-2 text-neutral-500">Loading ledger...</div>
+            ) : repayments.length === 0 ? (
+              <div className="text-center py-2 text-neutral-500">
+                No EMI recoveries recorded yet. Recoveries post automatically when a monthly payroll run is Locked or Paid.
               </div>
-              <button
-                type="button"
-                onClick={() => setRepaymentLoan(null)}
-                className="text-neutral-400 hover:text-neutral-700 cursor-pointer"
-              >
-                <i className="fas fa-times" />
-              </button>
-            </div>
-            <div className="p-5 max-h-80 overflow-y-auto space-y-2 text-xs">
-              {loadingRepayments ? (
-                <div className="text-center py-4 text-neutral-500">Loading ledger...</div>
-              ) : repayments.length === 0 ? (
-                <div className="text-center py-6 text-neutral-500">
-                  No EMI recoveries recorded yet. Recoveries post automatically when a monthly payroll run is Locked or Paid.
-                </div>
-              ) : (
-                repayments.map((rep) => (
-                  <div
-                    key={rep.id}
-                    className="p-2.5 rounded-xl border border-neutral-200 flex items-center justify-between"
-                  >
-                    <div>
-                      <div className="font-semibold text-neutral-800">
-                        {rep.notes || 'Payroll EMI Recovery'}
-                      </div>
-                      <div className="text-[11px] text-neutral-400 font-mono">
-                        {rep.repayment_date}
-                      </div>
+            ) : (
+              repayments.map((rep) => (
+                <div
+                  key={rep.id}
+                  className="p-2.5 rounded-lg border border-neutral-200 flex items-center justify-between"
+                >
+                  <div>
+                    <div className="font-semibold text-neutral-800">
+                      {rep.notes || 'Payroll EMI Recovery'}
                     </div>
-                    <span className="font-mono font-bold text-emerald-700">
-                      -₹{rep.amount.toLocaleString('en-IN')}
-                    </span>
+                    <div className="text-[11px] text-neutral-400 font-mono">
+                      {rep.repayment_date}
+                    </div>
                   </div>
-                ))
-              )}
-            </div>
+                  <span className="font-mono font-bold text-emerald-700">
+                    -₹{rep.amount.toLocaleString('en-IN')}
+                  </span>
+                </div>
+              ))
+            )}
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import { whatsappService } from '@crm/integrations/api/whatsappService';
 import type { WhatsAppTemplate, WhatsAppWorkflow as DBWorkflow } from '@crm/integrations/api/whatsappService';
+import { Button, FormField, Input, Select, PageHeader, Modal } from '@shared/components/ui';
 
 export default function WhatsAppWorkflow() {
   const navigate = useNavigate();
@@ -161,24 +162,20 @@ export default function WhatsAppWorkflow() {
   return (
     <div className="p-8 max-w-7xl mx-auto">
       {/* Header */}
-      <div className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center mb-2">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fab fa-whatsapp text-white text-xl"></i>
-            </div>
-            <h1 className="text-4xl font-bold text-neutral-800">WhatsApp Workflows</h1>
-          </div>
-          <p className="text-neutral-600 text-lg">Automate your WhatsApp conversations and lead management.</p>
-        </div>
-        <button
-          onClick={() => setIsModalOpen(true)}
-          className="flex items-center gap-2 bg-green-500 hover:bg-green-600 text-white px-6 py-3 rounded-xl font-medium transition-all shadow-lg hover:shadow-green-500/30 active:scale-95"
-        >
-          <i className="fas fa-plus"></i>
-          <span>Create Workflow</span>
-        </button>
-      </div>
+      <PageHeader
+        title="WhatsApp Workflows"
+        subtitle="Automate your WhatsApp conversations and lead management."
+        icon="fab fa-whatsapp"
+        actions={
+          <button
+            onClick={() => setIsModalOpen(true)}
+            className="flex items-center gap-2 bg-green-500 hover:bg-green-600 text-white px-6 py-3 rounded-xl font-medium transition-all shadow-lg hover:shadow-green-500/30 active:scale-95"
+          >
+            <i className="fas fa-plus"></i>
+            <span>Create Workflow</span>
+          </button>
+        }
+      />
 
       
       {workflows.length === 0 ? (
@@ -260,102 +257,95 @@ export default function WhatsAppWorkflow() {
 
       
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setIsModalOpen(false)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 animate-in fade-in zoom-in duration-200 max-h-[90vh] overflow-y-auto">
-            <h2 className="text-2xl font-bold text-neutral-800 mb-6">Create New Workflow</h2>
-            <form onSubmit={handleCreateWorkflow}>
+        <Modal
+          isOpen
+          onClose={() => setIsModalOpen(false)}
+          title="Create New Workflow"
+          hideCloseButton
+          size="md"
+        >
+          <form onSubmit={handleCreateWorkflow} className="space-y-3">
               
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Workflow Name</label>
-                <input
-                  type="text"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="e.g. Welcome Message"
-                  className="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:ring-2 focus:ring-green-500/20 focus:border-green-500 outline-none transition-all"
-                  autoFocus
-                  required
-                />
-              </div>
+            <FormField label="Workflow Name">
+              <Input
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                placeholder="e.g. Welcome Message"
+                autoFocus
+                required
+              />
+            </FormField>
 
               
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Trigger</label>
-                <select
-                  value={formData.trigger}
-                  onChange={(e) => setFormData({ ...formData, trigger: e.target.value })}
-                  className="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:ring-2 focus:ring-green-500/20 focus:border-green-500 outline-none transition-all bg-white"
-                >
-                  <option value="direct_message">On Direct Message</option>
-                  <option value="new_lead">On New Lead</option>
-                  <option value="scheduler">Scheduler</option>
-                </select>
-              </div>
+            <FormField label="Trigger">
+              <Select
+                value={formData.trigger}
+                onChange={(e) => setFormData({ ...formData, trigger: e.target.value })}
+              >
+                <option value="direct_message">On Direct Message</option>
+                <option value="new_lead">On New Lead</option>
+                <option value="scheduler">Scheduler</option>
+              </Select>
+            </FormField>
 
               
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Action</label>
-                <select
-                  value={formData.action}
-                  onChange={(e) => setFormData({ ...formData, action: e.target.value })}
-                  className="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:ring-2 focus:ring-green-500/20 focus:border-green-500 outline-none transition-all bg-white"
-                >
-                  <option value="send_template">Send Template Message</option>
-                  <option value="assign_agent">Assign to Agent</option>
-                  <option value="add_tag">Add Tag</option>
-                </select>
-              </div>
+            <FormField label="Action">
+              <Select
+                value={formData.action}
+                onChange={(e) => setFormData({ ...formData, action: e.target.value })}
+              >
+                <option value="send_template">Send Template Message</option>
+                <option value="assign_agent">Assign to Agent</option>
+                <option value="add_tag">Add Tag</option>
+              </Select>
+            </FormField>
 
               
-              {formData.action === 'send_template' && (
-                <div className="mb-6 animate-in slide-in-from-top-2">
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">Select Template</label>
-                  {loadingTemplates ? (
-                    <div className="text-sm text-neutral-500 flex items-center gap-2">
-                      <div className="w-4 h-4 border-2 border-green-500 border-t-transparent rounded-full animate-spin"></div>
-                      Loading templates...
-                    </div>
-                  ) : (
-                    <select
-                      value={formData.templateId}
-                      onChange={(e) => setFormData({ ...formData, templateId: e.target.value })}
-                      className="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:ring-2 focus:ring-green-500/20 focus:border-green-500 outline-none transition-all bg-white"
-                      required={formData.action === 'send_template'}
-                    >
-                      <option value="">Select a template...</option>
-                      {templates.map(template => (
-                        <option key={template.id} value={template.id}>
-                          {template.name} ({template.language})
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  <p className="text-xs text-neutral-500 mt-2">
-                    Select a pre-approved WhatsApp template to send.
-                  </p>
-                </div>
-              )}
+            {formData.action === 'send_template' && (
+              <FormField
+                label="Select Template"
+                hint="Select a pre-approved WhatsApp template to send."
+              >
+                {loadingTemplates ? (
+                  <div className="text-sm text-neutral-500 flex items-center gap-2">
+                    <div className="w-4 h-4 border-2 border-green-500 border-t-transparent rounded-full animate-spin"></div>
+                    Loading templates...
+                  </div>
+                ) : (
+                  <Select
+                    value={formData.templateId}
+                    onChange={(e) => setFormData({ ...formData, templateId: e.target.value })}
+                    required={formData.action === 'send_template'}
+                  >
+                    <option value="">Select a template...</option>
+                    {templates.map(template => (
+                      <option key={template.id} value={template.id}>
+                        {template.name} ({template.language})
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </FormField>
+            )}
 
-              <div className="flex gap-3 justify-end pt-4 border-t border-neutral-100">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-5 py-2.5 rounded-xl text-neutral-600 font-medium hover:bg-neutral-50 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={!formData.name.trim() || (formData.action === 'send_template' && !formData.templateId)}
-                  className="px-5 py-2.5 rounded-xl bg-green-500 text-white font-medium hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg shadow-green-500/20"
-                >
-                  Create Workflow
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="flex gap-3 justify-end pt-2 border-t border-neutral-100">
+              <Button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                variant="secondary" size="sm"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={!formData.name.trim() || (formData.action === 'send_template' && !formData.templateId)}
+                size="sm"
+              >
+                Create Workflow
+              </Button>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   );

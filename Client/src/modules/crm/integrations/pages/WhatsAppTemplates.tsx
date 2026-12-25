@@ -4,6 +4,7 @@ import Swal from 'sweetalert2';
 import { whatsappService } from '@crm/integrations/api/whatsappService';
 import type { WhatsAppTemplate } from '@crm/integrations/api/whatsappService';
 import { StatCard } from '@shared/components/StatCards';
+import { Button, FormField, Input, Modal, Select, Textarea, PageHeader } from '@shared/components/ui';
 
 interface CreateTemplateModalProps {
   isOpen: boolean;
@@ -51,177 +52,118 @@ function CreateTemplateModal({ isOpen, onClose }: CreateTemplateModalProps) {
   if (!isOpen) return null;
 
   const modalContent = (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
+    <Modal
+      isOpen
+      onClose={handleCancel}
+      title="Create WhatsApp Template"
+      subtitle="Submit a template to Meta for approval."
+      size="xl"
+    >
+      <form onSubmit={handleSubmit}>
+        <div className="p-3 space-y-3">
 
-      <div
-        className="fixed inset-0 bg-black/30 backdrop-blur-sm transition-all duration-300"
-        onClick={handleCancel}
-      />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+
+            <FormField label="Template Name" required hint="Lowercase with underscores only.">
+              <Input
+                value={formData.templateName}
+                onChange={(e) => setFormData({ ...formData, templateName: e.target.value })}
+                placeholder="e.g. shipping_update"
+                required
+              />
+            </FormField>
 
 
-      <div className="flex min-h-full items-center justify-center p-4">
-        <div
-          className="relative bg-white rounded-lg shadow-2xl w-full max-w-4xl mx-4 border border-neutral-200 max-h-[90vh] overflow-y-auto"
-          onClick={(e) => e.stopPropagation()}
-        >
+            <FormField label="Language" required>
+              <Select
+                value={formData.language}
+                onChange={(e) => setFormData({ ...formData, language: e.target.value })}
+                required
+              >
+                <option value="en_US">English (US)</option>
+                <option value="en_GB">English (UK)</option>
+                <option value="hi_IN">Hindi</option>
+                <option value="es_ES">Spanish</option>
+                <option value="fr_FR">French</option>
+              </Select>
+            </FormField>
 
-          <div className="flex items-center justify-between p-6 border-b border-neutral-200 sticky top-0 bg-white z-10">
-            <div>
-              <h2 className="text-2xl font-semibold text-neutral-800">Create WhatsApp Template</h2>
-              <p className="text-neutral-600 text-sm mt-1">Submit a template to Meta for approval.</p>
-            </div>
-            <button
-              onClick={handleCancel}
-              className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-1 hover:bg-neutral-100 rounded cursor-pointer"
-            >
-              <i className="fas fa-times text-xl"></i>
-            </button>
+
+            <FormField label="Category" required>
+              <Select
+                value={formData.category}
+                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                required
+              >
+                <option value="UTILITY">Utility</option>
+                <option value="MARKETING">Marketing</option>
+                <option value="AUTHENTICATION">Authentication</option>
+              </Select>
+            </FormField>
           </div>
 
 
-          <form onSubmit={handleSubmit}>
-            <div className="p-6 space-y-6">
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">
-                    Template Name <span className="text-error">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.templateName}
-                    onChange={(e) => setFormData({ ...formData, templateName: e.target.value })}
-                    placeholder="e.g. shipping_update"
-                    className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                    required
-                  />
-                  <p className="text-xs text-neutral-500 mt-1">Lowercase with underscores only.</p>
-                </div>
+          <FormField
+            label={<>Header <span className="text-neutral-500 text-xs">(optional)</span></>}
+          >
+            <Input
+              value={formData.header}
+              onChange={(e) => setFormData({ ...formData, header: e.target.value })}
+              placeholder="e.g. Order update"
+            />
+          </FormField>
 
 
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">
-                    Language <span className="text-error">*</span>
-                  </label>
-                  <select
-                    value={formData.language}
-                    onChange={(e) => setFormData({ ...formData, language: e.target.value })}
-                    className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                    required
-                  >
-                    <option value="en_US">English (US)</option>
-                    <option value="en_GB">English (UK)</option>
-                    <option value="hi_IN">Hindi</option>
-                    <option value="es_ES">Spanish</option>
-                    <option value="fr_FR">French</option>
-                  </select>
-                </div>
+          <FormField label="Body" required>
+            <Textarea
+              value={formData.body}
+              onChange={(e) => setFormData({ ...formData, body: e.target.value })}
+              placeholder="Hello {{1}}, your order {{2}} is shipped."
+              rows={4}
+              required
+              className="resize-none"
+            />
+          </FormField>
 
 
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">
-                    Category <span className="text-error">*</span>
-                  </label>
-                  <select
-                    value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                    required
-                  >
-                    <option value="UTILITY">Utility</option>
-                    <option value="MARKETING">Marketing</option>
-                    <option value="AUTHENTICATION">Authentication</option>
-                  </select>
-                </div>
-              </div>
+          <FormField label="Body Example Params (comma separated)">
+            <Input
+              value={formData.bodyExampleParams}
+              onChange={(e) => setFormData({ ...formData, bodyExampleParams: e.target.value })}
+              placeholder="John, 12345"
+            />
+          </FormField>
 
 
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">
-                  Header <span className="text-neutral-500 text-xs">(optional)</span>
-                </label>
-                <input
-                  type="text"
-                  value={formData.header}
-                  onChange={(e) => setFormData({ ...formData, header: e.target.value })}
-                  placeholder="e.g. Order update"
-                  className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                />
-              </div>
+          <FormField
+            label={<>Footer <span className="text-neutral-500 text-xs">(optional)</span></>}
+          >
+            <Input
+              value={formData.footer}
+              onChange={(e) => setFormData({ ...formData, footer: e.target.value })}
+              placeholder="Thank you!"
+            />
+          </FormField>
 
 
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">
-                  Body <span className="text-error">*</span>
-                </label>
-                <textarea
-                  value={formData.body}
-                  onChange={(e) => setFormData({ ...formData, body: e.target.value })}
-                  placeholder="Hello {{1}}, your order {{2}} is shipped."
-                  rows={4}
-                  className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none"
-                  required
-                />
-              </div>
-
-
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">
-                  Body Example Params (comma separated)
-                </label>
-                <input
-                  type="text"
-                  value={formData.bodyExampleParams}
-                  onChange={(e) => setFormData({ ...formData, bodyExampleParams: e.target.value })}
-                  placeholder="John, 12345"
-                  className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                />
-              </div>
-
-
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">
-                  Footer <span className="text-neutral-500 text-xs">(optional)</span>
-                </label>
-                <input
-                  type="text"
-                  value={formData.footer}
-                  onChange={(e) => setFormData({ ...formData, footer: e.target.value })}
-                  placeholder="Thank you!"
-                  className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                />
-              </div>
-
-
-              <div className="bg-info-light border border-info/20 rounded-lg p-4">
-                <p className="text-sm text-neutral-700">
-                  Meta will review the template. Status will update once approved or rejected.
-                </p>
-              </div>
-            </div>
-
-
-            <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-200 flex gap-3 justify-end">
-              <button
-                type="button"
-                onClick={handleCancel}
-                className="px-6 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-500 focus:ring-offset-2 transition-colors duration-200"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-6 py-2 text-sm font-medium text-white bg-primary rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-200 flex items-center"
-              >
-                <i className="fas fa-paper-plane mr-2"></i>
-                Submit for Approval
-              </button>
-            </div>
-          </form>
+          <div className="bg-info-light border border-info/20 rounded-lg p-3">
+            <p className="text-sm text-neutral-700">
+              Meta will review the template. Status will update once approved or rejected.
+            </p>
+          </div>
         </div>
-      </div>
-    </div>
+
+
+        <div className="px-3 py-2 bg-neutral-50 border-t border-neutral-200 flex gap-3 justify-end">
+          <Button variant="secondary" size="sm" onClick={handleCancel}>
+            Cancel
+          </Button>
+          <Button size="sm" icon="fas fa-paper-plane" type="submit">
+            Submit for Approval
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 
   return createPortal(modalContent, document.body);
@@ -343,17 +285,11 @@ export default function WhatsAppTemplates() {
   return (
     <div className="mx-auto w-full max-w-7xl">
 
-      <div className="mb-8">
-        <div className="flex items-center mb-2">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fab fa-whatsapp text-white text-xl"></i>
-          </div>
-          <h1 className="text-4xl font-bold text-neutral-800">WhatsApp Templates</h1>
-        </div>
-        <p className="text-neutral-600 text-lg">
-          View all your approved templates from Meta.
-        </p>
-      </div>
+      <PageHeader
+        title="WhatsApp Templates"
+        subtitle="View all your approved templates from Meta."
+        icon="fab fa-whatsapp"
+      />
 
 
       <div className="flex justify-end gap-1 mb-8">
@@ -453,32 +389,22 @@ export default function WhatsAppTemplates() {
 
 
       <div className="flex gap-4 mb-6">
-        <div className="flex-1">
-          <label className="block text-sm font-medium text-neutral-700 mb-2">Status</label>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-          >
+        <FormField label="Status" className="flex-1">
+          <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="all">All</option>
             <option value="approved">Approved</option>
             <option value="pending">Pending</option>
             <option value="rejected">Rejected</option>
-          </select>
-        </div>
-        <div className="flex-1">
-          <label className="block text-sm font-medium text-neutral-700 mb-2">Category</label>
-          <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-          >
+          </Select>
+        </FormField>
+        <FormField label="Category" className="flex-1">
+          <Select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
             <option value="all">All</option>
             <option value="marketing">Marketing</option>
             <option value="utility">Utility</option>
             <option value="authentication">Authentication</option>
-          </select>
-        </div>
+          </Select>
+        </FormField>
       </div>
 
 

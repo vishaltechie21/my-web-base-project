@@ -5,6 +5,7 @@ import { useGoogleAdsAccount, useGoogleAdsBiddingStrategies, useGoogleAdsSync } 
 import { GoogleAdsManagementService } from '@crm/google-ads/api/GoogleAdsManagementService';
 import GoogleAdsEmptyState from '@crm/google-ads/components/GoogleAdsEmptyState';
 import GoogleAdsSyncIndicator from '@crm/google-ads/components/GoogleAdsSyncIndicator';
+import { PageHeader } from '@shared/components/ui';
 
 type SortField = 'biddingStrategyType' | 'campaignCount' | 'totalBudgetMicros' | 'totalImpressions' | 'totalClicks' | 'totalCostMicros' | 'totalConversions' | 'avgCtr';
 
@@ -147,15 +148,11 @@ export default function GoogleAdsBiddingStrategies() {
   return (
     <div className="mx-auto w-full max-w-7xl">
       
-      <div className="flex items-start mb-8">
-        <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-          <i className="fas fa-dollar-sign text-white text-xl"></i>
-        </div>
-        <div className="flex-1">
-          <h1 className="text-4xl font-bold text-neutral-800 mb-2">Bidding Strategies</h1>
-          <p className="text-neutral-600 text-lg">View your bidding strategies and their performance</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Bidding Strategies"
+        subtitle="View your bidding strategies and their performance"
+        icon="fas fa-dollar-sign"
+      />
 
       
       <div className="mb-6">

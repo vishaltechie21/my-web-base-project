@@ -118,32 +118,6 @@ export default function LeadSourceStats({
     }
   }
 
-  const getSourceColor = (source: string) => {
-    switch (source.toLowerCase()) {
-      case 'meta':
-        return 'bg-transparent'
-      case 'google':
-        return 'bg-transparent'
-      case 'website':
-        return 'bg-transparent' // Transparent background for logo
-      case 'tata tele':
-        return 'bg-transparent'
-      case 'housing':
-        return 'bg-transparent'
-      case 'callerdesk':
-        return 'bg-transparent'
-      case 'ivrwale':
-        return 'bg-transparent'
-      case 'manual entry':
-        return 'bg-gradient-warning text-white' // Color for manual entry
-      case 'excel import':
-        return 'bg-gradient-success text-white' // Color for excel import
-      case 'other':
-        return 'bg-gradient-to-r from-gray-500 to-gray-600 text-white'
-      default:
-        return 'bg-gradient-primary text-white'
-    }
-  }
 
   const getSourceGradient = (source: string) => {
     switch (source.toLowerCase()) {

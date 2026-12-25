@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { whatsappService } from '@crm/integrations/api/whatsappService';
+import { PageHeader } from '@shared/components/ui';
 
 interface WhatsAppData {
     id: string;
@@ -40,17 +41,11 @@ export default function WhatsAppHistory() {
     return (
         <div className="mx-auto w-full max-w-7xl">
             
-            <div className="mb-8">
-                <div className="flex items-center mb-2">
-                    <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                        <i className="fab fa-whatsapp text-white text-xl"></i>
-                    </div>
-                    <h1 className="text-4xl font-bold text-neutral-800">WhatsApp Data Management</h1>
-                </div>
-                <p className="text-neutral-600 text-lg">
-                    Manage your WhatsApp lead data and history.
-                </p>
-            </div>
+            <PageHeader
+              title="WhatsApp Data Management"
+              subtitle="Manage your WhatsApp lead data and history."
+              icon="fab fa-whatsapp"
+            />
 
             
             <div className="mb-6 flex justify-between items-center">

@@ -10,6 +10,7 @@ import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable
 import { StatCardRow } from '@shared/components/StatCards'
 import StatusBadge from '@shared/components/ui/StatusBadge'
 import { EmptyState } from '@shared/components/ui/EmptyState'
+import { Modal } from '@shared/components/ui'
 
 export type UnifiedRequestType = 'leave' | 'ticket' | 'attendance' | 'profile'
 export type UnifiedStatus = 'pending' | 'approved' | 'rejected' | 'in_progress' | 'cancelled'
@@ -342,73 +343,62 @@ export default function MyRequests() {
 
       {/* Request Details Responsive Modal */}
       {activeRequest && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-lg rounded-t-2xl sm:rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
+        <Modal
+          isOpen
+          onClose={() => setActiveRequest(null)}
+          title={activeRequest.title}
+          subtitle={<>Reference ID: {activeRequest.referenceId}</>}
+          size="md"
+          closeOnBackdrop={false}
+        >
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3 p-3 rounded-lg bg-neutral-50 text-xs">
               <div>
-                <h3 className="text-base font-bold text-neutral-900">
-                  {activeRequest.title}
-                </h3>
-                <p className="text-xs text-neutral-500 mt-0.5">Reference ID: {activeRequest.referenceId}</p>
+                <p className="text-neutral-400">Request Type</p>
+                <p className="font-semibold text-neutral-900 capitalize mt-0.5">
+                  {activeRequest.type} ({activeRequest.category})
+                </p>
               </div>
+              <div>
+                <p className="text-neutral-400">Applied Date</p>
+                <p className="font-semibold text-neutral-900 mt-0.5">
+                  {new Date(activeRequest.appliedDate).toLocaleString()}
+                </p>
+              </div>
+              <div>
+                <p className="text-neutral-400">Status</p>
+                <div className="mt-1">
+                  <StatusBadge label={activeRequest.status.toUpperCase()} tone="teal" />
+                </div>
+              </div>
+              <div>
+                <p className="text-neutral-400">Reviewer / Approver</p>
+                <p className="font-semibold text-neutral-900 mt-0.5">
+                  {activeRequest.approver || '—'}
+                </p>
+              </div>
+            </div>
+
+            {activeRequest.reason && (
+              <div className="p-3 rounded-lg bg-neutral-50 text-xs space-y-1">
+                <p className="font-semibold text-neutral-700">Reason / Description:</p>
+                <p className="text-neutral-600 whitespace-pre-wrap leading-relaxed">
+                  {activeRequest.reason}
+                </p>
+              </div>
+            )}
+
+            <div className="flex justify-end pt-2">
               <button
                 type="button"
                 onClick={() => setActiveRequest(null)}
-                className="p-2 text-neutral-400 hover:text-neutral-600 rounded-lg cursor-pointer"
+                className="px-4 py-2 rounded-lg text-xs font-semibold text-neutral-600 hover transition cursor-pointer"
               >
-                <i className="fa-solid fa-xmark" />
+                Close
               </button>
             </div>
-
-            <div className="space-y-4 pt-4">
-              <div className="grid grid-cols-2 gap-3 p-4 rounded-xl bg-neutral-50 text-xs">
-                <div>
-                  <p className="text-neutral-400">Request Type</p>
-                  <p className="font-semibold text-neutral-900 capitalize mt-0.5">
-                    {activeRequest.type} ({activeRequest.category})
-                  </p>
-                </div>
-                <div>
-                  <p className="text-neutral-400">Applied Date</p>
-                  <p className="font-semibold text-neutral-900 mt-0.5">
-                    {new Date(activeRequest.appliedDate).toLocaleString()}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-neutral-400">Status</p>
-                  <div className="mt-1">
-                    <StatusBadge label={activeRequest.status.toUpperCase()} tone="teal" />
-                  </div>
-                </div>
-                <div>
-                  <p className="text-neutral-400">Reviewer / Approver</p>
-                  <p className="font-semibold text-neutral-900 mt-0.5">
-                    {activeRequest.approver || '—'}
-                  </p>
-                </div>
-              </div>
-
-              {activeRequest.reason && (
-                <div className="p-4 rounded-xl bg-neutral-50 text-xs space-y-1">
-                  <p className="font-semibold text-neutral-700">Reason / Description:</p>
-                  <p className="text-neutral-600 whitespace-pre-wrap leading-relaxed">
-                    {activeRequest.reason}
-                  </p>
-                </div>
-              )}
-
-              <div className="flex justify-end pt-2">
-                <button
-                  type="button"
-                  onClick={() => setActiveRequest(null)}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold text-neutral-600 hover transition cursor-pointer"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import { useState, useMemo } from 'react'
 import type { CrmUserProfile } from '@shared/types/user'
 import type { AttendanceRecord, WorkingShift } from '@hrms/types'
 import type { LeaveRequest } from '@hrms/types'
@@ -41,7 +41,7 @@ export default function MonthlyAttendanceSpreadsheet({
   const [selectedShiftFilter, setSelectedShiftFilter] = useState<string>('all')
 
   // Parse Year and Month
-  const { year, month, daysInMonth, dayList } = useMemo(() => {
+  const { year, month, dayList } = useMemo(() => {
     const [yStr, mStr] = selectedMonth.split('-')
     const y = parseInt(yStr, 10) || new Date().getFullYear()
     const m = parseInt(mStr, 10) || new Date().getMonth() + 1

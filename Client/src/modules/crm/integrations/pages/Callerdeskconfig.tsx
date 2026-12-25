@@ -3,6 +3,7 @@ import { API_BASE_URL, PRODUCTION_API_BASE_URL } from '@core/http/api';
 import { supabase } from '@core/supabase/client';
 import { useProfile } from '@shared/hooks/useProfile';
 import { callerdeskAPI } from '@crm/calls/api/callerdesk-api';
+import { Button, FormField, Input, PageHeader, Modal } from '@shared/components/ui';
 
 interface CallerDeskConfig {
   id?: string;
@@ -341,27 +342,12 @@ export default function CallerDeskConfig() {
   return (
     <div className="mx-auto w-full max-w-7xl relative">
       
-      <div className="mb-8">
-        <div className="flex items-center mb-6">
-          <button
-            onClick={() => window.history.back()}
-            className="mr-4 p-2 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors duration-200"
-          >
-            <i className="fas fa-arrow-left text-xl"></i>
-          </button>
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-headset text-white text-xl"></i>
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">CallerDesk Configuration</h1>
-              <p className="text-neutral-600 text-lg">
-                Configure your CallerDesk integration for call management
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="CallerDesk Configuration"
+        subtitle="Configure your CallerDesk integration for call management"
+        icon="fas fa-headset"
+        onBack={() => window.history.back()}
+      />
 
       
       {error && (
@@ -423,112 +409,67 @@ export default function CallerDeskConfig() {
 
         <div className="space-y-6">
           
-          <div>
-            <label className="block text-sm font-semibold text-neutral-700 mb-2">
-              <i className="fas fa-key text-primary mr-2"></i>
-              API Key *
-            </label>
-            <input
-              type="text"
+          <FormField label="API Key" required hint="Your API key from CallerDesk dashboard">
+            <Input
               value={formData.api_key}
               onChange={(e) => handleInputChange('api_key', e.target.value)}
-              className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
               placeholder="Enter your CallerDesk API Key"
             />
-            <p className="text-xs text-neutral-500 mt-1">
-              Your API key from CallerDesk dashboard
-            </p>
-          </div>
+          </FormField>
 
           
-          <div>
-            <label className="block text-sm font-semibold text-neutral-700 mb-2">
-              <i className="fas fa-lock text-primary mr-2"></i>
-              API Secret *
-            </label>
-            <input
+          <FormField label="API Secret" required hint="Your API secret from CallerDesk dashboard">
+            <Input
               type="password"
               value={formData.api_secret}
               onChange={(e) => handleInputChange('api_secret', e.target.value)}
-              className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
               placeholder="Enter your CallerDesk API Secret"
             />
-            <p className="text-xs text-neutral-500 mt-1">
-              Your API secret from CallerDesk dashboard
-            </p>
-          </div>
+          </FormField>
 
           
-          <div>
-            <label className="block text-sm font-semibold text-neutral-700 mb-2">
-              <i className="fas fa-link text-primary mr-2"></i>
-              Integration Key *
-            </label>
-            <input
-              type="text"
+          <FormField
+            label="Integration Key"
+            required
+            hint="Your Integration Key from CallerDesk API Key page"
+          >
+            <Input
               value={formData.integration_key}
               onChange={(e) => handleInputChange('integration_key', e.target.value)}
-              className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
               placeholder="Enter your CallerDesk Integration Key"
             />
-            <p className="text-xs text-neutral-500 mt-1">
-              Your Integration Key from CallerDesk API Key page
-            </p>
-          </div>
+          </FormField>
 
           
-          <div>
-            <label className="block text-sm font-semibold text-neutral-700 mb-2">
-              <i className="fas fa-user text-primary mr-2"></i>
-              Login ID
-            </label>
-            <input
-              type="text"
+          <FormField label="Login ID" hint="Your Login ID from CallerDesk API Key page (usually 0)">
+            <Input
               value={formData.login_id}
               onChange={(e) => handleInputChange('login_id', e.target.value)}
-              className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
               placeholder="Enter your CallerDesk Login ID (optional)"
             />
-            <p className="text-xs text-neutral-500 mt-1">
-              Your Login ID from CallerDesk API Key page (usually 0)
-            </p>
-          </div>
+          </FormField>
 
           
-          <div>
-            <label className="block text-sm font-semibold text-neutral-700 mb-2">
-              <i className="fas fa-id-card text-primary mr-2"></i>
-              Account ID *
-            </label>
-            <input
-              type="text"
+          <FormField label="Account ID" required hint="Your account identifier from CallerDesk">
+            <Input
               value={formData.account_id}
               onChange={(e) => handleInputChange('account_id', e.target.value)}
-              className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
               placeholder="Enter your CallerDesk Account ID"
             />
-            <p className="text-xs text-neutral-500 mt-1">
-              Your account identifier from CallerDesk
-            </p>
-          </div>
+          </FormField>
 
           
-          <div>
-            <label className="block text-sm font-semibold text-neutral-700 mb-2">
-              <i className="fas fa-phone text-primary mr-2"></i>
-              Phone Number *
-            </label>
-            <input
-              type="text"
+          <FormField
+            label="Phone Number"
+            required
+            hint="The phone number assigned to your CallerDesk account"
+          >
+            <Input
               value={formData.phone_number}
               onChange={(e) => handleInputChange('phone_number', e.target.value)}
-              className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
               placeholder="Enter your CallerDesk phone number"
             />
-            <p className="text-xs text-neutral-500 mt-1">
-              The phone number assigned to your CallerDesk account
-            </p>
-          </div>
+          </FormField>
 
           
           <div>
@@ -741,78 +682,60 @@ export default function CallerDeskConfig() {
 
       
       {showTestCallModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6 relative">
-            <button
-              onClick={() => setShowTestCallModal(false)}
-              className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-600"
-            >
-              <i className="fas fa-times text-xl"></i>
-            </button>
+        <Modal
+          isOpen
+          onClose={() => setShowTestCallModal(false)}
+          title="Test Verification Call"
+          subtitle="Enter numbers to initiate a test call. The &quot;Agent Number&quot; will be called first, followed by the &quot;Customer Number&quot;."
+          icon="fas fa-phone-volume"
+          size="sm"
+          closeOnBackdrop={false}
+        >
+          <div className="space-y-4">
+            <FormField label="Agent Number (Source)">
+              <Input
+                value={testAgentNumber}
+                onChange={(e) => setTestAgentNumber(e.target.value)}
+                placeholder="e.g. 9876543210"
+              />
+            </FormField>
 
-            <h3 className="text-xl font-bold text-neutral-900 mb-4">
-              <i className="fas fa-phone-volume text-primary mr-2"></i>
-              Test Verification Call
-            </h3>
-            <p className="text-neutral-600 mb-6 text-sm">
-              Enter numbers to initiate a test call. The "Agent Number" will be called first, followed by the "Customer Number".
-            </p>
+            <FormField label="Customer Number (Destination)">
+              <Input
+                value={testCustomerNumber}
+                onChange={(e) => setTestCustomerNumber(e.target.value)}
+                placeholder="e.g. 9876543210"
+              />
+            </FormField>
 
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-semibold text-neutral-700 mb-1">
-                  Agent Number (Source)
-                </label>
-                <input
-                  type="text"
-                  value={testAgentNumber}
-                  onChange={(e) => setTestAgentNumber(e.target.value)}
-                  placeholder="e.g. 9876543210"
-                  className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-neutral-700 mb-1">
-                  Customer Number (Destination)
-                </label>
-                <input
-                  type="text"
-                  value={testCustomerNumber}
-                  onChange={(e) => setTestCustomerNumber(e.target.value)}
-                  placeholder="e.g. 9876543210"
-                  className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                />
-              </div>
-
-              <div className="pt-4 flex gap-3">
-                <button
-                  onClick={() => setShowTestCallModal(false)}
-                  className="flex-1 py-3 px-4 bg-neutral-100 text-neutral-700 font-semibold rounded-lg hover:bg-neutral-200 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleInitiateTestCall}
-                  disabled={testCallLoading || !testAgentNumber || !testCustomerNumber}
-                  className="flex-1 py-3 px-4 bg-primary text-white font-semibold rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center transition-colors"
-                >
-                  {testCallLoading ? (
-                    <>
-                      <i className="fas fa-spinner fa-spin mr-2"></i>
-                      Calling...
-                    </>
-                  ) : (
-                    <>
-                      <i className="fas fa-phone mr-2"></i>
-                      Call Now
-                    </>
-                  )}
-                </button>
-              </div>
+            <div className="pt-4 flex gap-3">
+              <button
+                onClick={() => setShowTestCallModal(false)}
+                className="flex-1 py-3 px-4 bg-neutral-100 text-neutral-700 font-semibold rounded-lg hover:bg-neutral-200 transition-colors"
+              >
+                Cancel
+              </button>
+              <Button
+                size="sm"
+                onClick={handleInitiateTestCall}
+                disabled={testCallLoading || !testAgentNumber || !testCustomerNumber}
+                className="flex-1"
+              >
+                {testCallLoading ? (
+                  <>
+                    <i className="fas fa-spinner fa-spin mr-2"></i>
+                    Calling...
+                  </>
+                ) : (
+                  <>
+                    <i className="fas fa-phone mr-2"></i>
+                    Call Now
+                  </>
+                )}
+              </Button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

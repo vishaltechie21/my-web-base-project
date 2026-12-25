@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import type { CrmUserProfile } from '@shared/types/user'
 import type { Database } from '@shared/types/db'
 import { getRoleBasedRoute } from '@shared/utils/roleBasedRoutes'

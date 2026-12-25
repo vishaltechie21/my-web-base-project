@@ -4,6 +4,7 @@ import { BiometricService } from '@hrms/attendance/api/biometricService'
 import { PageHeader } from '@shared/components/ui/PageHeader'
 import type { BiometricDevice, BiometricSyncLog } from '@hrms/types'
 import Swal from 'sweetalert2'
+import { Button, FormField, Input, Modal, ModalActions, Select } from '@shared/components/ui'
 
 interface ApiPayloadLog {
   id: string
@@ -439,105 +440,84 @@ export default function BiometricIntegration() {
 
       
       {showDeviceForm && (
-        <div
-          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
-          onClick={() => void handleCloseDeviceForm()}
+        <Modal
+          isOpen
+          onClose={() => void handleCloseDeviceForm()}
+          title="Add Biometric Device"
+          size="lg"
+          footer={
+            <ModalActions>
+              <Button variant="secondary" size="sm" onClick={() => setShowDeviceForm(false)}>
+                Cancel
+              </Button>
+              <Button size="sm" onClick={handleSaveDevice}>
+                Save Device
+              </Button>
+            </ModalActions>
+          }
         >
-          <div
-            className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-2xl font-bold text-neutral-900">Add Biometric Device</h2>
-              <button
-                onClick={() => void handleCloseDeviceForm()}
-                className="text-neutral-500 hover:text-neutral-700 cursor-pointer"
-                aria-label="Close device form"
+          <div className="space-y-3">
+            <FormField label="Device Name">
+              <Input
+                value={deviceForm.device_name}
+                onChange={(e) => setDeviceForm({ ...deviceForm, device_name: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Device Serial Number">
+              <Input
+                value={deviceForm.device_id}
+                onChange={(e) => setDeviceForm({ ...deviceForm, device_id: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Device Type">
+              <Select
+                value={deviceForm.device_type}
+                onChange={(e) => setDeviceForm({ ...deviceForm, device_type: e.target.value })}
               >
-                <i className="fas fa-times text-xl"></i>
-              </button>
-            </div>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Device Name</label>
-                <input
-                  type="text"
-                  value={deviceForm.device_name}
-                  onChange={(e) => setDeviceForm({ ...deviceForm, device_name: e.target.value })}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Device Serial Number</label>
-                <input
-                  type="text"
-                  value={deviceForm.device_id}
-                  onChange={(e) => setDeviceForm({ ...deviceForm, device_id: e.target.value })}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Device Type</label>
-                <select
-                  value={deviceForm.device_type}
-                  onChange={(e) => setDeviceForm({ ...deviceForm, device_type: e.target.value })}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                >
-                  <option value="">Select type</option>
-                  <option value="zkt">ZKTeco</option>
-                  <option value="real-time">Real-time</option>
-                  <option value="api_based">API Based</option>
-                </select>
-              </div>
-            </div>
+                <option value="">Select type</option>
+                <option value="zkt">ZKTeco</option>
+                <option value="real-time">Real-time</option>
+                <option value="api_based">API Based</option>
+              </Select>
+            </FormField>
             {['api_based', 'zkt', 'real-time'].includes(deviceForm.device_type) && (
               <>
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">API Endpoint</label>
-                  <input
-                    type="text"
+                <FormField label="API Endpoint">
+                  <Input
                     value={deviceForm.api_endpoint}
                     onChange={(e) => setDeviceForm({ ...deviceForm, api_endpoint: e.target.value })}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     placeholder="http://168.220.248.132:314/iclock/WebAPIService.asmx"
                   />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-neutral-700 mb-2">Username</label>
-                    <input
-                      type="text"
+                </FormField>
+                <div className="grid grid-cols-2 gap-3">
+                  <FormField label="Username">
+                    <Input
                       value={deviceForm.username}
                       onChange={(e) => setDeviceForm({ ...deviceForm, username: e.target.value })}
-                      className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                       placeholder="admin"
                     />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-neutral-700 mb-2">Password</label>
-                    <input
+                  </FormField>
+                  <FormField label="Password">
+                    <Input
                       type="password"
                       value={deviceForm.password}
                       onChange={(e) => setDeviceForm({ ...deviceForm, password: e.target.value })}
-                      className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                       placeholder="••••••••"
                     />
-                  </div>
+                  </FormField>
                 </div>
               </>
             )}
-            <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">Sync Frequency</label>
-              <select
+            <FormField label="Sync Frequency">
+              <Select
                 value={deviceForm.sync_frequency}
                 onChange={(e) => setDeviceForm({ ...deviceForm, sync_frequency: e.target.value as 'realtime' | 'hourly' | 'daily' })}
-                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               >
                 <option value="realtime">Real-time</option>
                 <option value="hourly">Hourly</option>
                 <option value="daily">Daily</option>
-              </select>
-            </div>
+              </Select>
+            </FormField>
             <div className="flex items-center">
               <input
                 type="checkbox"
@@ -547,22 +527,8 @@ export default function BiometricIntegration() {
               />
               <label className="ml-2 text-sm text-neutral-700">Active</label>
             </div>
-            <div className="flex justify-end space-x-3">
-              <button
-                onClick={() => setShowDeviceForm(false)}
-                className="px-4 py-2 border border-neutral-300 rounded-lg hover:bg-neutral-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSaveDevice}
-                className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90"
-              >
-                Save Device
-              </button>
-            </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

@@ -28,10 +28,14 @@ interface ControlExtras {
   trailing?: React.ReactNode;
 }
 
-export type InputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'> & ControlExtras;
+export type InputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size' | 'prefix'> &
+  ControlExtras & {
+    /** Fixed text joined to the left edge, such as a country code. */
+    prefix?: string;
+  };
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { invalid = false, icon, trailing, className, ...rest },
+  { invalid = false, icon, trailing, prefix, className, onWheel, ...rest },
   ref
 ) {
   const density = useFormDensity();
@@ -41,16 +45,33 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       ref={ref}
       aria-invalid={invalid || undefined}
       {...rest}
+      onWheel={(event) => {
+        // Scrolling the page must not change a focused number.
+        if (rest.type === 'number') event.currentTarget.blur();
+        onWheel?.(event);
+      }}
       className={cn(
         CONTROL_BASE,
         CONTROL_DENSITY[density],
         invalid && CONTROL_ERROR,
         icon && 'pl-8',
         trailing ? 'pr-9' : null,
+        prefix && 'rounded-l-none',
         className
       )}
     />
   );
+
+  if (prefix) {
+    return (
+      <div className="flex">
+        <span className="inline-flex shrink-0 items-center rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 px-2.5 text-xs font-medium text-neutral-600">
+          {prefix}
+        </span>
+        {control}
+      </div>
+    );
+  }
 
   if (!icon && !trailing) return control;
 

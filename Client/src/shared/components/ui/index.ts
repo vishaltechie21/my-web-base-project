@@ -35,6 +35,8 @@ export type { ConfirmDialogProps } from './ConfirmDialog';
 // Forms — layout
 export { Form, FormSection, FormGrid, FormFieldSpan, FormActions } from './FormLayout';
 export type { FormProps, FormSectionProps, FormGridProps, FormActionsProps } from './FormLayout';
+export { EntryForm } from './EntryForm';
+export type { EntryFormProps } from './EntryForm';
 export { FormField } from './FormField';
 export type { FormFieldProps } from './FormField';
 

@@ -4,6 +4,7 @@ import { usePayslipDetail } from '../hooks/usePayrollQueries';
 import { PayslipService } from '../api/payslipService';
 import { generateDynamicPayslipPDF } from '../utils/payslipPdfGenerator';
 import { numberToWords } from '../engine/words';
+import { Button } from '@shared/components/ui';
 
 interface PayslipModalProps {
   runEmployeeId: string | null;
@@ -105,24 +106,19 @@ export default function PayslipModal({
                 Audit Trace
               </button>
             )}
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="fas fa-print"
               onClick={handlePrint}
               disabled={!detail}
-              className="px-3 py-1.5 rounded-lg bg-white border border-neutral-200 hover:bg-neutral-50 text-neutral-700 text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
-              <i className="fas fa-print mr-1.5" />
               Print
-            </button>
-            <button
-              type="button"
-              onClick={handleDownloadPdf}
-              disabled={!detail || downloading}
-              className="px-3.5 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50"
-            >
+            </Button>
+            <Button size="sm" onClick={handleDownloadPdf} disabled={!detail || downloading}>
               <i className={`fas ${downloading ? 'fa-spinner fa-spin' : 'fa-file-pdf'}`} />
               <span>Download PDF</span>
-            </button>
+            </Button>
             <button
               type="button"
               onClick={onClose}

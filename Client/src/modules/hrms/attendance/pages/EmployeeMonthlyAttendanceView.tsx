@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import { useState, useMemo } from 'react'
 import type { CrmUserProfile } from '@shared/types/user'
 import type { AttendanceRecord, WorkingShift, LeaveRequest } from '@hrms/types'
 import Swal from 'sweetalert2'
@@ -43,7 +43,6 @@ export default function EmployeeMonthlyAttendanceView({
   selectedMonth,
   onMonthChange,
   monthOptions,
-  shifts = [],
   viewMode,
   onViewModeChange,
 }: EmployeeMonthlyAttendanceViewProps) {
@@ -54,7 +53,7 @@ export default function EmployeeMonthlyAttendanceView({
   }, [employees, currentEmpId])
 
   // Parse Month and Year
-  const { year, month, daysInMonth, firstDayOfWeek, monthLabel } = useMemo(() => {
+  const { year, month, daysInMonth, firstDayOfWeek } = useMemo(() => {
     const [yStr, mStr] = selectedMonth.split('-')
     const y = parseInt(yStr, 10) || new Date().getFullYear()
     const m = parseInt(mStr, 10) || new Date().getMonth() + 1
@@ -362,7 +361,7 @@ export default function EmployeeMonthlyAttendanceView({
   }
 
   // Pill badge render
-  const renderCellBadge = (status: CalendarDayData['status'], text: string) => {
+  const renderCellBadge = (status: CalendarDayData['status']) => {
     switch (status) {
       case 'present':
         return <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-1 rounded">P</span>
@@ -614,7 +613,7 @@ export default function EmployeeMonthlyAttendanceView({
                     >
                       {day.dayNum}
                     </span>
-                    {renderCellBadge(day.status, day.badgeText)}
+                    {renderCellBadge(day.status)}
                   </div>
 
                   {/* Bottom row: punches or status description */}

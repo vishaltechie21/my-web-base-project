@@ -45,6 +45,7 @@ import { canUserAssignLead, canUserEditLead, canUserEditLeadStatus, hasTeamWideL
 import { usePermissions } from '@core/auth/permissions-context'
 import { useActivityLog } from '@shared/hooks/useActivityLog'
 import { hasPermissionSync } from '@shared/utils/permissions'
+import { FormField, Input } from '@shared/components/ui'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ content, className = "", maxLength = 20, children }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -2236,120 +2237,97 @@ export default function LeadProfile() {
                 const digits = extractWhatsappDigits(currentValue)
 
                 return (
-                    <div>
-                        <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
-                        <div className="flex rounded-lg shadow-sm">
-                            <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
-                                +91
-                            </span>
-                            <input
-                                type="tel"
-                                value={digits}
-                                onChange={(e) => {
-                                    const nextDigits = sanitizeWhatsappInputDigits(e.target.value)
-                                    setFormData(prev => prev ? ({
-                                        ...prev,
-                                        [fieldName]: buildWhatsappValue(nextDigits)
-                                    }) : prev)
-                                    if (formErrors?.[fieldName]) {
-                                        setFormErrors(prev => {
-                                            const newErrors = { ...prev }
-                                            delete newErrors[fieldName]
-                                            return newErrors
-                                        })
-                                    }
-                                }}
-                                onBlur={(e) => {
-                                    const error = validateField(fieldName, buildWhatsappValue(extractWhatsappDigits(e.target.value)) || '')
-                                    if (error) {
-                                        setFormErrors(prev => ({ ...prev, [fieldName]: error }))
-                                    } else {
-                                        setFormErrors(prev => {
-                                            const newErrors = { ...prev }
-                                            delete newErrors[fieldName]
-                                            return newErrors
-                                        })
-                                    }
-                                }}
-                                maxLength={10}
-                                placeholder="9876543210"
-                                title={digits}
-                                className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${formErrors?.[fieldName]
-                                    ? 'border-error focus:ring-error focus:border-error'
-                                    : 'border-neutral-300'
-                                    }`}
-                                aria-invalid={!!formErrors?.[fieldName]}
-                                aria-describedby={formErrors?.[fieldName] ? `${fieldName}-error` : undefined}
-                            />
-                        </div>
-                        {formErrors?.[fieldName] && (
-                            <p id={`${fieldName}-error`} className="mt-1 text-xs text-error" role="alert">
-                                {formErrors[fieldName]}
-                            </p>
-                        )}
-                        {!formErrors?.[fieldName] && (
-                            <p className="mt-1 text-xs text-neutral-500">Enter up to 10 digits.</p>
-                        )}
-                    </div>
+                    <FormField
+                      label={label}
+                      error={(formErrors?.[fieldName]) ? formErrors[fieldName] : undefined}
+                    >
+                      <Input
+                        type="tel"
+                        value={digits}
+                        onChange={(e) => {
+                            const nextDigits = sanitizeWhatsappInputDigits(e.target.value)
+                            setFormData(prev => prev ? ({
+                                ...prev,
+                                [fieldName]: buildWhatsappValue(nextDigits)
+                            }) : prev)
+                            if (formErrors?.[fieldName]) {
+                                setFormErrors(prev => {
+                                    const newErrors = { ...prev }
+                                    delete newErrors[fieldName]
+                                    return newErrors
+                                })
+                            }
+                        }}
+                        onBlur={(e) => {
+                            const error = validateField(fieldName, buildWhatsappValue(extractWhatsappDigits(e.target.value)) || '')
+                            if (error) {
+                                setFormErrors(prev => ({ ...prev, [fieldName]: error }))
+                            } else {
+                                setFormErrors(prev => {
+                                    const newErrors = { ...prev }
+                                    delete newErrors[fieldName]
+                                    return newErrors
+                                })
+                            }
+                        }}
+                        maxLength={10}
+                        placeholder="9876543210"
+                        title={digits}
+                        invalid={!!formErrors?.[fieldName]}
+                        prefix="+91"
+                      />
+                      {!formErrors?.[fieldName] && (
+                          <p className="mt-1 text-xs text-neutral-500">Enter up to 10 digits.</p>
+                      )}
+                    </FormField>
                 )
             }
             const fieldError = formErrors?.[fieldName]
             const hasError = !!fieldError
 
             return (
-                <div>
-                    <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
-                    <input
-                        type={isPostalField ? 'text' : type}
-                        value={(formData?.[fieldName] as string) || ''}
-                        onChange={(e) => {
-                            let val = getSanitizedValue(e.target.value)
-                            const max = isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)
-                            val = val.slice(0, max)
-                            setFormData(prev => prev ? ({ ...prev, [fieldName]: val }) : prev)
-                            const fieldTypeMap: Partial<Record<keyof LeadRow, 'email' | 'phone' | 'company' | 'address' | 'text' | 'title'>> = {
-                                email: 'email', secondary_email: 'email', company: 'company', street: 'address', city: 'text', state: 'text', country: 'text', title: 'title', website: 'text', web_page: 'text', twitter: 'text'
-                            }
-                            const typeKey = fieldTypeMap[fieldName] || 'text'
-                            const limitMsg = validateInputLength(val, typeKey)
-                            if (limitMsg) {
-                                setFormErrors(prev => ({ ...prev, [fieldName]: limitMsg }))
-                                return
-                            }
-                            const otherError = validateField(fieldName, val)
-                            if (otherError) {
-                                setFormErrors(prev => ({ ...prev, [fieldName]: otherError }))
-                            } else {
-                                setFormErrors(prev => { const ne = { ...prev }; delete ne[fieldName]; return ne })
-                            }
-                        }}
-                        onBlur={(e) => {
-                            const error = validateField(fieldName, e.target.value)
-                            if (error) {
-                                setFormErrors(prev => ({ ...prev, [fieldName]: error }))
-                            } else {
-                                setFormErrors(prev => { const ne = { ...prev }; if (ne) delete ne[fieldName]; return ne })
-                            }
-                        }}
-                        title={(formData?.[fieldName] as string) || ''}
-                        className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${hasError
-                            ? 'border-error focus:ring-error focus:border-error'
-                            : 'border-neutral-300'
-                            }`}
-                        maxLength={isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)}
-                        inputMode={isPostalField ? 'numeric' : undefined}
-                        aria-invalid={hasError}
-                        aria-describedby={hasError ? `${fieldName}-error` : undefined}
-                    />
-                    {hasError && (
-                        <p id={`${fieldName}-error`} className="mt-1 text-xs text-error" role="alert">
-                            {fieldError}
-                        </p>
-                    )}
-                    {isPostalField && !hasError && (
-                        <p className="mt-1 text-xs text-neutral-500">Enter a 6-digit postal code.</p>
-                    )}
-                </div>
+                <FormField label={label} error={hasError ? fieldError : undefined}>
+                  <Input
+                    type={isPostalField ? 'text' : type}
+                    value={(formData?.[fieldName] as string) || ''}
+                    onChange={(e) => {
+                        let val = getSanitizedValue(e.target.value)
+                        const max = isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)
+                        val = val.slice(0, max)
+                        setFormData(prev => prev ? ({ ...prev, [fieldName]: val }) : prev)
+                        const fieldTypeMap: Partial<Record<keyof LeadRow, 'email' | 'phone' | 'company' | 'address' | 'text' | 'title'>> = {
+                            email: 'email', secondary_email: 'email', company: 'company', street: 'address', city: 'text', state: 'text', country: 'text', title: 'title', website: 'text', web_page: 'text', twitter: 'text'
+                        }
+                        const typeKey = fieldTypeMap[fieldName] || 'text'
+                        const limitMsg = validateInputLength(val, typeKey)
+                        if (limitMsg) {
+                            setFormErrors(prev => ({ ...prev, [fieldName]: limitMsg }))
+                            return
+                        }
+                        const otherError = validateField(fieldName, val)
+                        if (otherError) {
+                            setFormErrors(prev => ({ ...prev, [fieldName]: otherError }))
+                        } else {
+                            setFormErrors(prev => { const ne = { ...prev }; delete ne[fieldName]; return ne })
+                        }
+                    }}
+                    onBlur={(e) => {
+                        const error = validateField(fieldName, e.target.value)
+                        if (error) {
+                            setFormErrors(prev => ({ ...prev, [fieldName]: error }))
+                        } else {
+                            setFormErrors(prev => { const ne = { ...prev }; if (ne) delete ne[fieldName]; return ne })
+                        }
+                    }}
+                    title={(formData?.[fieldName] as string) || ''}
+                    maxLength={isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)}
+                    inputMode={isPostalField ? 'numeric' : undefined}
+                    invalid={Boolean(hasError)}
+                  />
+                  {isPostalField && !hasError && (
+                      <p className="mt-1 text-xs text-neutral-500">Enter a 6-digit postal code.</p>
+                  )}
+                </FormField>
             )
         }
 
@@ -2362,28 +2340,23 @@ export default function LeadProfile() {
                 return (
                     <div className="relative" data-field-edit-container={fieldName}>
                         <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
-                        <div className="flex rounded-lg shadow-sm">
-                            <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
-                                +91
-                            </span>
-                            <input
-                                type="tel"
-                                value={digits}
-                                onChange={(e) => {
-                                    const nextDigits = sanitizeWhatsappInputDigits(e.target.value)
-                                    setIndividualFieldValues(prev => prev ? ({
-                                        ...prev,
-                                        [fieldName]: buildWhatsappValue(nextDigits)
-                                    }) : prev)
-                                }}
-                                maxLength={10}
-                                placeholder="9876543210"
-                                title={digits}
-                                className="flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap"
-                                autoFocus
-                                data-field-input={fieldName}
-                            />
-                        </div>
+                        <Input
+                          type="tel"
+                          value={digits}
+                          onChange={(e) => {
+                              const nextDigits = sanitizeWhatsappInputDigits(e.target.value)
+                              setIndividualFieldValues(prev => prev ? ({
+                                  ...prev,
+                                  [fieldName]: buildWhatsappValue(nextDigits)
+                              }) : prev)
+                          }}
+                          maxLength={10}
+                          placeholder="9876543210"
+                          title={digits}
+                          autoFocus
+                          data-field-input={fieldName}
+                          prefix="+91"
+                        />
                         <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls={fieldName}>
                             <button
                                 onClick={() => handleIndividualFieldSave(fieldName)}
@@ -2408,38 +2381,36 @@ export default function LeadProfile() {
             return (
                 <div className="relative" data-field-edit-container={fieldName}>
                     <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
-                    <input
-                        type={isPostalField ? 'text' : type}
-                        value={individualFieldValues?.[fieldName] || ''}
-                        onChange={(e) => {
-                            let val = getSanitizedValue(e.target.value)
-                            const max = isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)
-                            val = val.slice(0, max)
-                            setIndividualFieldValues(prev => prev ? ({ ...prev, [fieldName]: val }) : prev)
-                            const fieldTypeMap: Partial<Record<keyof LeadRow, 'email' | 'phone' | 'company' | 'address' | 'text' | 'title'>> = {
-                                email: 'email', secondary_email: 'email', company: 'company', street: 'address', city: 'text', state: 'text', country: 'text', title: 'title', website: 'text', web_page: 'text', twitter: 'text'
-                            }
-                            const typeKey = fieldTypeMap[fieldName] || 'text'
-                            const limitMsg = validateInputLength(val, typeKey)
-                            if (limitMsg) {
-                                setFormErrors(prev => ({ ...prev, [fieldName]: limitMsg }))
-                            } else {
-                                const otherError = validateField(fieldName, val)
-                                setFormErrors(prev => {
-                                    const ne = { ...prev }
-                                    if (otherError) ne[fieldName] = otherError; else delete ne[fieldName]
-                                    return ne
-                                })
-                            }
-                        }}
-                        title={individualFieldValues?.[fieldName] || ''}
-                        className={`w-full px-3 py-2 border rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${formErrors?.[fieldName] ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300'}`}
-                        autoFocus
-                        data-field-input={fieldName}
-                        maxLength={isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)}
-                        inputMode={isPostalField ? 'numeric' : undefined}
-                        aria-invalid={!!formErrors?.[fieldName]}
-                        aria-describedby={formErrors?.[fieldName] ? `${fieldName}-error` : undefined}
+                    <Input
+                      type={isPostalField ? 'text' : type}
+                      value={individualFieldValues?.[fieldName] || ''}
+                      onChange={(e) => {
+                          let val = getSanitizedValue(e.target.value)
+                          const max = isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)
+                          val = val.slice(0, max)
+                          setIndividualFieldValues(prev => prev ? ({ ...prev, [fieldName]: val }) : prev)
+                          const fieldTypeMap: Partial<Record<keyof LeadRow, 'email' | 'phone' | 'company' | 'address' | 'text' | 'title'>> = {
+                              email: 'email', secondary_email: 'email', company: 'company', street: 'address', city: 'text', state: 'text', country: 'text', title: 'title', website: 'text', web_page: 'text', twitter: 'text'
+                          }
+                          const typeKey = fieldTypeMap[fieldName] || 'text'
+                          const limitMsg = validateInputLength(val, typeKey)
+                          if (limitMsg) {
+                              setFormErrors(prev => ({ ...prev, [fieldName]: limitMsg }))
+                          } else {
+                              const otherError = validateField(fieldName, val)
+                              setFormErrors(prev => {
+                                  const ne = { ...prev }
+                                  if (otherError) ne[fieldName] = otherError; else delete ne[fieldName]
+                                  return ne
+                              })
+                          }
+                      }}
+                      title={individualFieldValues?.[fieldName] || ''}
+                      autoFocus
+                      data-field-input={fieldName}
+                      maxLength={isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)}
+                      inputMode={isPostalField ? 'numeric' : undefined}
+                      invalid={!!formErrors?.[fieldName]}
                     />
                     {formErrors?.[fieldName] && (
                         <p id={`${fieldName}-error`} className="mt-1 text-xs text-error" role="alert">{formErrors[fieldName]}</p>

@@ -11,6 +11,7 @@ import type {
   TicketCounts,
   TicketStatus,
 } from "@crm/support/types";
+import { Button, FormField, Input } from '@shared/components/ui';
 
 type TicketFilterFieldId =
   | "priority"
@@ -867,18 +868,11 @@ export default function SupportTickets() {
                 </button>
               </div>
 
-              <div className="relative">
-                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                  <i className="fas fa-search text-sm text-neutral-400"></i>
-                </div>
-                <input
-                  type="text"
-                  placeholder="Search filters..."
-                  value={filterSearchTerm}
-                  onChange={(e) => setFilterSearchTerm(e.target.value)}
-                  className="w-full rounded-lg border border-neutral-300 py-2 pl-9 pr-4 text-sm outline-none transition-all duration-200 focus:border-primary focus:ring-2 focus:ring-primary/20"
-                />
-              </div>
+              <Input icon="fas fa-search"
+                placeholder="Search filters..."
+                value={filterSearchTerm}
+                onChange={(e) => setFilterSearchTerm(e.target.value)}
+              />
             </div>
 
             <div
@@ -980,11 +974,8 @@ export default function SupportTickets() {
                         {isActive && field.type === "daterange" && (
                           <div className="ml-7 rounded-lg border border-neutral-200 bg-neutral-50 p-3">
                             <div className="grid grid-cols-1 gap-3">
-                              <div>
-                                <label className="mb-1 block text-xs font-medium text-neutral-600">
-                                  From Date
-                                </label>
-                                <input
+                              <FormField label="From Date">
+                                <Input
                                   type="date"
                                   value={draftFilters[field.id].from}
                                   onChange={(e) =>
@@ -994,14 +985,10 @@ export default function SupportTickets() {
                                       e.target.value,
                                     )
                                   }
-                                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm outline-none transition-all duration-200 focus:border-primary focus:ring-2 focus:ring-primary/20"
                                 />
-                              </div>
-                              <div>
-                                <label className="mb-1 block text-xs font-medium text-neutral-600">
-                                  To Date
-                                </label>
-                                <input
+                              </FormField>
+                              <FormField label="To Date">
+                                <Input
                                   type="date"
                                   value={draftFilters[field.id].to}
                                   onChange={(e) =>
@@ -1011,9 +998,8 @@ export default function SupportTickets() {
                                       e.target.value,
                                     )
                                   }
-                                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm outline-none transition-all duration-200 focus:border-primary focus:ring-2 focus:ring-primary/20"
                                 />
-                              </div>
+                              </FormField>
                             </div>
                           </div>
                         )}
@@ -1044,15 +1030,15 @@ export default function SupportTickets() {
                 </div>
               )}
 
-              <button
-                type="button"
+              <Button
+                size="sm"
+                icon="fas fa-check"
                 onClick={handleApplyFilters}
                 disabled={draftFilterCount === 0}
-                className="flex w-full items-center justify-center rounded-lg bg-primary py-2.5 font-semibold text-white transition-colors duration-200 hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-full"
               >
-                <i className="fas fa-check mr-2"></i>
                 Apply Filters {draftFilterCount > 0 && `(${draftFilterCount})`}
-              </button>
+              </Button>
 
               <button
                 type="button"

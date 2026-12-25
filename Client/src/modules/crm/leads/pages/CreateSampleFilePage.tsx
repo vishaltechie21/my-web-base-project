@@ -11,6 +11,8 @@ import {
 } from '@crm/leads/utils/sampleFileFormats'
 import { getRoleBasedRoute } from '@shared/utils/roleBasedRoutes'
 import { useProfile } from '@shared/hooks/useProfile'
+import { Button, FormField, Input, PageHeader, EntryForm } from '@shared/components/ui'
+import { EntrySection } from '@shared/components/workbench'
 
 export default function CreateSampleFilePage() {
   const navigate = useNavigate()
@@ -268,59 +270,45 @@ export default function CreateSampleFilePage() {
   return (
     <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
       
-      <div className="mb-8">
-        <div className="flex items-center mb-2">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-file-excel text-white text-xl"></i>
-          </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Create Sample File Format</h1>
-            <p className="text-neutral-600 text-lg">Create a custom Excel sample file format for lead imports</p>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="Create Sample File Format"
+        subtitle="Create a custom Excel sample file format for lead imports"
+        icon="fas fa-file-excel"
+      />
 
       
-      <form id="sample-file-form" onSubmit={handleSubmit}>
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
+      <EntryForm id="sample-file-form" onSubmit={handleSubmit}>
+        <div className="bg-background-secondary p-3 rounded-lg shadow-2xs border mb-2">
           
-          <div className="mb-8">
-            <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
-              <i className="fas fa-tag w-5 h-5 mr-2 text-neutral-600"></i>
-              Format Name
-            </h2>
-            <div>
-              <label htmlFor="format-name" className="block text-sm font-medium text-neutral-700 mb-2">
-                Enter a name for this format
-              </label>
-              <input
-                id="format-name"
-                type="text"
-                value={formatName}
-                onChange={handleNameChange}
-                onKeyDown={handleNameKeyDown}
-                onInput={handleNameInput}
-                onPaste={handleNamePaste}
-                placeholder="e.g., Basic Lead Import"
-                className={`w-full px-4 py-2 border-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary ${
-                  nameError ? 'border-error' : 'border-neutral-300'
-                }`}
-                maxLength={30}
-              />
-              <div className="mt-1 flex items-center justify-between">
-                <div>
-                  {nameError && (
-                    <p className="text-sm text-error">{nameError}</p>
-                  )}
+          <EntrySection title="Format Name" icon="fas fa-tag">
+            <div className="space-y-2 px-3 py-2">
+              <FormField label="Enter a name for this format" htmlFor="format-name">
+                <Input
+                  id="format-name"
+                  value={formatName}
+                  onChange={handleNameChange}
+                  onKeyDown={handleNameKeyDown}
+                  onInput={handleNameInput}
+                  onPaste={handleNamePaste}
+                  placeholder="e.g., Basic Lead Import"
+                  maxLength={30}
+                  invalid={Boolean(nameError)}
+                />
+                <div className="mt-1 flex items-center justify-between">
+                  <div>
+                    {nameError && (
+                      <p className="text-sm text-error">{nameError}</p>
+                    )}
+                  </div>
+                  <p className="text-sm text-neutral-500">{formatName.length}/30</p>
                 </div>
-                <p className="text-sm text-neutral-500">{formatName.length}/30</p>
-              </div>
+              </FormField>
             </div>
-          </div>
+          </EntrySection>
 
           
-          <div className="mb-8">
-            <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
+          <div className="mb-2">
+            <h2 className="text-sm font-semibold text-neutral-900 flex items-center mb-2">
               <i className="fas fa-list w-5 h-5 mr-2 text-neutral-600"></i>
               Available Columns
             </h2>
@@ -356,8 +344,8 @@ export default function CreateSampleFilePage() {
           </div>
 
           
-          <div className="mb-8">
-            <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
+          <div className="mb-2">
+            <h2 className="text-sm font-semibold text-neutral-900 flex items-center mb-2">
               <i className="fas fa-table w-5 h-5 mr-2 text-neutral-600"></i>
               Selected Columns Preview
             </h2>
@@ -427,88 +415,80 @@ export default function CreateSampleFilePage() {
           </div>
 
           
-          <div className="flex justify-end gap-4 pt-6 border-t border-neutral-200">
-            <button
-              type="button"
-              onClick={handleCancel}
-              className="px-6 py-3 border border-neutral-300 text-neutral-700 rounded-lg hover:bg-neutral-50 transition-colors font-medium"
-            >
+          <div className="flex justify-end gap-3 pt-2 border-t border-neutral-200">
+            <Button variant="secondary" size="sm" onClick={handleCancel}>
               Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isCreateDisabled}
-              className="px-6 py-3 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium shadow-sm hover:shadow-md"
-            >
+            </Button>
+            <Button size="sm" type="submit" disabled={isCreateDisabled}>
               Create Sample File Format
-            </button>
+            </Button>
           </div>
         </div>
-      </form>
+      </EntryForm>
        
-       <div className="mb-8">
-            <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
-              <i className="fas fa-info-circle w-5 h-5 mr-2 text-neutral-600"></i>
-              Validation Guidelines
-            </h2>
-            <div className="bg-info-light border border-info/20 rounded-lg p-6">
-              <h3 className="text-base font-semibold text-neutral-900 mb-4">Column Validation Rules:</h3>
-              <ul className="space-y-3 text-sm text-neutral-700">
-                <li className="flex items-start">
-                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
-                  <span><strong className="text-neutral-900">First Name:</strong> Required field. Cannot be empty.</span>
-                </li>
-                <li className="flex items-start">
-                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
-                  <span>
-                    <strong className="text-neutral-900">Mobile/Phone:</strong>
-                    {' '}
-                    Required field. If starting with +91, it must have exactly 10 digits after +91 (e.g., +919876543210). Otherwise, the mobile number must be exactly 10 digits.
-                  </span>
-                </li>
-                <li className="flex items-start">
-                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
-                  <span><strong className="text-neutral-900">Email:</strong> Optional. If provided, must be a valid email format (e.g., user@example.com).</span>
-                </li>
-                <li className="flex items-start">
-                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
-                  <span><strong className="text-neutral-900">Title:</strong> Optional. Maximum 30 characters allowed.</span>
-                </li>
-                <li className="flex items-start">
-                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
-                  <span><strong className="text-neutral-900">Description:</strong> Optional. Maximum 200 characters allowed.</span>
-                </li>
-                <li className="flex items-start">
-                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
-                  <span><strong className="text-neutral-900">Is Deal:</strong> Optional. Must be either <strong className="text-neutral-900">TRUE</strong> or <strong className="text-neutral-900">FALSE</strong> (case-insensitive). No other values accepted.</span>
-                </li>
-                <li className="flex items-start">
-                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
-                  <span><strong className="text-neutral-900">Street:</strong> Optional. If provided, must include at least one alphabetic character.</span>
-                </li>
-                <li className="flex items-start">
-                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
-                  <span><strong className="text-neutral-900">City:</strong> Optional. If provided, must contain only alphabets and spaces.</span>
-                </li>
-                <li className="flex items-start">
-                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
-                  <span><strong className="text-neutral-900">State:</strong> Optional. If provided, must contain only alphabets and spaces.</span>
-                </li>
-                <li className="flex items-start">
-                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
-                  <span><strong className="text-neutral-900">Country:</strong> Optional. If provided, must contain only alphabets and spaces.</span>
-                </li>
-                <li className="flex items-start">
-                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
-                  <span><strong className="text-neutral-900">Postal Code:</strong> Optional. If provided, must be exactly 6 digits.</span>
-                </li>
-                <li className="flex items-start">
-                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
-                  <span><strong className="text-neutral-900">Alternate Number (Mobile):</strong> Optional. If provided and starts with +91, must have exactly 10 digits after +91. Otherwise, must be exactly 10 digits.</span>
-                </li>
-              </ul>
-            </div>
-          </div>
+      <div className="mb-8">
+        <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
+          <i className="fas fa-info-circle w-5 h-5 mr-2 text-neutral-600"></i>
+          Validation Guidelines
+        </h2>
+        <div className="bg-info-light border border-info/20 rounded-lg p-6">
+          <h3 className="text-base font-semibold text-neutral-900 mb-4">Column Validation Rules:</h3>
+          <ul className="space-y-3 text-sm text-neutral-700">
+            <li className="flex items-start">
+              <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+              <span><strong className="text-neutral-900">First Name:</strong> Required field. Cannot be empty.</span>
+            </li>
+            <li className="flex items-start">
+              <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+              <span>
+                <strong className="text-neutral-900">Mobile/Phone:</strong>
+                {' '}
+                Required field. If starting with +91, it must have exactly 10 digits after +91 (e.g., +919876543210). Otherwise, the mobile number must be exactly 10 digits.
+              </span>
+            </li>
+            <li className="flex items-start">
+              <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+              <span><strong className="text-neutral-900">Email:</strong> Optional. If provided, must be a valid email format (e.g., user@example.com).</span>
+            </li>
+            <li className="flex items-start">
+              <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+              <span><strong className="text-neutral-900">Title:</strong> Optional. Maximum 30 characters allowed.</span>
+            </li>
+            <li className="flex items-start">
+              <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+              <span><strong className="text-neutral-900">Description:</strong> Optional. Maximum 200 characters allowed.</span>
+            </li>
+            <li className="flex items-start">
+              <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+              <span><strong className="text-neutral-900">Is Deal:</strong> Optional. Must be either <strong className="text-neutral-900">TRUE</strong> or <strong className="text-neutral-900">FALSE</strong> (case-insensitive). No other values accepted.</span>
+            </li>
+            <li className="flex items-start">
+              <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+              <span><strong className="text-neutral-900">Street:</strong> Optional. If provided, must include at least one alphabetic character.</span>
+            </li>
+            <li className="flex items-start">
+              <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+              <span><strong className="text-neutral-900">City:</strong> Optional. If provided, must contain only alphabets and spaces.</span>
+            </li>
+            <li className="flex items-start">
+              <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+              <span><strong className="text-neutral-900">State:</strong> Optional. If provided, must contain only alphabets and spaces.</span>
+            </li>
+            <li className="flex items-start">
+              <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+              <span><strong className="text-neutral-900">Country:</strong> Optional. If provided, must contain only alphabets and spaces.</span>
+            </li>
+            <li className="flex items-start">
+              <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+              <span><strong className="text-neutral-900">Postal Code:</strong> Optional. If provided, must be exactly 6 digits.</span>
+            </li>
+            <li className="flex items-start">
+              <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+              <span><strong className="text-neutral-900">Alternate Number (Mobile):</strong> Optional. If provided and starts with +91, must have exactly 10 digits after +91. Otherwise, must be exactly 10 digits.</span>
+            </li>
+          </ul>
+        </div>
+      </div>
 
     </div>
   )

@@ -4,6 +4,7 @@ import { useProfile } from '@shared/hooks/useProfile';
 import { useGoogleAdsAccount } from '@crm/google-ads/hooks/useGoogleAdsData';
 import { GoogleAdsManagementService } from '@crm/google-ads/api/GoogleAdsManagementService';
 import GoogleAdsEmptyState from '@crm/google-ads/components/GoogleAdsEmptyState';
+import { PageHeader } from '@shared/components/ui';
 
 interface NegativeKeywordSuggestion {
     type: 'WASTED_SPEND' | 'LOW_CTR';
@@ -231,10 +232,10 @@ export default function GoogleAdsOptimization() {
                 <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
                     <i className="fas fa-magic text-white text-xl"></i>
                 </div>
-                <div className="flex-1">
-                    <h1 className="text-4xl font-bold text-neutral-800 mb-2">Optimization</h1>
-                    <p className="text-neutral-600 text-lg">AI-driven insights to improve campaign performance</p>
-                </div>
+                <PageHeader
+                  title="Optimization"
+                  subtitle="AI-driven insights to improve campaign performance"
+                />
                 <button
                     onClick={fetchDataForTab}
                     disabled={loading}

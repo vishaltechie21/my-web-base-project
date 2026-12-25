@@ -9,14 +9,6 @@ interface AttendanceSummaryWidgetProps {
   userIds?: string[]
 }
 
-function MiniBar({ value, max, color }: { value: number; max: number; color: string }) {
-  const pct = max > 0 ? Math.min((value / max) * 100, 100) : 0
-  return (
-    <div className="w-full h-1 bg-neutral-100 rounded-full overflow-hidden">
-      <div className={`h-full rounded-full transition-all duration-500 ${color}`} style={{ width: `${pct}%` }} />
-    </div>
-  )
-}
 
 export default function AttendanceSummaryWidget({ organizationId, userIds }: AttendanceSummaryWidgetProps) {
   const navigate = useNavigate()

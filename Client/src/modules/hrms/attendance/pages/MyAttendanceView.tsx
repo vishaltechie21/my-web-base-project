@@ -1,6 +1,7 @@
 import type { AttendanceRecord, AttendanceSummary, WorkingShift } from '@hrms/types'
 import { ShiftService } from '@hrms/attendance/api/shiftService'
 import type { ZohoFilterData, FieldFilter } from '@shared/components/filters/FilterSlidebar'
+import { FormField, Select } from '@shared/components/ui'
 
 interface MyAttendanceViewProps {
   /** Today's attendance record for the current user */
@@ -345,23 +346,15 @@ export default function MyAttendanceView({
           </div>
           <div className="flex items-center gap-2 sm:gap-3 justify-between sm:justify-end">
             {canViewPreviousMonth && (
-              <div className="flex items-center space-x-1.5 sm:space-x-2 bg-primary/5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-primary/10">
-                <label className="text-[11px] sm:text-xs font-semibold text-neutral-700 flex items-center gap-1">
-                  <i className="fas fa-calendar-alt text-primary text-[10px] sm:text-xs"></i>
-                  <span>Month:</span>
-                </label>
-                <select
-                  value={selectedMonth}
-                  onChange={(e) => onMonthChange(e.target.value)}
-                  className="px-1.5 py-0.5 bg-white border border-primary/30 rounded text-xs font-medium text-neutral-800 shadow-2xs focus:outline-none focus:ring-1 focus:ring-primary h-7 sm:h-8 cursor-pointer"
-                >
+              <FormField inline label="Month:">
+                <Select value={selectedMonth} onChange={(e) => onMonthChange(e.target.value)}>
                   {monthOptions.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
                     </option>
                   ))}
-                </select>
-              </div>
+                </Select>
+              </FormField>
             )}
             {attendanceRecords.length > 0 && (
               <p className="text-xs sm:text-sm text-neutral-500 hidden sm:block whitespace-nowrap">

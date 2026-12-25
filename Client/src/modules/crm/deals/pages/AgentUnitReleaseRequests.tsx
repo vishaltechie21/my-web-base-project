@@ -3,6 +3,7 @@ import { useProfile } from '@shared/hooks/useProfile'
 import { unitReleaseRequestService } from '@shared/api/unitReleaseRequestService'
 import type { UnitReleaseRequestWithRelations } from '@shared/types/unitRelease'
 import { formatDate } from '@shared/utils/dateFormat'
+import { PageHeader } from '@shared/components/ui'
 
 export default function AgentUnitReleaseRequests() {
   const { data: profile } = useProfile()
@@ -39,19 +40,11 @@ export default function AgentUnitReleaseRequests() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      <div className="mb-8">
-        <div className="flex items-center mb-4">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-unlock text-white text-xl"></i>
-          </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">My Unit Release Requests</h1>
-            <p className="text-neutral-600 text-lg">
-              Track the units you&apos;ve requested to release and follow their status.
-            </p>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="My Unit Release Requests"
+        subtitle="Track the units you&apos;ve requested to release and follow their status."
+        icon="fas fa-unlock"
+      />
 
       {error && (
         <div className="mb-6 rounded-lg border border-error-light bg-error-light/30 p-4 text-error">

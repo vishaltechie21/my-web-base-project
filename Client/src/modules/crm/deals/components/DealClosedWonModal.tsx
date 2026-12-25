@@ -11,7 +11,6 @@ import { timelineService } from '@shared/api/timelineService'
 import { ProjectService } from '@shared/api/projectService'
 import { SaleService } from '@crm/deals/api/saleService'
 import { QuotationService } from '@crm/deals/api/quotationService'
-import { NumberInput } from '@shared/components/NumberInput'
 import { useFeatures } from '@shared/hooks/useFeatures'
 import { usePermissions } from '@core/auth/permissions-context'
 import { useAuthorizationAccess } from '@core/auth/authorization-context'
@@ -27,6 +26,7 @@ import { UI_TERMINOLOGY } from '@shared/constants/terminology'
 import OtpVerificationModal from './OtpVerificationModal'
 import { notifyDealWon } from '@shared/utils/notifications'
 import { supabase } from '@core/supabase/client'
+import { Button, FormField, Input, Modal } from '@shared/components/ui'
 
 
 const bringSwalToFront = () => {
@@ -1324,7 +1324,8 @@ export default function DealClosedWonModal({
                       <div className="flex-1 space-y-1">
                         <div className="flex items-center gap-1">
                           <span className="text-xs text-neutral-600 font-medium">{UI_TERMINOLOGY.SOLD} Price: ₹</span>
-                          <NumberInput
+                          <Input
+                            type="number"
                             value={unitSoldPrices.get(unit.id) || ''}
                             onChange={(e) => handleUnitSoldPriceChange(unit.id, e.target.value)}
                             onBlur={(e) => {
@@ -1339,12 +1340,10 @@ export default function DealClosedWonModal({
                               setUnitSoldPriceErrors(newErrors)
                             }}
                             placeholder="Enter price"
-                            className={`flex-1 px-2 py-1 text-xs border rounded focus:ring-1 focus:ring-primary focus:outline-none ${unitSoldPriceErrors.has(unit.id)
-                              ? 'border-error focus:border-error focus:ring-error'
-                              : 'border-primary/30 focus:border-primary'
-                              }`}
                             min="0"
                             step="0.01"
+                            invalid={Boolean(unitSoldPriceErrors.has(unit.id))}
+                            className="flex-1"
                           />
                         </div>
                         {unitSoldPriceErrors.has(unit.id) && (
@@ -1370,174 +1369,135 @@ export default function DealClosedWonModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      
-      <div
-        className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
-          backdropFilter: 'blur(4px)'
-        }}
-        onClick={handleCancel}
-        aria-hidden="true"
-      />
+    <Modal isOpen onClose={handleCancel} title="Verify Details" size="lg" footer={
+<div className="flex items-center justify-end gap-3">
+  <Button variant="secondary" size="sm" onClick={handleCancel} disabled={isSaving}>
+    Cancel
+  </Button>
+  <Button
+    size="sm"
+    onClick={handleSave}
+    disabled={
+      isSaving ||
+      !amount ||
+      !hasValuesChanged ||
+      (hasInventoryFeature && (!plotIds.length || !soldTo.trim() || !soldBy.trim() || !expectedRegistryDate))
+    }
+  >
+    {isSaving ? (
+      <>
+        <i className="fas fa-spinner fa-spin mr-2"></i>
+        Saving...
+      </>
+    ) : (
+      <>
+        <i className="fas fa-check mr-2"></i>
+        Save
+      </>
+    )}
+  </Button>
+</div>
+}
+>
+      <div className="space-y-6">
+        {hasInventoryFeature && (
+          <>
+            <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm">
+              <h3 className="text-lg font-semibold text-neutral-900 mb-3 flex items-center gap-2">
+                <i className="fas fa-building text-primary" />
+                Unit Details
+              </h3>
+              {renderUnitDetails()}
+            </div>
 
-      
-      <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-2xl mx-4">
-        
-        <div className="flex items-center justify-between p-6 border-b border-neutral-200">
-          <h2 className="text-2xl font-semibold text-neutral-800">Verify Details</h2>
-          <button
-            onClick={handleCancel}
-            className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-1 hover:bg-neutral-100 rounded"
-          >
-            <i className="fas fa-times text-xl"></i>
-          </button>
-        </div>
-
-        
-        <div className="p-6 space-y-6 max-h-[70vh] overflow-y-auto">
-          {hasInventoryFeature && (
-            <>
-              <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm">
-                <h3 className="text-lg font-semibold text-neutral-900 mb-3 flex items-center gap-2">
-                  <i className="fas fa-building text-primary" />
-                  Unit Details
-                </h3>
-                {renderUnitDetails()}
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">{UI_TERMINOLOGY.SOLD_TO} <span className="text-error">*</span></label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={soldTo}
-                      onChange={(e) => setSoldTo(e.target.value)}
-                      placeholder="Enter buyer name"
-                      className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                    />
-                  </div>
-                  <p className="mt-1 text-xs text-neutral-500">Defaults to lead name but can be changed.</p>
+              <FormField
+                label={<>{UI_TERMINOLOGY.SOLD_TO}</>}
+                required
+                hint="Defaults to lead name but can be changed."
+              >
+                <div className="relative">
+                  <Input
+                    value={soldTo}
+                    onChange={(e) => setSoldTo(e.target.value)}
+                    placeholder="Enter buyer name"
+                  />
                 </div>
+              </FormField>
 
                 
-                <OrgUserInput
-                  label={UI_TERMINOLOGY.SOLD_BY}
-                  value={soldBy}
-                  onChange={setSoldBy}
-                  placeholder="Enter agent/salesperson name"
-                  suggestions={userSuggestions}
-                  disabled={isSaving}
-                  error={!isSoldByValid ? 'Please select a user from your organization' : undefined}
-                  helperText="Defaults to the team member who placed the unit on hold. Update if the closing agent changed."
-                />
-              </div>
+              <OrgUserInput
+                label={UI_TERMINOLOGY.SOLD_BY}
+                value={soldBy}
+                onChange={setSoldBy}
+                placeholder="Enter agent/salesperson name"
+                suggestions={userSuggestions}
+                disabled={isSaving}
+                error={!isSoldByValid ? 'Please select a user from your organization' : undefined}
+                helperText="Defaults to the team member who placed the unit on hold. Update if the closing agent changed."
+              />
+            </div>
 
               
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Expected Registry Date <span className="text-error">*</span></label>
-                <input
-                  type="date"
-                  value={expectedRegistryDate}
-                  onChange={(e) => {
-                    setExpectedRegistryDate(e.target.value)
-                    if (e.target.value) setExpectedRegistryDateError(null)
-                  }}
-                  required
-                  className={`w-full px-4 py-2 border-2 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${expectedRegistryDateError ? 'border-error' : 'border-primary'}`}
-                />
-                {expectedRegistryDateError && (
-                  <p className="mt-1 text-xs text-error">{expectedRegistryDateError}</p>
-                )}
-                <p className="mt-1 text-xs text-neutral-500">The date when this unit is expected to be registered.</p>
-              </div>
-            </>
-          )}
+            <FormField
+              label="Expected Registry Date"
+              required
+              error={expectedRegistryDateError}
+              hint="The date when this unit is expected to be registered."
+            >
+              <Input
+                type="date"
+                value={expectedRegistryDate}
+                onChange={(e) => {
+                  setExpectedRegistryDate(e.target.value)
+                  if (e.target.value) setExpectedRegistryDateError(null)
+                }}
+                required
+                invalid={Boolean(expectedRegistryDateError)}
+              />
+            </FormField>
+          </>
+        )}
 
           
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Final Amount <span className="text-error">*</span>
-              {hasInventoryFeature && selectedSoldUnitIds.size > 0 && (
-                <span className="ml-2 text-xs text-neutral-500">(Calculated from unit sold prices, can be adjusted)</span>
-              )}
-            </label>
-            <div className="relative">
-              <div className="absolute left-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
-                <i className="fas fa-indian-rupee-sign text-neutral-500"></i>
-              </div>
-              <NumberInput
-                value={amount}
-                onChange={(e) => setAmount(formatDealValueInput(e.target.value))}
-                placeholder="Enter amount"
-                min="0"
-                step="0.01"
-                className="w-full pl-8 pr-10 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-              />
-              <div className="absolute right-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
-                <i className="fas fa-info-circle text-neutral-400"></i>
-              </div>
+        <FormField
+          label={<>Final Amount <span className="text-error">*</span> {hasInventoryFeature && selectedSoldUnitIds.size > 0 && ( <span className="ml-2 text-xs text-neutral-500">(Calculated from unit sold prices, can be adjusted)</span> )}</>}
+          required
+        >
+          <div className="relative">
+            <div className="absolute left-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
+              <i className="fas fa-indian-rupee-sign text-neutral-500"></i>
             </div>
-            <p className="mt-1 text-xs text-neutral-500">
-              {hasInventoryFeature && selectedSoldUnitIds.size > 0
-                ? 'Total is calculated from units but can be adjusted for taxes or fees'
-                : `Enter the final deal amount (max ${DEAL_VALUE_DIGIT_LIMIT} digits before the decimal)`}
-            </p>
+            <Input
+              type="number"
+              value={amount}
+              onChange={(e) => setAmount(formatDealValueInput(e.target.value))}
+              placeholder="Enter amount"
+              min="0"
+              step="0.01"
+              className="pl-8 pr-10"
+            />
+            <div className="absolute right-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
+              <i className="fas fa-info-circle text-neutral-400"></i>
+            </div>
           </div>
+          <p className="mt-1 text-xs text-neutral-500">
+            {hasInventoryFeature && selectedSoldUnitIds.size > 0
+              ? 'Total is calculated from units but can be adjusted for taxes or fees'
+              : `Enter the final deal amount (max ${DEAL_VALUE_DIGIT_LIMIT} digits before the decimal)`}
+          </p>
+        </FormField>
 
           
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Stage
-            </label>
-            <div className="relative">
-              <div className="absolute left-0 top-0 bottom-0 w-1 bg-success rounded-l-lg"></div>
-              <input
-                type="text"
-                value="Closed Won"
-                readOnly
-                className="w-full pl-4 py-2 border border-neutral-300 rounded-lg bg-neutral-50 text-neutral-700 cursor-not-allowed"
-              />
-            </div>
+        <FormField label="Stage">
+          <div className="relative">
+            <div className="absolute left-0 top-0 bottom-0 w-1 bg-success rounded-l-lg"></div>
+            <Input value="Closed Won" readOnly />
           </div>
-        </div>
-
-        
-        <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
-          <button
-            onClick={handleCancel}
-            disabled={isSaving}
-            className="px-4 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleSave}
-            disabled={
-              isSaving ||
-              !amount ||
-              !hasValuesChanged ||
-              (hasInventoryFeature && (!plotIds.length || !soldTo.trim() || !soldBy.trim() || !expectedRegistryDate))
-            }
-            className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
-          >
-            {isSaving ? (
-              <>
-                <i className="fas fa-spinner fa-spin mr-2"></i>
-                Saving...
-              </>
-            ) : (
-              <>
-                <i className="fas fa-check mr-2"></i>
-                Save
-              </>
-            )}
-          </button>
-        </div>
+        </FormField>
       </div>
+      
       {showOtpModal && (
         <OtpVerificationModal
           isOpen={showOtpModal}
@@ -1548,7 +1508,7 @@ export default function DealClosedWonModal({
           action="sold"
         />
       )}
-    </div>
+    </Modal>
   )
 }
 
@@ -1583,13 +1543,9 @@ function OrgUserInput({
     .slice(0, 6)
 
   return (
-    <div className="space-y-1.5">
-      <label className="block text-sm font-medium text-neutral-700">
-        {label} <span className="text-error">*</span>
-      </label>
+    <FormField label={<>{label}</>} required error={error}>
       <div className="relative">
-        <input
-          type="text"
+        <Input
           value={query}
           onChange={(e) => {
             setQuery(e.target.value)
@@ -1600,8 +1556,7 @@ function OrgUserInput({
           placeholder={placeholder}
           disabled={disabled}
           autoComplete="off"
-          className={`w-full px-4 py-2 border-2 rounded-lg focus:ring-2 ${error ? 'border-error focus:ring-error' : 'border-primary focus:ring-primary'
-            }`}
+          invalid={Boolean(error)}
         />
         {isOpen && filtered.length > 0 && (
           <div className="absolute z-50 mt-1 w-full rounded-lg border border-neutral-200 bg-white shadow-lg max-h-40 overflow-auto">
@@ -1625,7 +1580,6 @@ function OrgUserInput({
         )}
       </div>
       {helperText && <p className="text-xs text-neutral-500">{helperText}</p>}
-      {error && <p className="text-xs text-error">{error}</p>}
-    </div>
+    </FormField>
   )
 }

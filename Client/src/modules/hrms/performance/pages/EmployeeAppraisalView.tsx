@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { EmployeeService } from '@shared/api/employeeService';
 import { useProfile } from '@shared/hooks/useProfile';
@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import type { AppraisalMetrics } from '@hrms/types';
 import type { CrmUserProfile } from '@shared/types/user';
 import { PageHeader } from '@shared/components/ui/PageHeader';
+import { FormField, Input, Textarea } from '@shared/components/ui';
 
 export default function EmployeeAppraisalView() {
   const { id: employeeId } = useParams();
@@ -291,30 +292,28 @@ export default function EmployeeAppraisalView() {
             </div>
 
             <div className="grid grid-cols-2 gap-6">
-              <div>
-                <label className="text-xs font-bold text-neutral-600 block mb-2">Increment (%)</label>
+              <FormField label="Increment (%)">
                 <div className="relative">
-                  <input 
-                    type="number" 
+                  <Input
+                    type="number"
                     value={hrIncrement}
                     onChange={(e) => setHrIncrement(Number(e.target.value))}
-                    className="w-full bg-neutral-50 border border-neutral-200 px-4 py-3 rounded-xl font-bold outline-none focus:ring-2 focus:ring-primary"
+                    className="font-bold"
                   />
                   <span className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-400 font-bold">%</span>
                 </div>
-              </div>
-              <div>
-                <label className="text-xs font-bold text-neutral-600 block mb-2">Bonus (₹)</label>
+              </FormField>
+              <FormField label="Bonus (₹)">
                 <div className="relative">
                   <span className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400 font-bold">₹</span>
-                  <input 
-                    type="number" 
+                  <Input
+                    type="number"
                     value={hrBonus}
                     onChange={(e) => setHrBonus(Number(e.target.value))}
-                    className="w-full bg-neutral-50 border border-neutral-200 pl-8 pr-4 py-3 rounded-xl font-bold outline-none focus:ring-2 focus:ring-primary"
+                    className="pl-8 font-bold"
                   />
                 </div>
-              </div>
+              </FormField>
             </div>
 
             <div className="flex items-center gap-3 bg-primary/5 p-4 rounded-xl border border-primary/10">
@@ -329,16 +328,14 @@ export default function EmployeeAppraisalView() {
             </div>
           </div>
 
-          <div>
-            <label className="text-xs font-bold text-neutral-600 block mb-3">Final Feedback & Roadmap</label>
-            <textarea 
+          <FormField label="Final Feedback & Roadmap">
+            <Textarea
               placeholder="Enter comprehensive feedback for the employee..."
               rows={6}
               value={hrRemarks}
               onChange={(e) => setHrRemarks(e.target.value)}
-              className="w-full bg-neutral-50 border border-neutral-200 p-5 rounded-2xl font-medium outline-none focus:ring-2 focus:ring-primary resize-none"
-            ></textarea>
-            
+              className="resize-none"
+            />
             <div className="mt-8">
               <div className="text-sm text-neutral-500 mb-4 bg-neutral-50 p-4 rounded-lg flex justify-between">
                 <span>Calculated New Salary:</span>
@@ -354,7 +351,7 @@ export default function EmployeeAppraisalView() {
                 {submitting ? 'Syncing...' : 'Finalize & Update Salary'}
               </button>
             </div>
-          </div>
+          </FormField>
         </div>
       </div>
     </div>

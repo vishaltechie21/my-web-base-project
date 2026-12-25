@@ -5,6 +5,8 @@ import type { ChecklistItem, OnboardingChecklist } from '@hrms/types'
 import Loader from '@shared/components/Loader'
 import { PageBanner } from '@shared/components/ui/PageBanner'
 import Swal from 'sweetalert2'
+import { Button, FormField, Input, Select, Textarea, EntryForm } from '@shared/components/ui'
+import { EntrySection } from '@shared/components/workbench'
 
 type ChecklistItemDraft = Omit<ChecklistItem, 'description'> & {
   description?: string
@@ -200,147 +202,139 @@ export default function OnboardingChecklists() {
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
-        <form onSubmit={handleSubmit} className="bg-background-secondary border border-neutral-200 rounded-xl shadow-sm p-4 sm:p-6 space-y-5 sm:space-y-6">
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">Checklist Name</label>
-            <input
-              type="text"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 sm:px-4 text-base sm:text-sm focus:ring-2 focus:ring-primary outline-none text-neutral-900"
-              placeholder="e.g., Core HR Onboarding"
-              required
-            />
-          </div>
+        <EntryForm onSubmit={handleSubmit}>
+          <EntrySection title="New Checklist" icon="fas fa-list-check">
+            <div className="space-y-2 px-3 py-2">
+              <FormField label="Checklist Name">
+                <Input
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="e.g., Core HR Onboarding"
+                  required
+                />
+              </FormField>
 
-          <div className="flex items-center gap-3">
-            <input
-              id="default-checklist"
-              type="checkbox"
-              checked={isDefault || checklists.length === 0}
-              onChange={(event) => setIsDefault(event.target.checked)}
-              disabled={checklists.length === 0}
-              className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
-            />
-            <label htmlFor="default-checklist" className="text-sm text-neutral-700 cursor-pointer">
-              Set as default checklist
-            </label>
-          </div>
-
-          <div className="rounded-lg border border-dashed border-neutral-300 p-3 sm:p-4 space-y-4">
-            <p className="font-medium text-neutral-900 text-sm sm:text-base">Checklist Items</p>
-
-            <div className="grid grid-cols-1 gap-3 sm:gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-neutral-600 mb-1">Title</label>
+              <div className="flex items-center gap-3">
                 <input
-                  type="text"
-                  value={itemDraft.title}
-                  onChange={(event) => setItemDraft((prev) => ({ ...prev, title: event.target.value }))}
-                  className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base sm:text-sm focus:ring-2 focus:ring-primary outline-none text-neutral-900"
-                  placeholder="e.g., Collect documents"
+                  id="default-checklist"
+                  type="checkbox"
+                  checked={isDefault || checklists.length === 0}
+                  onChange={(event) => setIsDefault(event.target.checked)}
+                  disabled={checklists.length === 0}
+                  className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
                 />
+                <label htmlFor="default-checklist" className="text-sm text-neutral-700 cursor-pointer">
+                  Set as default checklist
+                </label>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-neutral-600 mb-1">Description</label>
-                <textarea
-                  value={itemDraft.description}
-                  onChange={(event) => setItemDraft((prev) => ({ ...prev, description: event.target.value }))}
-                  rows={2}
-                  className="resize-none w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base sm:text-sm focus:ring-2 focus:ring-primary outline-none text-neutral-900"
-                />
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-semibold text-neutral-600 mb-1">Assignee Role</label>
-                  <select
-                    value={itemDraft.assignee_role}
-                    onChange={(event) =>
-                      setItemDraft((prev) => ({ ...prev, assignee_role: event.target.value as ChecklistItemDraft['assignee_role'] }))
-                    }
-                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-base sm:text-sm focus:ring-2 focus:ring-primary outline-none text-neutral-900 bg-white"
-                  >
-                    <option value="hr">HR</option>
-                    <option value="manager">Manager</option>
-                    <option value="agent">Employee</option>
-                  </select>
-                </div>
-                <div className="flex items-center gap-2 pt-1">
-                  <input
-                    id="item-required"
-                    type="checkbox"
-                    checked={itemDraft.required}
-                    onChange={(event) => setItemDraft((prev) => ({ ...prev, required: event.target.checked }))}
-                    className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
-                  />
-                  <label htmlFor="item-required" className="text-sm text-neutral-700 cursor-pointer">
-                    Required
-                  </label>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={addItem}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-4 py-2 text-sm font-medium text-primary hover:bg-primary/20 transition-colors cursor-pointer"
-              >
-                <i className="fas fa-plus"></i>
-                Add Item
-              </button>
-            </div>
 
-            {items.length > 0 && (
-              <div className="space-y-2">
-                {items.map((item) => (
-                  <div key={item.id} className="flex items-start justify-between gap-3 rounded-lg border border-neutral-200 bg-white px-3 py-2.5">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-neutral-900 break-words">
-                        {item.title}{' '}
-                        {item.required && <span className="text-xs text-error font-normal">• Required</span>}
-                      </p>
-                      {item.description && <p className="text-xs text-neutral-600 break-words mt-0.5">{item.description}</p>}
-                      <p className="text-xs text-neutral-500 capitalize mt-0.5">Assigned to: {item.assignee_role}</p>
+              <div className="rounded-lg border border-dashed border-neutral-300 p-3 space-y-2">
+                <p className="font-medium text-neutral-900 text-sm sm:text-base">Checklist Items</p>
+
+                <div className="grid grid-cols-1 gap-3">
+                  <FormField label="Title">
+                    <Input
+                      value={itemDraft.title}
+                      onChange={(event) => setItemDraft((prev) => ({ ...prev, title: event.target.value }))}
+                      placeholder="e.g., Collect documents"
+                    />
+                  </FormField>
+                  <FormField label="Description">
+                    <Textarea
+                      value={itemDraft.description}
+                      onChange={(event) => setItemDraft((prev) => ({ ...prev, description: event.target.value }))}
+                      rows={2}
+                      className="resize-none"
+                    />
+                  </FormField>
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    <FormField label="Assignee Role">
+                      <Select
+                        value={itemDraft.assignee_role}
+                        onChange={(event) =>
+                          setItemDraft((prev) => ({ ...prev, assignee_role: event.target.value as ChecklistItemDraft['assignee_role'] }))
+                        }
+                      >
+                        <option value="hr">HR</option>
+                        <option value="manager">Manager</option>
+                        <option value="agent">Employee</option>
+                      </Select>
+                    </FormField>
+                    <div className="flex items-center gap-2 pt-1">
+                      <input
+                        id="item-required"
+                        type="checkbox"
+                        checked={itemDraft.required}
+                        onChange={(event) => setItemDraft((prev) => ({ ...prev, required: event.target.checked }))}
+                        className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
+                      />
+                      <label htmlFor="item-required" className="text-sm text-neutral-700 cursor-pointer">
+                        Required
+                      </label>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => removeItem(item.id)}
-                      className="shrink-0 text-xs font-medium text-error hover:underline cursor-pointer py-0.5"
-                    >
-                      Remove
-                    </button>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
+                  <button
+                    type="button"
+                    onClick={addItem}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-4 py-2 text-sm font-medium text-primary hover:bg-primary/20 transition-colors cursor-pointer"
+                  >
+                    <i className="fas fa-plus"></i>
+                    Add Item
+                  </button>
+                </div>
 
-          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 sm:gap-3 pt-2">
-            <button
-              type="button"
-              onClick={resetForm}
-              className="w-full sm:w-auto inline-flex items-center justify-center rounded-lg border border-neutral-300 px-4 py-2.5 text-sm font-medium text-neutral-700 hover:bg-neutral-50 transition-colors cursor-pointer"
-              disabled={submitting}
-            >
-              Reset
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-primary-dark disabled:opacity-60 cursor-pointer"
-            >
-              {submitting ? (
-                <>
-                  <i className="fas fa-spinner fa-spin"></i>
-                  Saving...
-                </>
-              ) : (
-                <>
-                  <i className="fas fa-save"></i>
-                  Save Checklist
-                </>
-              )}
-            </button>
-          </div>
-        </form>
+                {items.length > 0 && (
+                  <div className="space-y-2">
+                    {items.map((item) => (
+                      <div key={item.id} className="flex items-start justify-between gap-3 rounded-lg border border-neutral-200 bg-white px-3 py-2.5">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium text-neutral-900 break-words">
+                            {item.title}{' '}
+                            {item.required && <span className="text-xs text-error font-normal">• Required</span>}
+                          </p>
+                          {item.description && <p className="text-xs text-neutral-600 break-words mt-0.5">{item.description}</p>}
+                          <p className="text-xs text-neutral-500 capitalize mt-0.5">Assigned to: {item.assignee_role}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removeItem(item.id)}
+                          className="shrink-0 text-xs font-medium text-error hover:underline cursor-pointer py-0.5"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 sm:gap-3 pt-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={resetForm}
+                  disabled={submitting}
+                  className="w-full sm:w-auto"
+                >
+                  Reset
+                </Button>
+                <Button size="sm" type="submit" disabled={submitting} className="w-full sm:w-auto">
+                  {submitting ? (
+                    <>
+                      <i className="fas fa-spinner fa-spin"></i>
+                      Saving...
+                    </>
+                  ) : (
+                    <>
+                      <i className="fas fa-save"></i>
+                      Save Checklist
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </EntrySection>
+        </EntryForm>
 
         <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-sm p-4 sm:p-6 space-y-4">
           <div className="flex items-center justify-between gap-2">

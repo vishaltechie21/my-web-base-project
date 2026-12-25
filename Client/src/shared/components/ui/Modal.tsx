@@ -42,6 +42,8 @@ export interface ModalProps {
   hideCloseButton?: boolean;
   /** Ignore Escape and backdrop clicks — for a modal mid-save. */
   disableDismiss?: boolean;
+  /** False for a form that a stray click outside must not throw away. */
+  closeOnBackdrop?: boolean;
   className?: string;
   bodyClassName?: string;
 }
@@ -87,6 +89,7 @@ function DialogModal({
   footer,
   hideCloseButton = false,
   disableDismiss = false,
+  closeOnBackdrop = true,
   className,
   bodyClassName,
 }: ModalProps) {
@@ -103,6 +106,9 @@ function DialogModal({
     if (!isOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        // Only the dialog on top answers, or one press would close them all.
+        const open = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+        if (open[open.length - 1] !== panelRef.current) return;
         event.stopPropagation();
         dismiss();
       }
@@ -149,7 +155,7 @@ function DialogModal({
     >
       <div
         className="absolute inset-0 bg-neutral-900/50 backdrop-blur-[2px] animate-in fade-in-0"
-        onClick={dismiss}
+        onClick={closeOnBackdrop ? dismiss : undefined}
         aria-hidden
       />
 

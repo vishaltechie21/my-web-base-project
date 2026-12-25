@@ -1,31 +1,55 @@
-import React from 'react'
+import React, { useId } from 'react'
 import { EntryField } from '@shared/components/workbench/entry/EntryField'
 import { FIELD_GAP, useFormDensity } from './form-density'
 import { useFormSurface } from './form-surface'
+import { Input, Select, Textarea } from './Input'
+
+const CONTROLS: unknown[] = [Input, Select, Textarea]
 
 export interface FormFieldProps {
-  label?: string
+  label?: React.ReactNode
   htmlFor?: string
   required?: boolean
   error?: string | null
-  hint?: string
+  hint?: React.ReactNode
+  /** Label beside a control sized to its content, for toolbars. */
+  inline?: boolean
   className?: string
   children: React.ReactNode
 }
 
 export function FormField({
   label,
-  htmlFor,
+  htmlFor: givenFor,
   required = false,
   error,
   hint,
+  inline = false,
   className = '',
-  children,
+  children: givenChildren,
 }: FormFieldProps) {
-  // Outside a <Form> this resolves to 'comfortable', i.e. the gap-1.5 this
-  // component has always used, so existing screens are untouched.
+  // A lone control is tied to its label without the caller inventing an id.
+  const autoId = useId()
+  let htmlFor = givenFor
+  let children = givenChildren
+  if (!givenFor && React.isValidElement<{ id?: string }>(givenChildren) && CONTROLS.includes(givenChildren.type)) {
+    htmlFor = givenChildren.props.id ?? autoId
+    children = React.cloneElement(givenChildren, { id: htmlFor })
+  }
+
   const density = useFormDensity()
   const surface = useFormSurface()
+
+  if (inline) {
+    return (
+      <div className={`flex items-center gap-2 ${className}`}>
+        <label htmlFor={htmlFor} className="shrink-0 text-xs font-medium text-neutral-600">
+          {label}
+        </label>
+        <div className="min-w-0">{children}</div>
+      </div>
+    )
+  }
 
   // On an Entry tab the label goes to the left, as on every record screen.
   if (surface === 'entry' && label) {
@@ -67,9 +91,9 @@ export function FormField({
       )}
 
       {!error && hint && (
-        <p className="text-[11px] text-neutral-400 mt-0.5 leading-normal">
+        <div className="text-[11px] text-neutral-400 mt-0.5 leading-normal">
           {hint}
-        </p>
+        </div>
       )}
     </div>
   )

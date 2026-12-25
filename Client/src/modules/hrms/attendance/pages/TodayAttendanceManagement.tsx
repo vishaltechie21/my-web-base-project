@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { useProfile } from '@shared/hooks/useProfile'
 import { useHRMSOrganization } from '@shared/hooks/useHRMSOrganization'
@@ -46,7 +46,6 @@ const formatDateKey = (date: Date) => {
 }
 
 export default function TodayAttendanceManagement() {
-  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { data: profile } = useProfile()
   const { organizationId, loading: organizationLoading } = useHRMSOrganization()

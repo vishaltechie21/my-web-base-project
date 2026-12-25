@@ -18,6 +18,7 @@ import {
 } from '@crm/leads/utils/sampleFileFormats'
 import { getRoleBasedRoute } from '@shared/utils/roleBasedRoutes'
 import { countCharacters } from '@crm/lead-profile/utils/leadProfileFormatting'
+import { PageHeader } from '@shared/components/ui'
 
 // Duplicate lead types
 type DuplicateLeadInfo = {
@@ -1432,17 +1433,11 @@ export default function ImportLeads() {
   return (
     <div className="mx-auto w-full max-w-7xl">
 
-      <div className="mb-8">
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-upload text-white text-xl"></i>
-            </div>
-            <h1 className="text-4xl font-bold text-neutral-800">Import Leads</h1>
-          </div>
-        </div>
-        <p className="text-neutral-600 text-lg">Import leads from Excel, CSV, or VCF files</p>
-      </div>
+      <PageHeader
+        title="Import Leads"
+        subtitle="Import leads from Excel, CSV, or VCF files"
+        icon="fas fa-upload"
+      />
 
 
       <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-lg">

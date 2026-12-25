@@ -13,6 +13,8 @@ import { PageHeader } from '@shared/components/ui/PageHeader'
 import { FormField } from '@shared/components/ui/FormField'
 import { useUnsavedChangesPrompt } from '@shared/hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '@shared/hooks/useNavigationGuard'
+import { Button, Input, Select, Textarea, EntryForm } from '@shared/components/ui'
+import { EntryGrid, EntrySection } from '@shared/components/workbench'
 
 type SelectableEmployee = CrmUserProfile & {
   department?: string | null
@@ -252,54 +254,49 @@ export default function CreateOffboarding() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="bg-white border border-neutral-200/80 rounded-xl shadow-2xs p-4 sm:p-5 space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          <div className="sm:col-span-2 lg:col-span-3">
-            <FormField label="Employee" required>
-              <select
-                value={formData.userId}
-                onChange={(event) => setFormData((prev) => ({ ...prev, userId: event.target.value }))}
-                className="w-full rounded-lg border border-neutral-300 px-2.5 py-1.5 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 text-neutral-900 bg-white shadow-2xs cursor-pointer"
-                required
-                disabled={showNoEmployees}
-              >
-                <option value="">Select employee</option>
-                {employees.map((employee) => (
-                  <option key={employee.id} value={employee.id}>
-                    {employee.name} • {employee.designation || 'Role N/A'} ({employee.department || 'Department N/A'})
-                  </option>
-                ))}
-              </select>
-            </FormField>
-            {selectedEmployee && (
-              <div className="mt-2 rounded-lg border border-neutral-200 bg-neutral-50 p-2.5 text-xs text-neutral-700 min-w-0">
-                <p className="font-semibold text-neutral-900 break-words">{selectedEmployee.name}</p>
-                <p className="text-neutral-600 text-xs break-all">{selectedEmployee.email}</p>
-                <p className="text-neutral-500 text-[11px] mt-0.5 break-words">
-                  {selectedEmployee.designation || 'Role N/A'} • {selectedEmployee.department || 'Department N/A'}
-                </p>
-              </div>
-            )}
-          </div>
+      <EntryForm onSubmit={handleSubmit}>
+        <EntrySection title="Offboarding Details" icon="fas fa-user-minus">
+          <EntryGrid columns={3}>
+            <div className="sm:col-span-2 lg:col-span-3">
+              <FormField label="Employee" required>
+                <Select
+                  value={formData.userId}
+                  onChange={(event) => setFormData((prev) => ({ ...prev, userId: event.target.value }))}
+                  required
+                  disabled={showNoEmployees}
+                >
+                  <option value="">Select employee</option>
+                  {employees.map((employee) => (
+                    <option key={employee.id} value={employee.id}>
+                      {employee.name} • {employee.designation || 'Role N/A'} ({employee.department || 'Department N/A'})
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+              {selectedEmployee && (
+                <div className="mt-2 rounded-lg border border-neutral-200 bg-neutral-50 p-2.5 text-xs text-neutral-700 min-w-0">
+                  <p className="font-semibold text-neutral-900 break-words">{selectedEmployee.name}</p>
+                  <p className="text-neutral-600 text-xs break-all">{selectedEmployee.email}</p>
+                  <p className="text-neutral-500 text-[11px] mt-0.5 break-words">
+                    {selectedEmployee.designation || 'Role N/A'} • {selectedEmployee.department || 'Department N/A'}
+                  </p>
+                </div>
+              )}
+            </div>
 
-          <div>
             <FormField label="Exit Date" required>
-              <input
+              <Input
                 type="date"
                 value={formData.exitDate}
                 onChange={(event) => setFormData((prev) => ({ ...prev, exitDate: event.target.value }))}
-                className="w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 text-neutral-900 shadow-2xs"
                 required
               />
             </FormField>
-          </div>
 
-          <div>
             <FormField label="Offboarding Checklist" required>
-              <select
+              <Select
                 value={formData.checklistTemplateId}
                 onChange={(event) => setFormData((prev) => ({ ...prev, checklistTemplateId: event.target.value }))}
-                className="w-full rounded-lg border border-neutral-300 px-2.5 py-1.5 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 text-neutral-900 bg-white shadow-2xs cursor-pointer"
                 required
                 disabled={showNoChecklists}
               >
@@ -309,21 +306,18 @@ export default function CreateOffboarding() {
                     {checklist.name} ({checklist.items.length} items){checklist.is_default ? ' • Default' : ''}
                   </option>
                 ))}
-              </select>
+              </Select>
             </FormField>
-          </div>
 
-          <div>
             <FormField label="Assigned HR" required>
               {profile.role === 'hr' ? (
                 <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-xs text-neutral-800 min-w-0">
                   <p className="font-medium text-neutral-900 truncate">{profile.name} (HR)</p>
                 </div>
               ) : (
-                <select
+                <Select
                   value={formData.assignedHrId}
                   onChange={(event) => setFormData((prev) => ({ ...prev, assignedHrId: event.target.value }))}
-                  className="w-full rounded-lg border border-neutral-300 px-2.5 py-1.5 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 text-neutral-900 bg-white shadow-2xs cursor-pointer"
                   required
                 >
                   <option value="">Select HR manager</option>
@@ -332,18 +326,16 @@ export default function CreateOffboarding() {
                       {hr.name} ({hr.email})
                     </option>
                   ))}
-                </select>
+                </Select>
               )}
             </FormField>
-          </div>
 
-          <div className="sm:col-span-2 lg:col-span-3">
-            <FormField
-              label="Exit Reason"
-              required
-              hint={`Letters, numbers, spaces, commas, periods, hyphens, and slashes only — max ${EXIT_REASON_MAX_LENGTH} characters (${formData.exitReason.length}/${EXIT_REASON_MAX_LENGTH})`}
-            >
-              <textarea
+            <FormField className="md:col-span-full"
+                label="Exit Reason"
+                required
+                hint={`Letters, numbers, spaces, commas, periods, hyphens, and slashes only — max ${EXIT_REASON_MAX_LENGTH} characters (${formData.exitReason.length}/${EXIT_REASON_MAX_LENGTH})`}
+              >
+              <Textarea
                 value={formData.exitReason}
                 onChange={(event) => {
                   const lines = event.target.value.split('\n')
@@ -352,26 +344,28 @@ export default function CreateOffboarding() {
                   setFormData((prev) => ({ ...prev, exitReason: value }))
                 }}
                 rows={2}
-                className="resize-none w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 text-neutral-900 shadow-2xs"
                 placeholder="Describe the reason for exit..."
                 required
+                className="resize-none"
               />
             </FormField>
-          </div>
-        </div>
+          </EntryGrid>
+        </EntrySection>
 
         <div className="border-t border-neutral-200/80 pt-3.5 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => void attemptNavigation('/hrms/offboarding')}
-            className="w-full sm:w-auto inline-flex items-center justify-center rounded-lg border border-neutral-300 px-4 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50 shadow-2xs transition-colors cursor-pointer"
+            className="w-full sm:w-auto"
           >
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
+            size="sm"
             type="submit"
             disabled={submitting || showNoEmployees || showNoChecklists}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-5 py-2 text-xs font-medium text-white shadow-2xs transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+            className="w-full sm:w-auto"
           >
             {submitting ? (
               <>
@@ -384,9 +378,9 @@ export default function CreateOffboarding() {
                 Create Offboarding
               </>
             )}
-          </button>
+          </Button>
         </div>
-      </form>
+      </EntryForm>
     </div>
   )
 }
