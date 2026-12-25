@@ -55,6 +55,14 @@ const PROFILE_TTL_MS = 60000
 
 const subscribers = new Set<() => void>()
 
+/**
+ * Many screens reload when the profile object changes, so a refresh that brings
+ * back the same details keeps the object they already have.
+ */
+function keepIfSame(next: CrmUserProfile | null): CrmUserProfile | null {
+  return JSON.stringify(next) === JSON.stringify(sharedProfile) ? sharedProfile : next
+}
+
 function notifySubscribers() {
   subscribers.forEach((callback) => {
     try {
@@ -66,7 +74,7 @@ function notifySubscribers() {
 }
 
 export function invalidateProfileCache(): void {
-  sharedProfile = getInitialCachedProfile()
+  sharedProfile = keepIfSame(getInitialCachedProfile())
   lastFetchedAt = 0
   inFlightFetch = null
   UserService.clearCurrentUserProfileCache()
@@ -147,10 +155,10 @@ async function fetchSharedProfile(forceFresh = false): Promise<CrmUserProfile | 
         }
       }
 
-      sharedProfile = profile
+      sharedProfile = keepIfSame(profile)
       lastFetchedAt = Date.now()
       sharedError = null
-      return profile
+      return sharedProfile
     } catch (e) {
       console.error('Profile loading error:', e)
       sharedError = e instanceof Error ? e.message : 'Failed to load profile'

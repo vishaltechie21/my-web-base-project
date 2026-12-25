@@ -1,3 +1,4 @@
+import { runAtMostEvery, TEN_MINUTES_MS } from '@shared/utils/runAtMostEvery'
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useProfile } from "@shared/hooks/useProfile";
 import { hasFeatureSync } from "@shared/utils/features";
@@ -481,7 +482,7 @@ export default function Tasks() {
 
         // Mark overdue tasks (only for administrators, organizations, and HR)
         if (["administrator", "organization", "hr"].includes(profile.role)) {
-          await taskService.markOverdueTasks();
+          await runAtMostEvery(TEN_MINUTES_MS, 'overdue-tasks', () => taskService.markOverdueTasks());
         }
       } catch (error) {
         console.error("Error loading tasks:", error);

@@ -1,3 +1,4 @@
+import { runAtMostEvery, TEN_MINUTES_MS } from '@shared/utils/runAtMostEvery'
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 import type {
   QuotationWithItems,
@@ -108,7 +109,15 @@ export class QuotationService {
     return !!body.processed
   }
 
-  static async checkAllExpiry(): Promise<void> {
+  /**
+   * The server checks every hour and announces releases over the socket. This
+   * only catches ones that expired since, so once in ten minutes is enough.
+   */
+  static checkAllExpiry(): Promise<void> {
+    return runAtMostEvery(TEN_MINUTES_MS, 'quotation-expiry', () => this.requestExpiryCheck())
+  }
+
+  private static async requestExpiryCheck(): Promise<void> {
     const res = await fetch(`${API_BASE_URL}/api/quotations/check-all-expiry`, {
       method: 'POST',
       headers: getAuthHeaders()

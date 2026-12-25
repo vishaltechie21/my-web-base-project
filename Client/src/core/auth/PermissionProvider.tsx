@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import type { ReactNode } from 'react'
 import { useProfile } from '@shared/hooks/useProfile'
 import type { OrganizationPermission } from '@shared/types/user'
@@ -21,10 +21,13 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
   })
   const [permissionsLoading, setPermissionsLoading] = useState(() => !user)
 
+  const hasLoaded = useRef(permissions.length > 0)
+
   const useServerBundle = bundle !== null && isEnforcedAuthMode(bundle.auth_mode)
 
   const loadPermissions = useCallback(async () => {
     if (!user) {
+      hasLoaded.current = false
       setPermissions([])
       setPermissionsLoading(false)
       return
@@ -36,19 +39,20 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
       return
     }
 
-    if (permissions.length === 0) {
+    if (!hasLoaded.current) {
       setPermissionsLoading(true)
     }
     try {
       const userPermissions = await getUserPermissions(user)
       setPermissions(userPermissions)
+      hasLoaded.current = true
     } catch (error) {
       console.error('Error loading permissions:', error)
       setPermissions(getEffectivePermissionsSync(user))
     } finally {
       setPermissionsLoading(false)
     }
-  }, [user, useServerBundle, bundle, permissions.length])
+  }, [user, useServerBundle, bundle])
 
   useEffect(() => {
     void loadPermissions()
@@ -80,7 +84,7 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
     }
   }, [user, useServerBundle, loadPermissions])
 
-  const checkPermission = (permission: OrganizationPermission): boolean => {
+  const checkPermission = useCallback((permission: OrganizationPermission): boolean => {
     if (useServerBundle && bundle) {
       if (bundle.legacy_permissions.includes(permission)) {
         return true
@@ -93,18 +97,22 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
       return false
     }
     return hasPermissionSync(user, permission, permissions)
-  }
+  }, [user, permissions, useServerBundle, bundle])
+
+  const isLoading = loading || authLoading || permissionsLoading
+  const value = useMemo(
+    () => ({
+      user,
+      permissions,
+      hasPermission: checkPermission,
+      isLoading,
+      refreshPermissions: loadPermissions,
+    }),
+    [user, permissions, checkPermission, isLoading, loadPermissions]
+  )
 
   return (
-    <PermissionsContext.Provider
-      value={{
-        user,
-        permissions,
-        hasPermission: checkPermission,
-        isLoading: loading || authLoading || permissionsLoading,
-        refreshPermissions: loadPermissions
-      }}
-    >
+    <PermissionsContext.Provider value={value}>
       {children}
     </PermissionsContext.Provider>
   )

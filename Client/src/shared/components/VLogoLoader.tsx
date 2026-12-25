@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useState } from 'react'
 
 type VLogoSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'full' | number
 
@@ -25,6 +25,27 @@ function resolveSize(size: VLogoSize): number {
   return SIZE_MAP[size]
 }
 
+/** A wait shorter than this shows no loader at all, so quick screens do not blink. */
+const SHOW_AFTER_MS = 200
+/** One loader following another within this time carries straight on. */
+const CARRY_ON_MS = 400
+
+let lastShownAt = 0
+
+function useQuietStart(enabled: boolean): string {
+  const [carryOn] = useState(() => Date.now() - lastShownAt < CARRY_ON_MS)
+
+  useEffect(() => {
+    if (!enabled) return
+    const mountedAt = Date.now()
+    return () => {
+      if (carryOn || Date.now() - mountedAt > SHOW_AFTER_MS) lastShownAt = Date.now()
+    }
+  }, [enabled, carryOn])
+
+  return enabled && !carryOn ? 'loader-quiet-start' : ''
+}
+
 export default function VLogoLoader({
   size = 'md',
   animate = true,
@@ -34,6 +55,7 @@ export default function VLogoLoader({
   className = '',
 }: VLogoLoaderProps) {
   const px = resolveSize(size)
+  const quietStart = useQuietStart(animate)
   const dotCount = 12
   const baseDotR = px * 0.045
   const orbitRadius = px * 0.48
@@ -149,7 +171,7 @@ export default function VLogoLoader({
   if (overlay) {
     return (
       <div
-        className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-white/80 backdrop-blur-sm ${className}`}
+        className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-white/80 backdrop-blur-sm ${quietStart} ${className}`}
       >
         {svgEl}
         {showLabel && (
@@ -163,7 +185,7 @@ export default function VLogoLoader({
 
   if (embedded) {
     return (
-      <div className={`flex flex-col items-center justify-center py-10 ${className}`}>
+      <div className={`flex flex-col items-center justify-center py-10 ${quietStart} ${className}`}>
         {svgEl}
         {showLabel && (
           <p className="mt-3 text-neutral-500 text-sm font-medium">{showLabel}</p>
@@ -174,7 +196,7 @@ export default function VLogoLoader({
 
   if (showLabel) {
     return (
-      <div className={`flex flex-col items-center justify-center ${className}`}>
+      <div className={`flex flex-col items-center justify-center ${quietStart} ${className}`}>
         {svgEl}
         <p className="mt-3 text-neutral-500 text-sm font-medium">{showLabel}</p>
       </div>
@@ -182,7 +204,7 @@ export default function VLogoLoader({
   }
 
   return (
-    <span className={`inline-flex items-center justify-center ${className}`}>
+    <span className={`inline-flex items-center justify-center ${quietStart} ${className}`}>
       {svgEl}
     </span>
   )

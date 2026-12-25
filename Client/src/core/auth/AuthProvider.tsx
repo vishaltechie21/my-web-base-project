@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AuthContext } from './auth-context'
 import type { AuthContextValue } from './auth-context'
 import { API_BASE_URL, fetchWithTimeout } from '@core/http/api'
+import { getClientIp } from './clientIp'
 import { useVisibleInterval } from '@shared/hooks/useVisibleInterval'
 import { clearStoredSession, getStoredSession, isStoredTokenExpired, persistSession, type SessionStorageType } from './sessionPersistence'
 
@@ -276,23 +277,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       currentRole,
       async signInWithPassword({ email, password, rememberMe }: { email: string; password: string; rememberMe: boolean }) {
         try {
-          let clientIp: string | null = null;
           const clientCity: string | null = null;
           const clientCountry: string | null = null;
-
-          // Fast non-blocking IP lookup with short timeout (server detects IP as fallback)
-          try {
-            const controller = new AbortController()
-            const timer = setTimeout(() => controller.abort(), 400)
-            const ipResponse = await fetch('https://api4.ipify.org?format=json', { signal: controller.signal })
-            clearTimeout(timer)
-            if (ipResponse.ok) {
-              const ipData = await ipResponse.json()
-              clientIp = ipData.ip
-            }
-          } catch {
-            // Server fallback via getClientIp handles private/public detection
-          }
 
           const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
             method: 'POST',
@@ -300,7 +286,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             body: JSON.stringify({
               email,
               password,
-              clientIp,
+              clientIp: getClientIp(),
               clientCity,
               clientCountry
             })

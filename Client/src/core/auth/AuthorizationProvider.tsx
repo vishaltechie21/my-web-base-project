@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useProfile } from '@shared/hooks/useProfile';
 import {
@@ -105,17 +105,21 @@ export function AuthorizationProvider({ children }: { children: ReactNode }) {
     };
   }, [userId, loadAuthorization]);
 
+  const isLoading = profileLoading || authLoading;
+  const value = useMemo(
+    () => ({
+      bundle,
+      isLoading,
+      refreshAuthorization: loadAuthorization,
+      hasLegacyPermission,
+      can,
+      isAuthEnforced,
+    }),
+    [bundle, isLoading, loadAuthorization, hasLegacyPermission, can, isAuthEnforced]
+  );
+
   return (
-    <AuthorizationContext.Provider
-      value={{
-        bundle,
-        isLoading: profileLoading || authLoading,
-        refreshAuthorization: loadAuthorization,
-        hasLegacyPermission,
-        can,
-        isAuthEnforced,
-      }}
-    >
+    <AuthorizationContext.Provider value={value}>
       {children}
     </AuthorizationContext.Provider>
   );

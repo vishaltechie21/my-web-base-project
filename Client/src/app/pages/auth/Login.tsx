@@ -2,6 +2,7 @@ import type { FormEvent, ChangeEvent } from 'react'
 import { useState, useRef, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '@core/auth/auth-context'
+import { startClientIpLookup } from '@core/auth/clientIp'
 import { validatePasswordLength } from '@shared/utils/inputSanitizers'
 import { AnimatePresence, motion } from 'framer-motion'
 import VLogoLoader from '@shared/components/VLogoLoader'
@@ -41,6 +42,8 @@ export default function Login({ variant = 'default' }: { variant?: 'default' | '
   useEffect(() => {
     if (!authLoading && isAuthenticated) navigate('/', { replace: true })
   }, [authLoading, isAuthenticated, navigate])
+
+  useEffect(startClientIpLookup, [])
 
   function handleEmailChange(e: ChangeEvent<HTMLInputElement>) {
     setEmail(e.target.value.toLowerCase())
