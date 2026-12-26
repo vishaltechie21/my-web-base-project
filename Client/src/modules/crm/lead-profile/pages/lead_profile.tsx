@@ -2628,8 +2628,8 @@ export default function LeadProfile() {
         return (
             <div className="mx-auto w-full max-w-7xl">
                 <div className="p-12 text-center">
-                    <div className="inline-flex items-center justify-center w-16 h-16 bg-emerald-50 rounded-full mb-4">
-                        <i className="fas fa-spinner fa-spin text-emerald-600 text-2xl"></i>
+                    <div className="inline-flex items-center justify-center w-16 h-16 bg-primary-50 rounded-full mb-4">
+                        <i className="fas fa-spinner fa-spin text-primary-600 text-2xl"></i>
                     </div>
                     <p className="text-neutral-600 text-lg">Loading lead details...</p>
                 </div>
@@ -2757,7 +2757,7 @@ export default function LeadProfile() {
                                 <button
                                     onClick={() => setActiveTab('overview')}
                                     className={`py-5 px-1 border-b-4 font-bold text-sm transition-all duration-300 flex items-center gap-2 ${activeTab === 'overview'
-                                        ? 'border-emerald-500 text-emerald-600'
+                                        ? 'border-primary-500 text-primary-600'
                                         : 'border-transparent text-neutral-400 hover:text-neutral-600'
                                         }`}
                                 >
@@ -2770,7 +2770,7 @@ export default function LeadProfile() {
                                         setActiveTab('timeline')
                                     }}
                                     className={`py-5 px-1 border-b-4 font-bold text-sm transition-all duration-300 flex items-center gap-2 ${activeTab === 'timeline'
-                                        ? 'border-emerald-500 text-emerald-600'
+                                        ? 'border-primary-500 text-primary-600'
                                         : 'border-transparent text-neutral-400 hover:text-neutral-600'
                                         }`}
                                 >
@@ -2829,7 +2829,7 @@ export default function LeadProfile() {
                                     />
                                 ) : (
                                     <div className="p-12 text-center bg-white rounded-lg">
-                                        <i className="fas fa-circle-notch fa-spin text-emerald-500 text-2xl mb-4"></i>
+                                        <i className="fas fa-circle-notch fa-spin text-primary-500 text-2xl mb-4"></i>
                                         <p className="text-neutral-500 font-medium">Initializing lead overview...</p>
                                     </div>
                                 )

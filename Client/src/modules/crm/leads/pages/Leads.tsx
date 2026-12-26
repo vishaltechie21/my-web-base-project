@@ -2298,7 +2298,7 @@ export default function Leads() {
             {selectedLeads.size > 0 && canAssignLeads && (
               <div className="mb-6">
                 <div
-                  className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl px-6 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 shadow-xl border border-emerald-500/30"
+                  className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl px-6 py-2 bg-gradient-to-r from-primary-600 to-primary-800 shadow-xl border border-primary-500/30"
                 >
 
                   <div className="flex items-center gap-3 text-white">
@@ -2330,7 +2330,7 @@ export default function Leads() {
                         onClick={handleOpenBulkAssignModal}
                         disabled={!canBulkAssign || !canAssignLeads}
                         title={!canAssignLeads ? 'You do not have permission to assign leads' : (bulkAssignDisabledReason || 'Bulk assign selected leads')}
-                        className={`inline-flex items-center gap-2 text-white text-sm font-semibold px-3 py-2 rounded-lg transition-all duration-200 shadow-sm hover:shadow-md ${canBulkAssign && canAssignLeads ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-emerald-300 cursor-not-allowed'}`}>
+                        className={`inline-flex items-center gap-2 text-white text-sm font-semibold px-3 py-2 rounded-lg transition-all duration-200 shadow-sm hover:shadow-md ${canBulkAssign && canAssignLeads ? 'bg-primary-600 hover:bg-primary-700' : 'bg-primary-300 cursor-not-allowed'}`}>
                         <i className="fas fa-user-plus text-sm"></i>
                         Bulk Assign
                       </button>
@@ -2392,7 +2392,7 @@ export default function Leads() {
                       <div className="flex justify-between items-center">
                         <div>
                           <h2 className="text-base font-bold text-neutral-900 flex items-center gap-2">
-                            <span className="w-2 h-2 bg-emerald-500 rounded-full"></span>
+                            <span className="w-2 h-2 bg-primary-500 rounded-full"></span>
                             Recent Leads
                           </h2>
                           <p className="text-xs text-neutral-400 mt-0.5">
@@ -2414,8 +2414,8 @@ export default function Leads() {
                                     }
                                   }}
                                   className={`inline-flex items-center gap-2 px-3 py-2 text-sm font-bold rounded-xl transition-all duration-300 ${isSelectionMode
-                                    ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-500/30 ring-2 ring-emerald-500/20'
-                                    : 'bg-white text-neutral-700 border border-neutral-200 hover:border-emerald-500/50 hover:bg-emerald-50'
+                                    ? 'bg-primary-600 text-white shadow-lg shadow-primary-500/30 ring-2 ring-primary-500/20'
+                                    : 'bg-white text-neutral-700 border border-neutral-200 hover:border-primary-500/50 hover:bg-primary-50'
                                     }`}
                                   title={isSelectionMode ? "Disable bulk selection" : "Enable bulk selection"}
                                 >
@@ -2423,7 +2423,7 @@ export default function Leads() {
                                   <span>{isSelectionMode ? 'Selection Mode' : 'Bulk Select'}</span>
 
                                   {selectedLeads.size > 0 && (
-                                    <span className={`ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${isSelectionMode ? 'bg-white text-emerald-600' : 'bg-emerald-600 text-white'}`}>
+                                    <span className={`ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${isSelectionMode ? 'bg-white text-primary-600' : 'bg-primary-600 text-white'}`}>
                                       {selectedLeads.size}
                                     </span>
                                   )}
@@ -2443,9 +2443,9 @@ export default function Leads() {
                                           handleSelectAllLeads(); // This will select all on current page
                                           setShowSelectionDropdown(false);
                                         }}
-                                        className="w-full flex items-center gap-3 px-3 py-2.5 text-sm text-neutral-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors text-left"
+                                        className="w-full flex items-center gap-3 px-3 py-2.5 text-sm text-neutral-700 hover:bg-primary-50 hover:text-primary-700 transition-colors text-left"
                                       >
-                                        <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600">
+                                        <div className="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center text-primary-600">
                                           <i className="fas fa-check-double text-xs"></i>
                                         </div>
                                         <div>
@@ -2458,7 +2458,7 @@ export default function Leads() {
                                           setIsSelectionMode(true);
                                           setShowSelectionDropdown(false);
                                         }}
-                                        className="w-full flex items-center gap-3 px-3 py-2.5 text-sm text-neutral-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors text-left"
+                                        className="w-full flex items-center gap-3 px-3 py-2.5 text-sm text-neutral-700 hover:bg-primary-50 hover:text-primary-700 transition-colors text-left"
                                       >
                                         <div className="w-8 h-8 rounded-full bg-neutral-100 flex items-center justify-center text-neutral-500">
                                           <i className="fas fa-mouse-pointer text-xs"></i>
@@ -2474,18 +2474,18 @@ export default function Leads() {
                               </div>
                             </div>
                           )}
-                          <div className="flex items-center space-x-3 bg-emerald-500/5 px-3 py-1.5 rounded-xl border border-emerald-500/10">
+                          <div className="flex items-center space-x-3 bg-primary-500/5 px-3 py-1.5 rounded-xl border border-primary-500/10">
                             {/* Density toggle */}
                             <button
                               onClick={toggleDensity}
                               title={tableDensity === 'compact' ? 'Switch to comfortable view' : 'Switch to compact view'}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white text-neutral-600 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-700 transition-all duration-200 text-xs font-semibold"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white text-neutral-600 hover:bg-primary-50 hover:border-primary-300 hover:text-primary-700 transition-all duration-200 text-xs font-semibold"
                             >
                               <i className={`fas ${tableDensity === 'compact' ? 'fa-expand-alt' : 'fa-compress-alt'} text-[11px]`}></i>
                               {tableDensity === 'compact' ? 'Comfortable' : 'Compact'}
                             </button>
                             <label className="text-sm font-bold text-neutral-600 flex items-center gap-2">
-                              <i className="fas fa-layer-group text-emerald-500/70"></i>
+                              <i className="fas fa-layer-group text-primary-500/70"></i>
                               Show:
                             </label>
                             <CustomSelect
@@ -2532,7 +2532,7 @@ export default function Leads() {
                                 {isSelectionMode && (
                                   <input
                                     type="checkbox"
-                                    className="rounded border-neutral-300 text-emerald-500 focus:ring-emerald-500 h-4 w-4 mt-2"
+                                    className="rounded border-neutral-300 text-primary-500 focus:ring-primary-500 h-4 w-4 mt-2"
                                     checked={paginatedRows.length > 0 && paginatedRows.every(row => selectedLeads.has(row.id))}
                                     onChange={handleSelectAllLeads}
                                     title="Select/Deselect all on this page"
@@ -2598,12 +2598,12 @@ export default function Leads() {
                           {paginatedRows.map((row) => (
                             <tr
                               key={row.id}
-                              className="group border-b border-neutral-50 hover:bg-emerald-50/40 transition-all duration-150 cursor-pointer"
+                              className="group border-b border-neutral-50 hover:bg-primary-50/40 transition-all duration-150 cursor-pointer"
                               onClick={() => handleRowClick(row.id)}
                             >
                               {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && isSelectionMode && (
                                 <td className={`${tdPad} whitespace-nowrap`} onClick={(e) => e.stopPropagation()}>
-                                  <input type="checkbox" className="rounded border-neutral-300 text-emerald-500 focus:ring-emerald-500 h-4 w-4" checked={selectedLeads.has(row.id)} onChange={() => handleSelectLead(row.id)} />
+                                  <input type="checkbox" className="rounded border-neutral-300 text-primary-500 focus:ring-primary-500 h-4 w-4" checked={selectedLeads.has(row.id)} onChange={() => handleSelectLead(row.id)} />
                                 </td>
                               )}
                               {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && !isSelectionMode && (
@@ -2611,10 +2611,10 @@ export default function Leads() {
                               )}
                               <td className={`${tdPad} whitespace-nowrap`}>
                                 <div className="flex items-center gap-2">
-                                  <div className="w-7 h-7 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-lg flex items-center justify-center shadow-sm flex-shrink-0">
+                                  <div className="w-7 h-7 bg-gradient-to-br from-primary-500 to-primary-700 rounded-lg flex items-center justify-center shadow-sm flex-shrink-0">
                                     <span className="text-white text-xs font-bold">{(row.full_name || row.first_name || '?')[0].toUpperCase()}</span>
                                   </div>
-                                  <span className="text-xs font-semibold text-neutral-800 group-hover:text-emerald-700 transition-colors" title={row.full_name || `${row.first_name} ${row.last_name}`}>
+                                  <span className="text-xs font-semibold text-neutral-800 group-hover:text-primary-700 transition-colors" title={row.full_name || `${row.first_name} ${row.last_name}`}>
                                     {truncateText(row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-'))}
                                   </span>
                                 </div>
@@ -2622,7 +2622,7 @@ export default function Leads() {
                               <td className={`${tdPad} whitespace-nowrap text-xs text-neutral-600`} title={row.email ?? '-'}>{row.email ? truncateText(row.email) : <span className="text-neutral-300">—</span>}</td>
                               <td className={`${tdPad} whitespace-nowrap text-xs text-neutral-600`}>{row.phone ?? <span className="text-neutral-300">—</span>}</td>
                               <td className={`${tdPad} whitespace-nowrap`}>
-                                <span className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 border border-emerald-100 px-2 py-0.5 rounded-lg text-xs font-semibold" title={row.lead_source ?? '-'} style={{ maxWidth: '120px' }}>
+                                <span className="inline-flex items-center gap-1.5 bg-primary-50 text-primary-700 border border-primary-100 px-2 py-0.5 rounded-lg text-xs font-semibold" title={row.lead_source ?? '-'} style={{ maxWidth: '120px' }}>
                                   <i className="fas fa-bullhorn text-[10px]"></i>
                                   <span className="truncate">{row.lead_source ?? '—'}</span>
                                 </span>
@@ -2688,8 +2688,8 @@ export default function Leads() {
                                 <td className={`${tdPad} whitespace-nowrap text-xs text-neutral-600 min-w-[160px]`}>
                                   {row.organization ? (
                                     <div className="flex items-center">
-                                      <div className="w-6 h-6 bg-emerald-500/10 rounded-full flex items-center justify-center mr-2">
-                                        <i className="fas fa-building text-emerald-600 text-[10px]"></i>
+                                      <div className="w-6 h-6 bg-primary-500/10 rounded-full flex items-center justify-center mr-2">
+                                        <i className="fas fa-building text-primary-600 text-[10px]"></i>
                                       </div>
                                       <div>
                                         <div className="font-medium text-neutral-900 text-xs">{row.organization.name}</div>
@@ -2734,7 +2734,7 @@ export default function Leads() {
                                             e.stopPropagation()
                                             handleAssignLead(row)
                                           }}
-                                          className="bg-emerald-600 text-white px-2 py-1 rounded-lg text-xs font-semibold hover:bg-emerald-700 transition-colors duration-200 flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                          className="bg-primary-600 text-white px-2 py-1 rounded-lg text-xs font-semibold hover:bg-primary-700 transition-colors duration-200 flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                                           title={!canAssignLeads ? 'You do not have permission to assign leads' : (row.status === 'Junk Lead' || row.status === 'Unqualified' ? 'Cannot assign junk or unqualified leads' : 'Assign Lead')}
                                           disabled={!canAssignLeads || viewMode === 'agent' || row.status === 'Junk Lead' || row.status === 'Unqualified'}
                                         >
@@ -2766,10 +2766,10 @@ export default function Leads() {
                         <div className="flex items-center justify-between">
                           <span className="text-xs text-neutral-400">Page <span className="font-semibold text-neutral-700">{currentPage}</span> of <span className="font-semibold text-neutral-700">{totalPages}</span></span>
                           <div className="flex items-center gap-2">
-                            <button onClick={() => handlePageChange(1)} disabled={currentPage === 1 || isPaginating} className="w-8 h-8 flex items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-emerald-50 hover:text-emerald-600 hover:border-emerald-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-150 text-sm"><i className="fas fa-angle-double-left"></i></button>
-                            <button onClick={() => handlePageChange(Math.max(currentPage - 1, 1))} disabled={currentPage === 1 || isPaginating} className="w-8 h-8 flex items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-emerald-50 hover:text-emerald-600 hover:border-emerald-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-150 text-sm"><i className="fas fa-angle-left"></i></button>
-                            <button onClick={() => handlePageChange(Math.min(currentPage + 1, totalPages))} disabled={currentPage === totalPages || isPaginating} className="w-8 h-8 flex items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-emerald-50 hover:text-emerald-600 hover:border-emerald-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-150 text-sm"><i className="fas fa-angle-right"></i></button>
-                            <button onClick={() => handlePageChange(totalPages)} disabled={currentPage === totalPages || isPaginating} className="w-8 h-8 flex items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-emerald-50 hover:text-emerald-600 hover:border-emerald-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-150 text-sm"><i className="fas fa-angle-double-right"></i></button>
+                            <button onClick={() => handlePageChange(1)} disabled={currentPage === 1 || isPaginating} className="w-8 h-8 flex items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-primary-50 hover:text-primary-600 hover:border-primary-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-150 text-sm"><i className="fas fa-angle-double-left"></i></button>
+                            <button onClick={() => handlePageChange(Math.max(currentPage - 1, 1))} disabled={currentPage === 1 || isPaginating} className="w-8 h-8 flex items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-primary-50 hover:text-primary-600 hover:border-primary-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-150 text-sm"><i className="fas fa-angle-left"></i></button>
+                            <button onClick={() => handlePageChange(Math.min(currentPage + 1, totalPages))} disabled={currentPage === totalPages || isPaginating} className="w-8 h-8 flex items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-primary-50 hover:text-primary-600 hover:border-primary-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-150 text-sm"><i className="fas fa-angle-right"></i></button>
+                            <button onClick={() => handlePageChange(totalPages)} disabled={currentPage === totalPages || isPaginating} className="w-8 h-8 flex items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-primary-50 hover:text-primary-600 hover:border-primary-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-150 text-sm"><i className="fas fa-angle-double-right"></i></button>
                           </div>
                         </div>
                       </div>

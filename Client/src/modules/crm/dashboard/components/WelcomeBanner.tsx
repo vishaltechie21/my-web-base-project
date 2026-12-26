@@ -66,8 +66,8 @@ export default function WelcomeBanner({
       value: displayTotalLeads,
       trend: leadsTrend,
       icon: 'fa-users',
-      iconBg: 'bg-teal-50 text-teal-600',
-      valTxt: 'text-teal-600',
+      iconBg: 'bg-primary-50 text-primary-600',
+      valTxt: 'text-primary-600',
     },
     showDealsOnDashboard && {
       label: 'Converted',
@@ -97,10 +97,10 @@ export default function WelcomeBanner({
   }[]
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-teal-100 bg-gradient-to-r from-teal-50/40 via-teal-50/20 to-white px-6 py-5 shadow-sm min-h-[140px] flex flex-col md:flex-row md:items-center justify-between gap-6">
+    <div className="relative overflow-hidden rounded-2xl border border-primary-100 bg-gradient-to-r from-primary-50/40 via-primary-50/20 to-white px-6 py-5 shadow-sm min-h-[140px] flex flex-col md:flex-row md:items-center justify-between gap-6">
       
       {/* Subtle decorative dot grid pattern on the left */}
-      <svg className="absolute -left-3 -top-3 h-16 w-16 opacity-[0.12] text-teal-600 pointer-events-none select-none z-0" fill="currentColor" viewBox="0 0 100 100">
+      <svg className="absolute -left-3 -top-3 h-16 w-16 opacity-[0.12] text-primary-600 pointer-events-none select-none z-0" fill="currentColor" viewBox="0 0 100 100">
         <pattern id="dot-grid" x="0" y="0" width="12" height="12" patternUnits="userSpaceOnUse">
           <circle cx="2" cy="2" r="2" />
         </pattern>
@@ -108,7 +108,7 @@ export default function WelcomeBanner({
       </svg>
 
       {/* City skyline silhouette graphic on the bottom-right */}
-      <svg className="absolute right-0 bottom-0 h-16 w-48 opacity-[0.06] text-teal-800 pointer-events-none select-none z-0" viewBox="0 0 200 60" fill="currentColor">
+      <svg className="absolute right-0 bottom-0 h-16 w-48 opacity-[0.06] text-primary-800 pointer-events-none select-none z-0" viewBox="0 0 200 60" fill="currentColor">
         <path d="M10,60 L10,35 L20,35 L20,60 M25,60 L25,45 L30,45 L30,60 M32,60 L32,30 L45,30 L45,60 M48,60 L48,20 L58,20 L58,15 L62,15 L62,20 L68,20 L68,60 M72,60 L72,40 L82,40 L82,60 M85,60 L85,25 L100,25 L100,60 M102,60 L102,10 L108,10 L108,5 L110,5 L110,10 L115,10 L115,60 M118,60 L118,35 L128,35 L128,60 M132,60 L132,25 L145,25 L145,60 M148,60 L148,15 L160,15 L160,60 M165,60 L165,40 L180,40 L180,60 M182,60 L182,30 L195,30 L195,60" />
       </svg>
 
@@ -132,15 +132,15 @@ export default function WelcomeBanner({
                 className="h-16 w-16 rounded-full border-4 border-white shadow-md object-cover relative z-10"
               />
             ) : (
-              <div className="h-16 w-16 rounded-full border-4 border-white shadow-md bg-teal-50 flex items-center justify-center shrink-0 relative z-10">
-                <i className={`fas ${greeting.icon} text-xl text-teal-600`} />
+              <div className="h-16 w-16 rounded-full border-4 border-white shadow-md bg-primary-50 flex items-center justify-center shrink-0 relative z-10">
+                <i className={`fas ${greeting.icon} text-xl text-primary-600`} />
               </div>
             )}
           </div>
 
           <div className="min-w-0">
             <div className="flex items-center gap-2 mb-0.5">
-              <span className="text-[10px] font-bold text-teal-700 uppercase tracking-wider">
+              <span className="text-[10px] font-bold text-primary-700 uppercase tracking-wider">
                 {greeting.text}
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-100 px-2 py-0.5 text-[9px] font-bold text-emerald-600">
