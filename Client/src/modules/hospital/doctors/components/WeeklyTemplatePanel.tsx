@@ -7,6 +7,9 @@ import ConfirmDialog from '@shared/components/ui/ConfirmDialog';
 import FormField from '@shared/components/ui/FormField';
 import { DAY_NAMES, formatTimeOfDay, toTimeInputValue } from './doctorFormat';
 import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { weeklyWindowSchema } from '@hospital/shared/validation/schemas';
 
 interface WeeklyTemplatePanelProps {
   doctorId: string;
@@ -44,12 +47,6 @@ function makeDraft(defaultSlotMinutes: number): WindowDraft {
   };
 }
 
-function minutesOf(time: string): number | null {
-  const match = /^(\d{2}):(\d{2})$/.exec(time);
-  if (!match) return null;
-  return Number(match[1]) * 60 + Number(match[2]);
-}
-
 /**
  * The recurring half of a doctor schedule: one row per weekday, each holding
  * any number of time windows that repeat every week.
@@ -85,31 +82,19 @@ export default function WeeklyTemplatePanel({
     setOpenDay(day);
   };
 
+  const validation = useFormValidation(weeklyWindowSchema(openDay ?? 0), {
+    [`start-${openDay}`]: draft.start_time,
+    [`end-${openDay}`]: draft.end_time,
+    [`slot-${openDay}`]: draft.slot_minutes,
+    [`max-${openDay}`]: draft.max_patients,
+  }, openDay !== null);
+
   const handleAdd = async (event: FormEvent<HTMLFormElement>, day: number) => {
     event.preventDefault();
 
-    const start = minutesOf(draft.start_time);
-    const end = minutesOf(draft.end_time);
-    if (start === null || end === null) {
-      toast.error('Enter both a start and an end time');
-      return;
-    }
-    if (end <= start) {
-      toast.error('End time must be later than start time');
-      return;
-    }
-
+    if (!validation.validate()) return;
     const slotMinutes = Number(draft.slot_minutes);
-    if (!Number.isInteger(slotMinutes) || slotMinutes < 5 || slotMinutes > 240) {
-      toast.error('Slot length must be a whole number between 5 and 240 minutes');
-      return;
-    }
-
     const maxPatients = Number(draft.max_patients);
-    if (!Number.isInteger(maxPatients) || maxPatients < 1 || maxPatients > 1000) {
-      toast.error('Patients per slot must be a whole number between 1 and 1000');
-      return;
-    }
 
     setSaving(true);
     try {
@@ -227,7 +212,7 @@ export default function WeeklyTemplatePanel({
               </div>
 
               {isFormOpen && (
-                <form
+                <Form unstyled errors={validation.errors}
                   onSubmit={(event) => void handleAdd(event, day)}
                   className="mt-3 rounded-xl border border-neutral-200 bg-neutral-50/60 p-3"
                 >
@@ -315,7 +300,7 @@ export default function WeeklyTemplatePanel({
                       <span>Add {dayName} window</span>
                     </button>
                   </div>
-                </form>
+                </Form>
               )}
             </div>
           );

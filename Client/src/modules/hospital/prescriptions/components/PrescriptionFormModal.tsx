@@ -30,6 +30,9 @@ import {
 import { formatDate, todayInputValue } from './prescriptionFormat';
 import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
 import DoctorSelect from '@hospital/shared/components/selects/DoctorSelect';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { prescriptionSchema } from '@hospital/shared/validation/schemas';
 
 interface PrescriptionFormModalProps {
   isOpen: boolean;
@@ -203,6 +206,12 @@ export default function PrescriptionFormModal({
     void loadAppointments(header.patient_id);
   }, [isOpen, header.patient_id, loadAppointments]);
 
+  const validation = useFormValidation(prescriptionSchema, {
+    'prescription-patient': header.patient_id,
+    'prescription-date': header.prescribed_on,
+    'prescription-follow-up': header.follow_up_days,
+  }, isOpen);
+
   if (!isOpen) return null;
 
   const patch = (changes: Partial<HeaderFormState>) => setHeader({ ...header, ...changes });
@@ -210,21 +219,10 @@ export default function PrescriptionFormModal({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!header.patient_id) {
-      toast.error('Select a patient');
-      return;
-    }
+    if (!validation.validate()) return;
 
-    let followUpDays: number | null = null;
-    if (header.follow_up_days.trim() !== '') {
-      const parsed = Number(header.follow_up_days.trim());
-      // The database refuses a follow-up of zero days, so blank means "none".
-      if (!Number.isInteger(parsed) || parsed < 1 || parsed > 3650) {
-        toast.error('Follow-up must be a whole number of days between 1 and 3650');
-        return;
-      }
-      followUpDays = parsed;
-    }
+    // Blank means none.
+    const followUpDays = header.follow_up_days.trim() ? Number(header.follow_up_days) : null;
 
     const itemsResult = medicationRowsToItems(rows, header.status !== 'draft');
     if (!itemsResult.ok) {
@@ -284,7 +282,7 @@ export default function PrescriptionFormModal({
         />
       }
     >
-      <form id="prescription-form" onSubmit={handleSubmit} noValidate className="space-y-4">
+      <Form unstyled errors={validation.errors} id="prescription-form" onSubmit={handleSubmit} className="space-y-4">
           {selectedPatient &&
             (selectedPatient.allergies ||
               selectedPatient.chronic_conditions ||
@@ -320,8 +318,9 @@ export default function PrescriptionFormModal({
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <FormField label="Patient" required className="sm:col-span-2">
+              <FormField label="Patient" required htmlFor="prescription-patient" className="sm:col-span-2">
                 <PatientPicker
+                  inputId="prescription-patient"
                   value={header.patient_id}
                   initialLabel={patientLabel}
                   disabled={saving || Boolean(prescription)}
@@ -479,7 +478,7 @@ export default function PrescriptionFormModal({
               patientAllergies={selectedPatient?.allergies ?? null}
             />
           </section>
-      </form>
+      </Form>
     </Modal>
   );
 }

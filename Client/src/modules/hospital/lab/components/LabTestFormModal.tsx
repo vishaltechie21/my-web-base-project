@@ -8,6 +8,9 @@ import FormField from '@shared/components/ui/FormField';
 import { hospitalLabApi } from '@shared/api/hospitalApi';
 import type { HmsLabTest } from '@hospital/types';
 import { errorMessage, toNumber } from './labFormat';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { labTestSchema } from '@hospital/shared/validation/schemas';
 
 export interface LabTestFormModalProps {
   open: boolean;
@@ -84,22 +87,18 @@ export default function LabTestFormModal({
     setForm((current) => ({ ...current, [key]: value }));
   };
 
+  const validation = useFormValidation(labTestSchema, {
+    'test-name': form.name,
+    'test-code': form.code,
+    'test-price': form.price,
+    'test-turnaround': form.turnaround_hours,
+  });
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!form.name.trim()) {
-      setError('A test name is required.');
-      return;
-    }
+    if (!validation.validate()) return;
     const price = toNumber(form.price);
-    if (price < 0) {
-      setError('Price cannot be negative.');
-      return;
-    }
     const turnaround = toNumber(form.turnaround_hours);
-    if (turnaround < 0) {
-      setError('Turnaround hours cannot be negative.');
-      return;
-    }
 
     const payload: Partial<HmsLabTest> = {
       name: form.name.trim(),
@@ -154,7 +153,7 @@ export default function LabTestFormModal({
         />
       }
     >
-      <form id="lab-test-form" onSubmit={handleSubmit} className="space-y-3">
+      <Form unstyled errors={validation.errors} id="lab-test-form" onSubmit={handleSubmit} className="space-y-3">
             {error && (
               <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-700">
                 <i className="fa-solid fa-circle-exclamation mt-0.5 text-[11px]" aria-hidden />
@@ -285,7 +284,7 @@ export default function LabTestFormModal({
                 Active -- available when raising new lab orders
               </span>
             </label>
-      </form>
+      </Form>
     </Modal>
   );
 }

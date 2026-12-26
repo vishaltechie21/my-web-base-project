@@ -21,6 +21,10 @@ import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
 import BedSelect from '@hospital/shared/components/selects/BedSelect';
 import DoctorSelect from '@hospital/shared/components/selects/DoctorSelect';
 import DepartmentSelect from '@hospital/shared/components/selects/DepartmentSelect';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { admitSchema } from '@hospital/shared/validation/schemas';
+import { todayISO } from '@shared/validation/dates'
 
 interface AdmitModalProps {
   isOpen: boolean
@@ -62,12 +66,14 @@ export default function AdmitModal({ isOpen, onClose, onAdmitted }: AdmitModalPr
     setDiagnosis('')
   }, [isOpen])
 
+  const validation = useFormValidation(admitSchema, {
+    'admit-patient': patient?.id ?? '',
+    'admit-expected': expectedDischarge,
+  });
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!patient) {
-      toast.error('Choose a patient')
-      return
-    }
+    if (!validation.validate() || !patient) return
 
     try {
       await admit.mutateAsync({
@@ -122,7 +128,7 @@ export default function AdmitModal({ isOpen, onClose, onAdmitted }: AdmitModalPr
         </ModalActions>
       }
     >
-      <form
+      <Form unstyled errors={validation.errors}
         id="admit-form"
         onSubmit={handleSubmit}
         className="grid grid-cols-1 gap-3 sm:grid-cols-2"
@@ -173,6 +179,7 @@ export default function AdmitModal({ isOpen, onClose, onAdmitted }: AdmitModalPr
           <Input
             id="admit-expected"
             type="date"
+            min={todayISO()}
             value={expectedDischarge}
             onChange={(e) => setExpectedDischarge(e.target.value)}
           />
@@ -199,7 +206,7 @@ export default function AdmitModal({ isOpen, onClose, onAdmitted }: AdmitModalPr
             onChange={(e) => setDiagnosis(e.target.value)}
           />
         </FormField>
-      </form>
+      </Form>
     </Modal>
   )
 }

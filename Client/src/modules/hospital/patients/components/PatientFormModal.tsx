@@ -5,6 +5,7 @@ import { errorMessage } from '@shared/utils/errorMessage';
 import { PatientEntry } from '@hospital/patients/entry/PatientEntry';
 import { usePatientForm } from '@hospital/patients/entry/usePatientForm';
 import type { HmsPatient } from '@hospital/types';
+import { Form } from '@shared/components/ui/FormLayout';
 
 /** Registers or edits a patient in a popup, with the same fields as the register. */
 export default function PatientFormModal({
@@ -56,7 +57,7 @@ export default function PatientFormModal({
         />
       }
     >
-      <form id="patient-quick-form" onSubmit={handleSubmit} noValidate>
+      <Form unstyled id="patient-quick-form" onSubmit={handleSubmit}>
         {form.loading ? (
           <p className="py-6 text-center text-xs text-neutral-500">Loading patient...</p>
         ) : form.loadError ? (
@@ -64,7 +65,7 @@ export default function PatientFormModal({
         ) : (
           <PatientEntry form={form} />
         )}
-      </form>
+      </Form>
     </Modal>
   );
 }

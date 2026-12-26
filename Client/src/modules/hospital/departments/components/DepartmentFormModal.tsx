@@ -7,6 +7,9 @@ import { hospitalDepartmentApi } from '@shared/api/hospitalApi';
 import type { HmsDepartment } from '@hospital/types';
 import FormField from '@shared/components/ui/FormField';
 import DoctorSelect from '@hospital/shared/components/selects/DoctorSelect';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { departmentSchema } from '@hospital/shared/validation/schemas';
 
 interface DepartmentFormModalProps {
   isOpen: boolean;
@@ -62,13 +65,19 @@ export default function DepartmentFormModal({
 }: DepartmentFormModalProps) {
   const [form, setForm] = useState<DepartmentFormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
-  const [nameError, setNameError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
     setForm(department ? formFromDepartment(department) : EMPTY_FORM);
-    setNameError(null);
   }, [isOpen, department]);
+
+  const validation = useFormValidation(departmentSchema, {
+    'department-name': form.name,
+    'department-code': form.code,
+    'department-phone': form.phone,
+    'department-location': form.location,
+    'department-fee': form.consultation_fee,
+  }, isOpen);
 
   if (!isOpen) return null;
 
@@ -77,18 +86,9 @@ export default function DepartmentFormModal({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
+    if (!validation.validate()) return;
     const name = form.name.trim();
-    if (!name) {
-      setNameError('Department name is required');
-      return;
-    }
-    setNameError(null);
-
     const fee = Number(form.consultation_fee.trim() || '0');
-    if (!Number.isFinite(fee) || fee < 0) {
-      toast.error('Consultation fee must be 0 or more');
-      return;
-    }
 
     const payload: Partial<HmsDepartment> = {
       name,
@@ -136,9 +136,9 @@ export default function DepartmentFormModal({
         />
       }
     >
-      <form id="department-form" onSubmit={handleSubmit} className="space-y-3">
+      <Form unstyled errors={validation.errors} id="department-form" onSubmit={handleSubmit} className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <FormField label="Department name" htmlFor="department-name" required error={nameError}>
+            <FormField label="Department name" htmlFor="department-name" required>
               <input
                 id="department-name"
                 type="text"
@@ -231,7 +231,7 @@ export default function DepartmentFormModal({
               <span>Active — available for new doctors and appointments</span>
             </label>
           )}
-      </form>
+      </Form>
     </Modal>
   );
 }

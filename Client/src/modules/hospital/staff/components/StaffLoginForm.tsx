@@ -8,13 +8,15 @@ import {
   type HospitalStaffRole,
 } from '@shared/api/hospitalStaffApi';
 import { errorMessage } from '@shared/utils/formatters';
-import { validatePasswordLength } from '@shared/utils/inputSanitizers';
 import ClinicalProfileFields from '@hospital/doctors/components/ClinicalProfileFields';
 import {
   clinicalFormToPayload,
   EMPTY_CLINICAL_FORM,
 } from '@hospital/doctors/components/clinicalProfileForm';
 import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { staffLoginSchema } from '@hospital/shared/validation/schemas';
 
 const DOCTOR = 'doctor';
 
@@ -36,7 +38,6 @@ export default function StaffLoginForm({ member, roles, onClose, onSaved }: Staf
   });
   const [clinical, setClinical] = useState(EMPTY_CLINICAL_FORM);
   const [saving, setSaving] = useState(false);
-  const [passwordError, setPasswordError] = useState<string | null>(null);
 
   const isNewDoctor = !member && form.role === DOCTOR;
   const patch = (changes: Partial<typeof form>) => setForm({ ...form, ...changes });
@@ -48,9 +49,6 @@ export default function StaffLoginForm({ member, roles, onClose, onSaved }: Staf
       return true;
     }
 
-    const passwordProblem = validatePasswordLength(form.password);
-    setPasswordError(passwordProblem);
-    if (passwordProblem) return false;
 
     const profile = clinicalFormToPayload(clinical);
     if (isNewDoctor && !profile.ok) {
@@ -64,12 +62,17 @@ export default function StaffLoginForm({ member, roles, onClose, onSaved }: Staf
     return true;
   };
 
+  const validation = useFormValidation(staffLoginSchema(!member), {
+    'staff-role': form.role,
+    'staff-name': form.name,
+    'staff-phone': form.phone,
+    'staff-email': form.email,
+    'staff-password': form.password,
+  });
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!form.role) {
-      toast.error('Choose a role');
-      return;
-    }
+    if (!validation.validate()) return;
     setSaving(true);
     try {
       if (await save()) {
@@ -105,7 +108,7 @@ export default function StaffLoginForm({ member, roles, onClose, onSaved }: Staf
         />
       }
     >
-      <form
+      <Form unstyled errors={validation.errors}
         id="staff-login-form"
         onSubmit={(event) => void handleSubmit(event)}
         className="space-y-4"
@@ -168,7 +171,6 @@ export default function StaffLoginForm({ member, roles, onClose, onSaved }: Staf
               htmlFor="staff-password"
               required
               hint="8 to 16 characters. Give it to them in person."
-              error={passwordError ?? undefined}
             >
               <Input
                 id="staff-password"
@@ -195,7 +197,7 @@ export default function StaffLoginForm({ member, roles, onClose, onSaved }: Staf
             />
           </section>
         )}
-      </form>
+      </Form>
     </Modal>
   );
 }

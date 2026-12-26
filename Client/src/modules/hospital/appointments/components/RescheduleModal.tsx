@@ -46,6 +46,10 @@ export default function RescheduleModal({
       setError('Pick a valid date and time');
       return;
     }
+    if (parsed.getTime() <= Date.now()) {
+      setError('Pick a time in the future');
+      return;
+    }
     setError(null);
     setSaving(true);
     try {
@@ -104,6 +108,7 @@ export default function RescheduleModal({
           <input
             id="reschedule-at"
             type="datetime-local"
+            min={toLocalInputValue(new Date().toISOString())}
             value={scheduledAt}
             onChange={(event) => setScheduledAt(event.target.value)}
             className={INPUT_CLASS}

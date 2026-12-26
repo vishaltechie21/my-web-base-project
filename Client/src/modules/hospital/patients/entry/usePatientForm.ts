@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { format } from 'date-fns';
+import { useCallback, useEffect, useState } from 'react';
 import { hospitalPatientApi } from '@shared/api/hospitalApi';
 import { errorMessage } from '@shared/utils/errorMessage';
 import type { HmsGender, HmsPatient, HmsPatientContact } from '@hospital/types';
+import { errorsOf } from '@shared/validation/useFormValidation';
+import { patientSchema } from '@hospital/shared/validation/schemas';
 
 /**
  * Everything the patient entry form knows how to do, minus how it looks.
@@ -130,8 +131,6 @@ export function usePatientForm(patientId: string | null) {
   const [record, setRecord] = useState<HmsPatient | null>(null);
   const [dirty, setDirty] = useState(false);
 
-  const today = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
-
   const reset = useCallback(() => {
     setForm(EMPTY_PATIENT_FORM);
     setContacts([]);
@@ -204,8 +203,16 @@ export function usePatientForm(patientId: string | null) {
   }, [loadPatient]);
 
   const setField = useCallback((key: keyof PatientFormState, value: string) => {
-    setForm((prev) => ({ ...prev, [key]: value }) as PatientFormState);
-    setErrors((prev) => (prev[key] ? ({ ...prev, [key]: undefined } as PatientFormErrors) : prev));
+    // A date of birth fixes the age, so a typed age must not survive beside it.
+    setForm(
+      (prev) =>
+        ({
+          ...prev,
+          [key]: value,
+          ...(key === 'date_of_birth' && value ? { age_years: '' } : {}),
+        }) as PatientFormState
+    );
+    setErrors((prev) => ({ ...prev, [key]: undefined, date_of_birth: undefined, age_years: undefined }));
     setDirty(true);
   }, []);
 
@@ -236,72 +243,15 @@ export function usePatientForm(patientId: string | null) {
   );
 
   const validate = useCallback((): PatientFormErrors => {
-    const next: PatientFormErrors = {};
-
-    if (!form.full_name.trim()) next.full_name = 'Patient name is required';
-    if (!form.mobile.trim()) next.mobile = 'Mobile number is required';
-
-    // A "name" made only of digits and punctuation is a data-entry slip, not
-    // a person. Any script's letters satisfy this, so it does not quietly
-    // assume English.
-    if (form.full_name.trim() && (/\d/.test(form.full_name) || !/\p{L}/u.test(form.full_name))) {
-      next.full_name = 'Enter a valid patient name (letters only, no numbers)';
-    }
-
-    // Every phone field, not only the required one: a wrong alternate number
-    // is exactly as useless as a wrong primary when someone needs calling.
-    // Shape is a 10-digit Indian mobile, optionally written with +91 or a
-    // leading 0, which is what a registration desk actually types.
-    const PHONE_RE = /^(?:\+?91[-\s]?|0)?[6-9]\d{9}$/;
-    const phoneFields: Array<[
-      'mobile' | 'alternate_mobile' | 'whatsapp_number',
-      string,
-    ]> = [
-      ['mobile', 'Enter a valid 10-digit mobile number'],
-      ['alternate_mobile', 'Enter a valid 10-digit alternate number'],
-      ['whatsapp_number', 'Enter a valid 10-digit WhatsApp number'],
-    ];
-    phoneFields.forEach(([field, message]) => {
-      const value = form[field].trim().replace(/[\s-]/g, '');
-      if (value && !PHONE_RE.test(value)) next[field] = message;
+    const next: PatientFormErrors = errorsOf(patientSchema, {
+      ...form,
+      contacts: contacts.filter(isFilledContact),
     });
-
-    if (form.postal_code.trim() && !/^\d{6}$/.test(form.postal_code.trim())) {
-      next.postal_code = 'PIN code must be 6 digits';
-    }
-
-    const hasDob = form.date_of_birth.trim().length > 0;
-    const ageText = form.age_years.trim();
-    const hasAge = ageText.length > 0;
-
-    if (hasDob && hasAge) {
-      const message = 'Give either a date of birth or an age, not both';
-      next.date_of_birth = message;
-      next.age_years = message;
-    } else if (!hasDob && !hasAge) {
-      const message = 'Give either a date of birth or an age';
-      next.date_of_birth = message;
-      next.age_years = message;
-    } else if (hasAge) {
-      const age = Number(ageText);
-      if (!Number.isInteger(age) || age < 0 || age > 130) {
-        next.age_years = 'Age must be a whole number between 0 and 130';
-      }
-    } else if (form.date_of_birth > today) {
-      next.date_of_birth = 'Date of birth cannot be in the future';
-    }
-
-    if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
-      next.email = 'Enter a valid email address';
-    }
-
-    const filled = contacts.filter(isFilledContact);
-    if (filled.some((row) => !row.name.trim() || !row.phone.trim() || !row.relation.trim())) {
-      next.contacts = 'Every emergency contact needs a name, a phone number and a relation';
-    }
-
+    // Contact rows share one message under their section.
+    const contactKey = Object.keys(next).find((key) => key.startsWith('contacts.'));
+    if (contactKey) next.contacts = (next as Record<string, string>)[contactKey];
     return next;
-  }, [form, contacts, today]);
+  }, [form, contacts]);
 
   const buildPayload = useCallback((): Partial<HmsPatient> => {
     const hasDob = form.date_of_birth.trim().length > 0;

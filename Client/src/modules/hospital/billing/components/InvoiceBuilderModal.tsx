@@ -27,6 +27,9 @@ import {
 import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
 import PatientPicker from '@hospital/shared/components/PatientPicker';
 import DoctorSelect from '@hospital/shared/components/selects/DoctorSelect';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { invoiceSchema } from '@hospital/shared/validation/schemas';
 
 /**
  * The create payload. Deliberately narrow: `subtotal`, `tax_amount`,
@@ -150,12 +153,6 @@ export default function InvoiceBuilderModal({
 
   const validate = (): boolean => {
     const next: Record<string, string> = {};
-    if (!patientId) next.patient = 'Select a patient';
-    if (!invoiceDate) next.invoiceDate = 'Invoice date is required';
-    if (dueDate && invoiceDate && dueDate < invoiceDate) {
-      next.dueDate = 'Due date cannot be before the invoice date';
-    }
-
     const usableLines = lines.filter(
       (line) => line.description.trim() !== '' || toNumber(line.unit_price) > 0,
     );
@@ -169,6 +166,13 @@ export default function InvoiceBuilderModal({
         next.lines = `Line ${index + 1} needs a quantity greater than zero`;
       } else if (toNumber(line.unit_price) < 0) {
         next.lines = `Line ${index + 1} cannot have a negative unit price`;
+      } else if (
+        toNumber(line.discount_amount) < 0 ||
+        toNumber(line.discount_amount) > toNumber(line.quantity) * toNumber(line.unit_price)
+      ) {
+        next.lines = `Line ${index + 1} discount must be between 0 and the line amount`;
+      } else if (toNumber(line.gst_rate) < 0 || toNumber(line.gst_rate) > 100) {
+        next.lines = `Line ${index + 1} GST must be between 0 and 100`;
       }
     });
 
@@ -176,10 +180,22 @@ export default function InvoiceBuilderModal({
     return Object.keys(next).length === 0;
   };
 
+  const validation = useFormValidation(invoiceSchema, {
+    'invoice-patient': patientId,
+    'invoice-date': invoiceDate,
+    'invoice-due-date': dueDate,
+    'invoice-discount-value': discountValue,
+    'invoice-round-off': roundOff,
+    discountMode,
+    subtotal: totals.subtotal,
+  }, open);
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saving) return;
-    if (!validate()) return;
+    // Both run, so header and line problems show together.
+    const headerOk = validation.validate();
+    if (!validate() || !headerOk) return;
 
     const items: NewInvoiceLine[] = lines
       .filter((line) => line.description.trim() !== '')
@@ -248,7 +264,7 @@ export default function InvoiceBuilderModal({
         />
       }
     >
-      <form id="invoice-form" onSubmit={handleSubmit} className="space-y-4">
+      <Form unstyled errors={validation.errors} id="invoice-form" onSubmit={handleSubmit} className="space-y-4">
             {/* Header fields */}
             <section className="space-y-3">
               <h3 className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
@@ -256,7 +272,7 @@ export default function InvoiceBuilderModal({
               </h3>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <FormField label="Patient" htmlFor="invoice-patient" required error={errors.patient}>
+                <FormField label="Patient" htmlFor="invoice-patient" required>
                   <PatientPicker inputId="invoice-patient" value={selectedPatient} onChange={setSelectedPatient} />
                 </FormField>
 
@@ -283,7 +299,6 @@ export default function InvoiceBuilderModal({
                   label="Invoice date"
                   htmlFor="invoice-date"
                   required
-                  error={errors.invoiceDate}
                 >
                   <input
                     id="invoice-date"
@@ -294,7 +309,7 @@ export default function InvoiceBuilderModal({
                   />
                 </FormField>
 
-                <FormField label="Due date" htmlFor="invoice-due-date" error={errors.dueDate}>
+                <FormField label="Due date" htmlFor="invoice-due-date">
                   <input
                     id="invoice-due-date"
                     type="date"
@@ -615,7 +630,7 @@ export default function InvoiceBuilderModal({
                 </p>
               </div>
             </section>
-      </form>
+      </Form>
     </Modal>
   );
 }

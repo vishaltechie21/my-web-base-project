@@ -19,6 +19,9 @@ import {
   toNumber,
 } from './pharmacyFormat';
 import InventoryItemSelect from '@hospital/shared/components/selects/InventoryItemSelect';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { receiveStockSchema } from '@hospital/shared/validation/schemas';
 
 export interface ReceiveStockModalProps {
   open: boolean;
@@ -92,29 +95,20 @@ export default function ReceiveStockModal({
     toNumber(form.mrp) > 0 &&
     toNumber(form.mrp) < toNumber(form.cost_price);
 
+  const validation = useFormValidation(receiveStockSchema, {
+    'batch-item': form.item_id,
+    'batch-number': form.batch_number,
+    'batch-expiry': form.expiry_date,
+    'batch-quantity': form.quantity,
+    'batch-received': form.received_on,
+    'batch-cost': form.cost_price,
+    'batch-mrp': form.mrp,
+  }, open);
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!form.item_id) {
-      setError('Pick the item this batch belongs to.');
-      return;
-    }
-    if (!form.batch_number.trim()) {
-      setError('A batch number is required -- stock is tracked per batch.');
-      return;
-    }
+    if (!validation.validate()) return;
     const quantity = toNumber(form.quantity);
-    if (quantity <= 0) {
-      setError('Quantity received must be greater than zero.');
-      return;
-    }
-    if (toNumber(form.cost_price) < 0 || toNumber(form.mrp) < 0) {
-      setError('Prices cannot be negative.');
-      return;
-    }
-    if (expiryDays !== null && expiryDays < 0) {
-      setError('That expiry date has already passed. Check the batch before receiving it.');
-      return;
-    }
     if (mrpBelowCost && !confirmBelowCost) {
       setError(
         `MRP (₹${toNumber(form.mrp)}) is lower than Cost Price (₹${toNumber(form.cost_price)}). Check pricing or tick the confirmation box below to proceed.`
@@ -178,7 +172,7 @@ export default function ReceiveStockModal({
         />
       }
     >
-      <form id="receive-stock-form" onSubmit={handleSubmit} noValidate className="space-y-3">
+      <Form unstyled errors={validation.errors} id="receive-stock-form" onSubmit={handleSubmit} className="space-y-3">
             {mrpBelowCost && (
               <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-900 space-y-2">
                 <p className="font-semibold flex items-center gap-1.5">
@@ -327,7 +321,7 @@ export default function ReceiveStockModal({
                 />
               </FormField>
             </div>
-      </form>
+      </Form>
     </Modal>
   );
 }

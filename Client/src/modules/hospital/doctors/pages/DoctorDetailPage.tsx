@@ -24,6 +24,7 @@ import {
   formatMoney,
   initialsOf,
 } from '@hospital/doctors/components/doctorFormat';
+import { Form } from '@shared/components/ui/FormLayout';
 
 export default function DoctorDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
@@ -306,7 +307,7 @@ export default function DoctorDetailPage() {
       </section>
 
       {editing ? (
-        <form
+        <Form unstyled
           onSubmit={handleSave}
           className="rounded-2xl border border-neutral-200/80 bg-white shadow-2xs p-4 sm:p-5"
         >
@@ -344,7 +345,7 @@ export default function DoctorDetailPage() {
               <span>Save clinical profile</span>
             </button>
           </div>
-        </form>
+        </Form>
       ) : (
         <div className="space-y-4">
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5">

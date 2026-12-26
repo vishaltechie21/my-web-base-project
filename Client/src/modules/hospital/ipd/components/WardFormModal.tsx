@@ -16,6 +16,9 @@ import { WARD_TYPE_LABELS, type HmsWard, type HmsWardType } from '@hospital/ipd/
 import { errorMessage } from '@shared/utils/formatters'
 import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
 import DepartmentSelect from '@hospital/shared/components/selects/DepartmentSelect';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { wardSchema } from '@hospital/shared/validation/schemas';
 
 interface WardFormModalProps {
   isOpen: boolean
@@ -64,12 +67,15 @@ export default function WardFormModal({ isOpen, onClose, ward, onSaved }: WardFo
   const set = (key: keyof typeof EMPTY, value: string) =>
     setForm((prev) => ({ ...prev, [key]: value }))
 
+  const validation = useFormValidation(wardSchema, {
+    'ward-name': form.name,
+    'ward-code': form.code,
+    'ward-phone': form.nurse_station_phone,
+  }, isOpen);
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!form.name.trim()) {
-      toast.error('Ward name is required')
-      return
-    }
+    if (!validation.validate()) return;
 
     const body: Partial<HmsWard> = {
       name: form.name.trim(),
@@ -113,7 +119,7 @@ export default function WardFormModal({ isOpen, onClose, ward, onSaved }: WardFo
         </ModalActions>
       }
     >
-      <form id="ward-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <Form unstyled errors={validation.errors} id="ward-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <FormField label="Ward name" htmlFor="ward-name" required className="sm:col-span-2">
           <Input
             id="ward-name"
@@ -178,7 +184,7 @@ export default function WardFormModal({ isOpen, onClose, ward, onSaved }: WardFo
             onChange={(e) => set('notes', e.target.value)}
           />
         </FormField>
-      </form>
+      </Form>
     </Modal>
   )
 }

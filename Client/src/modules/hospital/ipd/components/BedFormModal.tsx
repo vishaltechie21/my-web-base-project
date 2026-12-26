@@ -10,6 +10,9 @@ import { BED_STATUS_LABELS, type HmsBed, type HmsBedStatus } from '@hospital/ipd
 import { errorMessage } from '@shared/utils/formatters'
 import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
 import WardSelect from '@hospital/shared/components/selects/WardSelect';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { bedSchema } from '@hospital/shared/validation/schemas';
 
 interface BedFormModalProps {
   isOpen: boolean
@@ -49,22 +52,16 @@ export default function BedFormModal({
     setNotes(bed?.notes ?? '')
   }, [isOpen, bed, defaultWardId])
 
+  const validation = useFormValidation(bedSchema, {
+    'bed-ward': wardId,
+    'bed-number': bedNumber,
+    'bed-charge': dailyCharge,
+  }, isOpen);
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!wardId) {
-      toast.error('Choose a ward')
-      return
-    }
-    if (!bedNumber.trim()) {
-      toast.error('Bed number is required')
-      return
-    }
-
+    if (!validation.validate()) return;
     const charge = Number(dailyCharge)
-    if (!Number.isFinite(charge) || charge < 0) {
-      toast.error('Daily charge must be zero or more')
-      return
-    }
 
     const body: Partial<HmsBed> = {
       ward_id: wardId,
@@ -107,7 +104,7 @@ export default function BedFormModal({
         </ModalActions>
       }
     >
-      <form id="bed-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <Form unstyled errors={validation.errors} id="bed-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <FormField label="Ward" htmlFor="bed-ward" required className="sm:col-span-2">
           <WardSelect id="bed-ward" value={wardId} onChange={setWardId} />
         </FormField>
@@ -151,7 +148,7 @@ export default function BedFormModal({
             onChange={(e) => setNotes(e.target.value)}
           />
         </FormField>
-      </form>
+      </Form>
     </Modal>
   )
 }

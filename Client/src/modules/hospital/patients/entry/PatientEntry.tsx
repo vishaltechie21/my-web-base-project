@@ -1,3 +1,4 @@
+import { ageFromDob, earliestBirthDate, todayISO } from '@shared/validation/dates';
 import { Button, Checkbox, Input, Textarea } from '@shared/components/ui';
 import {
   EntryBanner,
@@ -47,7 +48,8 @@ export function PatientEntry({ form }: PatientEntryProps) {
     record,
   } = form;
 
-  const age = record?.computed_age ?? (values.age_years ? Number(values.age_years) : null);
+  const dobAge = ageFromDob(values.date_of_birth);
+  const age = values.date_of_birth ? dobAge : values.age_years ? Number(values.age_years) : null;
 
   return (
     <div className="flex flex-col gap-3">
@@ -98,6 +100,8 @@ export function PatientEntry({ form }: PatientEntryProps) {
             <Input
               id="p-dob"
               type="date"
+              min={earliestBirthDate()}
+              max={todayISO()}
               value={values.date_of_birth}
               invalid={Boolean(errors.date_of_birth)}
               onChange={(e) => setField('date_of_birth', e.target.value)}
@@ -109,14 +113,19 @@ export function PatientEntry({ form }: PatientEntryProps) {
             htmlFor="p-age"
             required
             error={errors.age_years}
-            help="Give an age, or a date of birth when it is known."
+            help={
+              values.date_of_birth
+                ? 'Calculated from the date of birth.'
+                : 'Give an age, or a date of birth when it is known.'
+            }
           >
             <Input
               id="p-age"
               type="number"
               min={0}
               max={130}
-              value={values.age_years}
+              value={values.date_of_birth ? String(dobAge ?? '') : values.age_years}
+              disabled={Boolean(values.date_of_birth)}
               invalid={Boolean(errors.age_years)}
               onChange={(e) => setField('age_years', e.target.value)}
               trailing="years"

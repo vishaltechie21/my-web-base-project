@@ -2,6 +2,8 @@ import type { HmsQualification } from '@hospital/types';
 import FormField from '@shared/components/ui/FormField';
 import type { ClinicalProfileFormState } from './clinicalProfileForm';
 import DepartmentSelect from '@hospital/shared/components/selects/DepartmentSelect';
+import { errorsOf } from '@shared/validation/useFormValidation';
+import { clinicalSchema } from '@hospital/shared/validation/schemas';
 
 const INPUT_CLASS =
   'w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary';
@@ -20,6 +22,8 @@ export default function ClinicalProfileFields({
   disabled = false,
 }: ClinicalProfileFieldsProps) {
   const patch = (changes: Partial<ClinicalProfileFormState>) => onChange({ ...value, ...changes });
+
+  const errors = errorsOf(clinicalSchema, value);
 
   const patchQualification = (index: number, changes: Partial<HmsQualification>) => {
     patch({
@@ -70,7 +74,8 @@ export default function ClinicalProfileFields({
           />
         </FormField>
 
-        <FormField label="Experience (years)" htmlFor={`${idPrefix}-experience`}>
+        <FormField label="Experience (years)" htmlFor={`${idPrefix}-experience`}
+          error={errors.experience_years}>
           <input
             id={`${idPrefix}-experience`}
             type="number"
@@ -83,7 +88,8 @@ export default function ClinicalProfileFields({
           />
         </FormField>
 
-        <FormField label="Consultation fee (₹)" htmlFor={`${idPrefix}-fee`}>
+        <FormField label="Consultation fee (₹)" htmlFor={`${idPrefix}-fee`}
+          error={errors.consultation_fee}>
           <input
             id={`${idPrefix}-fee`}
             type="number"
@@ -96,7 +102,8 @@ export default function ClinicalProfileFields({
           />
         </FormField>
 
-        <FormField label="Follow-up fee (₹)" htmlFor={`${idPrefix}-follow-fee`}>
+        <FormField label="Follow-up fee (₹)" htmlFor={`${idPrefix}-follow-fee`}
+          error={errors.follow_up_fee}>
           <input
             id={`${idPrefix}-follow-fee`}
             type="number"
@@ -112,6 +119,7 @@ export default function ClinicalProfileFields({
         <FormField
           label="Follow-up window (days)"
           htmlFor={`${idPrefix}-follow-window`}
+          error={errors.follow_up_window_days}
           hint="Revisits inside this window bill at the follow-up fee"
         >
           <input
@@ -129,6 +137,7 @@ export default function ClinicalProfileFields({
         <FormField
           label="Default slot length (minutes)"
           htmlFor={`${idPrefix}-slot`}
+          error={errors.default_slot_minutes}
           hint="Between 5 and 240 minutes"
         >
           <input

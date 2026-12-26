@@ -15,6 +15,7 @@ import {
   type ClinicalProfileFormState,
 } from './clinicalProfileForm';
 import { initialsOf } from './doctorFormat';
+import { Form } from '@shared/components/ui/FormLayout';
 
 interface AddDoctorModalProps {
   isOpen: boolean;
@@ -148,7 +149,7 @@ export default function AddDoctorModal({
         />
       }
     >
-      <form id="add-doctor-form" onSubmit={handleSubmit} className="space-y-4">
+      <Form unstyled id="add-doctor-form" onSubmit={handleSubmit} className="space-y-4">
           <section>
             <h3 className="text-xs font-bold uppercase tracking-wide text-neutral-500 mb-2">
               1. Staff member
@@ -298,7 +299,7 @@ export default function AddDoctorModal({
               disabled={!selectedUser}
             />
           </section>
-      </form>
+      </Form>
     </Modal>
   );
 }

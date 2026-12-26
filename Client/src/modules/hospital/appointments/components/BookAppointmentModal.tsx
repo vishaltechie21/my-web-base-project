@@ -38,6 +38,9 @@ import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
 import PatientPicker from '@hospital/shared/components/PatientPicker';
 import DoctorSelect from '@hospital/shared/components/selects/DoctorSelect';
 import { useDoctorList } from '@hospital/shared/components/selects/useDoctorList';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { bookingSchema } from '@hospital/shared/validation/schemas';
+import { FormErrorsContext } from '@shared/components/ui/form-errors';
 
 export interface BookAppointmentModalProps {
   isOpen: boolean;
@@ -100,19 +103,16 @@ export default function BookAppointmentModal({
     void loadSlots();
   }, [loadSlots]);
 
+  const validation = useFormValidation(bookingSchema, {
+    'book-patient': patient?.id ?? '',
+    'book-doctor': doctorId,
+    'book-date': date,
+    'book-slot': selectedSlot?.start_at ?? '',
+    'book-reason': reason,
+  }, isOpen);
+
   const handleSubmit = async () => {
-    if (!patient) {
-      toast.error('Pick a patient first');
-      return;
-    }
-    if (!doctorId) {
-      toast.error('Pick a doctor first');
-      return;
-    }
-    if (!selectedSlot) {
-      toast.error('Pick a slot first');
-      return;
-    }
+    if (!validation.validate() || !patient || !selectedSlot) return;
 
     setSubmitting(true);
     try {
@@ -162,7 +162,7 @@ export default function BookAppointmentModal({
           <button
             type="button"
             onClick={() => void handleSubmit()}
-            disabled={submitting || !patient || !doctorId || !selectedSlot}
+            disabled={submitting}
             className={PRIMARY_BUTTON_CLASS}
           >
             {submitting && (
@@ -173,6 +173,7 @@ export default function BookAppointmentModal({
         </ModalActions>
       }
     >
+      <FormErrorsContext.Provider value={validation.errors}>
       <div className="space-y-4">
         <FormField label="Patient" required htmlFor="book-patient">
           <PatientPicker inputId="book-patient" value={patient} onChange={setPatient} />
@@ -301,6 +302,7 @@ export default function BookAppointmentModal({
           )}
         </div>
       </div>
+      </FormErrorsContext.Provider>
     </Modal>
   );
 }

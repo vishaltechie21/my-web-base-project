@@ -13,6 +13,9 @@ import type { HmsLabOrder, HmsLabPriority, HmsLabTest, HmsPatient } from '@hospi
 import PatientPicker from '@hospital/shared/components/PatientPicker';
 import { LAB_PRIORITIES, errorMessage, formatMoney, priorityMeta } from './labFormat';
 import DoctorSelect from '@hospital/shared/components/selects/DoctorSelect';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { labOrderSchema } from '@hospital/shared/validation/schemas';
 
 export interface NewLabOrderModalProps {
   open: boolean;
@@ -108,16 +111,14 @@ export default function NewLabOrderModal({
     );
   };
 
+  const validation = useFormValidation(labOrderSchema, {
+    'lab-order-patient': patient?.id ?? '',
+    'lab-order-tests': selectedTests.length ? 'yes' : '',
+  }, open);
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!patient) {
-      setError('Pick the patient this order is for.');
-      return;
-    }
-    if (selectedTests.length === 0) {
-      setError('Add at least one test to the order.');
-      return;
-    }
+    if (!validation.validate() || !patient) return;
 
     const items: NewLabOrderLine[] = selectedTests.map((test, index) => ({
       lab_test_id: test.id,
@@ -177,7 +178,7 @@ export default function NewLabOrderModal({
         />
       }
     >
-      <form id="lab-order-form" onSubmit={handleSubmit} className="space-y-4">
+      <Form unstyled errors={validation.errors} id="lab-order-form" onSubmit={handleSubmit} className="space-y-4">
             {error && (
               <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-700">
                 <i className="fa-solid fa-circle-exclamation mt-0.5 text-[11px]" aria-hidden />
@@ -348,7 +349,7 @@ export default function NewLabOrderModal({
                 className="w-full resize-y rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-800 placeholder-neutral-400 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
             </FormField>
-      </form>
+      </Form>
     </Modal>
   );
 }

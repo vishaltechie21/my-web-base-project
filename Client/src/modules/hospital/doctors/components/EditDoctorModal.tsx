@@ -8,6 +8,7 @@ import type { HmsDoctor } from '@hospital/types';
 import ClinicalProfileFields from './ClinicalProfileFields';
 import { clinicalFormFromDoctor, clinicalFormToPayload } from './clinicalProfileForm';
 import { doctorIdentity } from './doctorFormat';
+import { Form } from '@shared/components/ui/FormLayout';
 
 /** Edits a doctor's clinical profile without leaving the screen that asked. */
 export default function EditDoctorModal({
@@ -59,14 +60,14 @@ export default function EditDoctorModal({
         />
       }
     >
-      <form id="edit-doctor-form" onSubmit={handleSubmit}>
+      <Form unstyled id="edit-doctor-form" onSubmit={handleSubmit}>
         <ClinicalProfileFields
           value={form}
           onChange={setForm}
           idPrefix="edit-doctor"
           disabled={saving}
         />
-      </form>
+      </Form>
     </Modal>
   );
 }

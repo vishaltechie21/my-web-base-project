@@ -14,6 +14,9 @@ import { bedQueries, useTransferPatient } from '@hospital/ipd/hooks/ipdQueries'
 import { isAssignable, type HmsAdmission } from '@hospital/ipd/types'
 import { errorMessage } from '@shared/utils/formatters'
 import BedSelect from '@hospital/shared/components/selects/BedSelect';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { transferSchema } from '@hospital/shared/validation/schemas';
 
 interface TransferModalProps {
   isOpen: boolean
@@ -50,13 +53,13 @@ export default function TransferModal({
     setReason('')
   }, [isOpen])
 
+  const validation = useFormValidation(transferSchema, {
+    'transfer-bed': toBedId,
+  });
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!admission) return
-    if (!toBedId) {
-      toast.error('Choose a destination bed')
-      return
-    }
+    if (!validation.validate() || !admission) return
 
     try {
       await transfer.mutateAsync({
@@ -102,7 +105,7 @@ export default function TransferModal({
         </ModalActions>
       }
     >
-      <form id="transfer-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-3">
+      <Form unstyled errors={validation.errors} id="transfer-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-3">
         <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2">
           <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-500">
             Currently in
@@ -131,7 +134,7 @@ export default function TransferModal({
             placeholder="e.g. Shifted to ICU"
           />
         </FormField>
-      </form>
+      </Form>
     </Modal>
   )
 }
