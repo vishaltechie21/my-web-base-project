@@ -216,7 +216,7 @@ export default function Projects() {
       <div class="text-left space-y-3 max-h-60 overflow-y-auto pr-2 custom-scrollbar">
         ${project.agents.map(agent => `
           <div class="flex items-center p-3 rounded-lg bg-neutral-50 border border-neutral-100 mb-2">
-            <div class="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold mr-3">
+            <div class="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary-700 font-bold mr-3">
               ${(agent.users?.name || 'U').charAt(0).toUpperCase()}
             </div>
             <div class="flex-1 min-w-0">
@@ -557,18 +557,18 @@ export default function Projects() {
           {projects.map((project, index) => {
             const themes = [
               {
-                hoverShadow: 'hover:shadow-[8px_8px_0px_0px_#20AE9B]',
-                text: 'text-[#20AE9B]',
-                hoverText: 'group-hover:text-[#20AE9B]',
-                bgLight10: 'bg-[#20AE9B]/10',
-                border: 'border-[#20AE9B]',
-                hoverBorder: 'hover:border-[#20AE9B]',
-                groupHoverBorder: 'group-hover:border-[#20AE9B]',
-                border30: 'border-[#20AE9B]/30',
-                btnShadow: 'shadow-[4px_4px_0px_0px_#20AE9B]',
-                btnHoverBg: 'hover:bg-[#20AE9B]/5',
-                groupHoverBg: 'group-hover:bg-[#20AE9B]/5',
-                ring: 'ring-[#20AE9B]/30',
+                hoverShadow: 'hover:shadow-[8px_8px_0px_0px_var(--color-primary)]',
+                text: 'text-primary',
+                hoverText: 'group-hover:text-primary',
+                bgLight10: 'bg-primary/10',
+                border: 'border-primary',
+                hoverBorder: 'hover:border-primary',
+                groupHoverBorder: 'group-hover:border-primary',
+                border30: 'border-primary/30',
+                btnShadow: 'shadow-[4px_4px_0px_0px_var(--color-primary)]',
+                btnHoverBg: 'hover:bg-primary/5',
+                groupHoverBg: 'group-hover:bg-primary/5',
+                ring: 'ring-primary/30',
               },
               {
                 hoverShadow: 'hover:shadow-[8px_8px_0px_0px_#4F46E5]',

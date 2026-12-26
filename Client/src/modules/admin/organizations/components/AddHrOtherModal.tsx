@@ -191,7 +191,7 @@ export default function AddHrOtherModal({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">Add {roleTitle}</h2>
-              <p className="text-primary-light">Create a new {role} profile</p>
+              <p className="text-primary-50">Create a new {role} profile</p>
             </div>
             <button
               onClick={() => { void handleClose() }}

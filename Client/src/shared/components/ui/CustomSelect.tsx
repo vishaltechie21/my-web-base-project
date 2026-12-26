@@ -73,7 +73,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
     const getVariantStyles = () => {
         switch (variant) {
             case 'ghost':
-                return isOpen ? 'bg-primary/10 text-primary' : 'hover:bg-primary/5 text-neutral-700';
+                return isOpen ? 'bg-primary/10 text-primary-700' : 'hover:bg-primary/5 text-neutral-700';
             case 'filled':
                 return 'bg-neutral-100 border-transparent hover:bg-neutral-200';
             case 'outline':
@@ -145,7 +145,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                       transition-all duration-150 group cursor-pointer
                       ${option.value === value
                                                 ? 'bg-primary text-white shadow-md shadow-primary/20'
-                                                : 'text-neutral-700 hover:bg-primary/10 hover:text-primary'
+                                                : 'text-neutral-700 hover:bg-primary/10 hover:text-primary-700'
                                             }
                     `}
                                 >
@@ -316,7 +316,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                       transition-all duration-150 group cursor-pointer
                       ${option.value === value
                                                 ? 'bg-primary text-white shadow-md shadow-primary/20'
-                                                : 'text-neutral-700 hover:bg-primary/10 hover:text-primary'
+                                                : 'text-neutral-700 hover:bg-primary/10 hover:text-primary-700'
                                             }
                     `}
                                     >

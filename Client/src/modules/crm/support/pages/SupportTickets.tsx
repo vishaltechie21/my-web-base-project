@@ -689,7 +689,7 @@ export default function SupportTickets() {
         {isLoading ? (
           <div className="flex items-center justify-center px-6 py-16">
             <div className="text-center">
-              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary-700">
                 <i className="fas fa-spinner fa-spin text-2xl"></i>
               </div>
               <p className="text-base font-medium text-neutral-700">
@@ -702,7 +702,7 @@ export default function SupportTickets() {
           </div>
         ) : sortedTickets.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary-700">
               <i className="fas fa-inbox text-2xl"></i>
             </div>
             <p className="text-lg font-semibold text-neutral-800">

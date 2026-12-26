@@ -32,7 +32,7 @@ export default function PayrollPeriodPicker({
         type="button"
         onClick={() => stepMonth(-1)}
         title="Previous Month"
-        className="w-7 h-7 rounded-lg hover:bg-[#F4FBF9] flex items-center justify-center text-neutral-600 hover:text-[#0D9488] cursor-pointer"
+        className="w-7 h-7 rounded-lg hover:bg-primary-50 flex items-center justify-center text-neutral-600 hover:text-primary cursor-pointer"
       >
         <i className="fas fa-chevron-left text-[11px]" />
       </button>
@@ -68,7 +68,7 @@ export default function PayrollPeriodPicker({
         type="button"
         onClick={() => stepMonth(1)}
         title="Next Month"
-        className="w-7 h-7 rounded-lg hover:bg-[#F4FBF9] flex items-center justify-center text-neutral-600 hover:text-[#0D9488] cursor-pointer"
+        className="w-7 h-7 rounded-lg hover:bg-primary-50 flex items-center justify-center text-neutral-600 hover:text-primary cursor-pointer"
       >
         <i className="fas fa-chevron-right text-[11px]" />
       </button>

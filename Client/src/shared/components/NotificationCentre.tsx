@@ -305,7 +305,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
       
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="relative flex items-center justify-center h-8 w-8 rounded-full border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 hover:border-neutral-300 text-neutral-600 hover:text-primary transition-all duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-2xs"
+        className="relative flex items-center justify-center h-8 w-8 rounded-full border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 hover:border-neutral-300 text-neutral-600 hover:text-primary-700 transition-all duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-2xs"
         aria-label="Notifications"
       >
         <i className="fa-solid fa-bell text-xs sm:text-sm text-neutral-600 hover:text-primary transition-colors" aria-hidden></i>
@@ -333,11 +333,11 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
             <div className="bg-white border-b border-neutral-100 p-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center">
-                  <div className="w-10 h-10 bg-[#20AE9B]/10 rounded-lg flex items-center justify-center mr-3">
-                    <i className="fa-solid fa-bell text-[#20AE9B] text-lg"></i>
+                  <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3">
+                    <i className="fa-solid fa-bell text-primary text-lg"></i>
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold text-[#20AE9B]">Notifications</h3>
+                    <h3 className="text-lg font-bold text-primary">Notifications</h3>
                     <p className="text-xs text-neutral-500">
                       {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up!'}
                     </p>
@@ -345,7 +345,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
                 </div>
                 <button
                   onClick={() => setIsOpen(false)}
-                  className="text-[#20AE9B] hover:bg-[#20AE9B]/10 p-2 rounded-lg transition-colors cursor-pointer"
+                  className="text-primary-700 hover:bg-primary/10 p-2 rounded-lg transition-colors cursor-pointer"
                   aria-label="Close notifications"
                 >
                   <i className="fa-solid fa-xmark text-xl"></i>

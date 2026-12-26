@@ -400,7 +400,7 @@ export default function SalaryCalculatorTab({
                     if (Number(amount) < 120000) setAmount('600000');
                   }}
                   className={`py-1 rounded-md cursor-pointer ${
-                    inputMode === 'ctc' ? 'bg-white text-[#0D9488] shadow-2xs' : 'text-neutral-600'
+                    inputMode === 'ctc' ? 'bg-white text-primary shadow-2xs' : 'text-neutral-600'
                   }`}
                 >
                   Annual CTC
@@ -412,7 +412,7 @@ export default function SalaryCalculatorTab({
                     if (Number(amount) >= 150000) setAmount(String(Math.round(Number(amount) / 12)));
                   }}
                   className={`py-1 rounded-md cursor-pointer ${
-                    inputMode === 'gross' ? 'bg-white text-[#0D9488] shadow-2xs' : 'text-neutral-600'
+                    inputMode === 'gross' ? 'bg-white text-primary shadow-2xs' : 'text-neutral-600'
                   }`}
                 >
                   Monthly Gross
@@ -439,7 +439,7 @@ export default function SalaryCalculatorTab({
                   key={v}
                   type="button"
                   onClick={() => setAmount(String(v))}
-                  className="px-2.5 py-1 text-[11px] font-semibold bg-[#F4FBF9] hover:border-[#0D9488] border border-[#E2F2EE] rounded-lg text-[#0D9488] cursor-pointer"
+                  className="px-2.5 py-1 text-[11px] font-semibold bg-primary-50 hover:border-primary border border-primary-100 rounded-lg text-primary cursor-pointer"
                 >
                   ₹{(v / 100000).toFixed(1).replace(/\.0$/, '')} LPA
                 </button>
@@ -545,9 +545,9 @@ export default function SalaryCalculatorTab({
 
         {/* Itemized Output Ledger */}
         <div className="lg:col-span-7 bg-white rounded-2xl border border-neutral-200/80 p-4 space-y-3 shadow-2xs">
-          <div className="bg-[#F4FBF9] border border-[#E2F2EE] rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="bg-primary-50 border border-primary-100 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="text-[11px] font-bold uppercase text-[#0D9488]">Net Payable Summary</div>
+              <div className="text-[11px] font-bold uppercase text-primary">Net Payable Summary</div>
               <div className="text-xs text-neutral-600 mt-0.5">{numberToWords(result.netPay)}</div>
             </div>
             <div className="text-right">

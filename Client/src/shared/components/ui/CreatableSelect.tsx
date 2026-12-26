@@ -257,7 +257,7 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
                   data-active={activeValue === ''}
                   className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition data-[active=true]:ring-1 data-[active=true]:ring-primary/40 ${
                     value === ''
-                      ? 'bg-primary/10 font-semibold text-primary'
+                      ? 'bg-primary/10 font-semibold text-primary-700'
                       : 'text-neutral-600 hover:bg-neutral-50'
                   }`}
                 >
@@ -322,7 +322,7 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
                       data-active={activeValue === opt.value}
                       className={`group flex items-center justify-between gap-1 rounded-lg px-2 py-1.5 transition data-[active=true]:ring-1 data-[active=true]:ring-primary/40 ${
                         isSelected
-                          ? 'bg-primary/10 text-primary'
+                          ? 'bg-primary/10 text-primary-700'
                           : 'text-neutral-700 hover:bg-neutral-50'
                       }`}
                     >
@@ -423,7 +423,7 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
                         onAddNew();
                       }
                     }}
-                    className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-primary transition hover:bg-primary/10"
+                    className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-primary-700 transition hover:bg-primary/10"
                   >
                     <i className="fa-solid fa-plus text-[10px]" />
                     <span>{addLabel}</span>

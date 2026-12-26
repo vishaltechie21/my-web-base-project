@@ -19,7 +19,7 @@ interface FollowUpsTableProps {
   doctorId?: string;
 }
 
-/** Active prescriptions whose review date has arrived. */
+/** Prescriptions whose review date has arrived, except draft and cancelled ones. */
 export default function FollowUpsTable({ doctorId }: FollowUpsTableProps) {
   const navigate = useNavigate();
   const canBook = usePermissions().hasPermission('manage_hospital_appointments');

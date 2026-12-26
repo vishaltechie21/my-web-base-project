@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useProfile } from '@shared/hooks/useProfile'
 import { useAuth } from '@core/auth/auth-context'
-import { useTheme } from '@shared/hooks/useTheme'
+import AccentPicker from '@shared/theme/AccentPicker'
 import { usePortalSettings } from '@hrms/portal/hooks/usePortalSettings'
 import { EssService } from '../api/essService'
 import PageHeader from '@shared/components/ui/PageHeader'
@@ -16,7 +16,6 @@ import { EntryGrid } from '@shared/components/workbench'
 export default function MySettings() {
   const { data: profile } = useProfile()
   const { signOut } = useAuth()
-  const { theme, setTheme } = useTheme()
   const { data: portalSettings } = usePortalSettings()
   const queryClient = useQueryClient()
 
@@ -154,7 +153,7 @@ export default function MySettings() {
       {/* Account Pill */}
       <div className="p-4 rounded-2xl bg-white border border-neutral-200/80 shadow-sm flex items-center justify-between">
         <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-full bg-teal-100 text-teal-800 flex items-center justify-center font-bold text-base">
+          <div className="w-12 h-12 rounded-full bg-primary-100 text-primary-800 flex items-center justify-center font-bold text-base">
             {profile?.name?.charAt(0).toUpperCase() || 'U'}
           </div>
           <div>
@@ -168,35 +167,15 @@ export default function MySettings() {
       {/* Appearance */}
       <div className="p-5 sm:p-6 rounded-2xl bg-white border border-neutral-200/80 shadow-sm space-y-4">
         <h2 className="font-bold text-sm text-neutral-900 flex items-center gap-2 pb-2 border-b border-neutral-100">
-          <i className="fa-solid fa-palette text-teal-600" /> Appearance & Theme
+          <i className="fa-solid fa-palette text-primary-600" /> Accent color
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {([
-            { id: 'default', label: 'Clean Classic', desc: 'High-contrast enterprise teal UI' },
-            { id: 'aurora', label: 'Aurora Dynamic', desc: 'Vibrant glassmorphic accents' },
-          ] as const).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTheme(t.id)}
-              className={`p-4 rounded-2xl border text-left transition flex items-center justify-between cursor-pointer ${
-                theme === t.id ? 'border-teal-500 bg-teal-50/40 ring-2 ring-teal-500/20' : 'border-neutral-200 hover:border-neutral-300'
-              }`}
-            >
-              <div>
-                <p className="font-semibold text-xs text-neutral-900">{t.label}</p>
-                <p className="text-[11px] text-neutral-400 mt-0.5">{t.desc}</p>
-              </div>
-              {theme === t.id && <i className="fa-solid fa-circle-check text-teal-600 text-sm" />}
-            </button>
-          ))}
-        </div>
+        <AccentPicker />
       </div>
 
       {/* Notification Preferences */}
       <EntryForm onSubmit={(e) => { e.preventDefault(); savePrefsMutation.mutate() }}>
         <h2 className="font-bold text-sm text-neutral-900 flex items-center gap-2 pb-2 border-b border-neutral-100">
-          <i className="fa-solid fa-bell text-teal-600" /> Notification Channels
+          <i className="fa-solid fa-bell text-primary-600" /> Notification Channels
         </h2>
         <div className="space-y-2">
           {[
@@ -210,7 +189,7 @@ export default function MySettings() {
                 type="checkbox"
                 checked={item.checked}
                 onChange={(e) => item.set(e.target.checked)}
-                className="mt-0.5 w-4 h-4 text-teal-600 rounded border-neutral-300 focus:ring-teal-500"
+                className="mt-0.5 w-4 h-4 text-primary-600 rounded border-neutral-300 focus:ring-primary-500"
               />
               <div className="text-xs">
                 <p className="font-semibold text-neutral-800">{item.title}</p>
@@ -229,7 +208,7 @@ export default function MySettings() {
       {/* Real Password Change */}
       <EntryForm onSubmit={handlePasswordSubmit}>
         <h2 className="font-bold text-sm text-neutral-900 flex items-center gap-2 pb-2 border-b border-neutral-100">
-          <i className="fa-solid fa-lock text-teal-600" /> Security & Password
+          <i className="fa-solid fa-lock text-primary-600" /> Security & Password
         </h2>
         <div className="space-y-2">
           <FormField label="Current Password" required>
@@ -279,7 +258,7 @@ export default function MySettings() {
       <div className="p-5 sm:p-6 rounded-2xl bg-white border border-neutral-200/80 shadow-sm space-y-4">
         <div className="flex items-center justify-between pb-2 border-b border-neutral-100">
           <h2 className="font-bold text-sm text-neutral-900 flex items-center gap-2">
-            <i className="fa-solid fa-shield-halved text-teal-600" /> Active Sessions & Devices
+            <i className="fa-solid fa-shield-halved text-primary-600" /> Active Sessions & Devices
           </h2>
           <button
             type="button"
@@ -301,7 +280,7 @@ export default function MySettings() {
                 <div className="min-w-0">
                   <p className="font-semibold text-neutral-800 truncate">
                     {s.browser || 'Browser'} on {s.os || s.device || 'Device'}
-                    {s.is_current && <span className="ml-2 text-[10px] font-bold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded">Current</span>}
+                    {s.is_current && <span className="ml-2 text-[10px] font-bold text-primary-700 bg-primary-50 px-1.5 py-0.5 rounded">Current</span>}
                   </p>
                   <p className="text-[11px] text-neutral-400">
                     IP: {s.ip_address || '—'} • Last seen: {new Date(s.last_activity_at).toLocaleString()}
@@ -327,7 +306,7 @@ export default function MySettings() {
       <div className="p-5 sm:p-6 rounded-2xl bg-white border border-neutral-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="font-bold text-sm text-neutral-900 flex items-center gap-2">
-            <i className="fa-solid fa-database text-teal-600" /> My Personal Data (DPDP)
+            <i className="fa-solid fa-database text-primary-600" /> My Personal Data (DPDP)
           </h2>
           <p className="text-xs text-neutral-500 mt-0.5">Download a copy of your profile, attendance, leaves, documents, and requests.</p>
         </div>

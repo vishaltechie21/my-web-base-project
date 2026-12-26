@@ -44,7 +44,7 @@ export default function UnitTimelineModal({
     <Modal
       isOpen
       onClose={onClose}
-      title={<>Unit Timeline {eventCount !== null && ( <span className="text-sm font-normal text-primary-light ml-2"> ({eventCount} {eventCount === 1 ? 'event' : 'events'}) </span> )}</>}
+      title={<>Unit Timeline {eventCount !== null && ( <span className="text-sm font-normal text-primary ml-2"> ({eventCount} {eventCount === 1 ? 'event' : 'events'}) </span> )}</>}
       subtitle={plotNumber ? <>Unit: {plotNumber} {unitTitle && ` - ${unitTitle}`}</> : undefined}
       icon="fas fa-history"
       size="xl"

@@ -90,7 +90,7 @@ export default function WorkspaceTabBar() {
   }
 
   return (
-    <div className="hidden lg:flex items-center h-8 bg-[#F0F4F4] border-b border-[#DDE7E5] px-2 select-none shrink-0 relative z-[41]">
+    <div className="hidden lg:flex items-center h-8 bg-primary-50 border-b border-primary-100 px-2 select-none shrink-0 relative z-[41]">
       {/* Scroll Left Button */}
       {showLeftArrow && (
         <button
@@ -123,7 +123,7 @@ export default function WorkspaceTabBar() {
                 title={tab.title}
                 className={`flex items-center gap-1.5 px-2.5 h-7 rounded-t-md text-xs font-medium cursor-pointer transition-all shrink-0 border-t border-x ${
                   isActive
-                    ? 'bg-white text-primary border-[#DDE7E5] border-b-transparent font-bold shadow-2xs'
+                    ? 'bg-white text-primary border-primary-100 border-b-transparent font-bold shadow-2xs'
                     : 'bg-transparent text-neutral-500 border-transparent hover:bg-white/60 hover:text-neutral-800'
                 }`}
               >
@@ -141,7 +141,7 @@ export default function WorkspaceTabBar() {
               onContextMenu={(e) => handleContextMenu(e, tab)}
               className={`group flex items-center gap-1.5 pl-2.5 pr-1.5 h-7 rounded-t-md text-xs font-medium cursor-pointer transition-all shrink-0 border-t border-x max-w-[190px] ${
                 isActive
-                  ? 'bg-white text-neutral-900 border-[#DDE7E5] border-b-transparent shadow-2xs font-semibold'
+                  ? 'bg-white text-neutral-900 border-primary-100 border-b-transparent shadow-2xs font-semibold'
                   : 'bg-neutral-200/50 text-neutral-600 border-transparent hover:bg-white/70 hover:text-neutral-900'
               }`}
             >
@@ -151,7 +151,7 @@ export default function WorkspaceTabBar() {
               <span className="truncate text-[11px] leading-none">{tab.title}</span>
 
               {tab.badge !== undefined && (
-                <span className="px-1 py-0.2 text-[9px] font-bold rounded-full bg-primary/10 text-primary shrink-0 leading-tight">
+                <span className="px-1 py-0.2 text-[9px] font-bold rounded-full bg-primary/10 text-primary-700 shrink-0 leading-tight">
                   {tab.badge}
                 </span>
               )}

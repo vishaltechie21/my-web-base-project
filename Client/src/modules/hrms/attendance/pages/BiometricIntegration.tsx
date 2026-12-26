@@ -411,7 +411,7 @@ export default function BiometricIntegration() {
                         </span>
                         <span className="text-neutral-300 font-bold">{log.action}</span>
                         <span className="text-neutral-500 mx-2">|</span>
-                        <span className="text-neutral-400">{log.deviceName}</span>
+                        <span className="text-neutral-300">{log.deviceName}</span>
                       </div>
                       <span className="text-neutral-500 text-xs">{new Date(log.timestamp).toLocaleTimeString()}</span>
                     </div>

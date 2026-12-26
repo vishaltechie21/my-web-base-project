@@ -394,7 +394,7 @@ export default function ManageInventory() {
                                     <img src={project.logo_url} alt={project.name} className="w-full h-full object-contain p-4 group-hover:scale-110 transition-transform duration-500" />
                                 ) : (
                                     <div className="p-8">
-                                        <i className="fas fa-warehouse text-primary/30 text-5xl"></i>
+                                        <i className="fas fa-warehouse text-primary text-5xl"></i>
                                     </div>
                                 )}
                                 <div className="absolute top-0 left-0 w-1 h-full bg-primary opacity-0 group-hover:opacity-100 transition-opacity"></div>
@@ -403,7 +403,7 @@ export default function ManageInventory() {
                                 <div>
                                     <h3 className="text-2xl font-bold text-neutral-800 mb-2 group-hover:text-primary transition-colors line-clamp-1">{project.name}</h3>
                                     <p className="text-sm text-neutral-500 flex items-center gap-2 mb-4">
-                                        <i className="fas fa-map-marker-alt text-primary/70"></i>
+                                        <i className="fas fa-map-marker-alt text-primary"></i>
                                         <span className="line-clamp-1">{project.address || 'No address provided'}</span>
                                     </p>
                                     <div className="flex items-center gap-4">

@@ -334,7 +334,7 @@ function TaskActions({
   const grow = fullWidth ? "flex-1" : "";
   return (
     <div className="flex items-center gap-2">
-      <button onClick={onView} className={`${base} ${grow} bg-primary text-white hover:bg-primary/90`}>
+      <button onClick={onView} className={`${base} ${grow} bg-primary text-white hover:bg-primary-dark`}>
         <i className="fas fa-eye mr-1.5"></i>View
       </button>
       {canComplete && (
@@ -1083,7 +1083,7 @@ export default function Tasks() {
               canCreateTask ? (
                 <button
                   onClick={() => setShowCreateModal(true)}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0D9488] px-3.5 py-2 text-xs font-medium text-white shadow-xs transition-all duration-200 hover:bg-[#0B7F74] cursor-pointer sm:w-auto sm:gap-2 sm:px-4 sm:text-sm"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-medium text-white shadow-xs transition-all duration-200 hover:bg-primary-dark cursor-pointer sm:w-auto sm:gap-2 sm:px-4 sm:text-sm"
                 >
                   <i className="fas fa-plus text-xs"></i>
                   <span>Create Task</span>
@@ -1300,7 +1300,7 @@ export default function Tasks() {
                     <span
                       className={`ml-2 rounded-full px-2.5 py-0.5 text-xs font-medium ${
                         activeTab === tab.key
-                          ? "bg-primary/10 text-primary"
+                          ? "bg-primary/10 text-primary-700"
                           : "bg-neutral-100 text-neutral-600"
                       }`}
                     >

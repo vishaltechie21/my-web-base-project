@@ -62,7 +62,7 @@ export default function MyTeam() {
                 return (
                   <div key={m.id} className="py-3 flex items-center justify-between gap-3 text-xs">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-full bg-teal-100 text-teal-800 flex items-center justify-center font-bold shrink-0">
+                      <div className="w-9 h-9 rounded-full bg-primary-100 text-primary-800 flex items-center justify-center font-bold shrink-0">
                         {m.name.charAt(0).toUpperCase()}
                       </div>
                       <div className="min-w-0">
@@ -95,7 +95,7 @@ export default function MyTeam() {
                 <div key={l.id} className="p-3 rounded-lg bg-neutral-50 text-xs space-y-0.5">
                   <p className="font-semibold text-neutral-900">{l.users?.name || 'Team member'}</p>
                   <p className="text-[11px] text-neutral-500">{l.leave_types?.name || 'Leave'} • {l.total_days}d</p>
-                  <p className="text-[11px] font-mono text-teal-700">{l.start_date} → {l.end_date}</p>
+                  <p className="text-[11px] font-mono text-primary-700">{l.start_date} → {l.end_date}</p>
                 </div>
               ))}
             </div>

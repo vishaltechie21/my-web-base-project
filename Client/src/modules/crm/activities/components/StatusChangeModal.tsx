@@ -34,7 +34,7 @@ const getStatusColor = (status: string | null) => {
     case 'Qualified':
       return 'bg-success-light text-success-dark border-success-light'
     case 'Contacted':
-      return 'bg-primary-100 text-primary-dark border-primary-100'
+      return 'bg-primary-100 text-primary-700 border-primary-100'
     case 'Attempted to Contact':
       return 'bg-warning-light text-warning-dark border-warning-light'
     case 'Not Contacted':
@@ -48,7 +48,7 @@ const getStatusColor = (status: string | null) => {
     case 'Dealer':
       return 'bg-purple-100 text-purple-700 border-purple-200'
     case 'Associate Disposition':
-      return 'bg-primary-100 text-primary-dark border-primary-100'
+      return 'bg-primary-100 text-primary-700 border-primary-100'
     case 'Follow Up':
       return 'bg-info-light text-info-dark border-info-light'
     case 'Location Issue':

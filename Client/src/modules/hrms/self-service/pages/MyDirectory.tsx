@@ -54,13 +54,13 @@ export default function MyDirectory() {
           {row.profile_image ? (
             <img src={row.profile_image} alt={row.name} className="w-8 h-8 rounded-full object-cover border border-neutral-200" />
           ) : (
-            <div className="w-8 h-8 rounded-full bg-teal-100 text-teal-800 flex items-center justify-center font-bold text-xs">
+            <div className="w-8 h-8 rounded-full bg-primary-100 text-primary-800 flex items-center justify-center font-bold text-xs">
               {row.name.charAt(0).toUpperCase()}
             </div>
           )}
           <div className="min-w-0">
             <p className="font-semibold text-neutral-900 text-xs truncate">
-              {row.name} {row.id === profile?.id && <span className="text-[10px] text-teal-600 font-bold">(You)</span>}
+              {row.name} {row.id === profile?.id && <span className="text-[10px] text-primary-600 font-bold">(You)</span>}
             </p>
             <p className="text-[11px] text-neutral-400 truncate">{row.designation || row.department || 'Staff'}</p>
           </div>
@@ -81,7 +81,7 @@ export default function MyDirectory() {
       key: 'email',
       header: 'Work Email',
       cell: (row) => (
-        <a href={`mailto:${row.email}`} className="text-xs text-neutral-600 hover:text-teal-600 hover:underline">
+        <a href={`mailto:${row.email}`} className="text-xs text-neutral-600 hover:text-primary-600 hover:underline">
           {row.email}
         </a>
       ),
@@ -89,7 +89,7 @@ export default function MyDirectory() {
     {
       key: 'phone',
       header: 'Phone',
-      cell: (row) => (row.phone ? <a href={`tel:${row.phone}`} className="text-xs text-neutral-600 hover:text-teal-600">{row.phone}</a> : <span className="text-xs text-neutral-400">—</span>),
+      cell: (row) => (row.phone ? <a href={`tel:${row.phone}`} className="text-xs text-neutral-600 hover:text-primary-600">{row.phone}</a> : <span className="text-xs text-neutral-400">—</span>),
     },
     {
       key: 'actions',
@@ -119,14 +119,14 @@ export default function MyDirectory() {
             <button
               type="button"
               onClick={() => setViewMode('table')}
-              className={`flex-1 sm:flex-initial px-3 py-1.5 text-xs font-semibold rounded-md transition cursor-pointer ${viewMode === 'table' ? 'bg-white text-teal-700 shadow-xs' : 'text-neutral-500'}`}
+              className={`flex-1 sm:flex-initial px-3 py-1.5 text-xs font-semibold rounded-md transition cursor-pointer ${viewMode === 'table' ? 'bg-white text-primary-700 shadow-xs' : 'text-neutral-500'}`}
             >
               Table
             </button>
             <button
               type="button"
               onClick={() => setViewMode('grid')}
-              className={`flex-1 sm:flex-initial px-3 py-1.5 text-xs font-semibold rounded-md transition cursor-pointer ${viewMode === 'grid' ? 'bg-white text-teal-700 shadow-xs' : 'text-neutral-500'}`}
+              className={`flex-1 sm:flex-initial px-3 py-1.5 text-xs font-semibold rounded-md transition cursor-pointer ${viewMode === 'grid' ? 'bg-white text-primary-700 shadow-xs' : 'text-neutral-500'}`}
             >
               Cards
             </button>
@@ -179,9 +179,9 @@ export default function MyDirectory() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
             {filteredColleagues.map((c) => (
-              <div key={c.id} className="p-5 rounded-xl border border-neutral-200/80 bg-white hover:border-teal-500/50 transition flex flex-col justify-between gap-3">
+              <div key={c.id} className="p-5 rounded-xl border border-neutral-200/80 bg-white hover:border-primary-500/50 transition flex flex-col justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-teal-100 text-teal-800 flex items-center justify-center font-bold text-sm">
+                  <div className="w-10 h-10 rounded-full bg-primary-100 text-primary-800 flex items-center justify-center font-bold text-sm">
                     {c.name.charAt(0).toUpperCase()}
                   </div>
                   <div className="min-w-0">
@@ -190,8 +190,8 @@ export default function MyDirectory() {
                   </div>
                 </div>
                 <div className="flex items-center justify-between pt-2 border-t border-neutral-100">
-                  <span className="text-[10px] font-semibold uppercase text-teal-600">{c.role}</span>
-                  <button type="button" onClick={() => setSelectedColleague(c)} className="text-xs font-semibold text-teal-600 hover:underline cursor-pointer">
+                  <span className="text-[10px] font-semibold uppercase text-primary-600">{c.role}</span>
+                  <button type="button" onClick={() => setSelectedColleague(c)} className="text-xs font-semibold text-primary-600 hover:underline cursor-pointer">
                     View →
                   </button>
                 </div>
@@ -207,7 +207,7 @@ export default function MyDirectory() {
             <div className="p-3 rounded-lg bg-neutral-50 space-y-2">
               <div>
                 <p className="text-neutral-400">Work Email</p>
-                <a href={`mailto:${selectedColleague.email}`} className="font-semibold text-teal-600 hover:underline">{selectedColleague.email}</a>
+                <a href={`mailto:${selectedColleague.email}`} className="font-semibold text-primary-600 hover:underline">{selectedColleague.email}</a>
               </div>
               {selectedColleague.phone && (
                 <div>
@@ -223,7 +223,7 @@ export default function MyDirectory() {
               )}
             </div>
             <div className="flex gap-2">
-              <a href={`mailto:${selectedColleague.email}`} className="flex-1 py-2 rounded-lg bg-teal-600 text-white font-semibold text-xs text-center hover:bg-teal-700 transition">
+              <a href={`mailto:${selectedColleague.email}`} className="flex-1 py-2 rounded-lg bg-primary-600 text-white font-semibold text-xs text-center hover:bg-primary-700 transition">
                 Send Email
               </a>
               {selectedColleague.phone && (

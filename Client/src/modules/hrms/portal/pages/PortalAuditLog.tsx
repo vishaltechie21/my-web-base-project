@@ -42,7 +42,7 @@ export default function PortalAuditLog() {
       widthClassName: 'w-44',
       cell: (entry) => (
         <div className="flex items-center gap-1.5">
-          <i className="fa-solid fa-user-shield text-xs text-teal-600" />
+          <i className="fa-solid fa-user-shield text-xs text-primary-600" />
           <span className="text-xs font-medium text-neutral-800">{entry.changed_by_name || 'Administrator'}</span>
         </div>
       ),
@@ -67,14 +67,14 @@ export default function PortalAuditLog() {
               <button
                 type="button"
                 onClick={() => setTab('audit')}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${tab === 'audit' ? 'bg-white text-teal-700 shadow-xs' : 'text-neutral-600'}`}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${tab === 'audit' ? 'bg-white text-primary-700 shadow-xs' : 'text-neutral-600'}`}
               >
                 Audit Trail
               </button>
               <button
                 type="button"
                 onClick={() => setTab('usage')}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${tab === 'usage' ? 'bg-white text-teal-700 shadow-xs' : 'text-neutral-600'}`}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${tab === 'usage' ? 'bg-white text-primary-700 shadow-xs' : 'text-neutral-600'}`}
               >
                 Usage Report
               </button>
@@ -127,7 +127,7 @@ export default function PortalAuditLog() {
                   {Object.entries(usage?.devices || {}).map(([dev, count]) => (
                     <div key={dev} className="flex items-center justify-between text-xs p-2.5 rounded-lg bg-neutral-50">
                       <span className="font-semibold text-neutral-800">{dev}</span>
-                      <span className="font-mono font-bold text-teal-700">{count}</span>
+                      <span className="font-mono font-bold text-primary-700">{count}</span>
                     </div>
                   ))}
                 </div>

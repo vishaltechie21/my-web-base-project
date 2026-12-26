@@ -194,7 +194,7 @@ export default function MyDocuments() {
               href={row.file_path}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-neutral-600 hover:text-teal-600 hover:bg-teal-50 transition"
+              className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-neutral-600 hover:text-primary-600 hover:bg-primary-50 transition"
               title="Preview / Open in new tab"
             >
               <i className="fa-regular fa-eye text-xs" />
@@ -204,7 +204,7 @@ export default function MyDocuments() {
             <a
               href={row.file_path}
               download={row.file_name}
-              className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-neutral-600 hover:text-teal-600 hover:bg-teal-50 transition"
+              className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-neutral-600 hover:text-primary-600 hover:bg-primary-50 transition"
               title="Download file"
             >
               <i className="fa-solid fa-download text-xs" />
@@ -235,7 +235,7 @@ export default function MyDocuments() {
           <button
             type="button"
             onClick={() => setIsUploadOpen(true)}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-teal-600 text-white font-semibold text-xs hover:bg-teal-700 transition shadow-xs cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-primary-600 text-white font-semibold text-xs hover:bg-primary-700 transition shadow-xs cursor-pointer"
           >
             <i className="fa-solid fa-cloud-arrow-up text-xs" />
             <span>Upload Document</span>
@@ -295,7 +295,7 @@ export default function MyDocuments() {
                   onClick={() => setSelectedCategory(cat.value)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                     active
-                      ? 'bg-teal-600 text-white shadow-xs'
+                      ? 'bg-primary-600 text-white shadow-xs'
                       : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
                   }`}
                 >
@@ -312,7 +312,7 @@ export default function MyDocuments() {
               placeholder="Search documents..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-neutral-100 border-none focus:ring-2 focus:ring-teal-500 text-neutral-800 placeholder-neutral-400"
+              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-neutral-100 border-none focus:ring-2 focus:ring-primary-500 text-neutral-800 placeholder-neutral-400"
             />
           </div>
         </div>
@@ -390,7 +390,7 @@ export default function MyDocuments() {
                   }
                 }}
                 required
-                className="w-full text-xs text-neutral-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100 cursor-pointer"
+                className="w-full text-xs text-neutral-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-primary-50 file:text-primary-700 hover:file:bg-primary-100 cursor-pointer"
               />
             </FormField>
 
@@ -399,7 +399,7 @@ export default function MyDocuments() {
                 type="checkbox"
                 checked={isConfidential}
                 onChange={(e) => setIsConfidential(e.target.checked)}
-                className="w-4 h-4 rounded text-teal-600 focus:ring-teal-500 border-neutral-300"
+                className="w-4 h-4 rounded text-primary-600 focus:ring-primary-500 border-neutral-300"
               />
               <span className="text-xs text-neutral-700">
                 Mark as Confidential (visible only to you and HR administrators)

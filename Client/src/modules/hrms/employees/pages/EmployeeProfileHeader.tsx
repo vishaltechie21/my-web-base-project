@@ -70,7 +70,7 @@ export default function EmployeeProfileHeader({
               {employee.name}
             </h1>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold capitalize text-primary ring-1 ring-inset ring-primary/20">
+              <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold capitalize text-primary-700 ring-1 ring-inset ring-primary/20">
                 {employee.role}
               </span>
               <span
@@ -91,7 +91,7 @@ export default function EmployeeProfileHeader({
             {employee.email && (
               <a
                 href={`mailto:${employee.email}`}
-                className="inline-flex min-h-[40px] max-w-full items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs font-medium text-neutral-700 transition-colors hover:border-primary/40 hover:bg-neutral-100 hover:text-primary"
+                className="inline-flex min-h-[40px] max-w-full items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs font-medium text-neutral-700 transition-colors hover:border-primary/40 hover:bg-neutral-100 hover:text-primary-700"
               >
                 <i className="fas fa-envelope text-xs text-neutral-400 shrink-0"></i>
                 <span className="truncate">{employee.email}</span>
@@ -100,7 +100,7 @@ export default function EmployeeProfileHeader({
             {employee.phone && (
               <a
                 href={`tel:${employee.phone}`}
-                className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs font-medium text-neutral-700 transition-colors hover:border-primary/40 hover:bg-neutral-100 hover:text-primary"
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs font-medium text-neutral-700 transition-colors hover:border-primary/40 hover:bg-neutral-100 hover:text-primary-700"
               >
                 <i className="fas fa-phone text-xs text-neutral-400 shrink-0"></i>
                 <span>{employee.phone}</span>
@@ -154,7 +154,7 @@ export default function EmployeeProfileHeader({
 
             {/* Badges */}
             <div className="flex flex-wrap items-center gap-2 sm:pb-1">
-              <span className="inline-flex items-center rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold capitalize text-primary ring-1 ring-inset ring-primary/20">
+              <span className="inline-flex items-center rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold capitalize text-primary-700 ring-1 ring-inset ring-primary/20">
                 {employee.role}
               </span>
               <span

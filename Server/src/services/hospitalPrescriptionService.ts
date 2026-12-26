@@ -365,9 +365,9 @@ export class HospitalPrescriptionService {
   }
 
   /**
-   * Prescriptions whose follow-up has come due: status = 'active' AND
-   * follow_up_date <= today. Served by the partial index
-   * idx_hms_prescriptions_follow_up (organization_id, follow_up_date).
+   * Prescriptions whose follow-up has come due (follow_up_date <= today).
+   * Dispensing the medicines does not end the follow-up, so 'completed' counts
+   * too; a partly dispensed prescription is still 'active'.
    */
   static async listFollowUps(
     filters: PrescriptionListFilters,

@@ -239,6 +239,8 @@ export default function AdmissionListPage() {
         data={admissions}
         columns={columns}
         loading={loading}
+        showItemsPerPageSelector={false}
+        defaultItemsPerPage={PAGE_SIZE}
         defaultDensity="compact"
         stickyHeader
         mobileFallback

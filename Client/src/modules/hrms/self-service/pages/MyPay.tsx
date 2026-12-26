@@ -85,7 +85,7 @@ export default function MyPay() {
                 type="button"
                 onClick={() => setTab(t.id)}
                 className={`px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer ${
-                  tab === t.id ? 'bg-white text-teal-700 shadow-xs' : 'text-neutral-600 hover:text-neutral-900'
+                  tab === t.id ? 'bg-white text-primary-700 shadow-xs' : 'text-neutral-600 hover:text-neutral-900'
                 }`}
               >
                 {t.label}
@@ -151,7 +151,7 @@ export default function MyPay() {
                   <div key={r.id} className="py-3 flex items-center justify-between gap-3 text-xs">
                     <div>
                       <p className="font-semibold text-neutral-900">
-                        <span className="font-mono text-teal-700 mr-2">{r.ticket_number}</span>
+                        <span className="font-mono text-primary-700 mr-2">{r.ticket_number}</span>
                         {r.subject}
                       </p>
                       <p className="text-[11px] text-neutral-500">{new Date(r.created_at).toLocaleDateString()}</p>
@@ -191,7 +191,7 @@ export default function MyPay() {
           ].map((item) => (
             <div key={item.label} className="bg-white p-4 rounded-xl border border-neutral-200/80 shadow-2xs space-y-1">
               <div className="flex items-center gap-2 text-xs text-neutral-500 font-semibold">
-                <i className={`fa-solid ${item.icon} text-teal-600`} />
+                <i className={`fa-solid ${item.icon} text-primary-600`} />
                 <span>{item.label}</span>
               </div>
               <p className="text-sm font-mono font-bold text-neutral-900">{item.value}</p>
@@ -218,7 +218,7 @@ export default function MyPay() {
               </FormField>
             </div>
             {estEmi > 0 && (
-              <div className="p-2.5 rounded-lg bg-teal-50 border border-teal-100 text-xs text-teal-900">
+              <div className="p-2.5 rounded-lg bg-primary-50 border border-primary-100 text-xs text-primary-900">
                 Estimated monthly EMI: <strong>₹{estEmi.toLocaleString('en-IN')}</strong>
               </div>
             )}

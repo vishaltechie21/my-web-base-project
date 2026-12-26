@@ -31,7 +31,7 @@ export function EmptyState({
       <div
         className={`${
           compact ? 'w-12 h-12 mb-3' : 'w-16 h-16 mb-4'
-        } rounded-full bg-[#F4FBF9] border border-[#E2F2EE] flex items-center justify-center text-primary`}
+        } rounded-full bg-primary-50 border border-primary-100 flex items-center justify-center text-primary`}
         aria-hidden="true"
       >
         {typeof icon === 'string' ? (
@@ -61,7 +61,7 @@ export function EmptyState({
             <button
               type="button"
               onClick={onAction}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
             >
               {actionLabel}
             </button>

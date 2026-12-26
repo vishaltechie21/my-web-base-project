@@ -421,7 +421,7 @@ export default function FeedbackList() {
                             {new Date(item.updated_at).toLocaleDateString()}
                           </div>
                           {item.messages && item.messages.length > 0 && (
-                            <div className="flex items-center bg-primary/10 text-primary px-2 py-0.5 rounded-full text-xs font-bold" title={`${item.messages.length} messages`}>
+                            <div className="flex items-center bg-primary/10 text-primary-700 px-2 py-0.5 rounded-full text-xs font-bold" title={`${item.messages.length} messages`}>
                               <i className="fas fa-comment-dots mr-1.5"></i>
                               {item.messages.length}
                             </div>

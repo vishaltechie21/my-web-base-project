@@ -220,7 +220,7 @@ export default function EmployeePayrollView({
       text: `Confirm ${employee.name}'s compensation (${a.structure?.name || 'Structure'}) for monthly payroll runs.`,
       icon: 'question',
       showCancelButton: true,
-      confirmButtonColor: '#0D9488',
+      confirmButtonColor: 'var(--color-primary)',
       confirmButtonText: 'Approve Assignment',
     });
     if (!confirm.isConfirmed) return;
@@ -318,9 +318,9 @@ export default function EmployeePayrollView({
     <div className="space-y-4">
       {/* Compensation Structure Header Card */}
       <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-2xs overflow-hidden">
-        <div className="bg-[#F4FBF9] border-b border-[#E2F2EE] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-primary-50 border-b border-primary-100 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-white border border-[#E2F2EE] flex items-center justify-center text-[#0D9488] shadow-2xs">
+            <div className="w-9 h-9 rounded-xl bg-white border border-primary-100 flex items-center justify-center text-primary shadow-2xs">
               <i className="fas fa-money-check-alt" />
             </div>
             <div>
@@ -353,7 +353,7 @@ export default function EmployeePayrollView({
                 }}
                 className="px-3 py-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-semibold text-neutral-700 cursor-pointer"
               >
-                <i className="fas fa-edit mr-1.5 text-[#0D9488]" />
+                <i className="fas fa-edit mr-1.5 text-primary" />
                 Edit Current
               </button>
             )}
@@ -364,7 +364,7 @@ export default function EmployeePayrollView({
                   setEditingAssignment(null);
                   setAssignModalOpen(true);
                 }}
-                className="px-3.5 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer"
               >
                 <i className="fas fa-plus-circle" />
                 <span>{activeAssignment ? 'Revise Salary' : 'Assign Structure'}</span>
@@ -376,7 +376,7 @@ export default function EmployeePayrollView({
         <div className="p-5">
           {loadingAssignment ? (
             <div className="py-8 text-center text-xs text-neutral-500">
-              <i className="fas fa-spinner fa-spin mr-2 text-[#0D9488]" />
+              <i className="fas fa-spinner fa-spin mr-2 text-primary" />
               Loading assigned salary structure...
             </div>
           ) : !activeAssignment ? (
@@ -479,7 +479,7 @@ export default function EmployeePayrollView({
               <div className="flex flex-wrap items-center gap-3 text-xs text-neutral-600 pt-1">
                 <ApprovalStatusBadge status={activeAssignment.approval_status} />
                 <span>
-                  <i className="fas fa-calendar-alt mr-1 text-[#0D9488]" />
+                  <i className="fas fa-calendar-alt mr-1 text-primary" />
                   Effective: <strong>{activeAssignment.effective_from.slice(0, 10)}</strong>
                   {activeAssignment.effective_to ? ` → ${activeAssignment.effective_to.slice(0, 10)}` : ' (Open)'}
                 </span>
@@ -494,7 +494,7 @@ export default function EmployeePayrollView({
               {computedBreakup && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs pt-2">
                   <div className="border border-neutral-200 rounded-xl overflow-hidden">
-                    <div className="px-3.5 py-2 bg-[#F4FBF9] border-b border-[#E2F2EE] font-bold text-[#0D9488] flex justify-between">
+                    <div className="px-3.5 py-2 bg-primary-50 border-b border-primary-100 font-bold text-primary flex justify-between">
                       <span>Monthly Earnings</span>
                       <span>₹{Math.round(computedBreakup.gross).toLocaleString('en-IN')}</span>
                     </div>
@@ -586,7 +586,7 @@ export default function EmployeePayrollView({
         <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-2xs p-4 space-y-2.5">
           <div className="flex items-center justify-between">
             <h4 className="text-xs font-extrabold uppercase tracking-wider text-neutral-700">
-              <i className="fas fa-hand-holding-usd mr-1.5 text-[#0D9488]" />
+              <i className="fas fa-hand-holding-usd mr-1.5 text-primary" />
               Active Salary Advances & Loans ({activeLoans.length})
             </h4>
           </div>
@@ -594,7 +594,7 @@ export default function EmployeePayrollView({
             {activeLoans.map((loan) => (
               <div
                 key={loan.id}
-                className="p-3 rounded-xl bg-[#F4FBF9] border border-[#E2F2EE] flex items-center justify-between text-xs"
+                className="p-3 rounded-xl bg-primary-50 border border-primary-100 flex items-center justify-between text-xs"
               >
                 <div>
                   <div className="font-bold text-neutral-900">
@@ -609,7 +609,7 @@ export default function EmployeePayrollView({
                   <div className="font-mono font-bold text-rose-700">
                     ₹{loan.outstanding.toLocaleString('en-IN')} left
                   </div>
-                  <span className="text-[10px] uppercase font-bold text-[#0D9488]">{loan.status}</span>
+                  <span className="text-[10px] uppercase font-bold text-primary">{loan.status}</span>
                 </div>
               </div>
             ))}
@@ -648,7 +648,7 @@ export default function EmployeePayrollView({
                     {MONTH_SHORT[(row.run.month || 1) - 1]} {row.run.year}
                   </span>
                   <div className="flex items-center gap-1.5">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-teal-50 text-[#0D9488] border border-teal-200">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-primary-50 text-primary border border-primary-200">
                       {row.run.status.replace(/_/g, ' ')}
                     </span>
                     {row.status === 'on_hold' && (
@@ -683,7 +683,7 @@ export default function EmployeePayrollView({
                     <button
                       type="button"
                       onClick={() => setPreviewRunEmpId(row.id)}
-                      className="px-2.5 py-1 rounded-lg bg-[#F4FBF9] hover:bg-[#0D9488] hover:text-white text-[#0D9488] border border-[#E2F2EE] font-semibold text-xs cursor-pointer transition-colors"
+                      className="px-2.5 py-1 rounded-lg bg-primary-50 hover:bg-primary hover:text-white text-primary border border-primary-100 font-semibold text-xs cursor-pointer transition-colors"
                     >
                       <i className="fas fa-eye mr-1" />
                       Preview
@@ -737,12 +737,12 @@ export default function EmployeePayrollView({
                 </tr>
               ) : (
                 payslipRows.map((row) => (
-                  <tr key={row.id} className="hover:bg-[#F4FBF9]/50 transition-colors">
+                  <tr key={row.id} className="hover:bg-primary-50/50 transition-colors">
                     <td className="py-3 px-4 font-bold text-neutral-900">
                       {MONTH_SHORT[(row.run.month || 1) - 1]} {row.run.year}
                     </td>
                     <td className="py-3 px-4">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-teal-50 text-[#0D9488] border border-teal-200">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-primary-50 text-primary border border-primary-200">
                         {row.run.status.replace(/_/g, ' ')}
                       </span>
                       {row.status === 'on_hold' && (
@@ -769,7 +769,7 @@ export default function EmployeePayrollView({
                         <button
                           type="button"
                           onClick={() => setPreviewRunEmpId(row.id)}
-                          className="px-2.5 py-1 rounded-lg bg-[#F4FBF9] hover:bg-[#0D9488] hover:text-white text-[#0D9488] border border-[#E2F2EE] font-semibold cursor-pointer transition-colors"
+                          className="px-2.5 py-1 rounded-lg bg-primary-50 hover:bg-primary hover:text-white text-primary border border-primary-100 font-semibold cursor-pointer transition-colors"
                         >
                           <i className="fas fa-eye mr-1" />
                           Preview

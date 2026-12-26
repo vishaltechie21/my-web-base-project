@@ -254,7 +254,7 @@ export default function TodayQueueBoard({ doctorId, renderActions }: TodayQueueB
                                 state: { prefillAppointment: item },
                               })
                             }
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-teal-300 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800 transition-colors hover:bg-teal-100"
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-primary-300 bg-primary-50 px-3 py-2 text-xs font-semibold text-primary-800 transition-colors hover:bg-primary-100"
                           >
                             <i className="fa-solid fa-file-prescription text-[11px]" aria-hidden />
                             <span>Write Prescription</span>

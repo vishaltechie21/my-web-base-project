@@ -83,8 +83,8 @@ export default function MyResignation() {
               const activeIdx = ob.status === 'completed' ? 4 : ob.status === 'in_progress' ? 2 : 0
               return (
                 <div key={step} className="space-y-1">
-                  <div className={`h-1.5 rounded-full ${idx <= activeIdx ? 'bg-teal-600' : 'bg-neutral-200'}`} />
-                  <p className={`text-[10px] font-semibold ${idx <= activeIdx ? 'text-teal-700' : 'text-neutral-400'}`}>{step}</p>
+                  <div className={`h-1.5 rounded-full ${idx <= activeIdx ? 'bg-primary-600' : 'bg-neutral-200'}`} />
+                  <p className={`text-[10px] font-semibold ${idx <= activeIdx ? 'text-primary-700' : 'text-neutral-400'}`}>{step}</p>
                 </div>
               )
             })}

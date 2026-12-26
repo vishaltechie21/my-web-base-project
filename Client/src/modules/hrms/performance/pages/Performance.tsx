@@ -124,7 +124,7 @@ export default function Performance() {
         text: selectedKPI ? 'KPI updated successfully' : 'KPI assigned successfully',
         icon: 'success',
         confirmButtonText: 'OK',
-        confirmButtonColor: '#10b981'
+        confirmButtonColor: 'var(--color-primary)'
       })
     } catch (error) {
       console.error('Error saving KPI:', error)
@@ -186,7 +186,7 @@ export default function Performance() {
         text: selectedAppraisal ? 'Appraisal updated successfully' : 'Appraisal created successfully',
         icon: 'success',
         confirmButtonText: 'OK',
-        confirmButtonColor: '#10b981'
+        confirmButtonColor: 'var(--color-primary)'
       })
     } catch (error) {
       console.error('Error saving appraisal:', error)

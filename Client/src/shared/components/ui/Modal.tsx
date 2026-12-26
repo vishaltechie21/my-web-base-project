@@ -179,7 +179,7 @@ function DialogModal({
         {(title || !hideCloseButton) && (
           <div className="flex shrink-0 items-start gap-3 border-b border-neutral-200 px-4 py-3 sm:px-5">
             {icon && (
-              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-700">
                 <i className={cn(icon, 'text-xs')} aria-hidden />
               </span>
             )}

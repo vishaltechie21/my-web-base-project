@@ -2,24 +2,35 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * Accent color. Declared in @theme so Tailwind builds every primary utility
+ * (hover:, ring-, /20 opacity). `static` keeps unused shades, because
+ * applyAccent() in shared/theme/accent.ts overrides them at runtime.
+ * The values are buildPalette(DEFAULT_ACCENT).
+ */
+@theme static {
+  --color-primary: #0F766E;
+  --color-primary-dark: #0C615A;
+  --color-primary-light: #DDECEB;
+  --color-primary-50: #F1F7F6;
+  --color-primary-100: #DDECEB;
+  --color-primary-200: #BCD9D6;
+  --color-primary-300: #8CBDB9;
+  --color-primary-400: #529C97;
+  --color-primary-500: #0F766E;
+  --color-primary-600: #0D6861;
+  --color-primary-700: #0B5953;
+  --color-primary-800: #094742;
+  --color-primary-900: #073531;
+
+  /* Text only: the gray-400 used for borders and fills is too pale to read. */
+  --text-color-neutral-400: #6B737B;
+  --text-color-gray-400: #6B737B;
+}
+
 /* Vishray CRM Color Theme - Professional */
 @layer base {
   :root {
-    /* Primary Teal */
-    --color-primary: rgb(32, 174, 155);
-    --color-primary-dark: rgb(23, 138, 123);
-    --color-primary-light: rgb(43, 210, 189);
-    --color-primary-50: rgb(240, 252, 250);
-    --color-primary-100: rgb(204, 245, 240);
-    --color-primary-200: rgb(153, 235, 224);
-    --color-primary-300: rgb(102, 224, 209);
-    --color-primary-400: rgb(51, 214, 193);
-    --color-primary-500: rgb(32, 174, 155);
-    --color-primary-600: rgb(27, 148, 132);
-    --color-primary-700: rgb(23, 122, 109);
-    --color-primary-800: rgb(18, 97, 87);
-    --color-primary-900: rgb(14, 72, 65);
-
     /* HRMS Chart Palette — used by dashboard donut/line charts */
     --color-chart-1: rgb(32, 174, 155);   /* teal  — primary */
     --color-chart-2: rgb(99, 102, 241);   /* indigo */
@@ -113,7 +124,7 @@
     --color-gray-200: rgb(222, 226, 230);
     --color-gray-300: rgb(206, 212, 218);
     --color-gray-400: rgb(173, 181, 189);
-    --color-gray-500: rgb(108, 117, 125);
+    --color-gray-500: rgb(95, 103, 111);
     --color-gray-600: rgb(73, 80, 87);
     --color-gray-700: rgb(52, 58, 64);
     --color-gray-800: rgb(33, 37, 41);
@@ -178,83 +189,6 @@
     overflow-wrap: anywhere;
   }
 
-  /* Primary Colors - Teal */
-  .bg-primary {
-    background-color: var(--color-primary);
-  }
-
-  .bg-primary-dark {
-    background-color: var(--color-primary-dark);
-  }
-
-  .bg-primary-light {
-    background-color: var(--color-primary-light);
-  }
-
-  .bg-primary-50 {
-    background-color: var(--color-primary-50);
-  }
-
-  .bg-primary-100 {
-    background-color: var(--color-primary-100);
-  }
-
-  .bg-primary-200 {
-    background-color: var(--color-primary-200);
-  }
-
-  .bg-primary-300 {
-    background-color: var(--color-primary-300);
-  }
-
-  .bg-primary-400 {
-    background-color: var(--color-primary-400);
-  }
-
-  .bg-primary-500 {
-    background-color: var(--color-primary-500);
-  }
-
-  .bg-primary-600 {
-    background-color: var(--color-primary-600);
-  }
-
-  .bg-primary-700 {
-    background-color: var(--color-primary-700);
-  }
-
-  .bg-primary-800 {
-    background-color: var(--color-primary-800);
-  }
-
-  .bg-primary-900 {
-    background-color: var(--color-primary-900);
-  }
-
-  .text-primary {
-    color: var(--color-primary);
-  }
-
-  .text-primary-dark {
-    color: var(--color-primary-dark);
-  }
-
-  .text-primary-light {
-    color: var(--color-primary-light);
-  }
-
-  .text-primary-500 {
-    color: var(--color-primary-500);
-  }
-
-  .text-primary-600 {
-    color: var(--color-primary-600);
-  }
-
-  .text-primary-700 {
-    color: var(--color-primary-700);
-  }
-
   .border-success {
     border-color: var(--color-success-dark);
   }
@@ -275,18 +209,6 @@
     border-color: var(--color-primary-dark);
   }
 
-  .border-primary-200 {
-    border-color: var(--color-primary-200);
-  }
-
-  .border-primary-300 {
-    border-color: var(--color-primary-300);
-  }
-
-  .hover\:bg-primary-dark:hover {
-    background-color: var(--color-primary-dark);
-  }
-
   .hover\:bg-success-dark:hover {
     background-color: var(--color-success-dark);
   }
@@ -301,18 +223,6 @@
 
   .hover\:bg-info-dark:hover {
     background-color: var(--color-info-dark);
-  }
-
-  .hover\:bg-primary-600:hover {
-    background-color: var(--color-primary-600);
-  }
-
-  .hover\:bg-primary-700:hover {
-    background-color: var(--color-primary-700);
-  }
-
-  .hover\:text-primary-700:hover {
-    color: var(--color-primary-700);
   }
 
   /* Social Media Brand Colors */
@@ -578,7 +488,7 @@
   }
 
   .text-neutral-400 {
-    color: var(--color-gray-400);
+    color: var(--text-color-gray-400);
   }
 
   .text-neutral-500 {
@@ -697,21 +607,6 @@
   }
 
   /* Hover States */
-  .hover\:bg-primary-light:hover {
-    background-color: var(--color-primary-light);
-  }
-
-  .hover\:text-primary-dark:hover {
-    color: var(--color-primary-dark);
-  }
-
-  .hover\:bg-primary-100:hover {
-    background-color: var(--color-primary-100);
-  }
-
-  .hover\:bg-primary-200:hover {
-    background-color: var(--color-primary-200);
-  }
 }
 
 :root {
@@ -727,12 +622,16 @@
 
 a {
   font-weight: 500;
-  color: var(--color-primary);
   text-decoration: inherit;
   transition: color 0.2s ease;
 }
 
-a:hover {
+/* These rules beat utility classes, so links styled as buttons keep their white text. */
+a:where(:not([class~='text-white'])) {
+  color: var(--color-primary);
+}
+
+a:where(:not([class~='text-white'], [class~='hover:text-white'])):hover {
   color: var(--color-primary-dark);
 }
 
@@ -877,12 +776,12 @@ input[type="number"] {
 }
 
 .sidebar-scrollbar::-webkit-scrollbar-thumb {
-  background-color: rgba(32, 174, 155, 0.6);
+  background-color: color-mix(in srgb, var(--color-primary) 60%, transparent);
   border-radius: 3px;
 }
 
 .sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(32, 174, 155, 0.9);
+  background-color: color-mix(in srgb, var(--color-primary) 90%, transparent);
 }
 
 /* Hide scrollbar for Chrome, Safari and Opera */
@@ -900,7 +799,7 @@ input[type="number"] {
 
 .sidebar-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(32, 174, 155, 0.6) transparent;
+  scrollbar-color: color-mix(in srgb, var(--color-primary) 60%, transparent) transparent;
 }
 
 /* Document Preview Modal - Remove fixed width */
@@ -1402,7 +1301,7 @@ input[type="number"] {
 
 .hrms-birthday-item:hover {
   border-color: var(--color-primary-200);
-  box-shadow: 0 2px 8px rgba(32,174,155,0.08);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-primary) 8%, transparent);
 }
 
 .hrms-birthday-today {

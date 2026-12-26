@@ -43,7 +43,7 @@ export default function LeadProfileToolbar({
                                     onClick={onCreateTask}
                                     disabled={areTopActionsTemporarilyDisabled}
                                     aria-disabled={areTopActionsTemporarilyDisabled}
-                                    className={`whitespace-nowrap px-6 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl transition-all duration-300 flex items-center gap-2 shadow-lg shadow-emerald-900/10 ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:scale-[1.02] active:scale-95 cursor-pointer'}`}
+                                    className={`whitespace-nowrap px-6 py-2.5 bg-gradient-to-r from-primary-600 to-primary-800 text-white rounded-xl transition-all duration-300 flex items-center gap-2 shadow-lg shadow-primary-900/10 ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:scale-[1.02] active:scale-95 cursor-pointer'}`}
                                 >
                                     <i className="fas fa-plus"></i>
                                     Create Task

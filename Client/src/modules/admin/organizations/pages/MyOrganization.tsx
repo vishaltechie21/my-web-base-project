@@ -1799,7 +1799,7 @@ export default function MyOrganization() {
                   type="button"
                   className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl transition-all duration-200 shadow-sm cursor-pointer ${
                     canAddAny
-                      ? 'bg-white text-[#0D9488] border-white shadow-sm font-semibold'
+                      ? 'bg-white text-primary border-white shadow-sm font-semibold'
                       : 'border-white/20 bg-white/10 hover:bg-white/20 text-white opacity-50 cursor-not-allowed'
                   }`}
                   onClick={() => setIsAddUserDropdownOpen(!isAddUserDropdownOpen)}
@@ -1819,7 +1819,7 @@ export default function MyOrganization() {
                             setIsAddUserDropdownOpen(false)
                             navigate('/organization/team/create?role=manager')
                           }}
-                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary-700 transition-colors text-left font-medium"
                         >
                           <i className="fas fa-user-tie w-4 mr-2 text-neutral-500"></i>
                           Manager
@@ -1831,7 +1831,7 @@ export default function MyOrganization() {
                             setIsAddUserDropdownOpen(false)
                             navigate('/organization/team/create?role=agent')
                           }}
-                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary-700 transition-colors text-left font-medium"
                         >
                           <i className="fas fa-user w-4 mr-2 text-neutral-500"></i>
                           Agent
@@ -1843,7 +1843,7 @@ export default function MyOrganization() {
                             setIsAddUserDropdownOpen(false)
                             navigate('/organization/team/create?role=hr')
                           }}
-                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary-700 transition-colors text-left font-medium"
                         >
                           <i className="fas fa-user-shield w-4 mr-2 text-neutral-500"></i>
                           HR
@@ -1855,7 +1855,7 @@ export default function MyOrganization() {
                             setIsAddUserDropdownOpen(false)
                             navigate('/organization/team/create?role=other')
                           }}
-                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary-700 transition-colors text-left font-medium"
                         >
                           <i className="fas fa-users w-4 mr-2 text-neutral-500"></i>
                           Other

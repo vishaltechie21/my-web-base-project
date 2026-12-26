@@ -973,7 +973,7 @@ export default function MyPerformance() {
                                   e.stopPropagation()
                                   open()
                                 }}
-                                className="rounded-lg bg-primary px-3 py-2 text-sm text-white transition-colors hover:bg-primary/90 cursor-pointer"
+                                className="rounded-lg bg-primary px-3 py-2 text-sm text-white transition-colors hover:bg-primary-dark cursor-pointer"
                               >
                                 <i className="fas fa-eye mr-1"></i> View Report
                               </button>
@@ -1010,7 +1010,7 @@ export default function MyPerformance() {
                                   e.stopPropagation()
                                   open()
                                 }}
-                                className="rounded-lg bg-primary px-3 py-1.5 text-sm text-white transition-colors hover:bg-primary/90 cursor-pointer"
+                                className="rounded-lg bg-primary px-3 py-1.5 text-sm text-white transition-colors hover:bg-primary-dark cursor-pointer"
                               >
                                 <i className="fas fa-eye mr-1"></i> View Report
                               </button>

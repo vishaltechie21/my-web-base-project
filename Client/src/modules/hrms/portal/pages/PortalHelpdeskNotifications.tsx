@@ -69,7 +69,7 @@ export default function PortalHelpdeskNotifications() {
             type="button"
             onClick={handleSave}
             disabled={updateMutation.isPending}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-teal-600 hover:bg-teal-700 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-primary-600 hover:bg-primary-700 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50"
           >
             {updateMutation.isPending ? (
               <>
@@ -114,7 +114,7 @@ export default function PortalHelpdeskNotifications() {
           {config.categories.map(cat => (
             <div
               key={cat}
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-teal-50 text-teal-800 border border-teal-200 text-xs font-semibold"
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-primary-50 text-primary-800 border border-primary-200 text-xs font-semibold"
             >
               <span>{cat}</span>
               <button
@@ -192,7 +192,7 @@ export default function PortalHelpdeskNotifications() {
               type="checkbox"
               checked={config.allow_anonymous_grievance !== false}
               onChange={e => setConfig({ ...config, allow_anonymous_grievance: e.target.checked })}
-              className="w-4 h-4 rounded text-teal-600"
+              className="w-4 h-4 rounded text-primary-600"
             />
             <span>Allow Anonymous</span>
           </label>

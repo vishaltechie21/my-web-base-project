@@ -180,7 +180,7 @@ export default function MyAttendanceView({
                     <button
                       onClick={onCheckOut}
                       disabled={isCheckingOut || todayAttendance.check_out_time !== null || !canCheckOut}
-                      className="w-full px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors font-semibold text-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="w-full px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors font-semibold text-lg disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <i className="fas fa-sign-out-alt mr-2"></i>
                       {isCheckingOut ? 'Checking Out...' : 'Check Out'}
@@ -339,7 +339,7 @@ export default function MyAttendanceView({
           <div className="flex items-center justify-between sm:justify-start gap-2">
             <h2 className="text-sm sm:text-lg font-bold text-neutral-900">My Attendance History</h2>
             {attendanceRecords.length > 0 && (
-              <span className="text-[10px] sm:text-xs font-semibold px-2 py-0.5 bg-primary/10 text-primary rounded-full">
+              <span className="text-[10px] sm:text-xs font-semibold px-2 py-0.5 bg-primary/10 text-primary-700 rounded-full">
                 {filteredRecords.length}
               </span>
             )}
@@ -587,7 +587,7 @@ export default function MyAttendanceView({
                             })}
                           </span>
                           {isToday && (
-                            <span className="px-1.5 py-0.2 text-[9px] font-bold text-primary bg-primary/10 rounded">
+                            <span className="px-1.5 py-0.2 text-[9px] font-bold text-primary-700 bg-primary/10 rounded">
                               Today
                             </span>
                           )}

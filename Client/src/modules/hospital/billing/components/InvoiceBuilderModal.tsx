@@ -345,7 +345,7 @@ export default function InvoiceBuilderModal({
                 <button
                   type="button"
                   onClick={addLine}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-primary/30 bg-primary-50 px-2.5 py-1.5 text-[11px] font-semibold text-primary transition-colors hover:bg-primary-100 sm:text-xs"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-primary/30 bg-primary-50 px-2.5 py-1.5 text-[11px] font-semibold text-primary-700 transition-colors hover:bg-primary-100 sm:text-xs"
                 >
                   <i className="fa-solid fa-plus text-[10px]" aria-hidden />
                   Add line

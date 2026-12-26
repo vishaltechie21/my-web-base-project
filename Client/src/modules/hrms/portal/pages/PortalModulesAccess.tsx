@@ -115,7 +115,7 @@ export default function PortalModulesAccess() {
             type="button"
             onClick={handleSave}
             disabled={updateMutation.isPending}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-teal-600 hover:bg-teal-700 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-primary-600 hover:bg-primary-700 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50"
           >
             <i className={`fa-solid ${updateMutation.isPending ? 'fa-circle-notch fa-spin' : 'fa-floppy-disk'} text-xs`} />
             <span>{updateMutation.isPending ? 'Saving...' : 'Save Changes'}</span>
@@ -135,11 +135,11 @@ export default function PortalModulesAccess() {
               <div
                 key={m.id}
                 className={`p-3.5 rounded-xl border flex items-start justify-between gap-3 transition ${
-                  enabled ? 'border-teal-500/30 bg-teal-50/15' : 'border-neutral-200 bg-white'
+                  enabled ? 'border-primary-500/30 bg-primary-50/15' : 'border-neutral-200 bg-white'
                 }`}
               >
                 <div className="flex items-start gap-2.5 min-w-0">
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs shrink-0 ${enabled ? 'bg-teal-600 text-white' : 'bg-neutral-100 text-neutral-400'}`}>
+                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs shrink-0 ${enabled ? 'bg-primary-600 text-white' : 'bg-neutral-100 text-neutral-400'}`}>
                     <i className={`fa-solid ${m.icon}`} />
                   </div>
                   <div className="min-w-0">
@@ -157,7 +157,7 @@ export default function PortalModulesAccess() {
                     onChange={() => toggleModuleGlobal(m.id)}
                     className="sr-only peer"
                   />
-                  <div className="w-8 h-4 bg-neutral-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-neutral-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-teal-600" />
+                  <div className="w-8 h-4 bg-neutral-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-neutral-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-primary-600" />
                 </label>
               </div>
             )
@@ -192,7 +192,7 @@ export default function PortalModulesAccess() {
                         checked={checked}
                         disabled={!modules[m.id]}
                         onChange={() => toggleRoleModule(r.id, m.id)}
-                        className="w-4 h-4 rounded text-teal-600 border-neutral-300 focus:ring-teal-500 disabled:opacity-40 cursor-pointer"
+                        className="w-4 h-4 rounded text-primary-600 border-neutral-300 focus:ring-primary-500 disabled:opacity-40 cursor-pointer"
                       />
                     </td>
                   )

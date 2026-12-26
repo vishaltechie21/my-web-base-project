@@ -524,7 +524,7 @@ export default function AppLayout() {
               onClick={() => setSidebarOpen(false)}
             ></div>
             <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-2xl transform transition-transform duration-300 ease-in-out translate-x-0 flex flex-col overflow-hidden">
-              <div className="h-11 shrink-0 border-b border-neutral-200 px-4 font-semibold text-primary flex items-center justify-between bg-gradient-to-r from-primary/5 to-primary/10">
+              <div className="h-11 shrink-0 border-b border-neutral-200 px-4 font-semibold text-primary-700 flex items-center justify-between bg-gradient-to-r from-primary/5 to-primary/10">
                 <div
                   className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity duration-200"
                   onClick={async () => {

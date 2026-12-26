@@ -10,7 +10,7 @@ export default function FollowUpsPage() {
     <div className="mx-auto w-full max-w-7xl pb-6">
       <PageHeader
         title="Follow-ups"
-        subtitle="Active prescriptions whose review date has arrived"
+        subtitle="Patients whose review date has arrived, including dispensed prescriptions"
         icon="fa-solid fa-calendar-check"
         breadcrumbs={[
           { label: 'Hospital', href: '/hospital/dashboard' },
