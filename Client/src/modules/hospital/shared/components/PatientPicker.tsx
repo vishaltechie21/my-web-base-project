@@ -174,7 +174,7 @@ export default function PatientPicker({
     return (
       <div
         className={cn(
-          'flex items-center gap-2.5 rounded-lg border border-primary-200 bg-primary-50/60',
+          'flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg border border-primary-200 bg-primary-50/60',
           compact ? 'px-2.5 py-1.5' : 'px-3 py-2'
         )}
       >
@@ -186,16 +186,17 @@ export default function PatientPicker({
         >
           <i className="fa-solid fa-user text-[10px]" aria-hidden />
         </div>
-        <div className="min-w-0 flex-1">
+        {/* The basis makes the buttons wrap below before the name gets squeezed. */}
+        <div className="min-w-0 flex-[1_1_11rem]">
           <p
             className={cn(
-              'truncate font-bold text-neutral-900',
+              'break-words font-bold text-neutral-900',
               compact ? 'text-xs' : 'text-sm'
             )}
           >
             {label}
           </p>
-          {detail && <p className="truncate text-[11px] text-neutral-600">{detail}</p>}
+          {detail && <p className="break-words text-[11px] text-neutral-600">{detail}</p>}
         </div>
         {!disabled && canManage && (
           <Button
@@ -221,84 +222,86 @@ export default function PatientPicker({
   const tooShort = query.trim().length > 0 && query.trim().length < MIN_QUERY;
 
   return (
-    <div className="relative" ref={containerRef}>
-      <i
-        className="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-neutral-400"
-        aria-hidden
-      />
-      <input
-        id={inputId}
-        type="text"
-        role="combobox"
-        aria-expanded={open}
-        aria-controls={listboxId.current}
-        aria-autocomplete="list"
-        aria-activedescendant={
-          activeIndex >= 0 ? `${listboxId.current}-${activeIndex}` : undefined
-        }
-        value={query}
-        disabled={disabled}
-        onChange={(event) => setQuery(event.target.value)}
-        onFocus={() => results.length > 0 && setOpen(true)}
-        onKeyDown={onKeyDown}
-        placeholder={placeholder}
-        autoComplete="off"
-        className={cn(
-          'w-full rounded-lg border border-neutral-300 bg-white pl-8 pr-8 text-neutral-800 placeholder-neutral-400 transition-colors',
-          'focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20',
-          'disabled:cursor-not-allowed disabled:bg-neutral-100',
-          compact ? 'h-8 text-xs' : 'h-10 text-sm'
-        )}
-      />
-      {searching && (
+    <div ref={containerRef}>
+      <div className="relative">
         <i
-          className="fa-solid fa-circle-notch fa-spin absolute right-3 top-1/2 -translate-y-1/2 text-xs text-primary"
+          className="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-neutral-400"
           aria-hidden
         />
-      )}
-
-      {open && (
-        <div
-          id={listboxId.current}
-          role="listbox"
-          className="absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-y-auto rounded-lg border border-neutral-200 bg-white py-1 shadow-xl"
-        >
-          {results.length === 0 ? (
-            <p className="px-3 py-2.5 text-xs text-neutral-500">
-              {searching ? 'Searching…' : 'No patients matched that search.'}
-            </p>
-          ) : (
-            results.map((patient, index) => (
-              <button
-                key={patient.id}
-                id={`${listboxId.current}-${index}`}
-                role="option"
-                aria-selected={index === activeIndex}
-                type="button"
-                onMouseEnter={() => setActiveIndex(index)}
-                onClick={() => choose(patient)}
-                className={cn(
-                  'flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors',
-                  index === activeIndex ? 'bg-primary-50' : 'hover:bg-primary-50'
-                )}
-              >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-[11px] font-bold text-neutral-600">
-                  {patient.full_name?.charAt(0).toUpperCase() || '?'}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs font-semibold text-neutral-900">
-                    {patient.full_name}
-                  </span>
-                  <span className="block truncate text-[11px] text-neutral-500">
-                    {patient.uhid}
-                    {patient.mobile ? ` · ${patient.mobile}` : ''}
-                  </span>
-                </span>
-              </button>
-            ))
+        <input
+          id={inputId}
+          type="text"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listboxId.current}
+          aria-autocomplete="list"
+          aria-activedescendant={
+            activeIndex >= 0 ? `${listboxId.current}-${activeIndex}` : undefined
+          }
+          value={query}
+          disabled={disabled}
+          onChange={(event) => setQuery(event.target.value)}
+          onFocus={() => results.length > 0 && setOpen(true)}
+          onKeyDown={onKeyDown}
+          placeholder={placeholder}
+          autoComplete="off"
+          className={cn(
+            'w-full rounded-lg border border-neutral-300 bg-white pl-8 pr-8 text-neutral-800 placeholder-neutral-400 transition-colors',
+            'focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20',
+            'disabled:cursor-not-allowed disabled:bg-neutral-100',
+            compact ? 'h-8 text-xs' : 'h-10 text-sm'
           )}
-        </div>
-      )}
+        />
+        {searching && (
+          <i
+            className="fa-solid fa-circle-notch fa-spin absolute right-3 top-1/2 -translate-y-1/2 text-xs text-primary"
+            aria-hidden
+          />
+        )}
+
+        {open && (
+          <div
+            id={listboxId.current}
+            role="listbox"
+            className="absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-y-auto rounded-lg border border-neutral-200 bg-white py-1 shadow-xl"
+          >
+            {results.length === 0 ? (
+              <p className="px-3 py-2.5 text-xs text-neutral-500">
+                {searching ? 'Searching…' : 'No patients matched that search.'}
+              </p>
+            ) : (
+              results.map((patient, index) => (
+                <button
+                  key={patient.id}
+                  id={`${listboxId.current}-${index}`}
+                  role="option"
+                  aria-selected={index === activeIndex}
+                  type="button"
+                  onMouseEnter={() => setActiveIndex(index)}
+                  onClick={() => choose(patient)}
+                  className={cn(
+                    'flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors',
+                    index === activeIndex ? 'bg-primary-50' : 'hover:bg-primary-50'
+                  )}
+                >
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-[11px] font-bold text-neutral-600">
+                    {patient.full_name?.charAt(0).toUpperCase() || '?'}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-xs font-semibold text-neutral-900">
+                      {patient.full_name}
+                    </span>
+                    <span className="block truncate text-[11px] text-neutral-500">
+                      {patient.uhid}
+                      {patient.mobile ? ` · ${patient.mobile}` : ''}
+                    </span>
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+        )}
+      </div>
 
       {tooShort && (
         <p className="mt-1 text-[11px] text-neutral-400">

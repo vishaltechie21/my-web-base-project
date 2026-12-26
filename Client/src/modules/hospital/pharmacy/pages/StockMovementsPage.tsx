@@ -20,6 +20,7 @@ import {
   formatDateTime,
   formatMoney,
   movementTypeLabel,
+  movementValue,
   shortId,
 } from '@hospital/pharmacy/components/pharmacyFormat';
 
@@ -96,12 +97,12 @@ export default function StockMovementsPage() {
     const outUnits = movements
       .filter((movement) => (Number(movement.quantity) || 0) < 0)
       .reduce((sum, movement) => sum + Math.abs(Number(movement.quantity) || 0), 0);
-    const value = movements.reduce(
-      (sum, movement) =>
-        sum + Math.abs(Number(movement.quantity) || 0) * (Number(movement.unit_price) || 0),
-      0,
-    );
-    return { inUnits, outUnits, value };
+    return {
+      inUnits,
+      outUnits,
+      purchased: movementValue(movements, 'purchase'),
+      dispensed: movementValue(movements, 'dispense'),
+    };
   }, [movements]);
 
   const unitFor = useCallback(
@@ -247,7 +248,7 @@ export default function StockMovementsPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile
           label="Units in"
           value={`+${formatCount(stats.inUnits)}`}
@@ -263,11 +264,18 @@ export default function StockMovementsPage() {
           hint="On this page"
         />
         <StatTile
-          label="Value moved"
-          value={formatMoney(stats.value)}
+          label="Purchased"
+          value={formatMoney(stats.purchased)}
           icon="fa-indian-rupee-sign"
           accentClass="bg-primary-50 text-primary"
-          hint="Quantity x unit price"
+          hint="At cost price, on this page"
+        />
+        <StatTile
+          label="Dispensed"
+          value={formatMoney(stats.dispensed)}
+          icon="fa-indian-rupee-sign"
+          accentClass="bg-primary-50 text-primary"
+          hint="At MRP, on this page"
         />
       </div>
 
