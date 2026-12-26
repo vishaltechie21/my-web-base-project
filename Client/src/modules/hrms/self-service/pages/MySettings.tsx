@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useProfile } from '@shared/hooks/useProfile'
 import { useAuth } from '@core/auth/auth-context'
-import { useTheme } from '@shared/hooks/useTheme'
+import AccentPicker from '@shared/theme/AccentPicker'
 import { usePortalSettings } from '@hrms/portal/hooks/usePortalSettings'
 import { EssService } from '../api/essService'
 import PageHeader from '@shared/components/ui/PageHeader'
@@ -16,7 +16,6 @@ import { EntryGrid } from '@shared/components/workbench'
 export default function MySettings() {
   const { data: profile } = useProfile()
   const { signOut } = useAuth()
-  const { theme, setTheme } = useTheme()
   const { data: portalSettings } = usePortalSettings()
   const queryClient = useQueryClient()
 
@@ -168,29 +167,9 @@ export default function MySettings() {
       {/* Appearance */}
       <div className="p-5 sm:p-6 rounded-2xl bg-white border border-neutral-200/80 shadow-sm space-y-4">
         <h2 className="font-bold text-sm text-neutral-900 flex items-center gap-2 pb-2 border-b border-neutral-100">
-          <i className="fa-solid fa-palette text-teal-600" /> Appearance & Theme
+          <i className="fa-solid fa-palette text-teal-600" /> Accent color
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {([
-            { id: 'default', label: 'Clean Classic', desc: 'High-contrast enterprise teal UI' },
-            { id: 'aurora', label: 'Aurora Dynamic', desc: 'Vibrant glassmorphic accents' },
-          ] as const).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTheme(t.id)}
-              className={`p-4 rounded-2xl border text-left transition flex items-center justify-between cursor-pointer ${
-                theme === t.id ? 'border-teal-500 bg-teal-50/40 ring-2 ring-teal-500/20' : 'border-neutral-200 hover:border-neutral-300'
-              }`}
-            >
-              <div>
-                <p className="font-semibold text-xs text-neutral-900">{t.label}</p>
-                <p className="text-[11px] text-neutral-400 mt-0.5">{t.desc}</p>
-              </div>
-              {theme === t.id && <i className="fa-solid fa-circle-check text-teal-600 text-sm" />}
-            </button>
-          ))}
-        </div>
+        <AccentPicker />
       </div>
 
       {/* Notification Preferences */}

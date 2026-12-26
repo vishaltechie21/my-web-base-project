@@ -3,6 +3,7 @@ import { useAuth } from '@core/auth/auth-context'
 import { useNavigate, useLocation } from 'react-router-dom'
 import Avatar from '@shared/components/Avatar'
 import { InstallAppButton } from '@shared/components/ui'
+import AccentPicker from '@shared/theme/AccentPicker'
 import Swal from 'sweetalert2'
 import { useNavigationGuard } from '@shared/hooks/useNavigationGuard'
 import { useModule } from '@app/providers/module-context'
@@ -194,6 +195,12 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
                 */}
                 <div className="px-1 py-0.5">
                   <InstallAppButton size="sm" variant="ghost" fullWidth />
+                </div>
+                <div className="border-t border-neutral-100 my-1" />
+
+                <div className="px-3 py-1.5">
+                  <p className="mb-1.5 text-xs font-semibold text-neutral-700">Accent color</p>
+                  <AccentPicker />
                 </div>
                 <div className="border-t border-neutral-100 my-1" />
 
