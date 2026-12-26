@@ -61,13 +61,13 @@ export function PageBanner({
       : 'text-base sm:text-lg md:text-xl font-bold tracking-tight text-neutral-900 truncate leading-snug'
 
   return (
-    <div className={`bg-[#F4FBF9] border border-[#E2F2EE] rounded-xl sm:rounded-2xl p-3 sm:p-4 mb-3 sm:mb-4 shadow-2xs relative overflow-hidden transition-all duration-200 ${className}`}>
+    <div className={`bg-primary-50 border border-primary-100 rounded-xl sm:rounded-2xl p-3 sm:p-4 mb-3 sm:mb-4 shadow-2xs relative overflow-hidden transition-all duration-200 ${className}`}>
       {/* Top Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
         {/* Left-hand side: Title & Subtitle */}
         <div className="flex items-center gap-2.5 sm:gap-3 relative z-10 min-w-0">
           {icon && (
-            <div className="bg-white p-1.5 sm:p-2 rounded-lg sm:rounded-xl flex items-center justify-center border border-[#E2F2EE] shadow-2xs text-primary shrink-0" aria-hidden="true">
+            <div className="bg-white p-1.5 sm:p-2 rounded-lg sm:rounded-xl flex items-center justify-center border border-primary-100 shadow-2xs text-primary shrink-0" aria-hidden="true">
               <span className="text-base sm:text-lg text-primary">{icon}</span>
             </div>
           )}
@@ -109,14 +109,14 @@ export function PageBanner({
               aria-pressed={isFilterActive}
               className={`flex items-center justify-center gap-1.5 text-xs font-medium px-3 py-1 sm:py-1.5 rounded-lg transition-all duration-200 shadow-2xs cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
                 isFilterActive
-                  ? 'bg-[#0B7F74] text-white hover:bg-[#096A61] font-semibold shadow-xs'
-                  : 'bg-[#0D9488] hover:bg-[#0B7F74] text-white'
+                  ? 'bg-primary-dark text-white hover:bg-[#096A61] font-semibold shadow-xs'
+                  : 'bg-primary hover:bg-primary-dark text-white'
               }`}
             >
               <i className="fas fa-sliders-h text-[11px]" aria-hidden="true" />
               <span>Filters</span>
               {activeFiltersCount > 0 && (
-                <span className="text-[10px] px-1 py-0.2 rounded-full font-bold ml-0.5 bg-white text-[#0D9488]">
+                <span className="text-[10px] px-1 py-0.2 rounded-full font-bold ml-0.5 bg-white text-primary">
                   {activeFiltersCount}
                 </span>
               )}
@@ -142,7 +142,7 @@ export function PageBanner({
 
       {/* Embedded Children Slot (e.g. Metric Cards Grid) */}
       {children && (
-        <div className="mt-2.5 sm:mt-3 pt-2.5 sm:pt-3 border-t border-[#E2F2EE]/70">
+        <div className="mt-2.5 sm:mt-3 pt-2.5 sm:pt-3 border-t border-primary-100/70">
           {children}
         </div>
       )}

@@ -309,7 +309,7 @@ export default function DataTable<T extends { id: string | number }>({
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-base font-bold text-neutral-900 flex items-center gap-2">
                     <span
-                      className="h-2 w-2 rounded-full bg-emerald-500 shrink-0 inline-block"
+                      className="h-2 w-2 rounded-full bg-primary-500 shrink-0 inline-block"
                       aria-hidden="true"
                     />
                     <span>{title}</span>
@@ -352,7 +352,7 @@ export default function DataTable<T extends { id: string | number }>({
                   aria-label={`Switch to ${isCompact ? 'comfortable' : 'compact'} row spacing`}
                   className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
                     isCompact
-                      ? 'bg-teal-50 text-teal-800 border-teal-200'
+                      ? 'bg-primary-50 text-primary-800 border-primary-200'
                       : 'bg-white text-neutral-700 border-neutral-300 hover:bg-neutral-50'
                   }`}
                 >
@@ -372,14 +372,14 @@ export default function DataTable<T extends { id: string | number }>({
                     onClick={() => setIsBulkDropdownOpen(!isBulkDropdownOpen)}
                     className={`flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-lg border transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
                       selectedIds.size > 0
-                        ? 'bg-teal-50 text-teal-800 border-teal-200'
+                        ? 'bg-primary-50 text-primary-800 border-primary-200'
                         : 'border-neutral-300 text-neutral-700 hover:bg-neutral-50'
                     }`}
                   >
                     <i className="fas fa-list-check text-[11px]" aria-hidden="true" />
                     <span>Bulk Select</span>
                     {selectedIds.size > 0 && (
-                      <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-bold leading-none">
+                      <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-primary-600 text-white text-[10px] font-bold leading-none">
                         {selectedIds.size}
                       </span>
                     )}
@@ -456,7 +456,7 @@ export default function DataTable<T extends { id: string | number }>({
                               setIsShowItemsDropdownOpen(false)
                             }}
                             className={`w-full text-left px-3 py-1.5 text-xs flex items-center justify-between font-medium transition-colors cursor-pointer ${
-                              itemsPerPage === opt ? 'bg-teal-50 text-teal-800 font-bold' : 'text-neutral-700 hover:bg-neutral-50'
+                              itemsPerPage === opt ? 'bg-primary-50 text-primary-800 font-bold' : 'text-neutral-700 hover:bg-neutral-50'
                             }`}
                           >
                             <span>{opt} items</span>
@@ -519,7 +519,7 @@ export default function DataTable<T extends { id: string | number }>({
                           }}
                           onChange={handleSelectAll}
                           aria-label="Select all rows on current page"
-                          className="h-3.5 w-3.5 rounded border-neutral-300 text-teal-600 focus:ring-teal-500/20 outline-none cursor-pointer"
+                          className="h-3.5 w-3.5 rounded border-neutral-300 text-primary-600 focus:ring-primary-500/20 outline-none cursor-pointer"
                         />
                       </div>
                     </th>
@@ -563,9 +563,9 @@ export default function DataTable<T extends { id: string | number }>({
                     <tr
                       key={resolveKey(item, rowIdx)}
                       onClick={() => onRowClick?.(item)}
-                      className={`hover:bg-[#F4FBF9]/80 transition-colors duration-150 group ${
+                      className={`hover:bg-primary-50/80 transition-colors duration-150 group ${
                         onRowClick ? 'cursor-pointer' : ''
-                      } ${isSelected ? 'bg-teal-50/40' : customRowClass || stripeClass}`}
+                      } ${isSelected ? 'bg-primary-50/40' : customRowClass || stripeClass}`}
                     >
                       {bulkActions && bulkActions.length > 0 && (
                         <td className={`${cellPaddingClass}`} onClick={(e) => e.stopPropagation()}>
@@ -575,7 +575,7 @@ export default function DataTable<T extends { id: string | number }>({
                               checked={isSelected}
                               onChange={() => handleSelectItem(item.id)}
                               aria-label={`Select row ${resolveKey(item, rowIdx)}`}
-                              className="h-3.5 w-3.5 rounded border-neutral-300 text-teal-600 focus:ring-teal-500/20 outline-none cursor-pointer"
+                              className="h-3.5 w-3.5 rounded border-neutral-300 text-primary-600 focus:ring-primary-500/20 outline-none cursor-pointer"
                             />
                           </div>
                         </td>
@@ -635,7 +635,7 @@ export default function DataTable<T extends { id: string | number }>({
               <button
                 type="button"
                 onClick={() => setVisibleCount((prev) => prev + itemsPerPage)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
               >
                 <i className="fas fa-plus text-[10px]" aria-hidden="true" />
                 Load more ({totalItems - visibleCount} remaining)
@@ -674,7 +674,7 @@ export default function DataTable<T extends { id: string | number }>({
                         aria-current={safeCurrentPage === page ? 'page' : undefined}
                         className={`w-8 h-8 rounded-lg font-bold flex items-center justify-center transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
                           safeCurrentPage === page
-                            ? 'bg-teal-600 text-white border border-teal-600 shadow-2xs'
+                            ? 'bg-primary-600 text-white border border-primary-600 shadow-2xs'
                             : 'border border-neutral-300 text-neutral-700 hover:bg-neutral-50 bg-white'
                         }`}
                       >

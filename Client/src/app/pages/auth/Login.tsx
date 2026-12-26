@@ -83,7 +83,7 @@ export default function Login({ variant = 'default' }: { variant?: 'default' | '
       className="flex min-h-screen w-full flex-col items-center justify-center px-4 py-10"
       style={{
         background:
-          'radial-gradient(circle at 50% 0%, rgba(32,174,155,0.08), transparent 48%), #f8fafc',
+          'radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--color-primary) 8%, transparent), transparent 48%), #f8fafc',
       }}
     >
       <motion.div

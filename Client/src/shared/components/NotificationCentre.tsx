@@ -333,11 +333,11 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
             <div className="bg-white border-b border-neutral-100 p-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center">
-                  <div className="w-10 h-10 bg-[#20AE9B]/10 rounded-lg flex items-center justify-center mr-3">
-                    <i className="fa-solid fa-bell text-[#20AE9B] text-lg"></i>
+                  <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3">
+                    <i className="fa-solid fa-bell text-primary text-lg"></i>
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold text-[#20AE9B]">Notifications</h3>
+                    <h3 className="text-lg font-bold text-primary">Notifications</h3>
                     <p className="text-xs text-neutral-500">
                       {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up!'}
                     </p>
@@ -345,7 +345,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
                 </div>
                 <button
                   onClick={() => setIsOpen(false)}
-                  className="text-[#20AE9B] hover:bg-[#20AE9B]/10 p-2 rounded-lg transition-colors cursor-pointer"
+                  className="text-primary hover:bg-primary/10 p-2 rounded-lg transition-colors cursor-pointer"
                   aria-label="Close notifications"
                 >
                   <i className="fa-solid fa-xmark text-xl"></i>

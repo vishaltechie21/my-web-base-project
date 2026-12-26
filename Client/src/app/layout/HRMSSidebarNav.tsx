@@ -81,7 +81,7 @@ function NavItem({
         const effectiveActive = resolvedCustomActive !== undefined ? resolvedCustomActive : isActive;
         return collapsed
           ? `flex items-center h-14 w-14 justify-center px-0 gap-0 rounded-full py-0 text-sm transition-all duration-200 cursor-pointer border focus:outline-none ${effectiveActive
-            ? "bg-primary/10 text-primary font-semibold border-[#20AE9B]"
+            ? "bg-primary/10 text-primary font-semibold border-primary"
             : "bg-transparent text-neutral-700 hover:bg-neutral-50 hover:text-primary border-transparent"
           }`
           : `relative flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${effectiveActive
@@ -911,7 +911,7 @@ export default function HRMSSidebarNav({
             label="My Salary"
             onClick={handleItemClick}
             collapsed={false}
-            iconColorClass="text-teal-600"
+            iconColorClass="text-primary-600"
             {...guardProps}
           />
         </div>
@@ -933,7 +933,7 @@ export default function HRMSSidebarNav({
               onClick={onNavigate}
               collapsed={collapsed}
               end={true}
-              iconColorClass="text-[#20AE9B]"
+              iconColorClass="text-primary"
               {...guardProps}
             />
             <NavItem
@@ -942,7 +942,7 @@ export default function HRMSSidebarNav({
               label="Self Service"
               onClick={onNavigate}
               collapsed={collapsed}
-              iconColorClass="text-teal-600"
+              iconColorClass="text-primary-600"
               {...guardProps}
             />
             {(isAdministrator || isOrganization || isHr) && (
@@ -976,7 +976,7 @@ export default function HRMSSidebarNav({
                 onClick={onNavigate}
                 collapsed={collapsed}
                 end={true}
-                iconColorClass="text-teal-600"
+                iconColorClass="text-primary-600"
                 {...guardProps}
               />
             )}
@@ -1796,7 +1796,7 @@ export default function HRMSSidebarNav({
               isOpen={hrWorkforceOpen}
               onClick={() => handleDropdownToggle('hrWorkforce')}
               collapsed={collapsed}
-              iconColorClass="text-teal-500"
+              iconColorClass="text-primary-500"
               {...guardProps}
             />
             {!collapsed && hrWorkforceOpen && (
@@ -1951,7 +1951,7 @@ export default function HRMSSidebarNav({
                     }
                   }}
                   className={`w-12 h-12 flex items-center justify-center rounded-xl transition-all duration-200 border border-transparent shadow-sm ${isActive
-                    ? 'bg-primary text-white shadow-md shadow-teal-200/50 scale-105 font-bold border-teal-500'
+                    ? 'bg-primary text-white shadow-md shadow-primary-200/50 scale-105 font-bold border-primary-500'
                     : 'text-neutral-500 bg-white/70 hover:bg-neutral-50 hover:text-primary hover:border-neutral-100'
                     }`}
                   aria-label={category.label}
@@ -2028,12 +2028,12 @@ export default function HRMSSidebarNav({
 
           {activeCategory === 'dashboard' && (
             <div className="space-y-1">
-              <NavItem to="/hrms" icon={<i className="fas fa-chart-pie" />} label="Dashboard" onClick={onNavigate} collapsed={false} end={true} iconColorClass="text-[#20AE9B]" {...guardProps} />
+              <NavItem to="/hrms" icon={<i className="fas fa-chart-pie" />} label="Dashboard" onClick={onNavigate} collapsed={false} end={true} iconColorClass="text-primary" {...guardProps} />
               {profile?.id && !isTeamOnlyHrms && (
                 <NavItem to={`/hrms/employees/${profile.id}`} icon={<i className="fas fa-user-circle" />} label="My Profile" onClick={onNavigate} collapsed={false} end={true} iconColorClass="text-zinc-500" {...guardProps} />
               )}
               {showEmployees && (
-                <NavItem to="/hrms/employees" icon={<i className="fas fa-users" />} label="Employees" onClick={onNavigate} collapsed={false} end={true} iconColorClass="text-teal-600" {...guardProps} />
+                <NavItem to="/hrms/employees" icon={<i className="fas fa-users" />} label="Employees" onClick={onNavigate} collapsed={false} end={true} iconColorClass="text-primary-600" {...guardProps} />
               )}
               {showDepartments && (
                 <NavItem to="/hrms/department" icon={<i className="fas fa-sitemap text-xs" />} label="Department" onClick={onNavigate} collapsed={false} iconColorClass="text-lime-600" {...guardProps} />
@@ -2049,7 +2049,7 @@ export default function HRMSSidebarNav({
               <NavItem to="/hrms/me" end={true} icon={<i className="fas fa-home text-xs" />} label="Portal Home" onClick={onNavigate} collapsed={false} iconColorClass="text-primary" {...guardProps} />
               <NavItem to="/hrms/me/profile" icon={<i className="fas fa-user-circle text-xs" />} label="My Profile" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-500" {...guardProps} />
               {isEssModuleAllowed(portalSettings, profile?.role, 'attendance') && (
-                <NavItem to="/hrms/me/attendance" icon={<i className="fas fa-calendar-check text-xs" />} label="My Attendance" onClick={onNavigate} collapsed={false} iconColorClass="text-teal-600" {...guardProps} />
+                <NavItem to="/hrms/me/attendance" icon={<i className="fas fa-calendar-check text-xs" />} label="My Attendance" onClick={onNavigate} collapsed={false} iconColorClass="text-primary-600" {...guardProps} />
               )}
               {isEssModuleAllowed(portalSettings, profile?.role, 'leaves') && (
                 <NavItem to="/hrms/me/leaves" icon={<i className="fas fa-calendar-times text-xs" />} label="My Leaves" onClick={onNavigate} collapsed={false} iconColorClass="text-amber-500" {...guardProps} />
@@ -2070,7 +2070,7 @@ export default function HRMSSidebarNav({
                 <NavItem to="/hrms/me/directory" icon={<i className="fas fa-users-rectangle text-xs" />} label="Company Directory" onClick={onNavigate} collapsed={false} iconColorClass="text-emerald-500" {...guardProps} />
               )}
               {isEssModuleAllowed(portalSettings, profile?.role, 'policies') && (
-                <NavItem to="/hrms/me/policies" icon={<i className="fas fa-book-bookmark text-xs" />} label="Policies & Handbook" onClick={onNavigate} collapsed={false} iconColorClass="text-teal-500" {...guardProps} />
+                <NavItem to="/hrms/me/policies" icon={<i className="fas fa-book-bookmark text-xs" />} label="Policies & Handbook" onClick={onNavigate} collapsed={false} iconColorClass="text-primary-500" {...guardProps} />
               )}
               {isEssModuleAllowed(portalSettings, profile?.role, 'resignation') && (
                 <NavItem to="/hrms/me/resignation" icon={<i className="fas fa-door-open text-xs" />} label="Resignation & Exit" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-500" {...guardProps} />
@@ -2081,7 +2081,7 @@ export default function HRMSSidebarNav({
                     Manager & Approvals
                   </div>
                   {isEssModuleAllowed(portalSettings, profile?.role, 'team') && (
-                    <NavItem to="/hrms/me/team" icon={<i className="fas fa-users text-xs" />} label="My Team" onClick={onNavigate} collapsed={false} iconColorClass="text-teal-600" {...guardProps} />
+                    <NavItem to="/hrms/me/team" icon={<i className="fas fa-users text-xs" />} label="My Team" onClick={onNavigate} collapsed={false} iconColorClass="text-primary-600" {...guardProps} />
                   )}
                   {isEssModuleAllowed(portalSettings, profile?.role, 'approvals') && (
                     <NavItem to="/hrms/me/approvals" icon={<i className="fas fa-inbox text-xs" />} label="Approvals Inbox" onClick={onNavigate} collapsed={false} iconColorClass="text-amber-600" {...guardProps} />
@@ -2096,7 +2096,7 @@ export default function HRMSSidebarNav({
 
           {activeCategory === 'portalSetup' && (isAdministrator || isOrganization || isHr) && (
             <div className="space-y-1">
-              <NavItem to="/hrms/portal/general" icon={<i className="fas fa-paint-roller text-xs" />} label="General & Branding" onClick={onNavigate} collapsed={false} iconColorClass="text-teal-600" {...guardProps} />
+              <NavItem to="/hrms/portal/general" icon={<i className="fas fa-paint-roller text-xs" />} label="General & Branding" onClick={onNavigate} collapsed={false} iconColorClass="text-primary-600" {...guardProps} />
               <NavItem to="/hrms/portal/modules" icon={<i className="fas fa-toggle-on text-xs" />} label="Modules & Access" onClick={onNavigate} collapsed={false} iconColorClass="text-blue-500" {...guardProps} />
               <NavItem to="/hrms/portal/workflows" icon={<i className="fas fa-user-shield text-xs" />} label="Profile & Approvals" onClick={onNavigate} collapsed={false} iconColorClass="text-purple-500" {...guardProps} />
               <NavItem to="/hrms/portal/announcements" icon={<i className="fas fa-bullhorn text-xs" />} label="Announcements & Policies" onClick={onNavigate} collapsed={false} iconColorClass="text-amber-500" {...guardProps} />

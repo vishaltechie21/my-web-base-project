@@ -576,7 +576,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
                 if (await shouldBlockTimelineAction()) return
                 setShowAddNote(true)
               }}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black uppercase tracking-widest text-white shadow-lg shadow-emerald-200 transition-all hover:bg-emerald-700"
+              className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-4 py-2 text-xs font-black uppercase tracking-widest text-white shadow-lg shadow-primary-200 transition-all hover:bg-primary-700"
             >
               <i className="fas fa-plus"></i>
               Add Note
@@ -586,12 +586,12 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
 
         {/* Add Note Input Area */}
         {showAddNote && (
-          <div className="mt-6 bg-emerald-50/30 rounded-3xl p-6 border border-emerald-100 animate-in fade-in slide-in-from-top-4 duration-300">
+          <div className="mt-6 bg-primary-50/30 rounded-3xl p-6 border border-primary-100 animate-in fade-in slide-in-from-top-4 duration-300">
             <textarea
               value={newNote}
               onChange={(e) => setNewNote(e.target.value)}
               placeholder="Type your note here..."
-              className="w-full bg-white p-4 rounded-2xl border border-emerald-100 text-sm font-bold text-neutral-800 placeholder-neutral-400 focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 outline-none min-h-[100px] transition-all"
+              className="w-full bg-white p-4 rounded-2xl border border-primary-100 text-sm font-bold text-neutral-800 placeholder-neutral-400 focus:ring-4 focus:ring-primary-500/10 focus:border-primary-500 outline-none min-h-[100px] transition-all"
             />
             <div className="flex justify-end gap-3 mt-4">
               <button
@@ -603,7 +603,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
               <button
                 onClick={handleAddNote}
                 disabled={!newNote.trim() || isAddingNote}
-                className="px-6 py-2 bg-emerald-600 text-white rounded-xl text-xs font-black shadow-lg shadow-emerald-200 hover:bg-emerald-700 disabled:opacity-50 transition-all"
+                className="px-6 py-2 bg-primary-600 text-white rounded-xl text-xs font-black shadow-lg shadow-primary-200 hover:bg-primary-700 disabled:opacity-50 transition-all"
               >
                 {isAddingNote ? 'Saving...' : 'Save Note'}
               </button>
@@ -622,11 +622,11 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
 
               return (
                 <div key={note.id} className="bg-white rounded-2xl p-5 border border-neutral-100 shadow-sm relative overflow-hidden group/note">
-                  <div className="absolute left-0 top-0 bottom-0 w-1 bg-emerald-500 opacity-20"></div>
+                  <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary-500 opacity-20"></div>
                   <div className="flex items-center justify-between mb-3 gap-3">
                     <div className="flex items-center gap-2 min-w-0">
-                      <div className="w-6 h-6 bg-emerald-50 rounded-lg flex items-center justify-center shrink-0">
-                        <i className="fas fa-sticky-note text-[10px] text-emerald-600"></i>
+                      <div className="w-6 h-6 bg-primary-50 rounded-lg flex items-center justify-center shrink-0">
+                        <i className="fas fa-sticky-note text-[10px] text-primary-600"></i>
                       </div>
                       <span className="text-xs font-black text-neutral-800 tracking-tight truncate">
                         {note.author?.name || 'Agent'}
@@ -640,7 +640,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
                         <button
                           type="button"
                           onClick={() => handleEditNote(note)}
-                          className="rounded-lg px-2 py-1 text-[10px] font-black uppercase tracking-widest text-emerald-600 hover:bg-emerald-50"
+                          className="rounded-lg px-2 py-1 text-[10px] font-black uppercase tracking-widest text-primary-600 hover:bg-primary-50"
                         >
                           Edit
                         </button>
@@ -653,7 +653,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
                       <textarea
                         value={editNoteContent}
                         onChange={(e) => setEditNoteContent(e.target.value)}
-                        className="w-full rounded-2xl border border-emerald-100 bg-white p-4 text-sm font-bold text-neutral-800 outline-none transition-all focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+                        className="w-full rounded-2xl border border-primary-100 bg-white p-4 text-sm font-bold text-neutral-800 outline-none transition-all focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10"
                         rows={4}
                       />
                       <div className="flex justify-end gap-3">
@@ -668,7 +668,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
                           type="button"
                           onClick={() => handleUpdateNote(note.id)}
                           disabled={!editNoteContent.trim() || isUpdatingNote}
-                          className="rounded-xl bg-emerald-600 px-6 py-2 text-xs font-black text-white shadow-lg shadow-emerald-200 transition-all hover:bg-emerald-700 disabled:opacity-50"
+                          className="rounded-xl bg-primary-600 px-6 py-2 text-xs font-black text-white shadow-lg shadow-primary-200 transition-all hover:bg-primary-700 disabled:opacity-50"
                         >
                           {isUpdatingNote ? 'Saving...' : 'Save'}
                         </button>
@@ -683,7 +683,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
                         <button
                           type="button"
                           onClick={() => toggleNoteVisibility(note.id)}
-                          className="mt-2 text-xs font-black text-emerald-600 hover:text-emerald-700"
+                          className="mt-2 text-xs font-black text-primary-600 hover:text-primary-700"
                         >
                           {isExpanded ? 'Show less' : 'Show more'}
                         </button>

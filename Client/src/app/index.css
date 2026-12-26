@@ -185,83 +185,6 @@
     overflow-wrap: anywhere;
   }
 
-  /* Primary Colors - Teal */
-  .bg-primary {
-    background-color: var(--color-primary);
-  }
-
-  .bg-primary-dark {
-    background-color: var(--color-primary-dark);
-  }
-
-  .bg-primary-light {
-    background-color: var(--color-primary-light);
-  }
-
-  .bg-primary-50 {
-    background-color: var(--color-primary-50);
-  }
-
-  .bg-primary-100 {
-    background-color: var(--color-primary-100);
-  }
-
-  .bg-primary-200 {
-    background-color: var(--color-primary-200);
-  }
-
-  .bg-primary-300 {
-    background-color: var(--color-primary-300);
-  }
-
-  .bg-primary-400 {
-    background-color: var(--color-primary-400);
-  }
-
-  .bg-primary-500 {
-    background-color: var(--color-primary-500);
-  }
-
-  .bg-primary-600 {
-    background-color: var(--color-primary-600);
-  }
-
-  .bg-primary-700 {
-    background-color: var(--color-primary-700);
-  }
-
-  .bg-primary-800 {
-    background-color: var(--color-primary-800);
-  }
-
-  .bg-primary-900 {
-    background-color: var(--color-primary-900);
-  }
-
-  .text-primary {
-    color: var(--color-primary);
-  }
-
-  .text-primary-dark {
-    color: var(--color-primary-dark);
-  }
-
-  .text-primary-light {
-    color: var(--color-primary-light);
-  }
-
-  .text-primary-500 {
-    color: var(--color-primary-500);
-  }
-
-  .text-primary-600 {
-    color: var(--color-primary-600);
-  }
-
-  .text-primary-700 {
-    color: var(--color-primary-700);
-  }
-
   .border-success {
     border-color: var(--color-success-dark);
   }
@@ -282,18 +205,6 @@
     border-color: var(--color-primary-dark);
   }
 
-  .border-primary-200 {
-    border-color: var(--color-primary-200);
-  }
-
-  .border-primary-300 {
-    border-color: var(--color-primary-300);
-  }
-
-  .hover\:bg-primary-dark:hover {
-    background-color: var(--color-primary-dark);
-  }
-
   .hover\:bg-success-dark:hover {
     background-color: var(--color-success-dark);
   }
@@ -308,18 +219,6 @@
 
   .hover\:bg-info-dark:hover {
     background-color: var(--color-info-dark);
-  }
-
-  .hover\:bg-primary-600:hover {
-    background-color: var(--color-primary-600);
-  }
-
-  .hover\:bg-primary-700:hover {
-    background-color: var(--color-primary-700);
-  }
-
-  .hover\:text-primary-700:hover {
-    color: var(--color-primary-700);
   }
 
   /* Social Media Brand Colors */
@@ -704,21 +603,6 @@
   }
 
   /* Hover States */
-  .hover\:bg-primary-light:hover {
-    background-color: var(--color-primary-light);
-  }
-
-  .hover\:text-primary-dark:hover {
-    color: var(--color-primary-dark);
-  }
-
-  .hover\:bg-primary-100:hover {
-    background-color: var(--color-primary-100);
-  }
-
-  .hover\:bg-primary-200:hover {
-    background-color: var(--color-primary-200);
-  }
 }
 
 :root {
@@ -884,12 +768,12 @@ input[type="number"] {
 }
 
 .sidebar-scrollbar::-webkit-scrollbar-thumb {
-  background-color: rgba(32, 174, 155, 0.6);
+  background-color: color-mix(in srgb, var(--color-primary) 60%, transparent);
   border-radius: 3px;
 }
 
 .sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(32, 174, 155, 0.9);
+  background-color: color-mix(in srgb, var(--color-primary) 90%, transparent);
 }
 
 /* Hide scrollbar for Chrome, Safari and Opera */
@@ -907,7 +791,7 @@ input[type="number"] {
 
 .sidebar-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(32, 174, 155, 0.6) transparent;
+  scrollbar-color: color-mix(in srgb, var(--color-primary) 60%, transparent) transparent;
 }
 
 /* Document Preview Modal - Remove fixed width */
@@ -1409,7 +1293,7 @@ input[type="number"] {
 
 .hrms-birthday-item:hover {
   border-color: var(--color-primary-200);
-  box-shadow: 0 2px 8px rgba(32,174,155,0.08);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-primary) 8%, transparent);
 }
 
 .hrms-birthday-today {

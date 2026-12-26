@@ -28,8 +28,8 @@ export interface StatCardProps {
 }
 
 const MINIMAL_COLOR_MAP: Record<string, { text: string; bar: string }> = {
-  primary: { text: 'text-[#0D9488]', bar: 'bg-[#0D9488]' },
-  teal: { text: 'text-[#0D9488]', bar: 'bg-[#0D9488]' },
+  primary: { text: 'text-primary', bar: 'bg-primary' },
+  teal: { text: 'text-primary', bar: 'bg-primary' },
   success: { text: 'text-[#059669]', bar: 'bg-[#059669]' },
   emerald: { text: 'text-[#059669]', bar: 'bg-[#059669]' },
   info: { text: 'text-[#0284C7]', bar: 'bg-[#0284C7]' },

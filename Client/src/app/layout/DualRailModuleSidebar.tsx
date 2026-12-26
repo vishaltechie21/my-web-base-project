@@ -297,7 +297,7 @@ export default function DualRailModuleSidebar({
                   aria-label={section.shortLabel || section.title}
                   className={`flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border transition-all duration-200 shadow-sm ${
                     isActive
-                      ? 'scale-105 border-teal-500 bg-primary font-bold text-white shadow-md shadow-teal-200/50'
+                      ? 'scale-105 border-primary-500 bg-primary font-bold text-white shadow-md shadow-primary-200/50'
                       : 'border-transparent bg-white/70 text-neutral-500 hover:border-neutral-100 hover:bg-neutral-50 hover:text-primary'
                   }`}
                 >
