@@ -148,17 +148,36 @@ export default function DispensePage() {
     (source: HmsPrescription): DispenseLine[] => {
       const pending = (source.items ?? []).filter((entry) => !entry.is_dispensed);
       if (pending.length === 0) return [];
-      return pending.map((entry) =>
-        newLine({
+      return pending.map((entry) => {
+        const remaining =
+          typeof entry.remaining_quantity === 'number' && entry.remaining_quantity > 0
+            ? entry.remaining_quantity
+            : entry.quantity
+              ? Number(entry.quantity)
+              : 0;
+        const alreadyDispensed =
+          typeof entry.dispensed_quantity === 'number' && entry.dispensed_quantity > 0
+            ? entry.dispensed_quantity
+            : 0;
+        return newLine({
           item_id: matchItem(entry.drug_name, entry.inventory_item_id),
-          quantity: entry.quantity ? String(entry.quantity) : '',
-          prescribedAs: [entry.drug_name, entry.strength, entry.form].filter(Boolean).join(' '),
+          quantity: remaining > 0 ? String(remaining) : '',
+          prescribedAs: [
+            entry.drug_name,
+            entry.strength,
+            entry.form,
+            alreadyDispensed > 0 && entry.quantity
+              ? `(${alreadyDispensed}/${entry.quantity} already dispensed)`
+              : '',
+          ]
+            .filter(Boolean)
+            .join(' '),
           instructions:
             [entry.dosage, entry.frequency, entry.duration_days ? `${entry.duration_days} days` : '']
               .filter(Boolean)
               .join(' · ') || undefined,
-        }),
-      );
+        });
+      });
     },
     [matchItem],
   );
@@ -393,7 +412,23 @@ export default function DispensePage() {
               <p className="text-sm font-bold text-emerald-800">
                 Dispensed from {dispenseAllocations.length} batch
                 {dispenseAllocations.length === 1 ? '' : 'es'} · {formatMoney(movementsValue)}
+                {lastDispense?.is_partially_dispensed && (
+                  <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800">
+                    Partially Dispensed
+                  </span>
+                )}
               </p>
+              {lastDispense?.invoice_no && lastDispense.invoice_id && (
+                <p className="mt-1 text-xs text-emerald-800">
+                  Draft invoice created:{' '}
+                  <a
+                    href={`/hospital/billing/invoices/${lastDispense.invoice_id}`}
+                    className="font-mono font-bold underline hover:text-emerald-950"
+                  >
+                    {lastDispense.invoice_no}
+                  </a>
+                </p>
+              )}
               <ul className="mt-2 space-y-1">
                 {dispenseAllocations.map((allocation) => (
                   <li
@@ -436,10 +471,30 @@ export default function DispensePage() {
                   <span className="font-mono text-sm font-bold text-primary">
                     {prescription.prescription_no}
                   </span>
-                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold uppercase text-neutral-600">
-                    {prescription.status}
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                      prescription.is_partially_dispensed
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-neutral-100 text-neutral-600'
+                    }`}
+                  >
+                    {prescription.is_partially_dispensed ? 'Partially Dispensed' : prescription.status}
                   </span>
                 </div>
+                {(prescription.patient_allergies ||
+                  (prescription.allergy_alerts && prescription.allergy_alerts.length > 0)) && (
+                  <div className="mt-2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                    <p className="font-bold flex items-center gap-1.5">
+                      <i className="fa-solid fa-triangle-exclamation text-rose-600" aria-hidden />
+                      Allergy Alert: {prescription.patient_allergies}
+                    </p>
+                    {prescription.allergy_alerts && prescription.allergy_alerts.length > 0 && (
+                      <p className="mt-0.5 font-semibold text-rose-700">
+                        Matches prescribed medicine(s): {prescription.allergy_alerts.join(', ')}
+                      </p>
+                    )}
+                  </div>
+                )}
                 <p className="mt-1 text-sm font-bold text-neutral-900">
                   {prescription.patient_name || 'Patient'}
                 </p>
@@ -523,14 +578,24 @@ export default function DispensePage() {
             </FormField>
           )
         ) : (
-          <FormField
-            label="Patient"
-            required
-            htmlFor="dispense-patient"
-            hint="Counter sales are still recorded against a patient"
-          >
-            <PatientPicker inputId="dispense-patient" value={patient} onChange={setPatient} />
-          </FormField>
+          <div className="space-y-2.5">
+            <FormField
+              label="Patient"
+              required
+              htmlFor="dispense-patient"
+              hint="Counter sales are still recorded against a patient"
+            >
+              <PatientPicker inputId="dispense-patient" value={patient} onChange={setPatient} />
+            </FormField>
+            {patient?.allergies && (
+              <div className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                <p className="font-bold flex items-center gap-1.5">
+                  <i className="fa-solid fa-triangle-exclamation text-rose-600" aria-hidden />
+                  Allergy Alert: {patient.allergies}
+                </p>
+              </div>
+            )}
+          </div>
         )}
       </div>
 
@@ -681,7 +746,8 @@ export default function DispensePage() {
         <button
           type="button"
           onClick={() => void handleDispense()}
-          disabled={submitting || filledLines.length === 0}
+          disabled={submitting || filledLines.length === 0 || totals.shortLines > 0}
+          title={totals.shortLines > 0 ? 'Fix short-stock lines before dispensing' : undefined}
           className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-2xs transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50"
         >
           <i

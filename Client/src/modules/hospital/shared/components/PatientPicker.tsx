@@ -5,6 +5,9 @@ import { Button } from '@shared/components/ui';
 import { cn } from '@shared/utils/cn';
 import { errorMessage } from '@shared/utils/errorMessage';
 import type { HmsPatient } from '@hospital/types';
+import { usePermissions } from '@core/auth/permissions-context';
+import { FormSurfaceContext } from '@shared/components/ui/form-surface';
+import PatientFormModal from '@hospital/patients/components/PatientFormModal';
 
 /**
  * Type-ahead patient lookup — the one copy.
@@ -44,6 +47,9 @@ export default function PatientPicker({
   compact = false,
   inputId,
 }: PatientPickerProps) {
+  // Filter bars only look patients up; forms can also register and correct them.
+  const canManage = usePermissions().hasPermission('manage_hospital_patients') && !compact;
+  const [editing, setEditing] = useState<{ id: string | null } | null>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<HmsPatient[]>([]);
   const [searching, setSearching] = useState(false);
@@ -141,6 +147,22 @@ export default function PatientPicker({
     }
   };
 
+  const modal = editing && (
+    // Keeps the modal's submit out of the form this picker sits in.
+    <div className="contents" onSubmit={(event) => event.stopPropagation()}>
+      <FormSurfaceContext.Provider value="dialog">
+        <PatientFormModal
+          patientId={editing.id}
+          onClose={() => setEditing(null)}
+          onSaved={(patient) => {
+            setEditing(null);
+            choose(patient);
+          }}
+        />
+      </FormSurfaceContext.Provider>
+    </div>
+  );
+
   if (hasSelection) {
     const label = selected
       ? selected.full_name
@@ -175,11 +197,23 @@ export default function PatientPicker({
           </p>
           {detail && <p className="truncate text-[11px] text-neutral-600">{detail}</p>}
         </div>
+        {!disabled && canManage && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            onClick={() => setEditing({ id: selectedId })}
+            className="shrink-0"
+          >
+            Edit
+          </Button>
+        )}
         {!disabled && (
-          <Button variant="ghost" size="xs" onClick={clear} className="shrink-0">
+          <Button type="button" variant="ghost" size="xs" onClick={clear} className="shrink-0">
             Change
           </Button>
         )}
+        {modal}
       </div>
     );
   }
@@ -271,6 +305,17 @@ export default function PatientPicker({
           Type at least {MIN_QUERY} characters to search.
         </p>
       )}
+      {!disabled && canManage && (
+        <button
+          type="button"
+          onClick={() => setEditing({ id: null })}
+          className="mt-1 inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-1.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/10"
+        >
+          <i className="fa-solid fa-plus text-[10px]" aria-hidden />
+          New patient
+        </button>
+      )}
+      {modal}
     </div>
   );
 }

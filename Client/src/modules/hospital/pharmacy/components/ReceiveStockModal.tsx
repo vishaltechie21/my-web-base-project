@@ -2,7 +2,7 @@
  * Receive a purchased batch into stock. One batch per submission, because the
  * ledger values and expires stock per batch.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { toast } from 'react-toastify';
 import { Modal } from '@shared/components/ui/Modal';
@@ -18,6 +18,10 @@ import {
   todayInputValue,
   toNumber,
 } from './pharmacyFormat';
+import InventoryItemSelect from '@hospital/shared/components/selects/InventoryItemSelect';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { receiveStockSchema } from '@hospital/shared/validation/schemas';
 
 export interface ReceiveStockModalProps {
   open: boolean;
@@ -47,8 +51,7 @@ export default function ReceiveStockModal({
   onReceived,
   initialItem = null,
 }: ReceiveStockModalProps) {
-  const [items, setItems] = useState<HmsInventoryItem[]>([]);
-  const [itemsLoading, setItemsLoading] = useState(false);
+  const [selectedItem, setSelectedItem] = useState<HmsInventoryItem | null>(initialItem);
   const [form, setForm] = useState<BatchFormState>({
     item_id: '',
     batch_number: '',
@@ -61,10 +64,12 @@ export default function ReceiveStockModal({
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmBelowCost, setConfirmBelowCost] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setError(null);
+    setConfirmBelowCost(false);
     setForm({
       item_id: initialItem?.id ?? '',
       batch_number: '',
@@ -76,66 +81,42 @@ export default function ReceiveStockModal({
       received_on: todayInputValue(),
     });
 
-    let cancelled = false;
-    setItemsLoading(true);
-    hospitalPharmacyApi
-      .listItems({ limit: 500, sortBy: 'name', sortOrder: 'asc' })
-      .then((result) => {
-        if (cancelled) return;
-        const loaded = result?.data ?? [];
-        // Keep the pre-selected item available even if it is off the first page.
-        const hasInitial = initialItem && loaded.some((row) => row.id === initialItem.id);
-        setItems(initialItem && !hasInitial ? [initialItem, ...loaded] : loaded);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) toast.error(errorMessage(err));
-      })
-      .finally(() => {
-        if (!cancelled) setItemsLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
+    setSelectedItem(initialItem);
   }, [open, initialItem]);
 
   const update = <K extends keyof BatchFormState>(key: K, value: BatchFormState[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
   };
 
-  const selectedItem = useMemo(
-    () => items.find((item) => item.id === form.item_id) ?? null,
-    [items, form.item_id],
-  );
-
   const batchValue = toNumber(form.quantity) * toNumber(form.cost_price);
   const expiryDays = daysToExpiry(form.expiry_date || null);
+  const mrpBelowCost =
+    toNumber(form.cost_price) > 0 &&
+    toNumber(form.mrp) > 0 &&
+    toNumber(form.mrp) < toNumber(form.cost_price);
+
+  const validation = useFormValidation(receiveStockSchema, {
+    'batch-item': form.item_id,
+    'batch-number': form.batch_number,
+    'batch-expiry': form.expiry_date,
+    'batch-quantity': form.quantity,
+    'batch-received': form.received_on,
+    'batch-cost': form.cost_price,
+    'batch-mrp': form.mrp,
+  }, open);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!form.item_id) {
-      setError('Pick the item this batch belongs to.');
-      return;
-    }
-    if (!form.batch_number.trim()) {
-      setError('A batch number is required -- stock is tracked per batch.');
-      return;
-    }
+    if (!validation.validate()) return;
     const quantity = toNumber(form.quantity);
-    if (quantity <= 0) {
-      setError('Quantity received must be greater than zero.');
-      return;
-    }
-    if (toNumber(form.cost_price) < 0 || toNumber(form.mrp) < 0) {
-      setError('Prices cannot be negative.');
-      return;
-    }
-    if (expiryDays !== null && expiryDays < 0) {
-      setError('That expiry date has already passed. Check the batch before receiving it.');
+    if (mrpBelowCost && !confirmBelowCost) {
+      setError(
+        `MRP (₹${toNumber(form.mrp)}) is lower than Cost Price (₹${toNumber(form.cost_price)}). Check pricing or tick the confirmation box below to proceed.`
+      );
       return;
     }
 
-    const payload: Partial<HmsInventoryBatch> & { quantity?: number } = {
+    const payload: Partial<HmsInventoryBatch> & { quantity?: number; confirm_below_cost?: boolean } = {
       item_id: form.item_id,
       batch_number: form.batch_number.trim(),
       expiry_date: form.expiry_date || null,
@@ -144,6 +125,7 @@ export default function ReceiveStockModal({
       mrp: toNumber(form.mrp),
       supplier: form.supplier.trim() || null,
       received_on: form.received_on || null,
+      confirm_below_cost: mrpBelowCost ? confirmBelowCost : undefined,
     };
 
     setSaving(true);
@@ -190,7 +172,24 @@ export default function ReceiveStockModal({
         />
       }
     >
-      <form id="receive-stock-form" onSubmit={handleSubmit} className="space-y-3">
+      <Form unstyled errors={validation.errors} id="receive-stock-form" onSubmit={handleSubmit} className="space-y-3">
+            {mrpBelowCost && (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-900 space-y-2">
+                <p className="font-semibold flex items-center gap-1.5">
+                  <i className="fa-solid fa-triangle-exclamation text-amber-600" aria-hidden />
+                  MRP (₹{toNumber(form.mrp)}) is lower than Cost Price (₹{toNumber(form.cost_price)}).
+                </p>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={confirmBelowCost}
+                    onChange={(e) => setConfirmBelowCost(e.target.checked)}
+                    className="h-4 w-4 rounded text-amber-600"
+                  />
+                  <span>I confirm this batch is intentionally priced below cost.</span>
+                </label>
+              </div>
+            )}
             {error && (
               <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-700">
                 <i className="fa-solid fa-circle-exclamation mt-0.5 text-[11px]" aria-hidden />
@@ -210,22 +209,16 @@ export default function ReceiveStockModal({
                   : undefined
               }
             >
-              <select
+              <InventoryItemSelect
                 id="batch-item"
                 value={form.item_id}
-                onChange={(e) => update('item_id', e.target.value)}
-                disabled={saving || itemsLoading}
-                className={INPUT_CLASS}
-                required
-              >
-                <option value="">{itemsLoading ? 'Loading items...' : 'Select an item'}</option>
-                {items.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                    {item.manufacturer ? ` - ${item.manufacturer}` : ''}
-                  </option>
-                ))}
-              </select>
+                initialItem={initialItem}
+                disabled={saving}
+                onChange={(itemId, item) => {
+                  update('item_id', itemId);
+                  setSelectedItem(item);
+                }}
+              />
             </FormField>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -328,7 +321,7 @@ export default function ReceiveStockModal({
                 />
               </FormField>
             </div>
-      </form>
+      </Form>
     </Modal>
   );
 }

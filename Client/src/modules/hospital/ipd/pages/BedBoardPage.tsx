@@ -15,11 +15,11 @@ import { EntrySearch } from '@shared/components/workbench'
 import { useEntrySearch } from '@shared/hooks/useEntrySearch'
 import { usePermissions } from '@core/auth/permissions-context'
 import EmptyState from '@shared/components/ui/EmptyState'
-import { Select } from '@shared/components/ui/Input'
 import { bedQueries, wardQueries } from '@hospital/ipd/hooks/ipdQueries'
 import BedFormModal from '@hospital/ipd/components/BedFormModal'
 import { BED_STATUS_LABELS, type HmsBed } from '@hospital/ipd/types'
 import { errorMessage, formatMoney } from '@shared/utils/formatters'
+import WardSelect from '@hospital/shared/components/selects/WardSelect';
 
 /**
  * One tile's colours. Occupied wins over status: a patient in a bed matters
@@ -136,18 +136,12 @@ export default function BedBoardPage() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <div className="min-w-52 max-w-xs">
-            <Select
+            <WardSelect
               aria-label="Ward"
-              value={wardId}
-              onChange={(e) => setWard(e.target.value)}
-            >
-              <option value="all">All wards</option>
-              {wards.map((ward) => (
-                <option key={ward.id} value={ward.id}>
-                  {ward.name}
-                </option>
-              ))}
-            </Select>
+              value={wardId === 'all' ? '' : wardId}
+              onChange={(value) => setWard(value || 'all')}
+              emptyLabel="All wards"
+            />
           </div>
 
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">

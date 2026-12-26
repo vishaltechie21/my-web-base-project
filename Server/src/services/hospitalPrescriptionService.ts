@@ -58,10 +58,11 @@ export class HospitalPrescriptionServiceError extends ServiceError {
 const PRESCRIPTION_SELECT = `
   *,
   items:hms_prescription_items(*),
-  patient:hms_patients!hms_prescriptions_patient_id_fkey(id, full_name, uhid, mobile),
+  patient:hms_patients!hms_prescriptions_patient_id_fkey(id, full_name, uhid, mobile, allergies, chronic_conditions, current_medications),
   doctor:hms_doctors!hms_prescriptions_doctor_id_fkey(
     id,
     specialization,
+    registration_no,
     user:users!hms_doctors_user_id_fkey(id, name)
   )
 `;
@@ -116,8 +117,21 @@ export interface PrescriptionListFilters {
 /** A row as PostgREST returns it, with the embedded relations attached. */
 interface PrescriptionRow extends HmsPrescription {
   items?: HmsPrescriptionItem[] | null;
-  patient?: { id: string; full_name: string | null; uhid: string | null; mobile: string | null } | null;
-  doctor?: { id: string; user?: { id: string; name: string | null } | null } | null;
+  patient?: {
+    id: string;
+    full_name: string | null;
+    uhid: string | null;
+    mobile: string | null;
+    allergies?: string | null;
+    chronic_conditions?: string | null;
+    current_medications?: string | null;
+  } | null;
+  doctor?: {
+    id: string;
+    specialization?: string | null;
+    registration_no?: string | null;
+    user?: { id: string; name: string | null } | null;
+  } | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -169,26 +183,80 @@ function addDays(date: string, days: number): string {
   return base.toISOString().slice(0, 10);
 }
 
+function detectAllergyMatches(
+  allergiesText: string | null | undefined,
+  items: Array<{ drug_name?: string | null }>
+): string[] {
+  if (!allergiesText || !allergiesText.trim()) return [];
+  const tokens = allergiesText
+    .toLowerCase()
+    .split(/[,;/\n]+/)
+    .map((t) => t.replace(/\b(allergy|allergic|to|intolerance|reaction)\b/g, '').trim())
+    .filter((t) => t.length >= 3);
+  if (tokens.length === 0) return [];
+  const hits: string[] = [];
+  for (const item of items) {
+    const drug = (item.drug_name || '').toLowerCase();
+    if (!drug) continue;
+    for (const tok of tokens) {
+      if (drug.includes(tok) || tok.includes(drug.split(/\s+/)[0] || '___')) {
+        if (item.drug_name && !hits.includes(item.drug_name)) hits.push(item.drug_name);
+        break;
+      }
+    }
+  }
+  return hits;
+}
+
 function mapPrescription(row: PrescriptionRow): HmsPrescriptionWithItems {
   const { items, patient, doctor, ...header } = row;
+  const sortedItems = [...(items || [])].sort((a, b) => a.line_no - b.line_no);
+  const allergyAlerts = detectAllergyMatches(patient?.allergies, sortedItems);
   return {
     ...header,
-    items: [...(items || [])].sort((a, b) => a.line_no - b.line_no),
+    items: sortedItems,
     patient_name: patient?.full_name ?? null,
+    patient_uhid: patient?.uhid ?? null,
     patient_mobile: patient?.mobile ?? null,
+    patient_allergies: patient?.allergies ?? null,
+    patient_chronic_conditions: patient?.chronic_conditions ?? null,
+    patient_current_medications: patient?.current_medications ?? null,
     doctor_name: doctor?.user?.name ?? null,
-  };
+    doctor_registration_no: doctor?.registration_no ?? null,
+    doctor_specialization: doctor?.specialization ?? null,
+    allergy_alerts: allergyAlerts,
+  } as HmsPrescriptionWithItems;
 }
 
 function buildItemRows(
   items: PrescriptionItemInput[],
   prescriptionId: string,
-  organizationId: string
+  organizationId: string,
+  requireComplete = false
 ): Record<string, unknown>[] {
   return items.map((item, index) => {
     const drugName = typeof item?.drug_name === 'string' ? item.drug_name.trim() : '';
     if (!drugName) {
-      throw new HospitalPrescriptionServiceError(`Item ${index + 1}: drug_name is required`, 400);
+      throw new HospitalPrescriptionServiceError(`Item ${index + 1}: medicine name is required`, 400);
+    }
+
+    const dosage = typeof item?.dosage === 'string' ? item.dosage.trim() : '';
+    const frequency = typeof item?.frequency === 'string' ? item.frequency.trim() : '';
+    const durationDays =
+      item?.duration_days !== null && item?.duration_days !== undefined
+        ? Number(item.duration_days)
+        : NaN;
+
+    if (requireComplete) {
+      if (!dosage) {
+        throw new HospitalPrescriptionServiceError(`Item ${index + 1} (${drugName}): dosage is required`, 400);
+      }
+      if (!frequency) {
+        throw new HospitalPrescriptionServiceError(`Item ${index + 1} (${drugName}): frequency is required`, 400);
+      }
+      if (!Number.isFinite(durationDays) || durationDays <= 0) {
+        throw new HospitalPrescriptionServiceError(`Item ${index + 1} (${drugName}): duration (days) must be greater than 0`, 400);
+      }
     }
 
     return {
@@ -200,10 +268,10 @@ function buildItemRows(
       drug_name: drugName,
       strength: item.strength ?? null,
       form: item.form ?? null,
-      dosage: item.dosage ?? null,
-      frequency: item.frequency ?? null,
+      dosage: dosage || null,
+      frequency: frequency || null,
       route: item.route ?? null,
-      duration_days: item.duration_days ?? null,
+      duration_days: Number.isFinite(durationDays) && durationDays > 0 ? Math.floor(durationDays) : null,
       quantity: item.quantity ?? null,
       instructions: item.instructions ?? null,
       is_dispensed: item.is_dispensed ?? false,
@@ -311,7 +379,7 @@ export class HospitalPrescriptionService {
     let query = supabase
       .from('hms_prescriptions')
       .select(PRESCRIPTION_SELECT, { count: 'exact' })
-      .eq('status', 'active')
+      .in('status', ['active', 'completed'])
       .not('follow_up_date', 'is', null)
       .lte('follow_up_date', dueOn)
       .order('follow_up_date', { ascending: true })
@@ -359,7 +427,44 @@ export class HospitalPrescriptionService {
     }
     if (!data) return null;
 
-    return mapPrescription(data as unknown as PrescriptionRow);
+    // Attach dispensed quantities from hms_stock_movements so UI can display
+    // exact "Partially Dispensed (5 / 20)" progress without any new DB column.
+    const mapped = mapPrescription(data as unknown as PrescriptionRow);
+    const { data: mvRows } = await supabase
+      .from('hms_stock_movements')
+      .select('item_id, quantity')
+      .eq('organization_id', mapped.organization_id)
+      .eq('reference_type', 'prescription')
+      .eq('reference_id', mapped.id)
+      .eq('movement_type', 'dispense');
+
+    const dispensedByItemId = new Map<string, number>();
+    for (const mv of mvRows ?? []) {
+      const key = String(mv.item_id);
+      dispensedByItemId.set(key, (dispensedByItemId.get(key) ?? 0) + Math.abs(Number(mv.quantity || 0)));
+    }
+
+    let anyDispensed = false;
+    let allDispensed = mapped.items.length > 0;
+    const enrichedItems = mapped.items.map((item) => {
+      const dispensedQty = item.inventory_item_id ? dispensedByItemId.get(item.inventory_item_id) ?? 0 : 0;
+      const effectiveDispensed = item.is_dispensed && dispensedQty === 0 && item.quantity ? Number(item.quantity) : dispensedQty;
+      if (effectiveDispensed > 0 || item.is_dispensed) anyDispensed = true;
+      const targetQty = item.quantity ? Number(item.quantity) : 0;
+      const fullyDone = item.is_dispensed || (targetQty > 0 && effectiveDispensed >= targetQty);
+      if (!fullyDone) allDispensed = false;
+      return {
+        ...item,
+        dispensed_quantity: Math.round(effectiveDispensed * 100) / 100,
+        remaining_quantity: targetQty > 0 ? Math.max(0, Math.round((targetQty - effectiveDispensed) * 100) / 100) : 0,
+      };
+    });
+
+    return {
+      ...mapped,
+      items: enrichedItems,
+      is_partially_dispensed: anyDispensed && !allDispensed,
+    } as HmsPrescriptionWithItems;
   }
 
   /** Insert the header, then every item in ONE batched insert. */
@@ -448,9 +553,10 @@ export class HospitalPrescriptionService {
     }
 
     const created = header;
+    const isActiveWrite = (input.status || 'active') !== 'draft';
     let itemRows: Record<string, unknown>[];
     try {
-      itemRows = buildItemRows(pendingItems, created.id, organizationId);
+      itemRows = buildItemRows(pendingItems, created.id, organizationId, isActiveWrite);
     } catch (validationError) {
       await supabase
         .from('hms_prescriptions')
@@ -525,8 +631,9 @@ export class HospitalPrescriptionService {
     }
 
     // Items are validated before the header is touched.
+    const effectiveStatus = input.status ?? existing.status;
     const itemRows = Array.isArray(input.items)
-      ? buildItemRows(input.items, id, ownerOrganizationId)
+      ? buildItemRows(input.items, id, ownerOrganizationId, effectiveStatus !== 'draft')
       : null;
 
     if (itemRows !== null && itemRows.length === 0) {

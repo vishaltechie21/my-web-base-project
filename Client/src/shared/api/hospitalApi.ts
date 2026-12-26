@@ -299,7 +299,7 @@ export const hospitalPharmacyApi = {
     getPaged<HmsInventoryItem>(`/pharmacy/items/low-stock${toQueryString(query)}`),
   expiring: (days = 90) =>
     getPaged<HmsInventoryBatch>(`/pharmacy/batches/expiring?days=${days}`),
-  receiveStock: (body: Partial<HmsInventoryBatch> & { quantity?: number }) =>
+  receiveStock: (body: Partial<HmsInventoryBatch> & { quantity?: number; confirm_below_cost?: boolean }) =>
     post<HmsInventoryBatch>('/pharmacy/batches', body),
   dispense: (body: DispenseRequest) => post<HmsDispenseResult>('/pharmacy/dispense', body),
   adjustStock: (body: Record<string, unknown>) =>

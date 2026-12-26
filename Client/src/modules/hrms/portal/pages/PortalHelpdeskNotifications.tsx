@@ -180,6 +180,54 @@ export default function PortalHelpdeskNotifications() {
         </div>
       </div>
 
+      {/* 2b. Grievance & POSH Rules */}
+      <div className="bg-white p-5 sm:p-6 rounded-xl border border-neutral-200/80 shadow-2xs space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-neutral-900">Grievance & POSH Governance</h2>
+            <p className="text-xs text-neutral-500 mt-0.5">Confidential grievances and POSH reports are strictly isolated from line managers.</p>
+          </div>
+          <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer shrink-0">
+            <input
+              type="checkbox"
+              checked={config.allow_anonymous_grievance !== false}
+              onChange={e => setConfig({ ...config, allow_anonymous_grievance: e.target.checked })}
+              className="w-4 h-4 rounded text-teal-600"
+            />
+            <span>Allow Anonymous</span>
+          </label>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          {([
+            { id: 'received', label: 'Received SLA (h)', def: 24 },
+            { id: 'investigation', label: 'Investigation SLA (h)', def: 240 },
+            { id: 'resolution', label: 'Resolution SLA (h)', def: 72 },
+            { id: 'satisfied', label: 'Confirmation SLA (h)', def: 168 },
+          ] as const).map((s) => (
+            <FormField key={s.id} label={s.label}>
+              <Input
+                type="number"
+                min={1}
+                value={config.grievance_sla_hours?.[s.id] ?? s.def}
+                onChange={e =>
+                  setConfig({
+                    ...config,
+                    grievance_sla_hours: {
+                      received: config.grievance_sla_hours?.received ?? 24,
+                      investigation: config.grievance_sla_hours?.investigation ?? 240,
+                      resolution: config.grievance_sla_hours?.resolution ?? 72,
+                      satisfied: config.grievance_sla_hours?.satisfied ?? 168,
+                      [s.id]: parseInt(e.target.value, 10) || s.def,
+                    },
+                  })
+                }
+                className="font-mono"
+              />
+            </FormField>
+          ))}
+        </div>
+      </div>
+
       {/* 3. Alerts & Notification Channels */}
       <div className="bg-white p-5 sm:p-6 rounded-xl border border-neutral-200/80 shadow-2xs space-y-4">
         <div>

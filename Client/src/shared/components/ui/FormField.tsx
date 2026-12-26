@@ -1,4 +1,5 @@
-import React, { useId } from 'react'
+import React, { useContext, useId } from 'react'
+import { FormErrorsContext } from './form-errors'
 import { EntryField } from '@shared/components/workbench/entry/EntryField'
 import { FIELD_GAP, useFormDensity } from './form-density'
 import { useFormSurface } from './form-surface'
@@ -22,7 +23,7 @@ export function FormField({
   label,
   htmlFor: givenFor,
   required = false,
-  error,
+  error: givenError,
   hint,
   inline = false,
   className = '',
@@ -37,6 +38,8 @@ export function FormField({
     children = React.cloneElement(givenChildren, { id: htmlFor })
   }
 
+  const formErrors = useContext(FormErrorsContext)
+  const error = givenError ?? (htmlFor ? formErrors[htmlFor] : undefined)
   const density = useFormDensity()
   const surface = useFormSurface()
 
@@ -79,7 +82,7 @@ export function FormField({
         </label>
       )}
 
-      <div className="relative">
+      <div className={`relative ${error ? '[&_input]:!border-error [&_textarea]:!border-error [&_button[aria-haspopup]]:!border-error' : ''}`}>
         {children}
       </div>
 

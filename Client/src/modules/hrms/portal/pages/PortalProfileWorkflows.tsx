@@ -5,13 +5,18 @@ import PageHeader from '@shared/components/ui/PageHeader'
 
 const FIELD_CATALOG = [
   { id: 'phone', label: 'Phone Number', category: 'Contact' },
-  { id: 'emergency_contact', label: 'Emergency Contact Person & Phone', category: 'Contact' },
-  { id: 'current_address', label: 'Current Residential Address', category: 'Personal' },
-  { id: 'permanent_address', label: 'Permanent Address', category: 'Personal' },
-  { id: 'bio', label: 'About Me / Biography', category: 'Personal' },
+  { id: 'emergency_contact_name', label: 'Emergency Contact Name', category: 'Contact' },
+  { id: 'emergency_contact_phone', label: 'Emergency Contact Phone', category: 'Contact' },
+  { id: 'emergency_contact_relation', label: 'Emergency Contact Relation', category: 'Contact' },
+  { id: 'address', label: 'Street Address', category: 'Personal' },
+  { id: 'city', label: 'City', category: 'Personal' },
+  { id: 'state', label: 'State', category: 'Personal' },
+  { id: 'pincode', label: 'Pincode', category: 'Personal' },
   { id: 'name', label: 'Legal Full Name', category: 'Identity' },
-  { id: 'dob', label: 'Date of Birth', category: 'Identity' },
-  { id: 'bank_account', label: 'Bank Account & IFSC Code', category: 'Financial' },
+  { id: 'date_of_birth', label: 'Date of Birth', category: 'Identity' },
+  { id: 'bank_account_number', label: 'Bank Account Number', category: 'Financial' },
+  { id: 'bank_ifsc', label: 'Bank IFSC Code', category: 'Financial' },
+  { id: 'bank_name', label: 'Bank Name', category: 'Financial' },
   { id: 'pan_number', label: 'PAN Card Number', category: 'Financial' },
   { id: 'aadhaar_number', label: 'Aadhaar / National ID', category: 'Identity' },
   { id: 'designation', label: 'Designation & Title', category: 'Employment' },
@@ -29,8 +34,8 @@ export default function PortalProfileWorkflows() {
   const updateMutation = useUpdatePortalSetting<'profile_workflows'>()
 
   const [workflows, setWorkflows] = useState<PortalProfileWorkflows>({
-    direct_edit_fields: ['phone', 'emergency_contact', 'current_address', 'bio'],
-    approval_required_fields: ['name', 'bank_account', 'pan_number', 'aadhaar_number', 'designation'],
+    direct_edit_fields: ['phone', 'emergency_contact_name', 'emergency_contact_phone', 'emergency_contact_relation', 'address', 'city', 'state', 'pincode'],
+    approval_required_fields: ['name', 'bank_account_number', 'bank_ifsc', 'bank_name', 'pan_number', 'aadhaar_number', 'designation', 'department', 'date_of_birth'],
     approval_chain: ['reporting_manager', 'hr'],
   })
 

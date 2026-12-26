@@ -3,7 +3,7 @@
  * department and date range, with booking / reschedule / cancel actions.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import ConfirmDialog from '@shared/components/ui/ConfirmDialog';
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable';
@@ -15,14 +15,11 @@ import { usePermissions } from '@core/auth/permissions-context';
 import StatusBadge from '@shared/components/ui/StatusBadge';
 import {
   hospitalAppointmentApi,
-  hospitalDepartmentApi,
-  hospitalDoctorApi,
 } from '@shared/api/hospitalApi';
-import type { HmsAppointment, HmsDepartment, HmsDoctor } from '@hospital/types';
-import { CreatableSelect, Pagination } from '@shared/components/ui';
+import type { HmsAppointment, HmsPatient } from '@hospital/types';
+import { CreatableSelect, Modal, Pagination } from '@shared/components/ui';
 import {
   DASH,
-  doctorLabel,
   errorMessage,
   formatDate,
   formatMoney,
@@ -39,6 +36,8 @@ import {
   appointmentTypeLabel,
   isClosedAppointment,
 } from '@hospital/appointments/components/appointmentStatus';
+import DoctorSelect from '@hospital/shared/components/selects/DoctorSelect';
+import DepartmentSelect from '@hospital/shared/components/selects/DepartmentSelect';
 
 const PAGE_SIZE = 20;
 
@@ -60,6 +59,9 @@ const EMPTY_FILTERS: Filters = {
 
 export default function AppointmentListPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const prefillPatient = ((location.state as { prefillPatient?: HmsPatient } | null)?.prefillPatient) ?? null;
+  const [detailTarget, setDetailTarget] = useState<HmsAppointment | null>(null);
 
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [page, setPage] = useState(1);
@@ -69,8 +71,6 @@ export default function AppointmentListPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [doctors, setDoctors] = useState<HmsDoctor[]>([]);
-  const [departments, setDepartments] = useState<HmsDepartment[]>([]);
 
   const entry = useEntrySearch<HmsAppointment>();
   const canManage = usePermissions().hasPermission('manage_hospital_appointments');
@@ -120,26 +120,6 @@ export default function AppointmentListPage() {
     void load();
   }, [load]);
 
-  useEffect(() => {
-    const loadLookups = async () => {
-      const [doctorResult, departmentResult] = await Promise.allSettled([
-        hospitalDoctorApi.list({ page: 1, limit: 100 }),
-        hospitalDepartmentApi.list({ page: 1, limit: 100 }),
-      ]);
-      if (doctorResult.status === 'fulfilled') {
-        setDoctors(doctorResult.value.data ?? []);
-      } else {
-        toast.error(errorMessage(doctorResult.reason));
-      }
-      if (departmentResult.status === 'fulfilled') {
-        setDepartments(departmentResult.value.data ?? []);
-      } else {
-        toast.error(errorMessage(departmentResult.reason));
-      }
-    };
-    void loadLookups();
-  }, []);
-
   const confirmCancel = async () => {
     if (!cancelTarget) return;
     setCancelling(true);
@@ -162,7 +142,16 @@ export default function AppointmentListPage() {
       header: 'Appointment',
       icon: 'fa-hashtag',
       cell: (item) => (
-        <span className="font-mono text-xs font-bold text-primary">{item.appointment_no}</span>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setDetailTarget(item);
+          }}
+          className="font-mono text-xs font-bold text-primary hover:underline cursor-pointer"
+        >
+          {item.appointment_no}
+        </button>
       ),
     },
     {
@@ -282,7 +271,7 @@ export default function AppointmentListPage() {
           ) : (
             <BookAppointmentModal
               isOpen
-              doctors={doctors}
+              initialPatient={prefillPatient}
               onClose={entry.close}
               onBooked={() => {
                 entry.close();
@@ -309,56 +298,21 @@ export default function AppointmentListPage() {
 
           <div className="flex flex-col gap-1.5">
             <span className="text-[11px] font-semibold text-neutral-700">Doctor</span>
-            <CreatableSelect
+            <DoctorSelect
+              size="sm"
               value={filters.doctorId}
               onChange={(val) => setFilters((prev) => ({ ...prev, doctorId: val }))}
               emptyLabel="All doctors"
-              addLabel="Add doctor"
-              onAddNew={() => navigate('/hospital/doctors')}
-              onEditOption={(opt) => navigate(`/hospital/doctors/${opt.value}`)}
-              options={doctors.map((doctor) => ({
-                value: doctor.id,
-                label: doctorLabel(doctor),
-                sublabel: doctor.department?.name || doctor.specialization || undefined,
-              }))}
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
             <span className="text-[11px] font-semibold text-neutral-700">Department</span>
-            <CreatableSelect
+            <DepartmentSelect
+              size="sm"
               value={filters.departmentId}
               onChange={(val) => setFilters((prev) => ({ ...prev, departmentId: val }))}
               emptyLabel="All departments"
-              addLabel="Add department"
-              onCreateInline={async (name) => {
-                try {
-                  const created = await hospitalDepartmentApi.create({ name, is_active: true });
-                  setDepartments((prev) => [...prev, created]);
-                  toast.success(`Department "${created.name}" added`);
-                  return created.id;
-                } catch (err) {
-                  toast.error(errorMessage(err));
-                  throw err;
-                }
-              }}
-              onEditInline={async (opt, newLabel) => {
-                try {
-                  const updated = await hospitalDepartmentApi.update(opt.value, { name: newLabel });
-                  setDepartments((prev) =>
-                    prev.map((d) => (d.id === updated.id ? updated : d))
-                  );
-                  toast.success(`Department renamed to "${updated.name}"`);
-                } catch (err) {
-                  toast.error(errorMessage(err));
-                  throw err;
-                }
-              }}
-              options={departments.map((department) => ({
-                value: department.id,
-                label: department.name,
-                sublabel: department.code || undefined,
-              }))}
             />
           </div>
 
@@ -478,6 +432,66 @@ export default function AppointmentListPage() {
         onPageChange={setPage}
       />
       </EntrySearch>
+
+      {detailTarget && (
+        <Modal
+          isOpen
+          onClose={() => setDetailTarget(null)}
+          title={detailTarget.appointment_no}
+          subtitle={`${detailTarget.patient_name || 'Patient'} · ${formatDate(detailTarget.scheduled_at)} at ${formatTime(detailTarget.scheduled_at)}`}
+          icon="fa-solid fa-calendar-check"
+          size="md"
+        >
+          <div className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-3 rounded-xl bg-neutral-50 border border-neutral-200 p-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase text-neutral-500">Patient</p>
+                <p className="font-semibold text-neutral-900 mt-0.5">{detailTarget.patient_name || DASH}</p>
+                <p className="font-mono text-[10px] text-neutral-500">{detailTarget.patient_uhid || ''}</p>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase text-neutral-500">Doctor</p>
+                <p className="font-semibold text-neutral-900 mt-0.5">{detailTarget.doctor_name || DASH}</p>
+                <p className="text-[10px] text-neutral-500">{detailTarget.department_name || ''}</p>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase text-neutral-500">Status</p>
+                <div className="mt-1"><StatusBadge {...appointmentStatusView(detailTarget.status)} /></div>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase text-neutral-500">Consultation Fee</p>
+                <p className="font-semibold text-neutral-900 mt-0.5">{formatMoney(detailTarget.consultation_fee)}</p>
+              </div>
+            </div>
+            {detailTarget.reason && (
+              <div className="rounded-xl bg-neutral-50 p-3">
+                <p className="text-[10px] font-bold uppercase text-neutral-500">Reason</p>
+                <p className="text-neutral-800 mt-0.5">{detailTarget.reason}</p>
+              </div>
+            )}
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => navigate(`/hospital/patients/${detailTarget.patient_id}`)}
+                className={SECONDARY_BUTTON_CLASS}
+              >
+                Open Patient
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  navigate('/hospital/prescriptions?mode=entry', {
+                    state: { prefillAppointment: detailTarget },
+                  })
+                }
+                className={SECONDARY_BUTTON_CLASS}
+              >
+                Write Prescription
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       <ConfirmDialog
         isOpen={Boolean(cancelTarget)}

@@ -3,11 +3,16 @@ import { useEffect, useState } from 'react'
 import { toast } from 'react-toastify'
 import { Modal, ModalActions } from '@shared/components/ui/Modal'
 import FormField from '@shared/components/ui/FormField'
-import { Input, Select, Textarea } from '@shared/components/ui/Input'
+import { Input, Textarea } from '@shared/components/ui/Input'
 import { Button } from '@shared/components/ui/Button'
-import { bedQueries, wardQueries } from '@hospital/ipd/hooks/ipdQueries'
+import { bedQueries } from '@hospital/ipd/hooks/ipdQueries'
 import { BED_STATUS_LABELS, type HmsBed, type HmsBedStatus } from '@hospital/ipd/types'
 import { errorMessage } from '@shared/utils/formatters'
+import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
+import WardSelect from '@hospital/shared/components/selects/WardSelect';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { bedSchema } from '@hospital/shared/validation/schemas';
 
 interface BedFormModalProps {
   isOpen: boolean
@@ -15,7 +20,7 @@ interface BedFormModalProps {
   bed: HmsBed | null
   /** Preselected when adding from a ward's board. */
   defaultWardId?: string
-  onSaved?: () => void
+  onSaved?: (bed: HmsBed) => void
 }
 
 export default function BedFormModal({
@@ -32,8 +37,7 @@ export default function BedFormModal({
   const [notes, setNotes] = useState('')
 
   const isEdit = Boolean(bed)
-  const wardsQuery = wardQueries.useList({ limit: 100, is_active: true })
-  const wards = wardsQuery.data?.data ?? []
+
 
   const create = bedQueries.useCreate()
   const update = bedQueries.useUpdate()
@@ -48,22 +52,16 @@ export default function BedFormModal({
     setNotes(bed?.notes ?? '')
   }, [isOpen, bed, defaultWardId])
 
+  const validation = useFormValidation(bedSchema, {
+    'bed-ward': wardId,
+    'bed-number': bedNumber,
+    'bed-charge': dailyCharge,
+  }, isOpen);
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!wardId) {
-      toast.error('Choose a ward')
-      return
-    }
-    if (!bedNumber.trim()) {
-      toast.error('Bed number is required')
-      return
-    }
-
+    if (!validation.validate()) return;
     const charge = Number(dailyCharge)
-    if (!Number.isFinite(charge) || charge < 0) {
-      toast.error('Daily charge must be zero or more')
-      return
-    }
 
     const body: Partial<HmsBed> = {
       ward_id: wardId,
@@ -74,14 +72,11 @@ export default function BedFormModal({
     }
 
     try {
-      if (bed) {
-        await update.mutateAsync({ id: bed.id, body })
-        toast.success('Bed updated')
-      } else {
-        await create.mutateAsync(body)
-        toast.success('Bed added')
-      }
-      onSaved?.()
+      const saved = bed
+        ? await update.mutateAsync({ id: bed.id, body })
+        : await create.mutateAsync(body)
+      toast.success(bed ? 'Bed updated' : 'Bed added')
+      onSaved?.(saved)
       onClose()
     } catch (err) {
       // The server answers 409 when the bed is occupied and someone tries to
@@ -109,16 +104,9 @@ export default function BedFormModal({
         </ModalActions>
       }
     >
-      <form id="bed-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <Form unstyled errors={validation.errors} id="bed-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <FormField label="Ward" htmlFor="bed-ward" required className="sm:col-span-2">
-          <Select id="bed-ward" value={wardId} onChange={(e) => setWardId(e.target.value)}>
-            <option value="">Choose a ward</option>
-            {wards.map((ward) => (
-              <option key={ward.id} value={ward.id}>
-                {ward.name}
-              </option>
-            ))}
-          </Select>
+          <WardSelect id="bed-ward" value={wardId} onChange={setWardId} />
         </FormField>
 
         <FormField label="Bed number" htmlFor="bed-number" required>
@@ -132,17 +120,13 @@ export default function BedFormModal({
         </FormField>
 
         <FormField label="Status" htmlFor="bed-status" hint="Serviceability, not who is in it">
-          <Select
+          <CreatableSelect
             id="bed-status"
+            size="md"
             value={status}
-            onChange={(e) => setStatus(e.target.value as HmsBedStatus)}
-          >
-            {Object.entries(BED_STATUS_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </Select>
+            onChange={(value) => setStatus(value as HmsBedStatus)}
+            options={Object.entries(BED_STATUS_LABELS).map(([value, label]) => ({ value, label }))}
+          />
         </FormField>
 
         <FormField label="Daily charge" htmlFor="bed-charge" className="sm:col-span-2">
@@ -164,7 +148,7 @@ export default function BedFormModal({
             onChange={(e) => setNotes(e.target.value)}
           />
         </FormField>
-      </form>
+      </Form>
     </Modal>
   )
 }

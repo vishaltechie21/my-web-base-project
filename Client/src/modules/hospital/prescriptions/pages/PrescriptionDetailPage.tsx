@@ -244,8 +244,8 @@ export default function PrescriptionDetailPage() {
         <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3 py-2.5 shadow-2xs">
           <span className="text-xs font-semibold text-neutral-700">Status</span>
           <StatusBadge
-            status={statusBadgeVariant(prescription.status)}
-            label={PRESCRIPTION_STATUS_LABELS[prescription.status]}
+            status={prescription.is_partially_dispensed ? 'in_progress' : statusBadgeVariant(prescription.status)}
+            label={prescription.is_partially_dispensed ? 'Partially Dispensed' : PRESCRIPTION_STATUS_LABELS[prescription.status]}
             size="md"
           />
           <span className="text-neutral-300" aria-hidden="true">
@@ -269,22 +269,48 @@ export default function PrescriptionDetailPage() {
         id="hms-print-area"
         className="rounded-2xl border border-neutral-200/80 bg-white shadow-2xs p-5 sm:p-7"
       >
+        {(patient?.allergies || patient?.chronic_conditions || patient?.current_medications || (prescription.allergy_alerts && prescription.allergy_alerts.length > 0)) && (
+          <div className="mb-4 rounded-xl border-2 border-rose-300 bg-rose-50 p-3.5 text-xs text-rose-900 space-y-1">
+            <p className="font-bold uppercase tracking-wide text-rose-700 flex items-center gap-1.5">
+              <i className="fa-solid fa-triangle-exclamation" aria-hidden />
+              Clinical Safety Alerts
+            </p>
+            {patient?.allergies && (
+              <p><strong>Allergies:</strong> {patient.allergies}</p>
+            )}
+            {patient?.chronic_conditions && (
+              <p><strong>Chronic conditions:</strong> {patient.chronic_conditions}</p>
+            )}
+            {patient?.current_medications && (
+              <p><strong>Current medications:</strong> {patient.current_medications}</p>
+            )}
+            {prescription.allergy_alerts && prescription.allergy_alerts.length > 0 && (
+              <p className="font-bold text-rose-700 pt-1">
+                Allergy conflict detected with prescribed medicine(s): {prescription.allergy_alerts.join(', ')}
+              </p>
+            )}
+          </div>
+        )}
+
         <header className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 pb-4 border-b-2 border-neutral-800">
           <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-primary mb-1">
+              Hospital / Clinic Prescription
+            </p>
             <p className="text-lg font-bold text-neutral-900 leading-tight">
               {doctorNameOnFile || 'Attending doctor'}
             </p>
             <p className="text-xs text-neutral-600">
-              {doctor?.specialization || 'General consultation'}
+              {doctor?.specialization || prescription.doctor_specialization || 'General consultation'}
             </p>
             {doctor?.qualifications && doctor.qualifications.length > 0 && (
               <p className="text-[11px] text-neutral-500 mt-0.5">
                 {doctor.qualifications.map((entry) => entry.degree).join(', ')}
               </p>
             )}
-            {doctor?.registration_no && (
-              <p className="text-[11px] text-neutral-500">
-                Reg. no <span className="font-mono">{doctor.registration_no}</span>
+            {(doctor?.registration_no || prescription.doctor_registration_no) && (
+              <p className="text-[11px] text-neutral-600 font-medium">
+                Reg. no <span className="font-mono font-bold">{doctor?.registration_no || prescription.doctor_registration_no}</span>
               </p>
             )}
           </div>
@@ -386,7 +412,12 @@ export default function PrescriptionDetailPage() {
                         {item.duration_days === null ? '—' : `${item.duration_days} d`}
                       </td>
                       <td className="py-2 text-right tabular-nums text-neutral-700">
-                        {item.quantity === null ? '—' : item.quantity}
+                        <div>{item.quantity === null ? '—' : item.quantity}</div>
+                        {typeof item.dispensed_quantity === 'number' && item.dispensed_quantity > 0 && item.quantity !== null && (
+                          <div className={`text-[10px] font-semibold ${item.dispensed_quantity >= item.quantity ? 'text-emerald-700' : 'text-amber-700'}`}>
+                            Dispensed {item.dispensed_quantity}/{item.quantity}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))}

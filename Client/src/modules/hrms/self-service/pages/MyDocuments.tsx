@@ -194,7 +194,7 @@ export default function MyDocuments() {
               href={row.file_path}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-neutral-600 hover:text-teal-600 hover transition"
+              className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-neutral-600 hover:text-teal-600 hover:bg-teal-50 transition"
               title="Preview / Open in new tab"
             >
               <i className="fa-regular fa-eye text-xs" />
@@ -204,7 +204,7 @@ export default function MyDocuments() {
             <a
               href={row.file_path}
               download={row.file_name}
-              className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-neutral-600 hover:text-teal-600 hover transition"
+              className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-neutral-600 hover:text-teal-600 hover:bg-teal-50 transition"
               title="Download file"
             >
               <i className="fa-solid fa-download text-xs" />
@@ -214,7 +214,7 @@ export default function MyDocuments() {
             <button
               type="button"
               onClick={() => setDeleteTarget(row)}
-              className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50:bg-rose-950/30 transition cursor-pointer"
+              className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
               title="Delete document"
             >
               <i className="fa-regular fa-trash-can text-xs" />
@@ -296,7 +296,7 @@ export default function MyDocuments() {
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                     active
                       ? 'bg-teal-600 text-white shadow-xs'
-                      : 'bg-neutral-100 text-neutral-600 hover'
+                      : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
                   }`}
                 >
                   {cat.label}

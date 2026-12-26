@@ -9,18 +9,22 @@ import { useEffect, useState } from 'react'
 import { toast } from 'react-toastify'
 import { Modal, ModalActions } from '@shared/components/ui/Modal'
 import FormField from '@shared/components/ui/FormField'
-import { Input, Select, Textarea } from '@shared/components/ui/Input'
+import { Input, Textarea } from '@shared/components/ui/Input'
 import { Button } from '@shared/components/ui/Button'
-import { departmentQueries } from '@hospital/shared/hooks/hospitalQueries'
 import { wardQueries } from '@hospital/ipd/hooks/ipdQueries'
 import { WARD_TYPE_LABELS, type HmsWard, type HmsWardType } from '@hospital/ipd/types'
 import { errorMessage } from '@shared/utils/formatters'
+import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
+import DepartmentSelect from '@hospital/shared/components/selects/DepartmentSelect';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { wardSchema } from '@hospital/shared/validation/schemas';
 
 interface WardFormModalProps {
   isOpen: boolean
   onClose: () => void
   ward: HmsWard | null
-  onSaved?: () => void
+  onSaved?: (ward: HmsWard) => void
 }
 
 const EMPTY = {
@@ -37,8 +41,7 @@ export default function WardFormModal({ isOpen, onClose, ward, onSaved }: WardFo
   const [form, setForm] = useState(EMPTY)
   const isEdit = Boolean(ward)
 
-  const departmentsQuery = departmentQueries.useList({ limit: 100 })
-  const departments = departmentsQuery.data?.data ?? []
+
 
   const create = wardQueries.useCreate()
   const update = wardQueries.useUpdate()
@@ -64,12 +67,15 @@ export default function WardFormModal({ isOpen, onClose, ward, onSaved }: WardFo
   const set = (key: keyof typeof EMPTY, value: string) =>
     setForm((prev) => ({ ...prev, [key]: value }))
 
+  const validation = useFormValidation(wardSchema, {
+    'ward-name': form.name,
+    'ward-code': form.code,
+    'ward-phone': form.nurse_station_phone,
+  }, isOpen);
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!form.name.trim()) {
-      toast.error('Ward name is required')
-      return
-    }
+    if (!validation.validate()) return;
 
     const body: Partial<HmsWard> = {
       name: form.name.trim(),
@@ -82,14 +88,11 @@ export default function WardFormModal({ isOpen, onClose, ward, onSaved }: WardFo
     }
 
     try {
-      if (ward) {
-        await update.mutateAsync({ id: ward.id, body })
-        toast.success('Ward updated')
-      } else {
-        await create.mutateAsync(body)
-        toast.success('Ward created')
-      }
-      onSaved?.()
+      const saved = ward
+        ? await update.mutateAsync({ id: ward.id, body })
+        : await create.mutateAsync(body)
+      toast.success(ward ? 'Ward updated' : 'Ward created')
+      onSaved?.(saved)
       onClose()
     } catch (err) {
       toast.error(errorMessage(err))
@@ -116,7 +119,7 @@ export default function WardFormModal({ isOpen, onClose, ward, onSaved }: WardFo
         </ModalActions>
       }
     >
-      <form id="ward-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <Form unstyled errors={validation.errors} id="ward-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <FormField label="Ward name" htmlFor="ward-name" required className="sm:col-span-2">
           <Input
             id="ward-name"
@@ -137,17 +140,13 @@ export default function WardFormModal({ isOpen, onClose, ward, onSaved }: WardFo
         </FormField>
 
         <FormField label="Ward type" htmlFor="ward-type" required>
-          <Select
+          <CreatableSelect
             id="ward-type"
+            size="md"
             value={form.ward_type}
-            onChange={(e) => set('ward_type', e.target.value)}
-          >
-            {Object.entries(WARD_TYPE_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </Select>
+            onChange={(value) => set('ward_type', value)}
+            options={Object.entries(WARD_TYPE_LABELS).map(([value, label]) => ({ value, label }))}
+          />
         </FormField>
 
         <FormField label="Floor" htmlFor="ward-floor">
@@ -160,18 +159,12 @@ export default function WardFormModal({ isOpen, onClose, ward, onSaved }: WardFo
         </FormField>
 
         <FormField label="Department" htmlFor="ward-department">
-          <Select
+          <DepartmentSelect
             id="ward-department"
             value={form.department_id}
-            onChange={(e) => set('department_id', e.target.value)}
-          >
-            <option value="">No department</option>
-            {departments.map((department) => (
-              <option key={department.id} value={department.id}>
-                {department.name}
-              </option>
-            ))}
-          </Select>
+            onChange={(value) => set('department_id', value)}
+            emptyLabel="No department"
+          />
         </FormField>
 
         <FormField label="Nurse station phone" htmlFor="ward-phone" className="sm:col-span-2">
@@ -191,7 +184,7 @@ export default function WardFormModal({ isOpen, onClose, ward, onSaved }: WardFo
             onChange={(e) => set('notes', e.target.value)}
           />
         </FormField>
-      </form>
+      </Form>
     </Modal>
   )
 }

@@ -4,15 +4,17 @@ import { toast } from 'react-toastify';
 import { Modal } from '@shared/components/ui/Modal';
 import { FormActions } from '@shared/components/ui/FormActions';
 import { hospitalDepartmentApi } from '@shared/api/hospitalApi';
-import type { HmsDepartment, HmsDoctor } from '@hospital/types';
+import type { HmsDepartment } from '@hospital/types';
 import FormField from '@shared/components/ui/FormField';
-import { doctorIdentity } from '@hospital/doctors/components/doctorFormat';
+import DoctorSelect from '@hospital/shared/components/selects/DoctorSelect';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { departmentSchema } from '@hospital/shared/validation/schemas';
 
 interface DepartmentFormModalProps {
   isOpen: boolean;
   /** Null creates a department, otherwise the modal edits this one. */
   department: HmsDepartment | null;
-  doctors: HmsDoctor[];
   onClose: () => void;
   onSaved: (department: HmsDepartment) => void;
 }
@@ -58,19 +60,24 @@ function formFromDepartment(department: HmsDepartment): DepartmentFormState {
 export default function DepartmentFormModal({
   isOpen,
   department,
-  doctors,
   onClose,
   onSaved,
 }: DepartmentFormModalProps) {
   const [form, setForm] = useState<DepartmentFormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
-  const [nameError, setNameError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
     setForm(department ? formFromDepartment(department) : EMPTY_FORM);
-    setNameError(null);
   }, [isOpen, department]);
+
+  const validation = useFormValidation(departmentSchema, {
+    'department-name': form.name,
+    'department-code': form.code,
+    'department-phone': form.phone,
+    'department-location': form.location,
+    'department-fee': form.consultation_fee,
+  }, isOpen);
 
   if (!isOpen) return null;
 
@@ -79,18 +86,9 @@ export default function DepartmentFormModal({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
+    if (!validation.validate()) return;
     const name = form.name.trim();
-    if (!name) {
-      setNameError('Department name is required');
-      return;
-    }
-    setNameError(null);
-
     const fee = Number(form.consultation_fee.trim() || '0');
-    if (!Number.isFinite(fee) || fee < 0) {
-      toast.error('Consultation fee must be 0 or more');
-      return;
-    }
 
     const payload: Partial<HmsDepartment> = {
       name,
@@ -138,9 +136,9 @@ export default function DepartmentFormModal({
         />
       }
     >
-      <form id="department-form" onSubmit={handleSubmit} className="space-y-3">
+      <Form unstyled errors={validation.errors} id="department-form" onSubmit={handleSubmit} className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <FormField label="Department name" htmlFor="department-name" required error={nameError}>
+            <FormField label="Department name" htmlFor="department-name" required>
               <input
                 id="department-name"
                 type="text"
@@ -189,20 +187,13 @@ export default function DepartmentFormModal({
               htmlFor="department-head"
               hint="Any registered doctor in this organization"
             >
-              <select
+              <DoctorSelect
                 id="department-head"
+                valueKey="user_id"
                 value={form.head_doctor_id}
-                onChange={(e) => patch({ head_doctor_id: e.target.value })}
-                className={INPUT_CLASS}
-              >
-                <option value="">No head assigned</option>
-                {doctors.map((doctor) => (
-                  <option key={doctor.id} value={doctor.user_id}>
-                    {doctorIdentity(doctor).name}
-                    {doctor.specialization ? ` — ${doctor.specialization}` : ''}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => patch({ head_doctor_id: value })}
+                emptyLabel="No head assigned"
+              />
             </FormField>
 
             <FormField label="Consultation fee (₹)" htmlFor="department-fee">
@@ -240,7 +231,7 @@ export default function DepartmentFormModal({
               <span>Active — available for new doctors and appointments</span>
             </label>
           )}
-      </form>
+      </Form>
     </Modal>
   );
 }

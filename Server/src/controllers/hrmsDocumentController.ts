@@ -7,6 +7,7 @@ import { resolveDocumentQueryFilters } from '../authorization/hrmsScopeAuthoriza
 export class HrmsDocumentController {
   /**
    * Create document record
+   * Security: always forces uploaded_by = ctx.userId; non-managers can only upload to self.
    */
   static async createDocument(req: Request, res: Response): Promise<void> {
     try {
@@ -17,11 +18,25 @@ export class HrmsDocumentController {
       }
 
       let { user_id } = req.body;
-      const { document_type, title, file_path, file_name, file_size, mime_type, uploaded_by, is_confidential, expiry_date, metadata } = req.body;
+      const {
+        document_type,
+        title,
+        file_path,
+        file_name,
+        file_size,
+        mime_type,
+        is_confidential,
+        expiry_date,
+        metadata,
+      } = req.body;
 
-      const hasManagePermission = ctx.permissions.includes('manage_documents') || ctx.legacyRole === 'administrator' || ctx.legacyRole === 'organization';
+      const hasManagePermission =
+        ctx.permissions.includes('manage_documents') ||
+        ctx.legacyRole === 'administrator' ||
+        ctx.legacyRole === 'organization' ||
+        ctx.legacyRole === 'hr';
 
-      if (!hasManagePermission) {
+      if (!hasManagePermission || !user_id) {
         user_id = ctx.userId;
       }
 
@@ -35,11 +50,11 @@ export class HrmsDocumentController {
           file_name,
           file_size,
           mime_type,
-          uploaded_by,
+          uploaded_by: ctx.userId,
           is_confidential: is_confidential || false,
           expiry_date: expiry_date || null,
           metadata: metadata || {},
-          updated_at: new Date().toISOString()
+          updated_at: new Date().toISOString(),
         })
         .select()
         .single();
@@ -47,7 +62,10 @@ export class HrmsDocumentController {
       if (error) throw error;
       res.status(201).json({ success: true, data });
     } catch (error) {
-      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Internal server error',
+      });
     }
   }
 
@@ -78,7 +96,7 @@ export class HrmsDocumentController {
           uploaded_by_user:users!hrms_documents_uploaded_by_fkey (id, name),
           user:users!hrms_documents_user_id_fkey!inner (id, name, email, organization_id, reporting_manager_id)
         `);
-      
+
       if (scope.organizationId) {
         query = query.eq('user.organization_id', scope.organizationId);
         if (scope.userIds && scope.userIds.length === 1) {
@@ -106,33 +124,71 @@ export class HrmsDocumentController {
 
       if (error) throw error;
       res.json({ success: true, data: data || [] });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error in getDocuments:', error);
-      res.status(500).json({ 
-        success: false, 
-        error: error.message || (typeof error === 'string' ? error : 'Internal server error'),
-        code: error.code,
-        details: error
+      const err = error as { message?: string; code?: string };
+      res.status(500).json({
+        success: false,
+        error: err?.message || (typeof error === 'string' ? error : 'Internal server error'),
+        code: err?.code,
       });
     }
   }
 
   /**
    * Delete document
+   * Security: enforces ownership (uploaded_by === ctx.userId && user_id === ctx.userId)
+   * or manage_documents permission within the caller's organization.
    */
   static async deleteDocument(req: Request, res: Response): Promise<void> {
     try {
+      const ctx = await getRequestAuthContext(req as CustomRequest);
+      if (!ctx) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+
       const { id } = req.params;
+      if (!id) {
+        res.status(400).json({ success: false, error: 'Document ID is required' });
+        return;
+      }
 
-      const { error } = await supabase
+      const { data: doc, error: fetchError } = await supabase
         .from('hrms_documents')
-        .delete()
-        .eq('id', id);
+        .select('id, user_id, uploaded_by, user:users!hrms_documents_user_id_fkey (organization_id)')
+        .eq('id', id)
+        .maybeSingle();
 
+      if (fetchError) throw fetchError;
+      if (!doc) {
+        res.status(404).json({ success: false, error: 'Document not found' });
+        return;
+      }
+
+      const ownerUser = Array.isArray(doc.user) ? doc.user[0] : doc.user;
+      const docOrgId = (ownerUser as { organization_id?: string } | null)?.organization_id ?? doc.user_id;
+
+      const isAdmin = ctx.legacyRole === 'administrator';
+      const isOrgManager =
+        (ctx.legacyRole === 'organization' || ctx.legacyRole === 'hr' || ctx.permissions.includes('manage_documents')) &&
+        docOrgId === (ctx.organizationId || ctx.userId);
+      const isSelfUploader = doc.user_id === ctx.userId && doc.uploaded_by === ctx.userId;
+
+      if (!isAdmin && !isOrgManager && !isSelfUploader) {
+        res.status(403).json({ success: false, error: 'You do not have permission to delete this document' });
+        return;
+      }
+
+      const { error } = await supabase.from('hrms_documents').delete().eq('id', id);
       if (error) throw error;
+
       res.json({ success: true, message: 'Document deleted successfully' });
     } catch (error) {
-      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Internal server error',
+      });
     }
   }
 
@@ -141,17 +197,27 @@ export class HrmsDocumentController {
    */
   static async getExpiringDocuments(req: Request, res: Response): Promise<void> {
     try {
+      const ctx = await getRequestAuthContext(req as CustomRequest);
+      if (!ctx) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+
       const { organizationId, daysAhead } = req.query;
+      const effectiveOrgId =
+        ctx.legacyRole === 'administrator' && typeof organizationId === 'string' && organizationId
+          ? organizationId
+          : ctx.organizationId || ctx.userId;
+
       const days = daysAhead ? parseInt(daysAhead as string, 10) : 30;
 
-      // Get organization users first
       const { data: users } = await supabase
         .from('users')
         .select('id')
-        .eq('organization_id', organizationId)
-        .in('role', ['manager', 'agent']);
+        .eq('organization_id', effectiveOrgId)
+        .in('role', ['manager', 'agent', 'hr', 'other', 'user']);
 
-      const userIds = users?.map(u => u.id) || [];
+      const userIds = users?.map((u) => u.id) || [];
       if (userIds.length === 0) {
         res.json({ success: true, data: [] });
         return;
@@ -173,7 +239,10 @@ export class HrmsDocumentController {
       if (error) throw error;
       res.json({ success: true, data: data || [] });
     } catch (error) {
-      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Internal server error',
+      });
     }
   }
 }

@@ -5,9 +5,8 @@ import { Modal } from '@shared/components/ui/Modal';
 import { FormActions } from '@shared/components/ui/FormActions';
 import FormField from '@shared/components/ui/FormField';
 import EmptyState from '@shared/components/ui/EmptyState';
-import { hospitalDoctorApi, hospitalPatientApi, hospitalBillingApi } from '@shared/api/hospitalApi';
+import { hospitalBillingApi } from '@shared/api/hospitalApi';
 import type {
-  HmsDoctor,
   HmsEncounterType,
   HmsInvoice,
   HmsInvoiceItemType,
@@ -25,6 +24,12 @@ import {
   toNumber,
   todayInputValue,
 } from './billingFormat';
+import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
+import PatientPicker from '@hospital/shared/components/PatientPicker';
+import DoctorSelect from '@hospital/shared/components/selects/DoctorSelect';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { invoiceSchema } from '@hospital/shared/validation/schemas';
 
 /**
  * The create payload. Deliberately narrow: `subtotal`, `tax_amount`,
@@ -59,7 +64,6 @@ export interface InvoiceBuilderModalProps {
 
 const INPUT_CLASS =
   'w-full px-3 py-2 text-xs sm:text-sm bg-white border border-neutral-300 rounded-lg text-neutral-800 placeholder-neutral-400 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all';
-const SELECT_CLASS = `${INPUT_CLASS} cursor-pointer`;
 const NUMBER_CLASS = `${INPUT_CLASS} text-right tabular-nums`;
 
 function makeLine(key: string): BuilderLine {
@@ -81,12 +85,8 @@ export default function InvoiceBuilderModal({
 }: InvoiceBuilderModalProps) {
   const lineSeq = useRef(1);
 
-  const [patients, setPatients] = useState<HmsPatient[]>([]);
-  const [patientsLoading, setPatientsLoading] = useState(false);
-  const [patientSearch, setPatientSearch] = useState('');
-  const [doctors, setDoctors] = useState<HmsDoctor[]>([]);
-
-  const [patientId, setPatientId] = useState('');
+  const [selectedPatient, setSelectedPatient] = useState<HmsPatient | null>(null);
+  const patientId = selectedPatient?.id ?? '';
   const [doctorId, setDoctorId] = useState('');
   const [encounterType, setEncounterType] = useState<HmsEncounterType>('opd');
   const [invoiceDate, setInvoiceDate] = useState(todayInputValue);
@@ -102,7 +102,7 @@ export default function InvoiceBuilderModal({
 
   const resetForm = useCallback(() => {
     lineSeq.current = 1;
-    setPatientId('');
+    setSelectedPatient(null);
     setDoctorId('');
     setEncounterType('opd');
     setInvoiceDate(todayInputValue());
@@ -113,59 +113,11 @@ export default function InvoiceBuilderModal({
     setRoundOff('0');
     setLines([makeLine('line-0')]);
     setErrors({});
-    setPatientSearch('');
   }, []);
 
   useEffect(() => {
     if (open) resetForm();
   }, [open, resetForm]);
-
-  // Patient lookup, debounced so typing does not hammer the API.
-  useEffect(() => {
-    if (!open) return;
-    let active = true;
-    const timer = window.setTimeout(() => {
-      const load = async () => {
-        setPatientsLoading(true);
-        try {
-          const result = await hospitalPatientApi.list({
-            limit: 50,
-            search: patientSearch.trim() || undefined,
-          });
-          if (active) setPatients(result.data ?? []);
-        } catch (err) {
-          if (active) setPatients([]);
-          toast.error(errorMessage(err));
-        } finally {
-          if (active) setPatientsLoading(false);
-        }
-      };
-      void load();
-    }, 300);
-
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
-  }, [open, patientSearch]);
-
-  useEffect(() => {
-    if (!open) return;
-    let active = true;
-    const load = async () => {
-      try {
-        const result = await hospitalDoctorApi.list({ limit: 100 });
-        if (active) setDoctors(result.data ?? []);
-      } catch (err) {
-        if (active) setDoctors([]);
-        toast.error(errorMessage(err));
-      }
-    };
-    void load();
-    return () => {
-      active = false;
-    };
-  }, [open]);
 
   const totals = useMemo(
     () =>
@@ -201,12 +153,6 @@ export default function InvoiceBuilderModal({
 
   const validate = (): boolean => {
     const next: Record<string, string> = {};
-    if (!patientId) next.patient = 'Select a patient';
-    if (!invoiceDate) next.invoiceDate = 'Invoice date is required';
-    if (dueDate && invoiceDate && dueDate < invoiceDate) {
-      next.dueDate = 'Due date cannot be before the invoice date';
-    }
-
     const usableLines = lines.filter(
       (line) => line.description.trim() !== '' || toNumber(line.unit_price) > 0,
     );
@@ -220,6 +166,13 @@ export default function InvoiceBuilderModal({
         next.lines = `Line ${index + 1} needs a quantity greater than zero`;
       } else if (toNumber(line.unit_price) < 0) {
         next.lines = `Line ${index + 1} cannot have a negative unit price`;
+      } else if (
+        toNumber(line.discount_amount) < 0 ||
+        toNumber(line.discount_amount) > toNumber(line.quantity) * toNumber(line.unit_price)
+      ) {
+        next.lines = `Line ${index + 1} discount must be between 0 and the line amount`;
+      } else if (toNumber(line.gst_rate) < 0 || toNumber(line.gst_rate) > 100) {
+        next.lines = `Line ${index + 1} GST must be between 0 and 100`;
       }
     });
 
@@ -227,10 +180,22 @@ export default function InvoiceBuilderModal({
     return Object.keys(next).length === 0;
   };
 
+  const validation = useFormValidation(invoiceSchema, {
+    'invoice-patient': patientId,
+    'invoice-date': invoiceDate,
+    'invoice-due-date': dueDate,
+    'invoice-discount-value': discountValue,
+    'invoice-round-off': roundOff,
+    discountMode,
+    subtotal: totals.subtotal,
+  }, open);
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saving) return;
-    if (!validate()) return;
+    // Both run, so header and line problems show together.
+    const headerOk = validation.validate();
+    if (!validate() || !headerOk) return;
 
     const items: NewInvoiceLine[] = lines
       .filter((line) => line.description.trim() !== '')
@@ -275,7 +240,6 @@ export default function InvoiceBuilderModal({
 
   if (!open) return null;
 
-  const selectedPatient = patients.find((patient) => patient.id === patientId) ?? null;
 
   return (
     <Modal
@@ -300,7 +264,7 @@ export default function InvoiceBuilderModal({
         />
       }
     >
-      <form id="invoice-form" onSubmit={handleSubmit} className="space-y-4">
+      <Form unstyled errors={validation.errors} id="invoice-form" onSubmit={handleSubmit} className="space-y-4">
             {/* Header fields */}
             <section className="space-y-3">
               <h3 className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
@@ -308,76 +272,33 @@ export default function InvoiceBuilderModal({
               </h3>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <FormField
-                  label="Find patient"
-                  htmlFor="invoice-patient-search"
-                  hint={patientsLoading ? 'Searching...' : 'Search by name, UHID or mobile'}
-                >
-                  <input
-                    id="invoice-patient-search"
-                    type="search"
-                    value={patientSearch}
-                    onChange={(event) => setPatientSearch(event.target.value)}
-                    placeholder="Type to search patients"
-                    className={INPUT_CLASS}
-                  />
-                </FormField>
-
-                <FormField label="Patient" htmlFor="invoice-patient" required error={errors.patient}>
-                  <select
-                    id="invoice-patient"
-                    value={patientId}
-                    onChange={(event) => setPatientId(event.target.value)}
-                    className={SELECT_CLASS}
-                  >
-                    <option value="">Select a patient</option>
-                    {patients.map((patient) => (
-                      <option key={patient.id} value={patient.id}>
-                        {patient.full_name} ({patient.uhid})
-                      </option>
-                    ))}
-                  </select>
+                <FormField label="Patient" htmlFor="invoice-patient" required>
+                  <PatientPicker inputId="invoice-patient" value={selectedPatient} onChange={setSelectedPatient} />
                 </FormField>
 
                 <FormField label="Doctor" htmlFor="invoice-doctor" hint="Optional">
-                  <select
+                  <DoctorSelect
                     id="invoice-doctor"
                     value={doctorId}
-                    onChange={(event) => setDoctorId(event.target.value)}
-                    className={SELECT_CLASS}
-                  >
-                    <option value="">No doctor</option>
-                    {doctors.map((doctor) => (
-                      <option key={doctor.id} value={doctor.id}>
-                        {doctor.user?.name || doctor.registration_no || 'Doctor'}
-                        {doctor.specialization ? ` -- ${doctor.specialization}` : ''}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setDoctorId}
+                    emptyLabel="No doctor"
+                  />
                 </FormField>
 
                 <FormField label="Encounter type" htmlFor="invoice-encounter" required>
-                  <select
+                  <CreatableSelect
                     id="invoice-encounter"
+                    size="md"
                     value={encounterType}
-                    onChange={(event) =>
-                      setEncounterType(event.target.value as HmsEncounterType)
-                    }
-                    className={SELECT_CLASS}
-                  >
-                    {ENCOUNTER_TYPES.map((type) => (
-                      <option key={type} value={type}>
-                        {ENCOUNTER_TYPE_LABELS[type]}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(value) => setEncounterType(value as HmsEncounterType)}
+                    options={ENCOUNTER_TYPES.map((value) => ({ value, label: ENCOUNTER_TYPE_LABELS[value] }))}
+                  />
                 </FormField>
 
                 <FormField
                   label="Invoice date"
                   htmlFor="invoice-date"
                   required
-                  error={errors.invoiceDate}
                 >
                   <input
                     id="invoice-date"
@@ -388,7 +309,7 @@ export default function InvoiceBuilderModal({
                   />
                 </FormField>
 
-                <FormField label="Due date" htmlFor="invoice-due-date" error={errors.dueDate}>
+                <FormField label="Due date" htmlFor="invoice-due-date">
                   <input
                     id="invoice-due-date"
                     type="date"
@@ -469,22 +390,13 @@ export default function InvoiceBuilderModal({
                       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-12">
                         <div className="col-span-2 sm:col-span-2 lg:col-span-3">
                           <FormField label="Type" htmlFor={`${line.key}-type`}>
-                            <select
+                            <CreatableSelect
                               id={`${line.key}-type`}
+                              size="md"
                               value={line.item_type}
-                              onChange={(event) =>
-                                updateLine(line.key, {
-                                  item_type: event.target.value as HmsInvoiceItemType,
-                                })
-                              }
-                              className={SELECT_CLASS}
-                            >
-                              {INVOICE_ITEM_TYPES.map((type) => (
-                                <option key={type} value={type}>
-                                  {INVOICE_ITEM_TYPE_LABELS[type]}
-                                </option>
-                              ))}
-                            </select>
+                              onChange={(value) => updateLine(line.key, { item_type: value as HmsInvoiceItemType })}
+                              options={INVOICE_ITEM_TYPES.map((value) => ({ value, label: INVOICE_ITEM_TYPE_LABELS[value] }))}
+                            />
                           </FormField>
                         </div>
 
@@ -620,17 +532,16 @@ export default function InvoiceBuilderModal({
 
                 <div className="grid grid-cols-2 gap-3">
                   <FormField label="Discount type" htmlFor="invoice-discount-mode">
-                    <select
+                    <CreatableSelect
                       id="invoice-discount-mode"
+                      size="md"
                       value={discountMode}
-                      onChange={(event) =>
-                        setDiscountMode(event.target.value === 'percent' ? 'percent' : 'amount')
-                      }
-                      className={SELECT_CLASS}
-                    >
-                      <option value="amount">Flat amount (₹)</option>
-                      <option value="percent">Percent of subtotal (%)</option>
-                    </select>
+                      onChange={(value) => setDiscountMode(value === 'percent' ? 'percent' : 'amount')}
+                      options={[
+                        { value: 'amount', label: 'Flat amount (₹)' },
+                        { value: 'percent', label: 'Percent of subtotal (%)' },
+                      ]}
+                    />
                   </FormField>
 
                   <FormField
@@ -719,7 +630,7 @@ export default function InvoiceBuilderModal({
                 </p>
               </div>
             </section>
-      </form>
+      </Form>
     </Modal>
   );
 }

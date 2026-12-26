@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useProfile } from '@shared/hooks/useProfile'
-import { usePortalSettings } from '../../portal/hooks/usePortalSettings'
+import { PortalSettingsService } from '../../portal/api/portalSettingsService'
 import type { PolicyDocument } from '../../portal/types'
 import PageHeader from '@shared/components/ui/PageHeader'
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable'
@@ -10,81 +11,33 @@ import { EmptyState } from '@shared/components/ui/EmptyState'
 import { toast } from 'sonner'
 import { Button, Modal } from '@shared/components/ui'
 
-const DEFAULT_POLICIES: PolicyDocument[] = [
-  {
-    id: 'pol-code-conduct',
-    title: 'Code of Business Conduct & Ethics',
-    category: 'Conduct & Compliance',
-    version: '2026.1',
-    effective_date: '2026-01-01',
-    mandatory: true,
-    file_url: 'https://policies.vishray.app/code-of-conduct.pdf',
-    summary: 'Guidelines on professional integrity, workplace dignity, conflict of interest, and anti-bribery standards.',
-  },
-  {
-    id: 'pol-info-sec',
-    title: 'Information Security & Data Protection Policy',
-    category: 'IT & Security',
-    version: '3.0',
-    effective_date: '2026-02-15',
-    mandatory: true,
-    file_url: 'https://policies.vishray.app/infosec-policy.pdf',
-    summary: 'Rules for handling customer data, password management, device security, and incident reporting.',
-  },
-  {
-    id: 'pol-posh',
-    title: 'Prevention of Sexual Harassment (POSH) Policy',
-    category: 'Workplace Safety',
-    version: '1.4',
-    effective_date: '2026-01-01',
-    mandatory: true,
-    file_url: 'https://policies.vishray.app/posh-guidelines.pdf',
-    summary: 'Internal committee framework, zero-tolerance principles, and grievance redressal mechanism.',
-  },
-  {
-    id: 'pol-leave-remote',
-    title: 'Leave & Flexible Workplace Guidelines',
-    category: 'HR & Benefits',
-    version: '2.2',
-    effective_date: '2026-04-01',
-    mandatory: false,
-    file_url: 'https://policies.vishray.app/leave-policy.pdf',
-    summary: 'Details regarding paid leaves, medical leaves, working hours, and hybrid attendance guidelines.',
-  },
-]
-
 export default function MyPolicies() {
   const { data: profile } = useProfile()
-  const { isLoading } = usePortalSettings()
+  const queryClient = useQueryClient()
 
   const [activePolicy, setActivePolicy] = useState<PolicyDocument | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
 
-  // Acknowledgement tracking via localStorage keyed by user + policy ID
-  const [ackMap, setAckMap] = useState<Record<string, string>>(() => {
-    if (!profile) return {}
-    const map: Record<string, string> = {}
-    try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i)
-        if (key && key.startsWith(`policy_ack_${profile.id}_`)) {
-          const policyId = key.replace(`policy_ack_${profile.id}_`, '')
-          map[policyId] = localStorage.getItem(key) || ''
-        }
-      }
-    } catch {
-      // ignore
-    }
-    return map
+  const { data: policies = [], isLoading } = useQuery<PolicyDocument[]>({
+    queryKey: ['portal-policies', profile?.organization_id, profile?.id],
+    queryFn: () => PortalSettingsService.getPolicies(),
+    enabled: Boolean(profile?.id),
   })
 
-  // Policies list
-  const policies = useMemo<PolicyDocument[]>(() => {
-    return DEFAULT_POLICIES
-  }, [])
+  const ackMutation = useMutation({
+    mutationFn: (policyId: string) => PortalSettingsService.acknowledgePolicy(policyId),
+    onSuccess: (_res, _policyId) => {
+      toast.success('Policy acknowledged and recorded')
+      setActivePolicy(null)
+      queryClient.invalidateQueries({ queryKey: ['portal-policies'] })
+      queryClient.invalidateQueries({ queryKey: ['ess-home'] })
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : 'Failed to save acknowledgement')
+    },
+  })
 
-  // Filtered
   const filteredPolicies = useMemo(() => {
     return policies.filter((p) => {
       const matchesCategory = selectedCategory === 'all' || p.category === selectedCategory
@@ -96,30 +49,14 @@ export default function MyPolicies() {
     })
   }, [policies, selectedCategory, searchQuery])
 
-  // Stats
   const stats = useMemo(() => {
     const total = policies.length
-    const mandatory = policies.filter((p) => p.mandatory).length
-    const acknowledged = policies.filter((p) => ackMap[p.id]).length
-    const pendingMandatory = policies.filter((p) => p.mandatory && !ackMap[p.id]).length
+    const mandatory = policies.filter((p) => p.mandatory || p.is_mandatory).length
+    const acknowledged = policies.filter((p) => Boolean(p.acknowledged_at || p.acknowledged)).length
+    const pendingMandatory = policies.filter((p) => (p.mandatory || p.is_mandatory) && !(p.acknowledged_at || p.acknowledged)).length
     return { total, mandatory, acknowledged, pendingMandatory }
-  }, [policies, ackMap])
+  }, [policies])
 
-  // Acknowledge handler
-  const handleAcknowledge = (policy: PolicyDocument) => {
-    if (!profile) return
-    const now = new Date().toISOString()
-    try {
-      localStorage.setItem(`policy_ack_${profile.id}_${policy.id}`, now)
-      setAckMap((prev) => ({ ...prev, [policy.id]: now }))
-      toast.success(`Acknowledged "${policy.title}"`)
-      setActivePolicy(null)
-    } catch {
-      toast.error('Failed to save acknowledgement')
-    }
-  }
-
-  // Categories
   const categories = useMemo(() => {
     const set = new Set<string>()
     policies.forEach((p) => {
@@ -128,7 +65,6 @@ export default function MyPolicies() {
     return Array.from(set)
   }, [policies])
 
-  // Columns
   const columns: DataTableColumn<PolicyDocument>[] = [
     {
       key: 'title',
@@ -139,8 +75,8 @@ export default function MyPolicies() {
             <i className="fa-solid fa-file-shield text-lg" />
           </div>
           <div className="min-w-0">
-            <p className="font-semibold text-neutral-900 text-sm truncate">{row.title}</p>
-            <p className="text-xs text-neutral-400 truncate mt-0.5">{row.summary}</p>
+            <p className="font-semibold text-neutral-900 text-xs truncate">{row.title}</p>
+            <p className="text-[11px] text-neutral-400 truncate mt-0.5">{row.summary || row.file_name || 'Organization policy'}</p>
           </div>
         </div>
       ),
@@ -162,32 +98,27 @@ export default function MyPolicies() {
     {
       key: 'requirement',
       header: 'Requirement',
-      cell: (row: PolicyDocument) => (
-        <StatusBadge
-          label={row.mandatory ? 'MANDATORY' : 'OPTIONAL'}
-          tone={row.mandatory ? 'rose' : 'neutral'}
-        />
-      ),
+      cell: (row: PolicyDocument) => {
+        const isMand = Boolean(row.mandatory || row.is_mandatory)
+        return <StatusBadge label={isMand ? 'MANDATORY' : 'OPTIONAL'} tone={isMand ? 'rose' : 'neutral'} />
+      },
     },
     {
       key: 'status',
       header: 'Acknowledgement',
       cell: (row: PolicyDocument) => {
-        const isAck = Boolean(ackMap[row.id])
-        if (isAck) {
-          const dateStr = new Date(ackMap[row.id]).toLocaleDateString(undefined, {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric',
-          })
+        if (row.acknowledged_at) {
           return (
             <div className="space-y-0.5">
               <StatusBadge label="ACKNOWLEDGED" tone="teal" />
-              <p className="text-[10px] text-neutral-400">{dateStr}</p>
+              <p className="text-[10px] text-neutral-400">
+                {new Date(row.acknowledged_at).toLocaleDateString()}
+              </p>
             </div>
           )
         }
-        return <StatusBadge label="PENDING SIGN-OFF" tone={row.mandatory ? 'amber' : 'neutral'} />
+        const isMand = Boolean(row.mandatory || row.is_mandatory)
+        return <StatusBadge label="PENDING SIGN-OFF" tone={isMand ? 'amber' : 'neutral'} />
       },
     },
     {
@@ -195,16 +126,14 @@ export default function MyPolicies() {
       header: 'Actions',
       align: 'right',
       cell: (row: PolicyDocument) => (
-        <div className="flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => setActivePolicy(row)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 transition cursor-pointer"
-          >
-            <i className="fa-regular fa-eye text-xs" />
-            <span>Read</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setActivePolicy(row)}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 transition cursor-pointer"
+        >
+          <i className="fa-regular fa-eye text-xs" />
+          <span>Read</span>
+        </button>
       ),
     },
   ]
@@ -213,66 +142,31 @@ export default function MyPolicies() {
     <div className="space-y-6">
       <PageHeader
         title="Policies & Handbook"
-        subtitle="Review official company rules, security guidelines, and digitally acknowledge mandatory policies."
+        subtitle="Review official company policies and digitally acknowledge mandatory compliance documents."
         icon="fa-solid fa-book-bookmark"
       />
 
-      {/* Stat Cards */}
       <StatCardRow
         items={[
-          {
-            key: 'total',
-            title: 'Total Policies',
-            value: stats.total,
-            icon: 'fa-regular fa-folder-closed',
-            variant: 'primary',
-            subtext: 'In handbook library',
-          },
-          {
-            key: 'mandatory',
-            title: 'Mandatory Policies',
-            value: stats.mandatory,
-            icon: 'fa-solid fa-triangle-exclamation',
-            variant: 'error',
-            subtext: 'Required sign-offs',
-          },
-          {
-            key: 'acknowledged',
-            title: 'Acknowledged',
-            value: stats.acknowledged,
-            icon: 'fa-regular fa-circle-check',
-            variant: 'success',
-            subtext: 'Digitally signed by you',
-          },
-          {
-            key: 'action-required',
-            title: 'Action Required',
-            value: stats.pendingMandatory,
-            icon: 'fa-regular fa-clock',
-            variant: stats.pendingMandatory > 0 ? 'warning' : 'info',
-            subtext: 'Pending mandatory reviews',
-          },
+          { key: 'total', title: 'Total Policies', value: stats.total, icon: 'fa-regular fa-folder-closed', variant: 'primary', subtext: 'Published by HR' },
+          { key: 'mandatory', title: 'Mandatory Policies', value: stats.mandatory, icon: 'fa-solid fa-triangle-exclamation', variant: 'error', subtext: 'Required sign-offs' },
+          { key: 'acknowledged', title: 'Acknowledged', value: stats.acknowledged, icon: 'fa-regular fa-circle-check', variant: 'success', subtext: 'Recorded on server' },
+          { key: 'action-required', title: 'Action Required', value: stats.pendingMandatory, icon: 'fa-regular fa-clock', variant: stats.pendingMandatory > 0 ? 'warning' : 'info', subtext: 'Pending reviews' },
         ]}
       />
 
-      {/* Filter and Table Container */}
       <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-sm p-4 sm:p-6 space-y-4">
-        {/* Controls */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <select
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="px-3 py-1.5 rounded-xl bg-neutral-100 border-none text-xs font-medium text-neutral-700 focus:ring-2 focus:ring-teal-500 outline-none"
-            >
-              <option value="all">All Categories</option>
-              {categories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
-          </div>
+          <select
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            className="px-3 py-1.5 rounded-xl bg-neutral-100 border-none text-xs font-medium text-neutral-700 focus:ring-2 focus:ring-teal-500 outline-none"
+          >
+            <option value="all">All Categories</option>
+            {categories.map((cat) => (
+              <option key={cat} value={cat}>{cat}</option>
+            ))}
+          </select>
 
           <div className="relative w-full sm:w-64">
             <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs" />
@@ -286,7 +180,6 @@ export default function MyPolicies() {
           </div>
         </div>
 
-        {/* Rich DataTable */}
         <DataTable
           columns={columns}
           data={filteredPolicies}
@@ -295,38 +188,39 @@ export default function MyPolicies() {
           emptyState={
             <EmptyState
               icon="fa-solid fa-book-open"
-              title="No policies found"
-              description="No policies match your search criteria."
+              title="No policies published yet"
+              description="HR has not published any company policies in Portal Setup yet."
             />
           }
         />
       </div>
 
-      {/* Read & Acknowledge Responsive Modal */}
       {activePolicy && (
         <Modal
           isOpen
           onClose={() => setActivePolicy(null)}
           title={activePolicy.title}
-          subtitle={<>Version: {activePolicy.version} • Category: {activePolicy.category}</>}
+          subtitle={`Version: ${activePolicy.version} • Category: ${activePolicy.category}`}
           size="md"
           closeOnBackdrop={false}
         >
           <div className="space-y-3">
-            <div className="p-3 rounded-lg bg-neutral-50 text-xs space-y-2">
-              <p className="font-semibold text-neutral-700">Policy Summary:</p>
-              <p className="text-neutral-600 leading-relaxed">{activePolicy.summary}</p>
-            </div>
-
-            <div className="p-3 rounded-lg border border-neutral-200 space-y-3">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-neutral-500">Effective Date:</span>
-                <span className="font-semibold text-neutral-800">{activePolicy.effective_date}</span>
+            {activePolicy.summary && (
+              <div className="p-3 rounded-lg bg-neutral-50 text-xs space-y-1">
+                <p className="font-semibold text-neutral-700">Policy Summary</p>
+                <p className="text-neutral-600 leading-relaxed">{activePolicy.summary}</p>
               </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-neutral-500">Compliance Status:</span>
+            )}
+
+            <div className="p-3 rounded-lg border border-neutral-200 space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-neutral-500">Effective Date</span>
+                <span className="font-semibold text-neutral-800">{activePolicy.effective_date || '—'}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-neutral-500">Requirement</span>
                 <span className="font-semibold text-neutral-800">
-                  {activePolicy.mandatory ? 'Mandatory for all employees' : 'Optional / Informational'}
+                  {activePolicy.mandatory || activePolicy.is_mandatory ? 'Mandatory' : 'Optional'}
                 </span>
               </div>
               {activePolicy.file_url && (
@@ -338,48 +232,37 @@ export default function MyPolicies() {
                     className="inline-flex items-center gap-2 text-xs font-semibold text-teal-600 hover:text-teal-700 hover:underline"
                   >
                     <i className="fa-solid fa-arrow-up-right-from-square" />
-                    <span>Open Full Policy Document (PDF)</span>
+                    <span>Open Full Policy Document</span>
                   </a>
                 </div>
               )}
             </div>
 
-            {/* Acknowledge Action Box */}
-            <div className="p-3 rounded-lg bg-teal-50 border border-teal-200/80 text-xs space-y-3">
-              <p className="text-teal-900 font-semibold">
-                Digital Declaration & Sign-off
-              </p>
+            <div className="p-3 rounded-lg bg-teal-50 border border-teal-200/80 text-xs space-y-2.5">
+              <p className="text-teal-900 font-semibold">Digital Declaration & Sign-off</p>
               <p className="text-teal-800/80 leading-relaxed text-[11px]">
-                By clicking &quot;I Acknowledge &amp; Accept&quot;, you declare that you have read, understood, and agreed to adhere to all terms, responsibilities, and guidelines outlined in this policy document.
+                By clicking &quot;I Acknowledge &amp; Accept&quot;, your acceptance, timestamp, and policy checksum are recorded in your organization&apos;s compliance log.
               </p>
 
-              {ackMap[activePolicy.id] ? (
-                <div className="flex items-center gap-2 text-emerald-700 font-semibold pt-1">
+              {activePolicy.acknowledged_at ? (
+                <div className="flex items-center gap-2 text-emerald-700 font-semibold">
                   <i className="fa-solid fa-circle-check" />
-                  <span>
-                    You acknowledged this policy on{' '}
-                    {new Date(ackMap[activePolicy.id]).toLocaleString()}
-                  </span>
+                  <span>Acknowledged on {new Date(activePolicy.acknowledged_at).toLocaleString()}</span>
                 </div>
               ) : (
                 <Button
                   size="sm"
-                  onClick={() => handleAcknowledge(activePolicy)}
+                  onClick={() => ackMutation.mutate(activePolicy.id)}
+                  disabled={ackMutation.isPending}
                   className="w-full"
                 >
-                  I Acknowledge &amp; Accept
+                  {ackMutation.isPending ? 'Recording...' : 'I Acknowledge & Accept'}
                 </Button>
               )}
             </div>
 
-            <div className="flex justify-end pt-2">
-              <button
-                type="button"
-                onClick={() => setActivePolicy(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-neutral-600 hover transition cursor-pointer"
-              >
-                Close
-              </button>
+            <div className="flex justify-end pt-1">
+              <Button variant="secondary" size="sm" onClick={() => setActivePolicy(null)}>Close</Button>
             </div>
           </div>
         </Modal>

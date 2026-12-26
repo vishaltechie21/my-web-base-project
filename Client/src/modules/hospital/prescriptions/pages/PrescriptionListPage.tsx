@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { doctorQueries, prescriptionQueries } from '@hospital/shared/hooks/hospitalQueries';
-import type { HmsListQuery, HmsPrescription } from '@hospital/types';
+import type { HmsAppointment, HmsListQuery, HmsPrescription } from '@hospital/types';
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable';
 import PageHeader from '@shared/components/ui/PageHeader';
 import { EntrySearch } from '@shared/components/workbench';
@@ -26,6 +26,9 @@ const PAGE_SIZE = 20;
 
 export default function PrescriptionListPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const prefillAppointment =
+    ((location.state as { prefillAppointment?: HmsAppointment } | null)?.prefillAppointment) ?? null;
 
   const [page, setPage] = useState(1);
 
@@ -213,6 +216,7 @@ export default function PrescriptionListPage() {
             isOpen
             prescription={null}
             doctors={doctors}
+            appointment={prefillAppointment}
             onClose={entry.close}
             onSaved={(prescription) => {
               entry.close();
