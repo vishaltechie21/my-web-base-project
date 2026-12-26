@@ -1799,7 +1799,7 @@ export default function MyOrganization() {
                   type="button"
                   className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl transition-all duration-200 shadow-sm cursor-pointer ${
                     canAddAny
-                      ? 'bg-white text-[#0D9488] border-white shadow-sm font-semibold'
+                      ? 'bg-white text-primary border-white shadow-sm font-semibold'
                       : 'border-white/20 bg-white/10 hover:bg-white/20 text-white opacity-50 cursor-not-allowed'
                   }`}
                   onClick={() => setIsAddUserDropdownOpen(!isAddUserDropdownOpen)}
