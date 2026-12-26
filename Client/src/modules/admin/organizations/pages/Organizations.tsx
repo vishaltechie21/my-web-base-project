@@ -894,7 +894,7 @@ function OrganizationBox({
         <div className="flex flex-wrap gap-2">
           <button
             onClick={() => onManagePermissions()}
-            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary-700 bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
           >
             <i className="fas fa-cog mr-1"></i>
             Permissions
@@ -908,7 +908,7 @@ function OrganizationBox({
           </button>
           <button
             onClick={() => onEditOrganization()}
-            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary-700 bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
           >
             <i className="fas fa-edit mr-1"></i>
             Edit
@@ -918,14 +918,14 @@ function OrganizationBox({
         <div className="flex flex-wrap gap-2 mt-2">
           <button
             onClick={() => onViewDetails()}
-            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary-700 bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
           >
             <i className="fas fa-eye mr-1"></i>
             View Details
           </button>
           <button
             onClick={() => { void attemptNavigation(`/organizations/${org.id}/team`) }}
-            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary-700 bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
           >
             <i className="fas fa-users mr-1"></i>
             View Team
@@ -939,7 +939,7 @@ function OrganizationBox({
           </button>
           <button
             onClick={() => onManageStatuses()}
-            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary-700 bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
           >
             <i className="fas fa-tags mr-1"></i>
             Lead Status
@@ -1726,7 +1726,7 @@ function CreateAgentModal({
               </div>
               <div className="flex-1 min-w-0">
                 <h2 className="text-lg sm:text-2xl font-bold text-white truncate">Create Agent</h2>
-                <p className="text-primary-light text-xs sm:text-sm mt-1 truncate">under {manager.name}</p>
+                <p className="text-primary-50 text-xs sm:text-sm mt-1 truncate">under {manager.name}</p>
               </div>
             </div>
             <button

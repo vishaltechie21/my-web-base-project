@@ -216,7 +216,7 @@ export default function Projects() {
       <div class="text-left space-y-3 max-h-60 overflow-y-auto pr-2 custom-scrollbar">
         ${project.agents.map(agent => `
           <div class="flex items-center p-3 rounded-lg bg-neutral-50 border border-neutral-100 mb-2">
-            <div class="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold mr-3">
+            <div class="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary-700 font-bold mr-3">
               ${(agent.users?.name || 'U').charAt(0).toUpperCase()}
             </div>
             <div class="flex-1 min-w-0">

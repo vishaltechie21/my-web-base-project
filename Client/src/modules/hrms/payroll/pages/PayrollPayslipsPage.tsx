@@ -348,7 +348,7 @@ export default function PayrollPayslipsPage() {
                           <button
                             type="button"
                             onClick={() => setPreviewRunEmpId(row.id)}
-                            className="px-2.5 py-1 rounded-lg bg-primary-50 hover:bg-[#E7F7F3] border border-primary-100 text-primary text-[11px] font-semibold cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg bg-primary-50 hover:bg-primary-100 border border-primary-100 text-primary-700 text-[11px] font-semibold cursor-pointer"
                           >
                             <i className="fas fa-eye mr-1" />
                             Preview

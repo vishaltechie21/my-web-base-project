@@ -1693,7 +1693,7 @@ export default function Leads() {
       case 'Qualified':
         return 'bg-success-light text-success-dark border-success-light'
       case 'Contacted':
-        return 'bg-primary-100 text-primary-dark border-primary-100'
+        return 'bg-primary-100 text-primary-700 border-primary-100'
       case 'Attempted to Contact':
         return 'bg-warning-light text-warning-dark border-warning-light'
       case 'Not Contacted':
@@ -2122,7 +2122,7 @@ export default function Leads() {
                       <div className="flex items-center justify-end mb-2.5">
                         <button
                           onClick={handleResetCardLayout}
-                          className="px-2.5 py-1 rounded-lg border border-primary/20 bg-primary/5 hover:bg-primary/10 text-primary text-[11px] font-semibold shadow-xs flex items-center gap-1.5 transition-all duration-200 cursor-pointer"
+                          className="px-2.5 py-1 rounded-lg border border-primary/20 bg-primary/5 hover:bg-primary/10 text-primary-700 text-[11px] font-semibold shadow-xs flex items-center gap-1.5 transition-all duration-200 cursor-pointer"
                           title="Restore original metric card order"
                         >
                           <i className="fas fa-undo text-[9px]"></i>
@@ -2185,7 +2185,7 @@ export default function Leads() {
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 relative z-10">
                   <div className="flex-1">
                     <div className="flex items-center mb-2">
-                      <div className="w-10 h-10 bg-primary/10 border border-primary/20 text-primary rounded-xl flex items-center justify-center mr-3 shadow-inner">
+                      <div className="w-10 h-10 bg-primary/10 border border-primary/20 text-primary-700 rounded-xl flex items-center justify-center mr-3 shadow-inner">
                         <i className="fas fa-filter text-base animate-pulse"></i>
                       </div>
                       <div className="flex-1">
@@ -2239,7 +2239,7 @@ export default function Leads() {
                                           e.stopPropagation()
                                           handleRemoveSingleFilter(filter, filter.rawSubFilters?.[subIndex] ?? subFilter)
                                         }}
-                                        className="ml-1.5 text-primary/60 hover:text-primary transition-colors duration-200 cursor-pointer"
+                                        className="ml-1.5 text-primary hover:text-primary transition-colors duration-200 cursor-pointer"
                                         aria-label={`Remove ${filter.name} filter`}
                                       >
                                         <i className="fas fa-times-circle text-[10px]"></i>
@@ -2485,7 +2485,7 @@ export default function Leads() {
                               {tableDensity === 'compact' ? 'Comfortable' : 'Compact'}
                             </button>
                             <label className="text-sm font-bold text-neutral-600 flex items-center gap-2">
-                              <i className="fas fa-layer-group text-primary-500/70"></i>
+                              <i className="fas fa-layer-group text-primary"></i>
                               Show:
                             </label>
                             <CustomSelect
@@ -2635,14 +2635,14 @@ export default function Leads() {
                                     <div className="max-w-[200px]">
                                       <div className="flex flex-wrap gap-1">
                                         {sourceEntries.length === 0 ? (
-                                          <span className="bg-primary/10 text-primary px-2 py-0.5 rounded-full text-xs font-semibold inline-block">
+                                          <span className="bg-primary/10 text-primary-700 px-2 py-0.5 rounded-full text-xs font-semibold inline-block">
                                             -
                                           </span>
                                         ) : (
                                           sourceEntries.slice(0, 2).map((entry) => (
                                             <span
                                               key={`${row.id}-${entry.source_name}`}
-                                              className="bg-primary/10 text-primary px-2 py-0.5 rounded-full text-xs font-semibold inline-block"
+                                              className="bg-primary/10 text-primary-700 px-2 py-0.5 rounded-full text-xs font-semibold inline-block"
                                               title={`${entry.source_name} (${entry.source_count})`}
                                             >
                                               {truncateText(`${entry.source_name} (${entry.source_count})`, 20)}

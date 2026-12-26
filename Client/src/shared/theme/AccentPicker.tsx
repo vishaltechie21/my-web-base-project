@@ -19,7 +19,7 @@ function Swatch({ label, color, selected, onClick, children }: SwatchProps) {
       title={label}
       onClick={onClick}
       style={{ backgroundColor: color }}
-      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neutral-800 ${
+      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neutral-800 ${
         color ? 'text-white' : 'border border-dashed border-neutral-400 bg-white text-neutral-600'
       } ${selected ? 'ring-2 ring-neutral-800 ring-offset-2' : ''}`}
     >

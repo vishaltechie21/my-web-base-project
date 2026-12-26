@@ -202,7 +202,7 @@ export default function DualRailModuleSidebar({
                         className={({ isActive }) =>
                           `relative flex items-center justify-between rounded-lg px-2.5 py-2 text-[13px] transition-colors ${
                             isActive
-                              ? 'bg-primary/10 font-semibold text-primary'
+                              ? 'bg-primary/10 font-semibold text-primary-700'
                               : 'font-medium text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
                           }`
                         }
@@ -220,7 +220,7 @@ export default function DualRailModuleSidebar({
                               <span className="truncate">{item.label}</span>
                             </span>
                             {item.badge && (
-                              <span className="ml-2 shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-primary">
+                              <span className="ml-2 shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-primary-700">
                                 {item.badge}
                               </span>
                             )}
@@ -321,7 +321,7 @@ export default function DualRailModuleSidebar({
               onClick={() => setPinned((prev) => !prev)}
               className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border transition-colors ${
                 pinned
-                  ? 'border-primary/20 bg-primary/10 text-primary'
+                  ? 'border-primary/20 bg-primary/10 text-primary-700'
                   : 'border-transparent bg-white/50 text-neutral-400 hover:bg-neutral-50 hover:text-neutral-600'
               }`}
               aria-label={pinned ? 'Unpin sidebar' : 'Pin sidebar'}
@@ -389,7 +389,7 @@ export default function DualRailModuleSidebar({
                     className={({ isActive }) =>
                       `relative flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-[13px] transition-colors duration-150 ${
                         isActive
-                          ? 'bg-primary/10 font-semibold text-primary'
+                          ? 'bg-primary/10 font-semibold text-primary-700'
                           : 'font-medium text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
                       }`
                     }
@@ -412,7 +412,7 @@ export default function DualRailModuleSidebar({
                         )}
                         <span className="min-w-0 flex-1 truncate">{item.label}</span>
                         {item.badge && (
-                          <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-primary">
+                          <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-primary-700">
                             {item.badge}
                           </span>
                         )}

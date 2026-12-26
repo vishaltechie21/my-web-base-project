@@ -337,7 +337,7 @@ export default function SalaryStructureModal({
                     >
                       <i className={`fas ${selected ? 'fa-check' : 'fa-plus'} text-[9px]`} />
                       <span>{c.name}</span>
-                      <span className={`font-mono text-[9px] ${selected ? 'text-primary-100' : 'text-neutral-400'}`}>
+                      <span className={`font-mono text-[9px] ${selected ? 'text-primary-50' : 'text-neutral-400'}`}>
                         ({c.code})
                       </span>
                     </button>

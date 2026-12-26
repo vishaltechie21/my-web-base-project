@@ -175,7 +175,7 @@ export default function SalaryComponentsTab({
               type="button"
               onClick={handleSeedDefaults}
               disabled={seedMutation.isPending}
-              className="px-3 py-1.5 rounded-lg border border-primary-100 bg-primary-50 text-primary hover:bg-[#E7F7F3] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              className="px-3 py-1.5 rounded-lg border border-primary-100 bg-primary-50 text-primary-700 hover:bg-primary-100 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
             >
               <i className={`fas ${seedMutation.isPending ? 'fa-spinner fa-spin' : 'fa-magic'}`} />
               <span>Seed Standard Indian Defaults</span>

@@ -701,7 +701,7 @@ export default function PublicDoctorProfilePage() {
                           <button
                             type="button"
                             onClick={() => setSelectedDate(nextWorkingDay.value)}
-                            className="mt-2 inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary-50 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary-100"
+                            className="mt-2 inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary-50 px-3 py-1.5 text-xs font-semibold text-primary-700 hover:bg-primary-100"
                           >
                             <span>Check {nextWorkingDay.dayShort} ({nextWorkingDay.dayNum})</span>
                             <i className="fa-solid fa-arrow-right text-[10px]" aria-hidden="true" />

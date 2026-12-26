@@ -73,7 +73,7 @@ export function buildPalette(hex: string): Record<string, string> {
     '--color-primary': base,
     '--color-primary-500': base,
     '--color-primary-dark': mix(base, BLACK, 0.18),
-    '--color-primary-light': mix(base, WHITE, 0.12),
+    '--color-primary-light': mix(base, WHITE, LIGHT_SHADES['100']),
   }
 
   for (const [shade, amount] of Object.entries(LIGHT_SHADES)) {

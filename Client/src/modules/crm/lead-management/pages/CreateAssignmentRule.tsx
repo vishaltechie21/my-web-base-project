@@ -1196,7 +1196,7 @@ export default function CreateAssignmentRule() {
                           const inclusionMethod = isFromManager && isIndividual
                             ? { label: 'Manager & Individual', color: 'bg-primary text-white', icon: 'fa-users' }
                             : isFromManager
-                              ? { label: 'Manager Selection', color: 'bg-primary-100 text-primary', icon: 'fa-user-tie' }
+                              ? { label: 'Manager Selection', color: 'bg-primary-100 text-primary-700', icon: 'fa-user-tie' }
                               : { label: 'Individual Selection', color: 'bg-success-light text-success', icon: 'fa-user' };
 
                           return (

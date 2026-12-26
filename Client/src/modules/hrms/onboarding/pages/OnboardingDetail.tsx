@@ -674,7 +674,7 @@ export default function OnboardingDetail() {
                           })
                         }
                       }}
-                      className="text-xs px-2.5 py-1 bg-primary/10 text-primary rounded hover:bg-primary hover:text-white transition-colors cursor-pointer"
+                      className="text-xs px-2.5 py-1 bg-primary/10 text-primary-700 rounded hover:bg-primary hover:text-white transition-colors cursor-pointer"
                     >
                       <i className="fas fa-eye mr-1"></i>
                       View

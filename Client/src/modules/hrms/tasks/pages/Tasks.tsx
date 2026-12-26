@@ -334,7 +334,7 @@ function TaskActions({
   const grow = fullWidth ? "flex-1" : "";
   return (
     <div className="flex items-center gap-2">
-      <button onClick={onView} className={`${base} ${grow} bg-primary text-white hover:bg-primary/90`}>
+      <button onClick={onView} className={`${base} ${grow} bg-primary text-white hover:bg-primary-dark`}>
         <i className="fas fa-eye mr-1.5"></i>View
       </button>
       {canComplete && (
@@ -1300,7 +1300,7 @@ export default function Tasks() {
                     <span
                       className={`ml-2 rounded-full px-2.5 py-0.5 text-xs font-medium ${
                         activeTab === tab.key
-                          ? "bg-primary/10 text-primary"
+                          ? "bg-primary/10 text-primary-700"
                           : "bg-neutral-100 text-neutral-600"
                       }`}
                     >

@@ -35,7 +35,7 @@ export const AccountsActionButtons: React.FC<AccountsActionButtonsProps> = ({
           disabled={disabled}
           className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
             isFilterActive
-              ? 'border-primary bg-primary/10 text-primary'
+              ? 'border-primary bg-primary/10 text-primary-700'
               : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 hover:text-neutral-900'
           }`}
           title="Toggle Filters"
@@ -96,7 +96,7 @@ export const AccountsActionButtons: React.FC<AccountsActionButtonsProps> = ({
           type="button"
           onClick={onPrimaryClick}
           disabled={disabled}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-all hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-all hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50 cursor-pointer"
         >
           <i className={`${primaryIcon} text-[11px]`} />
           <span>{primaryLabel}</span>

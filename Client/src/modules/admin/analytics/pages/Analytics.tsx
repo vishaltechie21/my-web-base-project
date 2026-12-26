@@ -249,7 +249,7 @@ export default function OrganizationAnalytics() {
                     <td className="py-3 px-4 text-neutral-600">{prop.location}</td>
                     <td className="py-3 px-4 text-neutral-900 text-right font-semibold">₹{prop.price.toLocaleString()}</td>
                     <td className="py-3 px-4 text-right pr-8">
-                      <span className="px-3 py-1 bg-primary/10 text-primary rounded-full text-sm font-bold">
+                      <span className="px-3 py-1 bg-primary/10 text-primary-700 rounded-full text-sm font-bold">
                         {prop.views.toLocaleString()}
                       </span>
                     </td>

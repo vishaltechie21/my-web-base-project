@@ -52,7 +52,7 @@ function NavItem({
   const activeItemClass =
     activeVariant === 'neutral'
       ? 'bg-neutral-50 text-neutral-900 font-medium border-transparent'
-      : 'bg-primary/10 text-primary font-semibold border-primary'
+      : 'bg-primary/10 text-primary-700 font-semibold border-primary'
   const activeIconClass = activeVariant === 'neutral' ? iconColorClass : 'text-primary'
 
   const resolvedIconColor = iconColorClass === 'text-neutral-400' ? 'text-neutral-500' : iconColorClass
@@ -1522,7 +1522,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
               type="button"
               onClick={() => setSidebarPinned(!sidebarPinned)}
               className={`w-10 h-10 flex items-center justify-center rounded-xl transition-colors border border-transparent ${
-                sidebarPinned ? 'text-primary bg-primary/10 border-primary/20' : 'text-neutral-400 bg-white/50 hover:bg-neutral-50 hover:text-neutral-600'
+                sidebarPinned ? 'text-primary-700 bg-primary/10 border-primary/20' : 'text-neutral-400 bg-white/50 hover:bg-neutral-50 hover:text-neutral-600'
               }`}
               aria-label={sidebarPinned ? 'Unpin sidebar' : 'Pin sidebar'}
             >

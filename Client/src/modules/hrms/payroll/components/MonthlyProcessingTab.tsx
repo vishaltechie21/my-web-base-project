@@ -853,7 +853,7 @@ export default function MonthlyProcessingTab({
                             type="button"
                             onClick={() => setPreviewRunEmpId(row.id)}
                             title="Preview Payslip & Trace"
-                            className="px-2 py-1 rounded-lg bg-primary-50 border border-primary-100 text-primary hover:bg-[#E7F7F3] text-[11px] font-semibold cursor-pointer"
+                            className="px-2 py-1 rounded-lg bg-primary-50 border border-primary-100 text-primary-700 hover:bg-primary-100 text-[11px] font-semibold cursor-pointer"
                           >
                             <i className="fas fa-eye mr-1" />
                             Preview

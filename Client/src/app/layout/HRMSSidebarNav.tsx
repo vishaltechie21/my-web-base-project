@@ -81,11 +81,11 @@ function NavItem({
         const effectiveActive = resolvedCustomActive !== undefined ? resolvedCustomActive : isActive;
         return collapsed
           ? `flex items-center h-14 w-14 justify-center px-0 gap-0 rounded-full py-0 text-sm transition-all duration-200 cursor-pointer border focus:outline-none ${effectiveActive
-            ? "bg-primary/10 text-primary font-semibold border-primary"
+            ? "bg-primary/10 text-primary-700 font-semibold border-primary"
             : "bg-transparent text-neutral-700 hover:bg-neutral-50 hover:text-primary border-transparent"
           }`
           : `relative flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${effectiveActive
-            ? "bg-primary/10 text-primary"
+            ? "bg-primary/10 text-primary-700"
             : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
           }`;
       }}
@@ -1974,7 +1974,7 @@ export default function HRMSSidebarNav({
             <button
               type="button"
               onClick={() => setSidebarPinned(!sidebarPinned)}
-              className={`w-10 h-10 flex items-center justify-center rounded-xl transition-colors border border-transparent ${sidebarPinned ? 'text-primary bg-primary/10 border-primary/20' : 'text-neutral-400 bg-white/50 hover:bg-neutral-50 hover:text-neutral-600'
+              className={`w-10 h-10 flex items-center justify-center rounded-xl transition-colors border border-transparent ${sidebarPinned ? 'text-primary-700 bg-primary/10 border-primary/20' : 'text-neutral-400 bg-white/50 hover:bg-neutral-50 hover:text-neutral-600'
                 }`}
               aria-label={sidebarPinned ? 'Unpin sidebar' : 'Pin sidebar'}
             >

@@ -454,7 +454,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
                      <div className="flex items-center flex-wrap gap-2 text-sm font-medium">
                         <span className="px-2.5 py-1 bg-white border border-gray-200 text-gray-700 rounded-md text-xs capitalize shadow-sm">{(event.metadata as Record<string, string>).old_status.replace('_', ' ')}</span>
                         <i className="fas fa-arrow-right text-gray-300 text-xs"></i>
-                        <span className="px-2.5 py-1 bg-primary/10 border border-primary/20 text-primary rounded-md text-xs capitalize font-bold shadow-sm">{(event.metadata as Record<string, string>).new_status.replace('_', ' ')}</span>
+                        <span className="px-2.5 py-1 bg-primary/10 border border-primary/20 text-primary-700 rounded-md text-xs capitalize font-bold shadow-sm">{(event.metadata as Record<string, string>).new_status.replace('_', ' ')}</span>
                      </div>
                    )}
                    

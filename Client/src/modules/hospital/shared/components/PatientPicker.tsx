@@ -309,7 +309,7 @@ export default function PatientPicker({
         <button
           type="button"
           onClick={() => setEditing({ id: null })}
-          className="mt-1 inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-1.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/10"
+          className="mt-1 inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-1.5 py-1 text-[11px] font-semibold text-primary-700 hover:bg-primary/10"
         >
           <i className="fa-solid fa-plus text-[10px]" aria-hidden />
           New patient

@@ -114,7 +114,7 @@ function Badge({
   const cls = {
     success: "bg-success/10 text-success",
     error: "bg-error/10 text-error",
-    primary: "bg-primary/10 text-primary",
+    primary: "bg-primary/10 text-primary-700",
     neutral: "bg-neutral-100 text-neutral-600",
   }[tone];
   return (
@@ -164,7 +164,7 @@ function DepartmentCard({
         <div className="flex min-w-0 items-center gap-3">
           <div
             className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg ${
-              isCalling ? "bg-primary/15 text-primary" : "bg-success/15 text-success"
+              isCalling ? "bg-primary/15 text-primary-700" : "bg-success/15 text-success"
             }`}
           >
             <i className={`fas ${isCalling ? "fa-phone-alt" : "fa-briefcase"}`}></i>
@@ -205,7 +205,7 @@ function DepartmentCard({
 
       {/* Actions */}
       <div className="mt-4 grid grid-cols-[1fr_1fr_auto_auto] gap-2">
-        <button onClick={onView} className={`${actionBtn} bg-primary/10 text-primary hover:bg-primary/20`}>
+        <button onClick={onView} className={`${actionBtn} bg-primary/10 text-primary-700 hover:bg-primary/20`}>
           <i className="fas fa-eye mr-1.5"></i>View
         </button>
         <button onClick={onAddMember} className={`${actionBtn} bg-success/10 text-success hover:bg-success/20`}>
@@ -214,7 +214,7 @@ function DepartmentCard({
         </button>
         <button
           onClick={onEdit}
-          className={`${actionBtn} w-11 text-primary hover:bg-primary/10`}
+          className={`${actionBtn} w-11 text-primary-700 hover:bg-primary/10`}
           title="Edit Department"
           aria-label="Edit Department"
         >
@@ -905,7 +905,7 @@ function AddMemberModal({
                     ) : (
                       <>
                         {user.profile_type && (
-                          <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] italic text-primary">
+                          <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] italic text-primary-700">
                             {user.profile_type}
                           </span>
                         )}

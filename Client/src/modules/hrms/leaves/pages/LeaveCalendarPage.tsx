@@ -527,7 +527,7 @@ export default function LeaveCalendarPage() {
                   setTempYear(currentDate.getFullYear())
                   setShowMonthYearModal(true)
                 }}
-                className="text-base font-semibold text-neutral-900 hover:bg-neutral-100 hover:text-primary px-3 py-1 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+                className="text-base font-semibold text-neutral-900 hover:bg-neutral-100 hover:text-primary-700 px-3 py-1 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
                 title="Select month and year"
               >
                 <span>{format(currentDate, 'MMMM yyyy')}</span>

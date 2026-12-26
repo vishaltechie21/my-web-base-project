@@ -626,7 +626,7 @@ export default function PerformanceDashboard() {
                       <td className="py-4 text-right pr-6">
                         <button 
                           onClick={() => navigate(`/performance/agent/${member.id}`)}
-                          className="px-4 py-2 bg-primary/10 text-primary rounded-lg font-bold text-xs hover:bg-primary/10 hover:text-primary transition-all transform hover:scale-109"
+                          className="px-4 py-2 bg-primary/10 text-primary-700 rounded-lg font-bold text-xs hover:bg-primary/10 hover:text-primary-700 transition-all transform hover:scale-109"
                         >
                           View Full Report
                         </button>

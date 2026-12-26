@@ -135,7 +135,7 @@ function DocActions({
     <div className="flex items-center gap-2">
       <button
         onClick={onPreview}
-        className={`${btn} bg-primary/10 text-primary hover:text-primary-dark`}
+        className={`${btn} bg-primary/10 text-primary-700 hover:text-primary-700`}
         title="View document"
         aria-label="View document"
       >

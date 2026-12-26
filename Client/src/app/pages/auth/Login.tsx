@@ -204,7 +204,7 @@ export default function Login({ variant = 'default' }: { variant?: 'default' | '
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded p-1 text-slate-400 transition-colors hover:text-slate-600"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded p-1 text-slate-500 transition-colors hover:text-slate-600"
                 >
                   <i className={`fas text-xs ${showPassword ? 'fa-eye-slash' : 'fa-eye'}`} />
                 </button>
@@ -242,7 +242,7 @@ export default function Login({ variant = 'default' }: { variant?: 'default' | '
             </button>
           </form>
 
-          <p className="mt-6 border-t border-slate-100 pt-4 text-center text-xs text-slate-400">
+          <p className="mt-6 border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
             {isHospital ? (
               <Link to="/login" className="hover:text-slate-700 hover:underline">
                 Not hospital staff? Main sign in

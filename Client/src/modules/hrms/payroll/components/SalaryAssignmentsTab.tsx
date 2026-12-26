@@ -381,7 +381,7 @@ export default function SalaryAssignmentsTab({
                   setAssignModalOpen(true);
                 }}
                 disabled={structures.length === 0}
-                className="px-3 py-1.5 rounded-lg border border-primary-100 bg-primary-50 text-primary hover:bg-[#E7F7F3] text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-3 py-1.5 rounded-lg border border-primary-100 bg-primary-50 text-primary-700 hover:bg-primary-100 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <i className="fas fa-users" />
                 <span>Bulk Assign Unassigned ({stats.unassigned})</span>
@@ -588,7 +588,7 @@ export default function SalaryAssignmentsTab({
                               }}
                               disabled={structures.length === 0}
                               title={assignment ? 'Edit Assignment' : 'Assign Salary'}
-                              className="px-2.5 py-1 rounded-lg border border-primary-100 bg-primary-50 hover:bg-[#E7F7F3] text-primary text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                              className="px-2.5 py-1 rounded-lg border border-primary-100 bg-primary-50 hover:bg-primary-100 text-primary-700 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
                             >
                               {assignment ? 'Revise / Edit' : 'Assign'}
                             </button>

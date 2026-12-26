@@ -693,7 +693,7 @@ export default function CompletedCalls() {
                     {activeZohoFiltersCount > 0 && (
                       <span
                         data-filter-toggle="true"
-                        className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-white/20 text-white' : 'bg-primary/10 text-primary'}`}>
+                        className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-white/20 text-white' : 'bg-primary/10 text-primary-700'}`}>
                         {activeZohoFiltersCount}
                       </span>
                     )}
@@ -744,7 +744,7 @@ export default function CompletedCalls() {
                                 {filter.subFilters.map((subFilter, subIndex) => (
                                   <span
                                     key={subIndex}
-                                    className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
+                                    className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary-700 text-xs font-medium border border-primary/20"
                                   >
                                     {subFilter}
                                     <button
@@ -754,7 +754,7 @@ export default function CompletedCalls() {
                                         e.stopPropagation()
                                         handleRemoveSingleFilter(filter, filter.rawSubFilters?.[subIndex] ?? subFilter)
                                       }}
-                                      className="ml-1.5 text-primary/80 hover:text-primary transition-colors duration-200 cursor-pointer"
+                                      className="ml-1.5 text-primary hover:text-primary transition-colors duration-200 cursor-pointer"
                                       aria-label={`Remove ${filter.name} filter`}
                                     >
                                       <i className="fas fa-times text-[10px]"></i>
@@ -787,7 +787,7 @@ export default function CompletedCalls() {
                       e.stopPropagation();
                       setShowZohoFilters(true);
                     }}
-                    className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
+                    className="text-sm text-primary-700 hover:text-primary-700 font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
                   >
                     <i className="fas fa-edit mr-1" data-filter-toggle="true"></i>
                     <span data-filter-toggle="true">Edit Filters</span>
@@ -817,7 +817,7 @@ export default function CompletedCalls() {
                 >
                   <i className="fas fa-headset mr-2"></i>
                   CallerDesk
-                  <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'callerdesk' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
+                  <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'callerdesk' ? 'bg-primary/10 text-primary-700' : 'bg-neutral-100 text-neutral-600'}`}>
                     {platformStats.callerdesk}
                   </span>
                 </button>

@@ -109,7 +109,7 @@ export function PageBanner({
               aria-pressed={isFilterActive}
               className={`flex items-center justify-center gap-1.5 text-xs font-medium px-3 py-1 sm:py-1.5 rounded-lg transition-all duration-200 shadow-2xs cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
                 isFilterActive
-                  ? 'bg-primary-dark text-white hover:bg-[#096A61] font-semibold shadow-xs'
+                  ? 'bg-primary-dark text-white hover:bg-primary-700 font-semibold shadow-xs'
                   : 'bg-primary hover:bg-primary-dark text-white'
               }`}
             >

@@ -169,7 +169,7 @@ export default function GoogleAdsKeywords() {
                     <i className="fas fa-filter mr-2 text-neutral-700"></i>
                     <span className="text-sm font-medium text-neutral-900">{showZohoFilters ? 'Hide Filters' : 'Filters'}</span>
                     {activeZohoFiltersCount > 0 && (
-                      <span className="ml-2 text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
+                      <span className="ml-2 text-xs font-semibold text-primary-700 bg-primary/10 px-2 py-0.5 rounded-full">
                         {activeZohoFiltersCount}
                       </span>
                     )}

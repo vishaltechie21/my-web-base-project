@@ -478,7 +478,7 @@ export default function CallerDeskConfig() {
                 type="checkbox"
                 checked={formData.is_active}
                 onChange={(e) => handleInputChange('is_active', e.target.checked)}
-                className="w-4 h-4 text-primary bg-neutral-100 border-neutral-300 rounded focus:ring-primary focus:ring-2"
+                className="w-4 h-4 text-primary-700 bg-neutral-100 border-neutral-300 rounded focus:ring-primary focus:ring-2"
               />
               <span className="ml-3 text-sm font-semibold text-neutral-700">
                 <i className="fas fa-toggle-on text-primary mr-2"></i>

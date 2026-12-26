@@ -11,7 +11,7 @@
 @theme static {
   --color-primary: #0F766E;
   --color-primary-dark: #0C615A;
-  --color-primary-light: #2C867F;
+  --color-primary-light: #DDECEB;
   --color-primary-50: #F1F7F6;
   --color-primary-100: #DDECEB;
   --color-primary-200: #BCD9D6;
@@ -22,6 +22,10 @@
   --color-primary-700: #0B5953;
   --color-primary-800: #094742;
   --color-primary-900: #073531;
+
+  /* Text only: the gray-400 used for borders and fills is too pale to read. */
+  --text-color-neutral-400: #6B737B;
+  --text-color-gray-400: #6B737B;
 }
 
 /* Vishray CRM Color Theme - Professional */
@@ -120,7 +124,7 @@
     --color-gray-200: rgb(222, 226, 230);
     --color-gray-300: rgb(206, 212, 218);
     --color-gray-400: rgb(173, 181, 189);
-    --color-gray-500: rgb(108, 117, 125);
+    --color-gray-500: rgb(95, 103, 111);
     --color-gray-600: rgb(73, 80, 87);
     --color-gray-700: rgb(52, 58, 64);
     --color-gray-800: rgb(33, 37, 41);
@@ -484,7 +488,7 @@
   }
 
   .text-neutral-400 {
-    color: var(--color-gray-400);
+    color: var(--text-color-gray-400);
   }
 
   .text-neutral-500 {
@@ -618,12 +622,16 @@
 
 a {
   font-weight: 500;
-  color: var(--color-primary);
   text-decoration: inherit;
   transition: color 0.2s ease;
 }
 
-a:hover {
+/* These rules beat utility classes, so links styled as buttons keep their white text. */
+a:where(:not([class~='text-white'])) {
+  color: var(--color-primary);
+}
+
+a:where(:not([class~='text-white'], [class~='hover:text-white'])):hover {
   color: var(--color-primary-dark);
 }
 

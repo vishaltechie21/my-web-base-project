@@ -34,7 +34,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
     'bg-white text-primary border border-primary/30 hover:bg-primary/5 hover:border-primary/50 focus-visible:ring-primary/40',
   ghost:
     'bg-transparent text-neutral-600 border border-transparent hover:bg-neutral-100 hover:text-neutral-900 focus-visible:ring-primary/30',
-  soft: 'bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 focus-visible:ring-primary/40',
+  soft: 'bg-primary/10 text-primary-700 border border-primary/20 hover:bg-primary/20 focus-visible:ring-primary/40',
   danger:
     'bg-error text-white border border-transparent hover:brightness-95 shadow-2xs focus-visible:ring-error/50',
   'danger-soft':

@@ -27,13 +27,13 @@ export default function LeadOwnerCard({
             <div className="relative overflow-hidden rounded-lg border-2 border-dashed border-primary-200 bg-primary-50/30 shadow-sm mb-6 p-6 transition-all duration-300 hover:border-primary-300">
                 <div className="flex flex-col items-center text-center space-y-4">
                     <div className="w-16 h-16 bg-white rounded-lg flex items-center justify-center shadow-md border border-primary-100">
-                        <i className="fas fa-user-plus text-primary-400 text-2xl"></i>
+                        <i className="fas fa-user-plus text-primary text-2xl"></i>
                     </div>
                     <div>
                         <h3 className="text-lg font-bold text-primary-900">
                             No Agent Assigned
                         </h3>
-                        <p className="text-primary-600/70 text-xs mt-1">Ready for assignment to your team</p>
+                        <p className="text-primary-700 text-xs mt-1">Ready for assignment to your team</p>
                     </div>
                     <button
                         onClick={() => {
@@ -143,7 +143,7 @@ export default function LeadOwnerCard({
                                 }}
                                 disabled={areTopActionsTemporarilyDisabled}
                                 aria-disabled={areTopActionsTemporarilyDisabled}
-                                className={`ml-auto px-3 py-1.5 text-xs font-bold text-primary bg-primary/10 border border-primary/20 rounded-lg transition-colors duration-200 flex items-center gap-1.5 ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-primary/20 cursor-pointer'}`}
+                                className={`ml-auto px-3 py-1.5 text-xs font-bold text-primary-700 bg-primary/10 border border-primary/20 rounded-lg transition-colors duration-200 flex items-center gap-1.5 ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-primary/20 cursor-pointer'}`}
                                 title={`Reassign ${lead.is_deal ? 'deal' : 'lead'}`}
                             >
                                 <i className="fas fa-user-edit text-[10px]"></i>

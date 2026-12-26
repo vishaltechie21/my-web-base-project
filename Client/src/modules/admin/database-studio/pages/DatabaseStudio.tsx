@@ -550,7 +550,7 @@ export default function DatabaseStudio() {
                           }}
                           className={`flex items-center gap-2 w-full text-left px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
                             selectedTable === t.table_name
-                              ? 'bg-primary/10 text-primary'
+                              ? 'bg-primary/10 text-primary-700'
                               : 'text-neutral-600 hover:bg-neutral-50'
                           }`}
                         >
@@ -586,7 +586,7 @@ export default function DatabaseStudio() {
                           }}
                           className={`flex items-center gap-2 w-full text-left px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
                             selectedView === v.view_name
-                              ? 'bg-primary/10 text-primary'
+                              ? 'bg-primary/10 text-primary-700'
                               : 'text-neutral-600 hover:bg-neutral-50'
                           }`}
                         >

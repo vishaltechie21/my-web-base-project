@@ -316,7 +316,7 @@ export default function PayrollMonthlyRunPage() {
                     isActive
                       ? 'bg-primary text-white border-primary shadow-xs'
                       : isDone
-                      ? 'bg-primary-50 text-primary border-primary-100 hover:bg-[#E7F7F3]'
+                      ? 'bg-primary-50 text-primary-700 border-primary-100 hover:bg-primary-100'
                       : 'bg-neutral-50/70 text-neutral-600 border-neutral-200/80 hover:bg-neutral-100/80'
                   }`}
                 >
@@ -976,7 +976,7 @@ export default function PayrollMonthlyRunPage() {
                       type="button"
                       onClick={() => PayrollExportService.exportBankAdviceCsv(run, runEmployees)}
                       disabled={payableStats.readyList.length === 0}
-                      className="px-3.5 py-2 rounded-xl border border-primary-100 bg-primary-50 hover:bg-[#E7F7F3] text-primary text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      className="px-3.5 py-2 rounded-xl border border-primary-100 bg-primary-50 hover:bg-primary-100 text-primary-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <i className="fas fa-download" />
                       <span>Download Bank Advice NEFT (.csv)</span>
@@ -1211,7 +1211,7 @@ export default function PayrollMonthlyRunPage() {
                     <button
                       type="button"
                       onClick={() => navigate(buildPayrollPath('/hrms/payroll/payslips', month, year))}
-                      className="w-full p-3 rounded-xl border border-primary-100 bg-primary-50 hover:bg-[#E7F7F3] text-left flex items-center justify-between cursor-pointer"
+                      className="w-full p-3 rounded-xl border border-primary-100 bg-primary-50 hover:bg-primary-100 text-left flex items-center justify-between cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5 text-xs">
                         <i className="fas fa-file-invoice-dollar text-primary" />

@@ -496,7 +496,7 @@ export default function ManageChannelPartners() {
                         <div className="flex flex-wrap gap-2">
                           <button
                             onClick={() => handleTogglePartner(partner.id)}
-                            className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+                            className="flex-1 px-3 py-2 text-xs font-medium text-primary-700 bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
                           >
                             <i className="fas fa-eye mr-1"></i>
                             {isExpanded ? 'Hide Agents' : 'View Agents'}

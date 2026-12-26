@@ -305,7 +305,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
       
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="relative flex items-center justify-center h-8 w-8 rounded-full border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 hover:border-neutral-300 text-neutral-600 hover:text-primary transition-all duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-2xs"
+        className="relative flex items-center justify-center h-8 w-8 rounded-full border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 hover:border-neutral-300 text-neutral-600 hover:text-primary-700 transition-all duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-2xs"
         aria-label="Notifications"
       >
         <i className="fa-solid fa-bell text-xs sm:text-sm text-neutral-600 hover:text-primary transition-colors" aria-hidden></i>
@@ -345,7 +345,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
                 </div>
                 <button
                   onClick={() => setIsOpen(false)}
-                  className="text-primary hover:bg-primary/10 p-2 rounded-lg transition-colors cursor-pointer"
+                  className="text-primary-700 hover:bg-primary/10 p-2 rounded-lg transition-colors cursor-pointer"
                   aria-label="Close notifications"
                 >
                   <i className="fa-solid fa-xmark text-xl"></i>

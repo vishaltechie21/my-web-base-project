@@ -233,7 +233,7 @@ export default function NativePayrollDashboard() {
                     }
                     className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                       isDone
-                        ? 'bg-primary-50 border-primary/40 text-primary hover:bg-[#E7F7F3]'
+                        ? 'bg-primary-50 border-primary/40 text-primary-700 hover:bg-primary-100'
                         : 'bg-neutral-50/70 border-neutral-200 text-neutral-600 hover:bg-primary-50 hover:border-primary-100'
                     }`}
                   >
@@ -453,7 +453,7 @@ export default function NativePayrollDashboard() {
                             <button
                               type="button"
                               onClick={() => navigate(buildPayrollPath('/hrms/payroll/monthly-run', r.month, r.year))}
-                              className="px-2.5 py-1 rounded-lg bg-primary-50 hover:bg-[#E7F7F3] border border-primary-100 text-primary text-[11px] font-semibold cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg bg-primary-50 hover:bg-primary-100 border border-primary-100 text-primary-700 text-[11px] font-semibold cursor-pointer"
                             >
                               Run
                             </button>

@@ -153,7 +153,7 @@ export const AccountsInvoiceModal: React.FC<AccountsInvoiceModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between border-b border-neutral-200 px-6 py-4 bg-neutral-50/80">
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary-700">
               <i className="fa-solid fa-file-invoice-dollar text-sm" />
             </span>
             <div>
@@ -451,7 +451,7 @@ export const AccountsInvoiceModal: React.FC<AccountsInvoiceModalProps> = ({
             <button
               type="submit"
               disabled={!partyId || taxableAmount <= 0 || isLoading}
-              className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-primary-dark disabled:opacity-50 cursor-pointer"
             >
               {isLoading && <i className="fa-solid fa-circle-notch fa-spin text-xs" />}
               <span>Save & Generate Invoice</span>

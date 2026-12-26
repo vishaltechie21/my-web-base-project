@@ -206,13 +206,13 @@ export default function LeadProfileOverview({
                                                 leadSourceEntries.map((entry) => (
                                                     <span
                                                         key={`${lead.id}-${entry.source_name}`}
-                                                        className="bg-primary/10 text-primary px-3 py-1 rounded-full text-sm font-semibold"
+                                                        className="bg-primary/10 text-primary-700 px-3 py-1 rounded-full text-sm font-semibold"
                                                     >
                                                         {entry.source_name} ({entry.source_count})
                                                     </span>
                                                 ))
                                             ) : (
-                                                <span className="bg-primary/10 text-primary px-3 py-1 rounded-full text-sm font-semibold">
+                                                <span className="bg-primary/10 text-primary-700 px-3 py-1 rounded-full text-sm font-semibold">
                                                     -
                                                 </span>
                                             )}
@@ -248,7 +248,7 @@ export default function LeadProfileOverview({
                                     <div>
                                         <label className="block text-sm font-medium text-neutral-600 mb-1">Form Name</label>
                                         <div className="flex items-center">
-                                            <span className="bg-primary/10 text-primary px-3 py-1 rounded-full text-sm font-semibold">
+                                            <span className="bg-primary/10 text-primary-700 px-3 py-1 rounded-full text-sm font-semibold">
                                                 {lead.form_name}
                                             </span>
                                             <span className="ml-2 text-xs text-neutral-500 flex items-center">
@@ -329,7 +329,7 @@ export default function LeadProfileOverview({
                                             {leadSourceEntries.map((entry) => (
                                                 <span
                                                     key={`${lead.id}-\source_${entry.source_name}`}
-                                                    className="inline-flex items-center rounded-full bg-primary/15 px-3 py-1 text-sm font-semibold text-primary"
+                                                    className="inline-flex items-center rounded-full bg-primary/15 px-3 py-1 text-sm font-semibold text-primary-700"
                                                     title={`${entry.source_name} (${entry.source_count})`}
                                                 >
                                                     {entry.source_name} ({entry.source_count})
@@ -893,7 +893,7 @@ export default function LeadProfileOverview({
                                     </div>
                                     <p className="text-base font-semibold text-neutral-900">
                                         <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${lead.deal_stage === 'Qualified' ? 'bg-success-light text-success-dark border-success' :
-                                            lead.deal_stage === 'Site Visit' ? 'bg-primary-100 text-primary-dark border-primary' :
+                                            lead.deal_stage === 'Site Visit' ? 'bg-primary-100 text-primary-700 border-primary' :
                                                 lead.deal_stage === 'Quotation' ? 'bg-info-light text-info-dark border-info' :
                                                     lead.deal_stage === 'Negotiation' ? 'bg-warning-light text-warning-dark border-warning' :
                                                         lead.deal_stage === 'Closed Won' ? 'bg-success text-white border-success' :
@@ -1000,7 +1000,7 @@ export default function LeadProfileOverview({
                             {!isEditing && !editingFields.has('description') && (isOrganization || (canEditLead && isAssignedOwner)) && (
                                 <button
                                     onClick={() => handleStartIndividualEdit('description')}
-                                    className="px-2 py-1.5 text-neutral-600 hover:text-primary rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                    className="px-2 py-1.5 text-neutral-600 hover:text-primary-700 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
                                     title="Edit Description"
                                 >
                                     <i className="fas fa-edit text-xs"></i>

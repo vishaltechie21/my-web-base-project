@@ -294,7 +294,7 @@ export default function PlanManagement() {
                   <p className="mt-1 text-sm text-neutral-500">{plan.description || 'No description set.'}</p>
                 </div>
                 <div
-                  className="rounded-lg bg-primary/10 px-3 py-1 text-sm font-bold text-primary cursor-default"
+                  className="rounded-lg bg-primary/10 px-3 py-1 text-sm font-bold text-primary-700 cursor-default"
                   title={plan.base_price > 0 ? `Base: ${formatCurrency(plan.base_price)} + included module prices` : 'Price is sum of included module prices'}
                 >
                   {formatCurrency(planTotalPrice(plan))}
@@ -319,7 +319,7 @@ export default function PlanManagement() {
                         </div>
                       </div>
                       {addonPrice !== undefined && addonPrice > 0 && (
-                        <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">
+                        <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary-700">
                           {formatCurrency(addonPrice)}
                         </span>
                       )}
@@ -356,7 +356,7 @@ export default function PlanManagement() {
                 <div key={addon.id} className="rounded-lg bg-white p-4 shadow-sm ring-1 ring-neutral-200">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary-700">
                         <i className={addon.icon ?? moduleIcon(addon.module_key)} />
                       </div>
                       <div>

@@ -2454,7 +2454,7 @@ export default function LeadProfile() {
                     {!isEditing && (
                         <button
                             onClick={() => handleStartIndividualEdit(fieldName)}
-                            className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 px-2 py-1.5 text-neutral-600 hover:text-primary rounded hover:bg-neutral-100 shrink-0 cursor-pointer"
+                            className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 px-2 py-1.5 text-neutral-600 hover:text-primary-700 rounded hover:bg-neutral-100 shrink-0 cursor-pointer"
                             title="Edit"
                         >
                             <i className="fas fa-edit text-sm"></i>

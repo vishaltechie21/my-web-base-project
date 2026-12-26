@@ -29,6 +29,15 @@ describe('buildPalette', () => {
     expect(palette['--color-primary-500']).toBe(primary)
   })
 
+  // Screens put primary-700 text on tinted backgrounds, which are darker than primary-50.
+  it.each(ALL_COLORS)('keeps primary-700 readable on every tint of %s', (hex) => {
+    const palette = buildPalette(hex)
+
+    for (const tint of ['100', '200', 'light']) {
+      expect(contrastRatio(palette['--color-primary-700'], palette[`--color-primary-${tint}`])).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
   it.each(ACCENT_PRESETS.map((preset) => preset.hex))('does not change the preset %s', (hex) => {
     expect(ensureReadable(hex)).toBe(hex)
   })

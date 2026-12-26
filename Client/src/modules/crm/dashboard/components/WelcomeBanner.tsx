@@ -191,7 +191,7 @@ export default function WelcomeBanner({
           {isOrderCustom && (
             <button
               onClick={handleResetLayout}
-              className="flex items-center gap-1.5 rounded-xl border border-primary/20 bg-primary/8 px-3 py-2 text-[10px] font-bold text-primary hover:bg-primary/15 transition-colors self-stretch md:self-auto justify-center"
+              className="flex items-center gap-1.5 rounded-xl border border-primary/20 bg-primary/8 px-3 py-2 text-[10px] font-bold text-primary-700 hover:bg-primary/15 transition-colors self-stretch md:self-auto justify-center"
             >
               <i className="fas fa-undo text-[9px]" />
               Reset Layout
