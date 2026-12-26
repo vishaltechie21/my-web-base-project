@@ -12,6 +12,8 @@ import { isHrmsTeamOnly } from "@shared/utils/hrmsTeamOnly";
 import { SessionContextApi } from "@core/auth/sessionContextService";
 import { readStoredSessionRaw } from "@core/http/api";
 import Avatar from "@shared/components/Avatar";
+import { usePortalSettings } from "@hrms/portal/hooks/usePortalSettings";
+import { isEssModuleAllowed } from "@hrms/self-service/utils/essModuleAccess";
 
 type DisabledAttemptHandler = (to?: string) => void;
 
@@ -212,6 +214,7 @@ export default function HRMSSidebarNav({
   isMobile?: boolean;
 }) {
   const { data: profile } = useProfile();
+  const { data: portalSettings } = usePortalSettings();
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const [profileImageOverride, setProfileImageOverride] = useState<string | null | undefined>(undefined);
@@ -2045,14 +2048,49 @@ export default function HRMSSidebarNav({
             <div className="space-y-1">
               <NavItem to="/hrms/me" end={true} icon={<i className="fas fa-home text-xs" />} label="Portal Home" onClick={onNavigate} collapsed={false} iconColorClass="text-primary" {...guardProps} />
               <NavItem to="/hrms/me/profile" icon={<i className="fas fa-user-circle text-xs" />} label="My Profile" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-500" {...guardProps} />
-              <NavItem to="/hrms/me/attendance" icon={<i className="fas fa-calendar-check text-xs" />} label="My Attendance" onClick={onNavigate} collapsed={false} iconColorClass="text-teal-600" {...guardProps} />
-              <NavItem to="/hrms/me/leaves" icon={<i className="fas fa-calendar-times text-xs" />} label="My Leaves" onClick={onNavigate} collapsed={false} iconColorClass="text-amber-500" {...guardProps} />
-              <NavItem to="/hrms/me/documents" icon={<i className="fas fa-folder-open text-xs" />} label="My Documents" onClick={onNavigate} collapsed={false} iconColorClass="text-blue-500" {...guardProps} />
-              <NavItem to="/hrms/me/requests" icon={<i className="fas fa-list-check text-xs" />} label="My Requests" onClick={onNavigate} collapsed={false} iconColorClass="text-purple-500" {...guardProps} />
-              <NavItem to="/hrms/me/helpdesk" icon={<i className="fas fa-headset text-xs" />} label="Helpdesk Support" onClick={onNavigate} collapsed={false} iconColorClass="text-rose-500" {...guardProps} />
-              <NavItem to="/hrms/me/directory" icon={<i className="fas fa-users-rectangle text-xs" />} label="Company Directory" onClick={onNavigate} collapsed={false} iconColorClass="text-emerald-500" {...guardProps} />
-              <NavItem to="/hrms/me/policies" icon={<i className="fas fa-book-bookmark text-xs" />} label="Policies & Handbook" onClick={onNavigate} collapsed={false} iconColorClass="text-teal-500" {...guardProps} />
-              <NavItem to="/hrms/me/settings" icon={<i className="fas fa-sliders-h text-xs" />} label="Preferences" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-500" {...guardProps} />
+              {isEssModuleAllowed(portalSettings, profile?.role, 'attendance') && (
+                <NavItem to="/hrms/me/attendance" icon={<i className="fas fa-calendar-check text-xs" />} label="My Attendance" onClick={onNavigate} collapsed={false} iconColorClass="text-teal-600" {...guardProps} />
+              )}
+              {isEssModuleAllowed(portalSettings, profile?.role, 'leaves') && (
+                <NavItem to="/hrms/me/leaves" icon={<i className="fas fa-calendar-times text-xs" />} label="My Leaves" onClick={onNavigate} collapsed={false} iconColorClass="text-amber-500" {...guardProps} />
+              )}
+              {!isTeamOnlyHrms && isEssModuleAllowed(portalSettings, profile?.role, 'payslips') && (
+                <NavItem to="/hrms/me/pay" icon={<i className="fas fa-wallet text-xs" />} label="My Pay & Loans" onClick={onNavigate} collapsed={false} iconColorClass="text-emerald-600" {...guardProps} />
+              )}
+              {isEssModuleAllowed(portalSettings, profile?.role, 'documents') && (
+                <NavItem to="/hrms/me/documents" icon={<i className="fas fa-folder-open text-xs" />} label="My Documents" onClick={onNavigate} collapsed={false} iconColorClass="text-blue-500" {...guardProps} />
+              )}
+              {isEssModuleAllowed(portalSettings, profile?.role, 'requests') && (
+                <NavItem to="/hrms/me/requests" icon={<i className="fas fa-list-check text-xs" />} label="My Requests" onClick={onNavigate} collapsed={false} iconColorClass="text-purple-500" {...guardProps} />
+              )}
+              {isEssModuleAllowed(portalSettings, profile?.role, 'helpdesk') && (
+                <NavItem to="/hrms/me/helpdesk" icon={<i className="fas fa-headset text-xs" />} label="Helpdesk Support" onClick={onNavigate} collapsed={false} iconColorClass="text-rose-500" {...guardProps} />
+              )}
+              {isEssModuleAllowed(portalSettings, profile?.role, 'directory') && (
+                <NavItem to="/hrms/me/directory" icon={<i className="fas fa-users-rectangle text-xs" />} label="Company Directory" onClick={onNavigate} collapsed={false} iconColorClass="text-emerald-500" {...guardProps} />
+              )}
+              {isEssModuleAllowed(portalSettings, profile?.role, 'policies') && (
+                <NavItem to="/hrms/me/policies" icon={<i className="fas fa-book-bookmark text-xs" />} label="Policies & Handbook" onClick={onNavigate} collapsed={false} iconColorClass="text-teal-500" {...guardProps} />
+              )}
+              {isEssModuleAllowed(portalSettings, profile?.role, 'resignation') && (
+                <NavItem to="/hrms/me/resignation" icon={<i className="fas fa-door-open text-xs" />} label="Resignation & Exit" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-500" {...guardProps} />
+              )}
+              {(isAdministrator || isOrganization || isHr || isManager || hasTeamVisibility(profile)) && (
+                <>
+                  <div className="pt-2 mt-2 border-t border-neutral-100/80 px-3 text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-400">
+                    Manager & Approvals
+                  </div>
+                  {isEssModuleAllowed(portalSettings, profile?.role, 'team') && (
+                    <NavItem to="/hrms/me/team" icon={<i className="fas fa-users text-xs" />} label="My Team" onClick={onNavigate} collapsed={false} iconColorClass="text-teal-600" {...guardProps} />
+                  )}
+                  {isEssModuleAllowed(portalSettings, profile?.role, 'approvals') && (
+                    <NavItem to="/hrms/me/approvals" icon={<i className="fas fa-inbox text-xs" />} label="Approvals Inbox" onClick={onNavigate} collapsed={false} iconColorClass="text-amber-600" {...guardProps} />
+                  )}
+                </>
+              )}
+              <div className="pt-2 mt-2 border-t border-neutral-100/80">
+                <NavItem to="/hrms/me/settings" icon={<i className="fas fa-sliders-h text-xs" />} label="Preferences" onClick={onNavigate} collapsed={false} iconColorClass="text-neutral-500" {...guardProps} />
+              </div>
             </div>
           )}
 

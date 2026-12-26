@@ -31,7 +31,7 @@ const MONTH_SHORT = [
   'Dec',
 ];
 
-export default function MySalary() {
+export default function MySalary({ embedded = false }: { embedded?: boolean } = {}) {
   const { data: profile, loading: profileLoading } = useProfile();
   const { organizationId, loading: orgLoading } = useHRMSOrganization();
   const [tab, setTab] = useState<'payslips' | 'simulator'>('payslips');
@@ -80,12 +80,8 @@ export default function MySalary() {
     : 'Not Assigned';
 
   return (
-    <div className="mx-auto w-full max-w-7xl pt-0 pb-6 space-y-4">
-      <PageBanner
-        title="My Monthly Salary & Payslips"
-        subtitle={`Compensation package, attendance-adjusted monthly salary breakup & downloadable PDF payslips for ${profile.name}`}
-        icon={<i className="fas fa-wallet text-[#0D9488]" />}
-      >
+    <div className={embedded ? 'w-full space-y-4' : 'mx-auto w-full max-w-7xl pt-0 pb-6 space-y-4'}>
+      {embedded ? (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           <StatCard
             minimal
@@ -116,7 +112,44 @@ export default function MySalary() {
             color="amber"
           />
         </div>
-      </PageBanner>
+      ) : (
+        <PageBanner
+          title="My Monthly Salary & Payslips"
+          subtitle={`Compensation package, attendance-adjusted monthly salary breakup & downloadable PDF payslips for ${profile.name}`}
+          icon={<i className="fas fa-wallet text-[#0D9488]" />}
+        >
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <StatCard
+              minimal
+              title="Latest Net Pay"
+              value={latestPayslip ? `₹${Math.round(latestPayslip.net_pay || 0).toLocaleString('en-IN')}` : '—'}
+              subtext={latestMonthLabel}
+              color="emerald"
+            />
+            <StatCard
+              minimal
+              title="Latest Gross Earnings"
+              value={latestPayslip ? `₹${Math.round(latestPayslip.gross || 0).toLocaleString('en-IN')}` : '—'}
+              subtext={latestPayslip ? `${latestPayslip.paid_days} paid days` : 'Pending first run'}
+              color="primary"
+            />
+            <StatCard
+              minimal
+              title="Assigned Package"
+              value={packageValue}
+              subtext={assignment?.structure?.name || 'Awaiting HR assignment'}
+              color="info"
+            />
+            <StatCard
+              minimal
+              title="Released Payslips"
+              value={payslips.length}
+              subtext="Ready for preview & PDF"
+              color="amber"
+            />
+          </div>
+        </PageBanner>
+      )}
 
       {/* Switcher */}
       <div className="bg-white rounded-2xl border border-neutral-200/80 p-1.5 inline-flex items-center gap-1 shadow-2xs">

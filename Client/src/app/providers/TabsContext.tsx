@@ -236,6 +236,10 @@ function resolveRouteInfo(path: string): { title: string; icon: string } {
   if (normalizedPath === '/hrms/me/directory') return { title: 'Company Directory', icon: 'fas fa-users-rectangle' }
   if (normalizedPath === '/hrms/me/policies') return { title: 'Policies & Handbook', icon: 'fas fa-book-bookmark' }
   if (normalizedPath === '/hrms/me/settings') return { title: 'Preferences', icon: 'fas fa-sliders-h' }
+if (normalizedPath === '/hrms/me/pay') return { title: 'My Pay & Loans', icon: 'fas fa-wallet' }
+if (normalizedPath === '/hrms/me/resignation') return { title: 'Resignation & Exit', icon: 'fas fa-door-open' }
+if (normalizedPath === '/hrms/me/team') return { title: 'My Team', icon: 'fas fa-users' }
+if (normalizedPath === '/hrms/me/approvals') return { title: 'Approvals Inbox', icon: 'fas fa-inbox' }
 
   // Accounts Routes
   if (normalizedPath.startsWith('/accounts')) return { title: 'Accounts', icon: 'fas fa-file-invoice-dollar' }

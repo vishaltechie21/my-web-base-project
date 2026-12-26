@@ -1,8 +1,9 @@
 import { useState, useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useProfile } from '@shared/hooks/useProfile'
 import { LeaveService } from '@hrms/leaves/api/leaveService'
 import { SupportTicketService } from '@shared/api/supportTicketService'
+import { EssService } from '../api/essService'
 import type { LeaveRequest } from '@hrms/types'
 import type { SupportTicket } from '@shared/types/ticket'
 import PageHeader from '@shared/components/ui/PageHeader'
@@ -10,13 +11,15 @@ import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable
 import { StatCardRow } from '@shared/components/StatCards'
 import StatusBadge from '@shared/components/ui/StatusBadge'
 import { EmptyState } from '@shared/components/ui/EmptyState'
-import { Modal } from '@shared/components/ui'
+import { Button, Modal } from '@shared/components/ui'
+import { toast } from 'sonner'
 
-export type UnifiedRequestType = 'leave' | 'ticket' | 'attendance' | 'profile'
+export type UnifiedRequestType = 'leave' | 'regularisation' | 'profile' | 'loan' | 'ticket' | 'resignation'
 export type UnifiedStatus = 'pending' | 'approved' | 'rejected' | 'in_progress' | 'cancelled'
 
 export interface UnifiedRequest {
   id: string
+  rawId: string
   referenceId: string
   type: UnifiedRequestType
   title: string
@@ -26,11 +29,19 @@ export interface UnifiedRequest {
   status: UnifiedStatus
   reason?: string
   approver?: string
-  priority?: string
+}
+
+const STATUS_META: Record<UnifiedStatus, { tone: 'teal' | 'amber' | 'rose' | 'neutral' | 'blue'; label: string }> = {
+  pending: { tone: 'amber', label: 'Pending' },
+  in_progress: { tone: 'blue', label: 'In Review' },
+  approved: { tone: 'teal', label: 'Approved / Closed' },
+  rejected: { tone: 'rose', label: 'Rejected' },
+  cancelled: { tone: 'neutral', label: 'Cancelled' },
 }
 
 export default function MyRequests() {
   const { data: profile } = useProfile()
+  const queryClient = useQueryClient()
   const [selectedType, setSelectedType] = useState<UnifiedRequestType | 'all'>('all')
   const [selectedStatus, setSelectedStatus] = useState<UnifiedStatus | 'all'>('all')
   const [searchQuery, setSearchQuery] = useState('')
@@ -38,7 +49,6 @@ export default function MyRequests() {
 
   const leaveService = useMemo(() => (profile ? new LeaveService(profile) : null), [profile])
 
-  // 1. Fetch Leaves
   const { data: leaves = [], isLoading: leavesLoading } = useQuery<LeaveRequest[]>({
     queryKey: ['my-leaves-requests', profile?.id],
     queryFn: async () => {
@@ -51,7 +61,6 @@ export default function MyRequests() {
     enabled: Boolean(profile?.id && leaveService),
   })
 
-  // 2. Fetch Support Tickets
   const { data: tickets = [], isLoading: ticketsLoading } = useQuery<SupportTicket[]>({
     queryKey: ['my-tickets-requests', profile?.id],
     queryFn: async () => {
@@ -61,13 +70,28 @@ export default function MyRequests() {
     enabled: Boolean(profile?.id),
   })
 
-  const isLoading = leavesLoading || ticketsLoading
+  const withdrawMutation = useMutation({
+    mutationFn: async (req: UnifiedRequest) => {
+      if (req.type === 'leave' && leaveService) {
+        await leaveService.cancelLeaveRequest(req.rawId)
+      } else {
+        await EssService.withdrawRequest(req.rawId)
+      }
+    },
+    onSuccess: () => {
+      toast.success('Request withdrawn')
+      setActiveRequest(null)
+      queryClient.invalidateQueries({ queryKey: ['my-leaves-requests'] })
+      queryClient.invalidateQueries({ queryKey: ['my-tickets-requests'] })
+      queryClient.invalidateQueries({ queryKey: ['ess-regularisations'] })
+      queryClient.invalidateQueries({ queryKey: ['ess-profile-requests'] })
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Failed to withdraw request'),
+  })
 
-  // 3. Unify into a single normalized data stream
   const allRequests = useMemo<UnifiedRequest[]>(() => {
     const list: UnifiedRequest[] = []
 
-    // Map Leaves
     leaves.forEach((l) => {
       let status: UnifiedStatus = 'pending'
       if (l.status === 'approved') status = 'approved'
@@ -76,6 +100,7 @@ export default function MyRequests() {
 
       list.push({
         id: `leave-${l.id}`,
+        rawId: l.id,
         referenceId: `LV-${l.id.slice(0, 6).toUpperCase()}`,
         type: 'leave',
         title: l.leave_type?.name || 'Leave Request',
@@ -88,33 +113,43 @@ export default function MyRequests() {
       })
     })
 
-    // Map Tickets
     tickets.forEach((t) => {
+      const tags = Array.isArray((t as unknown as { tags?: string[] }).tags)
+        ? ((t as unknown as { tags: string[] }).tags)
+        : []
+      const type: UnifiedRequestType = tags.includes('regularisation')
+        ? 'regularisation'
+        : tags.includes('profile_change')
+        ? 'profile'
+        : tags.includes('loan_request')
+        ? 'loan'
+        : tags.includes('resignation')
+        ? 'resignation'
+        : 'ticket'
+
       let status: UnifiedStatus = 'pending'
       if (t.status === 'resolved' || t.status === 'closed') status = 'approved'
-      else if (t.status === 'in_progress') status = 'in_progress'
+      else if (t.status === 'in_progress' || t.status === 'read') status = 'in_progress'
       else if (t.status === 'cancelled') status = 'cancelled'
 
       list.push({
         id: `ticket-${t.id}`,
+        rawId: t.id,
         referenceId: t.ticket_number || `TKT-${t.id.slice(0, 6).toUpperCase()}`,
-        type: 'ticket',
+        type,
         title: t.subject,
-        category: t.category || 'Helpdesk',
+        category: type === 'ticket' ? t.category || 'Helpdesk' : type.replace('_', ' '),
         appliedDate: t.created_at,
-        periodOrDetail: `Priority: ${t.priority.toUpperCase()}`,
+        periodOrDetail: `Priority: ${String(t.priority || 'medium').toUpperCase()}`,
         status,
         reason: t.description,
-        priority: t.priority,
-        approver: t.assignee?.name || 'Support Queue',
+        approver: t.assignee?.name || 'HR / Support Queue',
       })
     })
 
-    // Sort newest first
     return list.sort((a, b) => new Date(b.appliedDate).getTime() - new Date(a.appliedDate).getTime())
   }, [leaves, tickets])
 
-  // Filtered requests
   const filteredRequests = useMemo(() => {
     return allRequests.filter((item) => {
       const matchesType = selectedType === 'all' || item.type === selectedType
@@ -128,16 +163,13 @@ export default function MyRequests() {
     })
   }, [allRequests, selectedType, selectedStatus, searchQuery])
 
-  // Stats
-  const stats = useMemo(() => {
-    const total = allRequests.length
-    const pending = allRequests.filter((r) => r.status === 'pending').length
-    const inProgress = allRequests.filter((r) => r.status === 'in_progress').length
-    const approved = allRequests.filter((r) => r.status === 'approved').length
-    return { total, pending, inProgress, approved }
-  }, [allRequests])
+  const stats = useMemo(() => ({
+    total: allRequests.length,
+    pending: allRequests.filter((r) => r.status === 'pending').length,
+    inProgress: allRequests.filter((r) => r.status === 'in_progress').length,
+    approved: allRequests.filter((r) => r.status === 'approved').length,
+  }), [allRequests])
 
-  // Table Columns
   const columns: DataTableColumn<UnifiedRequest>[] = [
     {
       key: 'referenceId',
@@ -150,19 +182,21 @@ export default function MyRequests() {
     },
     {
       key: 'type',
-      header: 'Type & Module',
+      header: 'Type',
       cell: (row: UnifiedRequest) => {
-        const typeConfig: Record<UnifiedRequestType, { icon: string; tone: 'teal' | 'blue' | 'purple' | 'amber'; label: string }> = {
+        const cfg: Record<UnifiedRequestType, { icon: string; tone: 'teal' | 'blue' | 'purple' | 'amber' | 'neutral'; label: string }> = {
           leave: { icon: 'fa-regular fa-calendar-check', tone: 'teal', label: 'Leave' },
+          regularisation: { icon: 'fa-regular fa-clock', tone: 'amber', label: 'Regularisation' },
+          profile: { icon: 'fa-regular fa-user', tone: 'purple', label: 'Profile Change' },
+          loan: { icon: 'fa-solid fa-hand-holding-dollar', tone: 'blue', label: 'Loan / Advance' },
+          resignation: { icon: 'fa-solid fa-door-open', tone: 'neutral', label: 'Resignation' },
           ticket: { icon: 'fa-solid fa-headset', tone: 'blue', label: 'Helpdesk' },
-          attendance: { icon: 'fa-regular fa-clock', tone: 'amber', label: 'Attendance' },
-          profile: { icon: 'fa-regular fa-user', tone: 'purple', label: 'Profile' },
         }
-        const cfg = typeConfig[row.type] || { icon: 'fa-regular fa-file', tone: 'teal', label: row.type }
+        const c = cfg[row.type]
         return (
           <div className="flex items-center gap-2">
-            <i className={`${cfg.icon} text-xs text-neutral-400`} />
-            <StatusBadge label={cfg.label} tone={cfg.tone} />
+            <i className={`${c.icon} text-xs text-neutral-400`} />
+            <StatusBadge label={c.label} tone={c.tone} />
           </div>
         )
       },
@@ -181,26 +215,14 @@ export default function MyRequests() {
       key: 'appliedDate',
       header: 'Submitted',
       cell: (row: UnifiedRequest) => (
-        <span className="text-xs text-neutral-600">
-          {new Date(row.appliedDate).toLocaleDateString(undefined, {
-            month: 'short',
-            day: 'numeric',
-          })}
-        </span>
+        <span className="text-xs text-neutral-600">{new Date(row.appliedDate).toLocaleDateString()}</span>
       ),
     },
     {
       key: 'status',
       header: 'Status',
       cell: (row: UnifiedRequest) => {
-        const statusMap: Record<UnifiedStatus, { tone: 'teal' | 'amber' | 'rose' | 'neutral' | 'blue'; label: string }> = {
-          pending: { tone: 'amber', label: 'Pending' },
-          in_progress: { tone: 'blue', label: 'In Review' },
-          approved: { tone: 'teal', label: 'Approved' },
-          rejected: { tone: 'rose', label: 'Rejected' },
-          cancelled: { tone: 'neutral', label: 'Cancelled' },
-        }
-        const s = statusMap[row.status] || { tone: 'neutral', label: row.status }
+        const s = STATUS_META[row.status]
         return <StatusBadge label={s.label} tone={s.tone} />
       },
     },
@@ -212,7 +234,7 @@ export default function MyRequests() {
         <button
           type="button"
           onClick={() => setActiveRequest(row)}
-          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-teal-600 hover:bg-teal-50:bg-teal-950/30 rounded-lg transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-teal-600 hover:bg-teal-50 rounded-lg transition-colors cursor-pointer"
         >
           <i className="fa-regular fa-eye text-xs" />
           <span>View</span>
@@ -225,79 +247,46 @@ export default function MyRequests() {
     <div className="space-y-6">
       <PageHeader
         title="My Requests"
-        subtitle="Track real-time status of all your submitted leave applications and support tickets."
+        subtitle="Track all leaves, regularisations, profile changes, loans, resignations, and helpdesk tickets."
         icon="fas fa-list-check"
       />
 
-      {/* Stat Cards */}
       <StatCardRow
         items={[
-          {
-            key: 'total',
-            title: 'Total Requests',
-            value: stats.total,
-            icon: 'fa-regular fa-folder',
-            variant: 'primary',
-            subtext: 'Lifetime submitted',
-          },
-          {
-            key: 'pending',
-            title: 'Pending Approval',
-            value: stats.pending,
-            icon: 'fa-regular fa-clock',
-            variant: stats.pending > 0 ? 'warning' : 'info',
-            subtext: 'Awaiting reviewer action',
-          },
-          {
-            key: 'in-progress',
-            title: 'In Progress',
-            value: stats.inProgress,
-            icon: 'fa-solid fa-arrows-rotate',
-            variant: 'info',
-            subtext: 'Under active review',
-          },
-          {
-            key: 'approved',
-            title: 'Approved / Closed',
-            value: stats.approved,
-            icon: 'fa-regular fa-circle-check',
-            variant: 'success',
-            subtext: 'Successfully completed',
-          },
+          { key: 'total', title: 'Total Requests', value: stats.total, icon: 'fa-regular fa-folder', variant: 'primary', subtext: 'All modules' },
+          { key: 'pending', title: 'Pending', value: stats.pending, icon: 'fa-regular fa-clock', variant: stats.pending > 0 ? 'warning' : 'info', subtext: 'Awaiting review' },
+          { key: 'in-progress', title: 'In Progress', value: stats.inProgress, icon: 'fa-solid fa-arrows-rotate', variant: 'info', subtext: 'Active review' },
+          { key: 'approved', title: 'Approved / Closed', value: stats.approved, icon: 'fa-regular fa-circle-check', variant: 'success', subtext: 'Completed' },
         ]}
       />
 
-      {/* Filter and Table Container */}
       <div className="bg-white rounded-xl border border-neutral-200/80 shadow-2xs p-4 sm:p-6 space-y-4">
-        {/* Top Controls: Type Tabs, Status Filter, Search */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          {/* Request Type Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-2 lg:pb-0 scrollbar-none">
-            {[
-              { label: 'All Requests', value: 'all' },
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-2 lg:pb-0">
+            {([
+              { label: 'All', value: 'all' },
               { label: 'Leaves', value: 'leave' },
-              { label: 'Helpdesk Tickets', value: 'ticket' },
-            ].map((tab) => {
-              const active = selectedType === tab.value
-              return (
-                <button
-                  key={tab.value}
-                  type="button"
-                  onClick={() => setSelectedType(tab.value as UnifiedRequestType | 'all')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
-                    active
-                      ? 'bg-teal-600 text-white shadow-xs'
-                      : 'bg-neutral-100 text-neutral-600 hover'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              )
-            })}
+              { label: 'Regularisation', value: 'regularisation' },
+              { label: 'Profile', value: 'profile' },
+              { label: 'Loans', value: 'loan' },
+              { label: 'Helpdesk', value: 'ticket' },
+            ] as const).map((tab) => (
+              <button
+                key={tab.value}
+                type="button"
+                onClick={() => setSelectedType(tab.value)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                  selectedType === tab.value
+                    ? 'bg-teal-600 text-white shadow-xs'
+                    : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
 
           <div className="flex items-center gap-2.5">
-            {/* Status Selector */}
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value as UnifiedStatus | 'all')}
@@ -306,12 +295,11 @@ export default function MyRequests() {
               <option value="all">All Statuses</option>
               <option value="pending">Pending</option>
               <option value="in_progress">In Progress</option>
-              <option value="approved">Approved / Resolved</option>
+              <option value="approved">Approved / Closed</option>
               <option value="rejected">Rejected</option>
               <option value="cancelled">Cancelled</option>
             </select>
 
-            {/* Search Input */}
             <div className="relative w-48 sm:w-60">
               <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs" />
               <input
@@ -325,77 +313,70 @@ export default function MyRequests() {
           </div>
         </div>
 
-        {/* Rich DataTable */}
         <DataTable
           columns={columns}
           data={filteredRequests}
-          loading={isLoading}
+          loading={leavesLoading || ticketsLoading}
           keyExtractor={(item: UnifiedRequest) => item.id}
           emptyState={
             <EmptyState
               icon="fa-regular fa-clipboard"
               title="No requests found"
-              description="You have not submitted any requests matching your selected filters."
+              description="No requests match your selected filters."
             />
           }
         />
       </div>
 
-      {/* Request Details Responsive Modal */}
       {activeRequest && (
         <Modal
           isOpen
           onClose={() => setActiveRequest(null)}
           title={activeRequest.title}
-          subtitle={<>Reference ID: {activeRequest.referenceId}</>}
+          subtitle={`Reference ID: ${activeRequest.referenceId}`}
           size="md"
-          closeOnBackdrop={false}
         >
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3 p-3 rounded-lg bg-neutral-50 text-xs">
               <div>
-                <p className="text-neutral-400">Request Type</p>
-                <p className="font-semibold text-neutral-900 capitalize mt-0.5">
-                  {activeRequest.type} ({activeRequest.category})
-                </p>
+                <p className="text-neutral-400">Type</p>
+                <p className="font-semibold text-neutral-900 capitalize mt-0.5">{activeRequest.type}</p>
               </div>
               <div>
-                <p className="text-neutral-400">Applied Date</p>
-                <p className="font-semibold text-neutral-900 mt-0.5">
-                  {new Date(activeRequest.appliedDate).toLocaleString()}
-                </p>
+                <p className="text-neutral-400">Submitted</p>
+                <p className="font-semibold text-neutral-900 mt-0.5">{new Date(activeRequest.appliedDate).toLocaleString()}</p>
               </div>
               <div>
                 <p className="text-neutral-400">Status</p>
                 <div className="mt-1">
-                  <StatusBadge label={activeRequest.status.toUpperCase()} tone="teal" />
+                  <StatusBadge label={STATUS_META[activeRequest.status].label} tone={STATUS_META[activeRequest.status].tone} />
                 </div>
               </div>
               <div>
-                <p className="text-neutral-400">Reviewer / Approver</p>
-                <p className="font-semibold text-neutral-900 mt-0.5">
-                  {activeRequest.approver || '—'}
-                </p>
+                <p className="text-neutral-400">Reviewer</p>
+                <p className="font-semibold text-neutral-900 mt-0.5">{activeRequest.approver || '—'}</p>
               </div>
             </div>
 
             {activeRequest.reason && (
               <div className="p-3 rounded-lg bg-neutral-50 text-xs space-y-1">
-                <p className="font-semibold text-neutral-700">Reason / Description:</p>
-                <p className="text-neutral-600 whitespace-pre-wrap leading-relaxed">
-                  {activeRequest.reason}
-                </p>
+                <p className="font-semibold text-neutral-700">Details</p>
+                <p className="text-neutral-600 whitespace-pre-wrap leading-relaxed">{activeRequest.reason}</p>
               </div>
             )}
 
-            <div className="flex justify-end pt-2">
-              <button
-                type="button"
-                onClick={() => setActiveRequest(null)}
-                className="px-4 py-2 rounded-lg text-xs font-semibold text-neutral-600 hover transition cursor-pointer"
-              >
-                Close
-              </button>
+            <div className="flex justify-end gap-2 pt-2">
+              {activeRequest.status === 'pending' && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={withdrawMutation.isPending}
+                  onClick={() => withdrawMutation.mutate(activeRequest)}
+                >
+                  Withdraw Request
+                </Button>
+              )}
+              <Button size="sm" onClick={() => setActiveRequest(null)}>Close</Button>
             </div>
           </div>
         </Modal>
