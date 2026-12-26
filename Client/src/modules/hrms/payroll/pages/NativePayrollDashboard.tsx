@@ -137,14 +137,14 @@ export default function NativePayrollDashboard() {
         <PageBanner
           title="Payroll Dashboard"
           subtitle={`${organization?.name || 'Organization'} — Monthly Payout Health, Approval Queue & Compliance Overview`}
-          icon={<i className="fas fa-chart-pie text-[#0D9488]" />}
+          icon={<i className="fas fa-chart-pie text-primary" />}
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <PayrollPeriodPicker month={month} year={year} onChange={setMonthYear} />
               <button
                 type="button"
                 onClick={() => navigate(buildPayrollPath('/hrms/payroll/monthly-run', month, year))}
-                className="px-3.5 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-dark text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer"
               >
                 <i className="fas fa-play-circle" />
                 <span>{kpis.selectedRun ? 'Continue Monthly Run' : 'Start Monthly Run'}</span>
@@ -233,8 +233,8 @@ export default function NativePayrollDashboard() {
                     }
                     className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                       isDone
-                        ? 'bg-[#F4FBF9] border-[#0D9488]/40 text-[#0D9488] hover:bg-[#E7F7F3]'
-                        : 'bg-neutral-50/70 border-neutral-200 text-neutral-600 hover:bg-[#F4FBF9] hover:border-[#E2F2EE]'
+                        ? 'bg-primary-50 border-primary/40 text-primary hover:bg-[#E7F7F3]'
+                        : 'bg-neutral-50/70 border-neutral-200 text-neutral-600 hover:bg-primary-50 hover:border-primary-100'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
@@ -269,8 +269,8 @@ export default function NativePayrollDashboard() {
                   ₹{Math.round(kpis.selectedRun?.total_contributions || 0).toLocaleString('en-IN')}
                 </div>
               </div>
-              <div className="p-3 rounded-xl bg-[#F4FBF9] border border-[#E2F2EE]">
-                <div className="text-[10px] font-bold uppercase text-[#0D9488]">Processed Staff</div>
+              <div className="p-3 rounded-xl bg-primary-50 border border-primary-100">
+                <div className="text-[10px] font-bold uppercase text-primary">Processed Staff</div>
                 <div className="text-sm font-extrabold text-neutral-900 font-mono mt-0.5">
                   {kpis.selectedRun?.employee_count || 0}
                 </div>
@@ -363,10 +363,10 @@ export default function NativePayrollDashboard() {
                   key={card.title}
                   type="button"
                   onClick={() => navigate(card.to)}
-                  className="p-2.5 rounded-xl border border-neutral-200/80 hover:border-[#0D9488] hover:bg-[#F4FBF9] transition-all text-left flex items-center justify-between gap-3 cursor-pointer group"
+                  className="p-2.5 rounded-xl border border-neutral-200/80 hover:border-primary hover:bg-primary-50 transition-all text-left flex items-center justify-between gap-3 cursor-pointer group"
                 >
                   <div className="flex items-start gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-[#F4FBF9] border border-[#E2F2EE] text-[#0D9488] flex items-center justify-center shrink-0 group-hover:bg-white">
+                    <div className="w-8 h-8 rounded-lg bg-primary-50 border border-primary-100 text-primary flex items-center justify-center shrink-0 group-hover:bg-white">
                       <i className={`${card.icon} text-xs`} />
                     </div>
                     <div className="min-w-0">
@@ -381,7 +381,7 @@ export default function NativePayrollDashboard() {
                       <div className="text-[11px] text-neutral-500 truncate">{card.desc}</div>
                     </div>
                   </div>
-                  <i className="fas fa-chevron-right text-[10px] text-neutral-300 group-hover:text-[#0D9488]" />
+                  <i className="fas fa-chevron-right text-[10px] text-neutral-300 group-hover:text-primary" />
                 </button>
               ))}
             </div>
@@ -406,7 +406,7 @@ export default function NativePayrollDashboard() {
               <button
                 type="button"
                 onClick={() => navigate(buildPayrollPath('/hrms/payroll/monthly-run', month, year))}
-                className="px-4 py-2 rounded-xl bg-[#0D9488] text-white font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-primary text-white font-semibold cursor-pointer"
               >
                 Start {MONTH_NAMES[month - 1]} {year} Payroll Run
               </button>
@@ -415,7 +415,7 @@ export default function NativePayrollDashboard() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#F4FBF9] border-b border-[#E2F2EE] text-[11px] font-bold uppercase tracking-wider text-neutral-600">
+                  <tr className="bg-primary-50 border-b border-primary-100 text-[11px] font-bold uppercase tracking-wider text-neutral-600">
                     <th className="py-2.5 px-4">Period</th>
                     <th className="py-2.5 px-3 text-center">Employees</th>
                     <th className="py-2.5 px-3 text-right">Earned Gross</th>
@@ -453,7 +453,7 @@ export default function NativePayrollDashboard() {
                             <button
                               type="button"
                               onClick={() => navigate(buildPayrollPath('/hrms/payroll/monthly-run', r.month, r.year))}
-                              className="px-2.5 py-1 rounded-lg bg-[#F4FBF9] hover:bg-[#E7F7F3] border border-[#E2F2EE] text-[#0D9488] text-[11px] font-semibold cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg bg-primary-50 hover:bg-[#E7F7F3] border border-primary-100 text-primary text-[11px] font-semibold cursor-pointer"
                             >
                               Run
                             </button>

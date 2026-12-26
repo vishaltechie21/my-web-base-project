@@ -287,13 +287,13 @@ export default function EmployeeSalaryPage() {
         <PageBanner
           title="Employee Salary Management"
           subtitle={`${organization?.name || 'Organization'} — Assign Structures, Manage Admin Approvals & Track Compensation Revisions`}
-          icon={<i className="fas fa-user-check text-[#0D9488]" />}
+          icon={<i className="fas fa-user-check text-primary" />}
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setSimulatorOpen(true)}
-                className="px-3.5 py-2 rounded-xl bg-white hover:bg-[#F4FBF9] border border-[#E2F2EE] text-[#0D9488] text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-white hover:bg-primary-50 border border-primary-100 text-primary text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer"
               >
                 <i className="fas fa-calculator" />
                 <span>CTC Simulator</span>
@@ -303,7 +303,7 @@ export default function EmployeeSalaryPage() {
                   type="button"
                   onClick={() => setNewRevisionModalOpen(true)}
                   disabled={structures.length === 0}
-                  className="px-3.5 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50"
+                  className="px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-dark text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50"
                 >
                   <i className="fas fa-plus" />
                   <span>Assign / Revise Salary</span>
@@ -355,8 +355,8 @@ export default function EmployeeSalaryPage() {
             onClick={() => setTab('assign')}
             className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
               activeTab === 'assign'
-                ? 'bg-[#0D9488] text-white shadow-xs'
-                : 'text-neutral-600 hover:bg-[#F4FBF9] hover:text-[#0D9488]'
+                ? 'bg-primary text-white shadow-xs'
+                : 'text-neutral-600 hover:bg-primary-50 hover:text-primary'
             }`}
           >
             <i className="fas fa-user-plus text-[11px]" />
@@ -368,8 +368,8 @@ export default function EmployeeSalaryPage() {
             onClick={() => setTab('approve')}
             className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
               activeTab === 'approve'
-                ? 'bg-[#0D9488] text-white shadow-xs'
-                : 'text-neutral-600 hover:bg-[#F4FBF9] hover:text-[#0D9488]'
+                ? 'bg-primary text-white shadow-xs'
+                : 'text-neutral-600 hover:bg-primary-50 hover:text-primary'
             }`}
           >
             <i className="fas fa-user-shield text-[11px]" />
@@ -378,7 +378,7 @@ export default function EmployeeSalaryPage() {
               <span
                 className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
                   activeTab === 'approve'
-                    ? 'bg-white text-[#0D9488]'
+                    ? 'bg-white text-primary'
                     : 'bg-amber-100 text-amber-800'
                 }`}
               >
@@ -392,8 +392,8 @@ export default function EmployeeSalaryPage() {
             onClick={() => setTab('revisions')}
             className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
               activeTab === 'revisions'
-                ? 'bg-[#0D9488] text-white shadow-xs'
-                : 'text-neutral-600 hover:bg-[#F4FBF9] hover:text-[#0D9488]'
+                ? 'bg-primary text-white shadow-xs'
+                : 'text-neutral-600 hover:bg-primary-50 hover:text-primary'
             }`}
           >
             <i className="fas fa-history text-[11px]" />
@@ -418,7 +418,7 @@ export default function EmployeeSalaryPage() {
         {activeTab === 'approve' && (
           <div className="space-y-4">
             <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-2xs overflow-hidden">
-              <div className="px-4 py-3 bg-[#F4FBF9] border-b border-[#E2F2EE] flex flex-wrap items-center justify-between gap-2">
+              <div className="px-4 py-3 bg-primary-50 border-b border-primary-100 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-bold text-neutral-900">
                     Pending Admin Approvals ({pendingAssignments.length})
@@ -488,7 +488,7 @@ export default function EmployeeSalaryPage() {
                                       : prev.filter((x) => x !== item.id)
                                   )
                                 }
-                                className="mt-1 rounded text-[#0D9488] cursor-pointer"
+                                className="mt-1 rounded text-primary cursor-pointer"
                               />
                             )}
                             <div>
@@ -553,9 +553,9 @@ export default function EmployeeSalaryPage() {
                         </div>
 
                         {isExpanded && breakdown && (
-                          <div className="ml-0 sm:ml-7 p-3.5 rounded-xl bg-[#F4FBF9] border border-[#E2F2EE] space-y-2.5 text-xs">
+                          <div className="ml-0 sm:ml-7 p-3.5 rounded-xl bg-primary-50 border border-primary-100 space-y-2.5 text-xs">
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                              <div className="bg-white p-2 rounded-lg border border-[#E2F2EE]">
+                              <div className="bg-white p-2 rounded-lg border border-primary-100">
                                 <div className="text-[10px] uppercase text-neutral-400 font-bold">
                                   Monthly Gross
                                 </div>
@@ -563,7 +563,7 @@ export default function EmployeeSalaryPage() {
                                   ₹{Math.round(breakdown.gross).toLocaleString('en-IN')}
                                 </div>
                               </div>
-                              <div className="bg-white p-2 rounded-lg border border-[#E2F2EE]">
+                              <div className="bg-white p-2 rounded-lg border border-primary-100">
                                 <div className="text-[10px] uppercase text-neutral-400 font-bold">
                                   Deductions
                                 </div>
@@ -571,7 +571,7 @@ export default function EmployeeSalaryPage() {
                                   ₹{Math.round(breakdown.totalDeductions).toLocaleString('en-IN')}
                                 </div>
                               </div>
-                              <div className="bg-white p-2 rounded-lg border border-[#E2F2EE]">
+                              <div className="bg-white p-2 rounded-lg border border-primary-100">
                                 <div className="text-[10px] uppercase text-neutral-400 font-bold">
                                   Employer Share
                                 </div>
@@ -579,8 +579,8 @@ export default function EmployeeSalaryPage() {
                                   ₹{Math.round(breakdown.totalContributions).toLocaleString('en-IN')}
                                 </div>
                               </div>
-                              <div className="bg-white p-2 rounded-lg border border-[#0D9488]/30">
-                                <div className="text-[10px] uppercase text-[#0D9488] font-bold">
+                              <div className="bg-white p-2 rounded-lg border border-primary/30">
+                                <div className="text-[10px] uppercase text-primary font-bold">
                                   Monthly Net Take-Home
                                 </div>
                                 <div className="font-mono font-extrabold text-emerald-700">
@@ -657,7 +657,7 @@ export default function EmployeeSalaryPage() {
                   value={revisionSearch}
                   onChange={(e) => setRevisionSearch(e.target.value)}
                   placeholder="Search revisions by employee, structure, or revision note..."
-                  className="w-full pl-8 pr-3 py-1.5 text-xs border border-neutral-200 rounded-lg focus:outline-none focus:border-[#0D9488]"
+                  className="w-full pl-8 pr-3 py-1.5 text-xs border border-neutral-200 rounded-lg focus:outline-none focus:border-primary"
                 />
               </div>
 
@@ -666,7 +666,7 @@ export default function EmployeeSalaryPage() {
                   type="button"
                   onClick={() => setNewRevisionModalOpen(true)}
                   disabled={structures.length === 0}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                  className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                 >
                   + Issue Salary Revision
                 </button>
@@ -682,7 +682,7 @@ export default function EmployeeSalaryPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-[#F4FBF9] border-b border-[#E2F2EE] text-[11px] font-bold uppercase tracking-wider text-neutral-600">
+                      <tr className="bg-primary-50 border-b border-primary-100 text-[11px] font-bold uppercase tracking-wider text-neutral-600">
                         <th className="py-2.5 px-3.5">Employee</th>
                         <th className="py-2.5 px-3">Structure</th>
                         <th className="py-2.5 px-3">New Compensation</th>

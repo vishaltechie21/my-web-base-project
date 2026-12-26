@@ -368,7 +368,7 @@ export default function OnboardingDashboard() {
               e.stopPropagation()
               navigate(`/hrms/onboarding/${row.id}`)
             }}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-medium transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-primary hover:bg-primary-dark text-white text-xs font-medium transition-colors cursor-pointer"
           >
             <i className="fas fa-eye text-[10px]" aria-hidden="true" />
             <span>View</span>
@@ -428,7 +428,7 @@ export default function OnboardingDashboard() {
               title={!canCreate ? `Please create a default ${boardingType} checklist first` : undefined}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
                 canCreate
-                  ? 'bg-[#0D9488] hover:bg-[#0B7F74] text-white cursor-pointer'
+                  ? 'bg-primary hover:bg-primary-dark text-white cursor-pointer'
                   : 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
               }`}
             >

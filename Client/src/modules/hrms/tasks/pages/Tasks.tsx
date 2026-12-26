@@ -1083,7 +1083,7 @@ export default function Tasks() {
               canCreateTask ? (
                 <button
                   onClick={() => setShowCreateModal(true)}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0D9488] px-3.5 py-2 text-xs font-medium text-white shadow-xs transition-all duration-200 hover:bg-[#0B7F74] cursor-pointer sm:w-auto sm:gap-2 sm:px-4 sm:text-sm"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-medium text-white shadow-xs transition-all duration-200 hover:bg-primary-dark cursor-pointer sm:w-auto sm:gap-2 sm:px-4 sm:text-sm"
                 >
                   <i className="fas fa-plus text-xs"></i>
                   <span>Create Task</span>

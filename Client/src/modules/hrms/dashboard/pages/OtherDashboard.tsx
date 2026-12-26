@@ -205,13 +205,13 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
               { label: 'Team Attendance', icon: 'fas fa-users', path: '/hrms/attendance', color: 'bg-primary' },
               { label: 'Team Leaves', icon: 'fas fa-users-cog', path: '/hrms/leaves/team', color: 'bg-indigo-600' },
               { label: 'Performance', icon: 'fas fa-chart-line', path: '/hrms/performance', color: 'bg-blue-600' },
-              { label: 'Approvals', icon: 'fas fa-check-double', path: '/hrms/tasks', color: 'bg-teal-600' },
+              { label: 'Approvals', icon: 'fas fa-check-double', path: '/hrms/tasks', color: 'bg-primary-600' },
             ]
           : [
               { label: 'Check In', icon: 'fas fa-clock', path: '/hrms/attendance', color: 'bg-primary' },
               { label: 'Team Leaves', icon: 'fas fa-users-cog', path: '/hrms/leaves', color: 'bg-indigo-600' },
               { label: 'Performance', icon: 'fas fa-chart-line', path: '/hrms/performance', color: 'bg-blue-600' },
-              { label: 'Approvals', icon: 'fas fa-check-double', path: '/hrms/tasks', color: 'bg-teal-600' },
+              { label: 'Approvals', icon: 'fas fa-check-double', path: '/hrms/tasks', color: 'bg-primary-600' },
             ],
       }
     }

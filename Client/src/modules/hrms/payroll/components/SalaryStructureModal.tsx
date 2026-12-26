@@ -281,7 +281,7 @@ export default function SalaryStructureModal({
                     type="checkbox"
                     checked={isActive}
                     onChange={(e) => setIsActive(e.target.checked)}
-                    className="rounded text-[#0D9488]"
+                    className="rounded text-primary"
                   />
                   <span>Active Structure</span>
                 </label>
@@ -316,7 +316,7 @@ export default function SalaryStructureModal({
                       }))
                     );
                   }}
-                  className="text-[11px] font-semibold text-[#0D9488] hover:underline cursor-pointer"
+                  className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
                 >
                   Select All Active
                 </button>
@@ -331,13 +331,13 @@ export default function SalaryStructureModal({
                       onClick={() => toggleComponent(c.id)}
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
                         selected
-                          ? 'bg-[#0D9488] text-white border-[#0D9488] shadow-2xs'
-                          : 'bg-white text-neutral-700 border-neutral-200 hover:border-[#0D9488]/60'
+                          ? 'bg-primary text-white border-primary shadow-2xs'
+                          : 'bg-white text-neutral-700 border-neutral-200 hover:border-primary/60'
                       }`}
                     >
                       <i className={`fas ${selected ? 'fa-check' : 'fa-plus'} text-[9px]`} />
                       <span>{c.name}</span>
-                      <span className={`font-mono text-[9px] ${selected ? 'text-teal-100' : 'text-neutral-400'}`}>
+                      <span className={`font-mono text-[9px] ${selected ? 'text-primary-100' : 'text-neutral-400'}`}>
                         ({c.code})
                       </span>
                     </button>
@@ -479,13 +479,13 @@ export default function SalaryStructureModal({
           </div>
 
           {/* Right Pane: Live Calculator Preview (5 cols) */}
-          <div className="lg:col-span-5 bg-[#F4FBF9] border border-[#E2F2EE] rounded-lg p-3 flex flex-col space-y-3">
+          <div className="lg:col-span-5 bg-primary-50 border border-primary-100 rounded-lg p-3 flex flex-col space-y-3">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0D9488]">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-primary">
                 <i className="fas fa-bolt mr-1.5" />
                 Live Engine Preview
               </h4>
-              <div className="inline-flex rounded-lg bg-white border border-[#E2F2EE] p-0.5 text-[11px] font-semibold">
+              <div className="inline-flex rounded-lg bg-white border border-primary-100 p-0.5 text-[11px] font-semibold">
                 <button
                   type="button"
                   onClick={() => {
@@ -493,7 +493,7 @@ export default function SalaryStructureModal({
                     setPreviewAmount('600000');
                   }}
                   className={`px-2 py-0.5 rounded-md cursor-pointer ${
-                    previewMode === 'ctc' ? 'bg-[#0D9488] text-white' : 'text-neutral-600'
+                    previewMode === 'ctc' ? 'bg-primary text-white' : 'text-neutral-600'
                   }`}
                 >
                   Annual CTC
@@ -505,7 +505,7 @@ export default function SalaryStructureModal({
                     setPreviewAmount('45000');
                   }}
                   className={`px-2 py-0.5 rounded-md cursor-pointer ${
-                    previewMode === 'gross' ? 'bg-[#0D9488] text-white' : 'text-neutral-600'
+                    previewMode === 'gross' ? 'bg-primary text-white' : 'text-neutral-600'
                   }`}
                 >
                   Monthly Gross
@@ -551,7 +551,7 @@ export default function SalaryStructureModal({
                     key={preset.label}
                     type="button"
                     onClick={() => setPreviewAmount(preset.val)}
-                    className="px-2 py-0.5 text-[10px] font-semibold bg-white border border-[#E2F2EE] hover:border-[#0D9488] rounded-md text-neutral-700 cursor-pointer"
+                    className="px-2 py-0.5 text-[10px] font-semibold bg-white border border-primary-100 hover:border-primary rounded-md text-neutral-700 cursor-pointer"
                   >
                     {preset.label}
                   </button>
@@ -562,25 +562,25 @@ export default function SalaryStructureModal({
             {liveResult ? (
               <>
                 <div className="grid grid-cols-2 gap-2">
-                  <div className="bg-white rounded-lg p-2.5 border border-[#E2F2EE]">
+                  <div className="bg-white rounded-lg p-2.5 border border-primary-100">
                     <div className="text-[10px] font-bold uppercase text-neutral-400">Earned Gross</div>
                     <div className="text-base font-extrabold text-neutral-900">
                       {formatInr(liveResult.gross)}
                     </div>
                   </div>
-                  <div className="bg-white rounded-lg p-2.5 border border-[#E2F2EE]">
+                  <div className="bg-white rounded-lg p-2.5 border border-primary-100">
                     <div className="text-[10px] font-bold uppercase text-emerald-600">Net Take-Home</div>
                     <div className="text-base font-extrabold text-emerald-700">
                       {formatInr(liveResult.netPay)}
                     </div>
                   </div>
-                  <div className="bg-white rounded-lg p-2.5 border border-[#E2F2EE]">
+                  <div className="bg-white rounded-lg p-2.5 border border-primary-100">
                     <div className="text-[10px] font-bold uppercase text-rose-500">Deductions</div>
                     <div className="text-sm font-bold text-rose-600">
                       -{formatInr(liveResult.totalDeductions)}
                     </div>
                   </div>
-                  <div className="bg-white rounded-lg p-2.5 border border-[#E2F2EE]">
+                  <div className="bg-white rounded-lg p-2.5 border border-primary-100">
                     <div className="text-[10px] font-bold uppercase text-sky-600">Employer Share</div>
                     <div className="text-sm font-bold text-sky-700">
                       +{formatInr(liveResult.totalContributions)}
@@ -588,7 +588,7 @@ export default function SalaryStructureModal({
                   </div>
                 </div>
 
-                <div className="bg-white rounded-lg border border-[#E2F2EE] flex-1 overflow-y-auto max-h-60 divide-y divide-neutral-100">
+                <div className="bg-white rounded-lg border border-primary-100 flex-1 overflow-y-auto max-h-60 divide-y divide-neutral-100">
                   {liveResult.lines.map((line) => (
                     <div
                       key={line.componentCode}

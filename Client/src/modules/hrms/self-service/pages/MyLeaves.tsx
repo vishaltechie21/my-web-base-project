@@ -202,7 +202,7 @@ export default function MyLeaves() {
           <button
             type="button"
             onClick={() => setIsApplyDrawerOpen(true)}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-teal-600 text-white font-semibold text-xs hover:bg-teal-700 transition shadow-xs cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-primary-600 text-white font-semibold text-xs hover:bg-primary-700 transition shadow-xs cursor-pointer"
           >
             <i className="fa-solid fa-calendar-plus text-xs" />
             <span>Apply for Leave</span>
@@ -229,7 +229,7 @@ export default function MyLeaves() {
                   setFormData((prev) => ({ ...prev, leave_type_id: b.leave_type_id }))
                   setIsApplyDrawerOpen(true)
                 }}
-                className="p-4 bg-white rounded-xl border border-neutral-200/80 hover:border-teal-400 text-left shadow-2xs transition cursor-pointer"
+                className="p-4 bg-white rounded-xl border border-neutral-200/80 hover:border-primary-400 text-left shadow-2xs transition cursor-pointer"
               >
                 <p className="text-xs font-semibold text-neutral-500 truncate">{b.leave_type?.name || 'Leave Type'}</p>
                 <div className="flex items-baseline gap-1.5 mt-1">
@@ -237,7 +237,7 @@ export default function MyLeaves() {
                   <span className="text-[11px] text-neutral-400">/ {total} available</span>
                 </div>
                 <div className="w-full h-1.5 bg-neutral-100 rounded-full overflow-hidden mt-2.5">
-                  <div className="h-full bg-teal-500 rounded-full" style={{ width: `${pct}%` }} />
+                  <div className="h-full bg-primary-500 rounded-full" style={{ width: `${pct}%` }} />
                 </div>
                 <p className="text-[10px] text-neutral-400 mt-1.5">
                   Used {used} • Carry forward {b.carried_forward_days || 0}
@@ -262,7 +262,7 @@ export default function MyLeaves() {
                 type="button"
                 onClick={() => setStatusFilter(s)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize whitespace-nowrap transition cursor-pointer ${
-                  statusFilter === s ? 'bg-teal-600 text-white' : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
+                  statusFilter === s ? 'bg-primary-600 text-white' : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
                 }`}
               >
                 {s}
@@ -330,7 +330,7 @@ export default function MyLeaves() {
 
             {/* Live Days & Balance Preview */}
             {previewDays > 0 && (
-              <div className={`p-3 rounded-lg border text-xs flex items-center justify-between ${balanceAfter !== null && balanceAfter < 0 ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-teal-50/60 border-teal-200 text-teal-900'}`}>
+              <div className={`p-3 rounded-lg border text-xs flex items-center justify-between ${balanceAfter !== null && balanceAfter < 0 ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-primary-50/60 border-primary-200 text-primary-900'}`}>
                 <span>Requested duration: <strong>{previewDays} day{previewDays > 1 ? 's' : ''}</strong></span>
                 {balanceAfter !== null && (
                   <span>

@@ -353,7 +353,7 @@ export const previewDocument = async (
         text: 'This file format cannot be previewed in the browser. Please use the download button to view it locally.',
         icon: 'info',
         confirmButtonText: 'OK',
-        confirmButtonColor: '#10b981'
+        confirmButtonColor: 'var(--color-primary)'
       })
     }
   } catch (error) {

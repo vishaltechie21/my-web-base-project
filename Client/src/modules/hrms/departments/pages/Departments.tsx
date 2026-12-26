@@ -304,7 +304,7 @@ export default function Departments() {
         title: "Success!",
         text: "Department created successfully",
         icon: "success",
-        confirmButtonColor: "#10b981",
+        confirmButtonColor: "var(--color-primary)",
       });
       setShowAddModal(false);
       fetchDepartments();
@@ -325,7 +325,7 @@ export default function Departments() {
         title: "Updated!",
         text: "Department updated successfully",
         icon: "success",
-        confirmButtonColor: "#10b981",
+        confirmButtonColor: "var(--color-primary)",
       });
       setShowEditModal(false);
       fetchDepartments();
@@ -699,7 +699,7 @@ function AddMemberModal({
         title: "Activated!",
         text: "User has been activated successfully",
         icon: "success",
-        confirmButtonColor: "#10b981",
+        confirmButtonColor: "var(--color-primary)",
       });
       fetchUsers();
     } catch (err: unknown) {
@@ -735,7 +735,7 @@ function AddMemberModal({
         title: "Success!",
         text: `${selectedUsers.length} members added to ${department.name} successfully`,
         icon: "success",
-        confirmButtonColor: "#10b981",
+        confirmButtonColor: "var(--color-primary)",
       });
       onSuccess();
     } catch (err: unknown) {

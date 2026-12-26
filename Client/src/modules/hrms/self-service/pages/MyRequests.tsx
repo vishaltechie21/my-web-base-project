@@ -175,7 +175,7 @@ export default function MyRequests() {
       key: 'referenceId',
       header: 'Request #',
       cell: (row: UnifiedRequest) => (
-        <span className="font-mono text-xs font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md">
+        <span className="font-mono text-xs font-bold text-primary-700 bg-primary-50 px-2 py-0.5 rounded-md">
           {row.referenceId}
         </span>
       ),
@@ -234,7 +234,7 @@ export default function MyRequests() {
         <button
           type="button"
           onClick={() => setActiveRequest(row)}
-          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-teal-600 hover:bg-teal-50 rounded-lg transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-primary-600 hover:bg-primary-50 rounded-lg transition-colors cursor-pointer"
         >
           <i className="fa-regular fa-eye text-xs" />
           <span>View</span>
@@ -277,7 +277,7 @@ export default function MyRequests() {
                 onClick={() => setSelectedType(tab.value)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                   selectedType === tab.value
-                    ? 'bg-teal-600 text-white shadow-xs'
+                    ? 'bg-primary-600 text-white shadow-xs'
                     : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
                 }`}
               >
@@ -290,7 +290,7 @@ export default function MyRequests() {
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value as UnifiedStatus | 'all')}
-              className="px-3 py-1.5 rounded-lg bg-neutral-100 border-none text-xs font-medium text-neutral-700 focus:ring-2 focus:ring-teal-500 outline-none"
+              className="px-3 py-1.5 rounded-lg bg-neutral-100 border-none text-xs font-medium text-neutral-700 focus:ring-2 focus:ring-primary-500 outline-none"
             >
               <option value="all">All Statuses</option>
               <option value="pending">Pending</option>
@@ -307,7 +307,7 @@ export default function MyRequests() {
                 placeholder="Search requests..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-neutral-100 border-none focus:ring-2 focus:ring-teal-500 text-neutral-800 placeholder-neutral-400"
+                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-neutral-100 border-none focus:ring-2 focus:ring-primary-500 text-neutral-800 placeholder-neutral-400"
               />
             </div>
           </div>

@@ -35,7 +35,7 @@ export function EssModuleGuard({
           <div className="pt-2">
             <Link
               to="/hrms/me"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 transition"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary-600 text-white text-xs font-semibold hover:bg-primary-700 transition"
             >
               <i className="fa-solid fa-home text-xs" />
               <span>Back to Portal Home</span>

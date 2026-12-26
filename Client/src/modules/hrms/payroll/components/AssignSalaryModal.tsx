@@ -352,9 +352,9 @@ export default function AssignSalaryModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-neutral-900/50 backdrop-blur-xs">
       <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xl w-full max-w-5xl max-h-[94vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="bg-[#F4FBF9] border-b border-[#E2F2EE] px-5 py-3.5 flex items-center justify-between shrink-0">
+        <div className="bg-primary-50 border-b border-primary-100 px-5 py-3.5 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-white border border-[#E2F2EE] flex items-center justify-center text-[#0D9488] shadow-2xs">
+            <div className="w-9 h-9 rounded-xl bg-white border border-primary-100 flex items-center justify-center text-primary shadow-2xs">
               <i className="fas fa-user-check" />
             </div>
             <div>
@@ -373,12 +373,12 @@ export default function AssignSalaryModal({
 
           <div className="flex items-center gap-2">
             {!editingAssignment && (
-              <div className="inline-flex rounded-lg bg-white border border-[#E2F2EE] p-0.5 text-xs font-semibold">
+              <div className="inline-flex rounded-lg bg-white border border-primary-100 p-0.5 text-xs font-semibold">
                 <button
                   type="button"
                   onClick={() => setAssignMode('single')}
                   className={`px-2.5 py-1 rounded-md cursor-pointer ${
-                    assignMode === 'single' ? 'bg-[#0D9488] text-white' : 'text-neutral-600'
+                    assignMode === 'single' ? 'bg-primary text-white' : 'text-neutral-600'
                   }`}
                 >
                   Single
@@ -387,7 +387,7 @@ export default function AssignSalaryModal({
                   type="button"
                   onClick={() => setAssignMode('bulk')}
                   className={`px-2.5 py-1 rounded-md cursor-pointer ${
-                    assignMode === 'bulk' ? 'bg-[#0D9488] text-white' : 'text-neutral-600'
+                    assignMode === 'bulk' ? 'bg-primary text-white' : 'text-neutral-600'
                   }`}
                 >
                   Bulk ({selectedBulkIds.length})
@@ -443,7 +443,7 @@ export default function AssignSalaryModal({
                       <button
                         type="button"
                         onClick={() => setSelectedBulkIds(filteredBulkEmployees.map((e) => e.id))}
-                        className="text-[11px] font-semibold text-[#0D9488] hover:underline cursor-pointer"
+                        className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
                       >
                         Select Shown
                       </button>
@@ -467,13 +467,13 @@ export default function AssignSalaryModal({
                       return (
                         <label
                           key={emp.id}
-                          className="flex items-center gap-2.5 px-3 py-1.5 text-xs hover:bg-[#F4FBF9] cursor-pointer"
+                          className="flex items-center gap-2.5 px-3 py-1.5 text-xs hover:bg-primary-50 cursor-pointer"
                         >
                           <input
                             type="checkbox"
                             checked={checked}
                             onChange={() => toggleBulkEmployee(emp.id)}
-                            className="rounded text-[#0D9488]"
+                            className="rounded text-primary"
                           />
                           <span className="font-semibold text-neutral-800">{emp.name}</span>
                           {emp.employee_id && (
@@ -523,7 +523,7 @@ export default function AssignSalaryModal({
                       }}
                       className={`py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                         inputMode === 'ctc'
-                          ? 'bg-white text-[#0D9488] shadow-2xs'
+                          ? 'bg-white text-primary shadow-2xs'
                           : 'text-neutral-600'
                       }`}
                     >
@@ -537,7 +537,7 @@ export default function AssignSalaryModal({
                       }}
                       className={`py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                         inputMode === 'gross'
-                          ? 'bg-white text-[#0D9488] shadow-2xs'
+                          ? 'bg-white text-primary shadow-2xs'
                           : 'text-neutral-600'
                       }`}
                     >
@@ -597,7 +597,7 @@ export default function AssignSalaryModal({
                     className="w-full px-3.5 py-2.5 bg-neutral-50 hover:bg-neutral-100 flex items-center justify-between text-xs font-bold text-neutral-700 cursor-pointer"
                   >
                     <span>
-                      <i className="fas fa-sliders-h mr-1.5 text-[#0D9488]" />
+                      <i className="fas fa-sliders-h mr-1.5 text-primary" />
                       Employee-Specific Component Overrides ({parsedOverrides.length} active)
                     </span>
                     <i className={`fas fa-chevron-${showOverrides ? 'up' : 'down'} text-neutral-400`} />
@@ -669,12 +669,12 @@ export default function AssignSalaryModal({
 
               {/* Admin Approval Banner / Control */}
               {isAdminApprover ? (
-                <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#F4FBF9] border border-[#E2F2EE] cursor-pointer">
+                <label className="flex items-start gap-2.5 p-3 rounded-xl bg-primary-50 border border-primary-100 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={autoApprove}
                     onChange={(e) => setAutoApprove(e.target.checked)}
-                    className="mt-0.5 rounded text-[#0D9488] focus:ring-[#0D9488]"
+                    className="mt-0.5 rounded text-primary focus:ring-primary"
                   />
                   <div className="text-xs">
                     <div className="font-bold text-neutral-900">
@@ -696,14 +696,14 @@ export default function AssignSalaryModal({
             </div>
 
             {/* Right Column: Live Monthly Breakup Preview (5 cols) */}
-            <div className="lg:col-span-5 bg-[#F4FBF9] border border-[#E2F2EE] rounded-lg p-3 flex flex-col space-y-3">
+            <div className="lg:col-span-5 bg-primary-50 border border-primary-100 rounded-lg p-3 flex flex-col space-y-3">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0D9488]">
+                <h4 className="text-xs font-extrabold uppercase tracking-wider text-primary">
                   <i className="fas fa-receipt mr-1.5" />
                   Computed Salary Breakup
                 </h4>
                 {selectedEmployee?.state && (
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-[#E2F2EE] text-neutral-600">
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-primary-100 text-neutral-600">
                     State: {selectedEmployee.state}
                   </span>
                 )}
@@ -712,7 +712,7 @@ export default function AssignSalaryModal({
               {liveBreakup ? (
                 <>
                   <div className="grid grid-cols-2 gap-2">
-                    <div className="bg-white rounded-lg p-2.5 border border-[#E2F2EE]">
+                    <div className="bg-white rounded-lg p-2.5 border border-primary-100">
                       <div className="text-[10px] font-bold uppercase text-neutral-400">
                         Monthly Gross
                       </div>
@@ -720,7 +720,7 @@ export default function AssignSalaryModal({
                         ₹{Math.round(liveBreakup.gross).toLocaleString('en-IN')}
                       </div>
                     </div>
-                    <div className="bg-white rounded-lg p-2.5 border border-[#E2F2EE]">
+                    <div className="bg-white rounded-lg p-2.5 border border-primary-100">
                       <div className="text-[10px] font-bold uppercase text-emerald-600">
                         Est. Net In-Hand
                       </div>
@@ -728,7 +728,7 @@ export default function AssignSalaryModal({
                         ₹{Math.round(liveBreakup.netPay).toLocaleString('en-IN')}
                       </div>
                     </div>
-                    <div className="bg-white rounded-lg p-2.5 border border-[#E2F2EE]">
+                    <div className="bg-white rounded-lg p-2.5 border border-primary-100">
                       <div className="text-[10px] font-bold uppercase text-rose-500">
                         EE Deductions
                       </div>
@@ -736,7 +736,7 @@ export default function AssignSalaryModal({
                         -₹{Math.round(liveBreakup.totalDeductions).toLocaleString('en-IN')}
                       </div>
                     </div>
-                    <div className="bg-white rounded-lg p-2.5 border border-[#E2F2EE]">
+                    <div className="bg-white rounded-lg p-2.5 border border-primary-100">
                       <div className="text-[10px] font-bold uppercase text-sky-600">
                         Annualized CTC
                       </div>
@@ -746,7 +746,7 @@ export default function AssignSalaryModal({
                     </div>
                   </div>
 
-                  <div className="bg-white rounded-lg border border-[#E2F2EE] flex-1 overflow-y-auto max-h-72 divide-y divide-neutral-100">
+                  <div className="bg-white rounded-lg border border-primary-100 flex-1 overflow-y-auto max-h-72 divide-y divide-neutral-100">
                     {liveBreakup.lines.map((line) => (
                       <div
                         key={line.componentCode}

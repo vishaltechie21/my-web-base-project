@@ -481,7 +481,7 @@ export default function LeaveCalendarPage() {
                 setSelectedHoliday(null)
                 setShowHolidayForm(true)
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer shadow-xs"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer shadow-xs"
             >
               <i className="fas fa-plus text-[10px]" aria-hidden="true" />
               <span>Add Holiday</span>
@@ -527,7 +527,7 @@ export default function LeaveCalendarPage() {
                   setTempYear(currentDate.getFullYear())
                   setShowMonthYearModal(true)
                 }}
-                className="text-base font-semibold text-neutral-900 hover:bg-neutral-100 hover:text-[#0D9488] px-3 py-1 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+                className="text-base font-semibold text-neutral-900 hover:bg-neutral-100 hover:text-primary px-3 py-1 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
                 title="Select month and year"
               >
                 <span>{format(currentDate, 'MMMM yyyy')}</span>
@@ -592,7 +592,7 @@ export default function LeaveCalendarPage() {
                   >
                     <div className="flex items-center justify-between">
                       {isToday ? (
-                        <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#0D9488] text-white font-bold text-xs shadow-2xs">
+                        <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary text-white font-bold text-xs shadow-2xs">
                           {format(day, 'd')}
                         </span>
                       ) : (
@@ -682,7 +682,7 @@ export default function LeaveCalendarPage() {
         <aside
           ref={outTodayRef}
           className={`bg-white rounded-xl border p-4 shadow-2xs space-y-4 ${
-            highlightTodayOut ? 'border-[#0D9488] ring-2 ring-[#0D9488]/20' : 'border-neutral-200'
+            highlightTodayOut ? 'border-primary ring-2 ring-primary/20' : 'border-neutral-200'
           }`}
           aria-label="Who is out today"
         >
@@ -691,7 +691,7 @@ export default function LeaveCalendarPage() {
               <h2 className="text-sm font-semibold text-neutral-900">Who Is Out Today</h2>
               <p className="text-[11px] text-neutral-500">{formatLeaveDate(new Date())}</p>
             </div>
-            <span className="inline-flex items-center justify-center min-w-[24px] px-2 py-0.5 rounded-full text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-200 tabular-nums">
+            <span className="inline-flex items-center justify-center min-w-[24px] px-2 py-0.5 rounded-full text-xs font-semibold bg-primary-50 text-primary-800 border border-primary-200 tabular-nums">
               {whoIsOutToday.length}
             </span>
           </div>
@@ -924,7 +924,7 @@ export default function LeaveCalendarPage() {
                     }}
                     className={`py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${
                       isSelected
-                        ? 'bg-[#0D9488] text-white border-[#0D9488]'
+                        ? 'bg-primary text-white border-primary'
                         : 'bg-white hover:bg-neutral-50 text-neutral-700 border-neutral-200'
                     }`}
                   >

@@ -294,8 +294,8 @@ export default function PayrollSettingsTab({
             onClick={() => setSection(item.id as SettingsSection)}
             className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
               section === item.id
-                ? 'bg-[#0D9488] text-white shadow-xs'
-                : 'text-neutral-700 hover:bg-[#F4FBF9] hover:text-[#0D9488]'
+                ? 'bg-primary text-white shadow-xs'
+                : 'text-neutral-700 hover:bg-primary-50 hover:text-primary'
             }`}
           >
             <i className={item.icon} />
@@ -404,14 +404,14 @@ export default function PayrollSettingsTab({
             ].map((opt) => (
               <label
                 key={opt.label}
-                className="flex items-start gap-2.5 p-3 rounded-xl border border-neutral-200 bg-[#F4FBF9]/60 cursor-pointer"
+                className="flex items-start gap-2.5 p-3 rounded-xl border border-neutral-200 bg-primary-50/60 cursor-pointer"
               >
                 <input
                   type="checkbox"
                   checked={opt.checked}
                   disabled={!canConfigure}
                   onChange={(e) => opt.set(e.target.checked)}
-                  className="mt-0.5 rounded text-[#0D9488]"
+                  className="mt-0.5 rounded text-primary"
                 />
                 <div>
                   <div className="font-bold text-neutral-900">{opt.label}</div>
@@ -443,7 +443,7 @@ export default function PayrollSettingsTab({
                   type="button"
                   onClick={() => handleSaveStatutory('PF')}
                   disabled={saveStatutoryMut.isPending}
-                  className="px-3 py-1 rounded-lg bg-[#0D9488] text-white font-semibold cursor-pointer"
+                  className="px-3 py-1 rounded-lg bg-primary text-white font-semibold cursor-pointer"
                 >
                   Save PF Revision
                 </button>
@@ -493,7 +493,7 @@ export default function PayrollSettingsTab({
                   type="button"
                   onClick={() => handleSaveStatutory('ESI')}
                   disabled={saveStatutoryMut.isPending}
-                  className="px-3 py-1 rounded-lg bg-[#0D9488] text-white font-semibold cursor-pointer"
+                  className="px-3 py-1 rounded-lg bg-primary text-white font-semibold cursor-pointer"
                 >
                   Save ESI Revision
                 </button>
@@ -542,7 +542,7 @@ export default function PayrollSettingsTab({
                   type="button"
                   onClick={() => handleSaveStatutory('PT')}
                   disabled={saveStatutoryMut.isPending}
-                  className="px-3 py-1.5 rounded-lg bg-[#0D9488] text-white font-semibold cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-primary text-white font-semibold cursor-pointer"
                 >
                   Save PT Slabs
                 </button>
@@ -569,7 +569,7 @@ export default function PayrollSettingsTab({
                 <button
                   type="button"
                   onClick={() => startEditTemplate()}
-                  className="px-2.5 py-1 rounded-lg bg-[#0D9488] text-white font-semibold cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-primary text-white font-semibold cursor-pointer"
                 >
                   + New Template
                 </button>
@@ -582,7 +582,7 @@ export default function PayrollSettingsTab({
                   key={tpl.id}
                   className={`p-3 rounded-xl border flex items-center justify-between ${
                     editingTpl?.id === tpl.id
-                      ? 'border-[#0D9488] bg-[#F4FBF9]'
+                      ? 'border-primary bg-primary-50'
                       : 'border-neutral-200 bg-white'
                   }`}
                 >
@@ -736,7 +736,7 @@ export default function PayrollSettingsTab({
                         type="checkbox"
                         checked={item.checked}
                         onChange={(e) => item.onChange(e.target.checked)}
-                        className="rounded text-[#0D9488]"
+                        className="rounded text-primary"
                       />
                       <span>{item.label}</span>
                     </label>
@@ -763,7 +763,7 @@ export default function PayrollSettingsTab({
               </form>
             ) : (
               <div className="h-full flex flex-col items-center justify-center text-neutral-500 py-12">
-                <i className="fas fa-file-invoice text-2xl text-[#0D9488] mb-2" />
+                <i className="fas fa-file-invoice text-2xl text-primary mb-2" />
                 <p>Select a payslip template on the left to customize branding & visible sections.</p>
               </div>
             )}

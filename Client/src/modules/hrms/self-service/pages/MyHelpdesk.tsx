@@ -137,7 +137,7 @@ export default function MyHelpdesk() {
       key: 'ticket_number',
       header: 'Ticket #',
       cell: (row) => (
-        <span className="font-mono text-xs font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md">
+        <span className="font-mono text-xs font-bold text-primary-700 bg-primary-50 px-2 py-0.5 rounded-md">
           {row.ticket_number || `TKT-${row.id.slice(0, 6).toUpperCase()}`}
         </span>
       ),
@@ -197,7 +197,7 @@ export default function MyHelpdesk() {
         <button
           type="button"
           onClick={() => setActiveTicketId(row.id)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 transition cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-primary-700 bg-primary-50 hover:bg-primary-100 transition cursor-pointer"
         >
           <span>Open</span>
           <i className="fa-solid fa-chevron-right text-[10px]" />
@@ -220,7 +220,7 @@ export default function MyHelpdesk() {
           <button
             type="button"
             onClick={() => setIsCreateOpen(true)}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-teal-600 text-white font-semibold text-xs hover:bg-teal-700 transition shadow-xs cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-primary-600 text-white font-semibold text-xs hover:bg-primary-700 transition shadow-xs cursor-pointer"
           >
             <i className="fa-solid fa-plus text-xs" />
             <span>New Ticket</span>
@@ -308,7 +308,7 @@ export default function MyHelpdesk() {
                   type="button"
                   onClick={() => setTicketKind(k.id)}
                   className={`px-2 py-2 rounded-lg text-xs font-semibold border transition cursor-pointer ${
-                    ticketKind === k.id ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-50'
+                    ticketKind === k.id ? 'bg-primary-600 text-white border-primary-600' : 'bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-50'
                   }`}
                 >
                   {k.label}
@@ -324,7 +324,7 @@ export default function MyHelpdesk() {
 
             {ticketKind === 'GRIEVANCE' && allowAnonymous && (
               <label className="flex items-center gap-2 text-xs text-neutral-700 cursor-pointer">
-                <input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} className="w-4 h-4 rounded text-teal-600" />
+                <input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} className="w-4 h-4 rounded text-primary-600" />
                 <span>Flag as anonymous grievance (identity shielded from team managers)</span>
               </label>
             )}
@@ -372,7 +372,7 @@ export default function MyHelpdesk() {
             <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
               <div className="min-w-0 flex-1 pr-4">
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="font-mono text-xs font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md">
+                  <span className="font-mono text-xs font-bold text-primary-700 bg-primary-50 px-2 py-0.5 rounded-md">
                     {activeTicket?.ticket_number || 'TICKET'}
                   </span>
                   <StatusBadge label={activeTicket?.status?.toUpperCase() || 'PENDING'} tone={activeTicket?.status === 'resolved' ? 'teal' : 'amber'} />
@@ -394,8 +394,8 @@ export default function MyHelpdesk() {
                     <div className="grid grid-cols-4 gap-1 text-center">
                       {GRIEVANCE_STAGES.map((st, idx) => (
                         <div key={st} className="space-y-1">
-                          <div className={`h-1.5 rounded-full ${idx <= activeStageIdx ? 'bg-teal-600' : 'bg-neutral-200'}`} />
-                          <p className={`text-[9px] font-bold ${idx <= activeStageIdx ? 'text-teal-700' : 'text-neutral-400'}`}>{st}</p>
+                          <div className={`h-1.5 rounded-full ${idx <= activeStageIdx ? 'bg-primary-600' : 'bg-neutral-200'}`} />
+                          <p className={`text-[9px] font-bold ${idx <= activeStageIdx ? 'text-primary-700' : 'text-neutral-400'}`}>{st}</p>
                         </div>
                       ))}
                     </div>
@@ -423,7 +423,7 @@ export default function MyHelpdesk() {
                           <span className="text-[10px] text-neutral-400 mb-1 px-1">
                             {isMe ? 'You' : msg.user?.name || 'HR / Support'} • {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
-                          <div className={`max-w-[85%] p-3 rounded-2xl text-xs leading-relaxed ${isMe ? 'bg-teal-600 text-white rounded-br-none' : 'bg-neutral-100 text-neutral-800 rounded-bl-none'}`}>
+                          <div className={`max-w-[85%] p-3 rounded-2xl text-xs leading-relaxed ${isMe ? 'bg-primary-600 text-white rounded-br-none' : 'bg-neutral-100 text-neutral-800 rounded-bl-none'}`}>
                             {msg.message}
                           </div>
                         </div>

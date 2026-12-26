@@ -116,7 +116,7 @@ export default function MySalary({ embedded = false }: { embedded?: boolean } = 
         <PageBanner
           title="My Monthly Salary & Payslips"
           subtitle={`Compensation package, attendance-adjusted monthly salary breakup & downloadable PDF payslips for ${profile.name}`}
-          icon={<i className="fas fa-wallet text-[#0D9488]" />}
+          icon={<i className="fas fa-wallet text-primary" />}
         >
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <StatCard
@@ -158,8 +158,8 @@ export default function MySalary({ embedded = false }: { embedded?: boolean } = 
           onClick={() => setTab('payslips')}
           className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer transition-colors ${
             tab === 'payslips'
-              ? 'bg-[#0D9488] text-white shadow-xs'
-              : 'text-neutral-600 hover:bg-[#F4FBF9] hover:text-[#0D9488]'
+              ? 'bg-primary text-white shadow-xs'
+              : 'text-neutral-600 hover:bg-primary-50 hover:text-primary'
           }`}
         >
           <i className="fas fa-file-invoice-dollar" />
@@ -170,8 +170,8 @@ export default function MySalary({ embedded = false }: { embedded?: boolean } = 
           onClick={() => setTab('simulator')}
           className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer transition-colors ${
             tab === 'simulator'
-              ? 'bg-[#0D9488] text-white shadow-xs'
-              : 'text-neutral-600 hover:bg-[#F4FBF9] hover:text-[#0D9488]'
+              ? 'bg-primary text-white shadow-xs'
+              : 'text-neutral-600 hover:bg-primary-50 hover:text-primary'
           }`}
         >
           <i className="fas fa-calculator" />

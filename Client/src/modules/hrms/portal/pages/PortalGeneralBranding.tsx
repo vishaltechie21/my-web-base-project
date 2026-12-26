@@ -98,7 +98,7 @@ export default function PortalGeneralBranding() {
             type="submit"
             form="portal-branding-form"
             disabled={updateMutation.isPending}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-teal-600 hover:bg-teal-700 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-primary-600 hover:bg-primary-700 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50"
           >
             {updateMutation.isPending ? (
               <>

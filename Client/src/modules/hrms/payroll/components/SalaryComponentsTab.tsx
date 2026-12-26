@@ -165,7 +165,7 @@ export default function SalaryComponentsTab({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by code, name or formula..."
-            className="w-full pl-8 pr-3 py-1.5 text-xs sm:text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20 focus:border-[#0D9488]"
+            className="w-full pl-8 pr-3 py-1.5 text-xs sm:text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
           />
         </div>
 
@@ -175,7 +175,7 @@ export default function SalaryComponentsTab({
               type="button"
               onClick={handleSeedDefaults}
               disabled={seedMutation.isPending}
-              className="px-3 py-1.5 rounded-lg border border-[#E2F2EE] bg-[#F4FBF9] text-[#0D9488] hover:bg-[#E7F7F3] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              className="px-3 py-1.5 rounded-lg border border-primary-100 bg-primary-50 text-primary hover:bg-[#E7F7F3] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
             >
               <i className={`fas ${seedMutation.isPending ? 'fa-spinner fa-spin' : 'fa-magic'}`} />
               <span>Seed Standard Indian Defaults</span>
@@ -187,7 +187,7 @@ export default function SalaryComponentsTab({
                 setEditingComponent(null);
                 setModalOpen(true);
               }}
-              className="px-3.5 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
             >
               <i className="fas fa-plus" />
               <span>New Component</span>
@@ -198,8 +198,8 @@ export default function SalaryComponentsTab({
 
       {/* Empty Seed Callout */}
       {!isLoading && components.length === 0 && (
-        <div className="bg-[#F4FBF9] border border-[#E2F2EE] rounded-2xl p-8 text-center">
-          <div className="w-12 h-12 rounded-2xl bg-white border border-[#E2F2EE] text-[#0D9488] flex items-center justify-center mx-auto mb-3 shadow-xs">
+        <div className="bg-primary-50 border border-primary-100 rounded-2xl p-8 text-center">
+          <div className="w-12 h-12 rounded-2xl bg-white border border-primary-100 text-primary flex items-center justify-center mx-auto mb-3 shadow-xs">
             <i className="fas fa-layer-group text-xl" />
           </div>
           <h4 className="text-base font-bold text-neutral-900">No Salary Components Configured Yet</h4>
@@ -211,7 +211,7 @@ export default function SalaryComponentsTab({
               type="button"
               onClick={handleSeedDefaults}
               disabled={seedMutation.isPending}
-              className="px-4 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold inline-flex items-center gap-2 shadow-sm cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-dark text-white text-xs font-semibold inline-flex items-center gap-2 shadow-sm cursor-pointer"
             >
               <i className={`fas ${seedMutation.isPending ? 'fa-spinner fa-spin' : 'fa-bolt'}`} />
               <span>Load Standard Indian Defaults Now</span>
@@ -226,7 +226,7 @@ export default function SalaryComponentsTab({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#F4FBF9] border-b border-[#E2F2EE] text-[11px] font-bold uppercase tracking-wider text-neutral-600">
+                <tr className="bg-primary-50 border-b border-primary-100 text-[11px] font-bold uppercase tracking-wider text-neutral-600">
                   <th className="py-2.5 px-3.5">Code & Name</th>
                   <th className="py-2.5 px-3">Type</th>
                   <th className="py-2.5 px-3">Calculation Rule</th>
@@ -274,7 +274,7 @@ export default function SalaryComponentsTab({
                     <td className="py-2.5 px-3">
                       <div className="flex flex-wrap gap-1">
                         {comp.is_part_of_ctc && (
-                          <span className="px-1.5 py-0.5 text-[10px] rounded bg-teal-50 text-teal-700 font-medium">
+                          <span className="px-1.5 py-0.5 text-[10px] rounded bg-primary-50 text-primary-700 font-medium">
                             CTC
                           </span>
                         )}
@@ -322,7 +322,7 @@ export default function SalaryComponentsTab({
                               setModalOpen(true);
                             }}
                             title="Edit Component"
-                            className="p-1.5 text-neutral-500 hover:text-[#0D9488] hover:bg-[#F4FBF9] rounded-lg transition-colors cursor-pointer"
+                            className="p-1.5 text-neutral-500 hover:text-primary hover:bg-primary-50 rounded-lg transition-colors cursor-pointer"
                           >
                             <i className="fas fa-edit" />
                           </button>

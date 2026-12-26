@@ -71,7 +71,7 @@ export default function MyApprovals() {
               type="button"
               onClick={() => setKindFilter(tab.id)}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
-                kindFilter === tab.id ? 'bg-teal-600 text-white' : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
+                kindFilter === tab.id ? 'bg-primary-600 text-white' : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
               }`}
             >
               {tab.label}
@@ -93,7 +93,7 @@ export default function MyApprovals() {
               <div key={`${item.kind}-${item.id}`} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono text-[11px] font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded">{item.reference}</span>
+                    <span className="font-mono text-[11px] font-bold text-primary-700 bg-primary-50 px-2 py-0.5 rounded">{item.reference}</span>
                     <StatusBadge label={item.kind.replace('_', ' ').toUpperCase()} tone={kindTone[item.kind]} />
                     <span className="text-xs font-bold text-neutral-900">{item.title}</span>
                   </div>
@@ -117,7 +117,7 @@ export default function MyApprovals() {
                     type="button"
                     disabled={decisionMutation.isPending}
                     onClick={() => decisionMutation.mutate({ item, decision: 'approve' })}
-                    className="px-3 py-1.5 rounded-lg bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-primary-600 text-white text-xs font-semibold hover:bg-primary-700 cursor-pointer"
                   >
                     Approve
                   </button>

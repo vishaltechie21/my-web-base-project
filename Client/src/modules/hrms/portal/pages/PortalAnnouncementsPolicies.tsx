@@ -148,7 +148,7 @@ export default function PortalAnnouncementsPolicies() {
               type="checkbox"
               checked={config.allow_department_targeting}
               onChange={(e) => setConfig({ ...config, allow_department_targeting: e.target.checked })}
-              className="w-4 h-4 rounded text-teal-600"
+              className="w-4 h-4 rounded text-primary-600"
             />
           </label>
           <label className="p-3.5 border border-neutral-200 rounded-xl flex items-center justify-between gap-2 cursor-pointer">
@@ -160,7 +160,7 @@ export default function PortalAnnouncementsPolicies() {
               type="checkbox"
               checked={config.require_policy_acknowledgement}
               onChange={(e) => setConfig({ ...config, require_policy_acknowledgement: e.target.checked })}
-              className="w-4 h-4 rounded text-teal-600"
+              className="w-4 h-4 rounded text-primary-600"
             />
           </label>
           <FormField label="Pinned Notices Limit">
@@ -205,7 +205,7 @@ export default function PortalAnnouncementsPolicies() {
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   {p.file_url && (
-                    <a href={p.file_url} target="_blank" rel="noopener noreferrer" className="px-2.5 py-1 rounded-md bg-teal-50 text-teal-700 font-semibold hover:bg-teal-100">
+                    <a href={p.file_url} target="_blank" rel="noopener noreferrer" className="px-2.5 py-1 rounded-md bg-primary-50 text-primary-700 font-semibold hover:bg-primary-100">
                       View File
                     </a>
                   )}
@@ -268,7 +268,7 @@ export default function PortalAnnouncementsPolicies() {
                 type="checkbox"
                 checked={newPolicy.requires_acknowledgement}
                 onChange={(e) => setNewPolicy({ ...newPolicy, requires_acknowledgement: e.target.checked })}
-                className="w-4 h-4 rounded text-teal-600"
+                className="w-4 h-4 rounded text-primary-600"
               />
               <span>Require mandatory employee acknowledgement</span>
             </label>

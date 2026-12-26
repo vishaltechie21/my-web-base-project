@@ -71,7 +71,7 @@ export default function MyPolicies() {
       header: 'Policy Document',
       cell: (row: PolicyDocument) => (
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-primary-50 text-primary-600 flex items-center justify-center shrink-0">
             <i className="fa-solid fa-file-shield text-lg" />
           </div>
           <div className="min-w-0">
@@ -129,7 +129,7 @@ export default function MyPolicies() {
         <button
           type="button"
           onClick={() => setActivePolicy(row)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 transition cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-primary-700 bg-primary-50 hover:bg-primary-100 transition cursor-pointer"
         >
           <i className="fa-regular fa-eye text-xs" />
           <span>Read</span>
@@ -160,7 +160,7 @@ export default function MyPolicies() {
           <select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
-            className="px-3 py-1.5 rounded-xl bg-neutral-100 border-none text-xs font-medium text-neutral-700 focus:ring-2 focus:ring-teal-500 outline-none"
+            className="px-3 py-1.5 rounded-xl bg-neutral-100 border-none text-xs font-medium text-neutral-700 focus:ring-2 focus:ring-primary-500 outline-none"
           >
             <option value="all">All Categories</option>
             {categories.map((cat) => (
@@ -175,7 +175,7 @@ export default function MyPolicies() {
               placeholder="Search policies..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-neutral-100 border-none focus:ring-2 focus:ring-teal-500 text-neutral-800 placeholder-neutral-400"
+              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-neutral-100 border-none focus:ring-2 focus:ring-primary-500 text-neutral-800 placeholder-neutral-400"
             />
           </div>
         </div>
@@ -229,7 +229,7 @@ export default function MyPolicies() {
                     href={activePolicy.file_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 text-xs font-semibold text-teal-600 hover:text-teal-700 hover:underline"
+                    className="inline-flex items-center gap-2 text-xs font-semibold text-primary-600 hover:text-primary-700 hover:underline"
                   >
                     <i className="fa-solid fa-arrow-up-right-from-square" />
                     <span>Open Full Policy Document</span>
@@ -238,9 +238,9 @@ export default function MyPolicies() {
               )}
             </div>
 
-            <div className="p-3 rounded-lg bg-teal-50 border border-teal-200/80 text-xs space-y-2.5">
-              <p className="text-teal-900 font-semibold">Digital Declaration & Sign-off</p>
-              <p className="text-teal-800/80 leading-relaxed text-[11px]">
+            <div className="p-3 rounded-lg bg-primary-50 border border-primary-200/80 text-xs space-y-2.5">
+              <p className="text-primary-900 font-semibold">Digital Declaration & Sign-off</p>
+              <p className="text-primary-800/80 leading-relaxed text-[11px]">
                 By clicking &quot;I Acknowledge &amp; Accept&quot;, your acceptance, timestamp, and policy checksum are recorded in your organization&apos;s compliance log.
               </p>
 

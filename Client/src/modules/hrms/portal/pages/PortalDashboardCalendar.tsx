@@ -116,9 +116,9 @@ export default function PortalDashboardCalendar() {
           {WIDGET_ITEMS.map((item) => {
             const checked = Boolean(widgets[item.id] ?? true)
             return (
-              <label key={item.id} className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 cursor-pointer ${checked ? 'border-teal-500/30 bg-teal-50/15' : 'border-neutral-200'}`}>
+              <label key={item.id} className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 cursor-pointer ${checked ? 'border-primary-500/30 bg-primary-50/15' : 'border-neutral-200'}`}>
                 <div className="flex items-center gap-3">
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs shrink-0 ${checked ? 'bg-teal-600 text-white' : 'bg-neutral-100 text-neutral-400'}`}>
+                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs shrink-0 ${checked ? 'bg-primary-600 text-white' : 'bg-neutral-100 text-neutral-400'}`}>
                     <i className={`fa-solid ${item.icon}`} />
                   </div>
                   <div>
@@ -130,7 +130,7 @@ export default function PortalDashboardCalendar() {
                   type="checkbox"
                   checked={checked}
                   onChange={() => setWidgets((prev) => ({ ...prev, [item.id]: !prev[item.id] }))}
-                  className="w-4 h-4 rounded text-teal-600"
+                  className="w-4 h-4 rounded text-primary-600"
                 />
               </label>
             )
@@ -150,7 +150,7 @@ export default function PortalDashboardCalendar() {
               type="checkbox"
               checked={geofence.enabled}
               onChange={(e) => setGeofence({ ...geofence, enabled: e.target.checked })}
-              className="w-4 h-4 rounded text-teal-600"
+              className="w-4 h-4 rounded text-primary-600"
             />
             <span>Enabled</span>
           </label>
@@ -190,7 +190,7 @@ export default function PortalDashboardCalendar() {
               type="checkbox"
               checked={dpdp.enabled}
               onChange={(e) => setDpdp({ ...dpdp, enabled: e.target.checked })}
-              className="w-4 h-4 rounded text-teal-600"
+              className="w-4 h-4 rounded text-primary-600"
             />
             <span>Enforce Gate</span>
           </label>
@@ -220,7 +220,7 @@ export default function PortalDashboardCalendar() {
               <div key={h.id} className="p-3 rounded-lg border border-neutral-200 bg-neutral-50/60 flex items-center justify-between gap-2 text-xs">
                 <div>
                   <div className="font-bold text-neutral-800">{h.name}</div>
-                  <span className="text-[10px] text-teal-600 font-medium">{h.is_optional ? 'Optional' : 'Company Holiday'}</span>
+                  <span className="text-[10px] text-primary-600 font-medium">{h.is_optional ? 'Optional' : 'Company Holiday'}</span>
                 </div>
                 <span className="font-mono font-bold text-neutral-700">{h.date}</span>
               </div>
