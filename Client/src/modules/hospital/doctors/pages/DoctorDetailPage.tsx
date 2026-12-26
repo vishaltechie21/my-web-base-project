@@ -3,9 +3,9 @@ import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { hospitalDepartmentApi, hospitalDoctorApi } from '@shared/api/hospitalApi';
+import { hospitalDoctorApi } from '@shared/api/hospitalApi';
 import { buildPublicDoctorUrl } from '@shared/api/publicHospitalDoctorApi';
-import type { HmsDepartment, HmsDoctor } from '@hospital/types';
+import type { HmsDoctor } from '@hospital/types';
 import PageHeader from '@shared/components/ui/PageHeader';
 import StatusBadge from '@shared/components/ui/StatusBadge';
 import EmptyState from '@shared/components/ui/EmptyState';
@@ -30,7 +30,6 @@ export default function DoctorDetailPage() {
   const navigate = useNavigate();
 
   const [doctor, setDoctor] = useState<HmsDoctor | null>(null);
-  const [departments, setDepartments] = useState<HmsDepartment[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
@@ -61,18 +60,6 @@ export default function DoctorDetailPage() {
   useEffect(() => {
     void loadDoctor();
   }, [loadDoctor]);
-
-  useEffect(() => {
-    const loadDepartments = async () => {
-      try {
-        const result = await hospitalDepartmentApi.list({ limit: 100 });
-        setDepartments(result.data);
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : 'Something went wrong');
-      }
-    };
-    void loadDepartments();
-  }, []);
 
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -332,7 +319,6 @@ export default function DoctorDetailPage() {
           <ClinicalProfileFields
             value={form}
             onChange={setForm}
-            departments={departments}
             idPrefix="doctor-edit"
             disabled={saving}
           />

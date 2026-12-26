@@ -6,6 +6,7 @@ import type { HmsConsultationMode, HmsDoctorAvailability } from '@hospital/types
 import ConfirmDialog from '@shared/components/ui/ConfirmDialog';
 import FormField from '@shared/components/ui/FormField';
 import { DAY_NAMES, formatTimeOfDay, toTimeInputValue } from './doctorFormat';
+import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
 
 interface WeeklyTemplatePanelProps {
   doctorId: string;
@@ -264,21 +265,19 @@ export default function WeeklyTemplatePanel({
                       />
                     </FormField>
                     <FormField label="Mode" htmlFor={`mode-${day}`}>
-                      <select
+                      <CreatableSelect
                         id={`mode-${day}`}
+                        size="md"
                         value={draft.consultation_mode}
-                        onChange={(e) =>
-                          setDraft({
-                            ...draft,
-                            consultation_mode: e.target.value as HmsConsultationMode,
-                          })
+                        onChange={(value) =>
+                          setDraft({ ...draft, consultation_mode: value as HmsConsultationMode })
                         }
-                        className={INPUT_CLASS}
-                      >
-                        <option value="opd">In clinic (OPD)</option>
-                        <option value="online">Online</option>
-                        <option value="both">OPD + online</option>
-                      </select>
+                        options={[
+                          { value: 'opd', label: 'In clinic (OPD)' },
+                          { value: 'online', label: 'Online' },
+                          { value: 'both', label: 'OPD + online' },
+                        ]}
+                      />
                     </FormField>
                     <FormField label="Per slot" htmlFor={`max-${day}`}>
                       <input

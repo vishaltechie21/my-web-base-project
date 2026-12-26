@@ -244,8 +244,8 @@ export function usePatientForm(patientId: string | null) {
     // A "name" made only of digits and punctuation is a data-entry slip, not
     // a person. Any script's letters satisfy this, so it does not quietly
     // assume English.
-    if (form.full_name.trim() && !/\p{L}/u.test(form.full_name)) {
-      next.full_name = 'Enter the patient name, not just numbers or symbols';
+    if (form.full_name.trim() && (/\d/.test(form.full_name) || !/\p{L}/u.test(form.full_name))) {
+      next.full_name = 'Enter a valid patient name (letters only, no numbers)';
     }
 
     // Every phone field, not only the required one: a wrong alternate number

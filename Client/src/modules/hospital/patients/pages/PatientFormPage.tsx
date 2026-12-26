@@ -25,6 +25,7 @@ import {
   PRIMARY_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
 } from '@hospital/dashboard/components/hospitalFormat';
+import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
 
 interface PatientFormState {
   full_name: string;
@@ -489,50 +490,35 @@ export default function PatientFormPage() {
             })}
 
             <EntryField label="Gender" htmlFor="patient-gender" error={errors.gender}>
-              <select
+              <CreatableSelect
                 id="patient-gender"
+                size="md"
                 value={form.gender}
-                onChange={(event) => setField('gender', event.target.value)}
-                className={INPUT_CLASS}
-              >
-                {GENDER_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => setField('gender', value)}
+                options={GENDER_OPTIONS}
+              />
             </EntryField>
 
             <EntryField label="Blood group" htmlFor="patient-blood_group">
-              <select
+              <CreatableSelect
                 id="patient-blood_group"
+                size="md"
                 value={form.blood_group}
-                onChange={(event) => setField('blood_group', event.target.value)}
-                className={INPUT_CLASS}
-              >
-                <option value="">Not known</option>
-                {BLOOD_GROUPS.map((group) => (
-                  <option key={group} value={group}>
-                    {group}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => setField('blood_group', value)}
+                emptyLabel="Not known"
+                options={BLOOD_GROUPS.map((group) => ({ value: group, label: group }))}
+              />
             </EntryField>
 
             <EntryField label="Marital status" htmlFor="patient-marital_status">
-              <select
+              <CreatableSelect
                 id="patient-marital_status"
+                size="md"
                 value={form.marital_status}
-                onChange={(event) => setField('marital_status', event.target.value)}
-                className={INPUT_CLASS}
-              >
-                <option value="">Not specified</option>
-                {MARITAL_OPTIONS.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => setField('marital_status', value)}
+                emptyLabel="Not specified"
+                options={MARITAL_OPTIONS.map((option) => ({ value: option, label: option }))}
+              />
             </EntryField>
 
             {textField('occupation', 'Occupation', { placeholder: 'e.g. Teacher' })}

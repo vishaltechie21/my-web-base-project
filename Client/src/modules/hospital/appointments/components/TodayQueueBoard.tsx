@@ -112,8 +112,15 @@ export default function TodayQueueBoard({ doctorId, renderActions }: TodayQueueB
   const runAction = async (appointment: HmsAppointment, action: AppointmentStatusAction) => {
     setBusyId(appointment.id);
     try {
-      await hospitalAppointmentApi.setStatus(appointment.id, action);
-      toast.success(`${ACTION_DONE_MESSAGE[action]}: ${appointment.patient_name ?? ''}`.trim());
+      const updated = (await hospitalAppointmentApi.setStatus(appointment.id, action)) as HmsAppointment & {
+        auto_invoice_no?: string | null;
+        auto_invoice_id?: string | null;
+      };
+      const invSuffix =
+        action === 'complete' && updated?.auto_invoice_no
+          ? ` · Draft invoice ${updated.auto_invoice_no} created`
+          : '';
+      toast.success(`${ACTION_DONE_MESSAGE[action]}: ${appointment.patient_name ?? ''}${invSuffix}`.trim());
       await load(true);
     } catch (err) {
       toast.error(errorMessage(err));
@@ -238,6 +245,21 @@ export default function TodayQueueBoard({ doctorId, renderActions }: TodayQueueB
                         <StatusBadge {...appointmentStatusView(item.status)} size="md" />
 
                         {renderActions?.(item)}
+
+                        {item.status === 'in_consultation' && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              navigate('/hospital/prescriptions?mode=entry', {
+                                state: { prefillAppointment: item },
+                              })
+                            }
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-teal-300 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800 transition-colors hover:bg-teal-100"
+                          >
+                            <i className="fa-solid fa-file-prescription text-[11px]" aria-hidden />
+                            <span>Write Prescription</span>
+                          </button>
+                        )}
 
                         {canManage && next && (
                           <button

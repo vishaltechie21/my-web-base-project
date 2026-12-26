@@ -14,6 +14,7 @@ import {
   round2,
   toNumber,
 } from './billingFormat';
+import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
 
 export type PaymentModalMode = 'payment' | 'refund';
 
@@ -28,7 +29,6 @@ export interface PaymentModalProps {
 
 const INPUT_CLASS =
   'w-full px-3 py-2 text-xs sm:text-sm bg-white border border-neutral-300 rounded-lg text-neutral-800 placeholder-neutral-400 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all';
-const SELECT_CLASS = `${INPUT_CLASS} cursor-pointer`;
 
 export default function PaymentModal({
   open,
@@ -202,18 +202,13 @@ export default function PaymentModal({
             )}
 
             <FormField label="Payment method" htmlFor="payment-method" required>
-              <select
+              <CreatableSelect
                 id="payment-method"
+                size="md"
                 value={method}
-                onChange={(event) => setMethod(event.target.value as HmsPaymentMethod)}
-                className={SELECT_CLASS}
-              >
-                {PAYMENT_METHODS.map((option) => (
-                  <option key={option} value={option}>
-                    {PAYMENT_METHOD_LABELS[option]}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => setMethod(value as HmsPaymentMethod)}
+                options={PAYMENT_METHODS.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }))}
+              />
             </FormField>
 
             <FormField

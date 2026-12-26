@@ -188,10 +188,17 @@ export default function StockMovementsPage() {
       cell: (movement) => (
         <div className="min-w-0">
           <p className="truncate text-[11px] font-semibold text-neutral-700">
-            {movement.reference_type
-              ? `${movement.reference_type} ${shortId(movement.reference_id)}`
-              : '--'}
+            {movement.reference_label
+              ? movement.reference_type === 'prescription'
+                ? `Rx ${movement.reference_label}`
+                : movement.reference_label
+              : movement.reference_type
+                ? `${movement.reference_type} ${shortId(movement.reference_id)}`
+                : '--'}
           </p>
+          {movement.patient_name && (
+            <p className="truncate text-[11px] text-neutral-500">{movement.patient_name}</p>
+          )}
           {movement.notes && (
             <p className="truncate text-[11px] text-neutral-500" title={movement.notes}>
               {movement.notes}
@@ -204,10 +211,10 @@ export default function StockMovementsPage() {
       key: 'performed_by',
       header: 'By',
       icon: 'fa-user',
-      widthClassName: 'w-[110px]',
+      widthClassName: 'w-[140px]',
       cell: (movement) => (
-        <span className="font-mono text-[11px] text-neutral-500">
-          {shortId(movement.performed_by)}
+        <span className="text-[11px] font-medium text-neutral-700 truncate block">
+          {movement.performed_by_name || (movement.performed_by ? shortId(movement.performed_by) : '--')}
         </span>
       ),
     },

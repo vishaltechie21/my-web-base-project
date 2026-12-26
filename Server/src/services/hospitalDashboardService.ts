@@ -120,13 +120,14 @@ export class HospitalDashboardService {
         .eq('organization_id', organizationId)
         .in('status', ['ordered', 'sample_collected', 'in_progress']),
 
-      // Stock levels: one pass over batches with stock, grouped in app.
-      // Cheaper than a per-item query and avoids an N+1 across the item master.
+      // Low stock + out-of-stock count using migration 098 generated column
+      // so the Dashboard ALWAYS matches the Low Stock page.
       supabase
-        .from('hms_inventory_batches')
-        .select('item_id, quantity_on_hand, item:hms_inventory_items!inner(id, reorder_level, is_active)')
+        .from('hms_inventory_items')
+        .select('id', countOnly)
         .eq('organization_id', organizationId)
-        .gt('quantity_on_hand', 0),
+        .eq('is_active', true)
+        .eq('is_low_stock', true),
 
       // Batches expiring in the next 90 days
       supabase
@@ -157,26 +158,7 @@ export class HospitalDashboardService {
       ) * 100
     ) / 100;
 
-    // Roll batch quantities up per item, then compare against reorder_level.
-    const perItem = new Map<string, { total: number; reorder: number }>();
-    type BatchRow = {
-      item_id: string;
-      quantity_on_hand: number | string;
-      item: { id: string; reorder_level: number | string; is_active: boolean } | null;
-    };
-    for (const row of ((stockRows.data as unknown as BatchRow[] | null) ?? [])) {
-      if (!row.item?.is_active) continue;
-      const entry = perItem.get(row.item_id) ?? {
-        total: 0,
-        reorder: Number(row.item.reorder_level ?? 0),
-      };
-      entry.total += Number(row.quantity_on_hand);
-      perItem.set(row.item_id, entry);
-    }
-    let lowStockItems = 0;
-    for (const { total, reorder } of perItem.values()) {
-      if (reorder > 0 && total <= reorder) lowStockItems += 1;
-    }
+    const lowStockItems = stockRows.count ?? 0;
 
     return {
       patients_total: patientsTotal.count ?? 0,

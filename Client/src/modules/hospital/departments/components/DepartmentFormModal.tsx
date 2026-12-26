@@ -4,15 +4,14 @@ import { toast } from 'react-toastify';
 import { Modal } from '@shared/components/ui/Modal';
 import { FormActions } from '@shared/components/ui/FormActions';
 import { hospitalDepartmentApi } from '@shared/api/hospitalApi';
-import type { HmsDepartment, HmsDoctor } from '@hospital/types';
+import type { HmsDepartment } from '@hospital/types';
 import FormField from '@shared/components/ui/FormField';
-import { doctorIdentity } from '@hospital/doctors/components/doctorFormat';
+import DoctorSelect from '@hospital/shared/components/selects/DoctorSelect';
 
 interface DepartmentFormModalProps {
   isOpen: boolean;
   /** Null creates a department, otherwise the modal edits this one. */
   department: HmsDepartment | null;
-  doctors: HmsDoctor[];
   onClose: () => void;
   onSaved: (department: HmsDepartment) => void;
 }
@@ -58,7 +57,6 @@ function formFromDepartment(department: HmsDepartment): DepartmentFormState {
 export default function DepartmentFormModal({
   isOpen,
   department,
-  doctors,
   onClose,
   onSaved,
 }: DepartmentFormModalProps) {
@@ -189,20 +187,13 @@ export default function DepartmentFormModal({
               htmlFor="department-head"
               hint="Any registered doctor in this organization"
             >
-              <select
+              <DoctorSelect
                 id="department-head"
+                valueKey="user_id"
                 value={form.head_doctor_id}
-                onChange={(e) => patch({ head_doctor_id: e.target.value })}
-                className={INPUT_CLASS}
-              >
-                <option value="">No head assigned</option>
-                {doctors.map((doctor) => (
-                  <option key={doctor.id} value={doctor.user_id}>
-                    {doctorIdentity(doctor).name}
-                    {doctor.specialization ? ` — ${doctor.specialization}` : ''}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => patch({ head_doctor_id: value })}
+                emptyLabel="No head assigned"
+              />
             </FormField>
 
             <FormField label="Consultation fee (₹)" htmlFor="department-fee">

@@ -6,7 +6,7 @@ import { FormActions } from '@shared/components/ui/FormActions';
 import { hospitalDoctorApi } from '@shared/api/hospitalApi';
 import { UserService } from '@shared/api/userService';
 import type { CrmUserProfile } from '@shared/types/user';
-import type { HmsDepartment, HmsDoctor } from '@hospital/types';
+import type { HmsDoctor } from '@hospital/types';
 import EmptyState from '@shared/components/ui/EmptyState';
 import ClinicalProfileFields from './ClinicalProfileFields';
 import {
@@ -18,7 +18,6 @@ import { initialsOf } from './doctorFormat';
 
 interface AddDoctorModalProps {
   isOpen: boolean;
-  departments: HmsDepartment[];
   /** User ids that already carry a clinical profile, so they can be greyed out. */
   existingDoctorUserIds: string[];
   onClose: () => void;
@@ -41,7 +40,6 @@ function matchesQuery(user: CrmUserProfile, query: string): boolean {
  */
 export default function AddDoctorModal({
   isOpen,
-  departments,
   existingDoctorUserIds,
   onClose,
   onCreated,
@@ -296,7 +294,6 @@ export default function AddDoctorModal({
             <ClinicalProfileFields
               value={form}
               onChange={setForm}
-              departments={departments}
               idPrefix="add-doctor"
               disabled={!selectedUser}
             />

@@ -251,6 +251,8 @@ export interface HmsPrescriptionItem {
   quantity: number | null;
   instructions: string | null;
   is_dispensed: boolean;
+  dispensed_quantity?: number;
+  remaining_quantity?: number;
   created_at: string;
 }
 
@@ -275,8 +277,16 @@ export interface HmsPrescription {
   updated_at: string;
   items?: HmsPrescriptionItem[];
   patient_name?: string | null;
+  patient_uhid?: string | null;
   patient_mobile?: string | null;
+  patient_allergies?: string | null;
+  patient_chronic_conditions?: string | null;
+  patient_current_medications?: string | null;
   doctor_name?: string | null;
+  doctor_registration_no?: string | null;
+  doctor_specialization?: string | null;
+  allergy_alerts?: string[];
+  is_partially_dispensed?: boolean;
 }
 
 export interface HmsLabTest {
@@ -394,6 +404,9 @@ export interface HmsStockMovement {
   patient_id: string | null;
   notes: string | null;
   performed_by: string | null;
+  performed_by_name?: string | null;
+  patient_name?: string | null;
+  reference_label?: string | null;
   created_at: string;
   item_name?: string | null;
 }
@@ -417,6 +430,9 @@ export interface HmsDispenseResult {
   total_quantity: number;
   total_value: number;
   prescription_items_marked: number;
+  is_partially_dispensed?: boolean;
+  invoice_id?: string | null;
+  invoice_no?: string | null;
 }
 
 export interface HmsInvoiceItem {

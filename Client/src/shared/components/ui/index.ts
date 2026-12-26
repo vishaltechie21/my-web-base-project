@@ -51,6 +51,8 @@ export { CustomSelect } from './CustomSelect';
 export type { SelectOption } from './CustomSelect';
 export { CreatableSelect } from './CreatableSelect';
 export type { CreatableSelectOption, CreatableSelectProps } from './CreatableSelect';
+export { DynamicSelect } from './DynamicSelect';
+export type { DynamicSelectProps, DynamicSelectFormProps } from './DynamicSelect';
 
 // Page chrome
 export { PageHeader } from './PageHeader';

@@ -8,11 +8,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'react-toastify'
 import { Modal, ModalActions } from '@shared/components/ui/Modal'
 import FormField from '@shared/components/ui/FormField'
-import { Input, Select } from '@shared/components/ui/Input'
+import { Input } from '@shared/components/ui/Input'
 import { Button } from '@shared/components/ui/Button'
 import { bedQueries, useTransferPatient } from '@hospital/ipd/hooks/ipdQueries'
 import { isAssignable, type HmsAdmission } from '@hospital/ipd/types'
 import { errorMessage } from '@shared/utils/formatters'
+import BedSelect from '@hospital/shared/components/selects/BedSelect';
 
 interface TransferModalProps {
   isOpen: boolean
@@ -119,15 +120,7 @@ export default function TransferModal({
               : `${destinations.length} bed${destinations.length === 1 ? '' : 's'} free`
           }
         >
-          <Select id="transfer-bed" value={toBedId} onChange={(e) => setToBedId(e.target.value)}>
-            <option value="">Choose a bed</option>
-            {destinations.map((bed) => (
-              <option key={bed.id} value={bed.id}>
-                {bed.ward_name ? bed.ward_name + ' / ' : ''}
-                {bed.bed_number}
-              </option>
-            ))}
-          </Select>
+          <BedSelect id="transfer-bed" beds={destinations} value={toBedId} onChange={setToBedId} />
         </FormField>
 
         <FormField label="Reason" htmlFor="transfer-reason">

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { toast } from 'react-toastify';
-import { FormField, Input, Modal, Select } from '@shared/components/ui';
+import { FormField, Input, Modal } from '@shared/components/ui';
 import { FormActions } from '@shared/components/ui/FormActions';
 import {
   hospitalStaffApi,
@@ -9,12 +9,12 @@ import {
 } from '@shared/api/hospitalStaffApi';
 import { errorMessage } from '@shared/utils/formatters';
 import { validatePasswordLength } from '@shared/utils/inputSanitizers';
-import { departmentQueries } from '@hospital/shared/hooks/hospitalQueries';
 import ClinicalProfileFields from '@hospital/doctors/components/ClinicalProfileFields';
 import {
   clinicalFormToPayload,
   EMPTY_CLINICAL_FORM,
 } from '@hospital/doctors/components/clinicalProfileForm';
+import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
 
 const DOCTOR = 'doctor';
 
@@ -39,11 +39,6 @@ export default function StaffLoginForm({ member, roles, onClose, onSaved }: Staf
   const [passwordError, setPasswordError] = useState<string | null>(null);
 
   const isNewDoctor = !member && form.role === DOCTOR;
-  const departmentsQuery = departmentQueries.useList(
-    { limit: 100, is_active: true },
-    { enabled: isNewDoctor }
-  );
-
   const patch = (changes: Partial<typeof form>) => setForm({ ...form, ...changes });
 
   const save = async () => {
@@ -71,6 +66,10 @@ export default function StaffLoginForm({ member, roles, onClose, onSaved }: Staf
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!form.role) {
+      toast.error('Choose a role');
+      return;
+    }
     setSaving(true);
     try {
       if (await save()) {
@@ -122,19 +121,14 @@ export default function StaffLoginForm({ member, roles, onClose, onSaved }: Staf
             {roleLocked ? (
               <Input id="staff-role" value={member.role_label} disabled />
             ) : (
-              <Select
+              <CreatableSelect
                 id="staff-role"
-                required
+                size="md"
                 value={form.role}
-                onChange={(e) => patch({ role: e.target.value })}
-              >
-                <option value="">Choose a role</option>
-                {roleOptions.map((role) => (
-                  <option key={role.key} value={role.key}>
-                    {role.label}
-                  </option>
-                ))}
-              </Select>
+                onChange={(role) => patch({ role })}
+                placeholder="Choose a role"
+                options={roleOptions.map((role) => ({ value: role.key, label: role.label }))}
+              />
             )}
           </FormField>
           <FormField label="Full name" htmlFor="staff-name" required>
@@ -196,7 +190,6 @@ export default function StaffLoginForm({ member, roles, onClose, onSaved }: Staf
             <ClinicalProfileFields
               value={clinical}
               onChange={setClinical}
-              departments={departmentsQuery.data?.data ?? []}
               idPrefix="staff-doctor"
               disabled={saving}
             />

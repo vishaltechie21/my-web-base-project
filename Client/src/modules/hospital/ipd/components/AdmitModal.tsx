@@ -10,15 +10,17 @@ import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'react-toastify'
 import { Modal, ModalActions } from '@shared/components/ui/Modal'
 import FormField from '@shared/components/ui/FormField'
-import { Input, Select, Textarea } from '@shared/components/ui/Input'
+import { Input, Textarea } from '@shared/components/ui/Input'
 import { Button } from '@shared/components/ui/Button'
 import PatientPicker from '@hospital/shared/components/PatientPicker'
-import { departmentQueries, doctorQueries } from '@hospital/shared/hooks/hospitalQueries'
 import { bedQueries, useAdmitPatient } from '@hospital/ipd/hooks/ipdQueries'
 import { ADMISSION_TYPE_LABELS, isAssignable, type HmsAdmissionType } from '@hospital/ipd/types'
 import type { HmsPatient } from '@hospital/types'
-import { doctorIdentity } from '@hospital/doctors/components/doctorFormat'
 import { errorMessage } from '@shared/utils/formatters'
+import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
+import BedSelect from '@hospital/shared/components/selects/BedSelect';
+import DoctorSelect from '@hospital/shared/components/selects/DoctorSelect';
+import DepartmentSelect from '@hospital/shared/components/selects/DepartmentSelect';
 
 interface AdmitModalProps {
   isOpen: boolean
@@ -46,10 +48,7 @@ export default function AdmitModal({ isOpen, onClose, onAdmitted }: AdmitModalPr
     [bedsQuery.data]
   )
 
-  const doctorsQuery = doctorQueries.useList({ limit: 100 })
-  const doctors = doctorsQuery.data?.data ?? []
-  const departmentsQuery = departmentQueries.useList({ limit: 100 })
-  const departments = departmentsQuery.data?.data ?? []
+
 
   useEffect(() => {
     if (isOpen) return
@@ -133,55 +132,41 @@ export default function AdmitModal({ isOpen, onClose, onAdmitted }: AdmitModalPr
         </FormField>
 
         <FormField label="Bed" htmlFor="admit-bed" hint={bedHint}>
-          <Select id="admit-bed" value={bedId} onChange={(e) => setBedId(e.target.value)}>
-            <option value="">Assign later</option>
-            {freeBeds.map((bed) => (
-              <option key={bed.id} value={bed.id}>
-                {bed.ward_name ? bed.ward_name + ' / ' : ''}
-                {bed.bed_number}
-              </option>
-            ))}
-          </Select>
+          <BedSelect
+            id="admit-bed"
+            beds={freeBeds}
+            value={bedId}
+            onChange={setBedId}
+            emptyLabel="Assign later"
+          />
         </FormField>
 
         <FormField label="Admission type" htmlFor="admit-type">
-          <Select
+          <CreatableSelect
             id="admit-type"
+            size="md"
             value={admissionType}
-            onChange={(e) => setAdmissionType(e.target.value as HmsAdmissionType)}
-          >
-            {Object.entries(ADMISSION_TYPE_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </Select>
+            onChange={(value) => setAdmissionType(value as HmsAdmissionType)}
+            options={Object.entries(ADMISSION_TYPE_LABELS).map(([value, label]) => ({ value, label }))}
+          />
         </FormField>
 
         <FormField label="Admitting doctor" htmlFor="admit-doctor">
-          <Select id="admit-doctor" value={doctorId} onChange={(e) => setDoctorId(e.target.value)}>
-            <option value="">Not assigned</option>
-            {doctors.map((doctor) => (
-              <option key={doctor.id} value={doctor.id}>
-                {doctorIdentity(doctor).name}
-              </option>
-            ))}
-          </Select>
+          <DoctorSelect
+            id="admit-doctor"
+            value={doctorId}
+            onChange={setDoctorId}
+            emptyLabel="Not assigned"
+          />
         </FormField>
 
         <FormField label="Department" htmlFor="admit-department">
-          <Select
+          <DepartmentSelect
             id="admit-department"
             value={departmentId}
-            onChange={(e) => setDepartmentId(e.target.value)}
-          >
-            <option value="">Not assigned</option>
-            {departments.map((department) => (
-              <option key={department.id} value={department.id}>
-                {department.name}
-              </option>
-            ))}
-          </Select>
+            onChange={setDepartmentId}
+            emptyLabel="Not assigned"
+          />
         </FormField>
 
         <FormField label="Expected discharge" htmlFor="admit-expected" className="sm:col-span-2">

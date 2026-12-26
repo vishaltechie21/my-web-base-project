@@ -1,6 +1,7 @@
-import type { HmsDepartment, HmsQualification } from '@hospital/types';
+import type { HmsQualification } from '@hospital/types';
 import FormField from '@shared/components/ui/FormField';
 import type { ClinicalProfileFormState } from './clinicalProfileForm';
+import DepartmentSelect from '@hospital/shared/components/selects/DepartmentSelect';
 
 const INPUT_CLASS =
   'w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary';
@@ -8,7 +9,6 @@ const INPUT_CLASS =
 interface ClinicalProfileFieldsProps {
   value: ClinicalProfileFormState;
   onChange: (next: ClinicalProfileFormState) => void;
-  departments: HmsDepartment[];
   idPrefix: string;
   disabled?: boolean;
 }
@@ -16,7 +16,6 @@ interface ClinicalProfileFieldsProps {
 export default function ClinicalProfileFields({
   value,
   onChange,
-  departments,
   idPrefix,
   disabled = false,
 }: ClinicalProfileFieldsProps) {
@@ -34,20 +33,13 @@ export default function ClinicalProfileFields({
     <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <FormField label="Department" htmlFor={`${idPrefix}-department`}>
-          <select
+          <DepartmentSelect
             id={`${idPrefix}-department`}
             value={value.department_id}
             disabled={disabled}
-            onChange={(e) => patch({ department_id: e.target.value })}
-            className={INPUT_CLASS}
-          >
-            <option value="">Unassigned</option>
-            {departments.map((department) => (
-              <option key={department.id} value={department.id}>
-                {department.name}
-              </option>
-            ))}
-          </select>
+            onChange={(departmentId) => patch({ department_id: departmentId })}
+            emptyLabel="Unassigned"
+          />
         </FormField>
 
         <FormField label="Specialization" htmlFor={`${idPrefix}-specialization`}>

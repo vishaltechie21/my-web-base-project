@@ -13,6 +13,7 @@ import {
   errorMessage,
   toNumber,
 } from './pharmacyFormat';
+import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
 
 export interface InventoryItemFormModalProps {
   open: boolean;
@@ -191,18 +192,13 @@ export default function InventoryItemFormModal({
               </FormField>
 
               <FormField label="Category" required htmlFor="item-category">
-                <select
+                <CreatableSelect
                   id="item-category"
+                  size="md"
                   value={form.category}
-                  onChange={(e) => update('category', e.target.value as HmsInventoryCategory)}
-                  className={INPUT_CLASS}
-                >
-                  {INVENTORY_CATEGORIES.map((value) => (
-                    <option key={value} value={value}>
-                      {categoryLabel(value)}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(value) => update('category', value as HmsInventoryCategory)}
+                  options={INVENTORY_CATEGORIES.map((value) => ({ value, label: categoryLabel(value) }))}
+                />
               </FormField>
 
               <FormField label="SKU" htmlFor="item-sku">

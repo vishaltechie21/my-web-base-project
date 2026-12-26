@@ -27,6 +27,11 @@ export interface CreatableSelectProps {
   onEditOption?: (option: CreatableSelectOption) => void;
   /** Placeholder when search input is visible. */
   searchPlaceholder?: string;
+  /** Ties a `<label htmlFor>` to the trigger. */
+  id?: string;
+  'aria-label'?: string;
+  /** `md` matches the height and type size of the text inputs on a form. */
+  size?: 'sm' | 'md';
 }
 
 export const CreatableSelect: React.FC<CreatableSelectProps> = ({
@@ -43,6 +48,9 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
   onEditInline,
   onEditOption,
   searchPlaceholder = 'Search...',
+  id,
+  'aria-label': ariaLabel,
+  size = 'sm',
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -51,7 +59,10 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
   const [editingValue, setEditingValue] = useState<string | null>(null);
   const [editLabel, setEditLabel] = useState('');
   const [busy, setBusy] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   const selected = options.find((opt) => opt.value === value);
   const canCreate = Boolean(onCreateInline || onAddNew);
@@ -77,6 +88,74 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
+
+  // The values the arrow keys walk, in the order they are drawn.
+  const navigable = [...(emptyLabel ? [''] : []), ...filtered.map((opt) => opt.value)];
+  const activeValue = isOpen ? navigable[activeIndex] : undefined;
+
+  useEffect(() => {
+    setActiveIndex(-1);
+  }, [isOpen, search]);
+
+  useEffect(() => {
+    listRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [activeIndex]);
+
+  const close = () => {
+    setIsOpen(false);
+    setSearch('');
+    setAdding(false);
+    setEditingValue(null);
+  };
+
+  const pick = (next: string) => {
+    onChange(next);
+    close();
+    triggerRef.current?.focus();
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    const target = event.target as HTMLElement;
+    const onTrigger = target === triggerRef.current;
+    const onSearch = target.dataset.role === 'search';
+
+    if (!isOpen) {
+      if (onTrigger && !disabled && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+        event.preventDefault();
+        setIsOpen(true);
+      }
+      return;
+    }
+
+    if (event.key === 'Escape') {
+      // Stop here, or the same press also closes the modal around this field.
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+      triggerRef.current?.focus();
+    } else if (event.key === 'Tab') {
+      close();
+    } else if (onTrigger || onSearch) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (navigable.length === 0) return;
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        setActiveIndex((index) =>
+          index < 0 && step < 0
+            ? navigable.length - 1
+            : (index + step + navigable.length) % navigable.length
+        );
+      } else if (event.key === 'Enter') {
+        // Never let Enter in the search box submit the surrounding form.
+        if (activeValue !== undefined) {
+          event.preventDefault();
+          pick(activeValue);
+        } else if (onSearch) {
+          event.preventDefault();
+        }
+      }
+    }
+  };
 
   const handleSaveNew = async () => {
     const trimmed = newName.trim();
@@ -109,15 +188,20 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
   };
 
   return (
-    <div ref={rootRef} className={`relative w-full ${className}`}>
+    <div ref={rootRef} onKeyDown={handleKeyDown} className={`relative w-full ${className}`}>
       <button
+        ref={triggerRef}
+        id={id}
+        aria-label={ariaLabel}
         type="button"
         disabled={disabled}
         onClick={() => {
           if (disabled) return;
           setIsOpen((prev) => !prev);
         }}
-        className={`flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border bg-white px-3 text-left text-xs transition-all focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
+        className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border bg-white px-3 text-left ${
+          size === 'md' ? 'h-[38px] text-sm' : 'h-9 text-xs'
+        } transition-all focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
           isOpen
             ? 'border-primary ring-2 ring-primary/20'
             : 'border-neutral-300 hover:border-primary/50'
@@ -153,29 +237,25 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
                   <i className="fa-solid fa-magnifying-glass absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] text-neutral-400" />
                   <input
                     autoFocus
+                    data-role="search"
                     type="text"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder={searchPlaceholder}
                     className="w-full rounded-lg border border-neutral-200 py-1.5 pl-7 pr-2.5 text-xs outline-none focus:border-primary"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Escape') setIsOpen(false);
-                    }}
                   />
                 </div>
               </div>
             )}
 
             {/* Options list */}
-            <div className="max-h-56 overflow-y-auto space-y-0.5">
+            <div ref={listRef} className="max-h-56 overflow-y-auto space-y-0.5">
               {emptyLabel && (
                 <button
                   type="button"
-                  onClick={() => {
-                    onChange('');
-                    setIsOpen(false);
-                  }}
-                  className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition ${
+                  onClick={() => pick('')}
+                  data-active={activeValue === ''}
+                  className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition data-[active=true]:ring-1 data-[active=true]:ring-primary/40 ${
                     value === ''
                       ? 'bg-primary/10 font-semibold text-primary'
                       : 'text-neutral-600 hover:bg-neutral-50'
@@ -209,6 +289,7 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
                               e.preventDefault();
                               void handleSaveEdit(opt);
                             } else if (e.key === 'Escape') {
+                              e.stopPropagation();
                               setEditingValue(null);
                             }
                           }}
@@ -238,7 +319,8 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
                   return (
                     <div
                       key={opt.value}
-                      className={`group flex items-center justify-between gap-1 rounded-lg px-2 py-1.5 transition ${
+                      data-active={activeValue === opt.value}
+                      className={`group flex items-center justify-between gap-1 rounded-lg px-2 py-1.5 transition data-[active=true]:ring-1 data-[active=true]:ring-primary/40 ${
                         isSelected
                           ? 'bg-primary/10 text-primary'
                           : 'text-neutral-700 hover:bg-neutral-50'
@@ -246,10 +328,7 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
                     >
                       <button
                         type="button"
-                        onClick={() => {
-                          onChange(opt.value);
-                          setIsOpen(false);
-                        }}
+                        onClick={() => pick(opt.value)}
                         className="min-w-0 flex-1 cursor-pointer text-left"
                       >
                         <div className={`truncate text-xs ${isSelected ? 'font-semibold' : 'font-medium'}`}>
@@ -306,6 +385,7 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
                           e.preventDefault();
                           void handleSaveNew();
                         } else if (e.key === 'Escape') {
+                          e.stopPropagation();
                           setAdding(false);
                         }
                       }}
