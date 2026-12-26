@@ -198,21 +198,22 @@ export default function PatientPicker({
           </p>
           {detail && <p className="break-words text-[11px] text-neutral-600">{detail}</p>}
         </div>
-        {!disabled && canManage && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={() => setEditing({ id: selectedId })}
-            className="shrink-0"
-          >
-            Edit
-          </Button>
-        )}
         {!disabled && (
-          <Button type="button" variant="ghost" size="xs" onClick={clear} className="shrink-0">
-            Change
-          </Button>
+          <div className="ml-auto flex shrink-0 items-center">
+            {canManage && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={() => setEditing({ id: selectedId })}
+              >
+                Edit
+              </Button>
+            )}
+            <Button type="button" variant="ghost" size="xs" onClick={clear}>
+              Change
+            </Button>
+          </div>
         )}
         {modal}
       </div>
