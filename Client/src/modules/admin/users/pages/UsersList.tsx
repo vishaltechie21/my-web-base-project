@@ -1,16 +1,32 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import PageBanner from '@shared/components/ui/PageBanner'
 import { useProfile } from '@shared/hooks/useProfile'
 import type { CrmUserProfile } from '@shared/types/user'
 import { normalizeRole } from '@shared/types/user'
 import { getRoleBasedRoute } from '@shared/utils/roleBasedRoutes'
-import Loader from '@shared/components/Loader'
+import { Alert, Button, DataTable, PageHeader, type DataTableColumn } from '@shared/components/ui'
 import { UserService } from '@shared/api/userService'
+import { roleLabel } from '../utils/roleLabel'
 
 interface UserWithOrganization extends CrmUserProfile {
   organization_name?: string | null
 }
+
+const COLUMNS: DataTableColumn<UserWithOrganization>[] = [
+  {
+    key: 'name',
+    header: 'Name',
+    render: (_, user) => (
+      <div className="min-w-0">
+        <div className="font-semibold text-neutral-900">{user.name || 'No name'}</div>
+        <div className="truncate text-xs text-neutral-500">{user.email}</div>
+      </div>
+    ),
+  },
+  { key: 'phone', header: 'Phone', render: (_, user) => user.phone || '-' },
+  { key: 'role', header: 'Role', render: (_, user) => roleLabel(user.role) },
+  { key: 'organization_name', header: 'Organization', render: (_, user) => user.organization_name || '-' },
+]
 
 export default function UsersList() {
   const { data: profile } = useProfile()
@@ -94,146 +110,35 @@ export default function UsersList() {
     }
   }
 
-  const formatRoleLabel = (role: string | null | undefined): string => {
-    if (!role) return 'Unknown'
-    switch (role) {
-      case 'manager':
-        return 'Manager'
-      case 'agent':
-        return 'Agent'
-      default:
-        return role.charAt(0).toUpperCase() + role.slice(1)
-    }
-  }
-
-  if (loading) {
-    return <Loader />
-  }
-
-  if (error) {
-    return (
-      <div className="mx-auto w-full max-w-7xl">
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <div className="text-error text-center">
-            <p className="text-lg font-semibold mb-2">Error loading users</p>
-            <p className="text-sm">{error}</p>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
   return (
     <div className="mx-auto w-full max-w-7xl">
-      
-      <PageBanner
-        title="Users"
-        subtitle="View all Managers and Agents across all Organizations"
-        icon={<i className="fas fa-users"></i>}
-      />
-
-      
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-        <div className="mb-6">
-          <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-            <i className="fas fa-list mr-2 text-neutral-600"></i>
-            All Managers and Agents
-          </h2>
-        </div>
-
-        {users.length === 0 ? (
-          <div className="text-center py-12">
-            <i className="fas fa-users text-neutral-400 text-4xl mb-4"></i>
-            <p className="text-neutral-600 text-lg">No managers or agents found</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-neutral-200">
-              <thead className="bg-neutral-50">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                    <i className="fas fa-user mr-2"></i>
-                    Name
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                    <i className="fas fa-envelope mr-2"></i>
-                    Email
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                    <i className="fas fa-phone mr-2"></i>
-                    Phone
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                    <i className="fas fa-user-tie mr-2"></i>
-                    Profile
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                    <i className="fas fa-building mr-2"></i>
-                    Organisation
-                  </th>
-                  <th className="px-6 py-3 text-right text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-neutral-200">
-                {users.map((user) => (
-                  <tr key={user.id} className="hover:bg-neutral-50 transition-colors">
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm font-medium text-neutral-900">
-                        {user.name || 'N/A'}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm text-neutral-600">
-                        {user.email || 'N/A'}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm text-neutral-600">
-                        {user.phone || 'N/A'}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          user.role === 'manager'
-                            ? 'bg-primary-100 text-primary-800'
-                            : 'bg-success-light text-success'
-                        }`}
-                      >
-                        <i
-                          className={`fas ${
-                            user.role === 'manager' ? 'fa-user-tie' : 'fa-user'
-                          } mr-1`}
-                        ></i>
-                        {formatRoleLabel(user.role)}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm text-neutral-600">
-                        {user.organization_name || 'N/A'}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      <button
-                        onClick={() => navigate(`/activity-logs?user_id=${user.id}`)}
-                        className="text-primary hover:text-primary-dark transition-colors flex items-center justify-end ml-auto"
-                        title="View user activity logs"
-                      >
-                        <i className="fas fa-history mr-1.5"></i>
-                        Activity
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      <PageHeader title="Users" subtitle="Managers and agents of every organization." icon="fas fa-users" />
+      {error ? (
+        <Alert
+          action={
+            <Button size="xs" variant="secondary" onClick={() => void fetchUsers()}>
+              Try again
+            </Button>
+          }
+        >
+          {error}
+        </Alert>
+      ) : (
+        <DataTable
+          data={users}
+          columns={COLUMNS}
+          loading={loading}
+          searchKeys={['name', 'email', 'phone', 'organization_name']}
+          searchPlaceholder="Search name, email, phone or organization"
+          defaultItemsPerPage={20}
+          emptyTitle="No managers or agents found"
+          rowActions={(user) => (
+            <Button size="xs" variant="secondary" icon="fas fa-history" onClick={() => navigate(`/activity-logs?user_id=${user.id}`)}>
+              Activity
+            </Button>
+          )}
+        />
+      )}
     </div>
   )
 }
-
-

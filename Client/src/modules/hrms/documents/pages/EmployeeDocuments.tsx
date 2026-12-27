@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
+import { TableHeader } from '@shared/components/ui/TableHeader'
 import { useProfile } from '@shared/hooks/useProfile'
 import { DocumentService } from '@shared/api/documentService'
 import { EmployeeService } from '@shared/api/employeeService'
@@ -639,16 +640,8 @@ export default function EmployeeDocuments() {
           </div>
 
           {/* Documents */}
-          <div className="overflow-hidden rounded-xl border bg-background-secondary shadow-lg">
-            <div className="flex items-center justify-between gap-2 border-b border-neutral-100 px-4 py-4 sm:px-6">
-              <h2 className="flex items-center text-lg font-semibold text-neutral-900">
-                <i className="fas fa-file-alt mr-2 text-primary"></i>
-                Documents
-              </h2>
-              {filteredDocuments.length > 0 && (
-                <span className="text-sm text-neutral-600">Total: {filteredDocuments.length}</span>
-              )}
-            </div>
+          <div className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">
+            <TableHeader title="Documents" subtitle={`${filteredDocuments.length} document${filteredDocuments.length !== 1 ? 's' : ''}`} />
 
             {filteredDocuments.length === 0 ? (
               <div className="px-4 py-12 text-center">

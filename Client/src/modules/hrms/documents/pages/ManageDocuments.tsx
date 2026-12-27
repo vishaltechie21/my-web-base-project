@@ -1,4 +1,6 @@
 import { useState, useEffect, useMemo, useRef, type DragEvent } from 'react'
+import { TableHeader } from '@shared/components/ui/TableHeader'
+import { Pagination } from '@shared/components/ui/Pagination'
 import { useProfile } from '@shared/hooks/useProfile'
 import { useHRMSOrganization } from '@shared/hooks/useHRMSOrganization'
 import { DocumentService } from '@shared/api/documentService'
@@ -207,74 +209,6 @@ function DocActions({
       >
         <i className="fas fa-trash text-sm"></i>
       </button>
-    </div>
-  )
-}
-
-function PagerButton({
-  onClick,
-  disabled,
-  children,
-  hideOnMobile = false
-}: {
-  onClick: () => void
-  disabled: boolean
-  children: React.ReactNode
-  hideOnMobile?: boolean
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={`${
-        hideOnMobile ? 'hidden sm:inline-flex' : 'inline-flex'
-      } cursor-pointer items-center justify-center gap-1 rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-700 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50`}
-    >
-      {children}
-    </button>
-  )
-}
-
-function Pagination({
-  currentPage,
-  totalPages,
-  onChange
-}: {
-  currentPage: number
-  totalPages: number
-  onChange: (page: number) => void
-}) {
-  const atStart = currentPage === 1
-  const atEnd = currentPage === totalPages
-
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <div className="flex items-center gap-2">
-        <PagerButton hideOnMobile onClick={() => onChange(1)} disabled={atStart}>
-          <i className="fas fa-angle-double-left"></i>
-          First
-        </PagerButton>
-        <PagerButton onClick={() => onChange(Math.max(1, currentPage - 1))} disabled={atStart}>
-          <i className="fas fa-angle-left"></i>
-          <span className="hidden sm:inline">Previous</span>
-          <span className="sm:hidden">Prev</span>
-        </PagerButton>
-      </div>
-
-      <span className="whitespace-nowrap text-sm text-neutral-600">
-        Page {currentPage} of {totalPages}
-      </span>
-
-      <div className="flex items-center gap-2">
-        <PagerButton onClick={() => onChange(Math.min(totalPages, currentPage + 1))} disabled={atEnd}>
-          Next
-          <i className="fas fa-angle-right"></i>
-        </PagerButton>
-        <PagerButton hideOnMobile onClick={() => onChange(totalPages)} disabled={atEnd}>
-          Last
-          <i className="fas fa-angle-double-right"></i>
-        </PagerButton>
-      </div>
     </div>
   )
 }
@@ -866,15 +800,8 @@ export default function ManageDocuments() {
           )}
 
           {/* Documents */}
-          <div className="overflow-hidden rounded-xl border bg-background-secondary shadow-lg">
-            <div className="flex flex-col gap-3 border-b border-neutral-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-semibold text-neutral-900">Documents</h2>
-                {filteredDocuments.length > 0 && (
-                  <span className="text-sm text-neutral-500">({filteredDocuments.length})</span>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
+          <div className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">
+            <TableHeader title="Documents" subtitle={`${filteredDocuments.length} document${filteredDocuments.length !== 1 ? 's' : ''}`}>
                 <span className="text-sm text-neutral-600">Show:</span>
                 <select
                   value={itemsPerPage}
@@ -886,8 +813,7 @@ export default function ManageDocuments() {
                   <option value={20}>20 items</option>
                   <option value={50}>50 items</option>
                 </select>
-              </div>
-            </div>
+            </TableHeader>
 
             {filteredDocuments.length === 0 ? (
               <div className="px-4 py-12 text-center">
@@ -1010,9 +936,14 @@ export default function ManageDocuments() {
             )}
 
             {totalPages > 1 && (
-              <div className="border-t border-neutral-200 bg-background-secondary px-4 py-3 sm:px-6 sm:py-4">
-                <Pagination currentPage={safePage} totalPages={totalPages} onChange={setCurrentPage} />
-              </div>
+              <Pagination
+                page={safePage}
+                limit={itemsPerPage}
+                total={filteredDocuments.length}
+                itemLabel="documents"
+                onPageChange={setCurrentPage}
+                className="px-4"
+              />
             )}
           </div>
         </div>

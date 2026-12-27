@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { TableHeader } from '@shared/components/ui/TableHeader'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { useProfile } from '@shared/hooks/useProfile'
 import { inventoryDashboardService, type UnitDetail } from '@crm/inventory/api/inventoryDashboardService'
@@ -119,6 +120,7 @@ export default function InventoryStatusDetails() {
                 </div>
             ) : (
                 <div className="bg-white rounded-2xl shadow-sm border border-neutral-100 overflow-hidden">
+                    <TableHeader title="Units" subtitle={`${units.length} unit${units.length !== 1 ? 's' : ''}`} />
                     <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
                             <thead>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useNavigate } from "react-router-dom";
 import PageBanner from '@shared/components/ui/PageBanner'
+import { Button } from '@shared/components/ui/Button'
 import { useProfile } from '@shared/hooks/useProfile'
 import { TaskService } from '@shared/api/taskService'
 import { supabase } from '@core/supabase/client'
@@ -352,16 +353,17 @@ export default function PerformanceDashboard() {
         icon={<i className="fas fa-chart-bar"></i>}
         actions={
           (selectedUserId || selectedStatus !== 'all') ? (
-            <button
+            <Button
+              size="sm"
+              variant="secondary"
+              icon="fas fa-undo"
               onClick={() => {
                 setSelectedUserId(null)
                 setSelectedStatus('all')
               }}
-              className="flex items-center gap-2 border border-white/20 bg-white/10 hover:bg-white/20 active:bg-white/30 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 cursor-pointer animate-in fade-in-0 duration-200"
             >
-              <i className="fas fa-undo text-xs"></i>
-              <span>Reset Filters</span>
-            </button>
+              Reset Filters
+            </Button>
           ) : undefined
         }
       />

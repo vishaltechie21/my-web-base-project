@@ -7,6 +7,15 @@ import { DocumentService } from '@shared/api/documentService';
 import type { Feedback, FeedbackStatus, FeedbackAttachment } from '@shared/types/feedback';
 import type { CrmUserProfile } from '@shared/types/user';
 import { supabase } from '@core/supabase/client';
+import { PageHeader, Select, StatusBadge } from '@shared/components/ui';
+
+const STATUSES = [
+  { value: 'new', label: 'New' },
+  { value: 'in_progress', label: 'In Progress' },
+  { value: 'waiting', label: 'Waiting' },
+  { value: 'resolved', label: 'Resolved' },
+  { value: 'closed', label: 'Closed' },
+];
 
 function AttachmentPreview({ attachment, onDownload, user }: { attachment: FeedbackAttachment, onDownload: (a: FeedbackAttachment) => void, user: CrmUserProfile | null }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -332,61 +341,31 @@ export default function FeedbackDetail() {
   );
 
   return (
-    <div className="flex flex-col bg-gray-50 h-full">
-      {/* Header */}
-      <div className='flex gap-6 justify-between items-start w-full '>
-        <div className='w-full flex flex-col rounded-lg border overflow-hidden border-gray-900'>
-          <div className="bg-white shadow-sm border-b border-gray-400 pl-3 pr-5 py-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 z-10">
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => navigate('/feedback')}
-                className="w-10 h-10 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors"
-              >
-                <i className="fas fa-arrow-left"></i>
-              </button>
-              <div>
-                <div className="flex items-center gap-3">
-                  <h1 className="text-xl font-bold text-gray-900">{feedback.title}</h1>
-                  <span className={`px-2 py-0.5 text-xs font-medium rounded-full border ${feedback.priority === 'high' ? 'bg-red-50 text-red-700 border-red-200' :
-                    feedback.priority === 'medium' ? 'bg-yellow-50 text-yellow-700 border-yellow-200' :
-                      'bg-green-50 text-green-700 border-green-200'
-                    }`}>
-                    {feedback.priority.toUpperCase()}
-                  </span>
-                </div>
-                <div className="text-sm text-gray-500 flex flex-wrap gap-x-4 gap-y-1 mt-1">
-                  <span className="capitalize flex items-center"><i className="fas fa-tag text-gray-400 mr-1.5"></i> {feedback.type}</span>
-                  <span className="flex items-center"><i className="far fa-calendar-alt text-gray-400 mr-1.5"></i> {new Date(feedback.created_at).toLocaleDateString()}</span>
-                  {feedback.is_anonymous && <span className="flex items-center text-amber-600"><i className="fas fa-user-secret mr-1.5"></i> Anonymous</span>}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-4">
-              <div className="flex items-center bg-gray-50 px-3 py-1.5 rounded-lg border border-gray-200">
-                <span className="mr-2 text-xs font-semibold text-gray-500 uppercase tracking-wide">Status</span>
-                {canManageStatus ? (
-                  <select
-                    value={feedback.status}
-                    onChange={(e) => handleStatusChange(e.target.value as FeedbackStatus)}
-                    className="bg-transparent border-none text-sm font-medium text-gray-900 focus:ring-0 cursor-pointer py-0 pl-0 pr-8 capitalize"
-                  >
-                    <option value="new">New</option>
-                    <option value="in_progress">In Progress</option>
-                    <option value="waiting">Waiting</option>
-                    <option value="resolved">Resolved</option>
-                    <option value="closed">Closed</option>
-                  </select>
-                ) : (
-                  <span className="text-sm font-medium text-gray-900 capitalize px-1">{feedback.status.replace('_', ' ')}</span>
-                )}
-              </div>
-            </div>
-          </div>
-
+    <div className="mx-auto flex w-full max-w-7xl flex-col">
+      <PageHeader
+        title={feedback.title}
+        subtitle={`${feedback.type.charAt(0).toUpperCase()}${feedback.type.slice(1)}, ${feedback.priority} priority, ${new Date(feedback.created_at).toLocaleDateString('en-IN')}`}
+        icon="fas fa-comment-dots"
+        onBack={() => navigate('/feedback')}
+        actions={
+          canManageStatus ? (
+            <Select
+              aria-label="Status"
+              value={feedback.status}
+              options={STATUSES}
+              onChange={(e) => void handleStatusChange(e.target.value as FeedbackStatus)}
+              className="w-36"
+            />
+          ) : (
+            <StatusBadge status={feedback.status} label={STATUSES.find((entry) => entry.value === feedback.status)?.label} />
+          )
+        }
+      />
+      <div className="flex w-full items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white">
           <div className="overflow-hidden flex flex-col md:flex-row">
-            <div className="flex-1 flex flex-col min-w-0 bg-white gap-4 shadow-xl border border-gray-200 overflow-hidden">
-              <div className="px-6 py-4 bg-gray-50/50 border-b border-gray-900">
+            <div className="flex-1 flex flex-col min-w-0 gap-3 overflow-hidden">
+              <div className="border-b border-neutral-200 px-4 py-4">
                 <div className="flex items-start gap-3">
                   <i className="fas fa-quote-left text-gray-500 text-sm"></i>
                   <div className="flex-1">
@@ -412,10 +391,7 @@ export default function FeedbackDetail() {
                 </div>
               </div>
               
-              <div className='flex justify-start gap-3 px-6 items-center mb-6'>
-                <i className='fas fa-quote-left text-gray-500'></i>
-                <h1 className='text-lg font-bold'>Chat</h1>
-              </div>
+              <h2 className="px-4 text-sm font-semibold text-neutral-900">Conversation</h2>
               <div className="px-6 overflow-y-auto scrollbar-thin h-full space-y-4 bg-gray-50/30">
                 {(!feedback.messages || feedback.messages.length === 0) ? (
                   <div className="flex flex-col items-center justify-center h-full text-gray-400 py-12">
@@ -491,9 +467,9 @@ export default function FeedbackDetail() {
           </div>
         </div>
 
-        <div className="w-100 rounded-lg pb-4 bg-white border border-gray-900 hidden md:flex flex-col">
+        <div className="hidden w-72 shrink-0 flex-col rounded-xl border border-neutral-200 bg-white pb-4 md:flex">
           <div className="px-6 py-4">
-            <h3 className="font-bold text-xl text-gray-800">Feedback Details</h3>
+            <h3 className="text-sm font-semibold text-neutral-900">Feedback Details</h3>
           </div>
           <div className="px-6 space-y-6">
             <div>

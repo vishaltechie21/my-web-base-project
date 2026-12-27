@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { TableHeader } from '@shared/components/ui/TableHeader';
 import { useSearchParams } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import PageBanner from '@shared/components/ui/PageBanner';
@@ -674,6 +675,7 @@ export default function EmployeeSalaryPage() {
             </div>
 
             <div className="bg-white rounded-xl border border-neutral-200/80 shadow-2xs overflow-hidden">
+              <TableHeader title="Salary revisions" subtitle={`${revisionsWithDelta.length} revision${revisionsWithDelta.length !== 1 ? 's' : ''}`} />
               {revisionsWithDelta.length === 0 ? (
                 <div className="p-8 text-center text-xs text-neutral-500">
                   No salary assignments or revisions recorded yet.

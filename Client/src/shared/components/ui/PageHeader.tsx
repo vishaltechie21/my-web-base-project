@@ -20,7 +20,7 @@ export function PageHeader({
 }: PageHeaderProps) {
   return (
     <div
-      className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pb-2.5 mb-3 sm:pb-3 sm:mb-4 border-b border-neutral-200/80 ${className}`}
+      className={`print-hide flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pb-2.5 mb-3 sm:pb-3 sm:mb-4 border-b border-neutral-200/80 ${className}`}
     >
       <div className="min-w-[9rem] flex-1">
         <div className="flex items-center gap-2.5">

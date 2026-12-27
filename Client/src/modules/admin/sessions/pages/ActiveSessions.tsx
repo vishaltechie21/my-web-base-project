@@ -10,6 +10,7 @@ import { usePermissions } from '@core/auth/permissions-context'
 import { canRevokeTeamSessions, isOrgWideSessionViewer } from '@shared/utils/teamSessionAccess'
 import { hasTeamVisibility } from '@shared/utils/teamVisibility'
 import { Button } from '@shared/components/ui/Button'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 
 export default function ActiveSessionsPage() {
   const { data: profile } = useProfile()
@@ -208,28 +209,19 @@ export default function ActiveSessionsPage() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header Section */}
-      <div className="mb-8">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-gradient-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-user-clock text-white text-xl"></i>
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Active Sessions</h1>
-              <p className="text-neutral-600 text-lg">
-                {isOrgWide
-                  ? 'View and manage all active user sessions across the organization.'
-                  : hasTeamScope
-                    ? 'View active sessions for yourself and users in your visible team.'
-                    : 'View your active and recent login sessions.'}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="Active Sessions"
+        subtitle={
+          isOrgWide
+            ? 'Every signed-in device across the organization.'
+            : hasTeamScope
+              ? 'Sign-ins of you and your visible team.'
+              : 'Your current and recent sign-ins.'
+        }
+        icon="fas fa-user-clock"
+      />
 
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 mb-8">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 mb-4">
         {cardOrder.map((key, index) => {
           switch (key) {
             case 'total':
@@ -318,9 +310,9 @@ export default function ActiveSessionsPage() {
         })}
       </div>
 
-      <div className="bg-background-secondary rounded-xl border border-neutral-200 shadow-lg overflow-hidden">
-        <div className="px-6 py-5 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-neutral-100 bg-neutral-50/30">
-          <h2 className="text-xl font-bold text-neutral-800 flex items-center">
+      <div className="rounded-xl border border-neutral-200 bg-white overflow-hidden">
+        <div className="flex flex-col justify-between gap-3 border-b border-neutral-200 px-4 py-3 md:flex-row md:items-center">
+          <h2 className="text-sm font-semibold text-neutral-900 flex items-center">
             {activeTab === 'active' ? (
               <i className="fas fa-desktop text-neutral-500 mr-3" aria-hidden></i>
             ) : activeTab === 'history' ? (
@@ -342,7 +334,7 @@ export default function ActiveSessionsPage() {
               <input
                 type="text"
                 placeholder="Search sessions..."
-                className="pl-10 pr-4 py-2 bg-white border border-neutral-200 rounded-xl text-sm w-full md:w-64 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                className="pl-10 pr-4 py-2 bg-white border border-neutral-200 h-8 rounded-lg text-xs w-full md:w-64 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
@@ -352,7 +344,7 @@ export default function ActiveSessionsPage() {
               id="rows-per-page"
               value={itemsPerPage}
               onChange={(e) => setItemsPerPage(Number(e.target.value))}
-              className="pl-3 pr-8 py-2 bg-white border border-neutral-200 rounded-xl text-sm font-bold text-neutral-700 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer shadow-sm appearance-none"
+              className="pl-3 pr-8 py-2 bg-white border border-neutral-200 h-8 rounded-lg text-xs font-bold text-neutral-700 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer shadow-sm appearance-none"
               style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236b7280' d='M6 8L1 3h10z'/%3E%3C/svg%3E")`, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 10px center' }}
               title="Rows per page"
             >
@@ -377,32 +369,32 @@ export default function ActiveSessionsPage() {
           <table className="min-w-[1400px] w-full border-collapse">
             <thead>
               <tr className="bg-neutral-50/50 border-b border-neutral-100">
-                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">
+                <th className="px-4 py-2.5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-left">
                   User
                 </th>
-                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">
+                <th className="px-4 py-2.5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-left">
                   Device
                 </th>
-                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">
+                <th className="px-4 py-2.5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-left">
                   IP Address
                 </th>
-                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">
+                <th className="px-4 py-2.5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-left">
                   Location
                 </th>
-                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">
+                <th className="px-4 py-2.5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-left">
                   Login Time
                 </th>
-                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">
+                <th className="px-4 py-2.5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-left">
                   Duration
                 </th>
-                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">
+                <th className="px-4 py-2.5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-left">
                   Status
                 </th>
-                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">
+                <th className="px-4 py-2.5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-left">
                   Activity
                 </th>
                 {canRevoke && (
-                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">
+                <th className="px-4 py-2.5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-left">
                   Action
                 </th>
                 )}
@@ -434,7 +426,7 @@ export default function ActiveSessionsPage() {
                 paginatedSessions.map((session) => (
                   <tr key={session.id} className="hover:bg-neutral-50/80 transition-all duration-200">
                     {/* USER */}
-                    <td className="px-8 py-5">
+                    <td className="px-4 py-2.5">
                       <div className="flex flex-col items-center text-center">
                         <div
                           className="w-11 h-11 rounded-full flex items-center justify-center mb-2 text-white font-bold shadow-md ring-2 ring-white"
@@ -460,7 +452,7 @@ export default function ActiveSessionsPage() {
                     </td>
 
                     {/* DEVICE */}
-                    <td className="px-8 py-5">
+                    <td className="px-4 py-2.5">
                       <div className="flex flex-col items-center text-center gap-1">
                         <div className="w-9 h-9 bg-neutral-100 rounded-lg flex items-center justify-center text-[var(--color-text-secondary)] mb-1">
                           <i className={`fas ${session.device?.toLowerCase().includes('mobile') ? 'fa-mobile-alt text-lg' : 'fa-desktop text-base'} `} aria-hidden></i>
@@ -477,7 +469,7 @@ export default function ActiveSessionsPage() {
                     </td>
 
                     {/* IP ADDRESS */}
-                    <td className="px-8 py-5">
+                    <td className="px-4 py-2.5">
                       <div className="flex flex-col items-center">
                         <span className="text-sm text-[var(--color-text-secondary)] font-mono bg-neutral-100 px-2.5 py-1 rounded-md border border-neutral-200 shadow-sm">
                           {session.ip_address && session.ip_address !== 'Unknown' 
@@ -488,7 +480,7 @@ export default function ActiveSessionsPage() {
                     </td>
 
                     {/* LOCATION */}
-                    <td className="px-8 py-5">
+                    <td className="px-4 py-2.5">
                       <div className="flex flex-col items-center text-center text-sm">
                         <div className="w-7 h-7 bg-neutral-100 rounded-full flex items-center justify-center mb-1.5 text-indigo-500/80 shadow-sm border border-neutral-200">
                           <i className="fas fa-map-marker-alt text-[11px]" aria-hidden></i>
@@ -511,7 +503,7 @@ export default function ActiveSessionsPage() {
                     </td>
 
                     {/* LOGIN TIME */}
-                    <td className="px-8 py-5">
+                    <td className="px-4 py-2.5">
                       <div className="flex flex-col items-center text-center">
                         <div className="text-sm font-bold text-gray-900 mb-1.5">
                           {formatDate(session.login_at)}
@@ -523,7 +515,7 @@ export default function ActiveSessionsPage() {
                     </td>
 
                     {/* DURATION */}
-                    <td className="px-8 py-5">
+                    <td className="px-4 py-2.5">
                       <div className="flex flex-col items-center">
                         {session.is_active ? (
                           <div className="flex items-center gap-2 text-sm font-bold text-[var(--color-success)] px-3 py-1 bg-[var(--color-success)]/10 rounded-full">
@@ -551,7 +543,7 @@ export default function ActiveSessionsPage() {
                     </td>
 
                     {/* STATUS */}
-                    <td className="px-8 py-5">
+                    <td className="px-4 py-2.5">
                       <div className="flex flex-col items-center">
                         {session.is_active ? (
                           <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[var(--color-success)]/10 text-[var(--color-success)] border border-[var(--color-success)]/20 shadow-sm">
@@ -568,7 +560,7 @@ export default function ActiveSessionsPage() {
                     </td>
 
                     {/* ACTIVITY */}
-                    <td className="px-8 py-5 text-center">
+                    <td className="px-4 py-2.5 text-center">
                       <NavLink
                         to={`/activity-logs?session_id=${session.id}`}
                         className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-50 text-indigo-700 rounded-lg hover:bg-indigo-100 transition-all duration-200 border border-indigo-200 shadow-sm group"
@@ -580,7 +572,7 @@ export default function ActiveSessionsPage() {
 
                     {/* ACTION */}
                     {canRevoke && (
-                    <td className="px-8 py-5 text-center">
+                    <td className="px-4 py-2.5 text-center">
                       <div className="flex flex-col items-center">
                         {session.is_active ? (
                           <button

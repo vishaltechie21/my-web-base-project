@@ -1477,7 +1477,7 @@ export default function HRMSSidebarNav({
         <div
           className="h-12 flex items-center justify-center border-b border-neutral-200/80 cursor-pointer hover:opacity-85 transition-opacity shrink-0"
           onClick={() => {
-            window.location.href = "/hrms";
+            void attemptGuardNavigation("/hrms");
           }}
           title={profile?.name || "HRMS"}
         >

@@ -1,10 +1,10 @@
 import React, { useState, useMemo, useEffect } from 'react'
 import { EmptyState } from './EmptyState'
 import { TableSkeleton } from './TableSkeleton'
+import { TableHeader } from './TableHeader'
 import { useFormSurface } from './form-surface'
+import { useTableDensity } from '@shared/hooks/useTableDensity'
 import { TABLE_HEADER } from '@shared/components/workbench/tokens'
-
-export type TableDensity = 'compact' | 'comfortable'
 
 export interface DataTableColumn<T> {
   key: keyof T | string
@@ -73,13 +73,9 @@ export interface DataTableProps<T> {
   emptyDescription?: string
   emptyIcon?: string
 
-  // Layout, Sticky Header & Density
+  // Layout & Sticky Header
   stickyHeader?: boolean
   maxHeightClassName?: string
-  density?: TableDensity
-  defaultDensity?: TableDensity
-  onDensityChange?: (density: TableDensity) => void
-  showDensityToggle?: boolean
   striped?: boolean
   fixedLayout?: boolean
   rowClassName?: (item: T, index: number) => string
@@ -122,10 +118,6 @@ export default function DataTable<T extends { id: string | number }>({
   emptyIcon = 'fa-folder-open',
   stickyHeader = false,
   maxHeightClassName = '',
-  density: controlledDensity,
-  defaultDensity = 'comfortable',
-  onDensityChange,
-  showDensityToggle = false,
   striped = false,
   fixedLayout = false,
   rowClassName,
@@ -140,18 +132,8 @@ export default function DataTable<T extends { id: string | number }>({
   const [currentPage, setCurrentPage] = useState(1)
   const [itemsPerPage, setItemsPerPage] = useState(defaultItemsPerPage)
   const [visibleCount, setVisibleCount] = useState(defaultItemsPerPage)
-  const [internalDensity, setInternalDensity] = useState<TableDensity>(defaultDensity)
 
-  const activeDensity = controlledDensity ?? internalDensity
-  const isCompact = activeDensity === 'compact'
-
-  const toggleDensity = () => {
-    const next: TableDensity = activeDensity === 'compact' ? 'comfortable' : 'compact'
-    if (controlledDensity === undefined) {
-      setInternalDensity(next)
-    }
-    onDensityChange?.(next)
-  }
+  const { isCompact } = useTableDensity()
 
   // Selection State (for Bulk Actions)
   const [selectedIds, setSelectedIds] = useState<Set<string | number>>(new Set())
@@ -260,38 +242,24 @@ export default function DataTable<T extends { id: string | number }>({
     isSearchActive ||
     Boolean(bulkActions && bulkActions.length > 0) ||
     showItemsPerPageSelector ||
-    showDensityToggle ||
     Boolean(headerActions)
 
   return (
     <div
+      data-table-card
       className={`bg-white rounded-2xl border border-neutral-200/80 shadow-2xs flex flex-col overflow-hidden ${containerClassName}`}
     >
       {/* Table Header Section */}
       {showHeader && (title || subtitle || titleBadge || hasHeaderToolbar) && (
-        <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100">
-          {(title || subtitle || titleBadge) && (
-            <div className="min-w-0">
-              {title && (
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-base font-bold text-neutral-900 flex items-center gap-2">
-                    <span
-                      className="h-2 w-2 rounded-full bg-primary-500 shrink-0 inline-block"
-                      aria-hidden="true"
-                    />
-                    <span>{title}</span>
-                  </h2>
-                  {titleBadge}
-                </div>
-              )}
-              <p className="text-xs text-neutral-600 font-medium mt-0.5">
-                {subtitle || `Showing ${startIndex}–${endIndex} of ${totalItems} items`}
-              </p>
-            </div>
-          )}
-
+        <TableHeader
+          title={title}
+          badge={titleBadge}
+          subtitle={
+            (title || subtitle || titleBadge) && (subtitle || `Showing ${startIndex}–${endIndex} of ${totalItems} items`)
+          }
+        >
           {hasHeaderToolbar && (
-            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+            <>
               {/* Optional Table Search Input */}
               {isSearchActive && (
                 <div className="relative min-w-[200px] sm:min-w-[220px]">
@@ -308,27 +276,6 @@ export default function DataTable<T extends { id: string | number }>({
                     aria-hidden="true"
                   />
                 </div>
-              )}
-
-              {/* Density Toggle */}
-              {showDensityToggle && (
-                <button
-                  type="button"
-                  onClick={toggleDensity}
-                  aria-pressed={isCompact}
-                  aria-label={`Switch to ${isCompact ? 'comfortable' : 'compact'} row spacing`}
-                  className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
-                    isCompact
-                      ? 'bg-primary-50 text-primary-800 border-primary-200'
-                      : 'bg-white text-neutral-700 border-neutral-300 hover:bg-neutral-50'
-                  }`}
-                >
-                  <i
-                    className={`fas ${isCompact ? 'fa-compress-alt' : 'fa-expand-alt'} text-[11px]`}
-                    aria-hidden="true"
-                  />
-                  <span>{isCompact ? 'Compact' : 'Comfortable'}</span>
-                </button>
               )}
 
               {/* Bulk Actions Dropdown */}
@@ -437,9 +384,9 @@ export default function DataTable<T extends { id: string | number }>({
               )}
 
               {headerActions}
-            </div>
+            </>
           )}
-        </div>
+        </TableHeader>
       )}
 
       {/* Loading / Empty / Data Body */}

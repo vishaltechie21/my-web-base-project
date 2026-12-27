@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { adminPageInfo } from '@app/layout/adminPageInfo'
 
 export interface WorkspaceTab {
   id: string
@@ -71,9 +72,10 @@ function getTabRouteKey(path: string): string {
   return pathname
 }
 
-function normalizeLeaveTabMeta(tab: WorkspaceTab): WorkspaceTab {
+/** Refreshes names saved in the browser before the page had a proper one. */
+function normalizeTabMeta(tab: WorkspaceTab): WorkspaceTab {
   const pathname = normalizePathname(tab.path)
-  if (pathname === '/hr/leaves' || pathname.startsWith('/hrms/leaves')) {
+  if (pathname === '/hr/leaves' || pathname.startsWith('/hrms/leaves') || (!tab.isPinned && adminPageInfo(pathname))) {
     const resolved = resolveRouteInfo(tab.path)
     if (tab.title !== resolved.title || tab.icon !== resolved.icon) {
       return {
@@ -93,7 +95,7 @@ function dedupeModuleTabs(tabs: WorkspaceTab[], homeTab: WorkspaceTab): Workspac
 
   for (const rawTab of tabs) {
     if (!rawTab || typeof rawTab.path !== 'string') continue
-    const tab = normalizeLeaveTabMeta(rawTab)
+    const tab = normalizeTabMeta(rawTab)
     const key = getTabRouteKey(tab.path)
     const existingIdx = keyToIndex.get(key)
 
@@ -135,6 +137,9 @@ function resolveModuleFromPath(pathname: string): 'crm' | 'hrms' | 'accounts' {
 
 function resolveRouteInfo(path: string): { title: string; icon: string } {
   const { pathname: normalizedPath, searchParams } = parseRoutePath(path)
+
+  const adminPage = adminPageInfo(normalizedPath)
+  if (adminPage) return adminPage
 
   // CRM Routes
   if (normalizedPath === '/dashboard') return { title: 'Dashboard', icon: 'fas fa-chart-pie' }
@@ -402,7 +407,7 @@ export function TabsProvider({ children }: { children: React.ReactNode }) {
             : fullPath
         const nextTabs = moduleTabs.map((t, idx) =>
           idx === matchedIndex
-            ? normalizeLeaveTabMeta({ ...t, path: nextPath, updatedAt: Date.now() })
+            ? normalizeTabMeta({ ...t, path: nextPath, updatedAt: Date.now() })
             : t
         )
         return {
@@ -492,7 +497,7 @@ export function TabsProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           [mod]: moduleTabs.map((t, idx) =>
             idx === existingIndex
-              ? normalizeLeaveTabMeta({ ...t, path: tabInput.path, updatedAt: Date.now() })
+              ? normalizeTabMeta({ ...t, path: tabInput.path, updatedAt: Date.now() })
               : t
           )
         }

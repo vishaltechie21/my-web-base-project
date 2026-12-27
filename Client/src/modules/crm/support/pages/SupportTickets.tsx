@@ -577,7 +577,7 @@ export default function SupportTickets() {
   }, [currentPage, totalPages]);
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
+    <div className="mx-auto w-full max-w-7xl">
       <PageBanner
         title="Support Tickets"
         subtitle="Track conversations, filter ticket status, and manage support requests."
@@ -591,13 +591,13 @@ export default function SupportTickets() {
         activeFiltersCount={appliedFilterCount}
         actions={
           currentUserRole !== "organization" && canCreateTicket ? (
-            <button
+            <Button
+              size="sm"
+              icon="fas fa-plus"
               onClick={() => setIsCreateModalOpen(true)}
-              className="flex items-center gap-2 border border-white/20 bg-white/10 hover:bg-white/20 active:bg-white/30 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 cursor-pointer animate-in fade-in-0 duration-200"
             >
-              <i className="fas fa-plus text-xs"></i>
-              <span>New Ticket</span>
-            </button>
+              New Ticket
+            </Button>
           ) : undefined
         }
       />

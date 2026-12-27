@@ -240,7 +240,6 @@ export default function AdmissionListPage() {
         loading={loading}
         showItemsPerPageSelector={false}
         defaultItemsPerPage={PAGE_SIZE}
-        defaultDensity="compact"
         stickyHeader
         emptyMessage={
           status === 'admitted' ? 'Nobody is admitted right now' : 'No admissions match these filters'

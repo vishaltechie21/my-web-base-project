@@ -8,6 +8,7 @@ import AccountsFormModal, { type FormVoucherLine } from '@accounts/dashboard/com
 import AccountsErrorBanner from '@accounts/dashboard/components/AccountsErrorBanner';
 import { accountsApi } from '@shared/api/accountsApi';
 import type { AccLedger, AccSourceModule, AccVoucher, AccVoucherType } from '@accounts/types';
+import { PrintableScreen } from '@shared/print';
 
 const VALID_VOUCHER_TYPES = new Set<string>([
   'payment',
@@ -206,7 +207,7 @@ export const VoucherListPage: React.FC = () => {
     .map((l) => ({ id: l.id, name: l.name, category: l.category }));
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
+    <PrintableScreen document="accounts_report" title={`${voucherTitle} Vouchers`} className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
       <AccountsPageHeader
         title={`${voucherTitle} Vouchers`}
         subtitle={`Record and reconcile ${voucherTitle.toLowerCase()} transactions with atomic double-entry posting.`}
@@ -276,7 +277,7 @@ export const VoucherListPage: React.FC = () => {
         onSave={handleSaveVoucher}
         isLoading={saving}
       />
-    </div>
+    </PrintableScreen>
   );
 };
 

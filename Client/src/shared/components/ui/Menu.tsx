@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { cn } from '@shared/utils/cn';
 import { Button, type ButtonProps, type ButtonVariant } from './Button';
 
@@ -27,6 +28,9 @@ export interface MenuProps {
   panelClassName?: string;
 }
 
+/** Space between the button, the panel and the window edge, in pixels. */
+const GAP = 4;
+
 export function Menu({
   label,
   icon,
@@ -41,20 +45,45 @@ export function Menu({
 }: MenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<CSSProperties>({ visibility: 'hidden' });
+
+  // Drawn over the page, not inside its parent: a table row would cut it off.
+  useLayoutEffect(() => {
+    if (!open || !rootRef.current || !panelRef.current) return;
+    const button = rootRef.current.getBoundingClientRect();
+    const panel = panelRef.current.getBoundingClientRect();
+    const below = button.bottom + GAP;
+    const fitsBelow = below + panel.height <= window.innerHeight - GAP;
+    const left = align === 'right' ? button.right - panel.width : button.left;
+    setPlace({
+      top: fitsBelow ? below : Math.max(GAP, button.top - GAP - panel.height),
+      left: Math.max(GAP, Math.min(left, window.innerWidth - panel.width - GAP)),
+    });
+  }, [open, align]);
 
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (!rootRef.current?.contains(target) && !panelRef.current?.contains(target)) setOpen(false);
+    };
+    // The panel does not follow its button, so moving the page closes it.
+    const onMove = (event: Event) => {
+      if (!panelRef.current?.contains(event.target as Node)) setOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpen(false);
     };
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('scroll', onMove, true);
+    window.addEventListener('resize', onMove);
     return () => {
       document.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('scroll', onMove, true);
+      window.removeEventListener('resize', onMove);
     };
   }, [open]);
 
@@ -75,18 +104,23 @@ export function Menu({
         {label}
       </Button>
 
-      {open && (
-        <div
-          role="menu"
-          className={cn(
-            'absolute top-full z-40 mt-1 min-w-44 overflow-hidden rounded-lg border border-neutral-200 bg-white py-1 shadow-xl',
-            align === 'right' ? 'right-0' : 'left-0',
-            panelClassName
-          )}
-        >
-          {children(() => setOpen(false))}
-        </div>
-      )}
+      {open &&
+        createPortal(
+          <div
+            ref={panelRef}
+            role="menu"
+            style={place}
+            // A portal still bubbles React clicks to the row behind it.
+            onClick={(event) => event.stopPropagation()}
+            className={cn(
+              'fixed z-[120] min-w-44 overflow-hidden rounded-lg border border-neutral-200 bg-white py-1 shadow-xl',
+              panelClassName
+            )}
+          >
+            {children(() => setOpen(false))}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

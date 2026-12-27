@@ -23,6 +23,9 @@ export { Button, default as ButtonDefault } from './Button';
 export type { ButtonProps, ButtonSize, ButtonVariant } from './Button';
 
 // Overlays and menus
+export { CompactTablesToggle } from './CompactTablesToggle';
+export { TableHeader } from './TableHeader';
+export type { TableHeaderProps } from './TableHeader';
 export { Menu, MenuItem } from './Menu';
 export type { MenuProps, MenuItemProps } from './Menu';
 export { Modal, ModalActions } from './Modal';
@@ -54,7 +57,14 @@ export type { CreatableSelectOption, CreatableSelectProps } from './CreatableSel
 export { DynamicSelect } from './DynamicSelect';
 export type { DynamicSelectProps, DynamicSelectFormProps } from './DynamicSelect';
 
+export { OptionCard } from './OptionCard';
+export type { OptionCardProps } from './OptionCard';
+
 // Page chrome
+export { StepBar } from './StepBar';
+export type { StepBarProps } from './StepBar';
+export { Alert } from './Alert';
+export type { AlertProps, AlertTone } from './Alert';
 export { PageHeader } from './PageHeader';
 export type { PageHeaderProps } from './PageHeader';
 export { PageBanner } from './PageBanner';
@@ -72,7 +82,6 @@ export type {
   DataTableColumn,
   DataTableProps,
   DataTableBulkAction,
-  TableDensity,
 } from './DataTable';
 export { Pagination } from './Pagination';
 export type { PaginationProps } from './Pagination';

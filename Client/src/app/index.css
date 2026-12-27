@@ -1433,6 +1433,17 @@ input[type="number"] {
   border-radius: 50%;
 }
 
+/* A page's table panel stretched to the bottom: the rows take the spare room,
+   so paging sits at the foot. Set by TableEnhancer. */
+[data-table-fill="stack"] {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-table-fill]:not([data-table-card="scroll"]) > :has(table) {
+  flex-grow: 1;
+}
+
 /* ── Global Compact Table View ── */
 table[data-table-compact="true"] thead th {
   padding-top: 0.375rem !important;
@@ -1626,7 +1637,7 @@ table[data-table-compact="true"] td:not([colspan]) span.rounded-lg[class*="px-"]
    beat the widths and paddings the tables set for a desktop.
    =========================================================================== */
 
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   table[data-phone-cards] {
     display: block !important;
     width: 100% !important;
@@ -1780,11 +1791,6 @@ table[data-table-compact="true"] td:not([colspan]) span.rounded-lg[class*="px-"]
     min-width: 2.5rem;
     min-height: 2.5rem;
   }
-
-  /* Row height is a desktop choice; cards have one. */
-  [data-table-compact-host] {
-    display: none !important;
-  }
 }
 
 /* ===========================================================================
@@ -1893,7 +1899,7 @@ table[data-table-compact="true"] td:not([colspan]) span.rounded-lg[class*="px-"]
   The filter column of the list pages. Beside the list it would leave a phone
   about 35px of page, so there it covers the screen, with its own close button.
 */
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   :is(.w-80, .w-20):has(> .filter-panel) {
     position: fixed;
     inset: 0;
@@ -1958,7 +1964,7 @@ table[data-table-compact="true"] td:not([colspan]) span.rounded-lg[class*="px-"]
 [data-phone-more] {
   display: none;
 }
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   table[data-phone-cards]:not([data-phone-all]) > tbody > tr > [data-extra] {
     display: none !important;
   }
@@ -1971,4 +1977,9 @@ table[data-table-compact="true"] td:not([colspan]) span.rounded-lg[class*="px-"]
     font-weight: 600;
     color: var(--color-primary);
   }
+}
+
+/* Edge draws its own "show password" eye next to ours. */
+input::-ms-reveal {
+  display: none;
 }

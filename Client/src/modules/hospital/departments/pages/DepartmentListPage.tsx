@@ -231,7 +231,6 @@ export default function DepartmentListPage() {
         searchKeys={['name', 'code', 'location', 'description']}
         defaultItemsPerPage={10}
         itemsPerPageOptions={[10, 25, 50]}
-        defaultDensity="compact"
         stickyHeader
         rowActions={canManage ? (department) => (
           <div className="flex items-center gap-1.5">

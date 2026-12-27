@@ -338,6 +338,13 @@ function withStockStatus(row: InventoryItemRow): HmsInventoryItemWithStock {
 // Service
 // ---------------------------------------------------------------------------
 
+const MEDICINE_PAGE_SIZE = 1000;
+
+export type HmsPrescribableMedicine = Pick<
+  HmsInventoryItem,
+  'id' | 'name' | 'unit' | 'reorder_level'
+> & { total_quantity: number };
+
 export class HospitalPharmacyService {
   // -------------------------------------------------------------------------
   // THE stock mutator. Nothing in this module touches quantity_on_hand or
@@ -560,6 +567,33 @@ export class HospitalPharmacyService {
   // -------------------------------------------------------------------------
   // Item master
   // -------------------------------------------------------------------------
+
+  /**
+   * What a prescriber picks from: names and stock only. Separate from
+   * listItems so writing a prescription needs no pharmacy access.
+   */
+  static async listMedicines(scope: HospitalScope): Promise<HmsPrescribableMedicine[]> {
+    const medicines: HmsPrescribableMedicine[] = [];
+
+    for (;;) {
+      let query = supabase
+        .from('hms_inventory_items')
+        .select('id, name, unit, total_quantity, reorder_level')
+        .eq('is_active', true);
+
+      if (scope.organizationId) query = query.eq('organization_id', scope.organizationId);
+
+      // The API returns at most 1,000 rows, and a pharmacy can stock more.
+      const { data, error } = await query
+        .order('name')
+        .order('id')
+        .range(medicines.length, medicines.length + MEDICINE_PAGE_SIZE - 1);
+      if (error) throw error;
+
+      medicines.push(...((data ?? []) as HmsPrescribableMedicine[]));
+      if ((data?.length ?? 0) < MEDICINE_PAGE_SIZE) return medicines;
+    }
+  }
 
   /**
    * Paginated item list carrying current total stock, batch count and nearest

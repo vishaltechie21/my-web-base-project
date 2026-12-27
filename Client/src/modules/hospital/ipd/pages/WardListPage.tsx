@@ -195,7 +195,6 @@ export default function WardListPage() {
         searchKeys={['name', 'code', 'floor']}
         defaultItemsPerPage={10}
         itemsPerPageOptions={[10, 25, 50]}
-        defaultDensity="compact"
         stickyHeader
         rowActions={(ward) => (
           <div className="flex items-center gap-1.5">

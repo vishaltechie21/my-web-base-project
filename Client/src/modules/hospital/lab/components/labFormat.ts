@@ -9,16 +9,6 @@ export { formatMoney, formatCount, formatDate, formatDateTime, toDate, toNumber,
 import { differenceInMinutes } from 'date-fns';
 import type { HmsLabOrderStatus, HmsLabPriority } from '@hospital/types';
 
-/** Placeholder lab masthead for printed reports. There is no organisation
- *  profile endpoint yet, so this is the single place to change it. */
-export const LAB_DETAILS = {
-  name: 'Your Hospital Name',
-  department: 'Department of Laboratory Medicine',
-  addressLine: 'Address line 1, City, State - PIN',
-  phone: '+91 00000 00000',
-  email: 'lab@yourhospital.in',
-} as const;
-
 /** `₹1,23,456.00` with Indian digit grouping. Negatives render as `-₹1,000.00`. */
 
 /** Plain grouped number, used for counts. */

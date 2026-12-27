@@ -6,6 +6,7 @@ import AccountsTableView, { type AccountsTableColumn } from '@accounts/dashboard
 import AccountsErrorBanner from '@accounts/dashboard/components/AccountsErrorBanner';
 import { accountsApi } from '@shared/api/accountsApi';
 import type { AccTrialBalanceRow } from '@accounts/types';
+import { PrintableScreen } from '@shared/print';
 
 export const ReportsPage: React.FC = () => {
   const { reportId = 'trial-balance' } = useParams<{ reportId: string }>();
@@ -110,7 +111,7 @@ export const ReportsPage: React.FC = () => {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
+    <PrintableScreen document="accounts_report" title={reportTitle} className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
       <AccountsPageHeader
         title={reportTitle}
         subtitle="Computed directly in PostgreSQL from posted, non-cancelled double-entry vouchers."
@@ -161,7 +162,7 @@ export const ReportsPage: React.FC = () => {
         keyExtractor={(item) => item.ledger_id}
         searchPlaceholder={`Search ${reportTitle.toLowerCase()} lines...`}
       />
-    </div>
+    </PrintableScreen>
   );
 };
 

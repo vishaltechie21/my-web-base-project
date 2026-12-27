@@ -298,6 +298,8 @@ export const authz = {
     labCatalog: hospital('lab.catalog'),
 
     pharmacyView: hospital('pharmacy.view'),
+    // Names and stock only, for whoever writes the prescription.
+    medicinesView: hospitalAny('pharmacy.view', 'prescriptions.create'),
     pharmacyManage: hospital('pharmacy.manage'),
     pharmacyDispense: hospital('pharmacy.dispense'),
     pharmacyStockAdjust: hospital('pharmacy.stock_adjust'),

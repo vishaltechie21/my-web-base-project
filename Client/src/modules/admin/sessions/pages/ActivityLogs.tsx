@@ -3,8 +3,9 @@ import { type UserActivityLog } from '@admin/sessions/api/sessionManagementServi
 import { useSocketContext } from '@shared/hooks/useSocketContext'
 import { toast } from 'sonner'
 import { formatDate } from '@shared/utils/dateFormat'
-import { useSearchParams, NavLink } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { Button } from '@shared/components/ui/Button'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 
 export default function ActivityLogsPage() {
   const [searchParams] = useSearchParams()
@@ -103,37 +104,23 @@ export default function ActivityLogsPage() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header Section */}
-      <div className="mb-8">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-gradient-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-list-ul text-white text-xl"></i>
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Activity Logs</h1>
-              <p className="text-neutral-600 text-lg">
-                Audit trail for user actions and system events across the organization.
-                {filterSessionId && <span className="ml-3 px-3 py-1 bg-primary/10 text-primary-700 rounded-lg text-xs font-bold uppercase tracking-wider border border-primary/20 shadow-sm">Session: {filterSessionId.slice(0, 8)}</span>}
-              </p>
-            </div>
-          </div>
-          <NavLink
-            to="/active-sessions"
-            className="flex items-center gap-3 px-6 py-2.5 rounded-xl border border-primary/20 bg-primary/5 text-sm font-bold text-primary hover:bg-primary hover:text-white hover:shadow-lg hover:shadow-primary/20 transition-all duration-300 group shadow-sm active:scale-95"
-          >
-            <i className="fas fa-user-clock text-xs transition-all duration-300"></i>
-            <span>Active Sessions</span>
-          </NavLink>
-        </div>
-      </div>
+      <PageHeader
+        title="Activity Logs"
+        subtitle={filterSessionId ? `Session ${filterSessionId}` : 'What users did, and when.'}
+        icon="fas fa-list-ul"
+        actions={
+          <Button to="/active-sessions" variant="secondary" size="sm" icon="fas fa-user-clock">
+            Active Sessions
+          </Button>
+        }
+      />
 
-      <div className="bg-background-secondary rounded-xl border border-neutral-200 shadow-lg overflow-hidden">
-        <div className="px-6 py-5 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-neutral-100 bg-neutral-50/30">
-          <h2 className="text-xl font-bold text-neutral-800 flex items-center">
+      <div className="rounded-xl border border-neutral-200 bg-white overflow-hidden">
+        <div className="flex flex-col justify-between gap-3 border-b border-neutral-200 px-4 py-3 md:flex-row md:items-center">
+          <h2 className="text-sm font-semibold text-neutral-900 flex items-center">
             <i className="fas fa-history text-neutral-500 mr-3"></i>
             User Activity
-            <span className="ml-4 text-[10px] px-3 py-1 bg-neutral-200 rounded-full text-neutral-600 font-black uppercase tracking-[0.2em] shadow-sm">{totalLogs} Records</span>
+            <span className="ml-4 rounded-md bg-neutral-100 px-1.5 py-0.5 text-[11px] font-medium text-neutral-600">{totalLogs} Records</span>
           </h2>
           <div className="flex items-center gap-4">
             <div className="relative">
@@ -141,7 +128,7 @@ export default function ActivityLogsPage() {
               <input
                 type="text"
                 placeholder="Search logs..."
-                className="pl-10 pr-4 py-2 bg-white border border-neutral-200 rounded-xl text-sm w-full md:w-64 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                className="pl-10 pr-4 py-2 bg-white border border-neutral-200 h-8 rounded-lg text-xs w-full md:w-64 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
@@ -152,7 +139,7 @@ export default function ActivityLogsPage() {
               id="rows-per-page"
               value={itemsPerPage}
               onChange={(e) => setItemsPerPage(Number(e.target.value))}
-              className="pl-3 pr-8 py-2 bg-white border border-neutral-200 rounded-xl text-sm font-bold text-neutral-700 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer shadow-sm appearance-none"
+              className="pl-3 pr-8 py-2 bg-white border border-neutral-200 h-8 rounded-lg text-xs font-bold text-neutral-700 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer shadow-sm appearance-none"
               style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236b7280' d='M6 8L1 3h10z'/%3E%3C/svg%3E")`, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 10px center' }}
               title="Rows per page"
             >
@@ -177,10 +164,10 @@ export default function ActivityLogsPage() {
           <table className="min-w-[1200px] w-full border-collapse">
             <thead>
               <tr className="bg-neutral-50/50 border-b border-neutral-100">
-                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">User</th>
-                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">Activity</th>
-                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">Type</th>
-                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">Time</th>
+                <th className="px-4 py-2.5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-left">User</th>
+                <th className="px-4 py-2.5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-left">Activity</th>
+                <th className="px-4 py-2.5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-left">Type</th>
+                <th className="px-4 py-2.5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-left">Time</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100 bg-white">
@@ -204,7 +191,7 @@ export default function ActivityLogsPage() {
               ) : (
                 filteredLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-neutral-50/80 transition-all duration-200">
-                    <td className="px-8 py-5">
+                    <td className="px-4 py-2.5">
                       <div className="flex flex-col items-center text-center">
                         <div
                           className="w-10 h-10 rounded-full flex items-center justify-center mb-2 text-white text-xs font-bold shadow-md"
@@ -222,7 +209,7 @@ export default function ActivityLogsPage() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-8 py-5">
+                    <td className="px-4 py-2.5">
                       <div className="flex items-center justify-center gap-3">
                         <div className="w-10 h-10 bg-neutral-50 rounded-xl flex items-center justify-center border border-gray-100 group-hover:bg-white transition-all shadow-sm flex-shrink-0">
                           <i className={`fas ${getActivityIcon(log.activity_type).split(' ')[0]} ${getActivityIcon(log.activity_type).split(' ')[1]} text-sm`}></i>
@@ -232,7 +219,7 @@ export default function ActivityLogsPage() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-8 py-5">
+                    <td className="px-4 py-2.5">
                       <div className="flex flex-col items-center">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${log.activity_type === 'page_view' ? 'bg-blue-50 text-blue-600 border-blue-100' :
                           log.activity_type === 'action' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' :
@@ -242,7 +229,7 @@ export default function ActivityLogsPage() {
                         </span>
                       </div>
                     </td>
-                    <td className="px-8 py-5">
+                    <td className="px-4 py-2.5">
                       <div className="flex flex-col items-center">
                         <div className="text-sm font-bold text-[var(--color-text)] leading-none mb-1.5">{formatDate(log.created_at)}</div>
                         <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary)] text-[10px] font-bold border border-[var(--color-primary)]/20 shadow-sm">

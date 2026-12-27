@@ -394,8 +394,6 @@ export default function OffboardingDashboard() {
         fixedLayout={true}
         stickyHeader={true}
         striped={true}
-        defaultDensity="compact"
-        showDensityToggle={true}
         showSearch={false}
         loading={loading}
         defaultItemsPerPage={defaultItemsPerPage}

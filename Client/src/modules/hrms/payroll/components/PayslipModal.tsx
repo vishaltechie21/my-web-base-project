@@ -5,6 +5,8 @@ import { PayslipService } from '../api/payslipService';
 import { generateDynamicPayslipPDF } from '../utils/payslipPdfGenerator';
 import { numberToWords } from '../engine/words';
 import { Button } from '@shared/components/ui';
+import { PrintSheet, usePrintFormat } from '@shared/print';
+import { payslipFormat } from '../utils/payslipFormat';
 
 interface PayslipModalProps {
   runEmployeeId: string | null;
@@ -25,6 +27,7 @@ export default function PayslipModal({
   const { data: detail, isLoading, error } = usePayslipDetail(isOpen ? runEmployeeId : null);
   const [downloading, setDownloading] = useState(false);
   const [showTrace, setShowTrace] = useState(false);
+  const savedFormat = usePrintFormat('payslip');
 
   if (!isOpen || !runEmployeeId) return null;
 
@@ -58,7 +61,7 @@ export default function PayslipModal({
   const emp = detail?.runEmployee.employee;
   const re = detail?.runEmployee;
   const layout = detail?.template?.layout || {};
-  const accentColor = layout.header?.primaryColor || '#0D9488';
+  const format = payslipFormat(savedFormat, detail);
 
   const lines = re?.lines || [];
   const earnings = lines.filter((l) => (l.type as string) === 'income' || (l.type as string) === 'earning');
@@ -141,49 +144,18 @@ export default function PayslipModal({
               {error instanceof Error ? error.message : 'Unable to load payslip details.'}
             </div>
           ) : (
-            <div className="bg-white rounded-xl border border-neutral-200 shadow-sm p-5 sm:p-7 space-y-5 print:border-0 print:shadow-none">
-              {/* Company Header */}
-              <div
-                className="pb-4 border-b-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                style={{ borderColor: accentColor }}
-              >
-                <div className="flex items-center gap-3">
-                  {layout.header?.showLogo !== false && (
-                    <img
-                      src="/icons/v-logo-512.png"
-                      alt="Logo"
-                      className="w-11 h-11 object-contain rounded-lg border border-neutral-100"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).style.display = 'none';
-                      }}
-                    />
-                  )}
-                  <div>
-                    <h2 className="text-lg font-extrabold text-neutral-900">
-                      {layout.header?.companyName !== false
-                        ? detail.organizationName
-                        : 'Salary Payslip'}
-                    </h2>
-                    {layout.header?.showAddress !== false && (
-                      <p className="text-xs text-neutral-500">{detail.organizationAddress}</p>
-                    )}
-                  </div>
-                </div>
-                <div className="sm:text-right">
-                  <div
-                    className="text-xs font-extrabold uppercase tracking-wider"
-                    style={{ color: accentColor }}
-                  >
-                    Payslip For {monthLabel}
-                  </div>
-                  {detail.run?.status && (
-                    <div className="text-[11px] text-neutral-500 uppercase mt-0.5">
-                      Run Status: <strong>{detail.run.status.replace(/_/g, ' ')}</strong>
-                    </div>
-                  )}
-                </div>
-              </div>
-
+            <PrintSheet
+              format={format}
+              title={`Payslip for ${monthLabel}`}
+              reference={
+                detail.run?.status && (
+                  <span className="uppercase">
+                    Run Status: <strong>{detail.run.status.replace(/_/g, ' ')}</strong>
+                  </span>
+                )
+              }
+              className="bg-white rounded-xl border border-neutral-200 shadow-sm p-5 sm:p-7 space-y-5"
+            >
               {/* Employee Details Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-primary-50 border border-primary-100 rounded-xl p-3.5 text-xs">
                 <div>
@@ -269,8 +241,7 @@ export default function PayslipModal({
                 <div className="border border-neutral-200 rounded-xl overflow-hidden flex flex-col justify-between">
                   <div>
                     <div
-                      className="px-3.5 py-2 font-bold text-white flex justify-between"
-                      style={{ backgroundColor: accentColor }}
+                      className="px-3.5 py-2 font-bold text-white bg-primary flex justify-between"
                     >
                       <span>{layout.earnings?.title || 'Earnings'}</span>
                       <span>Amount (INR)</span>
@@ -388,22 +359,8 @@ export default function PayslipModal({
                 </div>
               )}
 
-              {/* Notes & Footer */}
-              <div className="pt-2 border-t border-neutral-200 text-[11px] text-neutral-500 flex flex-col sm:flex-row justify-between gap-2">
-                <div>
-                  {re.notes && <div className="text-neutral-600 mb-1">Remarks: {re.notes}</div>}
-                  <div className="italic">
-                    {layout.footer?.note ||
-                      'This is a computer-generated electronic payslip and does not require a physical signature.'}
-                  </div>
-                </div>
-                {layout.footer?.showSignatory && (
-                  <div className="font-bold text-neutral-700 sm:text-right pt-3">
-                    {layout.footer?.signatoryLabel || 'Authorized Signatory'}
-                  </div>
-                )}
-              </div>
-            </div>
+              {re.notes && <p className="text-[11px] text-neutral-600">Remarks: {re.notes}</p>}
+            </PrintSheet>
           )}
         </div>
       </div>

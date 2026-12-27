@@ -16,6 +16,9 @@ const router = Router();
 
 router.use(authenticateJWT);
 
+// --- For prescribers -------------------------------------------------------
+router.get('/medicines', authz.hospital.medicinesView, HospitalPharmacyController.listMedicines);
+
 // --- Item master -----------------------------------------------------------
 router.get('/items/low-stock', authz.hospital.pharmacyView, HospitalPharmacyController.getLowStockItems);
 router.get('/items', authz.hospital.pharmacyView, HospitalPharmacyController.listItems);

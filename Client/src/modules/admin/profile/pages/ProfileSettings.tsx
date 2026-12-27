@@ -10,7 +10,9 @@ import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, valida
 import { normalizePhone } from '@shared/utils/phoneUtils'
 import { UploadService } from '@shared/api/uploadService'
 import AccentPicker from '@shared/theme/AccentPicker'
+import { CompactTablesToggle } from '@shared/components/ui/CompactTablesToggle'
 import { getBrowserStorage, getStoredSession, USER_SESSION_KEY } from '@core/auth/sessionPersistence'
+import { PageHeader } from '@shared/components/ui/PageHeader'
 
 export default function ProfileSettings() {
   const { data: profile, loading: profileLoading } = useProfile()
@@ -630,7 +632,7 @@ export default function ProfileSettings() {
           <div className="mb-8">
             <div className="bg-neutral-200 rounded-lg p-6 h-24"></div>
           </div>
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <div className="lg:col-span-1">
               <div className="bg-white rounded-lg shadow-lg p-6 h-96"></div>
             </div>
@@ -660,23 +662,16 @@ export default function ProfileSettings() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      
-      <div className="mb-8">
-        <div className="flex items-center mb-2">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-user-cog text-white text-xl"></i>
-          </div>
-          <h1 className="text-4xl font-bold text-neutral-800">Profile Settings</h1>
-        </div>
-        <p className="text-neutral-600 text-lg">
-          Manage your account settings and preferences
-        </p>
-      </div>
+      <PageHeader
+        title="Profile Settings"
+        subtitle="Your account details and password."
+        icon="fas fa-user-cog"
+      />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         
         <div className="lg:col-span-1">
-          <div className="bg-white rounded-lg shadow-lg border">
+          <div className="rounded-xl border border-neutral-200 bg-white">
             
             <div className="p-6 border-b border-neutral-200">
               <div className="flex items-center space-x-4">
@@ -741,7 +736,7 @@ export default function ProfileSettings() {
 
         
         <div className="lg:col-span-2">
-          <div className="bg-white rounded-lg shadow-lg border">
+          <div className="rounded-xl border border-neutral-200 bg-white">
             
             {activeTab === 'profile' && (
               <div className="p-6">
@@ -1073,6 +1068,9 @@ export default function ProfileSettings() {
                       </div>
                       <AccentPicker />
                     </div>
+                    <div className="p-4 border border-neutral-200 rounded-lg">
+                      <CompactTablesToggle />
+                    </div>
 
                   </div>
 
@@ -1119,7 +1117,7 @@ export default function ProfileSettings() {
             aria-hidden="true"
           />
           
-          <div className="relative bg-white rounded-lg shadow-lg border border-neutral-200 p-6 max-w-md w-full">
+          <div className="relative rounded-xl border border-neutral-200 bg-white border-neutral-200 p-6 max-w-md w-full">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-xl font-semibold text-neutral-900">Download Data</h3>
               <button

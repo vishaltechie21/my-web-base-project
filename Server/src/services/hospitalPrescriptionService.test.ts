@@ -38,3 +38,41 @@ test('follow-ups include dispensed prescriptions but not draft or cancelled ones
   assert.equal(query.get('organization_id'), `eq.${ORGANIZATION_ID}`);
   assert.ok(query.getAll('follow_up_date').includes('lte.2026-12-26'));
 });
+
+test('used terms are counted per hospital, without durations or numbers', async () => {
+  let query = new URLSearchParams();
+  let calls = 0;
+  globalThis.fetch = async (input) => {
+    calls += 1;
+    query = new URL(input instanceof Request ? input.url : input).searchParams;
+    const rows = [
+      { diagnosis: 'Viral fever', condition_name: null, symptoms: 'Fever, cough × 3 days' },
+      { diagnosis: 'Dengue fever', condition_name: 'Hypertension, Asthma', symptoms: 'Cough x 2 weeks, Acid reflux 3 days' },
+      { diagnosis: 'viral  fever ', condition_name: 'hypertension', symptoms: 'call 9876543210' },
+    ];
+    return new Response(JSON.stringify(rows), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+
+  const { HospitalPrescriptionService } = await import('./hospitalPrescriptionService.js');
+  const terms = await HospitalPrescriptionService.listUsedTerms(ORGANIZATION_ID);
+
+  assert.deepEqual(terms.diagnosis, [
+    { name: 'Viral fever', uses: 2 },
+    { name: 'Dengue fever', uses: 1 },
+  ]);
+  assert.deepEqual(terms.condition[0], { name: 'Hypertension', uses: 2 });
+  assert.deepEqual(terms.symptoms, [
+    { name: 'cough', uses: 2 },
+    { name: 'Fever', uses: 1 },
+    { name: 'Acid reflux', uses: 1 },
+  ]);
+  assert.equal(query.get('organization_id'), `eq.${ORGANIZATION_ID}`);
+
+  // Without a hospital nothing is read at all.
+  calls = 0;
+  assert.deepEqual((await HospitalPrescriptionService.listUsedTerms(null)).diagnosis, []);
+  assert.equal(calls, 0);
+});

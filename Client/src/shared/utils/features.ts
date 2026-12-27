@@ -76,6 +76,14 @@ export const CRM_FEATURES: CRMFeature[] = [
   'support_tickets'
 ]
 
+/** Bought the Hospital module and nothing else. Every organization has support tickets. */
+export function isHospitalOnly(features: readonly string[]): boolean {
+  return (
+    features.includes('hospital') &&
+    features.every((feature) => feature === 'hospital' || feature === 'support_tickets')
+  )
+}
+
 export const HRMS_FEATURES: CRMFeature[] = [
   'hrms',
   'personal_hrms',

@@ -12,6 +12,7 @@ import { hospitalLabApi } from '@shared/api/hospitalApi';
 import type { HmsLabOrder, HmsLabPriority, HmsLabTest, HmsPatient } from '@hospital/types';
 import PatientPicker from '@hospital/shared/components/PatientPicker';
 import { LAB_PRIORITIES, errorMessage, formatMoney, priorityMeta } from './labFormat';
+import { useDefaultOwnDoctor } from '@hospital/shared/hooks/useDefaultOwnDoctor';
 import DoctorSelect from '@hospital/shared/components/selects/DoctorSelect';
 import { Form } from '@shared/components/ui/FormLayout';
 import { useFormValidation } from '@shared/validation/useFormValidation';
@@ -81,6 +82,8 @@ export default function NewLabOrderModal({
       cancelled = true;
     };
   }, [open, initialPatient]);
+
+  useDefaultOwnDoctor(open, (ownDoctorId) => setDoctorId((current) => current || ownDoctorId));
 
   const selectedTests = useMemo(
     () =>

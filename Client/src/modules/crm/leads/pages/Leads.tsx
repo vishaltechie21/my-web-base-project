@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo, useRef } from 'react'
 import { StatCard } from '@shared/components/StatCards'
 import { useNavigate, useSearchParams, useParams, useLocation } from 'react-router-dom'
 import PageBanner from '@shared/components/ui/PageBanner'
+import { useTableDensity } from '@shared/hooks/useTableDensity'
 import type { Database } from '@shared/types/db'
 import Swal from 'sweetalert2'
 import { useProfile } from '@shared/hooks/useProfile'
@@ -49,7 +50,6 @@ import { Button, FormField, Modal } from '@shared/components/ui'
 
 const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
 const LEADS_ITEMS_PER_PAGE_STORAGE_KEY = 'leads-items-per-page'
-const LEADS_DENSITY_STORAGE_KEY = 'leads-table-density'
 
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
   lead_source_tracking?: Database['public']['Tables']['lead_source_tracking']['Row'][]
@@ -120,28 +120,12 @@ export default function Leads() {
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
 
-  // Table density toggle: 'compact' (default) | 'comfortable'
-  const [tableDensity, setTableDensity] = useState<'compact' | 'comfortable'>(() => {
-    try {
-      const saved = localStorage.getItem(LEADS_DENSITY_STORAGE_KEY)
-      return saved === 'comfortable' ? 'comfortable' : 'compact'
-    } catch {
-      return 'compact'
-    }
-  })
-
-  const toggleDensity = () => {
-    setTableDensity(prev => {
-      const next = prev === 'compact' ? 'comfortable' : 'compact'
-      try { localStorage.setItem(LEADS_DENSITY_STORAGE_KEY, next) } catch { /* ignore */ }
-      return next
-    })
-  }
+  const { isCompact } = useTableDensity()
 
   // Computed padding classes based on density
-  const tdPad = tableDensity === 'compact' ? 'px-3 py-2' : 'px-4 py-3'
-  const thPad = tableDensity === 'compact' ? 'px-3 py-2' : 'px-4 py-3'
-  const thText = tableDensity === 'compact' ? 'text-[11px]' : 'text-xs'
+  const tdPad = isCompact ? 'px-3 py-2' : 'px-4 py-3'
+  const thPad = isCompact ? 'px-3 py-2' : 'px-4 py-3'
+  const thText = isCompact ? 'text-[11px]' : 'text-xs'
 
   // Load card order from localStorage on user role load
   useEffect(() => {
@@ -2475,15 +2459,6 @@ export default function Leads() {
                             </div>
                           )}
                           <div className="flex items-center space-x-3 bg-primary-500/5 px-3 py-1.5 rounded-xl border border-primary-500/10">
-                            {/* Density toggle */}
-                            <button
-                              onClick={toggleDensity}
-                              title={tableDensity === 'compact' ? 'Switch to comfortable view' : 'Switch to compact view'}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white text-neutral-600 hover:bg-primary-50 hover:border-primary-300 hover:text-primary-700 transition-all duration-200 text-xs font-semibold"
-                            >
-                              <i className={`fas ${tableDensity === 'compact' ? 'fa-expand-alt' : 'fa-compress-alt'} text-[11px]`}></i>
-                              {tableDensity === 'compact' ? 'Comfortable' : 'Compact'}
-                            </button>
                             <label className="text-sm font-bold text-neutral-600 flex items-center gap-2">
                               <i className="fas fa-layer-group text-primary"></i>
                               Show:

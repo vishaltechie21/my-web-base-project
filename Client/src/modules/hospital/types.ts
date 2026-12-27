@@ -373,6 +373,12 @@ export interface HmsInventoryItem {
   stock_status?: HmsStockStatus;
 }
 
+/** The few columns a prescriber needs; no pharmacy access required. */
+export type HmsPrescribableMedicine = Pick<
+  HmsInventoryItem,
+  'id' | 'name' | 'unit' | 'reorder_level'
+> & { total_quantity: number };
+
 export interface HmsInventoryBatch {
   id: string;
   organization_id: string;

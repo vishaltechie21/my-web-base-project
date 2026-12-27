@@ -12,6 +12,7 @@ import Swal from "sweetalert2";
 import { usePermissions } from "@core/auth/permissions-context";
 import { useAuthorizationAccess, useAuthorization } from "@core/auth/authorization-context";
 import { readStoredSessionRaw } from "@core/http/api";
+import { PageHeader } from '@shared/components/ui/PageHeader'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
 
@@ -312,8 +313,10 @@ export default function PermissionsPage() {
     return false;
   };
 
+  // Grants belong to one organization, and an administrator account usually has none.
   const canManageVisibilityGrants =
-    profile?.role === "administrator" || profile?.role === "organization";
+    profile?.role === "organization" ||
+    (profile?.role === "administrator" && Boolean(profile.organization_id));
 
   const filteredUsers = otherUsers.filter(
     (user) =>
@@ -327,37 +330,11 @@ export default function PermissionsPage() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      <div className="mb-8">
-        <div className="flex items-center mb-2">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-shield-alt text-white text-xl"></i>
-          </div>
-          <div className="flex-1">
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">
-              Role Permissions
-            </h1>
-            <p className="text-neutral-600 text-lg">
-              Manage CRM and HRMS permissions for each role
-            </p>
-            {bundle && (
-              <p className="text-sm text-neutral-500 mt-2">
-                Auth mode: <span className="font-medium">{bundle.auth_mode}</span>
-                {bundle.designation_id && (
-                  <>
-                    {" "}
-                    · Designation linked
-                  </>
-                )}
-                {isAuthEnforced && (
-                  <span className="ml-2 text-primary">
-                    (permission changes dual-write to legacy + new engine)
-                  </span>
-                )}
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="Role Permissions"
+        subtitle="CRM and HRMS permissions of each role."
+        icon="fas fa-shield-alt"
+      />
 
       {message && (
         <div
@@ -368,52 +345,6 @@ export default function PermissionsPage() {
       )}
 
       {/* Designation & auth engine (Phase 3) */}
-      {bundle && (profile?.role === 'organization' || profile?.role === 'administrator') && (
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
-          <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
-            <i className="fas fa-id-badge w-5 h-5 mr-2 text-neutral-600" aria-hidden />
-            Authorization engine
-          </h2>
-          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-            <div>
-              <dt className="text-neutral-500">Auth mode</dt>
-              <dd className="font-medium text-neutral-900">{bundle.auth_mode}</dd>
-            </div>
-            <div>
-              <dt className="text-neutral-500">Account class</dt>
-              <dd className="font-medium text-neutral-900">{bundle.account_class}</dd>
-            </div>
-            <div>
-              <dt className="text-neutral-500">System role</dt>
-              <dd className="font-medium text-neutral-900">{bundle.system_role ?? '—'}</dd>
-            </div>
-            <div>
-              <dt className="text-neutral-500">Designation</dt>
-              <dd className="font-medium text-neutral-900">
-                {bundle.designation_id ? `Linked (${bundle.designation_id.slice(0, 8)}…)` : 'Not linked'}
-              </dd>
-            </div>
-          </dl>
-          <p className="mt-4 text-sm text-neutral-600">
-            Role permissions below update <code className="text-xs">users.permissions[]</code> for all
-            users with the selected role (or a single user when selected). The authorization shim
-            reads these values for {isAuthEnforced ? 'dual/new_only' : 'legacy'} orgs.
-          </p>
-          <div className="mt-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-700">
-            <p className="font-medium text-neutral-900 mb-2">Legacy role → designation mapping</p>
-            <ul className="list-disc pl-5 space-y-1">
-              <li><strong>manager</strong> → Manager designation template</li>
-              <li><strong>agent</strong> → Agent designation template</li>
-              <li><strong>other</strong> → Custom / Other designation template</li>
-              <li><strong>hr</strong> → HR designation template</li>
-            </ul>
-            <p className="mt-2 text-neutral-500">
-              Per-user overrides use Create/Edit User. This page applies role-wide permission templates.
-            </p>
-          </div>
-        </div>
-      )}
-
       {canManageVisibilityGrants && (
         <div className="mb-8">
           <HierarchyVisibilityGrantsPanel canManage={canManageVisibilityGrants} />
@@ -421,9 +352,9 @@ export default function PermissionsPage() {
       )}
 
       {/* Role and User Selector */}
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
+      <div className="rounded-xl border border-neutral-200 bg-white p-4 mb-4">
         <div className="mb-6">
-          <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+          <h2 className="text-sm font-semibold text-neutral-900 flex items-center">
             <i className="fas fa-users-cog w-5 h-5 mr-2 text-neutral-600"></i>
             Role Configuration
           </h2>
@@ -548,8 +479,8 @@ export default function PermissionsPage() {
       <div className="space-y-6">
         {/* Module Access - Manager only */}
         {selectedRole === "manager" && (
-          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-            <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
+          <div className="rounded-xl border border-neutral-200 bg-white p-4">
+            <h2 className="text-sm font-semibold text-neutral-900 flex items-center mb-1">
               <i className="fas fa-cubes w-5 h-5 mr-2 text-neutral-600"></i>
               Module Access
             </h2>
@@ -611,8 +542,8 @@ export default function PermissionsPage() {
         )}
 
         {/* CRM Permissions */}
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
+        <div className="rounded-xl border border-neutral-200 bg-white p-4">
+          <h2 className="text-sm font-semibold text-neutral-900 flex items-center mb-1">
             <i className="fas fa-chart-bar w-5 h-5 mr-2 text-neutral-600"></i>
             CRM Permissions
           </h2>
@@ -941,8 +872,8 @@ export default function PermissionsPage() {
 
         {/* Inventory Permissions */}
         {(selectedRole === "manager" || selectedRole === "agent" || selectedRole === "other") && (
-          <div className={`bg-background-secondary p-6 rounded-lg shadow-lg border ${!rolePermissions.includes("module_access_inventory") ? "opacity-50 pointer-events-none" : ""}`}>
-            <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
+          <div className={`rounded-xl border border-neutral-200 bg-white p-4 ${!rolePermissions.includes("module_access_inventory") ? "opacity-50 pointer-events-none" : ""}`}>
+            <h2 className="text-sm font-semibold text-neutral-900 flex items-center mb-1">
               <i className="fas fa-warehouse w-5 h-5 mr-2 text-neutral-600"></i>
               Inventory Permissions
             </h2>
@@ -1115,8 +1046,8 @@ export default function PermissionsPage() {
         )}
 
         {/* HRMS Permissions */}
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
+        <div className="rounded-xl border border-neutral-200 bg-white p-4">
+          <h2 className="text-sm font-semibold text-neutral-900 flex items-center mb-1">
             <i className="fas fa-user-shield w-5 h-5 mr-2 text-neutral-600"></i>
             HRMS Permissions
           </h2>
@@ -1156,6 +1087,31 @@ export default function PermissionsPage() {
             {saving ? "Saving..." : "Save Permissions"}
           </button>
         </div>
+      )}
+      {bundle && (profile?.role === 'organization' || profile?.role === 'administrator') && (
+        <details className="mt-4 rounded-xl border border-neutral-200 bg-white p-4">
+          <summary className="cursor-pointer text-sm font-semibold text-neutral-900">Technical details</summary>
+          <dl className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+            <div>
+              <dt className="text-neutral-500">Auth mode</dt>
+              <dd className="font-medium text-neutral-900">{bundle.auth_mode}</dd>
+            </div>
+            <div>
+              <dt className="text-neutral-500">Account class</dt>
+              <dd className="font-medium text-neutral-900">{bundle.account_class}</dd>
+            </div>
+            <div>
+              <dt className="text-neutral-500">System role</dt>
+              <dd className="font-medium text-neutral-900">{bundle.system_role ?? '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-neutral-500">Designation</dt>
+              <dd className="font-medium text-neutral-900">
+                {bundle.designation_id ? `Linked (${bundle.designation_id.slice(0, 8)}…)` : 'Not linked'}
+              </dd>
+            </div>
+          </dl>
+        </details>
       )}
     </div>
   );

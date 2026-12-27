@@ -161,6 +161,7 @@ export const ADMIN_ROUTE_PATHS: readonly string[] = [
   "/team/create",
   "/tools/notification",
   "/organizations",
+  "/organizations/create",
   "/organizations/updateAdmin",
   "/organizations/:id",
   "/organizations/tokens",
@@ -186,6 +187,7 @@ export const ADMIN_ROUTE_PATHS: readonly string[] = [
   "/organization/analytics/property/:id",
   "/organization/analytics/metric/:type",
   "/superadmin/organizations",
+  "/superadmin/organizations/create",
   "/superadmin/organizations/alsdmlaiwwo4gdfogoenereo",
   "/superadmin/organizations/tokens",
   "/superadmin/users",
@@ -197,6 +199,7 @@ export const ADMIN_ROUTE_PATHS: readonly string[] = [
   "/active-sessions",
   "/performance-reports",
   "/settings/database-studio",
+  "/settings/print-formats",
   "/activity-logs"
 ];
 

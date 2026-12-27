@@ -113,6 +113,26 @@ function handleError(res: Response, error: unknown): void {
 }
 
 export class HospitalPrescriptionController {
+  /** GET /api/hospital/prescriptions/terms: words to suggest while typing. */
+  static async listUsedTerms(req: Request, res: Response): Promise<void> {
+    try {
+      const identity = identify(req, res);
+      if (!identity) return;
+
+      const organizationId = resolvePrescriptionScope(
+        identity.userRole,
+        identity.userId,
+        identity.organizationId,
+        asString(req.query.organizationId)
+      );
+
+      const data = await HospitalPrescriptionService.listUsedTerms(organizationId);
+      res.json({ success: true, data });
+    } catch (error) {
+      handleError(res, error);
+    }
+  }
+
   /** GET /api/hospital/prescriptions */
   static async listPrescriptions(req: Request, res: Response): Promise<void> {
     try {

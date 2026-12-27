@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { TableHeader } from '@shared/components/ui/TableHeader';
 import Swal from 'sweetalert2';
 import { StatCard } from '@shared/components/StatCards';
 import {
@@ -223,6 +224,7 @@ export default function SalaryComponentsTab({
       {/* Components Table */}
       {filtered.length > 0 && (
         <div className="bg-white rounded-xl border border-neutral-200/80 shadow-2xs overflow-hidden">
+          <TableHeader title="Salary components" subtitle={`${filtered.length} component${filtered.length !== 1 ? 's' : ''}`} />
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>

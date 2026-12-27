@@ -91,6 +91,7 @@ export function ScrollableTabs<T extends string = string>({
               return (
                 <button
                   key={tab.key}
+                  type="button"
                   role="tab"
                   aria-selected={isActive}
                   disabled={tab.disabled}

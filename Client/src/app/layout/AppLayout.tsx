@@ -21,14 +21,15 @@ import Swal from 'sweetalert2'
 import { usePermissions } from '@core/auth/permissions-context'
 import { useAuthorizationAccess } from '@core/auth/authorization-context'
 import { resolveHospitalHome } from '@shared/utils/hospitalNav'
-import { canAccessCrmModule, canAccessHospitalModule, canAccessHrmsModule, resolveCrmEntryRoute } from '@shared/utils/resolveHomeRoute'
+import { canAccessCrmModule, canAccessHospitalModule, canAccessHrmsModule, isLimitedToHospital, resolveCrmEntryRoute } from '@shared/utils/resolveHomeRoute'
 import GlobalBirthdayBanner from './GlobalBirthdayBanner'
 import { ActivityTracker } from './ActivityTracker'
 import VLogoLoader from '@shared/components/VLogoLoader'
 import { TabsProvider } from '@app/providers/TabsContext'
 import WorkspaceTabBar from './tabs/WorkspaceTabBar'
-import TableCompactEnhancer from './TableCompactEnhancer'
+import TableEnhancer from './TableEnhancer'
 import PhoneTableCards from './PhoneTableCards'
+import { adminPageInfo } from './adminPageInfo'
 import GlobalCommandPalette from './GlobalCommandPalette'
 import { clearActiveTabSession, getStoredSession } from '@core/auth/sessionPersistence'
 import { readStoredSessionRaw } from '@core/http/api'
@@ -63,15 +64,11 @@ export default function AppLayout() {
   const { can } = useAuthorizationAccess()
   const showCrmModule = canAccessCrmModule(profile ?? null, hasPermission, hasFeature, can)
   const showHrmsModule = canAccessHrmsModule(profile ?? null, hasPermission, hasFeature)
-  const showAccountsModule = true
   const showHospitalModule = canAccessHospitalModule(profile ?? null, hasPermission, hasFeature)
-  // A nurse or doctor whose login is for the hospital alone has nothing to switch to.
-  const showModuleToggle =
-    !showHospitalModule ||
-    showCrmModule ||
-    showHrmsModule ||
-    profile?.role === 'organization' ||
-    profile?.role === 'administrator'
+  // A login for the hospital alone has no other module to switch to.
+  const hospitalOnly = isLimitedToHospital(profile ?? null, hasPermission, hasFeature, can)
+  const showAccountsModule = !hospitalOnly
+  const showModuleToggle = !hospitalOnly
 
   const location = useLocation()
 
@@ -106,6 +103,8 @@ export default function AppLayout() {
   const pageHint = useMemo(() => {
     const path = location.pathname
     if (path.startsWith('/organizations/') && path.endsWith('/team')) return 'My Organization'
+    const adminPage = adminPageInfo(path)
+    if (adminPage) return adminPage.title
     if (path === '/dashboard') return 'Dashboard'
     if (path.includes('/inventory/dashboard')) return 'Inventory Dashboard'
     if (path === '/hrms' || path === '/hrms/') return 'HRMS Dashboard'
@@ -406,11 +405,7 @@ export default function AppLayout() {
 
   const handleSidebarLogoClick = async () => {
     const targetPath = isHRMSModule ? '/hrms' : '/dashboard'
-    const ok = await attemptNavigation(targetPath)
-    if (ok) {
-      // Force a full hard refresh so the entire application state is reset
-      window.location.href = targetPath
-    }
+    await attemptNavigation(targetPath)
   }
 
   const handleSelectOrganizationForHRMS = async () => {
@@ -896,7 +891,7 @@ export default function AppLayout() {
             </div>
           </div>
           <CallOverlay />
-          <TableCompactEnhancer />
+          <TableEnhancer />
           <PhoneTableCards />
           <GlobalCommandPalette
             open={commandOpen}

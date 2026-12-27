@@ -868,8 +868,6 @@ export default function LeaveBalance() {
             fixedLayout={true}
             stickyHeader={true}
             striped={true}
-            defaultDensity="compact"
-            showDensityToggle={true}
             showSearch={false}
             loading={loading}
             defaultItemsPerPage={10}
@@ -940,7 +938,6 @@ export default function LeaveBalance() {
                     rows={selectedEmpRequests}
                     columns={deductionColumns}
                     loading={loadingSelectedRequests}
-                    defaultDensity="compact"
                     showSearch={false}
                     defaultItemsPerPage={5}
                     itemsPerPageOptions={[5, 10]}
@@ -979,8 +976,6 @@ export default function LeaveBalance() {
             rows={selfDeductions}
             columns={deductionColumns}
             loading={loading}
-            defaultDensity="compact"
-            showDensityToggle={true}
             showSearch={false}
             striped={true}
             defaultItemsPerPage={5}

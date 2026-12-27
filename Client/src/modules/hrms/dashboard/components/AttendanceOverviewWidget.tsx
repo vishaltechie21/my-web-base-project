@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { Link } from 'react-router-dom'
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts'
@@ -56,7 +57,7 @@ export default function AttendanceOverviewWidget({ attendance, loading }: Props)
           <span className="hrms-widget-title-icon"><i className="fas fa-calendar-check" /></span>
           Attendance Overview
         </span>
-        <a href="/hrms/attendance" className="hrms-widget-action">View All</a>
+        <Link to="/hrms/attendance" className="hrms-widget-action">View All</Link>
       </div>
 
       {/* Stats row */}

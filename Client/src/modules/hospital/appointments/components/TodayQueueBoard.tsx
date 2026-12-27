@@ -59,7 +59,10 @@ interface TodayQueueBoardProps {
 
 export default function TodayQueueBoard({ doctorId, renderActions }: TodayQueueBoardProps) {
   const navigate = useNavigate();
-  const canManage = usePermissions().hasPermission('manage_hospital_appointments');
+  const { hasPermission } = usePermissions();
+  const canManage = hasPermission('manage_hospital_appointments');
+  // A screen that brings its own row buttons brings its own prescribe button.
+  const canPrescribe = !renderActions && hasPermission('manage_hospital_prescriptions');
 
   const [appointments, setAppointments] = useState<HmsAppointment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -244,7 +247,7 @@ export default function TodayQueueBoard({ doctorId, renderActions }: TodayQueueB
 
                         {renderActions?.(item)}
 
-                        {item.status === 'in_consultation' && (
+                        {canPrescribe && item.status === 'in_consultation' && (
                           <button
                             type="button"
                             onClick={() =>

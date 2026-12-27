@@ -295,7 +295,6 @@ export default function DoctorListPage() {
         showSearch={false}
         showItemsPerPageSelector={false}
         defaultItemsPerPage={PAGE_SIZE}
-        defaultDensity="compact"
         stickyHeader
         emptyState={
           <EmptyState

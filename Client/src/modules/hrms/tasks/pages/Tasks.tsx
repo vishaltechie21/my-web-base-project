@@ -1,4 +1,6 @@
 import { runAtMostEvery, TEN_MINUTES_MS } from '@shared/utils/runAtMostEvery'
+import { TableHeader } from "@shared/components/ui/TableHeader";
+import { Pagination } from "@shared/components/ui/Pagination";
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useProfile } from "@shared/hooks/useProfile";
 import { hasFeatureSync } from "@shared/utils/features";
@@ -226,68 +228,6 @@ function ChartTooltip({
   return (
     <div className="rounded-lg border border-neutral-200 bg-white p-3 shadow-lg">
       {render(payload[0].payload)}
-    </div>
-  );
-}
-
-function PagerButton({
-  onClick,
-  disabled,
-  children,
-  hideOnMobile = false,
-}: {
-  onClick: () => void;
-  disabled: boolean;
-  children: React.ReactNode;
-  hideOnMobile?: boolean;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={`${
-        hideOnMobile ? "hidden sm:inline-flex" : "inline-flex"
-      } cursor-pointer items-center justify-center gap-1 rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-700 transition-colors hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50`}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Pagination({
-  currentPage,
-  totalPages,
-  onChange,
-}: {
-  currentPage: number;
-  totalPages: number;
-  onChange: (page: number) => void;
-}) {
-  const atStart = currentPage === 1;
-  const atEnd = currentPage === totalPages;
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <div className="flex items-center gap-2">
-        <PagerButton hideOnMobile onClick={() => onChange(1)} disabled={atStart}>
-          <i className="fas fa-angle-double-left"></i>First
-        </PagerButton>
-        <PagerButton onClick={() => onChange(Math.max(1, currentPage - 1))} disabled={atStart}>
-          <i className="fas fa-angle-left"></i>
-          <span className="hidden sm:inline">Previous</span>
-          <span className="sm:hidden">Prev</span>
-        </PagerButton>
-      </div>
-      <span className="whitespace-nowrap text-sm text-neutral-600">
-        Page {currentPage} of {totalPages}
-      </span>
-      <div className="flex items-center gap-2">
-        <PagerButton onClick={() => onChange(Math.min(totalPages, currentPage + 1))} disabled={atEnd}>
-          Next<i className="fas fa-angle-right"></i>
-        </PagerButton>
-        <PagerButton hideOnMobile onClick={() => onChange(totalPages)} disabled={atEnd}>
-          Last<i className="fas fa-angle-double-right"></i>
-        </PagerButton>
-      </div>
     </div>
   );
 }
@@ -1396,14 +1336,11 @@ export default function Tasks() {
           )}
 
           {/* ======================= Tasks list ======================= */}
-          <div className="overflow-hidden rounded-xl border bg-background-secondary shadow-lg">
-            <div className="flex flex-col gap-3 border-b border-neutral-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-semibold text-neutral-900">Tasks</h2>
-                <span className="text-sm text-neutral-500">
-                  ({inlineFilteredTasks.length} task{inlineFilteredTasks.length !== 1 ? "s" : ""})
-                </span>
-              </div>
+          <div className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">
+            <TableHeader
+              title="Tasks"
+              subtitle={`${inlineFilteredTasks.length} task${inlineFilteredTasks.length !== 1 ? "s" : ""}`}
+            >
               <select
                 value={itemsPerPage}
                 onChange={(e) => {
@@ -1417,7 +1354,7 @@ export default function Tasks() {
                 <option value={20}>Show: 20</option>
                 <option value={50}>Show: 50</option>
               </select>
-            </div>
+            </TableHeader>
 
             {paginatedTasks.length === 0 ? (
               <div className="px-4 py-12 text-center">
@@ -1595,9 +1532,14 @@ export default function Tasks() {
             )}
 
             {inlineFilteredTasks.length > 0 && (
-              <div className="border-t border-neutral-200 bg-background-secondary px-4 py-3 sm:px-6 sm:py-4">
-                <Pagination currentPage={safePage} totalPages={totalPages} onChange={setCurrentPage} />
-              </div>
+              <Pagination
+                page={safePage}
+                limit={itemsPerPage}
+                total={inlineFilteredTasks.length}
+                itemLabel="tasks"
+                onPageChange={setCurrentPage}
+                className="px-4"
+              />
             )}
           </div>
         </div>

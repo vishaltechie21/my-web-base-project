@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { usePermissions } from '@core/auth/permissions-context';
 import { toast } from 'react-toastify';
 import PageHeader from '@shared/components/ui/PageHeader';
+import { PrintableScreen } from '@shared/print';
 import {
   RecordWorkbench,
   type ExportFormat,
@@ -286,6 +287,7 @@ export default function PatientWorkbenchPage() {
           )
         }
         search={
+          <PrintableScreen document="hospital_list" title="Patients" className="flex min-h-0 flex-1 flex-col">
           <SearchPane
             search={searchInput}
             onSearchChange={setSearchInput}
@@ -315,6 +317,7 @@ export default function PatientWorkbenchPage() {
                 : 'No patient matched that search.'
             }
           />
+          </PrintableScreen>
         }
       />
     </div>

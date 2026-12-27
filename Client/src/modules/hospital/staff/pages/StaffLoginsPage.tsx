@@ -31,7 +31,12 @@ const COLUMNS: DataTableColumn<HospitalStaffMember>[] = [
     cell: (member) => <span className="font-semibold text-neutral-900">{member.name}</span>,
   },
   { key: 'role', header: 'Role', cell: (member) => member.role_label },
-  { key: 'email', header: 'Email (sign-in)', cell: (member) => member.email },
+  {
+    key: 'email',
+    header: 'Email (sign-in)',
+    // Long addresses wrap, or they push Status under the buttons.
+    cell: (member) => <span className="break-all">{member.email}</span>,
+  },
   { key: 'phone', header: 'Mobile', cell: (member) => member.phone || '—' },
   {
     key: 'status',
@@ -177,7 +182,6 @@ export default function StaffLoginsPage() {
           showSearch={false}
           showItemsPerPageSelector={false}
           defaultItemsPerPage={PAGE_SIZE}
-          defaultDensity="compact"
           rowActionsHeader="Actions"
           rowActions={(member) => (
             <div className="flex items-center justify-end gap-1.5">

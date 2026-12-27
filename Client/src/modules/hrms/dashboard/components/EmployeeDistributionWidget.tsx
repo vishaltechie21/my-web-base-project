@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
 import { API_BASE_URL, getAuthHeaders } from '@core/http/api'
 import { getChartColors } from '@hrms/dashboard/utils/cssVars'
@@ -24,6 +25,7 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: Array<{
 }
 
 export default function EmployeeDistributionWidget({ organizationId, totalEmployees = 0 }: Props) {
+  const navigate = useNavigate()
   const [data, setData] = useState<DeptEntry[]>([])
   const [loading, setLoading] = useState(true)
   const chartColors = useMemo(() => getChartColors(), [])
@@ -69,7 +71,7 @@ export default function EmployeeDistributionWidget({ organizationId, totalEmploy
           <span className="hrms-widget-title-icon"><i className="fas fa-users" /></span>
           Employee Distribution
         </span>
-        <button className="hrms-widget-action" onClick={() => (window.location.href = '/hrms/employees')}>
+        <button type="button" className="hrms-widget-action" onClick={() => navigate('/hrms/employees')}>
           View All
         </button>
       </div>

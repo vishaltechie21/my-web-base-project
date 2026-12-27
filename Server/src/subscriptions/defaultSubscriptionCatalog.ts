@@ -78,6 +78,15 @@ export const DEFAULT_SUBSCRIPTION_PLAN_TEMPLATES = [
     max_users: 0,
     display_order: 30,
   },
+  {
+    // Not 'hospital': catalog keys are unique across plans and add-ons.
+    name: 'Hospital Only',
+    slug: 'hospital-only',
+    description: 'Hospital module only: patients, appointments, admissions, laboratory, pharmacy and billing.',
+    included_modules: ['hospital'],
+    max_users: 0,
+    display_order: 40,
+  },
 ] satisfies readonly DefaultSubscriptionPlanDefinition[];
 
 export const DEFAULT_SUBSCRIPTION_ADDON_MODULES = [

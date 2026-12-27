@@ -5,6 +5,7 @@ import AppLayout from '@app/layout/AppLayout';
 import { ProtectedRoute } from './guards/ProtectedRoute';
 import SubscriptionGuard from './guards/SubscriptionGuard';
 import { RoleBasedRedirect } from './guards/RoleBasedRedirect';
+import { HospitalOnlyGate } from './guards/HospitalOnlyGate';
 import { useProfile } from '@shared/hooks/useProfile';
 import { usePermissions } from '@core/auth/permissions-context';
 import { useFeatures } from '@shared/hooks/useFeatures';
@@ -102,37 +103,45 @@ function LoadError({ message }: { message?: string | null }) {
 function ProtectedModuleDispatcher() {
   const { pathname } = useLocation();
 
-  if (matchesAny(pathname, ACCOUNTS_ROUTE_PATHS)) {
+  if (matchesAny(pathname, HOSPITAL_ROUTE_PATHS)) {
     return (
-      <Suspense fallback={<Loader fullScreen />}>
-        <AccountsRoutes />
+      <Suspense fallback={<Loader embedded />}>
+        <HospitalRoutes />
       </Suspense>
     );
   }
-  if (matchesAny(pathname, HOSPITAL_ROUTE_PATHS)) {
+  return (
+    <HospitalOnlyGate>
+      <OtherModules pathname={pathname} />
+    </HospitalOnlyGate>
+  );
+}
+
+function OtherModules({ pathname }: { pathname: string }) {
+  if (matchesAny(pathname, ACCOUNTS_ROUTE_PATHS)) {
     return (
-      <Suspense fallback={<Loader fullScreen />}>
-        <HospitalRoutes />
+      <Suspense fallback={<Loader embedded />}>
+        <AccountsRoutes />
       </Suspense>
     );
   }
   if (matchesAny(pathname, HRMS_ROUTE_PATHS)) {
     return (
-      <Suspense fallback={<Loader fullScreen />}>
+      <Suspense fallback={<Loader embedded />}>
         <HrmsRoutes />
       </Suspense>
     );
   }
   if (matchesAny(pathname, ADMIN_ROUTE_PATHS)) {
     return (
-      <Suspense fallback={<Loader fullScreen />}>
+      <Suspense fallback={<Loader embedded />}>
         <AdminRoutes />
       </Suspense>
     );
   }
   if (matchesAny(pathname, CRM_ROUTE_PATHS)) {
     return (
-      <Suspense fallback={<Loader fullScreen />}>
+      <Suspense fallback={<Loader embedded />}>
         <CrmRoutes />
       </Suspense>
     );

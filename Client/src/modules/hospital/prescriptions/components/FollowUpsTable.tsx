@@ -202,7 +202,6 @@ export default function FollowUpsTable({ doctorId }: FollowUpsTableProps) {
         showSearch={false}
         showItemsPerPageSelector={false}
         defaultItemsPerPage={PAGE_SIZE}
-        defaultDensity="compact"
         stickyHeader
         emptyState={
           <EmptyState

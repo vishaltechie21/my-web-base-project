@@ -92,17 +92,7 @@ export function SearchPane<T>({
 
   return (
     <div className={cn('flex flex-col gap-2.5', className)}>
-      {/*
-        One bar, not three stacked rows: search and the count chips share the
-        left, every action sits right. Two things depend on this shape.
-
-        It must be the element immediately BEFORE the table, and it must be a
-        `justify-between` flex with its last child a flex container, because
-        that is exactly what TableCompactEnhancer looks for when it decides
-        where to put the global Compact toggle. When it cannot find that, it
-        falls back to appending its own strip, which is why Compact used to
-        float alone on a line of its own under the chips.
-      */}
+      {/* One bar: search and the count chips on the left, every action on the right. */}
       <div className="flex flex-col justify-between gap-x-3 gap-y-2 sm:flex-row sm:flex-wrap sm:items-center">
         <div className="flex min-w-0 flex-col gap-2 sm:flex-1 sm:flex-row sm:flex-wrap sm:items-center">
           <SearchInput

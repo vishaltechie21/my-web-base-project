@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AdminAnalyticsService, type AdminAnalyticsOverview, type CityActivity, type TopProperty, type PopularAmenity } from '@admin/analytics/api/adminAnalyticsService'
+import Loader from '@shared/components/Loader'
+import { Alert, Button, PageHeader } from '@shared/components/ui'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, PieChart, Pie } from 'recharts'
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#f97316'];
@@ -50,51 +52,31 @@ export default function OrganizationAnalytics() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl" />
-          </div>
-          <p className="text-neutral-600 text-lg">Loading platform analytics...</p>
-        </div>
-      </div>
+      <Loader embedded label="Loading analytics..." />
     )
   }
 
   if (error) {
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="bg-error/10 border border-error rounded-lg p-6 text-center">
-          <div className="inline-flex items-center justify-center w-12 h-12 bg-error/10 rounded-full mb-4">
-            <i className="fas fa-exclamation-triangle text-error text-xl" />
-          </div>
-          <p className="text-error font-semibold">{error}</p>
-          <button 
-            onClick={() => window.location.reload()}
-            className="mt-4 px-4 py-2 bg-error text-white rounded-lg hover:bg-error/90 transition-colors"
-          >
-            Retry
-          </button>
-        </div>
+      <div className="mx-auto w-full max-w-7xl">
+        <PageHeader title="Analytics" icon="fas fa-chart-line" />
+        <Alert
+          action={
+            <Button size="xs" variant="secondary" onClick={() => window.location.reload()}>
+              Try again
+            </Button>
+          }
+        >
+          {error}
+        </Alert>
       </div>
     )
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-6">
-      
-      <div className="mb-8 flex items-center">
-        <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-          <i className="fas fa-chart-line text-white text-xl" />
-        </div>
-        <div>
-          <h1 className="text-4xl font-bold text-neutral-800 mb-2">ERP Analytics</h1>
-          <p className="text-neutral-600 text-lg">Platform activity insights and performance overview</p>
-        </div>
-      </div>
-
-      
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+    <div className="mx-auto w-full max-w-7xl">
+      <PageHeader title="Analytics" subtitle="Property views, saves and enquiries on the platform." icon="fas fa-chart-line" />
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
         <MetricCard 
           title="Total Users" 
           value={overview?.totalUsers || 0} 
@@ -146,10 +128,10 @@ export default function OrganizationAnalytics() {
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
         
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
+        <div className="rounded-xl border border-neutral-200 bg-white p-4">
+          <h2 className="text-sm font-semibold text-neutral-900 flex items-center mb-4">
             <i className="fas fa-city w-5 h-5 mr-2 text-neutral-600" />
             Most Active Cities
           </h2>
@@ -174,8 +156,8 @@ export default function OrganizationAnalytics() {
         </div>
 
         
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
+        <div className="rounded-xl border border-neutral-200 bg-white p-4">
+          <h2 className="text-sm font-semibold text-neutral-900 flex items-center mb-4">
             <i className="fas fa-swimming-pool w-5 h-5 mr-2 text-neutral-600" />
             Popular Amenities
           </h2>
@@ -210,7 +192,7 @@ export default function OrganizationAnalytics() {
       </div>
 
       
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
+      <div className="rounded-xl border border-neutral-200 bg-white p-4 mb-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between mb-6">
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
             <i className="fas fa-home w-5 h-5 mr-2 text-neutral-600" />
@@ -283,7 +265,7 @@ function MetricCard({
   return (
     <div 
       onClick={() => navigate(`/organization/analytics/metric/${metricType}`)}
-      className="bg-background-secondary p-6 rounded-lg shadow-lg border flex items-center hover:scale-[1.02] transition-transform duration-200 cursor-pointer group"
+      className="rounded-xl border border-neutral-200 bg-white p-4 flex items-center hover:scale-[1.02] transition-transform duration-200 cursor-pointer group"
     >
       <div className={`w-14 h-14 ${color} rounded-xl flex items-center justify-center mr-4 shadow-lg group-hover:rotate-6 transition-transform`}>
         <i className={`${icon} text-white text-xl`} />

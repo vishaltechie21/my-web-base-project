@@ -8,6 +8,7 @@ import AccountsErrorBanner from '@accounts/dashboard/components/AccountsErrorBan
 import { StatCard } from '@shared/components/StatCards';
 import { accountsApi } from '@shared/api/accountsApi';
 import type { AccDashboardSummary, AccSourceModule, AccVoucher } from '@accounts/types';
+import { PrintableScreen } from '@shared/print';
 
 function formatInr(amount: number): string {
   return `₹${amount.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
@@ -133,7 +134,7 @@ export const AccountsDashboard: React.FC = () => {
   const bySource = summary?.by_source_module;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
+    <PrintableScreen document="accounts_report" title="Accounts & Financial Overview" className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
       <AccountsPageHeader
         title="Accounts & Financial Overview"
         subtitle="Unified double-entry general ledger linked to CRM, HRMS Payroll, and Hospital (HMS)."
@@ -254,7 +255,7 @@ export const AccountsDashboard: React.FC = () => {
           }
         />
       </div>
-    </div>
+    </PrintableScreen>
   );
 };
 

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { TableHeader } from '@shared/components/ui/TableHeader'
 import { useProfile } from '@shared/hooks/useProfile'
 import { ProjectService } from '@shared/api/projectService'
 import { formatDatePreserveInput } from '@shared/utils/dateFormat'
@@ -50,6 +51,7 @@ export default function OverduePriceUnits() {
                 </div>
             ) : (
                 <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                    <TableHeader title="Overdue units" subtitle={`${units.length} unit${units.length !== 1 ? 's' : ''}`} />
                     <div className="overflow-x-auto">
                         <table className="min-w-full divide-y divide-gray-200">
                             <thead className="bg-gray-50">

@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useProfile } from '@shared/hooks/useProfile'
 import { useAuth } from '@core/auth/auth-context'
 import AccentPicker from '@shared/theme/AccentPicker'
+import { CompactTablesToggle } from '@shared/components/ui/CompactTablesToggle'
 import { usePortalSettings } from '@hrms/portal/hooks/usePortalSettings'
 import { EssService } from '../api/essService'
 import PageHeader from '@shared/components/ui/PageHeader'
@@ -167,9 +168,10 @@ export default function MySettings() {
       {/* Appearance */}
       <div className="p-5 sm:p-6 rounded-2xl bg-white border border-neutral-200/80 shadow-sm space-y-4">
         <h2 className="font-bold text-sm text-neutral-900 flex items-center gap-2 pb-2 border-b border-neutral-100">
-          <i className="fa-solid fa-palette text-primary-600" /> Accent color
+          <i className="fa-solid fa-palette text-primary-600" /> Appearance
         </h2>
         <AccentPicker />
+        <CompactTablesToggle />
       </div>
 
       {/* Notification Preferences */}

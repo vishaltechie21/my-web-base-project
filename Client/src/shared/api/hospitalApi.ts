@@ -9,6 +9,7 @@ import type {
   HmsDoctorAvailability,
   HmsInventoryBatch,
   HmsInventoryItem,
+  HmsPrescribableMedicine,
   HmsInvoice,
   HmsLabOrder,
   HmsLabTest,
@@ -242,7 +243,15 @@ export const hospitalDepartmentApi = {
 // ---------------------------------------------------------------------------
 // Prescriptions
 // ---------------------------------------------------------------------------
+export interface UsedTerm {
+  name: string;
+  uses: number;
+}
+
 export const hospitalPrescriptionApi = {
+  /** Words already written in this hospital's prescriptions, most used first. */
+  usedTerms: () =>
+    get<Record<'diagnosis' | 'condition' | 'symptoms', UsedTerm[]>>('/prescriptions/terms'),
   list: (query?: HmsListQuery) =>
     getPaged<HmsPrescription>(`/prescriptions${toQueryString(query)}`),
   getById: (id: string) => get<HmsPrescription>(`/prescriptions/${id}`),
@@ -287,6 +296,7 @@ export interface DispenseRequest {
 }
 
 export const hospitalPharmacyApi = {
+  listMedicines: () => get<HmsPrescribableMedicine[]>('/pharmacy/medicines'),
   listItems: (query?: HmsListQuery) =>
     getPaged<HmsInventoryItem>(`/pharmacy/items${toQueryString(query)}`),
   getItem: (id: string) => get<HmsInventoryItem>(`/pharmacy/items/${id}`),

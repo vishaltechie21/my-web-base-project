@@ -1,5 +1,6 @@
-import { lazy } from 'react';
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import Loader from '@shared/components/Loader';
 import { AuthorizedRoute } from './guards/AuthorizedRoute';
 import { HrmsModuleGuard } from './guards/HrmsModuleGuard';
 
@@ -89,7 +90,8 @@ const EssModuleGuard = lazy(() => import('@hrms/self-service/guards/EssModuleGua
 
 export default function HrmsRoutes() {
   return (
-    <Routes>
+    <Suspense fallback={<Loader embedded />}>
+      <Routes>
       <Route
         path="/hrms/performance"
         element={
@@ -897,6 +899,7 @@ export default function HrmsRoutes() {
           </HrmsModuleGuard>
         }
       />
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }

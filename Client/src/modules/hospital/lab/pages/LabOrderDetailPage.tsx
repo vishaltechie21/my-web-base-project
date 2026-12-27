@@ -13,7 +13,6 @@ import { hospitalLabApi } from '@shared/api/hospitalApi';
 import type { HmsLabOrder, HmsLabOrderItem } from '@hospital/types';
 import { LabStatusChip, PriorityBadge } from '@hospital/lab/components/LabChips';
 import {
-  LAB_DETAILS,
   LAB_NEXT_STEP,
   errorMessage,
   formatCount,
@@ -22,6 +21,7 @@ import {
   priorityMeta,
 } from '@hospital/lab/components/labFormat';
 import { Button } from '@shared/components/ui/Button';
+import { PrintSheet, sectionClass, usePrintFormat } from '@shared/print';
 
 interface ResultDraft {
   result_value: string;
@@ -48,29 +48,10 @@ function sameDraft(a: ResultDraft, b: ResultDraft): boolean {
   );
 }
 
-/** Print rules live with the page: the app shell is global CSS we do not own. */
-const PRINT_STYLES = `
-@media print {
-  body * { visibility: hidden !important; }
-  #lab-report-print, #lab-report-print * { visibility: visible !important; }
-  #lab-report-print {
-    position: absolute !important;
-    left: 0 !important;
-    top: 0 !important;
-    width: 100% !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    background: #ffffff !important;
-  }
-  #lab-report-print table { page-break-inside: auto; }
-  #lab-report-print tr { page-break-inside: avoid; page-break-after: auto; }
-  @page { margin: 12mm; }
-}
-`;
-
 export default function LabOrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const format = usePrintFormat('hospital_lab_report');
 
   const [order, setOrder] = useState<HmsLabOrder | null>(null);
   const [loading, setLoading] = useState(true);
@@ -337,8 +318,6 @@ export default function LabOrderDetailPage() {
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-4 pb-6 pt-2">
-      <style>{PRINT_STYLES}</style>
-
       <div className="print:hidden">
         <PageHeader
           title={`Lab Order ${order.order_no}`}
@@ -493,23 +472,17 @@ export default function LabOrderDetailPage() {
       </div>
 
       {/* Printable report -- hidden on screen, the only thing visible on paper. */}
-      <section id="lab-report-print" className="hidden bg-white p-6 text-neutral-900 print:block">
-        <header className="flex items-start justify-between gap-6 border-b-2 border-neutral-800 pb-3">
-          <div>
-            <h1 className="text-xl font-bold">{LAB_DETAILS.name}</h1>
-            <p className="text-xs font-semibold">{LAB_DETAILS.department}</p>
-            <p className="text-[11px]">{LAB_DETAILS.addressLine}</p>
-            <p className="text-[11px]">
-              {LAB_DETAILS.phone} · {LAB_DETAILS.email}
-            </p>
-          </div>
-          <div className="text-right">
-            <h2 className="text-base font-bold uppercase tracking-wide">Laboratory Report</h2>
-            <p className="font-mono text-xs font-bold">{order.order_no}</p>
-            <p className="text-[11px] uppercase">{priorityMeta(order.priority).label} priority</p>
-          </div>
-        </header>
-
+      <PrintSheet
+        format={format}
+        screen="hidden"
+        reference={
+          <>
+            <p className="font-mono font-bold text-neutral-800">{order.order_no}</p>
+            <p className="uppercase">{priorityMeta(order.priority).label} priority</p>
+          </>
+        }
+        className="bg-white text-neutral-900"
+      >
         <div className="grid grid-cols-2 gap-x-8 gap-y-1 border-b border-neutral-300 py-3 text-xs">
           <p>
             <span className="font-semibold">Patient: </span>
@@ -519,15 +492,15 @@ export default function LabOrderDetailPage() {
             <span className="font-semibold">Referred by: </span>
             {order.doctor_name || '--'}
           </p>
-          <p>
+          <p className={sectionClass(format, 'timings')}>
             <span className="font-semibold">Ordered: </span>
             {formatDateTime(order.ordered_at)}
           </p>
-          <p>
+          <p className={sectionClass(format, 'timings')}>
             <span className="font-semibold">Sample collected: </span>
             {formatDateTime(order.sample_collected_at)}
           </p>
-          <p>
+          <p className={sectionClass(format, 'timings')}>
             <span className="font-semibold">Reported: </span>
             {formatDateTime(order.completed_at) === '--'
               ? formatDateTime(new Date().toISOString())
@@ -555,7 +528,7 @@ export default function LabOrderDetailPage() {
                 <td className="py-1.5 pr-2 font-semibold">
                   {item.test_name}
                   {item.result_notes && (
-                    <span className="block text-[10px] font-normal italic">
+                    <span className={`block text-[10px] font-normal italic ${sectionClass(format, 'result_notes')}`}>
                       {item.result_notes}
                     </span>
                   )}
@@ -574,17 +547,7 @@ export default function LabOrderDetailPage() {
             ))}
           </tbody>
         </table>
-
-        <footer className="mt-10 flex items-end justify-between text-[10px]">
-          <p>
-            Printed {formatDateTime(new Date().toISOString())}. Results relate only to the sample
-            tested and should be read with the clinical picture.
-          </p>
-          <p className="border-t border-neutral-600 pt-1 text-center font-semibold">
-            Authorised Signatory
-          </p>
-        </footer>
-      </section>
+      </PrintSheet>
     </div>
   );
 }

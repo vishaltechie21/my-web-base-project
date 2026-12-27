@@ -293,6 +293,24 @@ export function canAccessHospitalModule(
   return resolveHospitalHome(hasPermission) !== null;
 }
 
+/**
+ * True for a login that has the Hospital module and nothing to switch to: every
+ * other part of the app is closed to it.
+ */
+export function isLimitedToHospital(
+  profile: CrmUserProfile | null,
+  hasPermission: PermissionCheck,
+  hasFeature: FeatureCheck,
+  can: ModuleCheck
+): boolean {
+  return (
+    profile?.role !== 'administrator' &&
+    canAccessHospitalModule(profile, hasPermission, hasFeature) &&
+    !canAccessCrmModule(profile, hasPermission, hasFeature, can) &&
+    !canAccessHrmsModule(profile, hasPermission, hasFeature)
+  )
+}
+
 export function canAccessCrmModule(
   profile: CrmUserProfile | null,
   hasPermission: PermissionCheck,

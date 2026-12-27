@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { TableHeader } from '@shared/components/ui/TableHeader';
 import { whatsappService } from '@crm/integrations/api/whatsappService';
 import { PageHeader } from '@shared/components/ui';
 import { Button } from '@shared/components/ui/Button';
@@ -49,24 +50,17 @@ export default function WhatsAppHistory() {
             />
 
             
-            <div className="mb-6 flex justify-between items-center">
-                <div>
-                    <p className="text-neutral-600">
-                        Total Records: <span className="font-semibold text-neutral-800">{data.length}</span>
-                    </p>
-                </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  iconOnly
-                  icon={`fas fa-sync-alt ${loading ? 'fa-spin' : ''}`}
-                  aria-label="Refresh Data"
-                  onClick={fetchData}
-                />
-            </div>
-
-            
-            <div className="bg-white rounded-lg shadow-lg border overflow-hidden">
+            <div className="bg-white rounded-2xl shadow-2xs border border-neutral-200/80 overflow-hidden">
+                <TableHeader title="WhatsApp records" subtitle={`${data.length} record${data.length !== 1 ? 's' : ''}`}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      iconOnly
+                      icon={`fas fa-sync-alt ${loading ? 'fa-spin' : ''}`}
+                      aria-label="Refresh Data"
+                      onClick={fetchData}
+                    />
+                </TableHeader>
                 {loading ? (
                     <div className="p-20 text-center">
                         <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>

@@ -1,9 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { supabase } from '@core/supabase/client';
 import { useProfile } from '@shared/hooks/useProfile';
 import Swal from 'sweetalert2';
 import { API_BASE_URL } from '@core/http/api';
-import Loader from '@shared/components/Loader';
+import { Button, DataTable, PageHeader, type DataTableColumn } from '@shared/components/ui';
+
+const webhookUrl = (token: string) => `${API_BASE_URL}/webhook/google-ads/${token}`;
+
+const STEPS = [
+  'Generate a token for the organization.',
+  'Copy the details and send them to the organization.',
+  'The organization points its website form at the address.',
+  'Send one test entry and check that the lead appears in its CRM.',
+];
 
 interface OrganizationToken {
   id: string;
@@ -84,7 +93,7 @@ export default function OrganizationTokens() {
             <p><strong>Organization:</strong> ${organizationName}</p>
             <p><strong>Token:</strong> <code class="bg-neutral-100 px-2 py-1 rounded">${newToken}</code></p>
             <p><strong>Integration URL:</strong></p>
-            <code class="bg-primary-100 px-2 py-1 rounded block mt-2">${API_BASE_URL}/webhook/google-ads/${newToken}</code>
+            <code class="bg-primary-100 px-2 py-1 rounded block mt-2">${webhookUrl(newToken)}</code>
           </div>
         `,
         icon: 'success',
@@ -93,7 +102,7 @@ export default function OrganizationTokens() {
         cancelButtonText: 'Close'
       }).then((result) => {
         if (result.isConfirmed) {
-          navigator.clipboard.writeText(`${API_BASE_URL}/webhook/google-ads/${newToken}`);
+          navigator.clipboard.writeText(webhookUrl(newToken));
           Swal.fire('Copied!', 'Integration URL copied to clipboard', 'success');
         }
       });
@@ -107,30 +116,26 @@ export default function OrganizationTokens() {
   };
 
   const copyIntegrationDetails = (organization: OrganizationToken) => {
-    const integrationUrl = `https://your-crm-backend.com/api/webhooks/leads/${organization.organization_token}`;
+    const integrationUrl = webhookUrl(organization.organization_token ?? '');
 
     const details = `
 Organization: ${organization.name}
 Token: ${organization.organization_token}
 Integration URL: ${integrationUrl}
 
-Required Fields:
-- name (Full Name)
-- email (Email Address)
-- phone (Phone Number)
+Fields the address reads (an email or a phone is required):
+- formData[firstName]
+- formData[lastName]
+- formData[email]
+- formData[phone]
+- formData[company]
+- formData[city]
 
-Optional Fields:
-- company (Company Name)
-- subject (Subject)
-- message (Message)
-- location (Location)
-- areaInYards (Area in Yards)
-
-Example Integration:
+Example form:
 <form action="${integrationUrl}" method="POST">
-    <input type="text" name="name" required>
-    <input type="email" name="email" required>
-    <input type="tel" name="phone" required>
+    <input type="text" name="formData[firstName]" required>
+    <input type="email" name="formData[email]" required>
+    <input type="tel" name="formData[phone]" required>
     <button type="submit">Submit</button>
 </form>
     `;
@@ -139,143 +144,72 @@ Example Integration:
     Swal.fire('Copied!', 'Integration details copied to clipboard', 'success');
   };
 
+  const columns: DataTableColumn<OrganizationToken>[] = [
+    {
+      key: 'name',
+      header: 'Organization',
+      render: (_, org) => (
+        <div className="min-w-0">
+          <div className="font-semibold text-neutral-900">{org.name}</div>
+          <div className="truncate text-xs text-neutral-500">{org.email}</div>
+        </div>
+      ),
+    },
+    {
+      key: 'organization_token',
+      header: 'Token',
+      phone: true,
+      render: (_, org) =>
+        org.organization_token ? <code className="text-xs">{org.organization_token}</code> : <span className="text-neutral-400">No token</span>,
+    },
+    {
+      key: 'url',
+      header: 'Address',
+      render: (_, org) =>
+        org.organization_token ? (
+          <code className="break-all text-xs text-neutral-600">{webhookUrl(org.organization_token)}</code>
+        ) : (
+          <span className="text-neutral-400">-</span>
+        ),
+    },
+  ];
+
   return (
     <div className="mx-auto w-full max-w-7xl">
-      
-      <div className="mb-8">
-        <div className="flex items-center mb-4">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-key text-white text-xl"></i>
-          </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Organization Tokens</h1>
-            <p className="text-neutral-600 text-lg">
-              Manage integration tokens for website lead submissions
-            </p>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="Organization Tokens"
+        subtitle="Tokens that let a website send leads to an organization."
+        icon="fas fa-key"
+      />
 
-      
-      <div className="bg-white rounded-lg shadow-lg border overflow-hidden">
-        {loading ? (
-          <Loader label="Fetching organization tokens..." />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-neutral-200">
-              <thead className="bg-neutral-50">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                    Organization
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                    Email
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                    Token
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                    Integration URL
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-neutral-200">
-                {organizations.map((org) => (
-                  <tr key={org.id} className="hover:bg-neutral-50">
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center">
-                        <div className="w-10 h-10 bg-primary-100 rounded-full flex items-center justify-center mr-3">
-                          <i className="fas fa-building text-primary"></i>
-                        </div>
-                        <div>
-                          <div className="text-sm font-medium text-neutral-900">{org.name}</div>
-                          <div className="text-sm text-neutral-500">Organization</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
-                      {org.email}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      {org.organization_token ? (
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-light text-success-dark">
-                          <i className="fas fa-check-circle mr-1"></i>
-                          {org.organization_token}
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-neutral-100 text-neutral-800">
-                          <i className="fas fa-times-circle mr-1"></i>
-                          No Token
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
-                      {org.organization_token ? (
-                        <code className="bg-neutral-100 px-2 py-1 rounded text-xs">
-                          webhook/google-ads/{org.organization_token}
-                        </code>
-                      ) : (
-                        <span className="text-neutral-400">Generate token first</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500 text-center">
-                      <div className="flex items-center justify-center space-x-2">
-                        {org.organization_token ? (
-                          <>
-                            <button
-                              onClick={() => copyIntegrationDetails(org)}
-                              className="bg-primary text-white px-3 py-1 rounded text-xs hover:bg-primary-dark transition-colors"
-                              title="Copy Integration Details"
-                            >
-                              <i className="fas fa-copy mr-1"></i>
-                              Copy
-                            </button>
+      <DataTable
+        data={organizations}
+        columns={columns}
+        loading={loading}
+        searchKeys={['name', 'email', 'organization_token']}
+        searchPlaceholder="Search organization or token"
+        emptyTitle="No organizations yet"
+        rowActions={(org) =>
+          org.organization_token ? (
+            <Button size="xs" variant="secondary" icon="fas fa-copy" onClick={() => copyIntegrationDetails(org)}>
+              Copy
+            </Button>
+          ) : (
+            <Button size="xs" icon="fas fa-plus" loading={generating === org.id} onClick={() => void generateToken(org.id, org.name)}>
+              Generate
+            </Button>
+          )
+        }
+      />
 
-                            
-                          </>
-                        ) : (
-                          <button
-                            onClick={() => generateToken(org.id, org.name)}
-                            disabled={generating === org.id}
-                            className="bg-success text-white px-3 py-1 rounded text-xs hover:bg-success-dark transition-colors disabled:opacity-50 cursor-pointer"
-                            title="Generate Token"
-                          >
-                            {generating === org.id ? (
-                              <i className="fas fa-spinner fa-spin mr-1"></i>
-                            ) : (
-                              <i className="fas fa-plus mr-1"></i>
-                            )}
-                            Generate
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      
-      <div className="mt-8 bg-primary-100 border border-primary-100 rounded-lg p-6">
-        <h3 className="text-lg font-semibold text-primary-dark mb-3">
-          <i className="fas fa-info-circle mr-2"></i>
-          How to Use Organization Tokens
-        </h3>
-        <div className="text-primary-dark space-y-2">
-          <p><strong>1. Generate Token:</strong> Click "Generate" for each organization to create a unique token.</p>
-          <p><strong>2. Copy Integration Details:</strong> Click "Copy" to get all integration information.</p>
-          <p><strong>3. Send to Organization:</strong> Share the integration details with the organization.</p>
-          <p><strong>4. Update Website Form:</strong> Organization updates their form to use the integration URL.</p>
-          <p><strong>5. Test Integration:</strong> Verify that leads appear in the correct organization's CRM.</p>
-        </div>
-      </div>
+      <section className="mt-4 rounded-xl border border-neutral-200 bg-white p-4">
+        <h2 className="mb-2 text-sm font-semibold text-neutral-900">How to use a token</h2>
+        <ol className="list-decimal space-y-1 pl-5 text-xs text-neutral-600">
+          {STEPS.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      </section>
     </div>
   );
 }
-

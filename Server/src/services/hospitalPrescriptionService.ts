@@ -208,6 +208,44 @@ function detectAllergyMatches(
   return hits;
 }
 
+/** Prescriptions read for suggestions; also the most rows PostgREST returns at once. */
+const TERM_SOURCE_ROWS = 1000;
+const MAX_TERMS = 300;
+const MAX_TERM_LENGTH = 60;
+
+export interface UsedTerm {
+  name: string;
+  uses: number;
+}
+
+export interface UsedTerms {
+  diagnosis: UsedTerm[];
+  condition: UsedTerm[];
+  symptoms: UsedTerm[];
+}
+
+/** Counts the entries, ignoring case. The newest spelling is the one offered. */
+function countTerms(entries: string[]): UsedTerm[] {
+  const counts = new Map<string, UsedTerm>();
+  for (const entry of entries) {
+    const name = entry.replace(/\s+/g, ' ').trim();
+    if (name.length < 3 || name.length > MAX_TERM_LENGTH) continue;
+    // A run of digits is a phone or record number, not a clinical term.
+    if (/\d{5,}/.test(name)) continue;
+    const key = name.toLowerCase();
+    const term = counts.get(key);
+    if (term) term.uses += 1;
+    else counts.set(key, { name, uses: 1 });
+  }
+  return [...counts.values()].sort((a, b) => b.uses - a.uses).slice(0, MAX_TERMS);
+}
+
+const splitEntries = (text: string) => text.split(/[,;\n]+/);
+
+/** "cough × 3 days" is the symptom "cough"; how long is particular to one patient. */
+const withoutDuration = (text: string) =>
+  text.replace(/\s*(?:[×*-]|\s(?:x|for|since))?\s*\d+\s*(?:days?|weeks?|months?|years?|hours?|hrs?|d|w)\b.*$/i, '');
+
 function mapPrescription(row: PrescriptionRow): HmsPrescriptionWithItems {
   const { items, patient, doctor, ...header } = row;
   const sortedItems = [...(items || [])].sort((a, b) => a.line_no - b.line_no);
@@ -407,6 +445,38 @@ export class HospitalPrescriptionService {
       page,
       limit,
       totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  /**
+   * What this hospital writes as diagnosis, condition and symptoms, most used
+   * first. Read from its latest prescriptions, so there is no list to maintain.
+   */
+  static async listUsedTerms(organizationId: string | null): Promise<UsedTerms> {
+    // Free text belongs to one hospital: never mix it across all of them.
+    if (!organizationId) return { diagnosis: [], condition: [], symptoms: [] };
+
+    const { data, error } = await supabase
+      .from('hms_prescriptions')
+      .select('diagnosis, condition_name, symptoms')
+      .eq('organization_id', organizationId)
+      .in('status', ['active', 'completed'])
+      .order('created_at', { ascending: false })
+      .limit(TERM_SOURCE_ROWS);
+    if (error) {
+      throw new HospitalPrescriptionServiceError(
+        `Failed to load suggestions: ${error.message}`,
+        500
+      );
+    }
+
+    const rows = data || [];
+    return {
+      diagnosis: countTerms(rows.map((row) => row.diagnosis ?? '')),
+      condition: countTerms(rows.flatMap((row) => splitEntries(row.condition_name ?? ''))),
+      symptoms: countTerms(
+        rows.flatMap((row) => splitEntries(row.symptoms ?? '').map(withoutDuration))
+      ),
     };
   }
 

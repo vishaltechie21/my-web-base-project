@@ -2,6 +2,10 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { PayslipDetailPayload } from '../types';
 import { numberToWords } from '../engine/words';
+import { formatDateTime } from '@shared/utils/formatters';
+import { getPrintFormat } from '@shared/print';
+import { drawPdfLetterhead, hexToRgb } from '@shared/print/pdfFormat';
+import { payslipFormat } from './payslipFormat';
 
 interface AutoTableState {
   finalY: number;
@@ -22,76 +26,38 @@ function formatCurrency(val: number): string {
   });
 }
 
-function hexToRgb(hex?: string): [number, number, number] {
-  if (!hex || !hex.startsWith('#')) return [13, 148, 136]; // Default teal #0D9488
-  const cleaned = hex.replace('#', '');
-  if (cleaned.length !== 6) return [13, 148, 136];
-  const r = parseInt(cleaned.slice(0, 2), 16);
-  const g = parseInt(cleaned.slice(2, 4), 16);
-  const b = parseInt(cleaned.slice(4, 6), 16);
-  if ([r, g, b].some(Number.isNaN)) return [13, 148, 136];
-  return [r, g, b];
-}
-
 /**
  * Generates an interactive/downloadable dynamic Payslip PDF directly from payroll_run_employees.lines,
  * honoring PayslipTemplate layout flags, attendance/leave/holiday counts, and employer contributions.
  */
 export async function generateDynamicPayslipPDF(payload: PayslipDetailPayload): Promise<jsPDF> {
-  const { run, runEmployee, month, year, template, organizationName, organizationAddress } = payload;
+  const { run, runEmployee, month, year, template } = payload;
   const emp = runEmployee.employee;
   const layout = template?.layout || {};
-  const primaryRgb = hexToRgb(layout.header?.primaryColor);
+  const format = payslipFormat(await getPrintFormat('payslip'), payload);
+  const primaryRgb = hexToRgb(format.accentColor);
 
-  const doc = new jsPDF();
+  const doc = new jsPDF({ format: format.paper.toLowerCase(), orientation: format.orientation });
   const pdfDoc: JsPdfWithAutoTable = doc;
+  const margin = Math.max(format.marginMm, 5);
+  const right = doc.internal.pageSize.getWidth() - margin;
+  const contentWidth = right - margin;
+  /** Column widths were drawn for a 182 mm wide table. */
+  const col = (width: number) => (width * contentWidth) / 182;
+  const table = { theme: 'grid' as const, margin: { left: margin, right: margin } };
 
   const monthName = new Date(year, month - 1, 1).toLocaleString('default', { month: 'long' });
-
-  // Logo
-  if (layout.header?.showLogo !== false) {
-    try {
-      const img = new Image();
-      img.src = '/icons/v-logo-512.png';
-      await new Promise((resolve, reject) => {
-        img.onload = resolve;
-        img.onerror = reject;
-      });
-      // 11x11, not the old 22x11: that box was shaped for the wide wordmark,
-      // and the V is square — drawing it into 2:1 would stretch it flat.
-      doc.addImage(img, 'PNG', 14, 10, 11, 11);
-    } catch {
-      // Non-fatal if logo missing
-    }
-  }
-
-  // Organization Header
-  doc.setFontSize(14);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(17, 24, 39);
-  doc.text(
-    layout.header?.companyName !== false ? organizationName || 'Organization Payroll' : 'Salary Payslip',
-    105,
-    15,
-    { align: 'center' }
-  );
-
-  doc.setFontSize(8.5);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(100, 116, 139);
-  if (layout.header?.showAddress !== false) {
-    doc.text(
-      organizationAddress || 'Human Resources & Payroll Division',
-      105,
-      20.5,
-      { align: 'center' }
-    );
-  }
+  const headingY = await drawPdfLetterhead(doc, format, margin);
 
   doc.setFontSize(10);
   doc.setFont('helvetica', 'bold');
-  doc.setTextColor(primaryRgb[0], primaryRgb[1], primaryRgb[2]);
-  doc.text(`PAYSLIP FOR ${monthName.toUpperCase()} ${year}`, 105, 28, { align: 'center' });
+  doc.setTextColor(...primaryRgb);
+  doc.text(
+    `${format.title || 'Payslip for'} ${monthName} ${year}`.toUpperCase(),
+    margin + contentWidth / 2,
+    headingY + 5,
+    { align: 'center' }
+  );
 
   doc.setTextColor(17, 24, 39);
 
@@ -136,14 +102,14 @@ export async function generateDynamicPayslipPDF(payload: PayslipDetailPayload): 
   }
 
   autoTable(doc, {
-    startY: 32,
-    theme: 'grid',
+    startY: headingY + 9,
+    ...table,
     styles: { fontSize: 8, cellPadding: 1.8, lineColor: [226, 232, 240] },
     columnStyles: {
-      0: { fontStyle: 'bold', fillColor: [244, 251, 249], cellWidth: 34 },
-      1: { cellWidth: 57 },
-      2: { fontStyle: 'bold', fillColor: [244, 251, 249], cellWidth: 34 },
-      3: { cellWidth: 57 },
+      0: { fontStyle: 'bold', fillColor: [244, 251, 249], cellWidth: col(34) },
+      1: { cellWidth: col(57) },
+      2: { fontStyle: 'bold', fillColor: [244, 251, 249], cellWidth: col(34) },
+      3: { cellWidth: col(57) },
     },
     body: empRows,
   });
@@ -178,7 +144,7 @@ export async function generateDynamicPayslipPDF(payload: PayslipDetailPayload): 
     startY: getLastAutoTableFinalY(pdfDoc) + 3,
     head: attHead,
     body: attBody,
-    theme: 'grid',
+    ...table,
     headStyles: { fillColor: [244, 251, 249], textColor: [15, 23, 42], fontStyle: 'bold', fontSize: 7.5, halign: 'center' },
     styles: { fontSize: 8, cellPadding: 1.8, halign: 'center', lineColor: [226, 232, 240] },
   });
@@ -215,14 +181,14 @@ export async function generateDynamicPayslipPDF(payload: PayslipDetailPayload): 
     startY: getLastAutoTableFinalY(pdfDoc) + 4,
     head: [[earningsTitle, 'Amount (INR)', deductionsTitle, 'Amount (INR)']],
     body: ledgerBody,
-    theme: 'grid',
+    ...table,
     headStyles: { fillColor: primaryRgb, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8.5 },
     styles: { fontSize: 8, cellPadding: 2, lineColor: [226, 232, 240] },
     columnStyles: {
-      0: { cellWidth: 60 },
-      1: { halign: 'right', cellWidth: 31 },
-      2: { cellWidth: 60 },
-      3: { halign: 'right', cellWidth: 31 },
+      0: { cellWidth: col(60) },
+      1: { halign: 'right', cellWidth: col(31) },
+      2: { cellWidth: col(60) },
+      3: { halign: 'right', cellWidth: col(31) },
     },
     didParseCell: (data) => {
       if (data.row.index === ledgerBody.length - 1) {
@@ -244,11 +210,11 @@ export async function generateDynamicPayslipPDF(payload: PayslipDetailPayload): 
   autoTable(doc, {
     startY: getLastAutoTableFinalY(pdfDoc) + 3,
     body: netRows,
-    theme: 'grid',
+    ...table,
     styles: { fontSize: 9, fontStyle: 'bold', cellPadding: 2.5, lineColor: [204, 251, 241] },
     columnStyles: {
-      0: { cellWidth: 50, fillColor: [244, 251, 249], textColor: primaryRgb },
-      1: { cellWidth: 132, fillColor: [255, 255, 255] },
+      0: { cellWidth: col(50), fillColor: [244, 251, 249], textColor: primaryRgb },
+      1: { cellWidth: col(132), fillColor: [255, 255, 255] },
     },
   });
 
@@ -261,12 +227,12 @@ export async function generateDynamicPayslipPDF(payload: PayslipDetailPayload): 
       startY: getLastAutoTableFinalY(pdfDoc) + 4,
       head: [[layout.contributions?.title || 'Employer Statutory Contributions (Part of CTC)', 'Amount (INR)']],
       body: contribRows,
-      theme: 'grid',
+      ...table,
       headStyles: { fillColor: [241, 245, 249], textColor: [51, 65, 85], fontStyle: 'bold', fontSize: 8 },
       styles: { fontSize: 7.5, cellPadding: 1.6, lineColor: [226, 232, 240] },
       columnStyles: {
-        0: { cellWidth: 132 },
-        1: { halign: 'right', cellWidth: 50 },
+        0: { cellWidth: col(132) },
+        1: { halign: 'right', cellWidth: col(50) },
       },
       didParseCell: (data) => {
         if (data.row.index === contribRows.length - 1) {
@@ -278,30 +244,27 @@ export async function generateDynamicPayslipPDF(payload: PayslipDetailPayload): 
 
   // Footer
   let footerY = getLastAutoTableFinalY(pdfDoc) + 10;
+  doc.setFontSize(7.5);
+  doc.setFont('helvetica', 'normal');
   if (runEmployee.notes) {
-    doc.setFontSize(7.5);
-    doc.setFont('helvetica', 'normal');
     doc.setTextColor(71, 85, 105);
-    doc.text(`Remarks: ${runEmployee.notes}`, 14, footerY);
+    doc.text(`Remarks: ${runEmployee.notes}`, margin, footerY, { maxWidth: contentWidth });
     footerY += 6;
   }
 
-  doc.setFontSize(7.5);
   doc.setFont('helvetica', 'italic');
   doc.setTextColor(100, 116, 139);
-  doc.text(
-    layout.footer?.note || 'This is a computer-generated electronic payslip and does not require a physical signature.',
-    14,
-    footerY
-  );
+  const printedOn = format.showPrintedOn ? `Printed ${formatDateTime(new Date().toISOString())}` : '';
+  const note = [format.footerText, printedOn].filter(Boolean).join('\n');
+  doc.text(note, margin, footerY, { maxWidth: contentWidth * 0.68 });
   if (run?.status) {
-    doc.text(`Payroll Status: ${run.status.replace(/_/g, ' ').toUpperCase()}`, 196, footerY, { align: 'right' });
+    doc.text(`Payroll Status: ${run.status.replace(/_/g, ' ').toUpperCase()}`, right, footerY, { align: 'right' });
   }
 
-  if (layout.footer?.showSignatory) {
+  if (format.showSignature) {
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(51, 65, 85);
-    doc.text(layout.footer?.signatoryLabel || 'Authorized Signatory', 196, footerY + 14, { align: 'right' });
+    doc.text(format.signatureLabel, right, footerY + 14, { align: 'right' });
   }
 
   return doc;

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { TableHeader } from '@shared/components/ui/TableHeader';
 import StatCard from '@shared/components/StatCards';
 import { useNavigate } from 'react-router-dom';
 import PageBanner from '@shared/components/ui/PageBanner';
@@ -473,6 +474,7 @@ export default function CallerLivePage() {
 
                 {/* Table */}
                 <div className="overflow-hidden rounded-lg border border-neutral-200 bg-background-secondary shadow-sm">
+                    <TableHeader title="Live calls" subtitle={`${filtered.length} call${filtered.length !== 1 ? 's' : ''}`} />
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm divide-y divide-neutral-200">
                             <thead className="bg-neutral-50">

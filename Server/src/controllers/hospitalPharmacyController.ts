@@ -81,6 +81,18 @@ export class HospitalPharmacyController {
     }
   }
 
+  /** GET /api/hospital/pharmacy/medicines */
+  static async listMedicines(req: Request, res: Response): Promise<void> {
+    try {
+      const scope = resolveScope(req, res);
+      if (!scope) return;
+
+      res.json({ success: true, data: await HospitalPharmacyService.listMedicines(scope) });
+    } catch (error) {
+      sendError(res, error);
+    }
+  }
+
   /** GET /api/hospital/pharmacy/items/low-stock */
   static async getLowStockItems(req: Request, res: Response): Promise<void> {
     try {
