@@ -103,20 +103,22 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
       <div className="relative" ref={dropdownRef}>
         
         <button
+          type="button"
           onClick={() => setIsOpen(!isOpen)}
-          className="flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 hover:border-neutral-300 px-2.5 py-1 text-xs font-medium text-neutral-700 shadow-2xs focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all duration-200 cursor-pointer"
+          className="flex h-8 items-center gap-2 rounded-lg pl-0.5 pr-0.5 md:pr-2 text-xs font-medium text-neutral-700 hover:bg-neutral-100 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-colors cursor-pointer"
           aria-label="Profile menu"
+          aria-expanded={isOpen}
         >
           <Avatar
             name={userData?.name || 'User'}
             imageSrc={avatarImage !== undefined ? avatarImage : userData?.profileImage ?? null}
             size="sm"
+            className="!h-7 !w-7 !text-[11px] shadow-none"
           />
-          <div className="hidden sm:block text-left">
-            <div className="text-xs font-bold text-neutral-800 leading-none mb-0.5">{userData?.name || 'User'}</div>
-            <div className="text-[10px] text-neutral-400 font-semibold leading-none">{userData?.designation || formatRoleLabel(userData?.role ?? null)}</div>
-          </div>
-          <i className={`fa-solid fa-chevron-down text-neutral-400 text-[10px] ml-1 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} aria-hidden></i>
+          <span className="hidden md:block max-w-[120px] truncate text-xs font-semibold text-neutral-700">
+            {userData?.name || 'User'}
+          </span>
+          <i className={`hidden md:inline-block fa-solid fa-chevron-down text-neutral-400 text-[9px] transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`} aria-hidden></i>
         </button>
 
         
