@@ -758,7 +758,7 @@ export default function EmployeeAttendanceDetail() {
           )}
 
           {/* Day-wise Attendance Table */}
-          <div className="bg-background-secondary p-3 sm:p-6 rounded-lg shadow-lg border">
+          <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base sm:text-lg font-semibold text-neutral-900 flex items-center">
                 <i className="fas fa-calendar-alt mr-2 text-neutral-600 text-sm sm:text-base"></i>

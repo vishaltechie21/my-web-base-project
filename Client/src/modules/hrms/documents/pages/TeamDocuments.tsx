@@ -16,6 +16,7 @@ import {
 } from '@shared/utils/inputSanitizers'
 import { StatCard } from '@shared/components/StatCards'
 import { PageHeader } from '@shared/components/ui/PageHeader'
+import { FilterBar } from '@shared/components/ui/FilterBar'
 import { hasTeamVisibility } from '@shared/utils/teamVisibility'
 import { Button, Input, Modal, ModalActions, Select, FormField } from '@shared/components/ui'
 
@@ -454,19 +455,6 @@ export default function TeamDocuments() {
         }
       />
 
-      <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="relative w-full sm:w-72">
-          <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs"></i>
-          <input
-            type="text"
-            placeholder="Search team files..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full rounded-lg border border-neutral-300 bg-white py-1.5 pl-8 pr-3 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 shadow-2xs"
-          />
-        </div>
-      </div>
-
       {/* Stat cards */}
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
         {STAT_CARDS.map((card) => {
@@ -486,22 +474,21 @@ export default function TeamDocuments() {
         })}
       </div>
 
-      {/* Team member selector */}
-      <div className="mb-5 rounded-xl border bg-background-secondary p-4 shadow-lg sm:mb-6 sm:p-6">
-        <label className="mb-1.5 block text-sm font-semibold text-neutral-700">Select Team Member</label>
-        <Select
-          value={selectedEmployee || ''}
-          onChange={(e) => setSelectedEmployee(e.target.value || null)}
-          className="md:max-w-md"
-        >
-          <option value="">All Team Members</option>
-          {teamMembers.map((emp) => (
-            <option key={emp.id} value={emp.id}>
-              {emp.name} ({emp.role})
-            </option>
-          ))}
-        </Select>
-      </div>
+      <FilterBar
+        searchValue={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchPlaceholder="Search team files..."
+        selectFilters={[
+          {
+            id: 'member',
+            label: 'Team member',
+            value: selectedEmployee ?? 'all',
+            onChange: (value) => setSelectedEmployee(value === 'all' ? null : value),
+            allLabel: 'All Team Members',
+            options: teamMembers.map((emp) => ({ value: emp.id, label: emp.name })),
+          },
+        ]}
+      />
 
       {/* Documents */}
       <div data-table-card className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">

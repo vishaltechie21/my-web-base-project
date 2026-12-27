@@ -96,7 +96,7 @@ export default function MyAttendanceView({
   return (
     <>
       {/* Employee Check-in/Check-out Widget */}
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
+      <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4 mb-6">
         <div className="w-full flex justify-between">
           <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
             <i className="fas fa-clock w-5 h-5 mr-2 text-neutral-600"></i>

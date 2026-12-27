@@ -20,6 +20,8 @@ import ApplicationSourceStats from '@hrms/recruitment/components/ApplicationSour
 import { PageHeader } from '@shared/components/ui/PageHeader'
 import { FormField } from '@shared/components/ui'
 import { Button } from '@shared/components/ui/Button'
+import { FilterBar } from '@shared/components/ui/FilterBar'
+import { ActiveFilterStrip } from '@shared/components/filters/ActiveFilterStrip'
 
 
 const STATUS_LABELS: Record<string, { label: string; color: string; bg: string; icon: string }> = {
@@ -215,8 +217,6 @@ export default function JobApplicationsDashboard() {
     return filterDetails
   }, [searchTerm, filterStatus, zohoFilters])
 
-  const activeFilterNames = useMemo(() => activeFilterDetails.map(f => f.name), [activeFilterDetails])
-
   const handleRemoveSingleFilter = (filter: FilterDetail, rawValue?: string) => {
     if (filter.kind === 'search') {
       setSearchTerm('')
@@ -380,7 +380,7 @@ export default function JobApplicationsDashboard() {
       </div>
 
       <div className="min-w-0 w-full max-w-7xl mx-auto">
-        <div className="space-y-6">
+        <div className="space-y-3">
           {/* Header */}
           <PageHeader
             title="Recruitment Management"
@@ -408,36 +408,23 @@ export default function JobApplicationsDashboard() {
             }
           />
 
-          <div className="flex items-center gap-3">
-          <div className="relative">
-                    <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                    <input
-                      type="text"
-                      placeholder="Search by name, email..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
-                    />
-                  </div>
-
-          <div className="relative group">
-            <button
-              onClick={() => setShowFilters(!showFilters)}
-              className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showFilters
-                ? 'bg-white text-primary border-2 border-primary shadow-md'
-                : 'bg-primary text-white border-2 border-primary hover:bg-primary-dark hover:shadow-lg'
-                } relative`}
-            >
-              <i className={`fas fa-filter mr-2 ${showFilters ? 'text-primary' : 'text-white'}`}></i>
-              <span>{showFilters ? 'Hide Filters' : 'Show Filters'}</span>
-              {activeZohoFiltersCount > 0 && (
-                <span className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showFilters ? 'bg-primary/10 text-primary-700' : 'bg-white/20 text-white'}`}>
-                  {activeZohoFiltersCount}
-                </span>
-              )}
-            </button>
-          </div>
-          </div>
+          <FilterBar
+            searchValue={searchTerm}
+            onSearchChange={setSearchTerm}
+            searchPlaceholder="Search by name, email..."
+            rightSlot={
+              <Button
+                variant={showFilters ? 'primary' : 'secondary'}
+                size="sm"
+                icon="fa-solid fa-sliders"
+                data-filter-toggle="true"
+                aria-pressed={showFilters}
+                onClick={() => setShowFilters(!showFilters)}
+              >
+                {activeZohoFiltersCount > 0 ? `Filters (${activeZohoFiltersCount})` : 'Filters'}
+              </Button>
+            }
+          />
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
@@ -536,87 +523,14 @@ export default function JobApplicationsDashboard() {
 
       {/* Filter Summary Bar */}
       {shouldShowFilterBar && (
-        <div className="bg-primary-100 border-l-8 border-primary shadow-lg rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300 ring-2 ring-primary/20 hover:ring-primary/40 transition-all duration-300">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div className="flex-1">
-              <div className="flex items-center mb-2">
-                <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3 shadow-md">
-                  <i className="fas fa-filter text-white text-base"></i>
-                </div>
-                <div className="flex-1">
-                  <span className="text-primary font-bold text-base block mb-1">
-                    Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
-                  </span>
-                  <span className="text-primary font-semibold text-sm">
-                    Showing {filteredApplications.length} of {applications.length} recruitments
-                  </span>
-                </div>
-              </div>
-
-              {activeFilterDetails.length > 0 && (
-                <div className="ml-11 mt-2 space-y-2">
-                  {activeFilterDetails.map((filter) => (
-                    <div key={filter.key} className="bg-white/60 rounded-md p-2 border border-primary/20">
-                      <div className="flex items-start gap-2">
-                        <span className="text-primary font-semibold text-xs flex-shrink-0">
-                          {filter.name}
-                          {filter.operator && (
-                            <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${filter.operator === 'include'
-                              ? 'bg-success/20 text-success-dark'
-                              : 'bg-error/20 text-error-dark'
-                              }`}>
-                              {filter.operator === 'include' ? 'Include' : 'Exclude'}
-                            </span>
-                          )}
-                        </span>
-                        {filter.subFilters && filter.subFilters.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 flex-1">
-                            {filter.subFilters.map((subFilter, subIndex) => (
-                              <span
-                                key={subIndex}
-                                className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary-700 text-xs font-medium border border-primary/20"
-                              >
-                                {subFilter}
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.preventDefault()
-                                    e.stopPropagation()
-                                    handleRemoveSingleFilter(filter, filter.rawSubFilters?.[subIndex] ?? subFilter)
-                                  }}
-                                  className="ml-1.5 text-primary hover:text-primary transition-colors duration-200 cursor-pointer"
-                                >
-                                  <i className="fas fa-times text-[10px]"></i>
-                                </button>
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div className="flex items-center space-x-2 sm:ml-4">
-              <button
-                onClick={() => setShowFilters(true)}
-                className="text-sm text-primary-700 hover:text-primary-700 font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
-              >
-                <i className="fas fa-edit mr-1"></i>
-                Edit Filters
-              </button>
-              <button
-                onClick={handleClearAdvancedFilters}
-                className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
-              >
-                <i className="fas fa-times mr-1"></i>
-                Clear Filters
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+            <ActiveFilterStrip
+              summary={`Showing ${filteredApplications.length} of ${applications.length} recruitments`}
+              filters={activeFilterDetails}
+              onRemove={handleRemoveSingleFilter}
+              onEdit={() => setShowFilters(true)}
+              onClear={handleClearAdvancedFilters}
+            />
+          )}
 
       {/* Table */}
       <div className="relative">
@@ -625,11 +539,6 @@ export default function JobApplicationsDashboard() {
             title="Recent Recruitment Leads"
             subtitle={`Showing ${filteredApplications.length === 0 ? '0' : `${(currentPage - 1) * itemsPerPage + 1}–${Math.min(currentPage * itemsPerPage, filteredApplications.length)}`} of ${filteredApplications.length} items`}
           >
-            <button className="inline-flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all duration-300 bg-white text-neutral-700 border border-neutral-200 hover:border-primary/50 hover:bg-neutral-50 cursor-pointer">
-              <i className="fas fa-list-check text-sm"></i>
-              <span>Bulk Select</span>
-            </button>
-
             <FormField inline label="Show:">
               <CustomSelect
                 value={itemsPerPage}

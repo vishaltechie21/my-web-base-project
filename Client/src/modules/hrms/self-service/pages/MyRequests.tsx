@@ -7,6 +7,7 @@ import { EssService } from '../api/essService'
 import type { LeaveRequest } from '@hrms/types'
 import type { SupportTicket } from '@shared/types/ticket'
 import PageHeader from '@shared/components/ui/PageHeader'
+import { FilterBar } from '@shared/components/ui/FilterBar'
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable'
 import { StatCardRow } from '@shared/components/StatCards'
 import StatusBadge from '@shared/components/ui/StatusBadge'
@@ -244,7 +245,7 @@ export default function MyRequests() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <PageHeader
         title="My Requests"
         subtitle="Track all leaves, regularisations, profile changes, loans, resignations, and helpdesk tickets."
@@ -260,73 +261,53 @@ export default function MyRequests() {
         ]}
       />
 
-      <div className="bg-white rounded-xl border border-neutral-200/80 shadow-2xs p-4 sm:p-6 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-2 lg:pb-0">
-            {([
-              { label: 'All', value: 'all' },
-              { label: 'Leaves', value: 'leave' },
-              { label: 'Regularisation', value: 'regularisation' },
-              { label: 'Profile', value: 'profile' },
-              { label: 'Loans', value: 'loan' },
-              { label: 'Helpdesk', value: 'ticket' },
-            ] as const).map((tab) => (
-              <button
-                key={tab.value}
-                type="button"
-                onClick={() => setSelectedType(tab.value)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
-                  selectedType === tab.value
-                    ? 'bg-primary-600 text-white shadow-xs'
-                    : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+      <FilterBar
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search requests..."
+        statusValue={selectedStatus}
+        onStatusChange={(value) => setSelectedStatus(value as UnifiedStatus | 'all')}
+        statusOptions={[
+          { value: 'all', label: 'All Statuses' },
+          { value: 'pending', label: 'Pending' },
+          { value: 'in_progress', label: 'In Progress' },
+          { value: 'approved', label: 'Approved / Closed' },
+          { value: 'rejected', label: 'Rejected' },
+          { value: 'cancelled', label: 'Cancelled' },
+        ]}
+        selectFilters={[
+          {
+            id: 'type',
+            label: 'Type',
+            value: selectedType,
+            onChange: (value) => setSelectedType(value as typeof selectedType),
+            allLabel: 'All Types',
+            options: [
+              { value: 'leave', label: 'Leaves' },
+              { value: 'regularisation', label: 'Regularisation' },
+              { value: 'profile', label: 'Profile' },
+              { value: 'loan', label: 'Loans' },
+              { value: 'ticket', label: 'Helpdesk' },
+            ],
+          },
+        ]}
+      />
 
-          <div className="flex items-center gap-2.5">
-            <select
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value as UnifiedStatus | 'all')}
-              className="px-3 py-1.5 rounded-lg bg-neutral-100 border-none text-xs font-medium text-neutral-700 focus:ring-2 focus:ring-primary-500 outline-none"
-            >
-              <option value="all">All Statuses</option>
-              <option value="pending">Pending</option>
-              <option value="in_progress">In Progress</option>
-              <option value="approved">Approved / Closed</option>
-              <option value="rejected">Rejected</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
-
-            <div className="relative w-48 sm:w-60">
-              <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs" />
-              <input
-                type="text"
-                placeholder="Search requests..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-neutral-100 border-none focus:ring-2 focus:ring-primary-500 text-neutral-800 placeholder-neutral-400"
-              />
-            </div>
-          </div>
-        </div>
-
-        <DataTable
-          columns={columns}
-          data={filteredRequests}
-          loading={leavesLoading || ticketsLoading}
-          keyExtractor={(item: UnifiedRequest) => item.id}
-          emptyState={
-            <EmptyState
-              icon="fa-regular fa-clipboard"
-              title="No requests found"
-              description="No requests match your selected filters."
-            />
-          }
-        />
-      </div>
+      <DataTable
+        title="Requests"
+        showSearch={false}
+        columns={columns}
+        data={filteredRequests}
+        loading={leavesLoading || ticketsLoading}
+        keyExtractor={(item: UnifiedRequest) => item.id}
+        emptyState={
+          <EmptyState
+            icon="fa-regular fa-clipboard"
+            title="No requests found"
+            description="No requests match your selected filters."
+          />
+        }
+      />
 
       {activeRequest && (
         <Modal

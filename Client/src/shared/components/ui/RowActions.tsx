@@ -14,7 +14,7 @@ export interface RowActionsProps {
 export function RowActions({ label, onEdit, onDelete, children }: RowActionsProps) {
   return (
     <div
-      className="flex items-center gap-1.5 sm:justify-end"
+      className="flex items-center gap-1.5"
       onClick={(event) => event.stopPropagation()}
     >
       {children}

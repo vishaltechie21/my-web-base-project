@@ -193,9 +193,9 @@ function ChartCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className={`rounded-xl border bg-background-secondary p-4 shadow-lg sm:p-6 ${className}`}>
-      <div className="mb-4 flex items-center justify-between gap-2">
-        <h2 className="flex items-center text-base font-semibold text-neutral-900 sm:text-lg">
+    <div className={`rounded-xl border border-neutral-200 bg-white p-3 shadow-2xs ${className}`}>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h2 className="flex items-center text-sm font-semibold text-neutral-900">
           <i className={`fas ${icon} mr-2 w-5 text-neutral-600`} />
           {title}
         </h2>
@@ -1045,7 +1045,7 @@ export default function Tasks() {
 
           {/* ======================= Charts ======================= */}
           <div
-            className={`mb-6 grid grid-cols-1 gap-4 sm:mb-8 sm:gap-6 ${
+            className={`mb-3 grid grid-cols-1 gap-3 ${
               isEmployeeSelfViewing ? "md:grid-cols-2" : "lg:grid-cols-3"
             }`}
           >
@@ -1054,7 +1054,7 @@ export default function Tasks() {
               icon={isEmployeeSelfViewing ? "fa-chart-pie" : "fa-chart-line"}
               className={isEmployeeSelfViewing ? "" : "lg:col-span-2"}
             >
-              <div className="h-[260px] sm:h-[310px]">
+              <div className="h-40">
                 <ResponsiveContainer width="100%" height="100%">
                   {isEmployeeSelfViewing ? (
                     <PieChart>
@@ -1062,7 +1062,7 @@ export default function Tasks() {
                         data={selfPieData}
                         cx="50%"
                         cy="50%"
-                        innerRadius="50%"
+                        innerRadius="60%"
                         outerRadius="85%"
                         dataKey="value"
                         stroke="none"
@@ -1156,7 +1156,7 @@ export default function Tasks() {
                 </ResponsiveContainer>
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
+              <div className="mt-1 flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
                 {isEmployeeSelfViewing ? (
                   <>
                     <LegendDot color={COLORS.success} label="Completed" />
@@ -1181,7 +1181,7 @@ export default function Tasks() {
                 </span>
               }
             >
-              <div className="h-[260px] sm:h-[310px]">
+              <div className="h-40">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={priorityBreakdownData} margin={{ top: 10, right: 10, left: -16, bottom: 10 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" />
@@ -1219,7 +1219,7 @@ export default function Tasks() {
 
           {/* ======================= Tabs + inline filters toggle ======================= */}
           <div className="mb-4 flex flex-col gap-3 border-b border-neutral-200 md:flex-row md:items-center md:justify-between">
-            <div className="-mx-3 overflow-x-auto px-3 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+            <div className="-mx-3 overflow-x-auto overflow-y-hidden px-3 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
               <nav className="-mb-px flex min-w-max space-x-6 sm:space-x-8" aria-label="Tabs">
                 {(
                   [
@@ -1230,7 +1230,7 @@ export default function Tasks() {
                   <button
                     key={tab.key}
                     onClick={() => setActiveTab(tab.key)}
-                    className={`flex items-center whitespace-nowrap border-b-2 px-1 py-3 text-sm font-medium cursor-pointer sm:py-4 ${
+                    className={`flex items-center whitespace-nowrap border-b-2 px-1 py-3 text-sm font-medium cursor-pointer ${
                       activeTab === tab.key
                         ? "border-primary text-primary"
                         : "border-transparent text-neutral-500 hover:border-neutral-300 hover:text-neutral-700"

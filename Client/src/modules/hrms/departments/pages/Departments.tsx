@@ -10,7 +10,18 @@ import { StatCard } from "@shared/components/StatCards";
 import { PageHeader } from "@shared/components/ui/PageHeader";
 import { supabase } from "@core/supabase/client";
 import { useProfile } from "@shared/hooks/useProfile";
-import { Input, Select, Textarea, FormField, Modal, Button } from '@shared/components/ui';
+import {
+  Button,
+  DataTable,
+  FormField,
+  Input,
+  Modal,
+  RowActions,
+  Select,
+  StatusBadge,
+  Textarea,
+  type DataTableColumn,
+} from '@shared/components/ui';
 
 type DepartmentType = "calling" | "non_calling";
 type UserRoleFilter = "administrator" | "organization" | "manager" | "hr" | "agent" | "other";
@@ -135,103 +146,50 @@ function EmptyState({ icon, message }: { icon: string; message: string }) {
   );
 }
 
-function DepartmentCard({
-  dept,
-  onView,
-  onAddMember,
-  onEdit,
-  onDelete,
-}: {
-  dept: Department;
-  onView: () => void;
-  onAddMember: () => void;
-  onEdit: () => void;
-  onDelete: () => void;
-}) {
-  const strength = dept.current_strength || 0;
-  const capacity = dept.capacity || 0;
-  const percent = capacity > 0 ? Math.min(100, Math.round((strength / capacity) * 100)) : 0;
-  const isCalling = dept.department_type === "calling";
-  const isFull = capacity > 0 && strength >= capacity;
-
-  const actionBtn =
-    "inline-flex items-center justify-center rounded-lg px-3 py-2.5 text-xs font-semibold transition-colors cursor-pointer";
-
-  return (
-    <div className="flex flex-col rounded-xl border border-neutral-200 bg-white p-4 shadow-sm transition hover:shadow-md sm:p-5">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <div
-            className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg ${
-              isCalling ? "bg-primary/15 text-primary-700" : "bg-success/15 text-success"
-            }`}
-          >
-            <i className={`fas ${isCalling ? "fa-phone-alt" : "fa-briefcase"}`}></i>
-          </div>
-          <div className="min-w-0">
-            <h3 className="truncate text-base font-bold text-neutral-900" title={dept.name}>
-              {dept.name}
-            </h3>
-            <p className="text-xs text-neutral-500">
-              {TYPE_LABEL[dept.department_type as DepartmentType] ?? dept.department_type}
-            </p>
-          </div>
-        </div>
-        <Badge tone={dept.is_active ? "success" : "error"}>
-          {dept.is_active ? "active" : "inactive"}
-        </Badge>
+const DEPARTMENT_COLUMNS: DataTableColumn<Department>[] = [
+  {
+    key: "name",
+    header: "Department",
+    isTitle: true,
+    cell: (dept) => (
+      <div className="min-w-0">
+        <p className="truncate font-semibold text-neutral-900">{dept.name}</p>
+        {dept.description && (
+          <p className="max-w-xs truncate text-[11px] text-neutral-500" title={dept.description}>
+            {dept.description}
+          </p>
+        )}
       </div>
-
-      {dept.description && (
-        <p className="mt-3 line-clamp-2 text-sm text-neutral-600">{dept.description}</p>
-      )}
-
-      {/* Capacity */}
-      <div className="mt-4 rounded-lg bg-neutral-50 p-3">
-        <div className="mb-2 flex items-center justify-between text-sm">
-          <span className="text-neutral-500">Members / Capacity</span>
-          <span className="font-bold text-neutral-900">
-            {strength} / {capacity}
-          </span>
-        </div>
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-200">
-          <div
-            className={`h-full rounded-full ${isFull ? "bg-error" : "bg-primary"}`}
-            style={{ width: `${percent}%` }}
-          />
-        </div>
-      </div>
-
-      {/* Actions */}
-      <div className="mt-4 grid grid-cols-[1fr_1fr_auto_auto] gap-2">
-        <button onClick={onView} className={`${actionBtn} bg-primary/10 text-primary-700 hover:bg-primary/20`}>
-          <i className="fas fa-eye mr-1.5"></i>View
-        </button>
-        <button onClick={onAddMember} className={`${actionBtn} bg-success/10 text-success hover:bg-success/20`}>
-          <i className="fas fa-user-plus mr-1.5"></i>
-          <span className="truncate">Add</span>
-        </button>
-        <button
-          onClick={onEdit}
-          className={`${actionBtn} w-11 text-primary-700 hover:bg-primary/10`}
-          title="Edit Department"
-          aria-label="Edit Department"
-        >
-          <i className="fas fa-edit"></i>
-        </button>
-        <button
-          onClick={onDelete}
-          className={`${actionBtn} w-11 text-error hover:bg-error-light`}
-          title="Delete Department"
-          aria-label="Delete Department"
-        >
-          <i className="fas fa-trash"></i>
-        </button>
-      </div>
-    </div>
-  );
-}
+    ),
+  },
+  {
+    key: "department_type",
+    header: "Type",
+    phone: true,
+    cell: (dept) => TYPE_LABEL[dept.department_type as DepartmentType] ?? dept.department_type ?? "—",
+  },
+  {
+    key: "current_strength",
+    header: "Members",
+    phone: true,
+    cell: (dept) => {
+      const strength = dept.current_strength || 0;
+      const capacity = dept.capacity || 0;
+      const isFull = capacity > 0 && strength >= capacity;
+      return (
+        <span className={`tabular-nums ${isFull ? "font-semibold text-error" : ""}`}>
+          {capacity > 0 ? `${strength} of ${capacity}` : strength}
+        </span>
+      );
+    },
+  },
+  {
+    key: "is_active",
+    header: "Status",
+    isBadge: true,
+    cell: (dept) => <StatusBadge status={dept.is_active ? "active" : "inactive"} />,
+  },
+];
 
 /* ============================================================================
  * Page
@@ -240,7 +198,6 @@ function DepartmentCard({
 export default function Departments() {
   const { data: profile } = useProfile();
   const [departments, setDepartments] = useState<Department[]>([]);
-  const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -283,10 +240,6 @@ export default function Departments() {
   useEffect(() => {
     fetchDepartments();
   }, [fetchDepartments]);
-
-  const filteredDepartments = departments.filter((d) =>
-    d.name.toLowerCase().includes(searchTerm.toLowerCase()),
-  );
 
   const totalMembers = departments.reduce((acc, d) => acc + (d.current_strength || 0), 0);
 
@@ -390,24 +343,6 @@ export default function Departments() {
             }
           />
 
-          {/* Search & counts */}
-          <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="text-xs font-semibold text-neutral-700">
-              Departments ({departments.length})
-            </h2>
-
-            <div className="relative w-full sm:w-72">
-              <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs"></i>
-              <input
-                type="text"
-                placeholder="Search departments..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full rounded-lg border border-neutral-300 bg-white py-1.5 pl-8 pr-3 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 shadow-2xs"
-              />
-            </div>
-          </div>
-
           {/* ================= STATS ================= */}
           <div className="mb-5 grid grid-cols-2 gap-3 sm:gap-4">
             {cardOrder.map((key, index) => {
@@ -428,24 +363,35 @@ export default function Departments() {
           </div>
 
           {/* ================= LIST ================= */}
-          {filteredDepartments.length === 0 ? (
-            <div className="rounded-xl border border-neutral-200 bg-white shadow-sm">
-              <EmptyState icon="fa-building" message="No departments found" />
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 pb-6 md:grid-cols-2 lg:grid-cols-3 lg:gap-6">
-              {filteredDepartments.map((dept) => (
-                <DepartmentCard
-                  key={dept.id}
-                  dept={dept}
-                  onView={() => openWith(dept, setShowViewMembersModal)}
-                  onAddMember={() => openWith(dept, setShowAddMemberModal)}
-                  onEdit={() => openWith(dept, setShowEditModal)}
-                  onDelete={() => handleDelete(dept.id)}
-                />
-              ))}
-            </div>
-          )}
+          <DataTable<Department>
+            title="Departments"
+            data={departments}
+            columns={DEPARTMENT_COLUMNS}
+            searchPlaceholder="Search departments..."
+            searchKeys={["name", "description"]}
+            onRowClick={(dept) => openWith(dept, setShowViewMembersModal)}
+            rowActions={(dept) => (
+              <RowActions
+                label={dept.name}
+                onEdit={() => openWith(dept, setShowEditModal)}
+                onDelete={() => handleDelete(dept.id)}
+              >
+                <Button variant="soft" size="xs" icon="fas fa-eye" onClick={() => openWith(dept, setShowViewMembersModal)}>
+                  View
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="xs"
+                  icon="fas fa-user-plus"
+                  onClick={() => openWith(dept, setShowAddMemberModal)}
+                >
+                  Add member
+                </Button>
+              </RowActions>
+            )}
+            emptyTitle="No departments found"
+            emptyIcon="fa-building"
+          />
 
           {/* ================= MODALS ================= */}
           {showAddModal && (

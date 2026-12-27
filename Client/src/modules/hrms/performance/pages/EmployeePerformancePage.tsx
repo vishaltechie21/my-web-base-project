@@ -332,7 +332,7 @@ export default function EmployeePerformancePage() {
   }
 
   return (
-    <div className="space-y-6 mx-auto w-full max-w-7xl">
+    <div className="space-y-3 mx-auto w-full max-w-7xl">
       {/* Header */}
       <PageHeader
         title={employee?.name || 'Employee'}
@@ -476,7 +476,7 @@ export default function EmployeePerformancePage() {
       {/* Charts Section */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
         {/* Weekly Performance Trend */}
-        <div className="lg:col-span-2 bg-background-secondary p-6 rounded-lg shadow-lg border" style={{ height: '420px' }}>
+        <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4 lg:col-span-2" style={{ height: '420px' }}>
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
             <i className="fas fa-chart-line w-5 h-5 mr-2 text-neutral-600" />
             Weekly Performance Trend
@@ -518,7 +518,7 @@ export default function EmployeePerformancePage() {
         </div>
 
         {/* Task Status Pie Chart */}
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border" style={{ height: '420px' }}>
+        <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4" style={{ height: '420px' }}>
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
             <i className="fas fa-chart-pie w-5 h-5 mr-2 text-neutral-600" />
             Task Distribution

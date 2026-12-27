@@ -336,7 +336,7 @@ export default function OnboardingChecklists() {
           </EntrySection>
         </EntryForm>
 
-        <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-sm p-4 sm:p-6 space-y-4">
+        <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base sm:text-lg font-semibold text-neutral-900">Existing Checklists</h2>
             <p className="text-xs sm:text-sm text-neutral-500">{checklists.length} template(s)</p>

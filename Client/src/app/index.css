@@ -1833,6 +1833,11 @@ table[data-table-compact="true"] td:not([colspan]) span.rounded-lg[class*="px-"]
   }
 }
 
+/* Pages fill the area beside the menu; `max-w-7xl` would leave gaps on a wide screen. */
+#app-layout-content-root {
+  --container-7xl: 100%;
+}
+
 /* ===========================================================================
    Page width and toolbars on a phone
    =========================================================================== */

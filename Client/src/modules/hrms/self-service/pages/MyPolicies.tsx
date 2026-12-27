@@ -4,6 +4,7 @@ import { useProfile } from '@shared/hooks/useProfile'
 import { PortalSettingsService } from '../../portal/api/portalSettingsService'
 import type { PolicyDocument } from '../../portal/types'
 import PageHeader from '@shared/components/ui/PageHeader'
+import { FilterBar } from '@shared/components/ui/FilterBar'
 import DataTable, { type DataTableColumn } from '@shared/components/ui/DataTable'
 import { StatCardRow } from '@shared/components/StatCards'
 import StatusBadge from '@shared/components/ui/StatusBadge'
@@ -139,7 +140,7 @@ export default function MyPolicies() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <PageHeader
         title="Policies & Handbook"
         subtitle="Review official company policies and digitally acknowledge mandatory compliance documents."
@@ -155,45 +156,37 @@ export default function MyPolicies() {
         ]}
       />
 
-      <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-sm p-4 sm:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <select
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
-            className="px-3 py-1.5 rounded-xl bg-neutral-100 border-none text-xs font-medium text-neutral-700 focus:ring-2 focus:ring-primary-500 outline-none"
-          >
-            <option value="all">All Categories</option>
-            {categories.map((cat) => (
-              <option key={cat} value={cat}>{cat}</option>
-            ))}
-          </select>
+      <FilterBar
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search policies..."
+        selectFilters={[
+          {
+            id: 'category',
+            label: 'Category',
+            value: selectedCategory,
+            onChange: setSelectedCategory,
+            allLabel: 'All Categories',
+            options: categories.map((category) => ({ value: category, label: category })),
+          },
+        ]}
+      />
 
-          <div className="relative w-full sm:w-64">
-            <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs" />
-            <input
-              type="text"
-              placeholder="Search policies..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-neutral-100 border-none focus:ring-2 focus:ring-primary-500 text-neutral-800 placeholder-neutral-400"
-            />
-          </div>
-        </div>
-
-        <DataTable
-          columns={columns}
-          data={filteredPolicies}
-          loading={isLoading}
-          keyExtractor={(item: PolicyDocument) => item.id}
-          emptyState={
-            <EmptyState
-              icon="fa-solid fa-book-open"
-              title="No policies published yet"
-              description="HR has not published any company policies in Portal Setup yet."
-            />
-          }
-        />
-      </div>
+      <DataTable
+        title="Policies"
+        showSearch={false}
+        columns={columns}
+        data={filteredPolicies}
+        loading={isLoading}
+        keyExtractor={(item: PolicyDocument) => item.id}
+        emptyState={
+          <EmptyState
+            icon="fa-solid fa-book-open"
+            title="No policies published yet"
+            description="HR has not published any company policies in Portal Setup yet."
+          />
+        }
+      />
 
       {activePolicy && (
         <Modal

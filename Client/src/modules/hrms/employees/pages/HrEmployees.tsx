@@ -69,7 +69,7 @@ export default function HrEmployees() {
   if (loading || profileLoading) {
     return (
       <div className="mx-auto w-full max-w-7xl">
-        <div className="bg-background-secondary p-8 rounded-lg shadow-lg border text-center">
+        <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4 text-center">
           <p className="text-neutral-600">Loading assigned employees...</p>
         </div>
       </div>

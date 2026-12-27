@@ -59,7 +59,7 @@ export default function PortalHelpdeskNotifications() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <PageHeader
         title="Helpdesk & Notifications"
         subtitle="Configure support inquiry categories, resolution SLAs, and alert delivery."

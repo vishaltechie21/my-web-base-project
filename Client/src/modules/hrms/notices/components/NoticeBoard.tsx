@@ -33,7 +33,7 @@ export default function NoticeBoard({ profile }: NoticeBoardProps) {
 
     if (loading) {
         return (
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8 animate-pulse">
+            <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4 mb-8 animate-pulse">
                 <div className="h-6 w-48 bg-neutral-200 rounded mb-6"></div>
                 <div className="space-y-4">
                     <div className="h-20 bg-neutral-100 rounded"></div>

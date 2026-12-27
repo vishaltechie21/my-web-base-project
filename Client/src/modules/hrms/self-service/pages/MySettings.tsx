@@ -144,7 +144,7 @@ export default function MySettings() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <PageHeader
         title="Preferences"
         subtitle="Manage your theme, server-synced notifications, password, active sessions, and personal data."

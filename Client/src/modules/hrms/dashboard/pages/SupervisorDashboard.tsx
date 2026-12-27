@@ -155,7 +155,7 @@ export default function SupervisorDashboard({ profile }: SupervisorDashboardProp
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="mx-auto w-full max-w-7xl space-y-3">
       {/* Page Header */}
       <PageHeader
         title="Supervisor Workspace"
@@ -266,7 +266,7 @@ export default function SupervisorDashboard({ profile }: SupervisorDashboardProp
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
         {/* Team Documents */}
         <div className="lg:col-span-2">
-          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border border-neutral-200 overflow-hidden h-full flex flex-col justify-between">
+          <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4 overflow-hidden h-full flex flex-col justify-between">
             <div>
               <div className="mb-6 flex items-center justify-between">
                 <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
@@ -361,7 +361,7 @@ export default function SupervisorDashboard({ profile }: SupervisorDashboardProp
         {/* Team Performance */}
         <div>
           {teamLoading ? (
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex items-center justify-center">
+            <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4 h-full flex items-center justify-center">
               <Loader embedded label="Loading team..." />
             </div>
           ) : (

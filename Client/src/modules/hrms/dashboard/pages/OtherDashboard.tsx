@@ -324,7 +324,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
   if (stats.loading) return <Loader />
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="mx-auto w-full max-w-7xl space-y-3">
       <PageHeader
         title={config.title}
         subtitle={`Hello, ${displayName}. ${config.subtitle}`}

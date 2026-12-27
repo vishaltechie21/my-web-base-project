@@ -56,7 +56,7 @@ export default function PortalAuditLog() {
   ], [])
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <PageHeader
         title="Portal Audit Logs"
         subtitle="Configuration change history and 30-day portal usage analytics."

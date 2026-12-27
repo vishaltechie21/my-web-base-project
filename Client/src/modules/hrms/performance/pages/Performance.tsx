@@ -204,7 +204,7 @@ export default function Performance() {
   }
 
   return (
-    <div className="space-y-6 mx-auto w-full max-w-7xl">
+    <div className="space-y-3 mx-auto w-full max-w-7xl">
       {/* Page Header */}
       <PageHeader
         title="Performance Management"

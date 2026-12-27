@@ -51,7 +51,7 @@ export default function EmployeePerformanceWidget({
 
   if (loading) {
     return (
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+      <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4">
         <div className="mb-6">
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
             <i className="fas fa-star w-5 h-5 mr-2 text-neutral-600" />
@@ -65,7 +65,7 @@ export default function EmployeePerformanceWidget({
 
   if (error) {
     return (
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+      <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4">
         <div className="mb-6">
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
             <i className="fas fa-star w-5 h-5 mr-2 text-neutral-600" />
@@ -89,7 +89,7 @@ export default function EmployeePerformanceWidget({
     performance.ratingDistribution.needsImprovement
 
   return (
-    <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+    <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4">
       <div className="mb-6 flex items-center justify-between">
         <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
           <i className="fas fa-star w-5 h-5 mr-2 text-neutral-600" />

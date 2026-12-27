@@ -268,7 +268,7 @@ export default function BiometricIntegration() {
       />
 
       
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
+      <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4 mb-6">
         <h2 className="text-lg font-semibold text-neutral-900 mb-4">Biometric Devices</h2>
         {devices.length === 0 ? (
           <p className="text-neutral-600">No devices configured</p>
@@ -330,7 +330,7 @@ export default function BiometricIntegration() {
 
       
       {selectedDevice && (
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
+        <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4 mb-6">
           <h2 className="text-lg font-semibold text-neutral-900 mb-4">Sync Logs</h2>
           {syncLogs.length === 0 ? (
             <p className="text-neutral-600">No sync logs found</p>
@@ -373,7 +373,7 @@ export default function BiometricIntegration() {
       )}
 
       
-      <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden">
+      <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs overflow-hidden">
         <div
           className="p-4 bg-neutral-100 flex items-center justify-between cursor-pointer hover:bg-neutral-200 transition-colors"
           onClick={() => setShowPayloadLogs(!showPayloadLogs)}

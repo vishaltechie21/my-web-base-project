@@ -422,7 +422,7 @@ export default function HrmsProfileSettings() {
   if (!profile) {
     return (
       <div className="mx-auto w-full max-w-7xl">
-        <div className="bg-background-secondary p-8 rounded-lg shadow-lg border text-center">
+        <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4 text-center">
           <p className="text-error font-semibold">Unable to load profile data.</p>
         </div>
       </div>
@@ -440,7 +440,7 @@ export default function HrmsProfileSettings() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         
         <div className="lg:col-span-1">
-          <div className="bg-background-secondary rounded-lg shadow-lg border">
+          <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs">
             
             <div className="p-6 border-b border-neutral-200">
               <div className="flex items-center space-x-4">
@@ -492,7 +492,7 @@ export default function HrmsProfileSettings() {
 
         
         <div className="lg:col-span-2">
-          <div className="bg-background-secondary rounded-lg shadow-lg border">
+          <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs">
             
             {activeTab === 'profile' && (
               <div className="p-6">

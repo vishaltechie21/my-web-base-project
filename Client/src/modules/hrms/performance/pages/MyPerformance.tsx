@@ -221,7 +221,7 @@ function Panel({
   children: React.ReactNode
 }) {
   return (
-    <div className="mb-6 rounded-xl border bg-background-secondary p-4 shadow-lg sm:mb-8 sm:p-6">
+    <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4 mb-6 sm:mb-8">
       <h2 className="mb-4 flex items-center text-base font-semibold text-neutral-900 sm:text-lg">
         <i className={`fas ${icon} mr-2 w-5 text-neutral-600`} />
         {title}
@@ -662,7 +662,7 @@ export default function MyPerformance() {
   /* ----------------------------- Render ----------------------------- */
 
   return (
-    <div className="space-y-6 mx-auto w-full max-w-7xl">
+    <div className="space-y-3 mx-auto w-full max-w-7xl">
       {/* Header */}
       <PageHeader
         title={title}
@@ -907,14 +907,14 @@ export default function MyPerformance() {
             </div>
 
             {!activeCol ? null : activeEmployees.length === 0 ? (
-              <div className="rounded-xl border bg-background-secondary p-8 text-center shadow-lg">
+              <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4 text-center">
                 <p className="text-neutral-500">
                   No employees in the <span className="font-semibold">{activeCol.title}</span> category
                 </p>
               </div>
             ) : (
               <>
-                <div className="overflow-hidden rounded-xl border bg-background-secondary shadow-lg">
+                <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs overflow-hidden">
                   {/* Desktop header */}
                   <div className="hidden grid-cols-12 items-center gap-4 border-b border-neutral-200 bg-neutral-50 px-6 py-3 md:grid">
                     <div className="col-span-3 text-xs font-semibold uppercase tracking-wider text-neutral-500">Employee</div>
@@ -1022,7 +1022,7 @@ export default function MyPerformance() {
                   </div>
                 </div>
 
-                <div className="mt-4 rounded-xl border bg-background-secondary px-4 py-3 shadow-sm sm:mt-6 sm:px-6 sm:py-4">
+                <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs mt-4 px-4 py-3 sm:mt-6 sm:px-6 sm:py-4">
                   <Pagination
                     currentPage={safePage}
                     totalPages={totalPages}

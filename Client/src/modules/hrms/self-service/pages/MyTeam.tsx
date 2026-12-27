@@ -24,7 +24,7 @@ export default function MyTeam() {
   const clockedOut = members.filter((m) => Boolean(m.today_attendance?.check_out_time)).length
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <PageHeader
         title="My Team"
         subtitle="Live team attendance, punch status, and upcoming away calendar (refreshes every 30s)."

@@ -119,7 +119,7 @@ export default function PortalAnnouncementsPolicies() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <PageHeader
         title="Announcements & Policies"
         subtitle="Manage announcement rules and publish compliance policies backed by hrms_documents."

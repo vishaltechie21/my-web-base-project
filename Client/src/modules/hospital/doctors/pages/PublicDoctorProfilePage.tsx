@@ -188,9 +188,12 @@ export default function PublicDoctorProfilePage() {
     void loadSlots(selectedDate);
   }, [selectedDate, loadSlots]);
 
+  const showSlots = () =>
+    slotPickerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
   const openBooking = () => {
     if (selectedSlot) setBookingSlot(selectedSlot);
-    else slotPickerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else showSlots();
   };
 
   const publicUrl = buildPublicDoctorUrl(id);
@@ -370,16 +373,16 @@ export default function PublicDoctorProfilePage() {
         {/* Hero Summary Card */}
         <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
           <div className="bg-gradient-to-r from-primary-50/90 via-white to-sky-50/60 p-5 sm:p-6">
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+            <div className="flex flex-wrap items-start gap-4 sm:flex-nowrap sm:gap-5">
               {profile.profile_image ? (
                 <img
                   src={profile.profile_image}
                   alt={displayName}
-                  className="h-24 w-24 shrink-0 rounded-2xl border-2 border-white object-cover shadow-md sm:h-28 sm:w-28"
+                  className="h-16 w-16 shrink-0 rounded-2xl border-2 border-white object-cover shadow-md sm:h-28 sm:w-28"
                 />
               ) : (
                 <div
-                  className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl border-2 border-white bg-primary text-2xl font-bold text-white shadow-md sm:h-28 sm:w-28"
+                  className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-2 border-white bg-primary text-xl sm:text-2xl font-bold text-white shadow-md sm:h-28 sm:w-28"
                   aria-hidden="true"
                 >
                   {initialsOf(profile.name)}
@@ -396,7 +399,7 @@ export default function PublicDoctorProfilePage() {
                       className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200/80"
                       title="Active verified doctor"
                     >
-                      <i className="fa-solid fa-badge-check text-[11px]" aria-hidden="true" />
+                      <i className="fa-solid fa-circle-check text-[11px]" aria-hidden="true" />
                       <span>Verified</span>
                     </span>
                   </div>
@@ -454,7 +457,7 @@ export default function PublicDoctorProfilePage() {
               </div>
 
               {/* Quick Fee Box on Desktop */}
-              <div className="shrink-0 rounded-xl border border-slate-200 bg-white p-4 text-left shadow-2xs sm:min-w-[180px] sm:text-right">
+              <div className="w-full shrink-0 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-left shadow-2xs sm:w-auto sm:p-4 sm:min-w-[180px] sm:text-right">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   Consultation Fee
                 </p>
@@ -471,8 +474,8 @@ export default function PublicDoctorProfilePage() {
             </div>
           </div>
 
-          {/* Key Highlights Bar */}
-          <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 border-t border-slate-100 bg-white sm:grid-cols-4 sm:divide-y-0">
+          {/* Key Highlights Bar; left out on a phone so the times come first */}
+          <div className="hidden grid-cols-4 divide-x divide-slate-100 border-t border-slate-100 bg-white sm:grid">
             <div className="px-4 py-3 text-center">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 Experience
@@ -675,7 +678,7 @@ export default function PublicDoctorProfilePage() {
 
                 <div className="space-y-4 p-5">
                   {/* Two-week strip; swipes sideways */}
-                  <div className="-mx-5 flex gap-1.5 overflow-x-auto px-5 pb-1">
+                  <div className="-mx-5 flex gap-1.5 overflow-x-auto px-5 pb-1 max-sm:[scrollbar-width:none]">
                     {dateChoices.map((choice) => {
                       const isSelected = choice.value === selectedDate;
                       return (
@@ -871,7 +874,10 @@ export default function PublicDoctorProfilePage() {
         onBooked={() => void loadSlots(selectedDate)}
         onSlotTaken={(message) => {
           setBookingSlot(null);
-          void loadSlots(selectedDate).then(() => setSlotNotice(message));
+          void loadSlots(selectedDate).then(() => {
+            setSlotNotice(message);
+            showSlots();
+          });
         }}
       />
 

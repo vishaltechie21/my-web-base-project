@@ -418,7 +418,7 @@ export default function CreateApplication() {
       ) : (
         <div className="space-y-6">
           {/* Position Applied */}
-          <div className="bg-background-secondary rounded-xl shadow-lg border p-6">
+          <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4">
             <h2 className="text-lg font-bold text-neutral-800 mb-5 flex items-center gap-2">
               <i className="fas fa-briefcase text-primary"></i>
               Position Details
@@ -433,7 +433,7 @@ export default function CreateApplication() {
           </div>
 
           {/* Drop Zone */}
-          <div className="bg-background-secondary rounded-xl shadow-lg border p-6">
+          <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4">
             <h2 className="text-lg font-bold text-neutral-800 mb-5 flex items-center gap-2">
               <i className="fas fa-file-upload text-primary"></i>
               Upload Resumes
@@ -543,7 +543,7 @@ export default function CreateApplication() {
 
               {/* Created Cards */}
               {(bulkResult.created?.length || 0) > 0 && (
-                <div className="bg-background-secondary rounded-xl shadow-lg border p-5">
+                <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4">
                   <h3 className="text-base font-bold text-green-700 mb-3 flex items-center gap-2">
                     <i className="fas fa-check-circle"></i>
                     Successfully Created
@@ -574,7 +574,7 @@ export default function CreateApplication() {
 
               {/* Skipped Cards */}
               {(bulkResult.skipped?.length || 0) > 0 && (
-                <div className="bg-background-secondary rounded-xl shadow-lg border p-5">
+                <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4">
                   <h3 className="text-base font-bold text-amber-700 mb-3 flex items-center gap-2">
                     <i className="fas fa-forward"></i>
                     Skipped (Duplicates)
@@ -597,7 +597,7 @@ export default function CreateApplication() {
 
               {/* Failed Cards */}
               {(bulkResult.failed?.length || 0) > 0 && (
-                <div className="bg-background-secondary rounded-xl shadow-lg border p-5">
+                <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4">
                   <h3 className="text-base font-bold text-red-700 mb-3 flex items-center gap-2">
                     <i className="fas fa-exclamation-triangle"></i>
                     Failed

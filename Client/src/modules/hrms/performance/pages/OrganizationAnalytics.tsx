@@ -112,7 +112,7 @@ export default function OrganizationAnalytics() {
   }
 
   return (
-    <div className="space-y-6 mx-auto w-full max-w-7xl">
+    <div className="space-y-3 mx-auto w-full max-w-7xl">
       <PageHeader
         title="Organization Analytics"
         subtitle="Company-wide KPI performance comparison"

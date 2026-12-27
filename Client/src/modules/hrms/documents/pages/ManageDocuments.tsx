@@ -24,6 +24,7 @@ import {
 } from '@shared/utils/inputSanitizers'
 import { StatCard } from '@shared/components/StatCards'
 import { PageHeader } from '@shared/components/ui/PageHeader'
+import { FilterBar } from '@shared/components/ui/FilterBar'
 import { Button, Input, Modal, ModalActions, Select, FormField } from '@shared/components/ui'
 
 type StatVariant = React.ComponentProps<typeof StatCard>['variant']
@@ -685,7 +686,7 @@ export default function ManageDocuments() {
 
       {/* min-w-0 stops wide content from stretching the page on mobile */}
       <div className="min-w-0 flex-1">
-        <div className="mx-auto w-full max-w-7xl py-4">
+        <div className="mx-auto w-full max-w-7xl">
           {/* Header */}
           <PageHeader
             title="Manage Documents"
@@ -724,29 +725,6 @@ export default function ManageDocuments() {
             }
           />
 
-          <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div className="relative w-full sm:w-72">
-              <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs"></i>
-              <input
-                type="text"
-                placeholder="Search by name, type, employee..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full rounded-lg border border-neutral-300 bg-white py-1.5 pl-8 pr-3 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30 shadow-2xs"
-              />
-            </div>
-            {activeFilterCount > 0 && (
-              <button
-                onClick={handleClearFilters}
-                className="inline-flex items-center rounded-lg bg-error/10 px-3 py-1.5 text-xs font-medium text-error transition-all hover:bg-error/20 cursor-pointer"
-                title="Clear all active filters"
-              >
-                <i className="fas fa-times mr-1 text-xs"></i>
-                Clear Filters
-              </button>
-            )}
-          </div>
-
           {activeFilterCount > 0 && (
             <div className="mb-4">
               <ActiveFiltersIndicator
@@ -779,25 +757,21 @@ export default function ManageDocuments() {
             })}
           </div>
 
-          {/* Employee selector */}
-          {employees.length > 0 && (
-            <div className="mb-5 rounded-xl border bg-background-secondary p-4 shadow-lg sm:mb-6 sm:p-6">
-              <label className="mb-1.5 block text-sm font-medium text-neutral-700">Employee</label>
-              <Select
-                value={selectedEmployee || ''}
-                onChange={(e) => setSelectedEmployee(e.target.value || null)}
-                className="md:max-w-md"
-              >
-                <option value="">All Employees</option>
-                {employees.map((emp) => (
-                  <option key={emp.id} value={emp.id}>
-                    {emp.name}
-                    {emp.email ? ` (${emp.email})` : ''}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          )}
+          <FilterBar
+            searchValue={searchTerm}
+            onSearchChange={setSearchTerm}
+            searchPlaceholder="Search by name, type, employee..."
+            selectFilters={[
+              {
+                id: 'employee',
+                label: 'Employee',
+                value: selectedEmployee ?? 'all',
+                onChange: (value) => setSelectedEmployee(value === 'all' ? null : value),
+                allLabel: 'All Employees',
+                options: employees.map((emp) => ({ value: emp.id, label: emp.name })),
+              },
+            ]}
+          />
 
           {/* Documents */}
           <div data-table-card className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">
