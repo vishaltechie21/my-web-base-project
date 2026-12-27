@@ -42,6 +42,7 @@ const LabTestCatalogPage = lazy(() => import('@hospital/lab/pages/LabTestCatalog
 
 const InventoryListPage = lazy(() => import('@hospital/pharmacy/pages/InventoryListPage'));
 const InventoryDetailPage = lazy(() => import('@hospital/pharmacy/pages/InventoryDetailPage'));
+const PharmacyCounterPage = lazy(() => import('@hospital/pharmacy/pages/PharmacyCounterPage'));
 const DispensePage = lazy(() => import('@hospital/pharmacy/pages/DispensePage'));
 const LowStockPage = lazy(() => import('@hospital/pharmacy/pages/LowStockPage'));
 const ExpiringStockPage = lazy(() => import('@hospital/pharmacy/pages/ExpiringStockPage'));
@@ -50,6 +51,10 @@ const StockMovementsPage = lazy(() => import('@hospital/pharmacy/pages/StockMove
 const InvoiceListPage = lazy(() => import('@hospital/billing/pages/InvoiceListPage'));
 const InvoiceDetailPage = lazy(() => import('@hospital/billing/pages/InvoiceDetailPage'));
 const OutstandingPage = lazy(() => import('@hospital/billing/pages/OutstandingPage'));
+const SalesReportPage = lazy(() => import('@hospital/billing/pages/SalesReportPage'));
+const PurchasesPage = lazy(() => import('@hospital/pharmacy/pages/PurchasesPage'));
+const SuppliersPage = lazy(() => import('@hospital/pharmacy/pages/SuppliersPage'));
+const DrugRegisterPage = lazy(() => import('@hospital/pharmacy/pages/DrugRegisterPage'));
 const RevenueSummaryPage = lazy(() => import('@hospital/billing/pages/RevenueSummaryPage'));
 
 export default function HospitalRoutes() {
@@ -95,12 +100,17 @@ export default function HospitalRoutes() {
         <Route path="/hospital/pharmacy/items/:id" element={<InventoryDetailPage />} />
         <Route path="/hospital/pharmacy/low-stock" element={<LowStockPage />} />
         <Route path="/hospital/pharmacy/expiring" element={<ExpiringStockPage />} />
+        <Route path="/hospital/pharmacy/pos" element={<PharmacyCounterPage />} />
         <Route path="/hospital/pharmacy/dispense" element={<DispensePage />} />
         <Route path="/hospital/pharmacy/movements" element={<StockMovementsPage />} />
 
         <Route path="/hospital/billing/invoices" element={<InvoiceListPage />} />
         <Route path="/hospital/billing/invoices/:id" element={<InvoiceDetailPage />} />
         <Route path="/hospital/billing/outstanding" element={<OutstandingPage />} />
+        <Route path="/hospital/billing/reports" element={<SalesReportPage />} />
+        <Route path="/hospital/pharmacy/purchases" element={<PurchasesPage />} />
+        <Route path="/hospital/pharmacy/suppliers" element={<SuppliersPage />} />
+        <Route path="/hospital/pharmacy/drug-register" element={<DrugRegisterPage />} />
         <Route path="/hospital/billing/summary" element={<RevenueSummaryPage />} />
       </Routes>
     </HospitalAccessGuard>

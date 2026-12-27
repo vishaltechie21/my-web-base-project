@@ -90,8 +90,9 @@ export const receiveStockSchema = z
     'batch-expiry': r.date('Expiry date', { optional: true, notPast: true }),
     'batch-quantity': r.number('Quantity received', { exclusiveMin: true, integer: true }),
     'batch-received': r.date('Received date', { optional: true, notFuture: true }),
-    'batch-cost': r.money('Cost price', { optional: true }),
-    'batch-mrp': r.money('MRP', { optional: true }),
+    // Per tablet, so a strip price can need more than two decimals.
+    'batch-cost': r.number('Cost price', { optional: true }),
+    'batch-mrp': r.number('MRP', { optional: true }),
   })
   .superRefine((v, ctx) => {
     if (v['batch-expiry'] && v['batch-received'] && v['batch-expiry'] < v['batch-received'])

@@ -2,11 +2,14 @@ import { API_BASE_URL, getAuthHeaders } from '@core/http/api';
 import { fetchWithRetry } from '@core/http/fetchWithRetry';
 import type {
   HmsAppointment,
+  HmsCounterItem,
+  HmsCounterSale,
   HmsDashboardStats,
   HmsDepartment,
   HmsDispenseResult,
   HmsDoctor,
   HmsDoctorAvailability,
+  HmsDrugRegisterRow,
   HmsInventoryBatch,
   HmsInventoryItem,
   HmsPrescribableMedicine,
@@ -20,6 +23,10 @@ import type {
   HmsPayment,
   HmsPrescription,
   HmsRevenueSummary,
+  HmsPurchase,
+  HmsSalesReport,
+  HmsSupplier,
+  HmsSupplierLedger,
   HmsSlot,
   HmsStockMovement,
 } from '@hospital/types';
@@ -295,10 +302,25 @@ export interface DispenseRequest {
   items: Array<{ item_id: string; quantity: number }>;
 }
 
+/** Matches the most rows the server returns at once for stock lists. */
+const STOCK_PAGE = 1000;
+
+/** Reads a whole list. The first page says how many more there are. */
+async function everyPage<T>(load: (page: number) => Promise<HmsPaginatedResult<T>>): Promise<T[]> {
+  const first = await load(1);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, (first.totalPages ?? 1) - 1) }, (_, index) => load(index + 2)),
+  );
+  return [first, ...rest].flatMap((result) => result.data ?? []);
+}
+
 export const hospitalPharmacyApi = {
   listMedicines: () => get<HmsPrescribableMedicine[]>('/pharmacy/medicines'),
   listItems: (query?: HmsListQuery) =>
     getPaged<HmsInventoryItem>(`/pharmacy/items${toQueryString(query)}`),
+  /** Every item in the master, for pickers. */
+  allItems: () =>
+    everyPage((page) => hospitalPharmacyApi.listItems({ page, limit: STOCK_PAGE, sortBy: 'name', sortOrder: 'asc' })),
   getItem: (id: string) => get<HmsInventoryItem>(`/pharmacy/items/${id}`),
   createItem: (body: Partial<HmsInventoryItem>) =>
     post<HmsInventoryItem>('/pharmacy/items', body),
@@ -308,7 +330,7 @@ export const hospitalPharmacyApi = {
   lowStock: (query?: HmsListQuery) =>
     getPaged<HmsInventoryItem>(`/pharmacy/items/low-stock${toQueryString(query)}`),
   expiring: (days = 90) =>
-    getPaged<HmsInventoryBatch>(`/pharmacy/batches/expiring?days=${days}`),
+    getPaged<HmsInventoryBatch>(`/pharmacy/batches/expiring?days=${days}&limit=${STOCK_PAGE}`),
   receiveStock: (body: Partial<HmsInventoryBatch> & { quantity?: number; confirm_below_cost?: boolean }) =>
     post<HmsInventoryBatch>('/pharmacy/batches', body),
   dispense: (body: DispenseRequest) => post<HmsDispenseResult>('/pharmacy/dispense', body),
@@ -316,6 +338,27 @@ export const hospitalPharmacyApi = {
     post<HmsStockMovement>('/pharmacy/stock-adjust', body),
   movements: (query?: HmsListQuery) =>
     getPaged<HmsStockMovement>(`/pharmacy/movements${toQueryString(query)}`),
+
+  counterCatalog: () => get<HmsCounterItem[]>('/pharmacy/counter/catalog'),
+  sell: (body: HmsCounterSale) => post<HmsInvoice>('/pharmacy/counter/sales', body),
+  counterSales: (query?: HmsListQuery) =>
+    get<HmsPaginatedResult<HmsInvoice>>(`/pharmacy/counter/sales${toQueryString(query)}`),
+  counterSale: (id: string) => get<HmsInvoice>(`/pharmacy/counter/sales/${id}`),
+  voidSale: (id: string, reason: string) =>
+    post<HmsInvoice>(`/pharmacy/counter/sales/${id}/void`, { reason }),
+  suppliers: () => get<HmsSupplier[]>('/pharmacy/suppliers'),
+  createSupplier: (body: Record<string, unknown>) => post<HmsSupplier>('/pharmacy/suppliers', body),
+  updateSupplier: (id: string, body: Record<string, unknown>) =>
+    put<HmsSupplier>(`/pharmacy/suppliers/${id}`, body),
+  supplierLedger: (id: string) => get<HmsSupplierLedger>(`/pharmacy/suppliers/${id}/ledger`),
+  paySupplier: (id: string, body: Record<string, unknown>) =>
+    post<unknown>(`/pharmacy/suppliers/${id}/payments`, body),
+  purchases: (query?: HmsListQuery) =>
+    get<HmsPaginatedResult<HmsPurchase>>(`/pharmacy/purchases${toQueryString(query)}`),
+  purchase: (id: string) => get<HmsPurchase>(`/pharmacy/purchases/${id}`),
+  savePurchase: (body: Record<string, unknown>) => post<HmsPurchase>('/pharmacy/purchases', body),
+  drugRegister: (query: { from: string; to: string; schedule: string }) =>
+    get<HmsDrugRegisterRow[]>(`/pharmacy/drug-register${toQueryString(query)}`),
 };
 
 // ---------------------------------------------------------------------------
@@ -324,8 +367,9 @@ export const hospitalPharmacyApi = {
 export const hospitalBillingApi = {
   listInvoices: (query?: HmsListQuery) =>
     getPaged<HmsInvoice>(`/billing/invoices${toQueryString(query)}`),
-  outstanding: (query?: HmsListQuery) =>
-    getPaged<HmsInvoice>(`/billing/invoices/outstanding${toQueryString(query)}`),
+  /** Every unpaid bill, oldest first. */
+  outstanding: () =>
+    everyPage((page) => getPaged<HmsInvoice>(`/billing/invoices/outstanding${toQueryString({ page, limit: STOCK_PAGE })}`)),
   getInvoice: (id: string) => get<HmsInvoice>(`/billing/invoices/${id}`),
   createInvoice: (body: Partial<HmsInvoice>) => post<HmsInvoice>('/billing/invoices', body),
   updateInvoice: (id: string, body: Partial<HmsInvoice>) =>
@@ -338,4 +382,6 @@ export const hospitalBillingApi = {
     post<HmsPayment>(`/billing/invoices/${id}/refund`, body),
   summary: (query?: HmsListQuery) =>
     get<HmsRevenueSummary>(`/billing/summary${toQueryString(query)}`),
+  salesReport: (query: { from: string; to: string }) =>
+    get<HmsSalesReport>(`/billing/reports/sales${toQueryString(query)}`),
 };

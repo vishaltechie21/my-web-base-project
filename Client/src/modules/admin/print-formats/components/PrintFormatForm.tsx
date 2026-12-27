@@ -6,7 +6,7 @@ import { errorMessage } from '@shared/utils/formatters'
 import type { PrintDocument, PrintSettings } from '@shared/print/printFormat'
 
 type KeysOf<T> = { [K in keyof PrintSettings]: PrintSettings[K] extends T ? K : never }[keyof PrintSettings]
-type TextKey = 'name' | 'tagline' | 'phone' | 'email' | 'website' | 'taxId' | 'title' | 'signatureLabel'
+type TextKey = 'name' | 'tagline' | 'phone' | 'email' | 'website' | 'taxId' | 'title' | 'signatureLabel' | 'upiId'
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024
 
@@ -112,6 +112,7 @@ export default function PrintFormatForm({
           {text('email', 'Email', 120)}
           {text('website', 'Website', 120)}
           {text('taxId', 'GSTIN / registration', 80, 'GSTIN 27ABCDE1234F1Z5')}
+          {document.isRoll && text('upiId', 'UPI ID for payments', 80, 'hospital@upi')}
         </FormGrid>
         <div className="flex flex-wrap items-center gap-2">
           {values.logoUrl && (
@@ -147,6 +148,7 @@ export default function PrintFormatForm({
 
       <FormSection title="Look and paper" icon="fa-solid fa-palette">
         <FormGrid columns={2}>
+          {!document.isRoll && (
           <FormField label="Colour">
             <Input
               type="color"
@@ -155,9 +157,11 @@ export default function PrintFormatForm({
               onChange={(event) => onChange({ accentColor: event.target.value })}
             />
           </FormField>
+          )}
           {number('logoHeightMm', 'Logo height', 6, 50, 'mm')}
           {!document.fixedPaper && (
             <>
+              {!document.isRoll && (
               <FormField label="Header">
                 <Select
                   value={values.headerStyle}
@@ -169,14 +173,16 @@ export default function PrintFormatForm({
                   onChange={(event) => onChange({ headerStyle: event.target.value as PrintSettings['headerStyle'] })}
                 />
               </FormField>
-              {values.headerStyle === 'blank' && number('headerSpaceMm', 'Space left at top', 0, 100, 'mm')}
+              )}
+              {!document.isRoll && values.headerStyle === 'blank' && number('headerSpaceMm', 'Space left at top', 0, 100, 'mm')}
               <FormField label="Paper">
                 <Select
                   value={values.paper}
-                  options={['A4', 'A5', 'Letter', 'Legal'].map((value) => ({ value, label: value }))}
+                  options={(document.isRoll ? ['80mm', '58mm'] : ['A4', 'A5', 'Letter', 'Legal']).map((value) => ({ value, label: value }))}
                   onChange={(event) => onChange({ paper: event.target.value as PrintSettings['paper'] })}
                 />
               </FormField>
+              {!document.isRoll && (
               <FormField label="Direction">
                 <Select
                   value={values.orientation}
@@ -187,8 +193,10 @@ export default function PrintFormatForm({
                   onChange={(event) => onChange({ orientation: event.target.value as PrintSettings['orientation'] })}
                 />
               </FormField>
+              )}
               {number('marginMm', 'Margin', 0, 40, 'mm')}
               {number('fontSizePt', 'Text size', 7, 16, 'pt')}
+              {!document.isRoll && (
               <FormField label="Lettering">
                 <Select
                   value={values.font}
@@ -199,6 +207,7 @@ export default function PrintFormatForm({
                   onChange={(event) => onChange({ font: event.target.value as PrintSettings['font'] })}
                 />
               </FormField>
+              )}
             </>
           )}
         </FormGrid>
@@ -214,7 +223,7 @@ export default function PrintFormatForm({
         </FormField>
         <div className="flex flex-wrap gap-x-5 gap-y-1.5">
           {flag('showPrintedOn', 'Date and time printed')}
-          {!isLetterhead && flag('showSignature', 'Signature line')}
+          {!isLetterhead && !document.isRoll && flag('showSignature', 'Signature line')}
         </div>
         {!isLetterhead && values.showSignature && text('signatureLabel', 'Under the signature', 80)}
       </FormSection>

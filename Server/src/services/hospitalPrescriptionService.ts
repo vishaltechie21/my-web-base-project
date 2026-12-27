@@ -529,14 +529,13 @@ export class HospitalPrescriptionService {
       .from('hms_stock_movements')
       .select('item_id, quantity')
       .eq('organization_id', mapped.organization_id)
-      .eq('reference_type', 'prescription')
       .eq('reference_id', mapped.id)
-      .eq('movement_type', 'dispense');
+      .in('movement_type', ['dispense', 'return']);
 
     const dispensedByItemId = new Map<string, number>();
     for (const mv of mvRows ?? []) {
       const key = String(mv.item_id);
-      dispensedByItemId.set(key, (dispensedByItemId.get(key) ?? 0) + Math.abs(Number(mv.quantity || 0)));
+      dispensedByItemId.set(key, (dispensedByItemId.get(key) ?? 0) - Number(mv.quantity || 0));
     }
 
     let anyDispensed = false;

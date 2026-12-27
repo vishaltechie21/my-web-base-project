@@ -263,6 +263,7 @@ if (normalizedPath === '/hrms/me/approvals') return { title: 'Approvals Inbox', 
   if (normalizedPath === '/hospital/prescriptions/follow-ups') return { title: 'Follow-ups', icon: 'fas fa-calendar-plus' }
   if (normalizedPath === '/hospital/prescriptions') return { title: 'Prescriptions', icon: 'fas fa-file-prescription' }
   if (normalizedPath.startsWith('/hospital/prescriptions/')) return { title: 'Prescription Detail', icon: 'fas fa-file-prescription' }
+  if (normalizedPath === '/hospital/pharmacy/pos') return { title: 'Billing Counter', icon: 'fas fa-cash-register' }
   if (normalizedPath === '/hospital/pharmacy/dispense') return { title: 'Dispense Medicine', icon: 'fas fa-prescription-bottle-medical' }
   if (normalizedPath === '/hospital/pharmacy/movements') return { title: 'Stock Movements', icon: 'fas fa-right-left' }
   if (normalizedPath === '/hospital/pharmacy/low-stock') return { title: 'Low Stock', icon: 'fas fa-triangle-exclamation' }
@@ -271,6 +272,10 @@ if (normalizedPath === '/hrms/me/approvals') return { title: 'Approvals Inbox', 
   if (normalizedPath.startsWith('/hospital/pharmacy/inventory/')) return { title: 'Inventory Item', icon: 'fas fa-pills' }
   if (normalizedPath === '/hospital/billing/invoices') return { title: 'Invoices', icon: 'fas fa-file-invoice-dollar' }
   if (normalizedPath.startsWith('/hospital/billing/invoices/')) return { title: 'Invoice Detail', icon: 'fas fa-file-invoice-dollar' }
+  if (normalizedPath === '/hospital/billing/reports') return { title: 'Sales Reports', icon: 'fas fa-chart-column' }
+  if (normalizedPath === '/hospital/pharmacy/purchases') return { title: 'Purchase Bills', icon: 'fas fa-truck-ramp-box' }
+  if (normalizedPath === '/hospital/pharmacy/suppliers') return { title: 'Suppliers', icon: 'fas fa-truck' }
+  if (normalizedPath === '/hospital/pharmacy/drug-register') return { title: 'Drug Register', icon: 'fas fa-book-medical' }
   if (normalizedPath === '/hospital/billing/outstanding') return { title: 'Outstanding Dues', icon: 'fas fa-hand-holding-dollar' }
   if (normalizedPath === '/hospital/billing/revenue') return { title: 'Revenue Summary', icon: 'fas fa-chart-line' }
   if (normalizedPath.startsWith('/hospital/lab')) return { title: 'Laboratory', icon: 'fas fa-flask' }

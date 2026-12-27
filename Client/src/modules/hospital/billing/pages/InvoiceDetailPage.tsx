@@ -10,7 +10,9 @@ import { hospitalBillingApi } from '@shared/api/hospitalApi';
 import type { HmsInvoice, HmsInvoiceItem, HmsPayment } from '@hospital/types';
 import InvoiceStatusBadge from '../components/InvoiceStatusBadge';
 import PaymentModal, { type PaymentModalMode } from '../components/PaymentModal';
-import { PrintSheet, sectionClass, usePrintFormat } from '@shared/print';
+import { PrintSheet, printReceipt, sectionClass, usePrintFormat } from '@shared/print';
+import { amountOwed, billMessage, toReceipt } from '@hospital/pharmacy/counter/billText';
+import { WhatsAppButton } from '@shared/components/ui';
 import {
   encounterLabel,
   errorMessage,
@@ -26,6 +28,7 @@ export default function InvoiceDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const format = usePrintFormat('hospital_invoice');
+  const receiptFormat = usePrintFormat('hospital_receipt');
 
   const [invoice, setInvoice] = useState<HmsInvoice | null>(null);
   const [loading, setLoading] = useState(true);
@@ -134,6 +137,17 @@ export default function InvoiceDetailPage() {
               aria-label="Print"
               onClick={() => window.print()}
             />
+            <Button
+              variant="secondary"
+              size="sm"
+              iconOnly
+              icon="fa-solid fa-receipt"
+              aria-label="Print small receipt"
+              onClick={() => {
+                printReceipt(receiptFormat, toReceipt(invoice, receiptFormat)).catch((err: unknown) => toast.error(errorMessage(err)));
+              }}
+            />
+            <WhatsAppButton iconOnly label="Send on WhatsApp" phone={invoice.patient_mobile} message={() => billMessage(invoice, format.name)} />
             {canRefund && (
               <button
                 type="button"
@@ -225,7 +239,7 @@ export default function InvoiceDetailPage() {
               {invoice.patient_name || 'Unknown patient'}
             </p>
             <p className="font-mono text-[11px] text-neutral-500">
-              UHID {invoice.patient_uhid || '--'}
+              {invoice.patient_uhid ? `UHID ${invoice.patient_uhid}` : invoice.patient_mobile || 'Not a registered patient'}
             </p>
           </div>
 
@@ -243,7 +257,7 @@ export default function InvoiceDetailPage() {
               <div className="flex items-center justify-between gap-2">
                 <dt className="text-neutral-500">Doctor</dt>
                 <dd className="truncate font-semibold text-neutral-800">
-                  {invoice.doctor_name || '--'}
+                  {invoice.doctor_name || invoice.prescriber_name || '--'}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-2">
@@ -416,10 +430,10 @@ export default function InvoiceDetailPage() {
               <dt className="font-bold text-neutral-900">Amount due</dt>
               <dd
                 className={`text-base font-bold tabular-nums ${
-                  invoice.amount_due > 0 ? 'text-rose-700' : 'text-emerald-700'
+                  amountOwed(invoice) > 0 ? 'text-rose-700' : 'text-emerald-700'
                 }`}
               >
-                {formatMoney(invoice.amount_due)}
+                {formatMoney(amountOwed(invoice))}
               </dd>
             </div>
           </dl>

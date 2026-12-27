@@ -22,6 +22,9 @@
 export { Button, default as ButtonDefault } from './Button';
 export type { ButtonProps, ButtonSize, ButtonVariant } from './Button';
 
+export { WhatsAppButton } from './WhatsAppButton';
+export type { WhatsAppButtonProps } from './WhatsAppButton';
+
 // Overlays and menus
 export { CompactTablesToggle } from './CompactTablesToggle';
 export { TableHeader } from './TableHeader';

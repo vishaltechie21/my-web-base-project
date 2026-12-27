@@ -93,9 +93,10 @@ export const CreatableSelect: React.FC<CreatableSelectProps> = ({
   const navigable = [...(emptyLabel ? [''] : []), ...filtered.map((opt) => opt.value)];
   const activeValue = isOpen ? navigable[activeIndex] : undefined;
 
+  // Typing marks the first match, so Enter takes it. Past the "none" row, if any.
   useEffect(() => {
-    setActiveIndex(-1);
-  }, [isOpen, search]);
+    setActiveIndex(!search.trim() ? -1 : emptyLabel ? 1 : 0);
+  }, [isOpen, search, emptyLabel]);
 
   useEffect(() => {
     listRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });

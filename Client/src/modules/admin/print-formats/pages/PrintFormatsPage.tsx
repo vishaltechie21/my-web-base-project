@@ -16,8 +16,10 @@ import {
   type PrintSettings,
 } from '@shared/print/printFormat'
 import { currentPrintOrganizationId, printFormatsQuery, resetPrintFormat, savePrintFormat } from '@shared/print/printFormatApi'
+import { printReceipt } from '@shared/print'
 import PrintFormatForm from '../components/PrintFormatForm'
 import PrintFormatPreview from '../components/PrintFormatPreview'
+import { SAMPLE_RECEIPT } from '../components/sampleReceipt'
 
 /** Administrator: how each organization's prints look. */
 export default function PrintFormatsPage() {
@@ -85,7 +87,7 @@ export default function PrintFormatsPage() {
         icon="fa-solid fa-print"
         actions={
           <>
-            <Button variant="secondary" size="sm" icon="fa-solid fa-print" onClick={() => window.print()}>
+            <Button variant="secondary" size="sm" icon="fa-solid fa-print" onClick={() => (document.isRoll ? void printReceipt({ ...saved, ...values }, SAMPLE_RECEIPT) : window.print())}>
               Print sample
             </Button>
             <Button variant="secondary" size="sm" icon="fa-solid fa-rotate-left" disabled={!data?.formats[documentKey]} onClick={() => setResetOpen(true)}>

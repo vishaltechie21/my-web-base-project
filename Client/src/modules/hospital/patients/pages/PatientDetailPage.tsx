@@ -16,6 +16,7 @@ import EmptyState from '@shared/components/ui/EmptyState';
 import Loader from '@shared/components/Loader';
 import PageHeader from '@shared/components/ui/PageHeader';
 import StatusBadge from '@shared/components/ui/StatusBadge';
+import { WhatsAppButton } from '@shared/components/ui';
 import { hospitalPatientApi, type PatientHistory } from '@shared/api/hospitalApi';
 import type {
   HmsAppointment,
@@ -422,6 +423,7 @@ export default function PatientDetailPage() {
         onBack={() => navigate('/hospital/patients')}
         actions={
           <>
+            <WhatsAppButton iconOnly label="Message on WhatsApp" phone={patient.mobile} message={() => `Hello ${patient.full_name},`} />
             {hasPermission('manage_hospital_appointments') && (
               <button
                 type="button"

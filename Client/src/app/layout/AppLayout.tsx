@@ -20,7 +20,7 @@ import CallOverlay from '@crm/calls/components/CallOverlay'
 import Swal from 'sweetalert2'
 import { usePermissions } from '@core/auth/permissions-context'
 import { useAuthorizationAccess } from '@core/auth/authorization-context'
-import { resolveHospitalHome } from '@shared/utils/hospitalNav'
+import { HOSPITAL_NAV, resolveHospitalHome } from '@shared/utils/hospitalNav'
 import { canAccessCrmModule, canAccessHospitalModule, canAccessHrmsModule, isLimitedToHospital, resolveCrmEntryRoute } from '@shared/utils/resolveHomeRoute'
 import GlobalBirthdayBanner from './GlobalBirthdayBanner'
 import { ActivityTracker } from './ActivityTracker'
@@ -105,6 +105,8 @@ export default function AppLayout() {
     if (path.startsWith('/organizations/') && path.endsWith('/team')) return 'My Organization'
     const adminPage = adminPageInfo(path)
     if (adminPage) return adminPage.title
+    const hospitalPage = HOSPITAL_NAV.flatMap(({ items }) => items).find(({ to }) => to === path)
+    if (hospitalPage) return hospitalPage.label
     if (path === '/dashboard') return 'Dashboard'
     if (path.includes('/inventory/dashboard')) return 'Inventory Dashboard'
     if (path === '/hrms' || path === '/hrms/') return 'HRMS Dashboard'

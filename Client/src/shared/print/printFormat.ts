@@ -10,8 +10,10 @@ export type PrintDocumentKey =
   | 'default'
   | 'hospital_prescription'
   | 'hospital_invoice'
+  | 'hospital_receipt'
   | 'hospital_lab_report'
   | 'hospital_list'
+  | 'hospital_report'
   | 'payslip'
   | 'form16'
   | 'accounts_report'
@@ -38,7 +40,7 @@ export interface PrintSettings {
   accentColor: string
   font: 'sans' | 'serif'
   fontSizePt: number
-  paper: 'A4' | 'A5' | 'Letter' | 'Legal'
+  paper: 'A4' | 'A5' | 'Letter' | 'Legal' | '80mm' | '58mm'
   orientation: 'portrait' | 'landscape'
   marginMm: number
   title: string
@@ -46,6 +48,8 @@ export interface PrintSettings {
   showPrintedOn: boolean
   showSignature: boolean
   signatureLabel: string
+  /** Printed as a QR code on receipts, so the customer can pay by scanning. */
+  upiId: string
   hiddenSections: string[]
 }
 
@@ -76,6 +80,8 @@ export interface PrintDocument {
   sampleColumns: string[]
   /** Drawn at fixed positions on portrait A4, so paper settings do not apply. */
   fixedPaper?: boolean
+  /** Printed on a thermal roll. Its paper settings do not follow the letterhead. */
+  isRoll?: boolean
 }
 
 const BASE_SETTINGS: PrintSettings = {
@@ -106,6 +112,7 @@ const BASE_SETTINGS: PrintSettings = {
   showPrintedOn: false,
   showSignature: false,
   signatureLabel: 'Authorised Signatory',
+  upiId: '',
   hiddenSections: [],
 }
 
@@ -156,6 +163,21 @@ export const PRINT_DOCUMENTS: PrintDocument[] = [
     sampleColumns: ['Description', 'Qty', 'Rate', 'Amount'],
   },
   {
+    key: 'hospital_receipt',
+    label: 'Pharmacy Receipt',
+    group: 'Hospital',
+    icon: 'fa-solid fa-receipt',
+    description: 'The small bill from a thermal printer at the pharmacy counter.',
+    defaults: { paper: '80mm', orientation: 'portrait', marginMm: 4, fontSizePt: 9 },
+    sections: [
+      { id: 'batch', label: 'Batch and expiry of each medicine' },
+      { id: 'tax', label: 'GST included' },
+      { id: 'upi', label: 'UPI code for the amount due' },
+    ],
+    sampleColumns: ['Medicine', 'Amount'],
+    isRoll: true,
+  },
+  {
     key: 'hospital_lab_report',
     label: 'Lab Report',
     group: 'Hospital',
@@ -182,6 +204,16 @@ export const PRINT_DOCUMENTS: PrintDocument[] = [
     defaults: { orientation: 'landscape', showPrintedOn: true },
     sections: [],
     sampleColumns: ['UHID', 'Name', 'Mobile', 'City'],
+  },
+  {
+    key: 'hospital_report',
+    label: 'Hospital Reports',
+    group: 'Hospital',
+    icon: 'fa-solid fa-chart-column',
+    description: 'Sales reports and the scheduled drug register, when printed.',
+    defaults: { orientation: 'landscape', showPrintedOn: true },
+    sections: [],
+    sampleColumns: ['Date', 'Bills', 'Billed', 'Collected'],
   },
   {
     key: 'payslip',
@@ -236,13 +268,15 @@ export function inheritedSettings(
   data: OrganizationPrintFormats | undefined
 ): PrintSettings {
   const organization = data?.organization
+  const document = printDocument(key)
   return {
     ...BASE_SETTINGS,
-    ...printDocument(key).defaults,
+    ...document.defaults,
     ...(organization?.name && { name: organization.name }),
     ...(organization?.address && { address: organization.address }),
     ...(organization?.logoUrl && { logoUrl: organization.logoUrl }),
     ...(key !== 'default' && data?.formats.default),
+    ...(document.isRoll && document.defaults),
   }
 }
 
@@ -275,4 +309,15 @@ export function sectionClass(format: PrintFormat, section: string): string {
 
 export function contactLine(format: PrintSettings): string {
   return [format.phone, format.email, format.website].filter(Boolean).join(' · ')
+}
+
+export function rollWidthMm(format: PrintSettings): number {
+  return format.paper === '58mm' ? 58 : 80
+}
+
+/** Any UPI app reads this and fills in the shop, the amount and the bill number. */
+export function upiLink(upiId: string, name: string, amount: number, note: string): string {
+  const query = new URLSearchParams({ pa: upiId, pn: name, am: amount.toFixed(2), cu: 'INR', tn: note })
+  // Some apps want the @ of the UPI ID as it is.
+  return `upi://pay?${query.toString().replace(/\+/g, '%20').replace('%40', '@')}`
 }

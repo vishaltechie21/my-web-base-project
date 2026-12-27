@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { PrintSheet } from '@shared/print'
+import { PrintSheet, Receipt } from '@shared/print'
 import type { PrintDocument, PrintFormat } from '@shared/print/printFormat'
+import { SAMPLE_RECEIPT } from './sampleReceipt'
 
-const PAPER_MM: Record<PrintFormat['paper'], [number, number]> = {
+const PAPER_MM: Partial<Record<PrintFormat['paper'], [number, number]>> = {
   A4: [210, 297],
   A5: [148, 210],
   Letter: [216, 279],
@@ -30,7 +31,17 @@ export default function PrintFormatPreview({
     return () => observer.disconnect()
   }, [])
 
-  const [short, long] = PAPER_MM[format.paper]
+  if (document.isRoll) {
+    return (
+      <div ref={frameRef} className="flex justify-center overflow-x-auto rounded-xl bg-neutral-200/70 p-3">
+        <div className="shadow-md">
+          <Receipt format={format} data={SAMPLE_RECEIPT} />
+        </div>
+      </div>
+    )
+  }
+
+  const [short, long] = PAPER_MM[format.paper] ?? [210, 297]
   const [width, height] = format.orientation === 'portrait' ? [short, long] : [long, short]
 
   return (

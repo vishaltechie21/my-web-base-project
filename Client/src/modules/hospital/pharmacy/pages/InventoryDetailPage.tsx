@@ -20,6 +20,10 @@ import {
 } from '@hospital/pharmacy/components/PharmacyChips';
 import InventoryItemFormModal from '@hospital/pharmacy/components/InventoryItemFormModal';
 import ReceiveStockModal from '@hospital/pharmacy/components/ReceiveStockModal';
+import StockAdjustModal from '@hospital/pharmacy/components/StockAdjustModal';
+import BatchLabelsModal from '@hospital/pharmacy/components/BatchLabelsModal';
+import { Button } from '@shared/components/ui/Button';
+import { usePermissions } from '@core/auth/permissions-context';
 import {
   batchValue,
   categoryLabel,
@@ -55,6 +59,9 @@ export default function InventoryDetailPage() {
   const [notFound, setNotFound] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [receiveOpen, setReceiveOpen] = useState(false);
+  const [adjusting, setAdjusting] = useState<HmsInventoryBatch | null>(null);
+  const [labelling, setLabelling] = useState<HmsInventoryBatch | null>(null);
+  const canAdjust = usePermissions().hasPermission('adjust_hospital_stock');
 
   const load = useCallback(async () => {
     if (!id) {
@@ -315,6 +322,9 @@ export default function InventoryDetailPage() {
           ? `${item.units_per_strip ?? '--'} per strip · ${item.strips_per_box ?? '--'} strips per box`
           : '--',
     },
+    { label: 'Barcode', value: item.barcode || '--' },
+    { label: 'Rack', value: item.rack_location || '--' },
+    { label: 'Schedule', value: item.schedule_type && item.schedule_type !== 'none' ? item.schedule_type : '--' },
     { label: 'Reorder level', value: formatCount(item.reorder_level) },
     { label: 'GST', value: `${item.gst_rate ?? 0}%` },
     { label: 'HSN code', value: item.hsn_code || '--' },
@@ -367,8 +377,35 @@ export default function InventoryDetailPage() {
           }}
         />
       </EntryPanel>
+      {adjusting && (
+        <StockAdjustModal
+          batch={adjusting}
+          itemName={item.name}
+          unit={item.unit}
+          onClose={() => setAdjusting(null)}
+          onSaved={() => {
+            void load();
+            void loadMovements();
+          }}
+        />
+      )}
+      {labelling?.label_no !== undefined && (
+        <BatchLabelsModal
+          batches={[
+            {
+              ...labelling,
+              label_no: labelling.label_no,
+              name: item.name,
+              unit: item.unit,
+              units_per_strip: item.units_per_strip,
+              suggested: Math.ceil(Number(labelling.quantity_on_hand) / (item.units_per_strip || 1)) || 1,
+            },
+          ]}
+          onClose={() => setLabelling(null)}
+        />
+      )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatTile
           label="On hand"
           value={`${formatCount(item.total_quantity ?? stats.onHand)} ${item.unit ?? ''}`.trim()}
@@ -432,6 +469,16 @@ export default function InventoryDetailPage() {
         data={sortedBatches}
         columns={batchColumns}
         rowClassName={(batch) => expiryMeta(batch.expiry_date).rowClass}
+        rowActions={(batch) => (
+          <div className="flex justify-end gap-1.5">
+            {batch.label_no !== undefined && (
+              <Button variant="secondary" size="xs" iconOnly icon="fa-solid fa-barcode" aria-label={`Print stickers for ${batch.batch_number}`} onClick={() => setLabelling(batch)} />
+            )}
+            {canAdjust && (
+              <Button variant="secondary" size="xs" iconOnly icon="fa-solid fa-sliders" aria-label={`Adjust ${batch.batch_number}`} onClick={() => setAdjusting(batch)} />
+            )}
+          </div>
+        )}
         showSearch={false}
         showItemsPerPageSelector={false}
         defaultItemsPerPage={50}

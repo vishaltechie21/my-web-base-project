@@ -17,7 +17,8 @@ import {
   hospitalAppointmentApi,
 } from '@shared/api/hospitalApi';
 import type { HmsAppointment, HmsPatient } from '@hospital/types';
-import { FilterBar, Modal, Pagination } from '@shared/components/ui';
+import { FilterBar, Modal, Pagination, WhatsAppButton } from '@shared/components/ui';
+import { usePrintFormat } from '@shared/print';
 import {
   DASH,
   errorMessage,
@@ -68,6 +69,7 @@ const EMPTY_FILTERS: Filters = {
 
 export default function AppointmentListPage() {
   const navigate = useNavigate();
+  const hospitalName = usePrintFormat('default').name;
   const location = useLocation();
   const prefillPatient = ((location.state as { prefillPatient?: HmsPatient } | null)?.prefillPatient) ?? null;
   const [detailTarget, setDetailTarget] = useState<HmsAppointment | null>(null);
@@ -338,6 +340,17 @@ export default function AppointmentListPage() {
           const closed = isClosedAppointment(item.status);
           return (
             <div className="flex items-center gap-1">
+              {!closed && (
+                <WhatsAppButton
+                  iconOnly
+                  size="xs"
+                  label="Send a reminder on WhatsApp"
+                  phone={item.patient_mobile}
+                  message={() =>
+                    `Hello ${item.patient_name || ''},\nThis is a reminder of your appointment ${item.doctor_name ? `with ${item.doctor_name} ` : ''}at ${hospitalName || 'our hospital'} on ${formatDate(item.scheduled_at)} at ${formatTime(item.scheduled_at)}. Reply here if you need another time.`
+                  }
+                />
+              )}
               <button
                 type="button"
                 disabled={closed || !canManage}

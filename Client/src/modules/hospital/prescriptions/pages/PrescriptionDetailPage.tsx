@@ -26,6 +26,8 @@ import {
 } from '@hospital/prescriptions/components/prescriptionFormat';
 import { doctorIdentity } from '@hospital/doctors/components/doctorFormat';
 import { Button } from '@shared/components/ui/Button';
+import { WhatsAppButton } from '@shared/components/ui';
+import { usePermissions } from '@core/auth/permissions-context';
 import { PrintSheet, sectionClass, usePrintFormat } from '@shared/print';
 
 interface DetailRowProps {
@@ -46,6 +48,7 @@ export default function PrescriptionDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const format = usePrintFormat('hospital_prescription');
+  const canBill = usePermissions().hasPermission('dispense_hospital_pharmacy');
 
   const [prescription, setPrescription] = useState<HmsPrescription | null>(null);
   const [patient, setPatient] = useState<HmsPatient | null>(null);
@@ -188,6 +191,25 @@ export default function PrescriptionDetailPage() {
                 aria-label="Print"
                 onClick={() => window.print()}
               />
+              <WhatsAppButton
+                iconOnly
+                label="Send on WhatsApp"
+                phone={prescription.patient_mobile}
+                message={() =>
+                  [
+                    `Hello ${prescription.patient_name || ''}, your prescription ${prescription.prescription_no} from ${format.name || 'our hospital'}:`,
+                    ...(prescription.items ?? []).map((item) =>
+                      `- ${[item.drug_name, item.strength, item.dosage, item.frequency, item.duration_days ? `${item.duration_days} days` : ''].filter(Boolean).join(', ')}`,
+                    ),
+                    prescription.follow_up_date ? `Next visit: ${formatDate(prescription.follow_up_date)}` : '',
+                  ].filter(Boolean).join('\n')
+                }
+              />
+              {canBill && prescription.status === 'active' && (
+                <Button variant="secondary" size="sm" icon="fa-solid fa-cash-register" to={`/hospital/pharmacy/pos?prescription=${prescription.id}`}>
+                  Bill medicines
+                </Button>
+              )}
               <button
                 type="button"
                 onClick={() => setEditOpen(true)}

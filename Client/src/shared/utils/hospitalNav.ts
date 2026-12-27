@@ -95,11 +95,15 @@ export const HOSPITAL_NAV: HospitalNavSection[] = [
     shortLabel: 'Pharmacy',
     icon: 'fa-solid fa-pills',
     items: [
+      { to: '/hospital/pharmacy/pos', label: 'Billing Counter', icon: 'fa-solid fa-cash-register', end: true, permissions: ['dispense_hospital_pharmacy'], keywords: 'pos sale barcode scan medicine bill' },
       { to: '/hospital/pharmacy/dispense', label: 'Dispense Medicine', shortcut: 'F8', icon: 'fa-solid fa-prescription-bottle-medical', end: true, permissions: ['dispense_hospital_pharmacy'], keywords: 'issue stock counter' },
       { to: '/hospital/pharmacy/items', label: 'Medicines & Stock', icon: 'fa-solid fa-boxes-stacked', end: true, permissions: PHARMACY, keywords: 'inventory item master batches' },
+      { to: '/hospital/pharmacy/purchases', label: 'Purchase Bills', icon: 'fa-solid fa-truck-ramp-box', end: true, permissions: PHARMACY, keywords: 'supplier bill grn receive stock return debit note upload csv' },
+      { to: '/hospital/pharmacy/suppliers', label: 'Suppliers', icon: 'fa-solid fa-truck', end: true, permissions: PHARMACY, keywords: 'distributor ledger payment owed' },
       { to: '/hospital/pharmacy/low-stock', label: 'Low Stock', icon: 'fa-solid fa-triangle-exclamation', end: true, permissions: PHARMACY, keywords: 'reorder alert' },
       { to: '/hospital/pharmacy/expiring', label: 'Expiring Stock', icon: 'fa-solid fa-hourglass-end', end: true, permissions: PHARMACY, keywords: 'expiry batches fefo' },
       { to: '/hospital/pharmacy/movements', label: 'Stock Movements', icon: 'fa-solid fa-right-left', end: true, permissions: PHARMACY, keywords: 'ledger purchase writeoff' },
+      { to: '/hospital/pharmacy/drug-register', label: 'Drug Register', icon: 'fa-solid fa-book-medical', end: true, permissions: PHARMACY, keywords: 'schedule h h1 x inspector' },
     ],
   },
   {
@@ -110,6 +114,7 @@ export const HOSPITAL_NAV: HospitalNavSection[] = [
     items: [
       { to: '/hospital/billing/invoices', label: 'Invoices', shortcut: 'F9', icon: 'fa-solid fa-receipt', end: true, permissions: BILLING, keywords: 'bills receipts' },
       { to: '/hospital/billing/outstanding', label: 'Outstanding Dues', icon: 'fa-solid fa-hand-holding-dollar', end: true, permissions: BILLING, keywords: 'unpaid aging' },
+      { to: '/hospital/billing/reports', label: 'Sales Reports', icon: 'fa-solid fa-chart-column', end: true, permissions: BILLING, keywords: 'day closing daybook gst gstr hsn doctor profit excel' },
       { to: '/hospital/billing/summary', label: 'Revenue Summary', icon: 'fa-solid fa-chart-line', end: true, permissions: BILLING, keywords: 'collections report' },
     ],
   },
@@ -157,7 +162,7 @@ export function canOpenHospitalPath(pathname: string, hasPermission: PermissionC
 const HOME_ORDER = [
   '/hospital/dashboard',
   '/hospital/my-day',
-  '/hospital/pharmacy/dispense',
+  '/hospital/pharmacy/pos',
   '/hospital/billing/invoices',
 ]
 

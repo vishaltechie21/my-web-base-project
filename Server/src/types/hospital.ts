@@ -448,6 +448,9 @@ export interface HmsInventoryItem {
   reorder_level: number;
   hsn_code: string | null;
   gst_rate: number;
+  barcode?: string | null;
+  rack_location?: string | null;
+  schedule_type?: 'none' | 'H' | 'H1' | 'X';
   is_prescription_required: boolean;
   is_active: boolean;
   created_at: string;
@@ -501,7 +504,12 @@ export interface HmsInvoice {
   id: string;
   organization_id: string;
   invoice_no: string;
-  patient_id: string;
+  /** Empty for a counter bill to someone who is not a registered patient. */
+  patient_id: string | null;
+  customer_name?: string | null;
+  customer_mobile?: string | null;
+  customer_address?: string | null;
+  prescriber_name?: string | null;
   doctor_id: string | null;
   appointment_id: string | null;
   prescription_id: string | null;
@@ -549,7 +557,7 @@ export interface HmsPayment {
   id: string;
   organization_id: string;
   invoice_id: string;
-  patient_id: string;
+  patient_id: string | null;
   receipt_no: string;
   amount: number;
   payment_method: HmsPaymentMethod;
@@ -566,6 +574,7 @@ export interface HmsInvoiceWithItems extends HmsInvoice {
   payments?: HmsPayment[];
   patient_name?: string | null;
   patient_uhid?: string | null;
+  patient_mobile?: string | null;
   doctor_name?: string | null;
 }
 

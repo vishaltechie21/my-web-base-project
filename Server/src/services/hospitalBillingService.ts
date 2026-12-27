@@ -22,7 +22,7 @@
  * patient and doctor comes back in ONE embedded select, never N+1.
  */
 
-import { sanitizeSearch, resolvePage, paginate, ServiceError } from '../utils/serviceHelpers.js';
+import { roundRate, sanitizeSearch, resolvePage, paginate, ServiceError } from '../utils/serviceHelpers.js';
 import { supabase } from '../config/database.js';
 import type {
   HmsEncounterType,
@@ -205,6 +205,8 @@ export interface InvoiceLineInput {
   gst_rate?: number;
   /** Only used when gst_rate is absent or zero. */
   tax_amount?: number;
+  /** The price already includes GST, as every MRP does. */
+  tax_inclusive?: boolean;
 }
 
 export interface CreateInvoiceInput {
@@ -276,6 +278,12 @@ export interface HmsBillingSummary {
   month: HmsRevenueWindow;
   outstanding: { invoice_count: number; amount: number };
   collection_by_payment_method: HmsCollectionByMethod[];
+}
+
+/** A stored line whose total is just price x quantity holds its tax inside the price. */
+function isTaxInclusive(item: HmsInvoiceItem): boolean {
+  const payable = toPaisa(toNumber(item.quantity) * toNumber(item.unit_price)) - toPaisa(item.discount_amount);
+  return toNumber(item.tax_amount) > 0 && toPaisa(item.line_total) === payable;
 }
 
 interface ComputedLine {
@@ -371,18 +379,23 @@ export class HospitalBillingService {
         throw new BillingServiceError(`Line ${position}: gst_rate must be between 0 and 100`, 400);
       }
 
-      const taxablePaisa = grossPaisa - discountPaisa;
+      const payablePaisa = grossPaisa - discountPaisa;
+      const taxablePaisa = raw.tax_inclusive
+        ? Math.round((payablePaisa * 100) / (100 + gstRate))
+        : payablePaisa;
       // Tax is derived from gst_rate when one is given; an explicit tax_amount
       // is only honoured for lines that carry no rate (e.g. imported figures).
-      const lineTaxPaisa =
-        gstRate > 0 ? Math.round((taxablePaisa * gstRate) / 100) : toPaisa(raw.tax_amount);
+      const lineTaxPaisa = raw.tax_inclusive
+        ? payablePaisa - taxablePaisa
+        : gstRate > 0 ? Math.round((taxablePaisa * gstRate) / 100) : toPaisa(raw.tax_amount);
       if (lineTaxPaisa < 0) {
         throw new BillingServiceError(`Line ${position}: tax_amount cannot be negative`, 400);
       }
 
       const lineTotalPaisa = taxablePaisa + lineTaxPaisa;
 
-      subtotalPaisa += grossPaisa;
+      // Before tax, so that subtotal - discount + tax is the total either way.
+      subtotalPaisa += lineTotalPaisa - lineTaxPaisa + discountPaisa;
       lineDiscountPaisa += discountPaisa;
       taxPaisa += lineTaxPaisa;
 
@@ -397,7 +410,7 @@ export class HospitalBillingService {
             : null,
         description,
         quantity: fromPaisa(Math.round(quantity * 100)),
-        unit_price: fromPaisa(Math.round(unitPrice * 100)),
+        unit_price: roundRate(unitPrice),
         discount_amount: fromPaisa(discountPaisa),
         gst_rate: Math.round(gstRate * 100) / 100,
         tax_amount: fromPaisa(lineTaxPaisa),
@@ -651,9 +664,9 @@ export class HospitalBillingService {
     };
     const rows = ((data ?? []) as unknown as RawInv[]).map((row) => ({
       ...row,
-      patient_name: row.patient?.full_name ?? null,
+      patient_name: row.patient?.full_name ?? row.customer_name ?? null,
       patient_uhid: row.patient?.uhid ?? null,
-      patient_mobile: row.patient?.mobile ?? null,
+      patient_mobile: row.patient?.mobile ?? row.customer_mobile ?? null,
     }));
 
     return paginate(rows as unknown as HmsInvoice[], count ?? 0, page);
@@ -664,7 +677,7 @@ export class HospitalBillingService {
     scope: HospitalScope,
     filters: ListInvoicesFilters
   ): Promise<HmsPaginatedResult<HmsInvoice>> {
-    const page = resolvePage(filters);
+    const page = resolvePage(filters, 1000);
 
     let query = supabase
       .from('hms_invoices')
@@ -672,6 +685,7 @@ export class HospitalBillingService {
       .in('payment_status', ['unpaid', 'partial'])
       // Oldest first: aged receivables are chased first.
       .order('invoice_date', { ascending: true })
+      .order('id')
       .range(page.from, page.to);
 
     if (scope.organizationId) query = query.eq('organization_id', scope.organizationId);
@@ -690,9 +704,9 @@ export class HospitalBillingService {
     };
     const rows = ((data ?? []) as unknown as RawInv[]).map((row) => ({
       ...row,
-      patient_name: row.patient?.full_name ?? null,
+      patient_name: row.patient?.full_name ?? row.customer_name ?? null,
       patient_uhid: row.patient?.uhid ?? null,
-      patient_mobile: row.patient?.mobile ?? null,
+      patient_mobile: row.patient?.mobile ?? row.customer_mobile ?? null,
     }));
 
     return paginate(rows as unknown as HmsInvoice[], count ?? 0, page);
@@ -729,8 +743,9 @@ export class HospitalBillingService {
       payments: (payments ?? [])
         .slice()
         .sort((a, b) => (a.paid_at < b.paid_at ? -1 : a.paid_at > b.paid_at ? 1 : 0)),
-      patient_name: patient?.full_name ?? null,
+      patient_name: patient?.full_name ?? invoice.customer_name ?? null,
       patient_uhid: patient?.uhid ?? null,
+      patient_mobile: patient?.mobile ?? invoice.customer_mobile ?? null,
       doctor_name: doctor?.user?.name ?? null,
     };
   }
@@ -886,6 +901,7 @@ export class HospitalBillingService {
           discount_amount: toNumber(item.discount_amount),
           gst_rate: toNumber(item.gst_rate),
           tax_amount: toNumber(item.tax_amount),
+          tax_inclusive: isTaxInclusive(item),
         }));
 
     // The stored discount_amount is line discounts PLUS the invoice-level one.

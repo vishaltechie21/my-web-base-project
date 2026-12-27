@@ -30,11 +30,16 @@ export const HOSPITAL_ROUTE_PATHS: readonly string[] = [
   "/hospital/pharmacy/items/:id",
   "/hospital/pharmacy/low-stock",
   "/hospital/pharmacy/expiring",
+  "/hospital/pharmacy/pos",
   "/hospital/pharmacy/dispense",
   "/hospital/pharmacy/movements",
   "/hospital/billing/invoices",
   "/hospital/billing/invoices/:id",
   "/hospital/billing/outstanding",
+  "/hospital/billing/reports",
+  "/hospital/pharmacy/drug-register",
+  "/hospital/pharmacy/purchases",
+  "/hospital/pharmacy/suppliers",
   "/hospital/billing/summary"
 ];
 

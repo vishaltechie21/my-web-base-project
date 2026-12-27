@@ -14,6 +14,8 @@ import { hospitalPharmacyApi } from '@shared/api/hospitalApi';
 import type { HmsInventoryItem, HmsListQuery } from '@hospital/types';
 import {
   ExpiryChip,
+  RackBadge,
+  ScheduleBadge,
   StockStatusBadge,
 } from '@hospital/pharmacy/components/PharmacyChips';
 import InventoryItemFormModal from '@hospital/pharmacy/components/InventoryItemFormModal';
@@ -103,6 +105,10 @@ export default function InventoryListPage() {
             {item.sku ? `${item.sku} · ` : ''}
             {item.is_prescription_required ? 'Rx only' : 'OTC'}
           </p>
+          <div className="flex gap-1">
+            <RackBadge rack={item.rack_location} />
+            <ScheduleBadge schedule={item.schedule_type} />
+          </div>
         </div>
       ),
     },

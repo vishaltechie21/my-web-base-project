@@ -20,10 +20,21 @@ import {
   formatMoney,
 } from '@hospital/pharmacy/components/pharmacyFormat';
 import { Button } from '@shared/components/ui/Button';
+import { WhatsAppButton } from '@shared/components/ui';
+import { usePermissions } from '@core/auth/permissions-context';
+import { usePrintFormat } from '@shared/print';
+import StockAdjustModal from '@hospital/pharmacy/components/StockAdjustModal';
+import PurchaseReturnModal from '@hospital/pharmacy/purchases/PurchaseReturnModal';
 
 export default function ExpiringStockPage() {
   const navigate = useNavigate();
 
+  const { hasPermission } = usePermissions();
+  const canReturn = hasPermission('manage_hospital_pharmacy');
+  const canWriteOff = hasPermission('adjust_hospital_stock');
+  const hospitalName = usePrintFormat('default').name;
+  const [returning, setReturning] = useState<HmsInventoryBatch[] | null>(null);
+  const [writingOff, setWritingOff] = useState<HmsInventoryBatch | null>(null);
   const [days, setDays] = useState<ExpiryWindow>(90);
   const [batches, setBatches] = useState<HmsInventoryBatch[]>([]);
   const [loading, setLoading] = useState(true);
@@ -204,7 +215,7 @@ export default function ExpiringStockPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatTile
           label="Batches"
           value={formatCount(batches.length)}
@@ -240,6 +251,31 @@ export default function ExpiringStockPage() {
         columns={columns}
         loading={loading}
         onRowClick={(batch) => navigate(`/hospital/pharmacy/items/${batch.item_id}`)}
+        bulkActions={
+          canReturn
+            ? [{ label: 'Return to supplier', icon: 'fa-solid fa-truck-arrow-right', onClick: (chosen: HmsInventoryBatch[]) => setReturning(chosen) }]
+            : undefined
+        }
+        headerActions={
+          sorted.length > 0 && (
+            <WhatsAppButton
+              label="Send list"
+              message={() =>
+                [
+                  `Near-expiry stock at ${hospitalName || 'our pharmacy'}:`,
+                  ...sorted.map((batch) => `- ${batch.item_name}, batch ${batch.batch_number}, exp ${formatDate(batch.expiry_date, 'MM/yy')}: ${formatCount(batch.quantity_on_hand)}`),
+                  'Can you take these back?',
+                ].join('\n')
+              }
+            />
+          )
+        }
+        rowActions={(batch) => (
+          <div className="flex justify-end gap-1.5">
+            {canReturn && <Button variant="secondary" size="xs" onClick={() => setReturning([batch])}>Return</Button>}
+            {canWriteOff && <Button variant="secondary" size="xs" onClick={() => setWritingOff(batch)}>Write off</Button>}
+          </div>
+        )}
         rowClassName={(batch) => expiryMeta(batch.expiry_date).rowClass}
         showSearch
         searchPlaceholder="Search item, batch or supplier..."
@@ -258,6 +294,22 @@ export default function ExpiringStockPage() {
           />
         }
       />
+      {returning && (
+        <PurchaseReturnModal
+          returnAll
+          batches={returning.map((batch) => ({ ...batch, name: batch.item_name ?? 'Medicine' }))}
+          // Filled in only when every batch came from the same supplier.
+          initialSupplierId={returning.every((batch) => batch.supplier_id === returning[0].supplier_id) ? returning[0].supplier_id ?? '' : ''}
+          onClose={() => setReturning(null)}
+          onSaved={() => {
+            setReturning(null);
+            void load();
+          }}
+        />
+      )}
+      {writingOff && (
+        <StockAdjustModal batch={writingOff} itemName={writingOff.item_name ?? 'Medicine'} unit="units" onClose={() => setWritingOff(null)} onSaved={() => void load()} />
+      )}
     </div>
   );
 }

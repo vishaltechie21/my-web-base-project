@@ -3,8 +3,10 @@ export const PRINT_DOCUMENT_KEYS = [
   'default',
   'hospital_prescription',
   'hospital_invoice',
+  'hospital_receipt',
   'hospital_lab_report',
   'hospital_list',
+  'hospital_report',
   'payslip',
   'form16',
   'accounts_report',
@@ -29,11 +31,12 @@ const TEXT_LIMITS: Record<string, number> = {
   title: 80,
   footerText: 500,
   signatureLabel: 80,
+  upiId: 80,
 };
 const FLAGS = ['showLogo', 'showName', 'showAddress', 'showContact', 'showTaxId', 'showSignature', 'showPrintedOn'];
 const CHOICES: Record<string, readonly string[]> = {
   headerStyle: ['split', 'centered', 'blank'],
-  paper: ['A4', 'A5', 'Letter', 'Legal'],
+  paper: ['A4', 'A5', 'Letter', 'Legal', '80mm', '58mm'],
   orientation: ['portrait', 'landscape'],
   font: ['sans', 'serif'],
 };
