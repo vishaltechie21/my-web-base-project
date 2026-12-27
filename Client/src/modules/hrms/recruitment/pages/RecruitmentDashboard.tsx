@@ -403,7 +403,7 @@ export default function RecruitmentDashboard() {
                   <i className={`fas fa-filter mr-2 ${showFilters ? 'text-primary' : 'text-white'}`}></i>
                   <span>{showFilters ? 'Hide Filters' : 'Show Filters'}</span>
                   {activeZohoFiltersCount > 0 && (
-                    <span className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showFilters ? 'bg-primary/10 text-primary' : 'bg-white/20 text-white'}`}>
+                    <span className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showFilters ? 'bg-primary/10 text-primary-700' : 'bg-white/20 text-white'}`}>
                       {activeZohoFiltersCount}
                     </span>
                   )}
@@ -562,7 +562,7 @@ export default function RecruitmentDashboard() {
                                 {filter.subFilters.map((subFilter, subIndex) => (
                                   <span
                                     key={subIndex}
-                                    className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
+                                    className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary-700 text-xs font-medium border border-primary/20"
                                   >
                                     {subFilter}
                                     <button
@@ -572,7 +572,7 @@ export default function RecruitmentDashboard() {
                                         e.stopPropagation()
                                         handleRemoveSingleFilter(filter, filter.rawSubFilters?.[subIndex] ?? subFilter)
                                       }}
-                                      className="ml-1.5 text-primary/80 hover:text-primary transition-colors duration-200 cursor-pointer"
+                                      className="ml-1.5 text-primary hover:text-primary transition-colors duration-200 cursor-pointer"
                                     >
                                       <i className="fas fa-times text-[10px]"></i>
                                     </button>
@@ -589,7 +589,7 @@ export default function RecruitmentDashboard() {
                 <div className="flex items-center space-x-2 sm:ml-4">
                   <button
                     onClick={() => setShowFilters(true)}
-                    className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
+                    className="text-sm text-primary-700 hover:text-primary-700 font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
                   >
                     <i className="fas fa-edit mr-1"></i>
                     Edit Filters

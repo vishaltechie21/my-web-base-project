@@ -1,5 +1,6 @@
 import React from 'react';
 import { cn } from '@shared/utils/cn';
+import { FormErrorsContext } from './form-errors';
 import { FormDensityContext, GRID_GAP, type FormDensity } from './form-density';
 
 /**
@@ -14,10 +15,24 @@ export interface FormProps extends Omit<React.FormHTMLAttributes<HTMLFormElement
   density?: FormDensity;
   /** Called with the event already `preventDefault()`-ed. */
   onSubmit?: (event: React.FormEvent<HTMLFormElement>) => void;
+  /** From `useFormValidation`: each `FormField` shows the one under its `htmlFor`. */
+  errors?: Record<string, string>;
+  /** Leave the layout entirely to `className`. */
+  unstyled?: boolean;
   children: React.ReactNode;
 }
 
-export function Form({ density = 'compact', onSubmit, className, children, ...rest }: FormProps) {
+const NO_ERRORS: Record<string, string> = {};
+
+export function Form({
+  density = 'compact',
+  onSubmit,
+  errors = NO_ERRORS,
+  unstyled = false,
+  className,
+  children,
+  ...rest
+}: FormProps) {
   return (
     <FormDensityContext.Provider value={density}>
       <form
@@ -27,9 +42,13 @@ export function Form({ density = 'compact', onSubmit, className, children, ...re
           event.preventDefault();
           onSubmit?.(event);
         }}
-        className={cn('flex flex-col', density === 'compact' ? 'gap-4' : 'gap-6', className)}
+        className={cn(
+          !unstyled && 'flex flex-col',
+          !unstyled && (density === 'compact' ? 'gap-4' : 'gap-6'),
+          className
+        )}
       >
-        {children}
+        <FormErrorsContext.Provider value={errors}>{children}</FormErrorsContext.Provider>
       </form>
     </FormDensityContext.Provider>
   );

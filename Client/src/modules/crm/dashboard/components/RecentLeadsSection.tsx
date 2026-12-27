@@ -94,7 +94,7 @@ export default function RecentLeadsSection({
               {initials}
             </div>
             <div>
-              <p className="font-bold text-neutral-800 group-hover:text-teal-600 transition-colors">
+              <p className="font-bold text-neutral-800 group-hover:text-primary-600 transition-colors">
                 {lead.full_name || 'Unnamed Lead'}
               </p>
               <p className="text-[10px] text-neutral-400 mt-0.5">{lead.company || 'Private Person'}</p>
@@ -157,7 +157,7 @@ export default function RecentLeadsSection({
       icon: 'fa-align-left',
       render: (val) => (
         <span className="text-neutral-500 line-clamp-1 max-w-[120px] font-medium" title={val || ''}>
-          <i className="fas fa-tag text-[9px] text-teal-500 mr-1.5" />
+          <i className="fas fa-tag text-[9px] text-primary-500 mr-1.5" />
           {val || '—'}
         </span>
       )

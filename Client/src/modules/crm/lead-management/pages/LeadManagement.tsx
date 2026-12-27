@@ -37,7 +37,7 @@ const ASSIGNMENT_METHOD_META: Record<
   },
   location_based: {
     label: 'Location-Based',
-    badgeClass: 'bg-primary-light text-primary',
+    badgeClass: 'bg-primary-light text-primary-700',
     icon: 'fa-map-marker-alt',
     implemented: true
   },
@@ -630,7 +630,7 @@ function RuleCard({
           {UI_TERMINOLOGY.SHOW_EDIT_BUTTON && (
             <button
               onClick={onEdit}
-              className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+              className="flex-1 px-3 py-2 text-xs font-medium text-primary-700 bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
             >
               <i className="fas fa-edit mr-1"></i>
               Edit

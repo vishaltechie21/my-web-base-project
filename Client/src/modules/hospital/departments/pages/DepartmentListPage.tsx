@@ -196,7 +196,6 @@ export default function DepartmentListPage() {
           <DepartmentFormModal
             isOpen
             department={entry.record}
-            doctors={doctors}
             onClose={entry.close}
             onSaved={() => {
               entry.close();

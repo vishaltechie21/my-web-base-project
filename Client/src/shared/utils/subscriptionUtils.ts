@@ -83,6 +83,6 @@ export function requestStatusBadgeClass(status: string): string {
 }
 
 export function subscriptionTypeBadgeClass(type: SubscriptionType): string {
-  return type === 'trial' ? 'bg-blue-50 text-blue-700' : 'bg-primary/10 text-primary'
+  return type === 'trial' ? 'bg-blue-50 text-blue-700' : 'bg-primary/10 text-primary-700'
 }
 

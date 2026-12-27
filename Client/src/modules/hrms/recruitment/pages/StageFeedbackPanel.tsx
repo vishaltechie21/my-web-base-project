@@ -52,7 +52,7 @@ export default function StageFeedbackPanel({ stage, assignedHr, recruitmentId }:
   if (isPending) {
     return (
       <div className="py-12 text-center">
-        <div className="w-16 h-16 bg-primary/10 rounded-xl flex items-center justify-center text-primary mx-auto mb-4">
+        <div className="w-16 h-16 bg-primary/10 rounded-xl flex items-center justify-center text-primary-700 mx-auto mb-4">
           <i className="fas fa-clipboard-check text-2xl"></i>
         </div>
         <h4 className="font-bold text-lg text-neutral-800">{stageName}</h4>

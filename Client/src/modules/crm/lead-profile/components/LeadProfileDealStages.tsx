@@ -178,7 +178,7 @@ export default function LeadProfileDealStages({
                         : active && isDealClosed && lead.deal_stage === 'Closed Lost'
                             ? 'bg-error-light text-error-dark border-2 border-error shadow-md'
                             : active && !isDealClosed
-                                ? 'bg-primary-100 text-primary border-2 border-primary shadow-md'
+                                ? 'bg-primary-100 text-primary-700 border-2 border-primary shadow-md'
                                 : completed
                                     ? 'bg-success/10 text-success-dark border border-success'
                                     : 'bg-theme-secondary text-neutral-700 border border-neutral-200 hover:bg-neutral-50'

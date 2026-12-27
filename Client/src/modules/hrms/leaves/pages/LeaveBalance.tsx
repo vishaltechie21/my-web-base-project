@@ -211,7 +211,7 @@ function BalanceCardsGrid({ entries }: { entries: NormalizedTypeBalance[] }) {
                         ? 'bg-rose-500'
                         : pct >= 70
                           ? 'bg-amber-500'
-                          : 'bg-[#0D9488]'
+                          : 'bg-primary'
                     }`}
                     style={{ width: `${pct}%` }}
                   />
@@ -593,7 +593,7 @@ export default function LeaveBalance() {
           return (
             <div className="leading-tight tabular-nums">
               <div className="text-xs font-semibold text-neutral-900">
-                <span className={item.available > 0 ? 'text-[#0D9488]' : 'text-rose-700'}>
+                <span className={item.available > 0 ? 'text-primary' : 'text-rose-700'}>
                   {item.available}
                 </span>
                 <span className="text-neutral-400 font-normal"> / {item.allocated}</span>
@@ -781,7 +781,7 @@ export default function LeaveBalance() {
                   onClick={() => setViewMode('team')}
                   className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                     viewMode === 'team'
-                      ? 'bg-[#0D9488] text-white'
+                      ? 'bg-primary text-white'
                       : 'text-neutral-700 hover:bg-neutral-50'
                   }`}
                 >
@@ -792,7 +792,7 @@ export default function LeaveBalance() {
                   onClick={() => setViewMode('self')}
                   className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                     viewMode === 'self'
-                      ? 'bg-[#0D9488] text-white'
+                      ? 'bg-primary text-white'
                       : 'text-neutral-700 hover:bg-neutral-50'
                   }`}
                 >
@@ -821,7 +821,7 @@ export default function LeaveBalance() {
               <button
                 type="button"
                 onClick={() => navigate('/hrms/leaves/apply')}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer shadow-xs"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer shadow-xs"
               >
                 <i className="fas fa-plus text-[10px]" aria-hidden="true" />
                 <span>Apply Leave</span>
@@ -965,7 +965,7 @@ export default function LeaveBalance() {
         <div className="space-y-6">
           <div className="bg-white border border-neutral-200 rounded-xl p-4 sm:p-5 shadow-2xs">
             <h2 className="text-base font-semibold text-neutral-900 mb-4 flex items-center gap-2">
-              <i className="fas fa-layer-group text-[#0D9488] text-sm" aria-hidden="true" />
+              <i className="fas fa-layer-group text-primary text-sm" aria-hidden="true" />
               <span>Leave Quotas ({year})</span>
             </h2>
             {loading ? (

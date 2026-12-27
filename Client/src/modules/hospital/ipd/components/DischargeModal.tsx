@@ -10,11 +10,13 @@ import { useEffect, useState } from 'react'
 import { toast } from 'react-toastify'
 import { Modal, ModalActions } from '@shared/components/ui/Modal'
 import FormField from '@shared/components/ui/FormField'
-import { Select, Textarea } from '@shared/components/ui/Input'
+import { Textarea } from '@shared/components/ui/Input'
 import { Button } from '@shared/components/ui/Button'
 import { useDischargePatient } from '@hospital/ipd/hooks/ipdQueries'
 import type { HmsAdmission } from '@hospital/ipd/types'
 import { errorMessage, formatDate } from '@shared/utils/formatters'
+import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
+import { Form } from '@shared/components/ui/FormLayout';
 
 interface DischargeModalProps {
   isOpen: boolean
@@ -95,7 +97,7 @@ export default function DischargeModal({
         </ModalActions>
       }
     >
-      <form id="discharge-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-3">
+      <Form unstyled id="discharge-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-3">
         {admission && (
           <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2">
             <p className="text-sm font-semibold text-neutral-800">
@@ -110,17 +112,13 @@ export default function DischargeModal({
         )}
 
         <FormField label="Outcome" htmlFor="discharge-status" required>
-          <Select
+          <CreatableSelect
             id="discharge-status"
+            size="md"
             value={status}
-            onChange={(e) => setStatus(e.target.value)}
-          >
-            {OUTCOMES.map((outcome) => (
-              <option key={outcome.value} value={outcome.value}>
-                {outcome.label}
-              </option>
-            ))}
-          </Select>
+            onChange={setStatus}
+            options={OUTCOMES.map((outcome) => ({ value: outcome.value, label: outcome.label }))}
+          />
         </FormField>
 
         <FormField label="Final diagnosis" htmlFor="discharge-diagnosis">
@@ -141,7 +139,7 @@ export default function DischargeModal({
             placeholder="Advice, follow-up, medication on discharge"
           />
         </FormField>
-      </form>
+      </Form>
     </Modal>
   )
 }

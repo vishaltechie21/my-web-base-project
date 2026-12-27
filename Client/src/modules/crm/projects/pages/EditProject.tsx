@@ -1294,7 +1294,7 @@ export default function EditProject() {
                           {logoPreview ? (
                             <img src={logoPreview} alt="Project Logo" className="w-full h-full object-contain" />
                           ) : (
-                            <i className="fas fa-image text-3xl text-neutral-400 group-hover:text-primary/50"></i>
+                            <i className="fas fa-image text-3xl text-neutral-400 group-hover:text-primary"></i>
                           )}
                         </div>
                         {logoPreview && (
@@ -1954,7 +1954,7 @@ export default function EditProject() {
                         return (
                           <div key={`new-block-${index}`} className="bg-white border border-primary border-dashed rounded-lg p-3">
                             <div className="flex items-center justify-between mb-3">
-                              <span className="text-xs font-medium text-primary bg-primary/10 px-2 py-1 rounded">
+                              <span className="text-xs font-medium text-primary-700 bg-primary/10 px-2 py-1 rounded">
                                 New Section (Not Saved)
                               </span>
                               <button
@@ -2096,7 +2096,7 @@ export default function EditProject() {
                             .map(agent => (
                               <div 
                                 key={`chip-${agent.id}`}
-                                className="inline-flex items-center bg-primary/10 text-primary border border-primary/20 rounded-full px-3 py-1 text-sm font-medium"
+                                className="inline-flex items-center bg-primary/10 text-primary-700 border border-primary/20 rounded-full px-3 py-1 text-sm font-medium"
                               >
                                 <i className="fas fa-user-check mr-2 text-xs"></i>
                                 {agent.name}

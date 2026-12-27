@@ -130,7 +130,7 @@ export default function HrEmployees() {
                     <p className="text-lg font-semibold text-neutral-900">{employee.name}</p>
                     <p className="text-sm text-neutral-500">{employee.email}</p>
                   </div>
-                  <span className="px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary capitalize">
+                  <span className="px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary-700 capitalize">
                     {employee.role}
                   </span>
                 </div>

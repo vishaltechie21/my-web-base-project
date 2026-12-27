@@ -205,13 +205,13 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
               { label: 'Team Attendance', icon: 'fas fa-users', path: '/hrms/attendance', color: 'bg-primary' },
               { label: 'Team Leaves', icon: 'fas fa-users-cog', path: '/hrms/leaves/team', color: 'bg-indigo-600' },
               { label: 'Performance', icon: 'fas fa-chart-line', path: '/hrms/performance', color: 'bg-blue-600' },
-              { label: 'Approvals', icon: 'fas fa-check-double', path: '/hrms/tasks', color: 'bg-teal-600' },
+              { label: 'Approvals', icon: 'fas fa-check-double', path: '/hrms/tasks', color: 'bg-primary-600' },
             ]
           : [
               { label: 'Check In', icon: 'fas fa-clock', path: '/hrms/attendance', color: 'bg-primary' },
               { label: 'Team Leaves', icon: 'fas fa-users-cog', path: '/hrms/leaves', color: 'bg-indigo-600' },
               { label: 'Performance', icon: 'fas fa-chart-line', path: '/hrms/performance', color: 'bg-blue-600' },
-              { label: 'Approvals', icon: 'fas fa-check-double', path: '/hrms/tasks', color: 'bg-teal-600' },
+              { label: 'Approvals', icon: 'fas fa-check-double', path: '/hrms/tasks', color: 'bg-primary-600' },
             ],
       }
     }
@@ -468,7 +468,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
           <div className="bg-white rounded-lg shadow-lg border border-neutral-200 overflow-hidden hover:shadow-xl transition-shadow duration-300">
             <div className="px-6 py-5 border-b border-neutral-100 flex justify-between items-center bg-neutral-50/30">
               <h3 className="font-bold text-neutral-800 flex items-center text-lg">
-                <i className="fas fa-bullhorn text-primary mr-3 bg-primary/10 p-2 rounded-lg"></i>
+                <i className="fas fa-bullhorn text-primary-700 mr-3 bg-primary/10 p-2 rounded-lg"></i>
                 Notice Board
               </h3>
             </div>

@@ -666,7 +666,7 @@ export default function EmployeeAttendanceDetail() {
               <button
                 onClick={fetchBiometricAnalysis}
                 disabled={isSyncing || !employee?.employee_id}
-                className="w-full sm:w-auto inline-flex items-center justify-center px-2.5 py-1.5 bg-primary/10 text-primary border border-primary/30 rounded-lg hover:bg-primary/20 transition-all text-xs font-semibold shadow-2xs active:scale-95 disabled:opacity-50"
+                className="w-full sm:w-auto inline-flex items-center justify-center px-2.5 py-1.5 bg-primary/10 text-primary-700 border border-primary/30 rounded-lg hover:bg-primary/20 transition-all text-xs font-semibold shadow-2xs active:scale-95 disabled:opacity-50"
               >
                 <i className={`fas ${isSyncing ? 'fa-spinner fa-spin' : 'fa-microchip'} mr-1.5 text-xs`}></i>
                 Biometric Analysis
@@ -1211,7 +1211,7 @@ export default function EmployeeAttendanceDetail() {
                               })}
                             </span>
                             {isToday && (
-                              <span className="px-1.5 py-0.5 text-[10px] font-bold text-primary bg-primary/10 rounded shrink-0">
+                              <span className="px-1.5 py-0.5 text-[10px] font-bold text-primary-700 bg-primary/10 rounded shrink-0">
                                 Today
                               </span>
                             )}

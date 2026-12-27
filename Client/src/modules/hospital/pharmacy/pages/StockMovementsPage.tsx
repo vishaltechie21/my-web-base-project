@@ -20,6 +20,7 @@ import {
   formatDateTime,
   formatMoney,
   movementTypeLabel,
+  movementValue,
   shortId,
 } from '@hospital/pharmacy/components/pharmacyFormat';
 
@@ -96,12 +97,12 @@ export default function StockMovementsPage() {
     const outUnits = movements
       .filter((movement) => (Number(movement.quantity) || 0) < 0)
       .reduce((sum, movement) => sum + Math.abs(Number(movement.quantity) || 0), 0);
-    const value = movements.reduce(
-      (sum, movement) =>
-        sum + Math.abs(Number(movement.quantity) || 0) * (Number(movement.unit_price) || 0),
-      0,
-    );
-    return { inUnits, outUnits, value };
+    return {
+      inUnits,
+      outUnits,
+      purchased: movementValue(movements, 'purchase'),
+      dispensed: movementValue(movements, 'dispense'),
+    };
   }, [movements]);
 
   const unitFor = useCallback(
@@ -188,10 +189,17 @@ export default function StockMovementsPage() {
       cell: (movement) => (
         <div className="min-w-0">
           <p className="truncate text-[11px] font-semibold text-neutral-700">
-            {movement.reference_type
-              ? `${movement.reference_type} ${shortId(movement.reference_id)}`
-              : '--'}
+            {movement.reference_label
+              ? movement.reference_type === 'prescription'
+                ? `Rx ${movement.reference_label}`
+                : movement.reference_label
+              : movement.reference_type
+                ? `${movement.reference_type} ${shortId(movement.reference_id)}`
+                : '--'}
           </p>
+          {movement.patient_name && (
+            <p className="truncate text-[11px] text-neutral-500">{movement.patient_name}</p>
+          )}
           {movement.notes && (
             <p className="truncate text-[11px] text-neutral-500" title={movement.notes}>
               {movement.notes}
@@ -204,10 +212,10 @@ export default function StockMovementsPage() {
       key: 'performed_by',
       header: 'By',
       icon: 'fa-user',
-      widthClassName: 'w-[110px]',
+      widthClassName: 'w-[140px]',
       cell: (movement) => (
-        <span className="font-mono text-[11px] text-neutral-500">
-          {shortId(movement.performed_by)}
+        <span className="text-[11px] font-medium text-neutral-700 truncate block">
+          {movement.performed_by_name || (movement.performed_by ? shortId(movement.performed_by) : '--')}
         </span>
       ),
     },
@@ -240,7 +248,7 @@ export default function StockMovementsPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile
           label="Units in"
           value={`+${formatCount(stats.inUnits)}`}
@@ -256,11 +264,18 @@ export default function StockMovementsPage() {
           hint="On this page"
         />
         <StatTile
-          label="Value moved"
-          value={formatMoney(stats.value)}
+          label="Purchased"
+          value={formatMoney(stats.purchased)}
           icon="fa-indian-rupee-sign"
           accentClass="bg-primary-50 text-primary"
-          hint="Quantity x unit price"
+          hint="At cost price, on this page"
+        />
+        <StatTile
+          label="Dispensed"
+          value={formatMoney(stats.dispensed)}
+          icon="fa-indian-rupee-sign"
+          accentClass="bg-primary-50 text-primary"
+          hint="At MRP, on this page"
         />
       </div>
 

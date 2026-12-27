@@ -37,8 +37,8 @@ export default function PayrollAccessGate({
   if (!effectiveOrgId) {
     return (
       <div className="mx-auto w-full max-w-4xl py-12 px-4">
-        <div className="bg-[#F4FBF9] rounded-2xl border border-[#E2F2EE] p-8 text-center space-y-2 shadow-2xs">
-          <i className="fas fa-building text-3xl text-[#0D9488]" />
+        <div className="bg-primary-50 rounded-2xl border border-primary-100 p-8 text-center space-y-2 shadow-2xs">
+          <i className="fas fa-building text-3xl text-primary" />
           <h2 className="text-lg font-bold text-neutral-900">No Organization Selected</h2>
           <p className="text-xs text-neutral-500">
             Select an organization from the HRMS switcher to configure and process payroll.

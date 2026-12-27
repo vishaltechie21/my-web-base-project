@@ -50,7 +50,7 @@ export class OrganizationLeadStatusService {
    */
   static readonly AVAILABLE_STATUSES: LeadStatusMetadata[] = [
     { status: 'Not Contacted', category: 'initial', icon: 'fa-user-clock', color: 'bg-neutral-50 text-neutral-700 border-neutral-200' },
-    { status: 'Contacted', category: 'initial', icon: 'fa-phone', color: 'bg-primary-100 text-primary-dark border-primary-100' },
+    { status: 'Contacted', category: 'initial', icon: 'fa-phone', color: 'bg-primary-100 text-primary-700 border-primary-100' },
     { status: 'Attempted to Contact', category: 'contact_attempt', icon: 'fa-clock', color: 'bg-warning-light text-warning-dark border-warning-light' },
     { status: 'Wrong Number', category: 'contact_attempt', icon: 'fa-phone-alt', color: 'bg-error-light text-error-dark border-error-light' },
     { status: 'Callback Requested', category: 'contact_attempt', icon: 'fa-phone-volume', color: 'bg-info-light text-info-dark border-info-light' },

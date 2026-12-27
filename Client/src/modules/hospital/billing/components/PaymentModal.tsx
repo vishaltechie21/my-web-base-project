@@ -14,6 +14,10 @@ import {
   round2,
   toNumber,
 } from './billingFormat';
+import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { paymentSchema } from '@hospital/shared/validation/schemas';
 
 export type PaymentModalMode = 'payment' | 'refund';
 
@@ -28,7 +32,6 @@ export interface PaymentModalProps {
 
 const INPUT_CLASS =
   'w-full px-3 py-2 text-xs sm:text-sm bg-white border border-neutral-300 rounded-lg text-neutral-800 placeholder-neutral-400 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all';
-const SELECT_CLASS = `${INPUT_CLASS} cursor-pointer`;
 
 export default function PaymentModal({
   open,
@@ -45,7 +48,6 @@ export default function PaymentModal({
   const [referenceNo, setReferenceNo] = useState('');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
-  const [amountError, setAmountError] = useState<string | null>(null);
   /** Message straight from the server (422 over-payment, 409 conflicts, ...). */
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -55,27 +57,26 @@ export default function PaymentModal({
     setMethod('cash');
     setReferenceNo('');
     setNotes('');
-    setAmountError(null);
     setServerError(null);
   }, [open, suggested]);
+
+  const validation = useFormValidation(
+    paymentSchema(round2(mode === 'refund' ? invoice.amount_paid : invoice.amount_due)),
+    { 'payment-amount': amount },
+    open
+  );
 
   if (!open) return null;
 
   const parsedAmount = round2(toNumber(amount));
   const ceiling = round2(isRefund ? invoice.amount_paid : invoice.amount_due);
-  // Non-blocking: the server is the authority and its 422 message is what we show.
-  const overCeiling = parsedAmount > ceiling;
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saving) return;
 
     setServerError(null);
-    if (parsedAmount <= 0) {
-      setAmountError('Enter an amount greater than zero');
-      return;
-    }
-    setAmountError(null);
+    if (!validation.validate()) return;
 
     const body: Partial<HmsPayment> = {
       amount: parsedAmount,
@@ -124,7 +125,7 @@ export default function PaymentModal({
         />
       }
     >
-      <form id="payment-form" onSubmit={handleSubmit} className="space-y-3">
+      <Form unstyled errors={validation.errors} id="payment-form" onSubmit={handleSubmit} className="space-y-3">
             <dl className="grid grid-cols-3 gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-center">
               <div>
                 <dt className="text-[10px] font-semibold uppercase tracking-wide text-neutral-400">
@@ -166,7 +167,6 @@ export default function PaymentModal({
               label={isRefund ? 'Refund amount' : 'Amount received'}
               htmlFor="payment-amount"
               required
-              error={amountError}
               hint={
                 isRefund
                   ? `Refundable so far ${formatMoney(ceiling)}`
@@ -191,29 +191,14 @@ export default function PaymentModal({
               </div>
             </FormField>
 
-            {overCeiling && (
-              <p className="flex items-start gap-1.5 text-[11px] font-medium leading-relaxed text-amber-700">
-                <i className="fa-solid fa-triangle-exclamation mt-0.5 text-[10px]" aria-hidden />
-                <span>
-                  That is more than the {isRefund ? 'amount paid' : 'amount due'} of{' '}
-                  {formatMoney(ceiling)}. The server will reject it.
-                </span>
-              </p>
-            )}
-
             <FormField label="Payment method" htmlFor="payment-method" required>
-              <select
+              <CreatableSelect
                 id="payment-method"
+                size="md"
                 value={method}
-                onChange={(event) => setMethod(event.target.value as HmsPaymentMethod)}
-                className={SELECT_CLASS}
-              >
-                {PAYMENT_METHODS.map((option) => (
-                  <option key={option} value={option}>
-                    {PAYMENT_METHOD_LABELS[option]}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => setMethod(value as HmsPaymentMethod)}
+                options={PAYMENT_METHODS.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }))}
+              />
             </FormField>
 
             <FormField
@@ -241,7 +226,7 @@ export default function PaymentModal({
                 className={INPUT_CLASS}
               />
             </FormField>
-      </form>
+      </Form>
     </Modal>
   );
 }

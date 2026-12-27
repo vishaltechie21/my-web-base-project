@@ -214,7 +214,7 @@ export default function PayrollReportsPage() {
         <PageBanner
           title={`Payroll Reports — ${MONTH_NAMES[month - 1]} ${year}`}
           subtitle={`${organization?.name || 'Organization'} — PF ECR, ESIC Return, State PT, Bank Advice NEFT & Immutable Audit Trail`}
-          icon={<i className="fas fa-chart-line text-[#0D9488]" />}
+          icon={<i className="fas fa-chart-line text-primary" />}
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <PayrollPeriodPicker month={month} year={year} onChange={setMonthYear} />
@@ -223,7 +223,7 @@ export default function PayrollReportsPage() {
                   <button
                     type="button"
                     onClick={() => PayrollExportService.exportPayrollRegisterExcel(run, runEmployees)}
-                    className="px-3 py-2 rounded-xl bg-white hover:bg-[#F4FBF9] border border-[#E2F2EE] text-[#0D9488] text-xs font-semibold cursor-pointer"
+                    className="px-3 py-2 rounded-xl bg-white hover:bg-primary-50 border border-primary-100 text-primary text-xs font-semibold cursor-pointer"
                   >
                     <i className="fas fa-file-excel mr-1" />
                     Register
@@ -231,7 +231,7 @@ export default function PayrollReportsPage() {
                   <button
                     type="button"
                     onClick={() => PayrollExportService.exportDepartmentSummary(run, runEmployees)}
-                    className="px-3 py-2 rounded-xl bg-white hover:bg-[#F4FBF9] border border-[#E2F2EE] text-neutral-700 text-xs font-semibold cursor-pointer"
+                    className="px-3 py-2 rounded-xl bg-white hover:bg-primary-50 border border-primary-100 text-neutral-700 text-xs font-semibold cursor-pointer"
                   >
                     <i className="fas fa-building mr-1" />
                     Dept Cost
@@ -246,7 +246,7 @@ export default function PayrollReportsPage() {
                         prevRunDetail?.employees || []
                       )
                     }
-                    className="px-3 py-2 rounded-xl bg-white hover:bg-[#F4FBF9] border border-[#E2F2EE] text-neutral-700 text-xs font-semibold cursor-pointer"
+                    className="px-3 py-2 rounded-xl bg-white hover:bg-primary-50 border border-primary-100 text-neutral-700 text-xs font-semibold cursor-pointer"
                   >
                     <i className="fas fa-balance-scale mr-1" />
                     Variance
@@ -268,8 +268,8 @@ export default function PayrollReportsPage() {
                 onClick={() => setTab(t.key)}
                 className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap flex items-center gap-2 transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-[#0D9488] text-white shadow-xs'
-                    : 'text-neutral-600 hover:bg-[#F4FBF9] hover:text-[#0D9488]'
+                    ? 'bg-primary text-white shadow-xs'
+                    : 'text-neutral-600 hover:bg-primary-50 hover:text-primary'
                 }`}
               >
                 <i className={`${t.icon} text-[11px]`} />
@@ -282,7 +282,7 @@ export default function PayrollReportsPage() {
         {/* Empty Monthly Run Guard (applies to PF/ESI/PT/Bank when no run exists) */}
         {activeTab !== 'audit' && !loadingRun && (!run || runEmployees.length === 0) && (
           <div className="bg-white rounded-2xl border border-neutral-200/80 p-10 text-center space-y-3 text-xs text-neutral-500 shadow-2xs">
-            <i className="fas fa-calculator text-3xl text-[#0D9488]" />
+            <i className="fas fa-calculator text-3xl text-primary" />
             <h3 className="text-sm font-bold text-neutral-900">
               No Payroll Run Found for {MONTH_NAMES[month - 1]} {year}
             </h3>
@@ -292,7 +292,7 @@ export default function PayrollReportsPage() {
             <button
               type="button"
               onClick={() => navigate(buildPayrollPath('/hrms/payroll/monthly-run', month, year))}
-              className="px-4 py-2 rounded-xl bg-[#0D9488] text-white font-semibold cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-primary text-white font-semibold cursor-pointer"
             >
               Process {MONTH_NAMES[month - 1]} {year} Run →
             </button>
@@ -340,7 +340,7 @@ export default function PayrollReportsPage() {
                   type="button"
                   onClick={() => PayrollExportService.exportPfEcr(run, runEmployees)}
                   disabled={pfData.rows.length === 0}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <i className="fas fa-download" />
                   <span>Download EPFO ECR (.txt)</span>
@@ -354,7 +354,7 @@ export default function PayrollReportsPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-[#F4FBF9] border-b border-[#E2F2EE] text-[11px] font-bold uppercase text-neutral-600">
+                      <tr className="bg-primary-50 border-b border-primary-100 text-[11px] font-bold uppercase text-neutral-600">
                         <th className="py-2.5 px-3.5">Member Name</th>
                         <th className="py-2.5 px-3">UAN</th>
                         <th className="py-2.5 px-3 text-right">Gross</th>
@@ -378,7 +378,7 @@ export default function PayrollReportsPage() {
                           <td className="py-2.5 px-3 text-right font-mono">
                             ₹{r.epfWage.toLocaleString('en-IN')}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-mono font-bold text-[#0D9488]">
+                          <td className="py-2.5 px-3 text-right font-mono font-bold text-primary">
                             ₹{r.eeShare.toLocaleString('en-IN')}
                           </td>
                           <td className="py-2.5 px-3 text-right font-mono">
@@ -439,7 +439,7 @@ export default function PayrollReportsPage() {
                   type="button"
                   onClick={() => PayrollExportService.exportEsiReturnCsv(run, runEmployees)}
                   disabled={esiData.rows.length === 0}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <i className="fas fa-download" />
                   <span>Download ESIC Return (.csv)</span>
@@ -453,7 +453,7 @@ export default function PayrollReportsPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-[#F4FBF9] border-b border-[#E2F2EE] text-[11px] font-bold uppercase text-neutral-600">
+                      <tr className="bg-primary-50 border-b border-primary-100 text-[11px] font-bold uppercase text-neutral-600">
                         <th className="py-2.5 px-3.5">IP Name</th>
                         <th className="py-2.5 px-3">IP Number</th>
                         <th className="py-2.5 px-3 text-center">Paid Days</th>
@@ -474,7 +474,7 @@ export default function PayrollReportsPage() {
                           <td className="py-2.5 px-3 text-right font-mono">
                             ₹{r.gross.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-mono font-bold text-[#0D9488]">
+                          <td className="py-2.5 px-3 text-right font-mono font-bold text-primary">
                             ₹{r.eeEsi.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                           </td>
                           <td className="py-2.5 px-3 text-right font-mono">
@@ -555,7 +555,7 @@ export default function PayrollReportsPage() {
                       `PT_Register_${mShort}_${year}.csv`
                     )
                   }
-                  className="px-3.5 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                 >
                   <i className="fas fa-download" />
                   <span>Download PT Register (.csv)</span>
@@ -564,7 +564,7 @@ export default function PayrollReportsPage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-[#F4FBF9] border-b border-[#E2F2EE] text-[11px] font-bold uppercase text-neutral-600">
+                    <tr className="bg-primary-50 border-b border-primary-100 text-[11px] font-bold uppercase text-neutral-600">
                       <th className="py-2.5 px-3.5">Employee</th>
                       <th className="py-2.5 px-3">Work State</th>
                       <th className="py-2.5 px-3 text-right">Earned Gross</th>
@@ -581,7 +581,7 @@ export default function PayrollReportsPage() {
                         <td className="py-2.5 px-3 text-right font-mono">
                           ₹{r.row.gross.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                         </td>
-                        <td className="py-2.5 px-3.5 text-right font-mono font-bold text-[#0D9488]">
+                        <td className="py-2.5 px-3.5 text-right font-mono font-bold text-primary">
                           ₹{r.tax.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                         </td>
                       </tr>
@@ -627,7 +627,7 @@ export default function PayrollReportsPage() {
                   type="button"
                   onClick={() => PayrollExportService.exportBankAdviceCsv(run, runEmployees)}
                   disabled={bankData.rows.length === 0}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <i className="fas fa-download" />
                   <span>Download Bank Advice (.csv)</span>
@@ -636,7 +636,7 @@ export default function PayrollReportsPage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-[#F4FBF9] border-b border-[#E2F2EE] text-[11px] font-bold uppercase text-neutral-600">
+                    <tr className="bg-primary-50 border-b border-primary-100 text-[11px] font-bold uppercase text-neutral-600">
                       <th className="py-2.5 px-3.5">Beneficiary Name</th>
                       <th className="py-2.5 px-3">Account Number</th>
                       <th className="py-2.5 px-3">IFSC Code</th>
@@ -698,7 +698,7 @@ export default function PayrollReportsPage() {
                     value={auditSearch}
                     onChange={(e) => setAuditSearch(e.target.value)}
                     placeholder="Filter by action, entity or details..."
-                    className="w-full pl-8 pr-3 py-1.5 text-xs border border-neutral-200 rounded-lg focus:outline-none focus:border-[#0D9488]"
+                    className="w-full pl-8 pr-3 py-1.5 text-xs border border-neutral-200 rounded-lg focus:outline-none focus:border-primary"
                   />
                 </div>
                 <select
@@ -733,7 +733,7 @@ export default function PayrollReportsPage() {
                 disabled={filteredAudit.length === 0}
                 className="px-3.5 py-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-semibold text-neutral-700 cursor-pointer disabled:opacity-50"
               >
-                <i className="fas fa-download text-[#0D9488] mr-1.5" />
+                <i className="fas fa-download text-primary mr-1.5" />
                 Export Audit (.csv)
               </button>
             </div>
@@ -741,7 +741,7 @@ export default function PayrollReportsPage() {
             <div className="bg-white rounded-xl border border-neutral-200/80 shadow-2xs overflow-hidden">
               {loadingAudit ? (
                 <div className="p-8 text-center text-xs text-neutral-500">
-                  <i className="fas fa-spinner fa-spin mr-2 text-[#0D9488]" />
+                  <i className="fas fa-spinner fa-spin mr-2 text-primary" />
                   Loading payroll audit logs...
                 </div>
               ) : filteredAudit.length === 0 ? (
@@ -757,7 +757,7 @@ export default function PayrollReportsPage() {
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="px-2 py-0.5 rounded-md bg-teal-50 text-[#0D9488] font-mono text-[10px] font-bold">
+                          <span className="px-2 py-0.5 rounded-md bg-primary-50 text-primary font-mono text-[10px] font-bold">
                             {log.action}
                           </span>
                           <span className="text-neutral-700 font-semibold">{log.entity}</span>

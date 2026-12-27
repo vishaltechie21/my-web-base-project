@@ -434,7 +434,7 @@ Please check the backend server logs for more details.`;
                       loadFormsAndRules();
                     }
                   }}
-                  className="mt-3 w-full bg-primary/10 text-primary px-4 py-2 rounded-lg hover:bg-primary/20 transition-colors duration-200 text-sm font-medium flex items-center justify-center"
+                  className="mt-3 w-full bg-primary/10 text-primary-700 px-4 py-2 rounded-lg hover:bg-primary/20 transition-colors duration-200 text-sm font-medium flex items-center justify-center"
                 >
                   <i className={`fas ${showFormRules ? 'fa-chevron-up' : 'fa-chevron-down'} mr-2`}></i>
                   {showFormRules ? 'Hide' : 'Manage'} Form Rules
@@ -703,12 +703,12 @@ Please check the backend server logs for more details.`;
                           {form.current_rule_id && (() => {
                             const selectedRule = rules.find(r => r.id === form.current_rule_id);
                             return selectedRule ? (
-                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20">
+                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary-700 border border-primary/20">
                                 <i className="fas fa-link mr-1"></i>
                                 {selectedRule.rule_name}
                               </span>
                             ) : form.rule_name ? (
-                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20">
+                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary-700 border border-primary/20">
                                 <i className="fas fa-link mr-1"></i>
                                 {form.rule_name}
                               </span>

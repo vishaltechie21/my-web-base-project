@@ -294,7 +294,7 @@ export default function SalaryComponentModal({
         )}
 
         {(calcType === 'formula' || calcType === 'attendance_based') && (
-          <div className="p-3.5 rounded-lg bg-[#F4FBF9] border border-[#E2F2EE] space-y-2.5">
+          <div className="p-3.5 rounded-lg bg-primary-50 border border-primary-100 space-y-2.5">
             {calcType === 'attendance_based' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-2">
                 <FormField label="Per-Hour / Base Rate (Optional)">
@@ -345,7 +345,7 @@ export default function SalaryComponentModal({
                     key={v}
                     type="button"
                     onClick={() => appendFormulaToken(v)}
-                    className="px-2 py-0.5 text-[11px] font-mono bg-white border border-neutral-200 hover:border-[#0D9488] hover:text-[#0D9488] rounded-md transition-colors cursor-pointer"
+                    className="px-2 py-0.5 text-[11px] font-mono bg-white border border-neutral-200 hover:border-primary hover:text-primary rounded-md transition-colors cursor-pointer"
                   >
                     {v}
                   </button>
@@ -363,7 +363,7 @@ export default function SalaryComponentModal({
                     key={f.label}
                     type="button"
                     onClick={() => appendFormulaToken(f.insert)}
-                    className="px-2 py-0.5 text-[11px] font-mono bg-white border border-neutral-200 hover:border-[#0D9488] hover:text-[#0D9488] rounded-md transition-colors cursor-pointer"
+                    className="px-2 py-0.5 text-[11px] font-mono bg-white border border-neutral-200 hover:border-primary hover:text-primary rounded-md transition-colors cursor-pointer"
                   >
                     {f.label}
                   </button>
@@ -417,7 +417,7 @@ export default function SalaryComponentModal({
               key={flag.label}
               className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors ${
                 flag.checked
-                  ? 'bg-[#F4FBF9] border-[#0D9488]/40 text-neutral-900'
+                  ? 'bg-primary-50 border-primary/40 text-neutral-900'
                   : 'bg-white border-neutral-200 text-neutral-500'
               } ${flag.disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
@@ -426,7 +426,7 @@ export default function SalaryComponentModal({
                 checked={flag.checked}
                 disabled={flag.disabled}
                 onChange={(e) => flag.set(e.target.checked)}
-                className="rounded text-[#0D9488] focus:ring-[#0D9488]"
+                className="rounded text-primary focus:ring-primary"
               />
               <span>{flag.label}</span>
             </label>

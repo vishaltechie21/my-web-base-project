@@ -113,6 +113,7 @@ import recruitmentRoutes from './src/routes/recruitment.js';
 import sessionManagementRoutes from './src/routes/sessionManagement.js';
 import supportTicketRoutes from './src/routes/supportTicket.js';
 import portalSettingsRoutes from './src/routes/portalSettings.js';
+import essRoutes from './src/routes/ess.js';
 import orgSubscriptionRoutes from './src/routes/orgSubscription.js';
 // Hospital Management (HMS)
 import hospitalDashboardRoutes from './src/routes/hospitalDashboard.js';
@@ -542,6 +543,7 @@ app.use('/api/manager', managerRoutes);
 app.use('/api/call-logs', callLogRoutes);
 app.use('/api/support-tickets', supportTicketRoutes);
 app.use('/api/portal-settings', portalSettingsRoutes);
+app.use('/api/ess', essRoutes);
 
 // ── Hospital Management (HMS) ──
 // Each router calls authenticateJWT itself and gates every route with an

@@ -59,7 +59,7 @@ export default function SalaryStructuresTab({
       inputLabel: 'New Structure Name',
       inputValue: `${struct.name} (Copy)`,
       showCancelButton: true,
-      confirmButtonColor: '#0D9488',
+      confirmButtonColor: 'var(--color-primary)',
       confirmButtonText: 'Clone Structure',
     });
 
@@ -118,8 +118,8 @@ export default function SalaryStructuresTab({
               onClick={() => setSampleCtc(ctc)}
               className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                 sampleCtc === ctc
-                  ? 'bg-[#0D9488] text-white border-[#0D9488]'
-                  : 'bg-[#F4FBF9] text-neutral-700 border-[#E2F2EE] hover:border-[#0D9488]'
+                  ? 'bg-primary text-white border-primary'
+                  : 'bg-primary-50 text-neutral-700 border-primary-100 hover:border-primary'
               }`}
             >
               ₹{(ctc / 100000).toFixed(1).replace(/\.0$/, '')} LPA
@@ -135,7 +135,7 @@ export default function SalaryStructuresTab({
               setModalOpen(true);
             }}
             disabled={components.length === 0}
-            className="px-3.5 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+            className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
           >
             <i className="fas fa-plus" />
             <span>New Salary Structure</span>
@@ -145,8 +145,8 @@ export default function SalaryStructuresTab({
 
       {/* Empty State */}
       {!isLoading && structures.length === 0 && (
-        <div className="bg-[#F4FBF9] border border-[#E2F2EE] rounded-2xl p-8 text-center">
-          <div className="w-12 h-12 rounded-2xl bg-white border border-[#E2F2EE] text-[#0D9488] flex items-center justify-center mx-auto mb-3 shadow-xs">
+        <div className="bg-primary-50 border border-primary-100 rounded-2xl p-8 text-center">
+          <div className="w-12 h-12 rounded-2xl bg-white border border-primary-100 text-primary flex items-center justify-center mx-auto mb-3 shadow-xs">
             <i className="fas fa-sitemap text-xl" />
           </div>
           <h4 className="text-base font-bold text-neutral-900">No Salary Structures Created Yet</h4>
@@ -160,7 +160,7 @@ export default function SalaryStructuresTab({
                   type="button"
                   onClick={() => seedMutation.mutate(organizationId)}
                   disabled={seedMutation.isPending}
-                  className="px-4 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-dark text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
                 >
                   <i className="fas fa-magic" />
                   <span>Seed Standard Indian Structure & Components</span>
@@ -173,7 +173,7 @@ export default function SalaryStructuresTab({
                     setEditingStructure(null);
                     setModalOpen(true);
                   }}
-                  className="px-4 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-dark text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
                 >
                   <i className="fas fa-plus" />
                   <span>Build First Salary Structure</span>
@@ -223,7 +223,7 @@ export default function SalaryStructuresTab({
           return (
             <div
               key={struct.id}
-              className="bg-white rounded-2xl border border-neutral-200/80 shadow-2xs p-4 flex flex-col justify-between space-y-3 hover:border-[#0D9488]/40 transition-colors"
+              className="bg-white rounded-2xl border border-neutral-200/80 shadow-2xs p-4 flex flex-col justify-between space-y-3 hover:border-primary/40 transition-colors"
             >
               <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
@@ -239,7 +239,7 @@ export default function SalaryStructuresTab({
                       >
                         {struct.is_active ? 'Active' : 'Inactive'}
                       </span>
-                      <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-[#F4FBF9] text-[#0D9488] border border-[#E2F2EE]">
+                      <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-primary-50 text-primary border border-primary-100">
                         {empCount} {empCount === 1 ? 'Employee' : 'Employees'}
                       </span>
                     </div>
@@ -257,7 +257,7 @@ export default function SalaryStructuresTab({
                           setModalOpen(true);
                         }}
                         title="Edit Structure & Preview"
-                        className="p-1.5 text-neutral-500 hover:text-[#0D9488] hover:bg-[#F4FBF9] rounded-lg cursor-pointer"
+                        className="p-1.5 text-neutral-500 hover:text-primary hover:bg-primary-50 rounded-lg cursor-pointer"
                       >
                         <i className="fas fa-edit text-xs" />
                       </button>
@@ -283,7 +283,7 @@ export default function SalaryStructuresTab({
 
                 {/* Live Calculation Mini-Summary at Sample CTC */}
                 {preview && (
-                  <div className="grid grid-cols-4 gap-2 bg-[#F4FBF9] border border-[#E2F2EE] rounded-xl p-2.5 text-center">
+                  <div className="grid grid-cols-4 gap-2 bg-primary-50 border border-primary-100 rounded-xl p-2.5 text-center">
                     <div>
                       <div className="text-[9px] font-bold uppercase text-neutral-500">Monthly Gross</div>
                       <div className="text-xs font-extrabold text-neutral-900">
@@ -351,7 +351,7 @@ export default function SalaryStructuresTab({
                     setEditingStructure(struct);
                     setModalOpen(true);
                   }}
-                  className="text-[#0D9488] font-semibold hover:underline cursor-pointer"
+                  className="text-primary font-semibold hover:underline cursor-pointer"
                 >
                   {canConfigure ? 'Configure & Test Formula →' : 'View Breakup Simulator →'}
                 </button>

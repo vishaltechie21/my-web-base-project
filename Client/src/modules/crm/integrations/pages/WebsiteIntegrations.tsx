@@ -225,7 +225,7 @@ export default function WebsiteIntegrations() {
                     <span className="text-neutral-600">Source Type:</span>
                     <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
                       website.source_type === 'job_application'
-                        ? 'bg-primary/10 text-primary border border-primary/20'
+                        ? 'bg-primary/10 text-primary-700 border border-primary/20'
                         : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
                     }`}>
                       <i className={`fas ${website.source_type === 'job_application' ? 'fa-user-tie' : 'fa-bullseye'} mr-1 text-[10px]`}></i>

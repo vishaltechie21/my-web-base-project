@@ -136,7 +136,7 @@ export default function AttendanceRecordsTable({
               <div className="flex items-center gap-2">
                 <h2 className="text-sm sm:text-lg font-bold text-neutral-900">Attendance Records</h2>
                 {totalRecordsCount > 0 && (
-                  <span className="text-[10px] sm:text-xs font-semibold px-2 py-0.5 bg-primary/10 text-primary rounded-full">
+                  <span className="text-[10px] sm:text-xs font-semibold px-2 py-0.5 bg-primary/10 text-primary-700 rounded-full">
                     {filteredRecords.length}
                   </span>
                 )}
@@ -204,7 +204,7 @@ export default function AttendanceRecordsTable({
                     onClick={onShiftFilterToggle}
                     className={`inline-flex items-center px-2.5 sm:px-3 py-1 sm:py-1.5 text-xs font-semibold rounded-lg transition-all duration-200 border h-7 sm:h-8 ${
                       selectedShiftIds.length > 0
-                        ? 'bg-primary/10 text-primary border-primary'
+                        ? 'bg-primary/10 text-primary-700 border-primary'
                         : 'bg-white text-primary border-primary/40 hover:border-primary hover:text-primary'
                     }`}
                   >
@@ -641,7 +641,7 @@ export default function AttendanceRecordsTable({
                           {formatRecordDate(record.date)}
                         </span>
                         {isToday(record.date) && (
-                          <span className="px-1.5 py-0.2 text-[9px] font-bold text-primary bg-primary/10 rounded shrink-0">
+                          <span className="px-1.5 py-0.2 text-[9px] font-bold text-primary-700 bg-primary/10 rounded shrink-0">
                             Today
                           </span>
                         )}

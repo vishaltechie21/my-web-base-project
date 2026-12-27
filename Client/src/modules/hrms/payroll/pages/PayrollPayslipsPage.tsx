@@ -110,7 +110,7 @@ export default function PayrollPayslipsPage() {
         text: 'Your browser may ask to allow multiple file downloads for batch PDF generation.',
         icon: 'question',
         showCancelButton: true,
-        confirmButtonColor: '#0D9488',
+        confirmButtonColor: 'var(--color-primary)',
         confirmButtonText: 'Start Download',
       });
       if (!conf.isConfirmed) return;
@@ -144,7 +144,7 @@ export default function PayrollPayslipsPage() {
         <PageBanner
           title={`Payslips — ${MONTH_NAMES[month - 1]} ${year}`}
           subtitle={`${organization?.name || 'Organization'} — Preview, Trace Calculation Breakdowns & Download PDF Payslips`}
-          icon={<i className="fas fa-file-invoice-dollar text-[#0D9488]" />}
+          icon={<i className="fas fa-file-invoice-dollar text-primary" />}
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <PayrollPeriodPicker month={month} year={year} onChange={setMonthYear} />
@@ -152,7 +152,7 @@ export default function PayrollPayslipsPage() {
                 <button
                   type="button"
                   onClick={() => PayrollExportService.exportPayrollRegisterExcel(run, runEmployees)}
-                  className="px-3.5 py-2 rounded-xl bg-white hover:bg-[#F4FBF9] border border-[#E2F2EE] text-[#0D9488] text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-white hover:bg-primary-50 border border-primary-100 text-primary text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer"
                 >
                   <i className="fas fa-file-excel" />
                   <span>Register (.xlsx)</span>
@@ -216,7 +216,7 @@ export default function PayrollPayslipsPage() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search employee name, ID or dept..."
-                  className="w-full pl-8 pr-3 py-1.5 text-xs border border-neutral-200 rounded-lg focus:outline-none focus:border-[#0D9488]"
+                  className="w-full pl-8 pr-3 py-1.5 text-xs border border-neutral-200 rounded-lg focus:outline-none focus:border-primary"
                 />
               </div>
 
@@ -250,7 +250,7 @@ export default function PayrollPayslipsPage() {
               disabled={
                 Boolean(batchProgress) || filtered.filter((e) => e.status !== 'on_hold').length === 0
               }
-              className="px-3.5 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <i className={`fas ${batchProgress ? 'fa-spinner fa-spin' : 'fa-file-pdf'}`} />
               <span>
@@ -266,12 +266,12 @@ export default function PayrollPayslipsPage() {
         <div className="bg-white rounded-xl border border-neutral-200/80 shadow-2xs overflow-hidden">
           {loadingDetail ? (
             <div className="p-8 text-center text-xs text-neutral-500">
-              <i className="fas fa-spinner fa-spin mr-2 text-[#0D9488]" />
+              <i className="fas fa-spinner fa-spin mr-2 text-primary" />
               Loading payslips for {MONTH_NAMES[month - 1]} {year}...
             </div>
           ) : !run || runEmployees.length === 0 ? (
             <div className="p-10 text-center space-y-3 text-xs text-neutral-500">
-              <i className="fas fa-file-invoice text-3xl text-[#0D9488]" />
+              <i className="fas fa-file-invoice text-3xl text-primary" />
               <div className="text-sm font-bold text-neutral-900">
                 No Payslips Generated for {MONTH_NAMES[month - 1]} {year}
               </div>
@@ -281,7 +281,7 @@ export default function PayrollPayslipsPage() {
               <button
                 type="button"
                 onClick={() => navigate(buildPayrollPath('/hrms/payroll/monthly-run', month, year))}
-                className="px-4 py-2 rounded-xl bg-[#0D9488] text-white font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-primary text-white font-semibold cursor-pointer"
               >
                 Open Monthly Run →
               </button>
@@ -290,7 +290,7 @@ export default function PayrollPayslipsPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#F4FBF9] border-b border-[#E2F2EE] text-[11px] font-bold uppercase tracking-wider text-neutral-600">
+                  <tr className="bg-primary-50 border-b border-primary-100 text-[11px] font-bold uppercase tracking-wider text-neutral-600">
                     <th className="py-2.5 px-3.5">Employee</th>
                     <th className="py-2.5 px-3 text-center">Paid / LOP Days</th>
                     <th className="py-2.5 px-3 text-right">Earned Gross</th>
@@ -313,7 +313,7 @@ export default function PayrollPayslipsPage() {
                         </div>
                       </td>
                       <td className="py-2.5 px-3 text-center font-mono">
-                        <span className="font-bold text-[#0D9488]">{row.paid_days}</span> /{' '}
+                        <span className="font-bold text-primary">{row.paid_days}</span> /{' '}
                         {row.days_in_month}
                         {row.lop_days > 0 && (
                           <span className="ml-1 text-rose-600 font-bold">({row.lop_days} LOP)</span>
@@ -348,7 +348,7 @@ export default function PayrollPayslipsPage() {
                           <button
                             type="button"
                             onClick={() => setPreviewRunEmpId(row.id)}
-                            className="px-2.5 py-1 rounded-lg bg-[#F4FBF9] hover:bg-[#E7F7F3] border border-[#E2F2EE] text-[#0D9488] text-[11px] font-semibold cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg bg-primary-50 hover:bg-primary-100 border border-primary-100 text-primary-700 text-[11px] font-semibold cursor-pointer"
                           >
                             <i className="fas fa-eye mr-1" />
                             Preview

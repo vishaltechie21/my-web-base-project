@@ -1,35 +1,17 @@
 import type { ReactNode } from 'react'
-import { useEffect, useState } from 'react'
-import { ThemeContext, type Theme } from '@shared/hooks/theme-context'
+import { useState } from 'react'
+import { ThemeContext } from '@shared/hooks/theme-context'
+import { applyAccent, readStoredAccent, storeAccent } from '@shared/theme/accent'
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(() => {
-    const savedTheme = localStorage.getItem('crm-theme') as Theme | null
-    return savedTheme || 'default'
-  })
+  // main.tsx has already applied this color before the first render.
+  const [accent, setAccentState] = useState(readStoredAccent)
 
-  const setTheme = (newTheme: Theme) => {
-    setThemeState(newTheme)
-    localStorage.setItem('crm-theme', newTheme)
+  const setAccent = (hex: string) => {
+    setAccentState(hex)
+    applyAccent(hex)
+    storeAccent(hex)
   }
 
-  const toggleTheme = () => {
-    const newTheme = theme === 'default' ? 'aurora' : 'default'
-    setTheme(newTheme)
-  }
-
-  useEffect(() => {
-    const root = window.document.documentElement
-    root.classList.remove('theme-aurora')
-
-    if (theme === 'aurora') {
-      root.classList.add('theme-aurora')
-    }
-  }, [theme])
-
-  return (
-    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>
-      {children}
-    </ThemeContext.Provider>
-  )
+  return <ThemeContext.Provider value={{ accent, setAccent }}>{children}</ThemeContext.Provider>
 }

@@ -433,7 +433,11 @@ export default function PatientDetailPage() {
             {hasPermission('manage_hospital_appointments') && (
               <button
                 type="button"
-                onClick={() => navigate('/hospital/appointments?mode=entry')}
+                onClick={() =>
+                  navigate('/hospital/appointments?mode=entry', {
+                    state: { prefillPatient: patient },
+                  })
+                }
                 className={SECONDARY_BUTTON_CLASS}
               >
                 <i className="fa-solid fa-calendar-plus text-[11px]" aria-hidden />
@@ -629,7 +633,11 @@ export default function PatientDetailPage() {
               title="No appointments yet"
               description="This patient has not been booked in for a consultation."
               actionLabel="Book Appointment"
-              onAction={() => navigate('/hospital/appointments')}
+              onAction={() =>
+                navigate('/hospital/appointments?mode=entry', {
+                  state: { prefillPatient: patient },
+                })
+              }
             />
           }
         />

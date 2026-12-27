@@ -126,7 +126,7 @@ export default function PropertyAnalyticsDetail() {
                <div>
                   <h4 className="text-3xl font-black text-primary mb-2 leading-tight">{property.title}</h4>
                   <p className="text-neutral-500 text-lg flex items-center">
-                    <i className="fas fa-map-marker-alt mr-2 text-primary/60" />
+                    <i className="fas fa-map-marker-alt mr-2 text-primary" />
                     {property.location}
                   </p>
                </div>
@@ -216,21 +216,21 @@ export default function PropertyAnalyticsDetail() {
                <div className="grid grid-cols-3 gap-6 bg-neutral-50 p-6 rounded-2xl border border-neutral-100">
                   <div className="text-center group">
                     <div className="w-12 h-12 bg-white rounded-xl flex items-center justify-center mx-auto mb-3 shadow-sm border group-hover:scale-110 transition-transform">
-                      <i className="fas fa-bed text-primary/60 text-xl" />
+                      <i className="fas fa-bed text-primary text-xl" />
                     </div>
                     <p className="text-neutral-900 font-black text-xl leading-none mb-1">{property.bedrooms || 0}</p>
                     <p className="text-neutral-400 text-[9px] uppercase font-bold tracking-[0.2em]">Beds</p>
                   </div>
                   <div className="text-center group">
                     <div className="w-12 h-12 bg-white rounded-xl flex items-center justify-center mx-auto mb-3 shadow-sm border group-hover:scale-110 transition-transform">
-                      <i className="fas fa-bath text-primary/60 text-xl" />
+                      <i className="fas fa-bath text-primary text-xl" />
                     </div>
                     <p className="text-neutral-900 font-black text-xl leading-none mb-1">{property.bathrooms || 0}</p>
                     <p className="text-neutral-400 text-[9px] uppercase font-bold tracking-[0.2em]">Baths</p>
                   </div>
                   <div className="text-center group">
                     <div className="w-12 h-12 bg-white rounded-xl flex items-center justify-center mx-auto mb-3 shadow-sm border group-hover:scale-110 transition-transform">
-                      <i className="fas fa-ruler-combined text-primary/60 text-xl" />
+                      <i className="fas fa-ruler-combined text-primary text-xl" />
                     </div>
                     <p className="text-neutral-900 font-black text-xl leading-none mb-1">{property.size_sqft?.toLocaleString() || 'N/A'}</p>
                     <p className="text-neutral-400 text-[9px] uppercase font-bold tracking-[0.2em]">Sq.Ft</p>
@@ -249,7 +249,7 @@ export default function PropertyAnalyticsDetail() {
                     <div className="space-y-8">
                       <div className="flex justify-between items-end border-b border-white/10 pb-4">
                          <div>
-                            <span className="text-neutral-400 text-[10px] uppercase font-bold tracking-[0.3em] block mb-1">Total Reach</span>
+                            <span className="text-neutral-300 text-[10px] uppercase font-bold tracking-[0.3em] block mb-1">Total Reach</span>
                             <span className="text-neutral-500 text-xs italic">Unique platform views</span>
                          </div>
                          <span className="text-4xl font-black text-primary leading-none tracking-tighter">{property.views.toLocaleString()}</span>
@@ -257,7 +257,7 @@ export default function PropertyAnalyticsDetail() {
                       
                       <div className="flex justify-between items-end group/score cursor-help relative">
                          <div>
-                            <span className="text-neutral-400 text-[10px] uppercase font-bold tracking-[0.3em] block mb-1">System Popularity</span>
+                            <span className="text-neutral-300 text-[10px] uppercase font-bold tracking-[0.3em] block mb-1">System Popularity</span>
                             <span className="text-neutral-500 text-xs italic">Algorithmic weight score</span>
                          </div>
                          <div className="flex flex-col items-end">
@@ -272,7 +272,7 @@ export default function PropertyAnalyticsDetail() {
                             <div className="flex justify-between text-neutral-300"><span>View Listing</span><span className="text-success font-bold">+1 pt</span></div>
                             <div className="flex justify-between text-neutral-300"><span>Target Save</span><span className="text-success font-bold">+5 pts</span></div>
                             <div className="flex justify-between text-neutral-300"><span>Lead Inquiry</span><span className="text-success font-bold">+10 pts</span></div>
-                            <div className="flex justify-between pt-2 border-t border-white/10 italic text-neutral-400">
+                            <div className="flex justify-between pt-2 border-t border-white/10 italic text-neutral-300">
                                <span>Admin Boost</span>
                                <span className="text-primary font-bold">{property.admin_boost || 0}</span>
                             </div>

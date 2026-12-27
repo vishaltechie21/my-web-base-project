@@ -70,7 +70,7 @@ export interface SignedQuantityProps {
 export function SignedQuantity({ quantity, unit }: SignedQuantityProps) {
   const value = Number(quantity) || 0;
   const tone =
-    value > 0 ? 'text-emerald-600' : value < 0 ? 'text-rose-600' : 'text-neutral-500';
+    value > 0 ? 'text-emerald-700' : value < 0 ? 'text-rose-700' : 'text-neutral-500';
   return (
     <span className={`whitespace-nowrap font-mono text-[12px] font-bold ${tone}`}>
       {formatSignedQuantity(value)}

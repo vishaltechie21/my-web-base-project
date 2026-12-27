@@ -2241,7 +2241,7 @@ export default function AddOrganization() {
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {organization.features.map((f, i) => (
-                    <span key={i} className="inline-flex items-center px-2 py-1 rounded-md bg-primary-light text-primary-dark text-xs font-medium">
+                    <span key={i} className="inline-flex items-center px-2 py-1 rounded-md bg-primary-light text-primary-700 text-xs font-medium">
                       <i className={`${FEATURE_ICONS[f]} mr-1`}></i>
                       {f.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
                     </span>

@@ -309,7 +309,8 @@ export class HospitalAppointmentController {
       const appointment = await HospitalAppointmentService.changeStatus(
         scope.organizationId,
         id,
-        action
+        action,
+        scope.userId
       );
 
       res.json({ success: true, data: appointment });

@@ -364,7 +364,7 @@ export default function SalaryAssignmentsTab({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search employee name, ID, dept, or structure..."
-            className="w-full pl-8 pr-3 py-1.5 text-xs sm:text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0D9488]/20 focus:border-[#0D9488]"
+            className="w-full pl-8 pr-3 py-1.5 text-xs sm:text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
           />
         </div>
 
@@ -381,7 +381,7 @@ export default function SalaryAssignmentsTab({
                   setAssignModalOpen(true);
                 }}
                 disabled={structures.length === 0}
-                className="px-3 py-1.5 rounded-lg border border-[#E2F2EE] bg-[#F4FBF9] text-[#0D9488] hover:bg-[#E7F7F3] text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-3 py-1.5 rounded-lg border border-primary-100 bg-primary-50 text-primary-700 hover:bg-primary-100 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <i className="fas fa-users" />
                 <span>Bulk Assign Unassigned ({stats.unassigned})</span>
@@ -398,7 +398,7 @@ export default function SalaryAssignmentsTab({
                 setAssignModalOpen(true);
               }}
               disabled={structures.length === 0}
-              className="px-3.5 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50"
+              className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50"
             >
               <i className="fas fa-plus" />
               <span>Assign / Revise Salary</span>
@@ -411,7 +411,7 @@ export default function SalaryAssignmentsTab({
       <div className="bg-white rounded-xl border border-neutral-200/80 shadow-2xs overflow-hidden">
         {isLoading || loadingRoster ? (
           <div className="p-8 text-center text-xs text-neutral-500">
-            <i className="fas fa-spinner fa-spin mr-2 text-[#0D9488]" />
+            <i className="fas fa-spinner fa-spin mr-2 text-primary" />
             Loading employee salary assignments...
           </div>
         ) : filteredRows.length === 0 ? (
@@ -422,7 +422,7 @@ export default function SalaryAssignmentsTab({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#F4FBF9] border-b border-[#E2F2EE] text-[11px] font-bold uppercase tracking-wider text-neutral-600">
+                <tr className="bg-primary-50 border-b border-primary-100 text-[11px] font-bold uppercase tracking-wider text-neutral-600">
                   <th className="py-2.5 px-3.5">Employee</th>
                   <th className="py-2.5 px-3">Assigned Structure</th>
                   <th className="py-2.5 px-3">Compensation</th>
@@ -457,7 +457,7 @@ export default function SalaryAssignmentsTab({
                               {assignment.structure?.name || 'Custom Structure'}
                             </div>
                             {assignment.overrides && assignment.overrides.length > 0 && (
-                              <span className="text-[10px] text-[#0D9488] font-medium">
+                              <span className="text-[10px] text-primary font-medium">
                                 +{assignment.overrides.length} employee override
                                 {assignment.overrides.length > 1 ? 's' : ''}
                               </span>
@@ -588,7 +588,7 @@ export default function SalaryAssignmentsTab({
                               }}
                               disabled={structures.length === 0}
                               title={assignment ? 'Edit Assignment' : 'Assign Salary'}
-                              className="px-2.5 py-1 rounded-lg border border-[#E2F2EE] bg-[#F4FBF9] hover:bg-[#E7F7F3] text-[#0D9488] text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                              className="px-2.5 py-1 rounded-lg border border-primary-100 bg-primary-50 hover:bg-primary-100 text-primary-700 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
                             >
                               {assignment ? 'Revise / Edit' : 'Assign'}
                             </button>

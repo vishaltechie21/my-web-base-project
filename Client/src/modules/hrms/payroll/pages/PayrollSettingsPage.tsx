@@ -38,7 +38,7 @@ export default function PayrollSettingsPage() {
         <PageBanner
           title="Payroll Settings"
           subtitle={`${organization?.name || 'Organization'} — Statutory Slabs (PF, ESI, PT), Pay Rules & Payslip Template`}
-          icon={<i className="fas fa-cog text-[#0D9488]" />}
+          icon={<i className="fas fa-cog text-primary" />}
         />
 
         {!canConfigurePayroll && (

@@ -424,7 +424,7 @@ export default function TaskDetailsModal({
           <button
             type="button"
             onClick={action.onClick}
-            className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-semibold text-primary border border-primary rounded-lg hover:bg-primary/10 transition-colors duration-200"
+            className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-semibold text-primary-700 border border-primary rounded-lg hover:bg-primary/10 transition-colors duration-200"
           >
             <i className="fas fa-external-link-alt text-[10px]"></i>
             {action.label}

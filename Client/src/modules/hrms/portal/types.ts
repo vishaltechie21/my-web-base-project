@@ -7,13 +7,37 @@ export interface PortalGeneralBranding {
   support_email: string
 }
 
+export type EssModuleKey =
+  | 'attendance'
+  | 'leaves'
+  | 'payslips'
+  | 'documents'
+  | 'helpdesk'
+  | 'directory'
+  | 'policies'
+  | 'requests'
+  | 'resignation'
+  | 'loans'
+  | 'tasks'
+  | 'appraisal'
+  | 'team'
+  | 'approvals'
+
 export interface PortalModulesAccess {
   attendance: boolean
   leaves: boolean
-  payslips: boolean // Kept as false / hidden placeholder as per rules
+  payslips: boolean
   documents: boolean
   helpdesk: boolean
   directory: boolean
+  policies?: boolean
+  requests?: boolean
+  resignation?: boolean
+  loans?: boolean
+  tasks?: boolean
+  appraisal?: boolean
+  team?: boolean
+  approvals?: boolean
   role_matrix: Record<string, string[]>
 }
 
@@ -39,6 +63,7 @@ export interface PolicyDocument {
   category: string
   department?: string
   file_url: string
+  file_name?: string
   file_size?: number
   version: string
   is_mandatory?: boolean
@@ -46,7 +71,9 @@ export interface PolicyDocument {
   published_at?: string
   effective_date?: string
   acknowledged?: boolean
-  acknowledged_at?: string
+  acknowledged_at?: string | null
+  acknowledgement_count?: number
+  created_at?: string
 }
 
 export interface PortalHelpdeskNotifications {
@@ -55,6 +82,8 @@ export interface PortalHelpdeskNotifications {
   default_assignee_role: string
   email_notifications: boolean
   in_app_notifications: boolean
+  allow_anonymous_grievance?: boolean
+  grievance_sla_hours?: Record<'received' | 'investigation' | 'resolution' | 'satisfied', number>
 }
 
 export interface PortalDashboardWidgets {
@@ -64,6 +93,28 @@ export interface PortalDashboardWidgets {
   show_who_is_on_leave: boolean
   show_quick_links: boolean
   show_holidays: boolean
+  show_latest_payslip?: boolean
+}
+
+export interface PortalDpdpConfig {
+  enabled: boolean
+  notice_version: string
+  notice_text: string
+}
+
+export interface PortalPunchGeofence {
+  enabled: boolean
+  site_name: string
+  latitude: number | null
+  longitude: number | null
+  radius_meters: number
+  max_accuracy_meters: number
+  outside_policy: 'BLOCK' | 'ALLOW_WITH_REASON' | 'WARN'
+}
+
+export interface PortalSecurityPolicy {
+  pw_min_length: number
+  pw_min_classes: number
 }
 
 export interface PortalSettingsMap {
@@ -73,6 +124,9 @@ export interface PortalSettingsMap {
   announcements_policies: PortalAnnouncementsPolicies
   helpdesk_notifications: PortalHelpdeskNotifications
   dashboard_widgets: PortalDashboardWidgets
+  dpdp_config?: PortalDpdpConfig
+  punch_geofence?: PortalPunchGeofence
+  security_policy?: PortalSecurityPolicy
 }
 
 export interface PortalAuditLogEntry {

@@ -564,7 +564,7 @@ export default function TodayAttendanceManagement() {
                             <div className="text-sm font-semibold text-primary">{attendanceCount} / {totalDays} days</div>
                             <button
                               onClick={() => handleEditDays(employee.id, employee.name || 'Employee', attendanceCount, totalDays)}
-                              className="text-primary hover:text-primary/80 transition-colors"
+                              className="text-primary hover:text-primary-dark transition-colors"
                               title="Edit Days"
                             >
                               <i className="fas fa-edit text-xs"></i>

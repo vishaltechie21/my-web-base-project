@@ -382,9 +382,9 @@ export default function RecruitmentDetail() {
                               <i className="fas fa-asterisk text-[8px] text-red-400 ml-1" title="Mandatory"></i>
                             )}
                           </h3>
-                          {isCurr && !isRejected && <span className="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[10px] font-bold border border-primary/20">Current</span>}
+                          {isCurr && !isRejected && <span className="px-2 py-0.5 rounded-md bg-primary/10 text-primary-700 text-[10px] font-bold border border-primary/20">Current</span>}
                           {isCurr && isRejected && <span className="px-2 py-0.5 rounded-md bg-red-50 text-red-500 text-[10px] font-bold border border-red-200">Rejected Here</span>}
-                          {isSelected && !isCurr && <i className="fas fa-chevron-right text-primary/40 text-xs"></i>}
+                          {isSelected && !isCurr && <i className="fas fa-chevron-right text-primary text-xs"></i>}
                         </div>
                         <p className="text-xs text-neutral-400 mt-0.5 font-medium">
                           {isComp ? `Completed: ${new Date(s.completed_at!).toLocaleDateString('en-IN', { month: 'short', day: '2-digit' })}` 
@@ -601,7 +601,7 @@ export default function RecruitmentDetail() {
                         >
                           <i className="fas fa-download"></i>
                         </button>
-                        <div className="w-8 h-8 rounded-full flex items-center justify-center text-neutral-400 group-hover:text-primary group-hover:bg-primary/10 transition-colors">
+                        <div className="w-8 h-8 rounded-full flex items-center justify-center text-neutral-400 group-hover:text-primary-700 group-hover:bg-primary/10 transition-colors">
                           <i className="fas fa-eye"></i>
                         </div>
                       </div>

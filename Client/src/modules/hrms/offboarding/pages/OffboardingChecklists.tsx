@@ -279,7 +279,7 @@ export default function OffboardingChecklists() {
                   <button
                     type="button"
                     onClick={addItem}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-4 py-2 text-sm font-medium text-primary hover:bg-primary/20 transition-colors cursor-pointer"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-4 py-2 text-sm font-medium text-primary-700 hover:bg-primary/20 transition-colors cursor-pointer"
                   >
                     <i className="fas fa-plus" aria-hidden="true"></i>
                     Add Item
@@ -361,7 +361,7 @@ export default function OffboardingChecklists() {
                       <h3 className="font-semibold text-neutral-900 text-sm sm:text-base break-words">
                         {checklist.name}{' '}
                         {checklist.is_default && (
-                          <span className="ml-1.5 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                          <span className="ml-1.5 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary-700">
                             Default
                           </span>
                         )}
@@ -382,7 +382,7 @@ export default function OffboardingChecklists() {
                     <button
                       type="button"
                       onClick={() => handleEdit(checklist)}
-                      className="text-xs bg-primary/10 text-primary px-2.5 py-1.5 rounded-md hover:bg-primary/20 cursor-pointer font-medium"
+                      className="text-xs bg-primary/10 text-primary-700 px-2.5 py-1.5 rounded-md hover:bg-primary/20 cursor-pointer font-medium"
                     >
                       <i className="fas fa-edit mr-1"></i> Edit
                     </button>

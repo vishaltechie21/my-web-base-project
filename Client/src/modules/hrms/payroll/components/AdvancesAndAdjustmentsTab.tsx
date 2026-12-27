@@ -258,12 +258,12 @@ export default function AdvancesAndAdjustmentsTab({
     <div className="space-y-4">
       {/* Sub-tab Switcher & Period Selector */}
       <div className="bg-white rounded-xl border border-neutral-200/80 p-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
-        <div className="inline-flex rounded-xl bg-[#F4FBF9] border border-[#E2F2EE] p-1">
+        <div className="inline-flex rounded-xl bg-primary-50 border border-primary-100 p-1">
           <button
             type="button"
             onClick={() => setSubTab('loans')}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
-              subTab === 'loans' ? 'bg-[#0D9488] text-white shadow-2xs' : 'text-neutral-700'
+              subTab === 'loans' ? 'bg-primary text-white shadow-2xs' : 'text-neutral-700'
             }`}
           >
             <i className="fas fa-hand-holding-usd" />
@@ -273,7 +273,7 @@ export default function AdvancesAndAdjustmentsTab({
             type="button"
             onClick={() => setSubTab('adjustments')}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
-              subTab === 'adjustments' ? 'bg-[#0D9488] text-white shadow-2xs' : 'text-neutral-700'
+              subTab === 'adjustments' ? 'bg-primary text-white shadow-2xs' : 'text-neutral-700'
             }`}
           >
             <i className="fas fa-sliders-h" />
@@ -317,7 +317,7 @@ export default function AdvancesAndAdjustmentsTab({
                 setLoanStartYear(year);
                 setLoanModalOpen(true);
               }}
-              className="px-3.5 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <i className="fas fa-plus" />
               <span>Issue Advance / Loan</span>
@@ -328,7 +328,7 @@ export default function AdvancesAndAdjustmentsTab({
             <button
               type="button"
               onClick={() => setAdjModalOpen(true)}
-              className="px-3.5 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <i className="fas fa-plus" />
               <span>Add Monthly Adjustment</span>
@@ -373,7 +373,7 @@ export default function AdvancesAndAdjustmentsTab({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-[#F4FBF9] border-b border-[#E2F2EE] text-[11px] font-bold uppercase tracking-wider text-neutral-600">
+                    <tr className="bg-primary-50 border-b border-primary-100 text-[11px] font-bold uppercase tracking-wider text-neutral-600">
                       <th className="py-2.5 px-3.5">Employee</th>
                       <th className="py-2.5 px-3">Principal</th>
                       <th className="py-2.5 px-3">Monthly EMI</th>
@@ -401,7 +401,7 @@ export default function AdvancesAndAdjustmentsTab({
                           <td className="py-2.5 px-3 font-mono font-semibold">
                             ₹{loan.principal.toLocaleString('en-IN')}
                           </td>
-                          <td className="py-2.5 px-3 font-mono font-semibold text-[#0D9488]">
+                          <td className="py-2.5 px-3 font-mono font-semibold text-primary">
                             ₹{loan.emi.toLocaleString('en-IN')}/mo
                           </td>
                           <td className="py-2.5 px-3 min-w-[160px]">
@@ -413,7 +413,7 @@ export default function AdvancesAndAdjustmentsTab({
                             </div>
                             <div className="w-full h-1.5 bg-neutral-100 rounded-full overflow-hidden">
                               <div
-                                className="h-full bg-[#0D9488] rounded-full"
+                                className="h-full bg-primary rounded-full"
                                 style={{ width: `${pct}%` }}
                               />
                             </div>
@@ -440,7 +440,7 @@ export default function AdvancesAndAdjustmentsTab({
                                 type="button"
                                 onClick={() => setRepaymentLoan(loan)}
                                 title="Repayment Ledger"
-                                className="px-2 py-1 rounded-lg bg-[#F4FBF9] text-[#0D9488] border border-[#E2F2EE] text-[11px] font-semibold cursor-pointer"
+                                className="px-2 py-1 rounded-lg bg-primary-50 text-primary border border-primary-100 text-[11px] font-semibold cursor-pointer"
                               >
                                 Ledger
                               </button>
@@ -518,7 +518,7 @@ export default function AdvancesAndAdjustmentsTab({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-[#F4FBF9] border-b border-[#E2F2EE] text-[11px] font-bold uppercase tracking-wider text-neutral-600">
+                    <tr className="bg-primary-50 border-b border-primary-100 text-[11px] font-bold uppercase tracking-wider text-neutral-600">
                       <th className="py-2.5 px-3.5">Employee</th>
                       <th className="py-2.5 px-3">Adjustment Label & Reason</th>
                       <th className="py-2.5 px-3">Type</th>

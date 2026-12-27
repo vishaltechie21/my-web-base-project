@@ -209,7 +209,6 @@ export default function DoctorListPage() {
         entry={
           <AddDoctorModal
             isOpen
-            departments={departments}
             existingDoctorUserIds={knownDoctorUserIds}
             onClose={entry.close}
             onCreated={(doctor) => {

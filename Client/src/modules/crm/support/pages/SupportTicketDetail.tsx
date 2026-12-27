@@ -289,7 +289,7 @@ export default function SupportTicketDetail() {
 
   const getToneClasses = (tone: TimelineItem["tone"]) => {
     const tones = {
-      primary: "bg-primary/10 text-primary",
+      primary: "bg-primary/10 text-primary-700",
       info: "bg-info/10 text-info",
       success: "bg-success/10 text-success",
       warning: "bg-warning/10 text-warning",
@@ -495,7 +495,7 @@ export default function SupportTicketDetail() {
     return (
       <div className="mx-auto flex w-full max-w-7xl items-center justify-center px-4 py-20 sm:px-6 lg:px-8">
         <div className="text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary-700">
             <i className="fas fa-spinner fa-spin text-2xl"></i>
           </div>
           <p className="text-lg font-medium text-neutral-700">
@@ -552,7 +552,7 @@ export default function SupportTicketDetail() {
             <div className="mb-3 flex flex-wrap items-center gap-2">
               {getStatusBadge(ticket.status)}
               {getPriorityBadge(ticket.priority)}
-              <span className="inline-flex items-center rounded-md bg-primary/10 px-3 py-1 text-[11px] font-semibold tracking-wide text-primary">
+              <span className="inline-flex items-center rounded-md bg-primary/10 px-3 py-1 text-[11px] font-semibold tracking-wide text-primary-700">
                 {ticket.ticket_number}
               </span>
             </div>
@@ -629,7 +629,7 @@ export default function SupportTicketDetail() {
         <div className="space-y-6">
           <div className="rounded-xl border border-primary/15 bg-primary/5 p-5">
             <div className="mb-4 flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary-700">
                 <i className="fas fa-user text-lg"></i>
               </div>
               <div>
@@ -985,7 +985,7 @@ export default function SupportTicketDetail() {
                 <h3 className="text-lg font-semibold text-neutral-900">Conversation</h3>
                 <p className="text-sm text-neutral-500">Reply and track all ticket communication here.</p>
               </div>
-              <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+              <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary-700">
                 {ticket.messages.length} message{ticket.messages.length === 1 ? '' : 's'}
               </span>
             </div>
@@ -995,7 +995,7 @@ export default function SupportTicketDetail() {
             {ticket.messages.length === 0 ? (
               <div className="flex h-full min-h-[320px] items-center justify-center">
                 <div className="text-center">
-                  <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary-700">
                     <i className="fas fa-comments text-xl"></i>
                   </div>
                   <p className="text-base font-medium text-neutral-700">No messages yet</p>

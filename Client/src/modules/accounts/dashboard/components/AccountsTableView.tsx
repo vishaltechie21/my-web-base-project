@@ -211,7 +211,7 @@ export function AccountsTableView<T extends Record<string, any>>({
                       <button
                         type="button"
                         onClick={onEmptyAction}
-                        className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-primary/90 cursor-pointer"
+                        className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-primary-dark cursor-pointer"
                       >
                         {emptyActionLabel}
                       </button>

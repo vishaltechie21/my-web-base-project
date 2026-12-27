@@ -5,11 +5,15 @@ import { Modal } from '@shared/components/ui/Modal';
 import { FormActions } from '@shared/components/ui/FormActions';
 import {
   hospitalAppointmentApi,
+  hospitalPatientApi,
+  hospitalPharmacyApi,
   hospitalPrescriptionApi,
 } from '@shared/api/hospitalApi';
 import type {
   HmsAppointment,
   HmsDoctor,
+  HmsInventoryItem,
+  HmsPatient,
   HmsPrescription,
   HmsPrescriptionStatus,
 } from '@hospital/types';
@@ -24,7 +28,11 @@ import {
   type PrescriptionItemInput,
 } from './medicationRows';
 import { formatDate, todayInputValue } from './prescriptionFormat';
-import { doctorIdentity } from '@hospital/doctors/components/doctorFormat';
+import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
+import DoctorSelect from '@hospital/shared/components/selects/DoctorSelect';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { prescriptionSchema } from '@hospital/shared/validation/schemas';
 
 interface PrescriptionFormModalProps {
   isOpen: boolean;
@@ -117,8 +125,47 @@ export default function PrescriptionFormModal({
   const [header, setHeader] = useState<HeaderFormState>(emptyHeader);
   const [rows, setRows] = useState<MedicationRow[]>([emptyMedicationRow()]);
   const [patientLabel, setPatientLabel] = useState<string | null>(null);
+  const [selectedPatient, setSelectedPatient] = useState<HmsPatient | null>(null);
+  const [inventoryItems, setInventoryItems] = useState<HmsInventoryItem[]>([]);
   const [appointments, setAppointments] = useState<HmsAppointment[]>([]);
   const [saving, setSaving] = useState(false);
+
+  // Load pharmacy inventory items once when modal opens so prescriber sees stock & links item IDs
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    hospitalPharmacyApi
+      .listItems({ limit: 500, sortBy: 'name', sortOrder: 'asc' })
+      .then((res) => {
+        if (!cancelled) setInventoryItems(res?.data ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setInventoryItems([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
+
+  // Load full patient profile for allergy, chronic condition & current medications safety banner
+  useEffect(() => {
+    if (!isOpen || !header.patient_id) {
+      setSelectedPatient(null);
+      return;
+    }
+    let cancelled = false;
+    hospitalPatientApi
+      .getById(header.patient_id)
+      .then((p) => {
+        if (!cancelled) setSelectedPatient(p);
+      })
+      .catch(() => {
+        if (!cancelled) setSelectedPatient(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, header.patient_id]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -159,6 +206,12 @@ export default function PrescriptionFormModal({
     void loadAppointments(header.patient_id);
   }, [isOpen, header.patient_id, loadAppointments]);
 
+  const validation = useFormValidation(prescriptionSchema, {
+    'prescription-patient': header.patient_id,
+    'prescription-date': header.prescribed_on,
+    'prescription-follow-up': header.follow_up_days,
+  }, isOpen);
+
   if (!isOpen) return null;
 
   const patch = (changes: Partial<HeaderFormState>) => setHeader({ ...header, ...changes });
@@ -166,23 +219,12 @@ export default function PrescriptionFormModal({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!header.patient_id) {
-      toast.error('Select a patient');
-      return;
-    }
+    if (!validation.validate()) return;
 
-    let followUpDays: number | null = null;
-    if (header.follow_up_days.trim() !== '') {
-      const parsed = Number(header.follow_up_days.trim());
-      // The database refuses a follow-up of zero days, so blank means "none".
-      if (!Number.isInteger(parsed) || parsed < 1 || parsed > 3650) {
-        toast.error('Follow-up must be a whole number of days between 1 and 3650');
-        return;
-      }
-      followUpDays = parsed;
-    }
+    // Blank means none.
+    const followUpDays = header.follow_up_days.trim() ? Number(header.follow_up_days) : null;
 
-    const itemsResult = medicationRowsToItems(rows);
+    const itemsResult = medicationRowsToItems(rows, header.status !== 'draft');
     if (!itemsResult.ok) {
       toast.error(itemsResult.error);
       return;
@@ -240,15 +282,45 @@ export default function PrescriptionFormModal({
         />
       }
     >
-      <form id="prescription-form" onSubmit={handleSubmit} className="space-y-4">
+      <Form unstyled errors={validation.errors} id="prescription-form" onSubmit={handleSubmit} className="space-y-4">
+          {selectedPatient &&
+            (selectedPatient.allergies ||
+              selectedPatient.chronic_conditions ||
+              selectedPatient.current_medications) && (
+              <div
+                role="alert"
+                className="rounded-xl border-2 border-rose-300 bg-rose-50 p-3.5 text-xs text-rose-900 space-y-1.5"
+              >
+                <p className="font-bold uppercase tracking-wide text-rose-700 flex items-center gap-1.5">
+                  <i className="fa-solid fa-triangle-exclamation" aria-hidden />
+                  Patient Clinical Alerts
+                </p>
+                {selectedPatient.allergies && (
+                  <p>
+                    <strong>Allergies:</strong> {selectedPatient.allergies}
+                  </p>
+                )}
+                {selectedPatient.chronic_conditions && (
+                  <p>
+                    <strong>Chronic conditions:</strong> {selectedPatient.chronic_conditions}
+                  </p>
+                )}
+                {selectedPatient.current_medications && (
+                  <p>
+                    <strong>Current medications:</strong> {selectedPatient.current_medications}
+                  </p>
+                )}
+              </div>
+            )}
           <section className="space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wide text-neutral-500">
               Consultation
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <FormField label="Patient" required className="sm:col-span-2">
+              <FormField label="Patient" required htmlFor="prescription-patient" className="sm:col-span-2">
                 <PatientPicker
+                  inputId="prescription-patient"
                   value={header.patient_id}
                   initialLabel={patientLabel}
                   disabled={saving || Boolean(prescription)}
@@ -260,21 +332,14 @@ export default function PrescriptionFormModal({
               </FormField>
 
               <FormField label="Doctor" htmlFor="prescription-doctor">
-                <select
+                <DoctorSelect
                   id="prescription-doctor"
                   value={header.doctor_id}
                   disabled={saving}
-                  onChange={(e) => patch({ doctor_id: e.target.value })}
-                  className={INPUT_CLASS}
-                >
-                  <option value="">Not recorded</option>
-                  {doctors.map((doctor) => (
-                    <option key={doctor.id} value={doctor.id}>
-                      {doctorIdentity(doctor).name}
-                      {doctor.specialization ? ` — ${doctor.specialization}` : ''}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(value) => patch({ doctor_id: value })}
+                  restrictTo={doctors.map((doctor) => doctor.id)}
+                  emptyLabel="Not recorded"
+                />
               </FormField>
 
               <FormField
@@ -286,20 +351,18 @@ export default function PrescriptionFormModal({
                     : 'Pick a patient first'
                 }
               >
-                <select
+                <CreatableSelect
                   id="prescription-appointment"
+                  size="md"
                   value={header.appointment_id}
+                  onChange={(value) => patch({ appointment_id: value })}
+                  emptyLabel="Not linked"
                   disabled={saving || appointments.length === 0}
-                  onChange={(e) => patch({ appointment_id: e.target.value })}
-                  className={INPUT_CLASS}
-                >
-                  <option value="">Not linked</option>
-                  {appointments.map((appointment) => (
-                    <option key={appointment.id} value={appointment.id}>
-                      {appointment.appointment_no} · {formatDate(appointment.scheduled_at)}
-                    </option>
-                  ))}
-                </select>
+                  options={appointments.map((appointment) => ({
+                    value: appointment.id,
+                    label: `${appointment.appointment_no} · ${formatDate(appointment.scheduled_at)}`,
+                  }))}
+                />
               </FormField>
 
               <FormField label="Prescribed on" htmlFor="prescription-date">
@@ -314,18 +377,19 @@ export default function PrescriptionFormModal({
               </FormField>
 
               <FormField label="Status" htmlFor="prescription-status">
-                <select
+                <CreatableSelect
                   id="prescription-status"
+                  size="md"
                   value={header.status}
+                  onChange={(value) => patch({ status: value as HmsPrescriptionStatus })}
                   disabled={saving}
-                  onChange={(e) => patch({ status: e.target.value as HmsPrescriptionStatus })}
-                  className={INPUT_CLASS}
-                >
-                  <option value="draft">Draft</option>
-                  <option value="active">Active</option>
-                  <option value="completed">Completed</option>
-                  <option value="cancelled">Cancelled</option>
-                </select>
+                  options={[
+                    { value: 'draft', label: 'Draft' },
+                    { value: 'active', label: 'Active' },
+                    { value: 'completed', label: 'Completed' },
+                    { value: 'cancelled', label: 'Cancelled' },
+                  ]}
+                />
               </FormField>
 
               <FormField label="Diagnosis" htmlFor="prescription-diagnosis">
@@ -406,9 +470,15 @@ export default function PrescriptionFormModal({
           </section>
 
           <section>
-            <MedicationRowsEditor rows={rows} onChange={setRows} disabled={saving} />
+            <MedicationRowsEditor
+              rows={rows}
+              onChange={setRows}
+              disabled={saving}
+              inventoryItems={inventoryItems}
+              patientAllergies={selectedPatient?.allergies ?? null}
+            />
           </section>
-      </form>
+      </Form>
     </Modal>
   );
 }

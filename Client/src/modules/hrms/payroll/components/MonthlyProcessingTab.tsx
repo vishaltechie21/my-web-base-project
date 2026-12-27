@@ -166,7 +166,7 @@ export default function MonthlyProcessingTab({
         text: 'Locking prevents further edits, applies employee loan EMIs, and marks monthly adjustments as applied.',
         icon: 'question',
         showCancelButton: true,
-        confirmButtonColor: '#0D9488',
+        confirmButtonColor: 'var(--color-primary)',
         confirmButtonText: 'Lock Payroll Run',
       });
       if (!conf.isConfirmed) return;
@@ -333,7 +333,7 @@ export default function MonthlyProcessingTab({
               <button
                 type="button"
                 onClick={() => stepMonth(-1)}
-                className="w-8 h-8 rounded-lg border border-neutral-200 hover:bg-[#F4FBF9] flex items-center justify-center text-neutral-600 cursor-pointer"
+                className="w-8 h-8 rounded-lg border border-neutral-200 hover:bg-primary-50 flex items-center justify-center text-neutral-600 cursor-pointer"
               >
                 <i className="fas fa-chevron-left text-xs" />
               </button>
@@ -362,20 +362,20 @@ export default function MonthlyProcessingTab({
               <button
                 type="button"
                 onClick={() => stepMonth(1)}
-                className="w-8 h-8 rounded-lg border border-neutral-200 hover:bg-[#F4FBF9] flex items-center justify-center text-neutral-600 cursor-pointer"
+                className="w-8 h-8 rounded-lg border border-neutral-200 hover:bg-primary-50 flex items-center justify-center text-neutral-600 cursor-pointer"
               >
                 <i className="fas fa-chevron-right text-xs" />
               </button>
 
               {run && (
-                <span className="ml-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-[#F4FBF9] text-[#0D9488] border border-[#E2F2EE]">
+                <span className="ml-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-primary-50 text-primary border border-primary-100">
                   {run.status.replace(/_/g, ' ')}
                 </span>
               )}
             </div>
           ) : (
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-[#F4FBF9] border border-[#E2F2EE] flex items-center justify-center text-[#0D9488]">
+              <div className="w-8 h-8 rounded-xl bg-primary-50 border border-primary-100 flex items-center justify-center text-primary">
                 <i className="fas fa-calculator text-xs" />
               </div>
               <div>
@@ -384,7 +384,7 @@ export default function MonthlyProcessingTab({
                     Salary Computation — {MONTH_NAMES[month - 1]} {year}
                   </span>
                   {run && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[#F4FBF9] text-[#0D9488] border border-[#E2F2EE]">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-primary-50 text-primary border border-primary-100">
                       {run.status.replace(/_/g, ' ')}
                     </span>
                   )}
@@ -403,7 +403,7 @@ export default function MonthlyProcessingTab({
                 type="button"
                 onClick={handleCalculatePayroll}
                 disabled={calcMutation.isPending}
-                className="px-3.5 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-60"
+                className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-60"
               >
                 <i className={`fas ${calcMutation.isPending ? 'fa-spinner fa-spin' : 'fa-play'}`} />
                 <span>{run ? 'Recalculate Payroll' : 'Process Monthly Payroll'}</span>
@@ -507,7 +507,7 @@ export default function MonthlyProcessingTab({
                   onClick={() => setExportsOpen(!exportsOpen)}
                   className="px-3 py-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                 >
-                  <i className="fas fa-download text-[#0D9488]" />
+                  <i className="fas fa-download text-primary" />
                   <span>Exports</span>
                   <i className="fas fa-chevron-down text-[10px]" />
                 </button>
@@ -519,7 +519,7 @@ export default function MonthlyProcessingTab({
                         PayrollExportService.exportPayrollRegisterExcel(run, runEmployees);
                         setExportsOpen(false);
                       }}
-                      className="w-full px-3.5 py-2 text-left hover:bg-[#F4FBF9] text-neutral-800 flex items-center gap-2 cursor-pointer"
+                      className="w-full px-3.5 py-2 text-left hover:bg-primary-50 text-neutral-800 flex items-center gap-2 cursor-pointer"
                     >
                       <i className="fas fa-file-excel text-emerald-600" />
                       <span>Payroll Register (.xlsx)</span>
@@ -530,15 +530,15 @@ export default function MonthlyProcessingTab({
                         PayrollExportService.exportDepartmentSummary(run, runEmployees);
                         setExportsOpen(false);
                       }}
-                      className="w-full px-3.5 py-2 text-left hover:bg-[#F4FBF9] text-neutral-800 flex items-center gap-2 cursor-pointer"
+                      className="w-full px-3.5 py-2 text-left hover:bg-primary-50 text-neutral-800 flex items-center gap-2 cursor-pointer"
                     >
-                      <i className="fas fa-building text-[#0D9488]" />
+                      <i className="fas fa-building text-primary" />
                       <span>Department Cost Summary (.xlsx)</span>
                     </button>
                     <button
                       type="button"
                       onClick={handleExportVariance}
-                      className="w-full px-3.5 py-2 text-left hover:bg-[#F4FBF9] text-neutral-800 flex items-center gap-2 cursor-pointer"
+                      className="w-full px-3.5 py-2 text-left hover:bg-primary-50 text-neutral-800 flex items-center gap-2 cursor-pointer"
                     >
                       <i className="fas fa-balance-scale text-sky-600" />
                       <span>MoM Variance Report (.xlsx)</span>
@@ -550,7 +550,7 @@ export default function MonthlyProcessingTab({
                         PayrollExportService.exportBankAdviceCsv(run, runEmployees);
                         setExportsOpen(false);
                       }}
-                      className="w-full px-3.5 py-2 text-left hover:bg-[#F4FBF9] text-neutral-800 flex items-center gap-2 cursor-pointer"
+                      className="w-full px-3.5 py-2 text-left hover:bg-primary-50 text-neutral-800 flex items-center gap-2 cursor-pointer"
                     >
                       <i className="fas fa-university text-indigo-600" />
                       <span>Bank Advice NEFT (.csv)</span>
@@ -561,7 +561,7 @@ export default function MonthlyProcessingTab({
                         PayrollExportService.exportPfEcr(run, runEmployees);
                         setExportsOpen(false);
                       }}
-                      className="w-full px-3.5 py-2 text-left hover:bg-[#F4FBF9] text-neutral-800 flex items-center gap-2 cursor-pointer"
+                      className="w-full px-3.5 py-2 text-left hover:bg-primary-50 text-neutral-800 flex items-center gap-2 cursor-pointer"
                     >
                       <i className="fas fa-file-alt text-amber-600" />
                       <span>EPFO PF ECR (.txt)</span>
@@ -572,7 +572,7 @@ export default function MonthlyProcessingTab({
                         PayrollExportService.exportEsiReturnCsv(run, runEmployees);
                         setExportsOpen(false);
                       }}
-                      className="w-full px-3.5 py-2 text-left hover:bg-[#F4FBF9] text-neutral-800 flex items-center gap-2 cursor-pointer"
+                      className="w-full px-3.5 py-2 text-left hover:bg-primary-50 text-neutral-800 flex items-center gap-2 cursor-pointer"
                     >
                       <i className="fas fa-notes-medical text-rose-600" />
                       <span>ESIC Return (.csv)</span>
@@ -595,9 +595,9 @@ export default function MonthlyProcessingTab({
                   key={st.key}
                   className={`px-2 py-1.5 rounded-lg text-[10px] font-bold flex items-center gap-1.5 border ${
                     active
-                      ? 'bg-[#0D9488] text-white border-[#0D9488]'
+                      ? 'bg-primary text-white border-primary'
                       : reached
-                      ? 'bg-[#F4FBF9] text-[#0D9488] border-[#E2F2EE]'
+                      ? 'bg-primary-50 text-primary border-primary-100'
                       : 'bg-neutral-50 text-neutral-400 border-neutral-200/70'
                   }`}
                 >
@@ -613,14 +613,14 @@ export default function MonthlyProcessingTab({
 
         {/* Calculation Progress Bar */}
         {calcProgress && (
-          <div className="bg-[#F4FBF9] border border-[#E2F2EE] rounded-xl p-3 space-y-1.5">
-            <div className="flex justify-between text-xs font-semibold text-[#0D9488]">
+          <div className="bg-primary-50 border border-primary-100 rounded-xl p-3 space-y-1.5">
+            <div className="flex justify-between text-xs font-semibold text-primary">
               <span>{calcProgress.msg}</span>
               <span>{calcProgress.pct}%</span>
             </div>
-            <div className="w-full h-2 bg-white rounded-full overflow-hidden border border-[#E2F2EE]">
+            <div className="w-full h-2 bg-white rounded-full overflow-hidden border border-primary-100">
               <div
-                className="h-full bg-[#0D9488] transition-all duration-300"
+                className="h-full bg-primary transition-all duration-300"
                 style={{ width: `${calcProgress.pct}%` }}
               />
             </div>
@@ -716,7 +716,7 @@ export default function MonthlyProcessingTab({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search employee name, ID or dept..."
-              className="w-full pl-8 pr-3 py-1.5 text-xs border border-neutral-200 rounded-lg focus:outline-none focus:border-[#0D9488]"
+              className="w-full pl-8 pr-3 py-1.5 text-xs border border-neutral-200 rounded-lg focus:outline-none focus:border-primary"
             />
           </div>
           <div className="flex items-center gap-1.5 text-xs">
@@ -732,7 +732,7 @@ export default function MonthlyProcessingTab({
                 onClick={() => setStatusFilter(f.id as typeof statusFilter)}
                 className={`px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${
                   statusFilter === f.id
-                    ? 'bg-[#0D9488] text-white'
+                    ? 'bg-primary text-white'
                     : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
                 }`}
               >
@@ -747,12 +747,12 @@ export default function MonthlyProcessingTab({
       <div className="bg-white rounded-xl border border-neutral-200/80 shadow-2xs overflow-hidden">
         {loadingDetail ? (
           <div className="p-8 text-center text-xs text-neutral-500">
-            <i className="fas fa-spinner fa-spin mr-2 text-[#0D9488]" />
+            <i className="fas fa-spinner fa-spin mr-2 text-primary" />
             Loading monthly payroll register...
           </div>
         ) : !run ? (
-          <div className="bg-[#F4FBF9] p-10 text-center space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-white border border-[#E2F2EE] text-[#0D9488] flex items-center justify-center mx-auto shadow-xs">
+          <div className="bg-primary-50 p-10 text-center space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-white border border-primary-100 text-primary flex items-center justify-center mx-auto shadow-xs">
               <i className="fas fa-calculator text-xl" />
             </div>
             <h4 className="text-base font-bold text-neutral-900">
@@ -766,7 +766,7 @@ export default function MonthlyProcessingTab({
                 type="button"
                 onClick={handleCalculatePayroll}
                 disabled={calcMutation.isPending}
-                className="px-4 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-dark text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
               >
                 <i className="fas fa-play" />
                 <span>Calculate {MONTH_NAMES[month - 1]} {year} Payroll Now</span>
@@ -777,7 +777,7 @@ export default function MonthlyProcessingTab({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#F4FBF9] border-b border-[#E2F2EE] text-[11px] font-bold uppercase tracking-wider text-neutral-600">
+                <tr className="bg-primary-50 border-b border-primary-100 text-[11px] font-bold uppercase tracking-wider text-neutral-600">
                   <th className="py-2.5 px-3.5">Employee</th>
                   <th className="py-2.5 px-3">Attendance, Leaves & Holidays</th>
                   <th className="py-2.5 px-3 text-right">Earned Gross</th>
@@ -810,7 +810,7 @@ export default function MonthlyProcessingTab({
 
                       <td className="py-2.5 px-3">
                         <div className="font-semibold text-neutral-800">
-                          Paid: <span className="text-[#0D9488]">{row.paid_days}</span> / {row.days_in_month} days
+                          Paid: <span className="text-primary">{row.paid_days}</span> / {row.days_in_month} days
                           {row.lop_days > 0 && (
                             <span className="ml-1.5 text-rose-600 font-bold">
                               ({row.lop_days} LOP)
@@ -853,7 +853,7 @@ export default function MonthlyProcessingTab({
                             type="button"
                             onClick={() => setPreviewRunEmpId(row.id)}
                             title="Preview Payslip & Trace"
-                            className="px-2 py-1 rounded-lg bg-[#F4FBF9] border border-[#E2F2EE] text-[#0D9488] hover:bg-[#E7F7F3] text-[11px] font-semibold cursor-pointer"
+                            className="px-2 py-1 rounded-lg bg-primary-50 border border-primary-100 text-primary-700 hover:bg-primary-100 text-[11px] font-semibold cursor-pointer"
                           >
                             <i className="fas fa-eye mr-1" />
                             Preview
@@ -873,7 +873,7 @@ export default function MonthlyProcessingTab({
                                 type="button"
                                 onClick={() => openEditDaysModal(row)}
                                 title="Edit Paid Days / LOP / Overtime"
-                                className="p-1.5 rounded-lg text-neutral-500 hover:text-[#0D9488] hover:bg-[#F4FBF9] cursor-pointer"
+                                className="p-1.5 rounded-lg text-neutral-500 hover:text-primary hover:bg-primary-50 cursor-pointer"
                               >
                                 <i className="fas fa-edit text-xs" />
                               </button>

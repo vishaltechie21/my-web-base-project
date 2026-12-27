@@ -7,12 +7,15 @@ import { installApiActivityInterceptor } from '@shared/utils/apiActivityIntercep
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from '@core/http/queryClient'
 import { installDedupeFetch } from '@core/http/dedupeFetch'
+import { applyAccent, readStoredAccent } from '@shared/theme/accent'
 import { ToastContainer } from 'react-toastify'
 import 'react-toastify/dist/ReactToastify.css'
 import './toast.css'
 
 installApiActivityInterceptor()
 installDedupeFetch()
+// Before React renders, so the default color never flashes first.
+applyAccent(readStoredAccent())
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

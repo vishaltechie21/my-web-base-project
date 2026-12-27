@@ -75,7 +75,7 @@ export default function LeadStatusManagement({
                     <div className="flex items-center justify-between">
                         <div>
                             <h2 className="text-xl font-bold">Manage Lead Statuses</h2>
-                            <p className="text-primary-light text-sm font-medium mt-1">{organization.name}</p>
+                            <p className="text-primary-50 text-sm font-medium mt-1">{organization.name}</p>
                         </div>
                         <button
                             onClick={onClose}
@@ -96,7 +96,7 @@ export default function LeadStatusManagement({
                                     key={statusMeta.status}
                                     className={`flex items-start space-x-3 p-4 border rounded-xl transition-all duration-200 cursor-pointer ${isSelected
                                         ? 'bg-white border-primary shadow-md'
-                                        : 'bg-white border-neutral-200 hover:border-primary-light'
+                                        : 'bg-white border-neutral-200 hover:border-primary-300'
                                         }`}
                                     onClick={() => handleStatusToggle(statusMeta.status)}
                                 >

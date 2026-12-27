@@ -85,13 +85,13 @@ function DuplicateLeadError({
                 <div className="absolute top-full left-4 border-4 border-transparent border-t-neutral-800"></div>
                 <div className="space-y-2">
                   <div>
-                    <span className="text-neutral-400 text-xs">Lead Name:</span>
+                    <span className="text-neutral-300 text-xs">Lead Name:</span>
                     <p className="text-white font-medium">{leadName}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-neutral-400 text-xs">Lead Owner:</span>
+                    <span className="text-neutral-300 text-xs">Lead Owner:</span>
                     <div className="flex items-center gap-1">
-                      <i className="fas fa-user text-neutral-400 text-xs"></i>
+                      <i className="fas fa-user text-neutral-300 text-xs"></i>
                       <p className="text-white font-medium">{assignedUserName}</p>
                     </div>
                   </div>
@@ -247,7 +247,7 @@ export default function LeadsPreviewTable({ data, maxRows = 5000, duplicateError
                           ? 'bg-error-light text-error-dark'
                           : priority === 'Urgent' || priority === 'URGENT'
                             ? 'bg-warning-light text-warning-dark'
-                            : 'bg-primary-100 text-primary-dark'
+                            : 'bg-primary-100 text-primary-700'
                           }`}
                       >
                         {priority}

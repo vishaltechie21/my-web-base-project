@@ -210,6 +210,37 @@ function requireString(value: unknown, field: string): string {
   return value.trim();
 }
 
+function validatePatientName(name: string): string {
+  const cleaned = name.trim();
+  if (cleaned.length < 2) {
+    throw new HospitalPatientError('Patient name must be at least 2 characters', 400);
+  }
+  if (/\d/.test(cleaned)) {
+    throw new HospitalPatientError('Patient name cannot contain numbers', 400);
+  }
+  if (!/^[a-zA-Z\u0900-\u097F\s.'-]+$/.test(cleaned)) {
+    throw new HospitalPatientError('Patient name contains invalid characters', 400);
+  }
+  return cleaned;
+}
+
+function validatePhone(value: string, fieldLabel: string): string {
+  const digits = value.replace(/\D/g, '');
+  const normalized = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
+  if (!/^[6-9]\d{9}$/.test(normalized)) {
+    throw new HospitalPatientError(`${fieldLabel} must be a valid 10-digit mobile number`, 400);
+  }
+  return value.trim();
+}
+
+function validatePostalCode(value: unknown): void {
+  if (value === null || value === undefined || value === '') return;
+  const cleaned = String(value).trim();
+  if (!/^\d{6}$/.test(cleaned)) {
+    throw new HospitalPatientError('PIN code must be exactly 6 digits', 400);
+  }
+}
+
 /** Keep only the columns a client is allowed to write. */
 function pickColumns(
   input: Record<string, unknown>,
@@ -351,8 +382,15 @@ export class HospitalPatientService {
     actorId: string | null,
     input: Record<string, unknown>
   ): Promise<HmsPatientWithAge> {
-    const fullName = requireString(input['full_name'], 'full_name');
-    const mobile = requireString(input['mobile'], 'mobile');
+    const fullName = validatePatientName(requireString(input['full_name'], 'full_name'));
+    const mobile = validatePhone(requireString(input['mobile'], 'mobile'), 'Mobile number');
+    if (typeof input['alternate_mobile'] === 'string' && input['alternate_mobile'].trim()) {
+      validatePhone(input['alternate_mobile'], 'Alternate mobile');
+    }
+    if (typeof input['whatsapp_number'] === 'string' && input['whatsapp_number'].trim()) {
+      validatePhone(input['whatsapp_number'], 'WhatsApp number');
+    }
+    validatePostalCode(input['postal_code']);
 
     const dateOfBirth = input['date_of_birth'];
     const ageYears = input['age_years'];
@@ -424,10 +462,19 @@ export class HospitalPatientService {
     }
 
     if (Object.prototype.hasOwnProperty.call(payload, 'full_name')) {
-      payload['full_name'] = requireString(payload['full_name'], 'full_name');
+      payload['full_name'] = validatePatientName(requireString(payload['full_name'], 'full_name'));
     }
     if (Object.prototype.hasOwnProperty.call(payload, 'mobile')) {
-      payload['mobile'] = requireString(payload['mobile'], 'mobile');
+      payload['mobile'] = validatePhone(requireString(payload['mobile'], 'mobile'), 'Mobile number');
+    }
+    if (typeof payload['alternate_mobile'] === 'string' && payload['alternate_mobile'].trim()) {
+      validatePhone(payload['alternate_mobile'], 'Alternate mobile');
+    }
+    if (typeof payload['whatsapp_number'] === 'string' && payload['whatsapp_number'].trim()) {
+      validatePhone(payload['whatsapp_number'], 'WhatsApp number');
+    }
+    if (Object.prototype.hasOwnProperty.call(payload, 'postal_code')) {
+      validatePostalCode(payload['postal_code']);
     }
 
     payload['updated_at'] = new Date().toISOString();

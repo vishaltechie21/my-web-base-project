@@ -54,7 +54,7 @@ export function EntryField({
         <span className="min-w-0">
           {label}
           {required && (
-            <span className="ml-0.5 text-rose-500" aria-hidden>
+            <span className="ml-0.5 text-rose-700" aria-hidden>
               *
             </span>
           )}

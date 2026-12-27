@@ -97,7 +97,7 @@ export default function EmployeePerformanceWidget({
         </h2>
         <button
           onClick={() => navigate('/hrms/performance')}
-          className="text-sm text-primary hover:text-primary/80 font-medium"
+          className="text-sm text-primary hover:text-primary-dark font-medium"
         >
           View All
         </button>

@@ -102,7 +102,7 @@ export default function SubscriptionGuard({ children }: { children: ReactNode })
   return (
     <>
       {banner && (
-        <div className={`sticky top-0 z-[120] flex items-center justify-between gap-4 border-b px-5 py-3 text-sm shadow-sm ${banner.tone === 'warning' ? 'border-warning/30 bg-warning/10 text-warning' : 'border-primary/20 bg-primary/10 text-primary'}`}>
+        <div className={`sticky top-0 z-[120] flex items-center justify-between gap-4 border-b px-5 py-3 text-sm shadow-sm ${banner.tone === 'warning' ? 'border-warning/30 bg-warning/10 text-warning' : 'border-primary/20 bg-primary/10 text-primary-700'}`}>
           <div>
             <span className="font-bold capitalize">{banner.title}</span>
             <span className="ml-2">{banner.text}</span>

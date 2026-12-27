@@ -567,7 +567,7 @@ export default function MetaWebhookConfig() {
             {configs[0].assignment_rule && (
               <div className="md:col-span-2">
                 <label className="block text-sm font-semibold text-neutral-600 mb-2">Default Assignment Rule</label>
-                <div className="inline-flex items-center px-3 py-2 rounded-lg bg-primary/10 text-primary border border-primary/20 text-sm font-medium">
+                <div className="inline-flex items-center px-3 py-2 rounded-lg bg-primary/10 text-primary-700 border border-primary/20 text-sm font-medium">
                   <i className="fas fa-link mr-2"></i>
                   {rules.find(r => r.id === configs[0].assignment_rule)?.rule_name || 'Assigned Rule'}
                 </div>
@@ -943,7 +943,7 @@ export default function MetaWebhookConfig() {
                         {form.current_rule_id && (() => {
                           const selectedRule = rules.find(r => r.id === form.current_rule_id);
                           return selectedRule ? (
-                            <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20">
+                            <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary-700 border border-primary/20">
                               <i className="fas fa-link mr-1"></i>
                               {selectedRule.rule_name}
                             </span>
@@ -990,7 +990,7 @@ export default function MetaWebhookConfig() {
                       <button
                         onClick={() => handleSyncFormLeads(form.id, form.form_name)}
                         disabled={syncingFormId === form.id || syncingLeads}
-                        className="p-2 text-primary hover:bg-primary/10 rounded-lg transition-colors disabled:opacity-50"
+                        className="p-2 text-primary-700 hover:bg-primary/10 rounded-lg transition-colors disabled:opacity-50"
                         title="Sync leads for this form"
                       >
                         {syncingFormId === form.id ? (

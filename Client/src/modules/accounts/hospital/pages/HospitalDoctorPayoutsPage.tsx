@@ -5,6 +5,10 @@ import AccountsTableView, { type AccountsTableColumn } from '@accounts/dashboard
 import AccountsErrorBanner from '@accounts/dashboard/components/AccountsErrorBanner';
 import { accountsApi } from '@shared/api/accountsApi';
 import type { AccHmsDoctorPayoutRow, AccLedger } from '@accounts/types';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { FieldError } from '@shared/components/ui/FieldError';
+import { payoutSchema } from '@accounts/hospital/schemas';
 
 const fmt = (n: number) => `₹${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 
@@ -43,8 +47,14 @@ export const HospitalDoctorPayoutsPage: React.FC = () => {
     void load();
   }, [load]);
 
+  const validation = useFormValidation(payoutSchema, {
+    'payout-bank': bankId,
+    'payout-gross': gross,
+  });
+
   const handlePay = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validation.validate()) return;
     if (!active || !bankId) return;
     setSaving(true);
     try {
@@ -138,18 +148,20 @@ export const HospitalDoctorPayoutsPage: React.FC = () => {
 
       {active && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <form onSubmit={(e) => void handlePay(e)} className="w-full max-w-md space-y-3 rounded-2xl bg-white p-6 shadow-xl">
+          <Form unstyled errors={validation.errors} onSubmit={(e) => void handlePay(e)} className="w-full max-w-md space-y-3 rounded-2xl bg-white p-6 shadow-xl">
             <h3 className="text-base font-bold text-neutral-900">Pay Dr. {active.doctor_name}</h3>
             <div>
               <label className="mb-1 block text-xs font-semibold text-neutral-600">Bank Ledger</label>
-              <select required value={bankId} onChange={(e) => setBankId(e.target.value)} className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm">
+              <select id="payout-bank" value={bankId} onChange={(e) => setBankId(e.target.value)} className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm">
                 <option value="">Select bank account</option>
                 {banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>
+              <FieldError id="payout-bank" />
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-neutral-600">Gross Professional Fee (₹)</label>
-              <input type="number" step="0.01" required value={gross} onChange={(e) => setGross(e.target.value)} className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm" />
+              <input id="payout-gross" type="number" step="0.01" value={gross} onChange={(e) => setGross(e.target.value)} className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm" />
+              <FieldError id="payout-gross" />
             </div>
             <label className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700">
               <input type="checkbox" checked={applyTds} onChange={(e) => setApplyTds(e.target.checked)} />
@@ -163,7 +175,7 @@ export const HospitalDoctorPayoutsPage: React.FC = () => {
               <button type="button" onClick={() => setActive(null)} className="cursor-pointer rounded-lg border border-neutral-200 px-3 py-2 text-xs font-semibold text-neutral-700">Cancel</button>
               <button type="submit" disabled={saving} className="cursor-pointer rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50">{saving ? 'Posting...' : 'Post Payout'}</button>
             </div>
-          </form>
+          </Form>
         </div>
       )}
     </div>

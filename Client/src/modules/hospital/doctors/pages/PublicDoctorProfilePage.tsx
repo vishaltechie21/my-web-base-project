@@ -701,7 +701,7 @@ export default function PublicDoctorProfilePage() {
                           <button
                             type="button"
                             onClick={() => setSelectedDate(nextWorkingDay.value)}
-                            className="mt-2 inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary-50 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary-100"
+                            className="mt-2 inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary-50 px-3 py-1.5 text-xs font-semibold text-primary-700 hover:bg-primary-100"
                           >
                             <span>Check {nextWorkingDay.dayShort} ({nextWorkingDay.dayNum})</span>
                             <i className="fa-solid fa-arrow-right text-[10px]" aria-hidden="true" />
@@ -841,7 +841,7 @@ export default function PublicDoctorProfilePage() {
             href={whatsappHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold !text-white shadow-xs"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-primary-600 px-4 py-2.5 text-xs font-bold !text-white shadow-xs"
           >
             <i className="fa-brands fa-whatsapp text-sm" aria-hidden="true" />
             <span>Book Now</span>

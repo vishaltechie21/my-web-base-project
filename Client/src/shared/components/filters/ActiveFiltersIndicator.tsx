@@ -33,7 +33,7 @@ export default function ActiveFiltersIndicator({
             <h3 className="text-base font-bold text-primary mb-0.5">
               {filterCount} Active Filter{filterCount !== 1 ? 's' : ''} Applied
             </h3>
-            <p className="text-sm font-semibold text-primary/80">
+            <p className="text-sm font-semibold text-primary">
               Results are being filtered based on your criteria
             </p>
           </div>

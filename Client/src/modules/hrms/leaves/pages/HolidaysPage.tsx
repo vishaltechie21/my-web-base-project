@@ -282,7 +282,7 @@ export default function HolidaysPage() {
                   setSelectedHoliday(null)
                   setShowHolidayForm(true)
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer shadow-xs"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer shadow-xs"
               >
                 <i className="fas fa-plus text-[10px]" aria-hidden="true" />
                 <span>Add Holiday</span>

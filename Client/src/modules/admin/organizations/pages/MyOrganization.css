@@ -114,7 +114,7 @@
   background-color: var(--color-primary-dark);
   border-color: var(--color-primary-dark);
   color: #fff;
-  box-shadow: 0 2px 8px rgba(32, 174, 155, 0.3);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-primary) 30%, transparent);
 }
 
 .org-btn-danger {

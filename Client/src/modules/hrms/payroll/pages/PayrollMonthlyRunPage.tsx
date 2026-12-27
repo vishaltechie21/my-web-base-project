@@ -205,7 +205,7 @@ export default function PayrollMonthlyRunPage() {
         text: `Marks run Paid (${payableStats.readyList.length} payouts totaling ₹${Math.round(payableStats.totalTransfer).toLocaleString('en-IN')}) and posts advance EMI recoveries.`,
         icon: 'question',
         showCancelButton: true,
-        confirmButtonColor: '#0D9488',
+        confirmButtonColor: 'var(--color-primary)',
         confirmButtonText: 'Mark Paid',
       });
       if (!conf.isConfirmed) return;
@@ -215,7 +215,7 @@ export default function PayrollMonthlyRunPage() {
         text: 'Prevents further calculation edits, deducts scheduled advance EMIs, and finalizes one-time adjustments.',
         icon: 'question',
         showCancelButton: true,
-        confirmButtonColor: '#0D9488',
+        confirmButtonColor: 'var(--color-primary)',
         confirmButtonText: 'Lock Period',
       });
       if (!conf.isConfirmed) return;
@@ -288,12 +288,12 @@ export default function PayrollMonthlyRunPage() {
         <PageBanner
           title={`Monthly Payroll Run — ${MONTH_NAMES[month - 1]} ${year}`}
           subtitle={`${organization?.name || 'Organization'} — Guided 6-step cycle: Attendance, Inputs, Calculate, Approve, Pay & Close`}
-          icon={<i className="fas fa-play-circle text-[#0D9488]" />}
+          icon={<i className="fas fa-play-circle text-primary" />}
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <PayrollPeriodPicker month={month} year={year} onChange={setMonthYear} />
               {run && (
-                <span className="px-3 py-1.5 rounded-xl bg-white border border-[#E2F2EE] text-xs font-bold uppercase text-[#0D9488] shadow-2xs">
+                <span className="px-3 py-1.5 rounded-xl bg-white border border-primary-100 text-xs font-bold uppercase text-primary shadow-2xs">
                   {run.status.replace(/_/g, ' ')}
                 </span>
               )}
@@ -314,18 +314,18 @@ export default function PayrollMonthlyRunPage() {
                   onClick={() => setStep(st.key)}
                   className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2.5 ${
                     isActive
-                      ? 'bg-[#0D9488] text-white border-[#0D9488] shadow-xs'
+                      ? 'bg-primary text-white border-primary shadow-xs'
                       : isDone
-                      ? 'bg-[#F4FBF9] text-[#0D9488] border-[#E2F2EE] hover:bg-[#E7F7F3]'
+                      ? 'bg-primary-50 text-primary-700 border-primary-100 hover:bg-primary-100'
                       : 'bg-neutral-50/70 text-neutral-600 border-neutral-200/80 hover:bg-neutral-100/80'
                   }`}
                 >
                   <span
                     className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-extrabold shrink-0 ${
                       isActive
-                        ? 'bg-white text-[#0D9488]'
+                        ? 'bg-white text-primary'
                         : isDone
-                        ? 'bg-[#0D9488] text-white'
+                        ? 'bg-primary text-white'
                         : 'bg-white border border-neutral-200 text-neutral-500'
                     }`}
                   >
@@ -438,7 +438,7 @@ export default function PayrollMonthlyRunPage() {
                   value={attendanceSearch}
                   onChange={(e) => setAttendanceSearch(e.target.value)}
                   placeholder="Search staff by name, ID, structure or department..."
-                  className="w-full pl-8 pr-3 py-1.5 text-xs border border-neutral-200 rounded-lg focus:outline-none focus:border-[#0D9488]"
+                  className="w-full pl-8 pr-3 py-1.5 text-xs border border-neutral-200 rounded-lg focus:outline-none focus:border-primary"
                 />
               </div>
 
@@ -454,7 +454,7 @@ export default function PayrollMonthlyRunPage() {
                 <button
                   type="button"
                   onClick={() => setStep('inputs')}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>Next: Inputs</span>
                   <i className="fas fa-arrow-right text-[10px]" />
@@ -465,13 +465,13 @@ export default function PayrollMonthlyRunPage() {
             <div className="bg-white rounded-xl border border-neutral-200/80 shadow-2xs overflow-hidden">
               {loadingAttendancePreview ? (
                 <div className="p-8 text-center text-xs text-neutral-500">
-                  <i className="fas fa-spinner fa-spin mr-2 text-[#0D9488]" />
+                  <i className="fas fa-spinner fa-spin mr-2 text-primary" />
                   Aggregating attendance, leaves, holidays &amp; weekly offs...
                 </div>
               ) : filteredAttendanceRows.length === 0 ? (
                 attendancePreview.length === 0 ? (
                   <div className="p-8 text-center space-y-2.5">
-                    <div className="w-10 h-10 rounded-xl bg-[#F4FBF9] border border-[#E2F2EE] text-[#0D9488] flex items-center justify-center mx-auto">
+                    <div className="w-10 h-10 rounded-xl bg-primary-50 border border-primary-100 text-primary flex items-center justify-center mx-auto">
                       <i className="fas fa-user-slash text-sm" />
                     </div>
                     <div className="text-xs font-semibold text-neutral-800">
@@ -483,7 +483,7 @@ export default function PayrollMonthlyRunPage() {
                     <button
                       type="button"
                       onClick={() => navigate('/hrms/payroll/employee-salary')}
-                      className="px-3.5 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <span>Assign Salary Structure</span>
                       <i className="fas fa-arrow-right text-[10px]" />
@@ -495,7 +495,7 @@ export default function PayrollMonthlyRunPage() {
                     <button
                       type="button"
                       onClick={() => setAttendanceSearch('')}
-                      className="text-[#0D9488] font-semibold hover:underline cursor-pointer"
+                      className="text-primary font-semibold hover:underline cursor-pointer"
                     >
                       Clear search
                     </button>
@@ -505,7 +505,7 @@ export default function PayrollMonthlyRunPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-[#F4FBF9] border-b border-[#E2F2EE] text-[11px] font-bold uppercase tracking-wider text-neutral-600">
+                      <tr className="bg-primary-50 border-b border-primary-100 text-[11px] font-bold uppercase tracking-wider text-neutral-600">
                         <th className="py-2.5 px-3.5">Employee</th>
                         <th className="py-2.5 px-2.5 text-center">Present</th>
                         <th className="py-2.5 px-2.5 text-center">Paid Leave</th>
@@ -551,7 +551,7 @@ export default function PayrollMonthlyRunPage() {
                           <td className="py-2.5 px-2.5 text-center font-mono text-neutral-500">
                             {aggregate.holidays}H / {aggregate.weeklyOffs}WO
                           </td>
-                          <td className="py-2.5 px-2.5 text-center font-mono font-bold text-[#0D9488]">
+                          <td className="py-2.5 px-2.5 text-center font-mono font-bold text-primary">
                             {aggregate.paidDays} / {aggregate.daysInMonth}
                           </td>
                           <td className="py-2.5 px-2.5 text-center font-mono">
@@ -613,7 +613,7 @@ export default function PayrollMonthlyRunPage() {
               <button
                 type="button"
                 onClick={() => setStep('calculate')}
-                className="px-4 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-dark text-white text-xs font-semibold cursor-pointer"
               >
                 Next: Calculate Payroll →
               </button>
@@ -648,7 +648,7 @@ export default function PayrollMonthlyRunPage() {
               <button
                 type="button"
                 onClick={() => setStep('approve')}
-                className="px-4 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-dark text-white text-xs font-semibold cursor-pointer"
               >
                 Next: Approve →
               </button>
@@ -661,7 +661,7 @@ export default function PayrollMonthlyRunPage() {
           <div className="space-y-4">
             {!run ? (
               <div className="bg-white rounded-2xl border border-neutral-200/80 p-10 text-center space-y-3 shadow-2xs">
-                <i className="fas fa-calculator text-3xl text-[#0D9488]" />
+                <i className="fas fa-calculator text-3xl text-primary" />
                 <h3 className="text-base font-bold text-neutral-900">
                   Run Not Calculated Yet for {MONTH_NAMES[month - 1]} {year}
                 </h3>
@@ -671,7 +671,7 @@ export default function PayrollMonthlyRunPage() {
                 <button
                   type="button"
                   onClick={() => setStep('calculate')}
-                  className="px-4 py-2 rounded-xl bg-[#0D9488] text-white text-xs font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold cursor-pointer"
                 >
                   Go to Calculate Step →
                 </button>
@@ -793,7 +793,7 @@ export default function PayrollMonthlyRunPage() {
                       <button
                         type="button"
                         onClick={() => setStep('pay')}
-                        className="px-3.5 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold cursor-pointer"
+                        className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-semibold cursor-pointer"
                       >
                         Proceed to Pay →
                       </button>
@@ -803,7 +803,7 @@ export default function PayrollMonthlyRunPage() {
 
                 {/* Month-over-Month Comparison Table */}
                 <div className="bg-white rounded-xl border border-neutral-200/80 shadow-2xs overflow-hidden">
-                  <div className="px-4 py-2.5 bg-[#F4FBF9] border-b border-[#E2F2EE] flex items-center justify-between text-xs">
+                  <div className="px-4 py-2.5 bg-primary-50 border-b border-primary-100 flex items-center justify-between text-xs">
                     <span className="font-bold text-neutral-800">
                       Net Pay Review &amp; MoM Variance ({MONTH_SHORT[prevMonth - 1]} vs {MONTH_SHORT[month - 1]})
                     </span>
@@ -877,7 +877,7 @@ export default function PayrollMonthlyRunPage() {
               <button
                 type="button"
                 onClick={() => setStep('pay')}
-                className="px-4 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-dark text-white text-xs font-semibold cursor-pointer"
               >
                 Next: Pay →
               </button>
@@ -890,12 +890,12 @@ export default function PayrollMonthlyRunPage() {
           <div className="space-y-4">
             {!run ? (
               <div className="bg-white rounded-2xl border border-neutral-200/80 p-10 text-center space-y-3 shadow-2xs">
-                <i className="fas fa-university text-3xl text-[#0D9488]" />
+                <i className="fas fa-university text-3xl text-primary" />
                 <h3 className="text-base font-bold text-neutral-900">No Payroll Run to Disburse</h3>
                 <button
                   type="button"
                   onClick={() => setStep('calculate')}
-                  className="px-4 py-2 rounded-xl bg-[#0D9488] text-white text-xs font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold cursor-pointer"
                 >
                   Go to Calculate →
                 </button>
@@ -976,7 +976,7 @@ export default function PayrollMonthlyRunPage() {
                       type="button"
                       onClick={() => PayrollExportService.exportBankAdviceCsv(run, runEmployees)}
                       disabled={payableStats.readyList.length === 0}
-                      className="px-3.5 py-2 rounded-xl border border-[#E2F2EE] bg-[#F4FBF9] hover:bg-[#E7F7F3] text-[#0D9488] text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      className="px-3.5 py-2 rounded-xl border border-primary-100 bg-primary-50 hover:bg-primary-100 text-primary-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <i className="fas fa-download" />
                       <span>Download Bank Advice NEFT (.csv)</span>
@@ -998,7 +998,7 @@ export default function PayrollMonthlyRunPage() {
                       <button
                         type="button"
                         onClick={() => setStep('close')}
-                        className="px-4 py-2 rounded-xl bg-[#0D9488] text-white text-xs font-semibold cursor-pointer"
+                        className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold cursor-pointer"
                       >
                         Proceed to Close →
                       </button>
@@ -1010,7 +1010,7 @@ export default function PayrollMonthlyRunPage() {
                   <div className="overflow-x-auto max-h-[380px]">
                     <table className="w-full text-left border-collapse">
                       <thead>
-                        <tr className="bg-[#F4FBF9] border-b border-[#E2F2EE] text-[11px] font-bold uppercase text-neutral-600">
+                        <tr className="bg-primary-50 border-b border-primary-100 text-[11px] font-bold uppercase text-neutral-600">
                           <th className="py-2.5 px-3.5">Beneficiary</th>
                           <th className="py-2.5 px-3">Bank Name</th>
                           <th className="py-2.5 px-3">Account Number</th>
@@ -1073,7 +1073,7 @@ export default function PayrollMonthlyRunPage() {
               <button
                 type="button"
                 onClick={() => setStep('close')}
-                className="px-4 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-dark text-white text-xs font-semibold cursor-pointer"
               >
                 Next: Close →
               </button>
@@ -1086,14 +1086,14 @@ export default function PayrollMonthlyRunPage() {
           <div className="space-y-4">
             {!run ? (
               <div className="bg-white rounded-2xl border border-neutral-200/80 p-10 text-center space-y-3 shadow-2xs">
-                <i className="fas fa-lock text-3xl text-[#0D9488]" />
+                <i className="fas fa-lock text-3xl text-primary" />
                 <h3 className="text-base font-bold text-neutral-900">
                   No Payroll Run Found for {MONTH_NAMES[month - 1]} {year}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setStep('attendance')}
-                  className="px-4 py-2 rounded-xl bg-[#0D9488] text-white text-xs font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold cursor-pointer"
                 >
                   Start from Attendance →
                 </button>
@@ -1110,7 +1110,7 @@ export default function PayrollMonthlyRunPage() {
                         Post advance EMIs, mark monthly bonuses applied, lock register &amp; distribute payslips.
                       </p>
                     </div>
-                    <span className="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase bg-[#F4FBF9] text-[#0D9488] border border-[#E2F2EE]">
+                    <span className="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase bg-primary-50 text-primary border border-primary-100">
                       {run.status.replace(/_/g, ' ')}
                     </span>
                   </div>
@@ -1211,25 +1211,25 @@ export default function PayrollMonthlyRunPage() {
                     <button
                       type="button"
                       onClick={() => navigate(buildPayrollPath('/hrms/payroll/payslips', month, year))}
-                      className="w-full p-3 rounded-xl border border-[#E2F2EE] bg-[#F4FBF9] hover:bg-[#E7F7F3] text-left flex items-center justify-between cursor-pointer"
+                      className="w-full p-3 rounded-xl border border-primary-100 bg-primary-50 hover:bg-primary-100 text-left flex items-center justify-between cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5 text-xs">
-                        <i className="fas fa-file-invoice-dollar text-[#0D9488]" />
+                        <i className="fas fa-file-invoice-dollar text-primary" />
                         <div>
                           <div className="font-bold text-neutral-900">Open Employee Payslips</div>
                           <div className="text-[11px] text-neutral-500">Preview &amp; batch download PDFs</div>
                         </div>
                       </div>
-                      <i className="fas fa-arrow-right text-xs text-[#0D9488]" />
+                      <i className="fas fa-arrow-right text-xs text-primary" />
                     </button>
 
                     <button
                       type="button"
                       onClick={() => navigate(buildPayrollPath('/hrms/payroll/reports', month, year))}
-                      className="w-full p-3 rounded-xl border border-neutral-200 hover:border-[#0D9488] hover:bg-[#F4FBF9] text-left flex items-center justify-between cursor-pointer"
+                      className="w-full p-3 rounded-xl border border-neutral-200 hover:border-primary hover:bg-primary-50 text-left flex items-center justify-between cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5 text-xs">
-                        <i className="fas fa-chart-line text-[#0D9488]" />
+                        <i className="fas fa-chart-line text-primary" />
                         <div>
                           <div className="font-bold text-neutral-900">Open Statutory &amp; Audit Reports</div>
                           <div className="text-[11px] text-neutral-500">PF ECR, ESI Return, PT, Bank Advice &amp; Audit</div>

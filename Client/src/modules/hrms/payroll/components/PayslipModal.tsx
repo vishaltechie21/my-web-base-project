@@ -76,9 +76,9 @@ export default function PayslipModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-neutral-900/60 backdrop-blur-xs print:bg-white print:p-0">
       <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xl w-full max-w-4xl max-h-[94vh] flex flex-col overflow-hidden print:max-h-none print:shadow-none print:border-0">
         {/* Top Action Bar (hidden when printing) */}
-        <div className="bg-[#F4FBF9] border-b border-[#E2F2EE] px-5 py-3 flex flex-wrap items-center justify-between gap-2 print:hidden shrink-0">
+        <div className="bg-primary-50 border-b border-primary-100 px-5 py-3 flex flex-wrap items-center justify-between gap-2 print:hidden shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-white border border-[#E2F2EE] flex items-center justify-center text-[#0D9488]">
+            <div className="w-8 h-8 rounded-lg bg-white border border-primary-100 flex items-center justify-center text-primary">
               <i className="fas fa-file-invoice-dollar" />
             </div>
             <div>
@@ -98,7 +98,7 @@ export default function PayslipModal({
                 onClick={() => setShowTrace(!showTrace)}
                 className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
                   showTrace
-                    ? 'bg-[#0D9488] text-white border-[#0D9488]'
+                    ? 'bg-primary text-white border-primary'
                     : 'bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-50'
                 }`}
               >
@@ -133,7 +133,7 @@ export default function PayslipModal({
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-neutral-100/70 print:bg-white print:p-0">
           {isLoading ? (
             <div className="bg-white rounded-xl p-12 text-center text-xs text-neutral-500">
-              <i className="fas fa-spinner fa-spin mr-2 text-[#0D9488]" />
+              <i className="fas fa-spinner fa-spin mr-2 text-primary" />
               Loading formatted payslip...
             </div>
           ) : error || !detail || !re ? (
@@ -185,7 +185,7 @@ export default function PayslipModal({
               </div>
 
               {/* Employee Details Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-[#F4FBF9] border border-[#E2F2EE] rounded-xl p-3.5 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-primary-50 border border-primary-100 rounded-xl p-3.5 text-xs">
                 <div>
                   <div className="text-[10px] font-bold uppercase text-neutral-400">Employee Name</div>
                   <div className="font-bold text-neutral-900">{emp?.name || 'N/A'}</div>
@@ -254,7 +254,7 @@ export default function PayslipModal({
                     key={cell.label}
                     className={`p-2 rounded-lg border ${
                       cell.highlight
-                        ? 'bg-[#F4FBF9] border-[#0D9488]/40 text-[#0D9488]'
+                        ? 'bg-primary-50 border-primary/40 text-primary'
                         : 'bg-neutral-50 border-neutral-200 text-neutral-700'
                     }`}
                   >
@@ -321,9 +321,9 @@ export default function PayslipModal({
               </div>
 
               {/* Net Payable Highlight Box */}
-              <div className="bg-[#F4FBF9] border-2 border-[#0D9488]/30 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="bg-primary-50 border-2 border-primary/30 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                  <div className="text-[11px] font-extrabold uppercase text-[#0D9488]">
+                  <div className="text-[11px] font-extrabold uppercase text-primary">
                     Net Payable Take-Home
                   </div>
                   {layout.netPay?.showInWords !== false && (

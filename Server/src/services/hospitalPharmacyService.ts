@@ -26,6 +26,7 @@
 
 import { round2, sanitizeSearch, resolvePage, paginate, ServiceError } from '../utils/serviceHelpers.js';
 import { supabase } from '../config/database.js';
+import { HospitalBillingService } from './hospitalBillingService.js';
 import type {
   HmsInventoryBatch,
   HmsInventoryCategory,
@@ -191,6 +192,7 @@ export interface ReceiveStockInput {
   supplier?: string | null;
   received_on?: string | null;
   notes?: string | null;
+  confirm_below_cost?: boolean;
 }
 
 export interface DispenseLineInput {
@@ -241,6 +243,9 @@ export interface HmsDispenseResult {
   total_quantity: number;
   total_value: number;
   prescription_items_marked: number;
+  is_partially_dispensed?: boolean;
+  invoice_id?: string | null;
+  invoice_no?: string | null;
 }
 
 export interface HmsItemWithBatches extends HmsInventoryItemWithStock {
@@ -859,6 +864,12 @@ export class HospitalPharmacyService {
     if (costPrice < 0 || mrp < 0) {
       throw new PharmacyServiceError('cost_price and mrp cannot be negative', 400);
     }
+    if (costPrice > 0 && mrp > 0 && mrp < costPrice && !input.confirm_below_cost) {
+      throw new PharmacyServiceError(
+        `MRP (₹${mrp}) is lower than cost price (₹${costPrice}). Please double-check pricing or confirm selling below cost.`,
+        400
+      );
+    }
 
     const { data: item, error: itemError } = await supabase
       .from('hms_inventory_items')
@@ -1162,36 +1173,74 @@ export class HospitalPharmacyService {
     }
 
     let prescriptionItemsMarked = 0;
+    let isPartiallyDispensed = false;
     if (prescriptionId) {
-      // Match by inventory_item_id first; also match unlinked items by drug_name
       const dispensedNames = new Set(
         itemIds
           .map((id) => itemsById.get(id)?.name?.trim().toLowerCase())
           .filter((name): name is string => Boolean(name))
       );
 
-      const { data: rxItems, error: rxItemsErr } = await supabase
-        .from('hms_prescription_items')
-        .select('id, inventory_item_id, drug_name, is_dispensed')
-        .eq('prescription_id', prescriptionId)
-        .eq('organization_id', organizationId);
+      // Sum ALL cumulative dispense movements for this prescription (prev + current)
+      // so partial dispenses (e.g. 5 of 20) NEVER falsely mark the line or Rx completed.
+      const [{ data: rxItems, error: rxItemsErr }, { data: prevMovements }] = await Promise.all([
+        supabase
+          .from('hms_prescription_items')
+          .select('id, inventory_item_id, drug_name, quantity, is_dispensed')
+          .eq('prescription_id', prescriptionId)
+          .eq('organization_id', organizationId),
+        supabase
+          .from('hms_stock_movements')
+          .select('item_id, quantity')
+          .eq('organization_id', organizationId)
+          .eq('reference_type', 'prescription')
+          .eq('reference_id', prescriptionId)
+          .eq('movement_type', 'dispense'),
+      ]);
       if (rxItemsErr) throw rxItemsErr;
 
-      const toMarkIds = ((rxItems ?? []) as Array<{
+      const cumulativeByItemId = new Map<string, number>();
+      for (const mv of prevMovements ?? []) {
+        const key = String(mv.item_id);
+        cumulativeByItemId.set(key, round2((cumulativeByItemId.get(key) ?? 0) + Math.abs(toNumber(mv.quantity))));
+      }
+
+      const rxRows = (rxItems ?? []) as Array<{
         id: string;
         inventory_item_id: string | null;
         drug_name: string | null;
+        quantity: number | string | null;
         is_dispensed: boolean;
-      }>)
-        .filter((row) => {
-          if (row.is_dispensed) return false;
-          if (row.inventory_item_id && itemIds.includes(row.inventory_item_id)) return true;
-          if (!row.inventory_item_id && row.drug_name && dispensedNames.has(row.drug_name.trim().toLowerCase())) {
-            return true;
+      }>;
+
+      const toMarkIds: string[] = [];
+      let completedCount = 0;
+      let anyDispensed = false;
+
+      for (const row of rxRows) {
+        if (row.is_dispensed) {
+          completedCount += 1;
+          anyDispensed = true;
+          continue;
+        }
+        const prescribedQty = toNumber(row.quantity, 0);
+        let dispensedTotal = 0;
+        if (row.inventory_item_id) {
+          dispensedTotal = cumulativeByItemId.get(row.inventory_item_id) ?? 0;
+        } else if (row.drug_name && dispensedNames.has(row.drug_name.trim().toLowerCase())) {
+          // Match unlinked item by name against dispensed item IDs
+          for (const id of itemIds) {
+            if (itemsById.get(id)?.name?.trim().toLowerCase() === row.drug_name.trim().toLowerCase()) {
+              dispensedTotal = round2(dispensedTotal + (cumulativeByItemId.get(id) ?? 0));
+            }
           }
-          return false;
-        })
-        .map((row) => row.id);
+        }
+        if (dispensedTotal > 0) anyDispensed = true;
+        if (dispensedTotal > 0 && (prescribedQty <= 0 || dispensedTotal >= prescribedQty)) {
+          toMarkIds.push(row.id);
+          completedCount += 1;
+        }
+      }
 
       if (toMarkIds.length > 0) {
         const { data: marked, error: markError } = await supabase
@@ -1204,15 +1253,45 @@ export class HospitalPharmacyService {
         prescriptionItemsMarked = (marked ?? []).length;
       }
 
-      // Auto-complete the prescription once every item is dispensed
-      const totalItems = (rxItems ?? []).length;
-      const alreadyDone = ((rxItems ?? []) as Array<{ is_dispensed: boolean }>).filter((r) => r.is_dispensed).length;
-      if (totalItems > 0 && alreadyDone + prescriptionItemsMarked >= totalItems) {
+      // Auto-complete ONLY when every prescribed item is FULLY dispensed.
+      if (rxRows.length > 0 && completedCount >= rxRows.length) {
         await supabase
           .from('hms_prescriptions')
           .update({ status: 'completed', updated_at: new Date().toISOString() })
           .eq('id', prescriptionId)
           .eq('organization_id', organizationId);
+      } else if (anyDispensed) {
+        isPartiallyDispensed = true;
+      }
+    }
+
+    const totalValue = round2(allocations.reduce((sum, row) => sum + row.line_value, 0));
+    let invoiceId: string | null = null;
+    let invoiceNo: string | null = null;
+
+    // Auto-create unpaid pharmacy draft invoice for dispensed medicines (best effort)
+    if (patientId && totalValue > 0 && allocations.length > 0) {
+      try {
+        const invoice = await HospitalBillingService.createInvoice(
+          { organizationId, actorId: scope.actorId },
+          {
+            patient_id: patientId,
+            prescription_id: prescriptionId,
+            encounter_type: 'pharmacy',
+            notes: prescriptionId ? 'Auto-generated pharmacy invoice on dispense' : 'Counter pharmacy dispense invoice',
+            items: allocations.map((a) => ({
+              item_type: 'medicine',
+              source_id: a.item_id,
+              description: `${a.item_name} (Batch ${a.batch_number})`,
+              quantity: a.quantity,
+              unit_price: a.unit_price,
+            })),
+          }
+        );
+        invoiceId = invoice.id;
+        invoiceNo = invoice.invoice_no;
+      } catch (invErr) {
+        console.warn('[HospitalPharmacyService] Auto-invoice creation on dispense skipped:', invErr);
       }
     }
 
@@ -1221,8 +1300,11 @@ export class HospitalPharmacyService {
       prescription_id: prescriptionId,
       allocations,
       total_quantity: round2(allocations.reduce((sum, row) => sum + row.quantity, 0)),
-      total_value: round2(allocations.reduce((sum, row) => sum + row.line_value, 0)),
+      total_value: totalValue,
       prescription_items_marked: prescriptionItemsMarked,
+      is_partially_dispensed: isPartiallyDispensed,
+      invoice_id: invoiceId,
+      invoice_no: invoiceNo,
     };
   }
 
@@ -1308,7 +1390,7 @@ export class HospitalPharmacyService {
     let query = supabase
       .from('hms_stock_movements')
       .select(
-        '*, item:hms_inventory_items(id, name, sku, unit), batch:hms_inventory_batches(id, batch_number, expiry_date)',
+        '*, item:hms_inventory_items(id, name, sku, unit), batch:hms_inventory_batches(id, batch_number, expiry_date), performer:users!hms_stock_movements_performed_by_fkey(id, name), patient:hms_patients(id, full_name, uhid)',
         { count: 'exact' }
       )
       // idx_hms_stock_movements_org_created / _item lead with this ordering.
@@ -1346,12 +1428,43 @@ export class HospitalPharmacyService {
     type RawMovement = Record<string, unknown> & {
       item?: { name?: string | null } | null;
       batch?: { batch_number?: string | null; expiry_date?: string | null } | null;
+      performer?: { name?: string | null } | null;
+      patient?: { full_name?: string | null; uhid?: string | null } | null;
+      reference_type?: string | null;
+      reference_id?: string | null;
     };
-    const flattened = ((data ?? []) as unknown as RawMovement[]).map((row) => ({
+    const rawRows = (data ?? []) as unknown as RawMovement[];
+
+    // Resolve prescription reference IDs to human-readable RX numbers in one batch
+    const rxIds = Array.from(
+      new Set(
+        rawRows
+          .filter((r) => r.reference_type === 'prescription' && typeof r.reference_id === 'string' && r.reference_id)
+          .map((r) => String(r.reference_id))
+      )
+    );
+    const rxNoMap = new Map<string, string>();
+    if (rxIds.length > 0) {
+      const { data: rxRows } = await supabase
+        .from('hms_prescriptions')
+        .select('id, prescription_no')
+        .in('id', rxIds);
+      for (const rx of rxRows ?? []) {
+        rxNoMap.set(String(rx.id), String(rx.prescription_no));
+      }
+    }
+
+    const flattened = rawRows.map((row) => ({
       ...row,
       item_name: row.item?.name ?? (row.item_name as string | null) ?? null,
       batch_number: row.batch?.batch_number ?? null,
       expiry_date: row.batch?.expiry_date ?? null,
+      performed_by_name: row.performer?.name ?? null,
+      patient_name: row.patient?.full_name ?? null,
+      reference_label:
+        row.reference_type === 'prescription' && row.reference_id
+          ? rxNoMap.get(row.reference_id) ?? row.reference_id
+          : row.reference_type || null,
     }));
 
     return paginate(flattened as unknown as HmsStockMovement[], count ?? 0, page);

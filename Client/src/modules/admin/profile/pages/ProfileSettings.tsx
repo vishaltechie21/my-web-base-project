@@ -9,11 +9,10 @@ import PasswordInput from '@shared/components/PasswordInput'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, MAX_PHONE_LENGTH } from '@shared/utils/inputSanitizers'
 import { normalizePhone } from '@shared/utils/phoneUtils'
 import { UploadService } from '@shared/api/uploadService'
-import { useTheme } from '@shared/hooks/useTheme'
+import AccentPicker from '@shared/theme/AccentPicker'
 import { getBrowserStorage, getStoredSession, USER_SESSION_KEY } from '@core/auth/sessionPersistence'
 
 export default function ProfileSettings() {
-  const { theme, setTheme } = useTheme()
   const { data: profile, loading: profileLoading } = useProfile()
   const [saving, setSaving] = useState(false)
   const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'preferences'>('profile')
@@ -1062,40 +1061,17 @@ export default function ProfileSettings() {
                         </label>
                       </div>
                     </div>
-                    <div className="flex items-center justify-between p-4 border border-neutral-200 rounded-lg hover:border-primary-200 transition-colors duration-200">
+                    <div className="p-4 border border-neutral-200 rounded-lg space-y-3">
                       <div className="flex items-center space-x-3">
                         <div className="flex-shrink-0">
                           <i className="fas fa-palette text-lg text-neutral-600"></i>
                         </div>
                         <div>
-                          <h3 className="text-sm font-medium text-neutral-900">Application Theme</h3>
-                          <p className="text-sm text-neutral-500">Choose between the original and Aurora theme</p>
+                          <h3 className="text-sm font-medium text-neutral-900">Accent color</h3>
+                          <p className="text-sm text-neutral-500">Used for buttons, tabs and highlights on this device</p>
                         </div>
                       </div>
-                      <div className="flex items-center space-x-2">
-                        <button
-                          type="button"
-                          onClick={() => setTheme('default')}
-                          className={`px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${
-                            theme === 'default'
-                              ? 'bg-primary text-white shadow-md'
-                              : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
-                          }`}
-                        >
-                          Default Theme
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setTheme('aurora')}
-                          className={`px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${
-                            theme === 'aurora'
-                              ? 'bg-[#10b981] text-white shadow-md'
-                              : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
-                          }`}
-                        >
-                          Aurora Theme
-                        </button>
-                      </div>
+                      <AccentPicker />
                     </div>
 
                   </div>

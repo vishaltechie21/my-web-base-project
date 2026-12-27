@@ -155,7 +155,7 @@ export default function AnalyticsMetricDetail() {
                 <td className="py-4 px-4 text-right">
                   <div className="flex items-center justify-end gap-3 text-sm text-neutral-500">
                     <span className="flex items-center" title="Views">
-                      <i className="fas fa-eye mr-1 text-primary/60" /> {prop.views || 0}
+                      <i className="fas fa-eye mr-1 text-primary" /> {prop.views || 0}
                     </span>
                     <span className="flex items-center" title="Saves">
                       <i className="fas fa-heart mr-1 text-error/60" /> {prop.saves || 0}

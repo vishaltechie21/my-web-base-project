@@ -6,6 +6,9 @@ import type { HmsDoctorAvailability } from '@hospital/types';
 import ConfirmDialog from '@shared/components/ui/ConfirmDialog';
 import FormField from '@shared/components/ui/FormField';
 import { formatDate, formatTimeOfDay, todayInputValue, toTimeInputValue } from './doctorFormat';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { leaveSchema } from '@hospital/shared/validation/schemas';
 
 interface LeaveBlocksPanelProps {
   doctorId: string;
@@ -45,28 +48,19 @@ export default function LeaveBlocksPanel({ doctorId, leaves, onChanged }: LeaveB
   const [pendingDelete, setPendingDelete] = useState<HmsDoctorAvailability | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const validation = useFormValidation(leaveSchema, {
+    'leave-start': draft.start_date,
+    'leave-end': draft.end_date,
+    halfDay: draft.half_day,
+    'leave-start-time': draft.start_time,
+    'leave-end-time': draft.end_time,
+  }, showForm);
+
   const handleAdd = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!draft.start_date) {
-      toast.error('A leave block needs a start date');
-      return;
-    }
+    if (!validation.validate()) return;
     const endDate = draft.end_date || draft.start_date;
-    if (endDate < draft.start_date) {
-      toast.error('End date must not be earlier than start date');
-      return;
-    }
-    if (draft.half_day) {
-      if (!draft.start_time || !draft.end_time) {
-        toast.error('A half day needs both a start and an end time');
-        return;
-      }
-      if (draft.end_time <= draft.start_time) {
-        toast.error('End time must be later than start time');
-        return;
-      }
-    }
 
     setSaving(true);
     try {
@@ -82,6 +76,7 @@ export default function LeaveBlocksPanel({ doctorId, leaves, onChanged }: LeaveB
       toast.success('Leave block added');
       setDraft(emptyDraft());
       setShowForm(false);
+      validation.reset();
       await onChanged();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Something went wrong');
@@ -134,7 +129,7 @@ export default function LeaveBlocksPanel({ doctorId, leaves, onChanged }: LeaveB
       </header>
 
       {showForm && (
-        <form onSubmit={(event) => void handleAdd(event)} className="px-4 py-3 bg-neutral-50/60 border-b border-neutral-100">
+        <Form unstyled errors={validation.errors} onSubmit={(event) => void handleAdd(event)} className="px-4 py-3 bg-neutral-50/60 border-b border-neutral-100">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
             <FormField label="From" htmlFor="leave-start" required>
               <input
@@ -211,7 +206,7 @@ export default function LeaveBlocksPanel({ doctorId, leaves, onChanged }: LeaveB
               <span>Add leave block</span>
             </button>
           </div>
-        </form>
+        </Form>
       )}
 
       {leaves.length === 0 ? (

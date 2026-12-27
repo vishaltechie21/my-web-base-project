@@ -218,7 +218,7 @@ export default function SupervisorDashboard({ profile }: SupervisorDashboardProp
             <div className="bg-white rounded-lg shadow-lg border border-neutral-200 overflow-hidden hover:shadow-xl transition-shadow duration-300 h-full">
               <div className="px-6 py-5 border-b border-neutral-100 flex justify-between items-center bg-neutral-50/30">
                 <h3 className="font-bold text-neutral-800 flex items-center text-lg">
-                  <i className="fas fa-bullhorn text-primary mr-3 bg-primary/10 p-2 rounded-lg"></i>
+                  <i className="fas fa-bullhorn text-primary-700 mr-3 bg-primary/10 p-2 rounded-lg"></i>
                   Notice Board
                 </h3>
               </div>
@@ -279,7 +279,7 @@ export default function SupervisorDashboard({ profile }: SupervisorDashboardProp
                 </h2>
                 <button
                   onClick={() => navigate('/hrms/team-documents')}
-                  className="text-sm text-primary hover:text-primary/80 font-medium uppercase tracking-wider text-xs font-bold"
+                  className="text-sm text-primary hover:text-primary-dark font-medium uppercase tracking-wider text-xs font-bold"
                 >
                   View All
                 </button>
@@ -337,7 +337,7 @@ export default function SupervisorDashboard({ profile }: SupervisorDashboardProp
                             <td className="py-3.5 pl-3 text-right">
                               <button
                                 onClick={() => doc.file_path && window.open(doc.file_path, '_blank')}
-                                className="text-xs text-primary bg-primary/10 hover:bg-primary/20 px-3 py-1.5 rounded-lg font-bold transition-colors inline-flex items-center gap-1.5"
+                                className="text-xs text-primary-700 bg-primary/10 hover:bg-primary/20 px-3 py-1.5 rounded-lg font-bold transition-colors inline-flex items-center gap-1.5"
                               >
                                 <i className="fas fa-external-link-alt" />
                                 View

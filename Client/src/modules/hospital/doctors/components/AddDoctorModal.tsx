@@ -6,7 +6,7 @@ import { FormActions } from '@shared/components/ui/FormActions';
 import { hospitalDoctorApi } from '@shared/api/hospitalApi';
 import { UserService } from '@shared/api/userService';
 import type { CrmUserProfile } from '@shared/types/user';
-import type { HmsDepartment, HmsDoctor } from '@hospital/types';
+import type { HmsDoctor } from '@hospital/types';
 import EmptyState from '@shared/components/ui/EmptyState';
 import ClinicalProfileFields from './ClinicalProfileFields';
 import {
@@ -15,10 +15,10 @@ import {
   type ClinicalProfileFormState,
 } from './clinicalProfileForm';
 import { initialsOf } from './doctorFormat';
+import { Form } from '@shared/components/ui/FormLayout';
 
 interface AddDoctorModalProps {
   isOpen: boolean;
-  departments: HmsDepartment[];
   /** User ids that already carry a clinical profile, so they can be greyed out. */
   existingDoctorUserIds: string[];
   onClose: () => void;
@@ -41,7 +41,6 @@ function matchesQuery(user: CrmUserProfile, query: string): boolean {
  */
 export default function AddDoctorModal({
   isOpen,
-  departments,
   existingDoctorUserIds,
   onClose,
   onCreated,
@@ -150,7 +149,7 @@ export default function AddDoctorModal({
         />
       }
     >
-      <form id="add-doctor-form" onSubmit={handleSubmit} className="space-y-4">
+      <Form unstyled id="add-doctor-form" onSubmit={handleSubmit} className="space-y-4">
           <section>
             <h3 className="text-xs font-bold uppercase tracking-wide text-neutral-500 mb-2">
               1. Staff member
@@ -296,12 +295,11 @@ export default function AddDoctorModal({
             <ClinicalProfileFields
               value={form}
               onChange={setForm}
-              departments={departments}
               idPrefix="add-doctor"
               disabled={!selectedUser}
             />
           </section>
-      </form>
+      </Form>
     </Modal>
   );
 }

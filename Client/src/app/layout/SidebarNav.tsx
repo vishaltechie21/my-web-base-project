@@ -52,7 +52,7 @@ function NavItem({
   const activeItemClass =
     activeVariant === 'neutral'
       ? 'bg-neutral-50 text-neutral-900 font-medium border-transparent'
-      : 'bg-primary/10 text-primary font-semibold border-[#20AE9B]'
+      : 'bg-primary/10 text-primary-700 font-semibold border-primary'
   const activeIconClass = activeVariant === 'neutral' ? iconColorClass : 'text-primary'
 
   const resolvedIconColor = iconColorClass === 'text-neutral-400' ? 'text-neutral-500' : iconColorClass
@@ -83,7 +83,7 @@ function NavItem({
       aria-disabled={disabled}
       aria-current={isActive ? 'page' : undefined}
     >
-      <span className={`transition-colors duration-200 ${collapsed ? 'text-lg w-10 h-10 p-6 flex items-center shadow-sm justify-center border border-neutral-100 group-hover:border-primary group-hover:ring-1 group-hover:ring-primary group-hover:shadow-[0_4px_12px_rgba(32,174,155,0.15)] rounded-full bg-white' : 'p-0 text-lg'} ${isActive ? activeIconClass : resolvedIconColor}`} aria-hidden>{icon}</span>
+      <span className={`transition-colors duration-200 ${collapsed ? 'text-lg w-10 h-10 p-6 flex items-center shadow-sm justify-center border border-neutral-100 group-hover:border-primary group-hover:ring-1 group-hover:ring-primary group-hover:shadow-[0_4px_12px_color-mix(in_srgb,var(--color-primary)_15%,transparent)] rounded-full bg-white' : 'p-0 text-lg'} ${isActive ? activeIconClass : resolvedIconColor}`} aria-hidden>{icon}</span>
       {!collapsed && <span className="font-medium">{label}</span>}
     </NavLink>
   )
@@ -128,14 +128,14 @@ function SectionHeader({
   return (
     <button
       type="button"
-      className={`flex ${collapsed ? 'w-14' : 'w-full'} items-center ${collapsed ? 'justify-center h-14' : 'justify-between'} ${collapsed ? 'rounded-full px-0 py-0' : 'rounded-xl px-4 py-3'} bg-transparent text-left text-sm text-neutral-700 transition-all duration-200 cursor-pointer hover:bg-neutral-50 hover:text-primary hover:border-primary/20 hover:shadow-[0_0_15px_rgba(32,174,155,0.05)] border border-transparent focus:outline-none group`}
+      className={`flex ${collapsed ? 'w-14' : 'w-full'} items-center ${collapsed ? 'justify-center h-14' : 'justify-between'} ${collapsed ? 'rounded-full px-0 py-0' : 'rounded-xl px-4 py-3'} bg-transparent text-left text-sm text-neutral-700 transition-all duration-200 cursor-pointer hover:bg-neutral-50 hover:text-primary hover:border-primary/20 hover:shadow-[0_0_15px_color-mix(in_srgb,var(--color-primary)_5%,transparent)] border border-transparent focus:outline-none group`}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       aria-expanded={isOpen}
       title={title}
     >
       <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
-        <span className={`transition-colors duration-200 ${collapsed ? 'text-lg p-6 w-10 h-10 flex items-center justify-center border shadow-sm border-neutral-100 group-hover:border-primary group-hover:ring-1 group-hover:ring-primary group-hover:shadow-[0_4px_12px_rgba(32,174,155,0.15)] rounded-full bg-white' : 'p-0 text-lg'} ${isOpen ? 'text-primary' : iconColorClass}`} aria-hidden>{icon}</span>
+        <span className={`transition-colors duration-200 ${collapsed ? 'text-lg p-6 w-10 h-10 flex items-center justify-center border shadow-sm border-neutral-100 group-hover:border-primary group-hover:ring-1 group-hover:ring-primary group-hover:shadow-[0_4px_12px_color-mix(in_srgb,var(--color-primary)_15%,transparent)] rounded-full bg-white' : 'p-0 text-lg'} ${isOpen ? 'text-primary' : iconColorClass}`} aria-hidden>{icon}</span>
         {!collapsed && <span className="font-medium">{title}</span>}
       </span>
       {!collapsed && (
@@ -149,7 +149,7 @@ function SectionHeader({
 
 const CollapsedDropdown = ({ children, className = 'w-64' }: { children: React.ReactNode; className?: string }) => {
   return (
-    <div className={`absolute left-full top-0 ml-3 ${className} bg-white border border-neutral-100 hover:border-primary hover:ring-1 hover:ring-primary hover:shadow-[0_10px_30px_rgba(32,174,155,0.15)] transition-all duration-200 rounded-2xl shadow-xl z-[90]`}>
+    <div className={`absolute left-full top-0 ml-3 ${className} bg-white border border-neutral-100 hover:border-primary hover:ring-1 hover:ring-primary hover:shadow-[0_10px_30px_color-mix(in_srgb,var(--color-primary)_15%,transparent)] transition-all duration-200 rounded-2xl shadow-xl z-[90]`}>
       <div className="p-4 space-y-3">
         {children}
       </div>
@@ -605,7 +605,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
 
         <div>
           <div className={`flex flex-col space-y-1.5 ${collapsed ? 'items-center' : ''}`}>
-            <NavItem to={getRoleBasedRoute('/dashboard', profile?.role)} icon={<i className="fas fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-[#20AE9B]" {...guardProps} />
+            <NavItem to={getRoleBasedRoute('/dashboard', profile?.role)} icon={<i className="fas fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-primary" {...guardProps} />
           </div>
         </div>
 
@@ -620,7 +620,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
               collapsed={collapsed}
               disabled={navigationGuard.visualDisabled}
               guardActive={navigationGuard.disabled}
-              iconColorClass="text-teal-500"
+              iconColorClass="text-primary-500"
               onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
             />
 
@@ -1242,7 +1242,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
                 onClick={() => handleDropdownToggle('independent')}
                 collapsed={collapsed}
                 disabled={navigationGuard.disabled}
-                iconColorClass="text-teal-600"
+                iconColorClass="text-primary-600"
                 onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
               />
               <div
@@ -1498,7 +1498,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
                   }}
                   className={`w-12 h-12 flex items-center justify-center rounded-xl transition-all duration-200 border border-transparent shadow-sm ${
                     isActive
-                      ? 'bg-primary text-white shadow-md shadow-teal-200/50 scale-105 font-bold border-teal-500'
+                      ? 'bg-primary text-white shadow-md shadow-primary-200/50 scale-105 font-bold border-primary-500'
                       : 'text-neutral-500 bg-white/70 hover:bg-neutral-50 hover:text-primary hover:border-neutral-100'
                   }`}
                   aria-label={category.label}
@@ -1522,7 +1522,7 @@ export default function SidebarNav({ onNavigate, collapsed = false, isMobile = f
               type="button"
               onClick={() => setSidebarPinned(!sidebarPinned)}
               className={`w-10 h-10 flex items-center justify-center rounded-xl transition-colors border border-transparent ${
-                sidebarPinned ? 'text-primary bg-primary/10 border-primary/20' : 'text-neutral-400 bg-white/50 hover:bg-neutral-50 hover:text-neutral-600'
+                sidebarPinned ? 'text-primary-700 bg-primary/10 border-primary/20' : 'text-neutral-400 bg-white/50 hover:bg-neutral-50 hover:text-neutral-600'
               }`}
               aria-label={sidebarPinned ? 'Unpin sidebar' : 'Pin sidebar'}
             >

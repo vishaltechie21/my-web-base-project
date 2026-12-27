@@ -263,7 +263,7 @@ export default function InventoryListPage() {
             <button
               type="button"
               onClick={() => entry.open(null, 'receive')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-primary-200 bg-primary-50 px-3 py-1.5 text-xs font-bold text-primary transition-colors hover:bg-primary-100"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-primary-200 bg-primary-50 px-3 py-1.5 text-xs font-bold text-primary-700 transition-colors hover:bg-primary-100"
             >
               <i className="fa-solid fa-truck-ramp-box text-[11px]" aria-hidden />
               Receive Stock

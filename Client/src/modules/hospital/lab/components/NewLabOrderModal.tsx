@@ -8,10 +8,14 @@ import { toast } from 'react-toastify';
 import { Modal } from '@shared/components/ui/Modal';
 import { FormActions } from '@shared/components/ui/FormActions';
 import FormField from '@shared/components/ui/FormField';
-import { hospitalDoctorApi, hospitalLabApi } from '@shared/api/hospitalApi';
-import type { HmsDoctor, HmsLabOrder, HmsLabPriority, HmsLabTest, HmsPatient } from '@hospital/types';
+import { hospitalLabApi } from '@shared/api/hospitalApi';
+import type { HmsLabOrder, HmsLabPriority, HmsLabTest, HmsPatient } from '@hospital/types';
 import PatientPicker from '@hospital/shared/components/PatientPicker';
 import { LAB_PRIORITIES, errorMessage, formatMoney, priorityMeta } from './labFormat';
+import DoctorSelect from '@hospital/shared/components/selects/DoctorSelect';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { labOrderSchema } from '@hospital/shared/validation/schemas';
 
 export interface NewLabOrderModalProps {
   open: boolean;
@@ -43,7 +47,6 @@ export default function NewLabOrderModal({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const [tests, setTests] = useState<HmsLabTest[]>([]);
-  const [doctors, setDoctors] = useState<HmsDoctor[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [testQuery, setTestQuery] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -61,14 +64,11 @@ export default function NewLabOrderModal({
 
     let cancelled = false;
     setCatalogLoading(true);
-    Promise.all([
-      hospitalLabApi.listTests({ limit: 300, sortBy: 'name', sortOrder: 'asc' }),
-      hospitalDoctorApi.list({ limit: 200 }),
-    ])
-      .then(([testResult, doctorResult]) => {
+    hospitalLabApi
+      .listTests({ limit: 300, sortBy: 'name', sortOrder: 'asc' })
+      .then((testResult) => {
         if (cancelled) return;
         setTests((testResult?.data ?? []).filter((test) => test.is_active !== false));
-        setDoctors(doctorResult?.data ?? []);
       })
       .catch((err: unknown) => {
         if (!cancelled) toast.error(errorMessage(err));
@@ -111,16 +111,14 @@ export default function NewLabOrderModal({
     );
   };
 
+  const validation = useFormValidation(labOrderSchema, {
+    'lab-order-patient': patient?.id ?? '',
+    'lab-order-tests': selectedTests.length ? 'yes' : '',
+  }, open);
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!patient) {
-      setError('Pick the patient this order is for.');
-      return;
-    }
-    if (selectedTests.length === 0) {
-      setError('Add at least one test to the order.');
-      return;
-    }
+    if (!validation.validate() || !patient) return;
 
     const items: NewLabOrderLine[] = selectedTests.map((test, index) => ({
       lab_test_id: test.id,
@@ -180,7 +178,7 @@ export default function NewLabOrderModal({
         />
       }
     >
-      <form id="lab-order-form" onSubmit={handleSubmit} className="space-y-4">
+      <Form unstyled errors={validation.errors} id="lab-order-form" onSubmit={handleSubmit} className="space-y-4">
             {error && (
               <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-700">
                 <i className="fa-solid fa-circle-exclamation mt-0.5 text-[11px]" aria-hidden />
@@ -199,21 +197,13 @@ export default function NewLabOrderModal({
               </FormField>
 
               <FormField label="Ordering Doctor" htmlFor="lab-order-doctor">
-                <select
+                <DoctorSelect
                   id="lab-order-doctor"
                   value={doctorId}
-                  onChange={(e) => setDoctorId(e.target.value)}
+                  onChange={setDoctorId}
                   disabled={submitting}
-                  className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-800 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-                >
-                  <option value="">Not specified</option>
-                  {doctors.map((doctor) => (
-                    <option key={doctor.id} value={doctor.id}>
-                      {doctor.user?.name || doctor.registration_no || 'Doctor'}
-                      {doctor.specialization ? ` - ${doctor.specialization}` : ''}
-                    </option>
-                  ))}
-                </select>
+                  emptyLabel="Not specified"
+                />
               </FormField>
             </div>
 
@@ -359,7 +349,7 @@ export default function NewLabOrderModal({
                 className="w-full resize-y rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-800 placeholder-neutral-400 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
             </FormField>
-      </form>
+      </Form>
     </Modal>
   );
 }

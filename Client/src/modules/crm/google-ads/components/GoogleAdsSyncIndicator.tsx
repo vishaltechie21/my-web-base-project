@@ -64,7 +64,7 @@ export default function GoogleAdsSyncIndicator({
       <button
         onClick={handleSync}
         disabled={isSyncing}
-        className="inline-flex items-center px-3 py-1.5 text-sm font-medium text-primary bg-primary/10 border border-primary/20 rounded-md hover:bg-primary/20 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        className="inline-flex items-center px-3 py-1.5 text-sm font-medium text-primary-700 bg-primary/10 border border-primary/20 rounded-md hover:bg-primary/20 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
       >
         <i
           className={`fas fa-sync-alt mr-2 ${isSyncing ? 'animate-spin' : ''}`}

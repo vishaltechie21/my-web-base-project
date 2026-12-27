@@ -17,6 +17,7 @@
  */
 import { paginate, ServiceError } from '../utils/serviceHelpers.js';
 import { supabase } from '../config/database.js';
+import { HospitalBillingService } from './hospitalBillingService.js';
 import type {
   HmsAppointment,
   HmsAppointmentDetail,
@@ -453,6 +454,12 @@ export class HospitalAppointmentService {
     if (Number.isNaN(new Date(scheduledAt).getTime())) {
       throw new HospitalAppointmentError('scheduled_at is not a valid date/time', 400);
     }
+    if (new Date(scheduledAt).getTime() < Date.now() - 2 * 60 * 1000) {
+      throw new HospitalAppointmentError(
+        'Cannot book an appointment in the past. Please choose a current or upcoming time slot.',
+        400
+      );
+    }
 
     // The patient row decides the tenant: an administrator booking without an
     // explicit organizationId still lands in the patient's own organization.
@@ -607,8 +614,9 @@ export class HospitalAppointmentService {
   static async changeStatus(
     organizationId: string | null,
     id: string,
-    action: string
-  ): Promise<HmsAppointmentDetail> {
+    action: string,
+    actorId?: string | null
+  ): Promise<HmsAppointmentDetail & { auto_invoice_id?: string | null; auto_invoice_no?: string | null }> {
     const rule = (ACTION_RULES as Record<string, ActionRule | undefined>)[action];
     if (!rule) {
       throw new HospitalAppointmentError(
@@ -653,7 +661,57 @@ export class HospitalAppointmentService {
     if (error) throw error;
     if (!data) throw new HospitalAppointmentError('Appointment not found', 404);
 
-    return toAppointmentDetail(data as HmsAppointmentRow);
+    const detail = toAppointmentDetail(data as HmsAppointmentRow);
+    let autoInvoiceId: string | null = null;
+    let autoInvoiceNo: string | null = null;
+
+    if (action === 'complete' && Number(detail.consultation_fee) > 0) {
+      try {
+        const { data: existingInv } = await supabase
+          .from('hms_invoices')
+          .select('id, invoice_no')
+          .eq('organization_id', detail.organization_id)
+          .eq('appointment_id', detail.id)
+          .neq('payment_status', 'cancelled')
+          .limit(1)
+          .maybeSingle();
+
+        if (existingInv) {
+          autoInvoiceId = String(existingInv.id);
+          autoInvoiceNo = String(existingInv.invoice_no);
+        } else {
+          const invoice = await HospitalBillingService.createInvoice(
+            { organizationId: detail.organization_id, actorId: actorId ?? detail.created_by ?? detail.organization_id },
+            {
+              patient_id: detail.patient_id,
+              doctor_id: detail.doctor_id,
+              appointment_id: detail.id,
+              encounter_type: 'opd',
+              notes: `Auto-generated draft invoice for ${detail.appointment_no}`,
+              items: [
+                {
+                  item_type: 'consultation',
+                  source_id: detail.id,
+                  description: `Consultation Fee — ${detail.doctor_name || 'Doctor'} (${detail.appointment_no})`,
+                  quantity: 1,
+                  unit_price: Number(detail.consultation_fee),
+                },
+              ],
+            }
+          );
+          autoInvoiceId = invoice.id;
+          autoInvoiceNo = invoice.invoice_no;
+        }
+      } catch (invErr) {
+        console.warn('[HospitalAppointmentService] Auto-invoice creation skipped:', invErr);
+      }
+    }
+
+    return {
+      ...detail,
+      auto_invoice_id: autoInvoiceId,
+      auto_invoice_no: autoInvoiceNo,
+    };
   }
 
   /** Cancel an appointment, freeing its slot (the double-book index skips cancelled rows). */
@@ -718,6 +776,12 @@ export class HospitalAppointmentService {
     const scheduledAt = requireString(input.scheduled_at, 'scheduled_at');
     if (Number.isNaN(new Date(scheduledAt).getTime())) {
       throw new HospitalAppointmentError('scheduled_at is not a valid date/time', 400);
+    }
+    if (new Date(scheduledAt).getTime() < Date.now() - 2 * 60 * 1000) {
+      throw new HospitalAppointmentError(
+        'Cannot reschedule an appointment into the past. Please choose a future time slot.',
+        400
+      );
     }
 
     const nextDoctorId =

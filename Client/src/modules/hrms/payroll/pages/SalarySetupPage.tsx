@@ -72,12 +72,12 @@ export default function SalarySetupPage() {
         <PageBanner
           title="Salary Setup"
           subtitle={`${organization?.name || 'Organization'} — Configure Salary Components & CTC / Gross Structures`}
-          icon={<i className="fas fa-layer-group text-[#0D9488]" />}
+          icon={<i className="fas fa-layer-group text-primary" />}
           actions={
             <button
               type="button"
               onClick={() => setSimulatorOpen(true)}
-              className="px-3.5 py-2 rounded-xl bg-white hover:bg-[#F4FBF9] border border-[#E2F2EE] text-[#0D9488] text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-white hover:bg-primary-50 border border-primary-100 text-primary text-xs font-semibold flex items-center gap-1.5 shadow-2xs cursor-pointer"
             >
               <i className="fas fa-calculator" />
               <span>Open CTC Simulator</span>
@@ -126,8 +126,8 @@ export default function SalarySetupPage() {
             onClick={() => setTab('components')}
             className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
               activeTab === 'components'
-                ? 'bg-[#0D9488] text-white shadow-xs'
-                : 'text-neutral-600 hover:bg-[#F4FBF9] hover:text-[#0D9488]'
+                ? 'bg-primary text-white shadow-xs'
+                : 'text-neutral-600 hover:bg-primary-50 hover:text-primary'
             }`}
           >
             <i className="fas fa-cubes text-[11px]" />
@@ -138,8 +138,8 @@ export default function SalarySetupPage() {
             onClick={() => setTab('structures')}
             className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
               activeTab === 'structures'
-                ? 'bg-[#0D9488] text-white shadow-xs'
-                : 'text-neutral-600 hover:bg-[#F4FBF9] hover:text-[#0D9488]'
+                ? 'bg-primary text-white shadow-xs'
+                : 'text-neutral-600 hover:bg-primary-50 hover:text-primary'
             }`}
           >
             <i className="fas fa-layer-group text-[11px]" />

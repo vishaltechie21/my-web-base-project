@@ -443,8 +443,8 @@ export default function LeaveApply() {
                 {!selectedType?.is_short_leave &&
                   selectedType?.max_days_per_month &&
                   selectedType.max_days_per_month > 0 && (
-                    <div className="mt-2.5 flex items-start gap-2 p-2.5 bg-teal-50 border border-teal-200 rounded-lg text-xs text-teal-900">
-                      <i className="fas fa-info-circle mt-0.5 text-teal-700 shrink-0" aria-hidden="true" />
+                    <div className="mt-2.5 flex items-start gap-2 p-2.5 bg-primary-50 border border-primary-200 rounded-lg text-xs text-primary-900">
+                      <i className="fas fa-info-circle mt-0.5 text-primary-700 shrink-0" aria-hidden="true" />
                       <span>
                         This leave type allows a maximum of{' '}
                         <strong>{selectedType.max_days_per_month} day(s)</strong> per month.
@@ -528,9 +528,9 @@ export default function LeaveApply() {
 
               {/* Duration & Working Day Plan Info */}
               {!isShortLeave && totalDays > 0 && (
-                <div className="rounded-lg border border-teal-200 bg-teal-50/70 px-3 py-2 flex items-center justify-between">
+                <div className="rounded-lg border border-primary-200 bg-primary-50/70 px-3 py-2 flex items-center justify-between">
                   <span className="text-sm font-medium text-neutral-700">Requested Working Days</span>
-                  <span className="text-base font-bold text-[#0D9488] tabular-nums">
+                  <span className="text-base font-bold text-primary tabular-nums">
                     {totalDays} {totalDays === 1 ? 'day' : 'days'}
                   </span>
                 </div>
@@ -583,7 +583,7 @@ export default function LeaveApply() {
                   className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
                     !isFormValid || submitting
                       ? 'bg-neutral-200 text-neutral-500 cursor-not-allowed'
-                      : 'bg-[#0D9488] text-white hover:bg-[#0B7F74] cursor-pointer shadow-xs'
+                      : 'bg-primary text-white hover:bg-primary-dark cursor-pointer shadow-xs'
                   }`}
                 >
                   <i
@@ -608,7 +608,7 @@ export default function LeaveApply() {
                 className={`rounded-xl border p-4 ${
                   hasInsufficientBalance
                     ? 'bg-rose-50 border-rose-200'
-                    : 'bg-[#F4FBF9] border-[#E2F2EE]'
+                    : 'bg-primary-50 border-primary-100'
                 }`}
               >
                 <div className="mb-3">
@@ -635,7 +635,7 @@ export default function LeaveApply() {
                     <p className="text-[11px] text-neutral-500">Available</p>
                     <p
                       className={`text-base font-bold tabular-nums ${
-                        hasInsufficientBalance ? 'text-rose-700' : 'text-[#0D9488]'
+                        hasInsufficientBalance ? 'text-rose-700' : 'text-primary'
                       }`}
                     >
                       {selectedBalanceSummary.available}
@@ -678,7 +678,7 @@ export default function LeaveApply() {
                         onClick={() => handleLeaveTypeChange(lt.id)}
                         className={`w-full flex items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
                           isSelected
-                            ? 'border-[#0D9488] bg-[#F4FBF9]'
+                            ? 'border-primary bg-primary-50'
                             : 'border-neutral-200 hover:bg-neutral-50'
                         }`}
                       >

@@ -897,7 +897,7 @@ export default function MyTeam() {
                             setIsAddUserDropdownOpen(false)
                             setShowAddManagerModal(true)
                           }}
-                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary-700 transition-colors text-left font-medium"
                         >
                           <i className="fas fa-user-tie w-4 mr-2 text-neutral-500"></i>
                           Manager
@@ -909,7 +909,7 @@ export default function MyTeam() {
                             setIsAddUserDropdownOpen(false)
                             setShowAddAgentModal(true)
                           }}
-                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary-700 transition-colors text-left font-medium"
                         >
                           <i className="fas fa-user w-4 mr-2 text-neutral-500"></i>
                           Agent
@@ -921,7 +921,7 @@ export default function MyTeam() {
                             setIsAddUserDropdownOpen(false)
                             setShowAddHrOtherModal('hr')
                           }}
-                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary-700 transition-colors text-left font-medium"
                         >
                           <i className="fas fa-user-shield w-4 mr-2 text-neutral-500"></i>
                           HR
@@ -933,7 +933,7 @@ export default function MyTeam() {
                             setIsAddUserDropdownOpen(false)
                             setShowAddHrOtherModal('other')
                           }}
-                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary transition-colors text-left font-medium"
+                          className="flex items-center w-full px-4 py-2 text-sm text-neutral-700 hover:bg-primary-100 hover:text-primary-700 transition-colors text-left font-medium"
                         >
                           <i className="fas fa-users w-4 mr-2 text-neutral-500"></i>
                           Other

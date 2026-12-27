@@ -306,7 +306,7 @@ export default function OffboardingDashboard() {
           e.stopPropagation()
           navigate(`/hrms/offboarding/${row.id}`)
         }}
-        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#0D9488] hover:bg-[#0B7F74] text-white text-xs font-medium transition-colors cursor-pointer"
+        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-primary hover:bg-primary-dark text-white text-xs font-medium transition-colors cursor-pointer"
       >
         <i className="fas fa-eye text-[10px]" aria-hidden="true" />
         <span>View</span>
@@ -353,7 +353,7 @@ export default function OffboardingDashboard() {
             <button
               type="button"
               onClick={() => navigate('/hrms/offboarding/create')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] px-3.5 py-1.5 text-xs font-medium text-white shadow-xs transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary hover:bg-primary-dark px-3.5 py-1.5 text-xs font-medium text-white shadow-xs transition-colors cursor-pointer"
             >
               <i className="fas fa-plus text-[11px]" aria-hidden="true" />
               <span>Create Offboarding</span>

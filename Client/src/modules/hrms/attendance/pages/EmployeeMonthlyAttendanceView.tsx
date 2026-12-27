@@ -298,7 +298,7 @@ export default function EmployeeMonthlyAttendanceView({
       icon: 'question',
       showCancelButton: true,
       confirmButtonText: 'Submit Request',
-      confirmButtonColor: '#0d9488',
+      confirmButtonColor: 'var(--color-primary)',
       cancelButtonText: 'Cancel',
     }).then((res) => {
       if (res.isConfirmed) {
@@ -355,7 +355,7 @@ export default function EmployeeMonthlyAttendanceView({
     }
 
     if (isSelected) {
-      return `${baseBg} ring-2 ring-teal-600 shadow-md ${borderCol}`
+      return `${baseBg} ring-2 ring-primary-600 shadow-md ${borderCol}`
     }
     return `${baseBg} ${borderCol}`
   }
@@ -404,7 +404,7 @@ export default function EmployeeMonthlyAttendanceView({
       <div className="bg-white rounded-2xl shadow-sm border border-neutral-200/80 p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
         {/* Left: Avatar, Name, Badges & Selector */}
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-11 h-11 rounded-2xl bg-teal-700 text-white font-bold flex items-center justify-center text-sm shadow-xs flex-shrink-0">
+          <div className="w-11 h-11 rounded-2xl bg-primary-700 text-white font-bold flex items-center justify-center text-sm shadow-xs flex-shrink-0">
             {initials}
           </div>
           <div className="min-w-0 flex-1">
@@ -507,7 +507,7 @@ export default function EmployeeMonthlyAttendanceView({
       {/* 6 Minimal Stat Cards (matching reference screenshot) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
         {/* 1. Working Days */}
-        <div className="bg-white border-t-2 border-t-teal-600 border border-neutral-200/80 rounded-xl p-3 shadow-2xs">
+        <div className="bg-white border-t-2 border-t-primary-600 border border-neutral-200/80 rounded-xl p-3 shadow-2xs">
           <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">Working Days</p>
           <p className="text-xl font-black text-neutral-800 mt-0.5">{stats.workingDays}</p>
           <p className="text-[10px] text-neutral-400 mt-0.5 truncate">Excl. Sundays & holidays</p>
@@ -556,7 +556,7 @@ export default function EmployeeMonthlyAttendanceView({
           {/* Header & Legend Pills */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-neutral-100">
             <h3 className="text-sm font-bold text-neutral-900 flex items-center gap-2">
-              <i className="fas fa-calendar-days text-teal-600"></i>
+              <i className="fas fa-calendar-days text-primary-600"></i>
               Attendance calendar
             </h3>
 
@@ -608,7 +608,7 @@ export default function EmployeeMonthlyAttendanceView({
                   <div className="flex items-start justify-between">
                     <span
                       className={`text-xs font-bold ${
-                        day.isSunday ? 'text-amber-800' : day.isToday ? 'text-teal-700' : 'text-neutral-700'
+                        day.isSunday ? 'text-amber-800' : day.isToday ? 'text-primary-700' : 'text-neutral-700'
                       }`}
                     >
                       {day.dayNum}
@@ -725,7 +725,7 @@ export default function EmployeeMonthlyAttendanceView({
             {/* Request Regularization Action Button */}
             <button
               onClick={handleRequestRegularization}
-              className="w-full bg-teal-600 hover:bg-teal-700 active:bg-teal-800 text-white font-semibold text-xs py-2 px-3 rounded-xl transition-colors shadow-xs cursor-pointer"
+              className="w-full bg-primary-600 hover:bg-primary-700 active:bg-primary-800 text-white font-semibold text-xs py-2 px-3 rounded-xl transition-colors shadow-xs cursor-pointer"
             >
               Request regularization
             </button>
@@ -735,7 +735,7 @@ export default function EmployeeMonthlyAttendanceView({
           <div className="bg-white rounded-2xl shadow-sm border border-neutral-200/80 p-4">
             <h4 className="text-xs font-bold text-neutral-900 pb-2 border-b border-neutral-100 flex items-center justify-between">
               <span>Leave balance - this year</span>
-              <i className="fas fa-umbrella-beach text-teal-600 text-xs"></i>
+              <i className="fas fa-umbrella-beach text-primary-600 text-xs"></i>
             </h4>
 
             <div className="flex flex-col gap-3 mt-3">
@@ -746,7 +746,7 @@ export default function EmployeeMonthlyAttendanceView({
                   <span className="text-neutral-500 text-[11px]">13 left of 15</span>
                 </div>
                 <div className="w-full bg-neutral-100 rounded-full h-1.5 overflow-hidden">
-                  <div className="bg-teal-600 h-1.5 rounded-full" style={{ width: '86%' }}></div>
+                  <div className="bg-primary-600 h-1.5 rounded-full" style={{ width: '86%' }}></div>
                 </div>
               </div>
 
@@ -757,7 +757,7 @@ export default function EmployeeMonthlyAttendanceView({
                   <span className="text-neutral-500 text-[11px]">11 left of 14</span>
                 </div>
                 <div className="w-full bg-neutral-100 rounded-full h-1.5 overflow-hidden">
-                  <div className="bg-teal-600 h-1.5 rounded-full" style={{ width: '78%' }}></div>
+                  <div className="bg-primary-600 h-1.5 rounded-full" style={{ width: '78%' }}></div>
                 </div>
               </div>
 
@@ -768,7 +768,7 @@ export default function EmployeeMonthlyAttendanceView({
                   <span className="text-neutral-500 text-[11px]">7 left of 8</span>
                 </div>
                 <div className="w-full bg-neutral-100 rounded-full h-1.5 overflow-hidden">
-                  <div className="bg-teal-600 h-1.5 rounded-full" style={{ width: '87%' }}></div>
+                  <div className="bg-primary-600 h-1.5 rounded-full" style={{ width: '87%' }}></div>
                 </div>
               </div>
 
@@ -779,7 +779,7 @@ export default function EmployeeMonthlyAttendanceView({
                   <span className="text-neutral-500 text-[11px]">5 left of 5</span>
                 </div>
                 <div className="w-full bg-neutral-100 rounded-full h-1.5 overflow-hidden">
-                  <div className="bg-teal-600 h-1.5 rounded-full" style={{ width: '100%' }}></div>
+                  <div className="bg-primary-600 h-1.5 rounded-full" style={{ width: '100%' }}></div>
                 </div>
               </div>
             </div>

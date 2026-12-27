@@ -250,7 +250,7 @@ export default function CommunicationsTest() {
                   </button>
                   <button
                     onClick={handleSendSystemNotification}
-                    className="px-4 py-2 border border-primary text-primary rounded-lg hover:bg-primary/10 transition-all font-medium flex items-center justify-center gap-2"
+                    className="px-4 py-2 border border-primary text-primary-700 rounded-lg hover:bg-primary/10 transition-all font-medium flex items-center justify-center gap-2"
                   >
                     <i className="fas fa-server"></i>
                     Test System Alert

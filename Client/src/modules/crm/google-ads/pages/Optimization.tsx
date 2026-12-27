@@ -308,7 +308,7 @@ export default function GoogleAdsOptimization() {
                                     <i className="fas fa-ban text-red-500 mr-2"></i>
                                     Negative Keyword Opportunities
                                 </h2>
-                                <span className="bg-primary/10 text-primary px-3 py-1 rounded-full text-xs font-bold">
+                                <span className="bg-primary/10 text-primary-700 px-3 py-1 rounded-full text-xs font-bold">
                                     {suggestions.length} Suggestions
                                 </span>
                             </div>

@@ -115,7 +115,7 @@ export default function OnboardingDetail() {
       showCancelButton: true,
       confirmButtonText: 'Approve & Activate',
       cancelButtonText: 'Cancel',
-      confirmButtonColor: '#10b981',
+      confirmButtonColor: 'var(--color-primary)',
       width: '500px',
       preConfirm: () => {
         const password = (document.getElementById('swal-password') as HTMLInputElement)?.value
@@ -154,7 +154,7 @@ export default function OnboardingDetail() {
         text: `Employee has been activated. They can now login with the password you set.`,
         icon: 'success',
         confirmButtonText: 'OK',
-        confirmButtonColor: '#10b981'
+        confirmButtonColor: 'var(--color-primary)'
       })
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Failed to approve onboarding')
@@ -310,7 +310,7 @@ export default function OnboardingDetail() {
         text: `Password has been set for ${employeeEmail}. The employee can now login with this password.`,
         icon: 'success',
         confirmButtonText: 'OK',
-        confirmButtonColor: '#10b981'
+        confirmButtonColor: 'var(--color-primary)'
       })
     } catch (error) {
       Swal.close()
@@ -674,7 +674,7 @@ export default function OnboardingDetail() {
                           })
                         }
                       }}
-                      className="text-xs px-2.5 py-1 bg-primary/10 text-primary rounded hover:bg-primary hover:text-white transition-colors cursor-pointer"
+                      className="text-xs px-2.5 py-1 bg-primary/10 text-primary-700 rounded hover:bg-primary hover:text-white transition-colors cursor-pointer"
                     >
                       <i className="fas fa-eye mr-1"></i>
                       View

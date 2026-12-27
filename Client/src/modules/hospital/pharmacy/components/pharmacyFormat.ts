@@ -12,6 +12,7 @@ import type {
   HmsInventoryCategory,
   HmsInventoryItem,
   HmsMovementType,
+  HmsStockMovement,
   HmsStockStatus,
 } from '@hospital/types';
 
@@ -214,6 +215,19 @@ export const MOVEMENT_TYPES: HmsMovementType[] = [
   'expiry_writeoff',
   'transfer',
 ];
+
+/**
+ * Money value of one kind of movement. Purchases carry the cost price and
+ * dispenses the MRP, so values of different types must not be added together.
+ */
+export function movementValue(
+  movements: Pick<HmsStockMovement, 'movement_type' | 'quantity' | 'unit_price'>[],
+  type: HmsMovementType,
+): number {
+  return movements
+    .filter((movement) => movement.movement_type === type)
+    .reduce((sum, movement) => sum + Math.abs(toNumber(movement.quantity)) * toNumber(movement.unit_price), 0);
+}
 
 export interface MovementTypeMeta {
   label: string;

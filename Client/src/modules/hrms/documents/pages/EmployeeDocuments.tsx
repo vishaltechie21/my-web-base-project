@@ -122,7 +122,7 @@ function DocActions({
       {canPreview && (
         <button
           onClick={onPreview}
-          className={`${btn} bg-primary/10 text-primary hover:text-primary-dark`}
+          className={`${btn} bg-primary/10 text-primary-700 hover:text-primary-700`}
           title="View document"
           aria-label="View document"
         >
@@ -663,7 +663,7 @@ export default function EmployeeDocuments() {
                 {canUpload && (
                   <button
                     onClick={() => setShowUploadForm(true)}
-                    className="mt-4 rounded-lg bg-primary px-4 py-2.5 text-sm text-white transition-colors hover:bg-primary/90 cursor-pointer"
+                    className="mt-4 rounded-lg bg-primary px-4 py-2.5 text-sm text-white transition-colors hover:bg-primary-dark cursor-pointer"
                   >
                     <i className="fas fa-upload mr-2"></i>
                     Upload Your First Document

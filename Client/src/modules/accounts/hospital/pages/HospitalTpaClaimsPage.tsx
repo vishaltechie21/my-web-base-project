@@ -5,6 +5,10 @@ import AccountsTableView, { type AccountsTableColumn } from '@accounts/dashboard
 import AccountsErrorBanner from '@accounts/dashboard/components/AccountsErrorBanner';
 import { accountsApi } from '@shared/api/accountsApi';
 import type { AccHmsTpaClaimRow, AccLedger } from '@accounts/types';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { FieldError } from '@shared/components/ui/FieldError';
+import { tpaSchema } from '@accounts/hospital/schemas';
 
 const fmt = (n: number) => `₹${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 
@@ -54,8 +58,16 @@ export const HospitalTpaClaimsPage: React.FC = () => {
     setRefNo('');
   };
 
+  const validation = useFormValidation(tpaSchema(active ? (active.amount_due > 0 ? active.amount_due : active.grand_total) : 0), {
+    'tpa-bank': bankId,
+    'tpa-received': received,
+    'tpa-tds': tds,
+    'tpa-disallowance': disallowance,
+  });
+
   const handleSettle = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validation.validate()) return;
     if (!active || !bankId) return;
     setSaving(true);
     try {
@@ -143,27 +155,31 @@ export const HospitalTpaClaimsPage: React.FC = () => {
 
       {active && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <form onSubmit={(e) => void handleSettle(e)} className="w-full max-w-md space-y-3 rounded-2xl bg-white p-6 shadow-xl">
+          <Form unstyled errors={validation.errors} onSubmit={(e) => void handleSettle(e)} className="w-full max-w-md space-y-3 rounded-2xl bg-white p-6 shadow-xl">
             <h3 className="text-base font-bold text-neutral-900">Settle TPA Claim — {active.invoice_no}</h3>
             <div>
               <label className="mb-1 block text-xs font-semibold text-neutral-600">Bank Ledger</label>
-              <select required value={bankId} onChange={(e) => setBankId(e.target.value)} className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm">
+              <select id="tpa-bank" value={bankId} onChange={(e) => setBankId(e.target.value)} className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm">
                 <option value="">Select bank account</option>
                 {banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>
+              <FieldError id="tpa-bank" />
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div>
                 <label className="mb-1 block text-[11px] font-semibold text-neutral-600">Bank Recd (₹)</label>
-                <input type="number" step="0.01" required value={received} onChange={(e) => setReceived(e.target.value)} className="w-full rounded-lg border border-neutral-200 px-2.5 py-2 text-xs" />
+                <input id="tpa-received" type="number" step="0.01" value={received} onChange={(e) => setReceived(e.target.value)} className="w-full rounded-lg border border-neutral-200 px-2.5 py-2 text-xs" />
+                <FieldError id="tpa-received" />
               </div>
               <div>
                 <label className="mb-1 block text-[11px] font-semibold text-neutral-600">TDS (₹)</label>
-                <input type="number" step="0.01" value={tds} onChange={(e) => setTds(e.target.value)} className="w-full rounded-lg border border-neutral-200 px-2.5 py-2 text-xs" />
+                <input id="tpa-tds" type="number" step="0.01" value={tds} onChange={(e) => setTds(e.target.value)} className="w-full rounded-lg border border-neutral-200 px-2.5 py-2 text-xs" />
+                <FieldError id="tpa-tds" />
               </div>
               <div>
                 <label className="mb-1 block text-[11px] font-semibold text-neutral-600">Disallow (₹)</label>
-                <input type="number" step="0.01" value={disallowance} onChange={(e) => setDisallowance(e.target.value)} className="w-full rounded-lg border border-neutral-200 px-2.5 py-2 text-xs" />
+                <input id="tpa-disallowance" type="number" step="0.01" value={disallowance} onChange={(e) => setDisallowance(e.target.value)} className="w-full rounded-lg border border-neutral-200 px-2.5 py-2 text-xs" />
+                <FieldError id="tpa-disallowance" />
               </div>
             </div>
             <div>
@@ -174,7 +190,7 @@ export const HospitalTpaClaimsPage: React.FC = () => {
               <button type="button" onClick={() => setActive(null)} className="cursor-pointer rounded-lg border border-neutral-200 px-3 py-2 text-xs font-semibold text-neutral-700">Cancel</button>
               <button type="submit" disabled={saving} className="cursor-pointer rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50">{saving ? 'Posting...' : 'Post Settlement'}</button>
             </div>
-          </form>
+          </Form>
         </div>
       )}
     </div>

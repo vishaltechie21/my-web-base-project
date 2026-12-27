@@ -724,7 +724,7 @@ export default function CallHistoryPage() {
                                                                 {filter.subFilters.map((subFilter, subIndex) => (
                                                                     <span
                                                                         key={subIndex}
-                                                                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
+                                                                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary-700 text-xs font-medium border border-primary/20"
                                                                     >
                                                                         {subFilter}
                                                                         <button
@@ -734,7 +734,7 @@ export default function CallHistoryPage() {
                                                                                 e.stopPropagation();
                                                                                 handleRemoveSingleFilter(filter, filter.rawSubFilters?.[subIndex] ?? subFilter);
                                                                             }}
-                                                                            className="ml-1.5 text-primary/80 hover:text-primary transition-colors duration-200 cursor-pointer"
+                                                                            className="ml-1.5 text-primary hover:text-primary transition-colors duration-200 cursor-pointer"
                                                                             aria-label={`Remove ${filter.name} filter`}
                                                                         >
                                                                             <i className="fas fa-times text-[10px]"></i>

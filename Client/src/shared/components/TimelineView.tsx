@@ -129,8 +129,8 @@ export default function TimelineView({ leadId, className = '', entityType = 'lea
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-24 bg-white rounded-[2.5rem] border border-neutral-100 shadow-sm">
-        <div className="w-12 h-12 border-4 border-emerald-500/20 border-t-emerald-500 rounded-full animate-spin mb-4"></div>
-        <p className="text-sm font-black text-emerald-900 uppercase tracking-widest">Loading Activity Feed...</p>
+        <div className="w-12 h-12 border-4 border-primary-500/20 border-t-primary-500 rounded-full animate-spin mb-4"></div>
+        <p className="text-sm font-black text-primary-900 uppercase tracking-widest">Loading Activity Feed...</p>
       </div>
     )
   }
@@ -159,8 +159,8 @@ export default function TimelineView({ leadId, className = '', entityType = 'lea
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
           <h2 className="text-3xl font-black text-neutral-900 flex items-center tracking-tighter">
-            <div className="w-12 h-12 bg-emerald-50 rounded-2xl flex items-center justify-center mr-4 border border-emerald-100 shadow-sm">
-              <i className="fas fa-bolt text-emerald-600"></i>
+            <div className="w-12 h-12 bg-primary-50 rounded-2xl flex items-center justify-center mr-4 border border-primary-100 shadow-sm">
+              <i className="fas fa-bolt text-primary-600"></i>
             </div>
             Engagement Timeline
           </h2>
@@ -173,7 +173,7 @@ export default function TimelineView({ leadId, className = '', entityType = 'lea
           <button
             onClick={() => void handleTabSwitch('history')}
             className={`px-8 py-3 text-[10px] font-black uppercase tracking-[0.2em] rounded-[1rem] transition-all duration-500 ${activeTab === 'history'
-              ? 'bg-emerald-600 text-white shadow-xl shadow-emerald-600/20'
+              ? 'bg-primary-600 text-white shadow-xl shadow-primary-600/20'
               : 'text-neutral-400 hover:text-neutral-900'
               }`}
           >
@@ -182,7 +182,7 @@ export default function TimelineView({ leadId, className = '', entityType = 'lea
           <button
             onClick={() => void handleTabSwitch('description-history')}
             className={`px-8 py-3 text-[10px] font-black uppercase tracking-[0.2em] rounded-[1rem] transition-all duration-500 ${activeTab === 'description-history'
-              ? 'bg-emerald-600 text-white shadow-xl shadow-emerald-600/20'
+              ? 'bg-primary-600 text-white shadow-xl shadow-primary-600/20'
               : 'text-neutral-400 hover:text-neutral-900'
               }`}
           >

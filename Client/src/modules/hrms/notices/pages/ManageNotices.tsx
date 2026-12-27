@@ -209,7 +209,7 @@ export default function ManageNotices() {
                                             )}
                                         </td>
                                         <td className="py-4 px-4">
-                                            <span className={`px-2 py-1 rounded-full text-xs font-medium ${notice.notice_type === 'birthday' ? 'bg-info/10 text-info' : 'bg-primary/10 text-primary'}`}>
+                                            <span className={`px-2 py-1 rounded-full text-xs font-medium ${notice.notice_type === 'birthday' ? 'bg-info/10 text-info' : 'bg-primary/10 text-primary-700'}`}>
                                                 {notice.notice_type === 'birthday' ? 'Birthday' : 'Notice'}
                                             </span>
                                         </td>

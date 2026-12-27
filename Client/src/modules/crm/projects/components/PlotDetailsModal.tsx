@@ -1726,7 +1726,7 @@ export default function PlotDetailsModal({
                     <div className="p-3 bg-white rounded-lg border border-neutral-200 shadow-sm space-y-3">
                       <div className="flex items-center justify-between border-b border-neutral-100 pb-2">
                         <label className="text-xs font-bold text-neutral-700 uppercase tracking-wide flex items-center gap-1.5">
-                          <i className="fas fa-arrows-alt-h text-primary/70"></i>
+                          <i className="fas fa-arrows-alt-h text-primary"></i>
                           Avg Width
                         </label>
                         <span className="font-mono text-sm font-bold text-primary bg-primary/5 px-2 py-0.5 rounded">
@@ -1776,7 +1776,7 @@ export default function PlotDetailsModal({
                     <div className="p-3 bg-white rounded-lg border border-neutral-200 shadow-sm space-y-3">
                       <div className="flex items-center justify-between border-b border-neutral-100 pb-2">
                         <label className="text-xs font-bold text-neutral-700 uppercase tracking-wide flex items-center gap-1.5">
-                          <i className="fas fa-arrows-alt-v text-primary/70"></i>
+                          <i className="fas fa-arrows-alt-v text-primary"></i>
                           Avg Length
                         </label>
                         <span className="font-mono text-sm font-bold text-primary bg-primary/5 px-2 py-0.5 rounded">

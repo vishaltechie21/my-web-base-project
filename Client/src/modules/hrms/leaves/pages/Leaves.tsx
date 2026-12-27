@@ -823,7 +823,7 @@ export default function Leaves() {
             <button
               type="button"
               onClick={() => navigate('/hrms/leaves/apply')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0B7F74] text-white px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
             >
               <i className="fas fa-plus text-[11px]" aria-hidden="true" />
               <span>Apply Leave</span>

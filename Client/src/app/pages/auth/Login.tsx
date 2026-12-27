@@ -83,7 +83,7 @@ export default function Login({ variant = 'default' }: { variant?: 'default' | '
       className="flex min-h-screen w-full flex-col items-center justify-center px-4 py-10"
       style={{
         background:
-          'radial-gradient(circle at 50% 0%, rgba(32,174,155,0.08), transparent 48%), #f8fafc',
+          'radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--color-primary) 8%, transparent), transparent 48%), #f8fafc',
       }}
     >
       <motion.div
@@ -204,7 +204,7 @@ export default function Login({ variant = 'default' }: { variant?: 'default' | '
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded p-1 text-slate-400 transition-colors hover:text-slate-600"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded p-1 text-slate-500 transition-colors hover:text-slate-600"
                 >
                   <i className={`fas text-xs ${showPassword ? 'fa-eye-slash' : 'fa-eye'}`} />
                 </button>
@@ -242,7 +242,7 @@ export default function Login({ variant = 'default' }: { variant?: 'default' | '
             </button>
           </form>
 
-          <p className="mt-6 border-t border-slate-100 pt-4 text-center text-xs text-slate-400">
+          <p className="mt-6 border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
             {isHospital ? (
               <Link to="/login" className="hover:text-slate-700 hover:underline">
                 Not hospital staff? Main sign in

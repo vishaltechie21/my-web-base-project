@@ -240,7 +240,7 @@ export default function TeamPerformance() {
                                         </span>
                                         <button
                                             onClick={() => navigate(`/hrms/performance/employee/${emp.employeeId}`)}
-                                            className="px-2.5 py-1 bg-primary/10 text-primary text-xs font-semibold rounded-lg hover:bg-primary hover:text-white transition-colors cursor-pointer"
+                                            className="px-2.5 py-1 bg-primary/10 text-primary-700 text-xs font-semibold rounded-lg hover:bg-primary hover:text-white transition-colors cursor-pointer"
                                         >
                                             View Details
                                         </button>
@@ -308,7 +308,7 @@ export default function TeamPerformance() {
                                             <td className="py-3 px-4 text-center">
                                                 <button
                                                     onClick={() => navigate(`/hrms/performance/employee/${emp.employeeId}`)}
-                                                    className="px-3 py-1.5 bg-primary/10 text-primary text-xs font-semibold rounded-lg hover:bg-primary hover:text-white transition-colors cursor-pointer"
+                                                    className="px-3 py-1.5 bg-primary/10 text-primary-700 text-xs font-semibold rounded-lg hover:bg-primary hover:text-white transition-colors cursor-pointer"
                                                 >
                                                     View Details
                                                 </button>

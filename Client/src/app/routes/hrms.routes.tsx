@@ -83,6 +83,11 @@ const MyHelpdesk = lazy(() => import('@hrms/self-service/pages/MyHelpdesk'));
 const MyDirectory = lazy(() => import('@hrms/self-service/pages/MyDirectory'));
 const MyPolicies = lazy(() => import('@hrms/self-service/pages/MyPolicies'));
 const MySettings = lazy(() => import('@hrms/self-service/pages/MySettings'));
+const MyPay = lazy(() => import('@hrms/self-service/pages/MyPay'));
+const MyResignation = lazy(() => import('@hrms/self-service/pages/MyResignation'));
+const MyTeam = lazy(() => import('@hrms/self-service/pages/MyTeam'));
+const MyApprovals = lazy(() => import('@hrms/self-service/pages/MyApprovals'));
+const EssModuleGuard = lazy(() => import('@hrms/self-service/guards/EssModuleGuard'));
 
 export default function HrmsRoutes() {
   return (
@@ -788,7 +793,9 @@ export default function HrmsRoutes() {
         element={
           <HrmsModuleGuard>
             <SelfServiceLayout>
-              <MyAttendance />
+              <EssModuleGuard module="attendance">
+                <MyAttendance />
+              </EssModuleGuard>
             </SelfServiceLayout>
           </HrmsModuleGuard>
         }
@@ -798,7 +805,9 @@ export default function HrmsRoutes() {
         element={
           <HrmsModuleGuard>
             <SelfServiceLayout>
-              <MyLeaves />
+              <EssModuleGuard module="leaves">
+                <MyLeaves />
+              </EssModuleGuard>
             </SelfServiceLayout>
           </HrmsModuleGuard>
         }
@@ -808,7 +817,9 @@ export default function HrmsRoutes() {
         element={
           <HrmsModuleGuard>
             <SelfServiceLayout>
-              <MyDocuments />
+              <EssModuleGuard module="documents">
+                <MyDocuments />
+              </EssModuleGuard>
             </SelfServiceLayout>
           </HrmsModuleGuard>
         }
@@ -818,7 +829,9 @@ export default function HrmsRoutes() {
         element={
           <HrmsModuleGuard>
             <SelfServiceLayout>
-              <MyRequests />
+              <EssModuleGuard module="requests">
+                <MyRequests />
+              </EssModuleGuard>
             </SelfServiceLayout>
           </HrmsModuleGuard>
         }
@@ -828,7 +841,9 @@ export default function HrmsRoutes() {
         element={
           <HrmsModuleGuard>
             <SelfServiceLayout>
-              <MyHelpdesk />
+              <EssModuleGuard module="helpdesk">
+                <MyHelpdesk />
+              </EssModuleGuard>
             </SelfServiceLayout>
           </HrmsModuleGuard>
         }
@@ -838,7 +853,9 @@ export default function HrmsRoutes() {
         element={
           <HrmsModuleGuard>
             <SelfServiceLayout>
-              <MyDirectory />
+              <EssModuleGuard module="directory">
+                <MyDirectory />
+              </EssModuleGuard>
             </SelfServiceLayout>
           </HrmsModuleGuard>
         }
@@ -848,7 +865,9 @@ export default function HrmsRoutes() {
         element={
           <HrmsModuleGuard>
             <SelfServiceLayout>
-              <MyPolicies />
+              <EssModuleGuard module="policies">
+                <MyPolicies />
+              </EssModuleGuard>
             </SelfServiceLayout>
           </HrmsModuleGuard>
         }
@@ -859,6 +878,54 @@ export default function HrmsRoutes() {
           <HrmsModuleGuard>
             <SelfServiceLayout>
               <MySettings />
+            </SelfServiceLayout>
+          </HrmsModuleGuard>
+        }
+      />
+      <Route
+        path="/hrms/me/pay"
+        element={
+          <HrmsModuleGuard>
+            <SelfServiceLayout>
+              <EssModuleGuard module="payslips">
+                <MyPay />
+              </EssModuleGuard>
+            </SelfServiceLayout>
+          </HrmsModuleGuard>
+        }
+      />
+      <Route
+        path="/hrms/me/resignation"
+        element={
+          <HrmsModuleGuard>
+            <SelfServiceLayout>
+              <EssModuleGuard module="resignation">
+                <MyResignation />
+              </EssModuleGuard>
+            </SelfServiceLayout>
+          </HrmsModuleGuard>
+        }
+      />
+      <Route
+        path="/hrms/me/team"
+        element={
+          <HrmsModuleGuard>
+            <SelfServiceLayout>
+              <EssModuleGuard module="team">
+                <MyTeam />
+              </EssModuleGuard>
+            </SelfServiceLayout>
+          </HrmsModuleGuard>
+        }
+      />
+      <Route
+        path="/hrms/me/approvals"
+        element={
+          <HrmsModuleGuard>
+            <SelfServiceLayout>
+              <EssModuleGuard module="approvals">
+                <MyApprovals />
+              </EssModuleGuard>
             </SelfServiceLayout>
           </HrmsModuleGuard>
         }

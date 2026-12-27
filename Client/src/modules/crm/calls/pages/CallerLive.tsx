@@ -541,7 +541,7 @@ export default function CallerLivePage() {
                                                     <div className="flex items-center gap-3">
                                                         <button
                                                             onClick={() => handleAction('monitor', call)}
-                                                            className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center hover:bg-primary hover:text-white transition-all duration-200"
+                                                            className="w-8 h-8 rounded-full bg-primary/10 text-primary-700 flex items-center justify-center hover:bg-primary hover:text-white transition-all duration-200"
                                                             title="Monitor Call"
                                                         >
                                                             <i className="fas fa-headphones-alt text-sm"></i>

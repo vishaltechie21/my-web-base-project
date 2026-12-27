@@ -113,7 +113,7 @@ export default function ActivityLogsPage() {
               <h1 className="text-4xl font-bold text-neutral-800 mb-2">Activity Logs</h1>
               <p className="text-neutral-600 text-lg">
                 Audit trail for user actions and system events across the organization.
-                {filterSessionId && <span className="ml-3 px-3 py-1 bg-primary/10 text-primary rounded-lg text-xs font-bold uppercase tracking-wider border border-primary/20 shadow-sm">Session: {filterSessionId.slice(0, 8)}</span>}
+                {filterSessionId && <span className="ml-3 px-3 py-1 bg-primary/10 text-primary-700 rounded-lg text-xs font-bold uppercase tracking-wider border border-primary/20 shadow-sm">Session: {filterSessionId.slice(0, 8)}</span>}
               </p>
             </div>
           </div>

@@ -13,6 +13,10 @@ import {
   errorMessage,
   toNumber,
 } from './pharmacyFormat';
+import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { inventoryItemSchema } from '@hospital/shared/validation/schemas';
 
 export interface InventoryItemFormModalProps {
   open: boolean;
@@ -101,20 +105,19 @@ export default function InventoryItemFormModal({
     setForm((current) => ({ ...current, [key]: value }));
   };
 
+  const validation = useFormValidation(inventoryItemSchema, {
+    'item-name': form.name,
+    'item-unit': form.unit,
+    'item-reorder': form.reorder_level,
+    'item-units-strip': form.units_per_strip,
+    'item-strips-box': form.strips_per_box,
+    'item-hsn': form.hsn_code,
+    'item-gst': form.gst_rate,
+  }, open);
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!form.name.trim()) {
-      setError('An item name is required.');
-      return;
-    }
-    if (!form.unit.trim()) {
-      setError('A dispensing unit is required (tablet, bottle, strip...).');
-      return;
-    }
-    if (toNumber(form.reorder_level) < 0) {
-      setError('Reorder level cannot be negative.');
-      return;
-    }
+    if (!validation.validate()) return;
 
     const payload: Partial<HmsInventoryItem> = {
       name: form.name.trim(),
@@ -169,7 +172,7 @@ export default function InventoryItemFormModal({
         />
       }
     >
-      <form id="inventory-item-form" onSubmit={handleSubmit} className="space-y-3">
+      <Form unstyled errors={validation.errors} id="inventory-item-form" onSubmit={handleSubmit} className="space-y-3">
             {error && (
               <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-700">
                 <i className="fa-solid fa-circle-exclamation mt-0.5 text-[11px]" aria-hidden />
@@ -191,18 +194,13 @@ export default function InventoryItemFormModal({
               </FormField>
 
               <FormField label="Category" required htmlFor="item-category">
-                <select
+                <CreatableSelect
                   id="item-category"
+                  size="md"
                   value={form.category}
-                  onChange={(e) => update('category', e.target.value as HmsInventoryCategory)}
-                  className={INPUT_CLASS}
-                >
-                  {INVENTORY_CATEGORIES.map((value) => (
-                    <option key={value} value={value}>
-                      {categoryLabel(value)}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(value) => update('category', value as HmsInventoryCategory)}
+                  options={INVENTORY_CATEGORIES.map((value) => ({ value, label: categoryLabel(value) }))}
+                />
               </FormField>
 
               <FormField label="SKU" htmlFor="item-sku">
@@ -349,7 +347,7 @@ export default function InventoryItemFormModal({
                 </span>
               </label>
             </div>
-      </form>
+      </Form>
     </Modal>
   );
 }

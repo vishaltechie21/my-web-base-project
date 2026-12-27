@@ -1596,8 +1596,8 @@ export class UserController {
       // When caller is an employee or updating own self without admin/HR role, enforce portal_settings workflows
       const isCallerAdminOrHr = callerRole === 'administrator' || callerRole === 'organization' || callerRole === 'hr';
       if (!isCallerAdminOrHr && existingUser.organization_id) {
-        let directFields = ['phone', 'emergency_contact', 'current_address', 'permanent_address', 'bio'];
-        let approvalFields = ['name', 'bank_account', 'pan_number', 'aadhaar_number', 'designation', 'role'];
+        let directFields = ['phone', 'emergency_contact_name', 'emergency_contact_phone', 'emergency_contact_relation', 'address', 'city', 'state', 'pincode'];
+        let approvalFields = ['name', 'bank_account_number', 'bank_ifsc', 'bank_name', 'pan_number', 'aadhaar_number', 'designation', 'department', 'date_of_birth', 'role'];
 
         try {
           const { data: settingRow } = await supabase

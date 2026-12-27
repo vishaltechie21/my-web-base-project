@@ -10,6 +10,7 @@
     "dev:prod": "NODE_ENV=production tsx server.ts",
     "dev:old": "nodemon webhook.js",
     "test": "node test-webhook.js",
+    "test:unit": "node --import tsx --test \"src/**/*.test.ts\"",
     "test:compact": "tsx src/scripts/test_compact_and_sort.ts",
     "check-logs": "tsx src/check-logs.ts",
     "type-check": "tsc --noEmit",

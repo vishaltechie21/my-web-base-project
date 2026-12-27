@@ -4,7 +4,9 @@ import { FormField, Input, Modal } from '@shared/components/ui';
 import { FormActions } from '@shared/components/ui/FormActions';
 import { hospitalStaffApi, type HospitalStaffMember } from '@shared/api/hospitalStaffApi';
 import { errorMessage } from '@shared/utils/formatters';
-import { validatePasswordLength } from '@shared/utils/inputSanitizers';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { resetPasswordSchema } from '@hospital/shared/validation/schemas';
 
 interface ResetPasswordFormProps {
   member: HospitalStaffMember;
@@ -13,14 +15,15 @@ interface ResetPasswordFormProps {
 
 export default function ResetPasswordForm({ member, onClose }: ResetPasswordFormProps) {
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const validation = useFormValidation(resetPasswordSchema, {
+    'staff-new-password': password,
+  });
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const problem = validatePasswordLength(password);
-    setError(problem);
-    if (problem) return;
+    if (!validation.validate()) return;
 
     setSaving(true);
     try {
@@ -53,13 +56,12 @@ export default function ResetPasswordForm({ member, onClose }: ResetPasswordForm
         />
       }
     >
-      <form id="staff-password-form" onSubmit={(event) => void handleSubmit(event)}>
+      <Form unstyled errors={validation.errors} id="staff-password-form" onSubmit={(event) => void handleSubmit(event)}>
         <FormField
           label="New password"
           htmlFor="staff-new-password"
           required
           hint="8 to 16 characters. Their other sessions are signed out."
-          error={error ?? undefined}
         >
           <Input
             id="staff-new-password"
@@ -70,7 +72,7 @@ export default function ResetPasswordForm({ member, onClose }: ResetPasswordForm
             onChange={(e) => setPassword(e.target.value)}
           />
         </FormField>
-      </form>
+      </Form>
     </Modal>
   );
 }

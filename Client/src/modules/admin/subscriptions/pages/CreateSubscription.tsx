@@ -212,7 +212,7 @@ export default function CreateSubscription() {
             const isActive = number === step
             const isComplete = number < step
             return (
-              <button key={label} type="button" onClick={() => number < step && setStep(number)} className={`rounded-lg px-3 py-2 text-left text-sm font-semibold ${isActive ? 'bg-primary text-white' : isComplete ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-500'}`}>
+              <button key={label} type="button" onClick={() => number < step && setStep(number)} className={`rounded-lg px-3 py-2 text-left text-sm font-semibold ${isActive ? 'bg-primary text-white' : isComplete ? 'bg-primary/10 text-primary-700' : 'bg-neutral-100 text-neutral-500'}`}>
                 <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/30 text-xs">{number}</span>
                 {label}
               </button>

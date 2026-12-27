@@ -1407,7 +1407,7 @@ export default function Activities() {
                                   {filter.subFilters.map((subFilter, subIndex) => (
                                     <span
                                       key={subIndex}
-                                      className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
+                                      className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary-700 text-xs font-medium border border-primary/20"
                                     >
                                       {subFilter}
                                       <button
@@ -1422,7 +1422,7 @@ export default function Activities() {
                                             raw
                                           );
                                         }}
-                                        className="ml-1.5 text-primary/70 hover:text-primary transition-colors duration-200"
+                                        className="ml-1.5 text-primary hover:text-primary transition-colors duration-200"
                                       >
                                         <i className="fas fa-times text-[10px]"></i>
                                       </button>
@@ -1454,7 +1454,7 @@ export default function Activities() {
                         e.stopPropagation();
                         setShowZohoFilters(true);
                       }}
-                      className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
+                      className="text-sm text-primary-700 hover:text-primary-700 font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
                     >
                       <i className="fas fa-edit mr-1" data-filter-toggle="true"></i>
                       <span data-filter-toggle="true">Edit Filters</span>

@@ -10,22 +10,17 @@ import { toast } from 'react-toastify';
 import { format } from 'date-fns';
 import FormField from '@shared/components/ui/FormField';
 import EmptyState from '@shared/components/ui/EmptyState';
-import { useDebounce } from '@shared/hooks/useDebounce';
 import {
   hospitalAppointmentApi,
   hospitalDoctorApi,
-  hospitalPatientApi,
 } from '@shared/api/hospitalApi';
 import type {
   HmsAppointment,
   HmsAppointmentType,
-  HmsDoctor,
   HmsPatient,
   HmsSlot,
 } from '@hospital/types';
 import {
-  ageGenderLabel,
-  doctorLabel,
   errorMessage,
   formatMoney,
   formatTime,
@@ -39,10 +34,16 @@ import {
   appointmentTypeLabel,
   isSlotConflict,
 } from '@hospital/appointments/components/appointmentStatus';
+import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
+import PatientPicker from '@hospital/shared/components/PatientPicker';
+import DoctorSelect from '@hospital/shared/components/selects/DoctorSelect';
+import { useDoctorList } from '@hospital/shared/components/selects/useDoctorList';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { bookingSchema } from '@hospital/shared/validation/schemas';
+import { FormErrorsContext } from '@shared/components/ui/form-errors';
 
 export interface BookAppointmentModalProps {
   isOpen: boolean;
-  doctors: HmsDoctor[];
   /** Pre-selected patient, e.g. when booking from a patient record. */
   initialPatient?: HmsPatient | null;
   onClose: () => void;
@@ -51,16 +52,17 @@ export interface BookAppointmentModalProps {
 
 export default function BookAppointmentModal({
   isOpen,
-  doctors,
   initialPatient = null,
   onClose,
   onBooked,
 }: BookAppointmentModalProps) {
-  const [patientQuery, setPatientQuery] = useState('');
-  const debouncedPatientQuery = useDebounce(patientQuery.trim(), 300);
-  const [patientResults, setPatientResults] = useState<HmsPatient[]>([]);
-  const [patientLoading, setPatientLoading] = useState(false);
   const [patient, setPatient] = useState<HmsPatient | null>(initialPatient);
+
+  useEffect(() => {
+    if (isOpen && initialPatient) {
+      setPatient(initialPatient);
+    }
+  }, [isOpen, initialPatient]);
 
   const [doctorId, setDoctorId] = useState('');
   const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'));
@@ -73,38 +75,8 @@ export default function BookAppointmentModal({
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const doctors = useDoctorList();
   const selectedDoctor = doctors.find((item) => item.id === doctorId) ?? null;
-
-  // Patient lookup is server-side: the register is far too large to filter here.
-  useEffect(() => {
-    if (patient || debouncedPatientQuery.length < 2) {
-      setPatientResults([]);
-      return;
-    }
-    let cancelled = false;
-    const run = async () => {
-      setPatientLoading(true);
-      try {
-        const result = await hospitalPatientApi.list({
-          page: 1,
-          limit: 8,
-          search: debouncedPatientQuery,
-        });
-        if (!cancelled) setPatientResults(result.data ?? []);
-      } catch (err) {
-        if (!cancelled) {
-          setPatientResults([]);
-          toast.error(errorMessage(err));
-        }
-      } finally {
-        if (!cancelled) setPatientLoading(false);
-      }
-    };
-    void run();
-    return () => {
-      cancelled = true;
-    };
-  }, [debouncedPatientQuery, patient]);
 
   const loadSlots = useCallback(async () => {
     if (!doctorId || !date) {
@@ -131,19 +103,16 @@ export default function BookAppointmentModal({
     void loadSlots();
   }, [loadSlots]);
 
+  const validation = useFormValidation(bookingSchema, {
+    'book-patient': patient?.id ?? '',
+    'book-doctor': doctorId,
+    'book-date': date,
+    'book-slot': selectedSlot?.start_at ?? '',
+    'book-reason': reason,
+  }, isOpen);
+
   const handleSubmit = async () => {
-    if (!patient) {
-      toast.error('Pick a patient first');
-      return;
-    }
-    if (!doctorId) {
-      toast.error('Pick a doctor first');
-      return;
-    }
-    if (!selectedSlot) {
-      toast.error('Pick a slot first');
-      return;
-    }
+    if (!validation.validate() || !patient || !selectedSlot) return;
 
     setSubmitting(true);
     try {
@@ -193,7 +162,7 @@ export default function BookAppointmentModal({
           <button
             type="button"
             onClick={() => void handleSubmit()}
-            disabled={submitting || !patient || !doctorId || !selectedSlot}
+            disabled={submitting}
             className={PRIMARY_BUTTON_CLASS}
           >
             {submitting && (
@@ -204,82 +173,10 @@ export default function BookAppointmentModal({
         </ModalActions>
       }
     >
+      <FormErrorsContext.Provider value={validation.errors}>
       <div className="space-y-4">
         <FormField label="Patient" required htmlFor="book-patient">
-          {patient ? (
-            <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/40 bg-primary-50/60 px-3 py-2">
-              <div className="min-w-0">
-                <p className="truncate text-xs font-bold text-neutral-900">{patient.full_name}</p>
-                <p className="truncate text-[11px] text-neutral-600">
-                  <span className="font-mono">{patient.uhid}</span>
-                  {' · '}
-                  {ageGenderLabel(patient)}
-                  {' · '}
-                  {patient.mobile}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setPatient(null);
-                  setPatientQuery('');
-                }}
-                className="shrink-0 cursor-pointer rounded-lg px-2 py-1 text-[11px] font-semibold text-neutral-600 transition-colors hover:bg-white"
-              >
-                Change
-              </button>
-            </div>
-          ) : (
-            <>
-              <input
-                id="book-patient"
-                type="search"
-                value={patientQuery}
-                onChange={(event) => setPatientQuery(event.target.value)}
-                placeholder="Search by name, UHID or mobile..."
-                className={INPUT_CLASS}
-                autoComplete="off"
-              />
-              {debouncedPatientQuery.length >= 2 && (
-                <div className="mt-1.5 max-h-48 overflow-y-auto rounded-lg border border-neutral-200">
-                  {patientLoading ? (
-                    <p className="px-3 py-3 text-xs text-neutral-500">Searching...</p>
-                  ) : patientResults.length === 0 ? (
-                    <p className="px-3 py-3 text-xs text-neutral-500">
-                      No patient matches that search.
-                    </p>
-                  ) : (
-                    <ul className="divide-y divide-neutral-100">
-                      {patientResults.map((result) => (
-                        <li key={result.id}>
-                          <button
-                            type="button"
-                            onClick={() => setPatient(result)}
-                            className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-primary-50/60"
-                          >
-                            <span className="min-w-0">
-                              <span className="block truncate text-xs font-semibold text-neutral-900">
-                                {result.full_name}
-                              </span>
-                              <span className="block truncate text-[11px] text-neutral-500">
-                                <span className="font-mono">{result.uhid}</span>
-                                {' · '}
-                                {result.mobile}
-                              </span>
-                            </span>
-                            <i
-                              className="fa-solid fa-chevron-right text-[10px] text-neutral-400"
-                              aria-hidden
-                            />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              )}
-            </>
-          )}
+          <PatientPicker inputId="book-patient" value={patient} onChange={setPatient} />
         </FormField>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -293,25 +190,14 @@ export default function BookAppointmentModal({
                 : undefined
             }
           >
-            <select
-              id="book-doctor"
-              value={doctorId}
-              onChange={(event) => setDoctorId(event.target.value)}
-              className={INPUT_CLASS}
-            >
-              <option value="">Select a doctor</option>
-              {doctors.map((doctor) => (
-                <option key={doctor.id} value={doctor.id}>
-                  {doctorLabel(doctor)}
-                </option>
-              ))}
-            </select>
+            <DoctorSelect id="book-doctor" value={doctorId} onChange={setDoctorId} />
           </FormField>
 
           <FormField label="Date" required htmlFor="book-date">
             <input
               id="book-date"
               type="date"
+              min={format(new Date(), 'yyyy-MM-dd')}
               value={date}
               onChange={(event) => setDate(event.target.value)}
               className={INPUT_CLASS}
@@ -319,20 +205,13 @@ export default function BookAppointmentModal({
           </FormField>
 
           <FormField label="Appointment type" htmlFor="book-type">
-            <select
+            <CreatableSelect
               id="book-type"
+              size="md"
               value={appointmentType}
-              onChange={(event) =>
-                setAppointmentType(event.target.value as HmsAppointmentType)
-              }
-              className={INPUT_CLASS}
-            >
-              {APPOINTMENT_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {appointmentTypeLabel(type)}
-                </option>
-              ))}
-            </select>
+              onChange={(value) => setAppointmentType(value as HmsAppointmentType)}
+              options={APPOINTMENT_TYPES.map((value) => ({ value, label: appointmentTypeLabel(value) }))}
+            />
           </FormField>
 
           <FormField label="Reason" htmlFor="book-reason">
@@ -391,7 +270,8 @@ export default function BookAppointmentModal({
           ) : (
             <div className="flex flex-wrap gap-2">
               {slots.map((slot) => {
-                const disabled = slot.is_available === false;
+                const isPast = new Date(slot.start_at).getTime() < Date.now() - 60_000;
+                const disabled = slot.is_available === false || isPast;
                 const isSelected = selectedSlot?.start_at === slot.start_at;
                 return (
                   <button
@@ -399,7 +279,13 @@ export default function BookAppointmentModal({
                     type="button"
                     disabled={disabled}
                     onClick={() => setSelectedSlot(slot)}
-                    title={disabled ? 'Already booked' : undefined}
+                    title={
+                      isPast
+                        ? 'This time slot has already passed'
+                        : slot.is_available === false
+                          ? 'Already booked'
+                          : undefined
+                    }
                     className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
                       disabled
                         ? 'cursor-not-allowed border-neutral-200 bg-neutral-100 text-neutral-400 line-through'
@@ -416,6 +302,7 @@ export default function BookAppointmentModal({
           )}
         </div>
       </div>
+      </FormErrorsContext.Provider>
     </Modal>
   );
 }

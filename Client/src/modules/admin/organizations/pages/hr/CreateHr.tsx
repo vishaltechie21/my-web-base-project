@@ -191,7 +191,7 @@ export default function CreateHr() {
           <p className="text-neutral-600 text-lg">Issue a secure login for your HR team</p>
         </div>
         <div className="bg-background-secondary border rounded-xl p-4 shadow flex items-center gap-3 max-w-md">
-          <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center text-primary">
+          <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center text-primary-700">
             <i className="fas fa-info"></i>
           </div>
           <p className="text-sm text-neutral-600">

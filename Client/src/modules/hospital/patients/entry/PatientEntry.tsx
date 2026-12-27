@@ -1,4 +1,5 @@
-import { Button, Checkbox, Input, Select, Textarea } from '@shared/components/ui';
+import { ageFromDob, earliestBirthDate, todayISO } from '@shared/validation/dates';
+import { Button, Checkbox, Input, Textarea } from '@shared/components/ui';
 import {
   EntryBanner,
   EntryField,
@@ -13,6 +14,7 @@ import {
   MARITAL_OPTIONS,
   type usePatientForm,
 } from './usePatientForm';
+import { CreatableSelect } from '@shared/components/ui/CreatableSelect';
 
 /**
  * The patient record, as a workbench entry form.
@@ -46,7 +48,8 @@ export function PatientEntry({ form }: PatientEntryProps) {
     record,
   } = form;
 
-  const age = record?.computed_age ?? (values.age_years ? Number(values.age_years) : null);
+  const dobAge = ageFromDob(values.date_of_birth);
+  const age = values.date_of_birth ? dobAge : values.age_years ? Number(values.age_years) : null;
 
   return (
     <div className="flex flex-col gap-3">
@@ -78,11 +81,12 @@ export function PatientEntry({ form }: PatientEntryProps) {
           </EntryField>
 
           <EntryField label="Gender" htmlFor="p-gender">
-            <Select
+            <CreatableSelect
               id="p-gender"
+              size="md"
               value={values.gender}
-              onChange={(e) => setField('gender', e.target.value)}
-              options={GENDER_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+              onChange={(value) => setField('gender', value)}
+              options={GENDER_OPTIONS}
             />
           </EntryField>
 
@@ -96,6 +100,8 @@ export function PatientEntry({ form }: PatientEntryProps) {
             <Input
               id="p-dob"
               type="date"
+              min={earliestBirthDate()}
+              max={todayISO()}
               value={values.date_of_birth}
               invalid={Boolean(errors.date_of_birth)}
               onChange={(e) => setField('date_of_birth', e.target.value)}
@@ -107,14 +113,19 @@ export function PatientEntry({ form }: PatientEntryProps) {
             htmlFor="p-age"
             required
             error={errors.age_years}
-            help="Give an age, or a date of birth when it is known."
+            help={
+              values.date_of_birth
+                ? 'Calculated from the date of birth.'
+                : 'Give an age, or a date of birth when it is known.'
+            }
           >
             <Input
               id="p-age"
               type="number"
               min={0}
               max={130}
-              value={values.age_years}
+              value={values.date_of_birth ? String(dobAge ?? '') : values.age_years}
+              disabled={Boolean(values.date_of_birth)}
               invalid={Boolean(errors.age_years)}
               onChange={(e) => setField('age_years', e.target.value)}
               trailing="years"
@@ -123,21 +134,23 @@ export function PatientEntry({ form }: PatientEntryProps) {
           </EntryField>
 
           <EntryField label="Blood group" htmlFor="p-blood">
-            <Select
+            <CreatableSelect
               id="p-blood"
+              size="md"
               value={values.blood_group}
-              onChange={(e) => setField('blood_group', e.target.value)}
-              placeholder="—"
+              onChange={(value) => setField('blood_group', value)}
+              emptyLabel="—"
               options={BLOOD_GROUPS.map((g) => ({ value: g, label: g }))}
             />
           </EntryField>
 
           <EntryField label="Marital status" htmlFor="p-marital">
-            <Select
+            <CreatableSelect
               id="p-marital"
+              size="md"
               value={values.marital_status}
-              onChange={(e) => setField('marital_status', e.target.value)}
-              placeholder="—"
+              onChange={(value) => setField('marital_status', value)}
+              emptyLabel="—"
               options={MARITAL_OPTIONS.map((m) => ({ value: m, label: m }))}
             />
           </EntryField>
@@ -164,20 +177,22 @@ export function PatientEntry({ form }: PatientEntryProps) {
             />
           </EntryField>
 
-          <EntryField label="Alternate mobile" htmlFor="p-alt-mobile">
+          <EntryField label="Alternate mobile" htmlFor="p-alt-mobile" error={errors.alternate_mobile}>
             <Input
               id="p-alt-mobile"
               type="tel"
               value={values.alternate_mobile}
+              invalid={Boolean(errors.alternate_mobile)}
               onChange={(e) => setField('alternate_mobile', e.target.value)}
             />
           </EntryField>
 
-          <EntryField label="WhatsApp" htmlFor="p-whatsapp">
+          <EntryField label="WhatsApp" htmlFor="p-whatsapp" error={errors.whatsapp_number}>
             <Input
               id="p-whatsapp"
               type="tel"
               value={values.whatsapp_number}
+              invalid={Boolean(errors.whatsapp_number)}
               onChange={(e) => setField('whatsapp_number', e.target.value)}
             />
           </EntryField>
@@ -231,11 +246,13 @@ export function PatientEntry({ form }: PatientEntryProps) {
             />
           </EntryField>
 
-          <EntryField label="PIN code" htmlFor="p-pin">
+          <EntryField label="PIN code" htmlFor="p-pin" error={errors.postal_code}>
             <Input
               id="p-pin"
               inputMode="numeric"
+              maxLength={6}
               value={values.postal_code}
+              invalid={Boolean(errors.postal_code)}
               onChange={(e) => setField('postal_code', e.target.value)}
             />
           </EntryField>

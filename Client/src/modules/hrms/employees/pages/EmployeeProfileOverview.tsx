@@ -79,7 +79,7 @@ function Card({
     <section className="rounded-xl border border-neutral-200 bg-white shadow-sm">
       <header className="flex items-center justify-between gap-3 border-b border-neutral-100 px-4 py-3 sm:px-5 sm:py-4">
         <h2 className="flex items-center gap-2 text-base font-semibold text-neutral-900">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary-700">
             <i className={`fas ${icon} text-sm`}></i>
           </span>
           {title}
@@ -463,7 +463,7 @@ export default function EmployeeProfileOverview({
                     <button
                       type="button"
                       onClick={onChangeStatus}
-                      className="rounded-lg bg-primary px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-primary/90 cursor-pointer"
+                      className="rounded-lg bg-primary px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-primary-dark cursor-pointer"
                     >
                       <i className="fas fa-exchange-alt mr-1" />
                       Change
@@ -497,7 +497,7 @@ export default function EmployeeProfileOverview({
           {employee.role === 'other' && canManageFeatures && onManageFeatures && (
             <button
               onClick={onManageFeatures}
-              className="mt-4 flex w-full items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-primary/90 cursor-pointer"
+              className="mt-4 flex w-full items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-primary-dark cursor-pointer"
             >
               <i className="fas fa-cog mr-2"></i>
               Manage Features Access
@@ -597,7 +597,7 @@ export default function EmployeeProfileOverview({
             <div className="space-y-2">
               <button
                 onClick={handleChangePassword}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-primary/90 cursor-pointer"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-primary-dark cursor-pointer"
               >
                 <i className="fas fa-key"></i>
                 Change Password
@@ -849,7 +849,7 @@ function ManagerSection({
         </div>
       ) : reportingManager ? (
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 font-bold text-primary">
+          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 font-bold text-primary-700">
             {reportingManager.profile_image ? (
               <img
                 src={reportingManager.profile_image}
@@ -954,7 +954,7 @@ function WorkingDaysSection({
               {canManage && (
                 <button
                   onClick={() => setShowModal(true)}
-                  className="rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-primary-light cursor-pointer"
+                  className="rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-primary-dark cursor-pointer"
                 >
                   Change
                 </button>

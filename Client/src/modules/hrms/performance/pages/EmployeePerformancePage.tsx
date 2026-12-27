@@ -287,7 +287,7 @@ export default function EmployeePerformancePage() {
     switch (priority) {
       case 'urgent': return 'bg-error/10 text-error'
       case 'high': return 'bg-warning/10 text-warning'
-      case 'normal': return 'bg-primary/10 text-primary'
+      case 'normal': return 'bg-primary/10 text-primary-700'
       case 'low': return 'bg-info/10 text-info'
       default: return 'bg-neutral-100 text-neutral-600'
     }
@@ -297,7 +297,7 @@ export default function EmployeePerformancePage() {
     switch (status) {
       case 'completed': return 'bg-success/10 text-success'
       case 'overdue': return 'bg-error/10 text-error'
-      case 'in_progress': return 'bg-primary/10 text-primary'
+      case 'in_progress': return 'bg-primary/10 text-primary-700'
       case 'pending': return 'bg-warning/10 text-warning'
       case 'cancelled': return 'bg-neutral-100 text-neutral-600'
       default: return 'bg-neutral-100 text-neutral-600'
@@ -321,7 +321,7 @@ export default function EmployeePerformancePage() {
           <i className="fas fa-exclamation-triangle text-error text-3xl mb-4"></i>
           <p className="text-error font-semibold text-lg">{error}</p>
           {!isViewingOwn && (
-            <button onClick={() => navigate('/hrms/performance')} className="mt-4 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors">
+            <button onClick={() => navigate('/hrms/performance')} className="mt-4 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors">
               Back to Performance
             </button>
           )}
@@ -607,7 +607,7 @@ export default function EmployeePerformancePage() {
               className={`${activeTab === 'current' ? 'border-primary text-primary' : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'} whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center cursor-pointer`}
             >
               Current Tasks
-              <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activeTab === 'current' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
+              <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activeTab === 'current' ? 'bg-primary/10 text-primary-700' : 'bg-neutral-100 text-neutral-600'}`}>
                 {tasks.filter(t => ['pending', 'in_progress', 'overdue'].includes(t.status)).length}
               </span>
             </button>
@@ -616,7 +616,7 @@ export default function EmployeePerformancePage() {
               className={`${activeTab === 'completed' ? 'border-primary text-primary' : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'} whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center cursor-pointer`}
             >
               Completed Tasks
-              <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activeTab === 'completed' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
+              <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activeTab === 'completed' ? 'bg-primary/10 text-primary-700' : 'bg-neutral-100 text-neutral-600'}`}>
                 {tasks.filter(t => ['completed', 'cancelled'].includes(t.status)).length}
               </span>
             </button>
@@ -737,7 +737,7 @@ export default function EmployeePerformancePage() {
                       <td className="py-3 px-4">
                         <button
                           onClick={(e) => { e.stopPropagation(); setSelectedTask(task); setShowTaskModal(true) }}
-                          className="px-3 py-1.5 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm cursor-pointer"
+                          className="px-3 py-1.5 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors text-sm cursor-pointer"
                         >
                           <i className="fas fa-eye mr-1"></i> View
                         </button>

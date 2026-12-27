@@ -8,11 +8,15 @@ import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'react-toastify'
 import { Modal, ModalActions } from '@shared/components/ui/Modal'
 import FormField from '@shared/components/ui/FormField'
-import { Input, Select } from '@shared/components/ui/Input'
+import { Input } from '@shared/components/ui/Input'
 import { Button } from '@shared/components/ui/Button'
 import { bedQueries, useTransferPatient } from '@hospital/ipd/hooks/ipdQueries'
 import { isAssignable, type HmsAdmission } from '@hospital/ipd/types'
 import { errorMessage } from '@shared/utils/formatters'
+import BedSelect from '@hospital/shared/components/selects/BedSelect';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { transferSchema } from '@hospital/shared/validation/schemas';
 
 interface TransferModalProps {
   isOpen: boolean
@@ -49,13 +53,13 @@ export default function TransferModal({
     setReason('')
   }, [isOpen])
 
+  const validation = useFormValidation(transferSchema, {
+    'transfer-bed': toBedId,
+  });
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!admission) return
-    if (!toBedId) {
-      toast.error('Choose a destination bed')
-      return
-    }
+    if (!validation.validate() || !admission) return
 
     try {
       await transfer.mutateAsync({
@@ -101,7 +105,7 @@ export default function TransferModal({
         </ModalActions>
       }
     >
-      <form id="transfer-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-3">
+      <Form unstyled errors={validation.errors} id="transfer-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-3">
         <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2">
           <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-500">
             Currently in
@@ -119,15 +123,7 @@ export default function TransferModal({
               : `${destinations.length} bed${destinations.length === 1 ? '' : 's'} free`
           }
         >
-          <Select id="transfer-bed" value={toBedId} onChange={(e) => setToBedId(e.target.value)}>
-            <option value="">Choose a bed</option>
-            {destinations.map((bed) => (
-              <option key={bed.id} value={bed.id}>
-                {bed.ward_name ? bed.ward_name + ' / ' : ''}
-                {bed.bed_number}
-              </option>
-            ))}
-          </Select>
+          <BedSelect id="transfer-bed" beds={destinations} value={toBedId} onChange={setToBedId} />
         </FormField>
 
         <FormField label="Reason" htmlFor="transfer-reason">
@@ -138,7 +134,7 @@ export default function TransferModal({
             placeholder="e.g. Shifted to ICU"
           />
         </FormField>
-      </form>
+      </Form>
     </Modal>
   )
 }

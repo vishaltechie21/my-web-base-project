@@ -38,7 +38,7 @@ export const AccountsPageHeader: React.FC<AccountsPageHeaderProps> = ({
               {title}
             </h1>
             {badge && (
-              <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+              <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary-700">
                 {badge}
               </span>
             )}

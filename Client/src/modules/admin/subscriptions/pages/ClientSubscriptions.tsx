@@ -299,7 +299,7 @@ export default function ClientSubscriptions() {
                 <tr key={subscription.id} onClick={() => void openDetails(subscription)} className="cursor-pointer hover:bg-neutral-50">
                   <td className="px-5 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary-700">
                         {subscription.organization?.name?.charAt(0) ?? '?'}
                       </div>
                       <div>
@@ -495,7 +495,7 @@ export default function ClientSubscriptions() {
 }
 
 function StatCard({ icon, label, value, tone = 'neutral' }: { icon: string; label: string; value: number; tone?: 'neutral' | 'success' | 'warning' | 'primary' }) {
-  const toneClass = tone === 'success' ? 'text-success bg-success/10' : tone === 'warning' ? 'text-warning bg-warning/10' : tone === 'primary' ? 'text-primary bg-primary/10' : 'text-neutral-600 bg-neutral-100'
+  const toneClass = tone === 'success' ? 'text-success bg-success/10' : tone === 'warning' ? 'text-warning bg-warning/10' : tone === 'primary' ? 'text-primary-700 bg-primary/10' : 'text-neutral-600 bg-neutral-100'
   return (
     <div className="rounded-lg bg-white p-4 shadow-sm ring-1 ring-neutral-200">
       <div className="flex items-center gap-3">

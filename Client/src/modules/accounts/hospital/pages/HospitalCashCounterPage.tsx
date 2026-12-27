@@ -4,6 +4,10 @@ import AccountsPageHeader from '@accounts/dashboard/components/AccountsPageHeade
 import AccountsErrorBanner from '@accounts/dashboard/components/AccountsErrorBanner';
 import { accountsApi } from '@shared/api/accountsApi';
 import type { AccHmsCashCounterSummary, AccLedger } from '@accounts/types';
+import { Form } from '@shared/components/ui/FormLayout';
+import { useFormValidation } from '@shared/validation/useFormValidation';
+import { FieldError } from '@shared/components/ui/FieldError';
+import { cashDepositSchema } from '@accounts/hospital/schemas';
 
 const fmt = (n: number) => `₹${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 
@@ -42,8 +46,14 @@ export const HospitalCashCounterPage: React.FC = () => {
     void load();
   }, [load]);
 
+  const validation = useFormValidation(cashDepositSchema, {
+    'deposit-bank': bankId,
+    'deposit-amount': depositAmt,
+  });
+
   const handleDeposit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validation.validate()) return;
     if (!bankId || Number(depositAmt) <= 0) return;
     setSaving(true);
     try {
@@ -113,20 +123,22 @@ export const HospitalCashCounterPage: React.FC = () => {
           </div>
         </div>
 
-        <form onSubmit={(e) => void handleDeposit(e)} className="space-y-3 rounded-2xl border border-neutral-200/80 bg-white p-5">
+        <Form unstyled errors={validation.errors} onSubmit={(e) => void handleDeposit(e)} className="space-y-3 rounded-2xl border border-neutral-200/80 bg-white p-5">
           <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-500">Post Cash Deposit (Contra)</h3>
           <div>
             <label className="mb-1 block text-xs font-semibold text-neutral-600">Deposit to Bank</label>
-            <select required value={bankId} onChange={(e) => setBankId(e.target.value)} className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm">
+            <select id="deposit-bank" value={bankId} onChange={(e) => setBankId(e.target.value)} className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm">
               <option value="">Select bank account</option>
               {banks.map((b) => (
                 <option key={b.id} value={b.id}>{b.name}</option>
               ))}
             </select>
+            <FieldError id="deposit-bank" />
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold text-neutral-600">Amount (₹)</label>
-            <input type="number" step="0.01" required value={depositAmt} onChange={(e) => setDepositAmt(e.target.value)} className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm" />
+            <input id="deposit-amount" type="number" step="0.01" value={depositAmt} onChange={(e) => setDepositAmt(e.target.value)} className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm" />
+            <FieldError id="deposit-amount" />
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold text-neutral-600">Slip / Ref No</label>
@@ -139,7 +151,7 @@ export const HospitalCashCounterPage: React.FC = () => {
           >
             {saving ? 'Posting...' : 'Post Bank Deposit'}
           </button>
-        </form>
+        </Form>
       </div>
     </div>
   );

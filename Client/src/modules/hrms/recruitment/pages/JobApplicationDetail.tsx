@@ -272,7 +272,7 @@ export default function JobApplicationDetail() {
                                 : opt.value === 'rejected'
                                   ? 'text-red-700 bg-red-50 hover:bg-red-100'
                                   : 'text-neutral-700 hover:bg-primary/5 hover:text-primary'
-                          } ${opt.value === currentStatus.value ? 'bg-primary/10 text-primary font-bold' : ''}`}
+                          } ${opt.value === currentStatus.value ? 'bg-primary/10 text-primary-700 font-bold' : ''}`}
                         >
                           <div className="flex items-center justify-between">
                             <span>{opt.label}</span>
@@ -357,7 +357,7 @@ export default function JobApplicationDetail() {
                 {canReassign && (
                   <button
                     onClick={handleReassign}
-                    className="ml-auto px-4 py-2.5 text-sm font-medium text-primary bg-primary/10 border border-primary/20 rounded-xl hover:bg-primary/20 transition-colors duration-200 flex items-center gap-2 cursor-pointer"
+                    className="ml-auto px-4 py-2.5 text-sm font-medium text-primary-700 bg-primary/10 border border-primary/20 rounded-xl hover:bg-primary/20 transition-colors duration-200 flex items-center gap-2 cursor-pointer"
                   >
                     <i className="fas fa-user-edit"></i>
                     Reassign
@@ -469,7 +469,7 @@ export default function JobApplicationDetail() {
                   Personal Information
                 </h2>
                 {isEditing && (
-                  <span className="text-xs font-medium text-primary bg-primary/10 px-2 py-1 rounded-full border border-primary/20">
+                  <span className="text-xs font-medium text-primary-700 bg-primary/10 px-2 py-1 rounded-full border border-primary/20">
                     <i className="fas fa-pen text-[10px] mr-1"></i> Editing
                   </span>
                 )}
@@ -499,7 +499,7 @@ export default function JobApplicationDetail() {
                   Application Details
                 </h2>
                 {isEditing && (
-                  <span className="text-xs font-medium text-primary bg-primary/10 px-2 py-1 rounded-full border border-primary/20">
+                  <span className="text-xs font-medium text-primary-700 bg-primary/10 px-2 py-1 rounded-full border border-primary/20">
                     <i className="fas fa-pen text-[10px] mr-1"></i> Editing
                   </span>
                 )}
@@ -592,7 +592,7 @@ export default function JobApplicationDetail() {
                     }
                   }}
                   disabled={saving}
-                  className="px-6 py-2.5 rounded-lg text-sm font-bold bg-primary text-white hover:bg-primary/90 transition-colors shadow-sm cursor-pointer disabled:opacity-50 flex items-center gap-2"
+                  className="px-6 py-2.5 rounded-lg text-sm font-bold bg-primary text-white hover:bg-primary-dark transition-colors shadow-sm cursor-pointer disabled:opacity-50 flex items-center gap-2"
                 >
                   {saving ? (
                     <><i className="fas fa-spinner fa-spin"></i> Saving...</>
@@ -674,7 +674,7 @@ export default function JobApplicationDetail() {
                         >
                           <i className="fas fa-download"></i>
                         </button>
-                        <div className="w-8 h-8 rounded-full flex items-center justify-center text-neutral-400 group-hover:text-primary group-hover:bg-primary/10 transition-colors">
+                        <div className="w-8 h-8 rounded-full flex items-center justify-center text-neutral-400 group-hover:text-primary-700 group-hover:bg-primary/10 transition-colors">
                           <i className="fas fa-eye"></i>
                         </div>
                       </div>

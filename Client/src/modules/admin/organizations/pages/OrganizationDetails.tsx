@@ -2042,7 +2042,7 @@ function AddAgentModal({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">Add Agent</h2>
-              <p className="text-primary-light">Adding agent under {manager.name}</p>
+              <p className="text-primary-50">Adding agent under {manager.name}</p>
             </div>
             <button
               onClick={onClose}

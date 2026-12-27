@@ -236,6 +236,38 @@ function resolveRouteInfo(path: string): { title: string; icon: string } {
   if (normalizedPath === '/hrms/me/directory') return { title: 'Company Directory', icon: 'fas fa-users-rectangle' }
   if (normalizedPath === '/hrms/me/policies') return { title: 'Policies & Handbook', icon: 'fas fa-book-bookmark' }
   if (normalizedPath === '/hrms/me/settings') return { title: 'Preferences', icon: 'fas fa-sliders-h' }
+if (normalizedPath === '/hrms/me/pay') return { title: 'My Pay & Loans', icon: 'fas fa-wallet' }
+if (normalizedPath === '/hrms/me/resignation') return { title: 'Resignation & Exit', icon: 'fas fa-door-open' }
+if (normalizedPath === '/hrms/me/team') return { title: 'My Team', icon: 'fas fa-users' }
+if (normalizedPath === '/hrms/me/approvals') return { title: 'Approvals Inbox', icon: 'fas fa-inbox' }
+
+  // Hospital Routes (friendly tab names instead of raw UUIDs)
+  if (normalizedPath === '/hospital' || normalizedPath === '/hospital/dashboard') return { title: 'Hospital Dashboard', icon: 'fas fa-hospital' }
+  if (normalizedPath === '/hospital/patients') return { title: 'Patients', icon: 'fas fa-hospital-user' }
+  if (normalizedPath.startsWith('/hospital/patients/')) return { title: 'Patient Record', icon: 'fas fa-hospital-user' }
+  if (normalizedPath === '/hospital/doctors') return { title: 'Doctors', icon: 'fas fa-user-doctor' }
+  if (normalizedPath.startsWith('/hospital/doctors/')) return { title: 'Doctor Profile', icon: 'fas fa-user-doctor' }
+  if (normalizedPath === '/hospital/departments') return { title: 'Departments', icon: 'fas fa-building' }
+  if (normalizedPath === '/hospital/appointments/today') return { title: "Today's Queue", icon: 'fas fa-list-check' }
+  if (normalizedPath === '/hospital/appointments/calendar') return { title: 'Appointment Calendar', icon: 'fas fa-calendar-days' }
+  if (normalizedPath === '/hospital/appointments') return { title: 'Appointments', icon: 'fas fa-calendar-check' }
+  if (normalizedPath === '/hospital/prescriptions/follow-ups') return { title: 'Follow-ups', icon: 'fas fa-calendar-plus' }
+  if (normalizedPath === '/hospital/prescriptions') return { title: 'Prescriptions', icon: 'fas fa-file-prescription' }
+  if (normalizedPath.startsWith('/hospital/prescriptions/')) return { title: 'Prescription Detail', icon: 'fas fa-file-prescription' }
+  if (normalizedPath === '/hospital/pharmacy/dispense') return { title: 'Dispense Medicine', icon: 'fas fa-prescription-bottle-medical' }
+  if (normalizedPath === '/hospital/pharmacy/movements') return { title: 'Stock Movements', icon: 'fas fa-right-left' }
+  if (normalizedPath === '/hospital/pharmacy/low-stock') return { title: 'Low Stock', icon: 'fas fa-triangle-exclamation' }
+  if (normalizedPath === '/hospital/pharmacy/expiring') return { title: 'Expiring Stock', icon: 'fas fa-clock' }
+  if (normalizedPath === '/hospital/pharmacy/inventory' || normalizedPath === '/hospital/pharmacy') return { title: 'Pharmacy Inventory', icon: 'fas fa-pills' }
+  if (normalizedPath.startsWith('/hospital/pharmacy/inventory/')) return { title: 'Inventory Item', icon: 'fas fa-pills' }
+  if (normalizedPath === '/hospital/billing/invoices') return { title: 'Invoices', icon: 'fas fa-file-invoice-dollar' }
+  if (normalizedPath.startsWith('/hospital/billing/invoices/')) return { title: 'Invoice Detail', icon: 'fas fa-file-invoice-dollar' }
+  if (normalizedPath === '/hospital/billing/outstanding') return { title: 'Outstanding Dues', icon: 'fas fa-hand-holding-dollar' }
+  if (normalizedPath === '/hospital/billing/revenue') return { title: 'Revenue Summary', icon: 'fas fa-chart-line' }
+  if (normalizedPath.startsWith('/hospital/lab')) return { title: 'Laboratory', icon: 'fas fa-flask' }
+  if (normalizedPath.startsWith('/hospital/ipd')) return { title: 'IPD & Wards', icon: 'fas fa-bed-pulse' }
+  if (normalizedPath.startsWith('/hospital/staff')) return { title: 'Staff Logins', icon: 'fas fa-user-shield' }
+  if (normalizedPath.startsWith('/hospital')) return { title: 'Hospital', icon: 'fas fa-hospital' }
 
   // Accounts Routes
   if (normalizedPath.startsWith('/accounts')) return { title: 'Accounts', icon: 'fas fa-file-invoice-dollar' }

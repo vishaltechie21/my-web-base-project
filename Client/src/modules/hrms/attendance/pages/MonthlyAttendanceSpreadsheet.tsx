@@ -616,7 +616,7 @@ export default function MonthlyAttendanceSpreadsheet({
                       key={day.dayNum}
                       scope="col"
                       className={`min-w-[24px] max-w-[24px] w-[24px] p-0 py-0.5 text-center border-r border-neutral-200/80 transition-colors ${isCurrentDay
-                        ? 'bg-primary/10 text-primary font-black ring-1 ring-inset ring-primary/40'
+                        ? 'bg-primary/10 text-primary-700 font-black ring-1 ring-inset ring-primary/40'
                         : day.isSunday
                           ? 'bg-amber-50/60 text-amber-800 font-semibold'
                           : 'text-neutral-700'
@@ -698,7 +698,7 @@ export default function MonthlyAttendanceSpreadsheet({
                         }`}
                     >
                       <div className="flex items-center gap-2">
-                        <div className="w-5 h-5 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-[10px] flex-shrink-0">
+                        <div className="w-5 h-5 rounded-full bg-primary/10 text-primary-700 font-bold flex items-center justify-center text-[10px] flex-shrink-0">
                           {emp.name ? emp.name.charAt(0).toUpperCase() : 'E'}
                         </div>
                         <span className="font-semibold text-neutral-900 truncate text-[11px] leading-tight hover:text-primary transition-colors">
@@ -753,7 +753,7 @@ export default function MonthlyAttendanceSpreadsheet({
                     <td className="px-1.5 py-1 text-center font-bold text-sky-700 bg-sky-50/40 border-r border-neutral-200 text-[10px]">
                       {summary.halfDay}
                     </td>
-                    <td className="px-2 py-1 text-center font-black text-primary bg-primary/10 text-[11px]">
+                    <td className="px-2 py-1 text-center font-black text-primary-700 bg-primary/10 text-[11px]">
                       {summary.totalPaidDays.toFixed(1)}
                     </td>
                   </tr>

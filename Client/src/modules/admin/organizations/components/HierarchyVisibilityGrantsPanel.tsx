@@ -408,7 +408,7 @@ export default function HierarchyVisibilityGrantsPanel({
                         <span
                           className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
                             grant.include_subtree
-                              ? 'bg-primary/10 text-primary'
+                              ? 'bg-primary/10 text-primary-700'
                               : 'bg-neutral-100 text-neutral-600'
                           }`}
                         >

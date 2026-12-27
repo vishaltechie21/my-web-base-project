@@ -1313,7 +1313,7 @@ export default function ReportsPage() {
             <div className="px-10 py-8 border-b border-neutral-50 bg-neutral-50/30 flex items-center justify-between">
               <div className="flex items-center gap-6">
                 <h3 className="font-bold text-2xl text-neutral-800 tracking-tight">Detailed Activity Log</h3>
-                <span className="text-xs font-bold px-4 py-2 bg-primary/10 text-primary rounded-full uppercase tracking-widest hidden sm:inline-block">
+                <span className="text-xs font-bold px-4 py-2 bg-primary/10 text-primary-700 rounded-full uppercase tracking-widest hidden sm:inline-block">
                   Granular Breakdown
                 </span>
               </div>
@@ -1441,7 +1441,7 @@ export default function ReportsPage() {
                   </span>
                 </div>
 
-                <span className="text-xs font-bold px-4 py-2 bg-primary/10 text-primary rounded-full uppercase tracking-widest whitespace-nowrap hidden sm:inline-block">
+                <span className="text-xs font-bold px-4 py-2 bg-primary/10 text-primary-700 rounded-full uppercase tracking-widest whitespace-nowrap hidden sm:inline-block">
                   {totalTimelineLogs} Actions
                 </span>
               </div>
@@ -1677,7 +1677,7 @@ export default function ReportsPage() {
                         {!targetUserId && (
                           <td className="px-4 py-4 whitespace-nowrap">
                             <div className="flex items-center gap-3">
-                              <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-[10px] font-bold uppercase">
+                              <div className="w-8 h-8 rounded-full bg-primary/10 text-primary-700 flex items-center justify-center text-[10px] font-bold uppercase">
                                 {log.profiles?.name?.substring(0, 2) || '??'}
                               </div>
                               <span className="font-bold text-neutral-700">{log.profiles?.name || 'Unknown'}</span>
@@ -1704,7 +1704,7 @@ export default function ReportsPage() {
                         <td className="px-8 py-4 text-right">
                           <button 
                             onClick={() => setSelectedLog(log)}
-                            className="w-8 h-8 rounded-full hover:bg-neutral-100 text-neutral-300 hover:text-primary transition-all flex items-center justify-center cursor-pointer"
+                            className="w-8 h-8 rounded-full hover:bg-neutral-100 text-neutral-300 hover:text-primary-700 transition-all flex items-center justify-center cursor-pointer"
                           >
                             <i className="fas fa-info-circle"></i>
                           </button>
@@ -1792,7 +1792,7 @@ export default function ReportsPage() {
             >
               <div className="px-8 py-6 border-b border-neutral-100 flex items-center justify-between bg-neutral-50/50">
                 <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                  <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary-700 flex items-center justify-center">
                     <i className="fas fa-info-circle text-xl"></i>
                   </div>
                   <div>

@@ -176,7 +176,7 @@ export default function EmployeeTimelineView({
       <div className="p-4 sm:p-5 border-b border-neutral-100">
         <div className="flex items-center justify-between">
           <h2 className="text-base sm:text-lg font-semibold text-neutral-900 flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary-700">
               <i className="fas fa-history text-sm"></i>
             </span>
             <span>Timeline</span>

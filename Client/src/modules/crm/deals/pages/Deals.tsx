@@ -1097,7 +1097,7 @@ export default function Deals() {
       case 'Qualified':
         return 'bg-success-light text-success-dark border-success'
       case 'Site Visit':
-        return 'bg-primary-100 text-primary-dark border-primary'
+        return 'bg-primary-100 text-primary-700 border-primary'
       case 'Quotation':
         return 'bg-info-light text-info-dark border-info'
       case 'Negotiation':
@@ -1332,7 +1332,7 @@ export default function Deals() {
                                 {filter.subFilters.map((subFilter, subIndex) => (
                                   <span
                                     key={subIndex}
-                                    className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
+                                    className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary-700 text-xs font-medium border border-primary/20"
                                   >
                                     {subFilter}
                                     <button
@@ -1342,7 +1342,7 @@ export default function Deals() {
                                         e.stopPropagation()
                                         handleRemoveSingleFilter(filter, filter.rawSubFilters?.[subIndex] ?? subFilter)
                                       }}
-                                      className="ml-1.5 text-primary/80 hover:text-primary transition-colors duration-200 cursor-pointer"
+                                      className="ml-1.5 text-primary hover:text-primary transition-colors duration-200 cursor-pointer"
                                       aria-label={`Remove ${filter.name} filter`}
                                     >
                                       <i className="fas fa-times text-[10px]"></i>
@@ -1375,7 +1375,7 @@ export default function Deals() {
                       e.stopPropagation();
                       setShowZohoFilters(true);
                     }}
-                    className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
+                    className="text-sm text-primary-700 hover:text-primary-700 font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
                   >
                     <i className="fas fa-edit mr-1" data-filter-toggle="true"></i>
                     <span data-filter-toggle="true">Edit Filters</span>
@@ -1548,7 +1548,7 @@ export default function Deals() {
                                     }}
                                     className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/5 hover:text-primary transition-colors text-left"
                                   >
-                                    <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                                    <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary-700">
                                       <i className="fas fa-check-double text-xs"></i>
                                     </div>
                                     <div>
