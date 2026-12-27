@@ -4,7 +4,64 @@ import { BiometricService } from '@hrms/attendance/api/biometricService'
 import { PageHeader } from '@shared/components/ui/PageHeader'
 import type { BiometricDevice, BiometricSyncLog } from '@hrms/types'
 import Swal from 'sweetalert2'
-import { Button, FormField, Input, Modal, ModalActions, Select } from '@shared/components/ui'
+import Loader from '@shared/components/Loader'
+import {
+  Button,
+  DataTable,
+  FormField,
+  Input,
+  Modal,
+  ModalActions,
+  RowActions,
+  Select,
+  StatusBadge,
+  type DataTableColumn,
+} from '@shared/components/ui'
+
+const DEVICE_TYPE_LABEL: Record<string, string> = {
+  zkt: 'ZKTeco',
+  'real-time': 'Real-time',
+  api_based: 'API Based',
+}
+
+const formatDateTime = (value: string | null) => (value ? new Date(value).toLocaleString() : '—')
+
+const DEVICE_COLUMNS: DataTableColumn<BiometricDevice>[] = [
+  { key: 'device_name', header: 'Device', isTitle: true },
+  { key: 'device_id', header: 'Serial Number', phone: true },
+  {
+    key: 'device_type',
+    header: 'Type',
+    phone: true,
+    cell: (device) => DEVICE_TYPE_LABEL[device.device_type] ?? (device.device_type || '—'),
+  },
+  { key: 'last_sync_at', header: 'Last Sync', phone: true, cell: (device) => formatDateTime(device.last_sync_at) },
+  {
+    key: 'is_active',
+    header: 'Status',
+    isBadge: true,
+    cell: (device) => <StatusBadge status={device.is_active ? 'active' : 'inactive'} />,
+  },
+]
+
+const SYNC_LOG_COLUMNS: DataTableColumn<BiometricSyncLog>[] = [
+  { key: 'sync_type', header: 'Type', isTitle: true, cell: (log) => <span className="capitalize">{log.sync_type}</span> },
+  {
+    key: 'status',
+    header: 'Status',
+    isBadge: true,
+    cell: (log) => (
+      <StatusBadge
+        tone={log.status === 'success' ? 'success' : log.status === 'failed' ? 'error' : 'warning'}
+        label={log.status}
+        className="capitalize"
+      />
+    ),
+  },
+  { key: 'records_processed', header: 'Records', phone: true },
+  { key: 'sync_started_at', header: 'Started', phone: true, cell: (log) => formatDateTime(log.sync_started_at) },
+  { key: 'sync_completed_at', header: 'Completed', phone: true, cell: (log) => formatDateTime(log.sync_completed_at) },
+]
 
 interface ApiPayloadLog {
   id: string
@@ -40,7 +97,7 @@ export default function BiometricIntegration() {
 
   // Payload Logs State
   const [payloadLogs, setPayloadLogs] = useState<ApiPayloadLog[]>([])
-  const [showPayloadLogs, setShowPayloadLogs] = useState(true)
+  const [showPayloadLogs, setShowPayloadLogs] = useState(false)
 
   useEffect(() => {
     if (!profile) return
@@ -234,205 +291,115 @@ export default function BiometricIntegration() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-          </div>
-          <p className="text-neutral-600 text-lg">Loading biometric...</p>
-        </div>
-      </div>
-    )
-  }
+  if (loading) return <Loader />
+
+  const selectedDeviceName = devices.find((device) => device.id === selectedDevice)?.device_name
 
   return (
-    <div className="mx-auto w-full max-w-7xl">
+    <div className="mx-auto w-full max-w-7xl space-y-3">
       <PageHeader
         title="Biometric Integration"
         subtitle="Configure and manage biometric attendance devices"
         icon="fa-solid fa-fingerprint"
         actions={
-          <button
+          <Button
+            size="sm"
+            icon="fas fa-plus"
             onClick={() => {
               resetDeviceForm()
               setShowDeviceForm(true)
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-primary hover:bg-primary-dark rounded-lg shadow-2xs transition-colors cursor-pointer"
           >
-            <i className="fas fa-plus text-xs"></i>
-            <span>Add Device</span>
-          </button>
+            Add Device
+          </Button>
         }
       />
 
-      
-      <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4 mb-6">
-        <h2 className="text-lg font-semibold text-neutral-900 mb-4">Biometric Devices</h2>
-        {devices.length === 0 ? (
-          <p className="text-neutral-600">No devices configured</p>
-        ) : (
-          <div className="space-y-4">
-            {devices.map((device) => (
-              <div
-                key={device.id}
-                className={`border rounded-lg p-4 cursor-pointer transition-colors ${selectedDevice === device.id ? 'border-primary bg-primary/5' : 'border-neutral-200 hover:border-primary/50'
-                  }`}
-                onClick={() => setSelectedDevice(device.id)}
-              >
-                <div className="flex justify-between items-start mb-2">
-                  <div>
-                    <h3 className="font-semibold text-neutral-900">{device.device_name}</h3>
-                    <p className="text-sm text-neutral-600">Device ID: {device.device_id}</p>
-                    <p className="text-sm text-neutral-600">Type: {device.device_type}</p>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <span className={`px-2 py-1 rounded text-sm ${device.is_active ? 'bg-success/10 text-success' : 'bg-neutral-200 text-neutral-600'
-                      }`}>
-                      {device.is_active ? 'Active' : 'Inactive'}
-                    </span>
-                  </div>
-                </div>
-                {selectedDevice === device.id && (
-                  <div className="mt-4 flex space-x-3 border-t border-neutral-200 pt-4">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        handleTestConnection(device)
-                      }}
-                      disabled={testing}
-                      className="px-4 py-2 bg-info text-white rounded-lg hover:bg-info/90 disabled:opacity-50"
-                    >
-                      {testing ? (
-                        <><i className="fas fa-spinner fa-spin mr-2"></i>Testing...</>
-                      ) : 'Test Connection'}
-                    </button>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        handleSync(device)
-                      }}
-                      disabled={syncing || !device.is_active}
-                      className="px-4 py-2 bg-success text-white rounded-lg hover:bg-success/90 disabled:opacity-50"
-                    >
-                      {syncing ? (
-                        <><i className="fas fa-spinner fa-spin mr-2"></i>Syncing...</>
-                      ) : 'Sync Now'}
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+      <DataTable<BiometricDevice>
+        title="Biometric Devices"
+        subtitle="Select a device to see its sync history"
+        data={devices}
+        columns={DEVICE_COLUMNS}
+        searchPlaceholder="Search devices..."
+        searchKeys={['device_name', 'device_id', 'device_type']}
+        emptyTitle="No devices configured"
+        emptyIcon="fa-fingerprint"
+        onRowClick={(device) => setSelectedDevice(device.id)}
+        rowClassName={(device) => (device.id === selectedDevice ? 'bg-primary-50' : '')}
+        rowActions={(device) => (
+          <RowActions label={device.device_name}>
+            <Button
+              variant="secondary"
+              size="xs"
+              icon="fas fa-plug"
+              disabled={testing}
+              onClick={() => void handleTestConnection(device)}
+            >
+              Test
+            </Button>
+            <Button
+              variant="soft"
+              size="xs"
+              icon="fas fa-rotate"
+              disabled={syncing || !device.is_active}
+              onClick={() => void handleSync(device)}
+            >
+              Sync now
+            </Button>
+          </RowActions>
         )}
-      </div>
+      />
 
-      
       {selectedDevice && (
-        <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4 mb-6">
-          <h2 className="text-lg font-semibold text-neutral-900 mb-4">Sync Logs</h2>
-          {syncLogs.length === 0 ? (
-            <p className="text-neutral-600">No sync logs found</p>
-          ) : (
-            <div className="overflow-x-auto max-h-[400px] overflow-y-auto">
-              <table className="w-full">
-                <thead className="sticky top-0 bg-white shadow-sm">
-                  <tr className="border-b border-neutral-200">
-                    <th className="text-left py-3 px-4 font-semibold text-neutral-900">Type</th>
-                    <th className="text-left py-3 px-4 font-semibold text-neutral-900">Status</th>
-                    <th className="text-left py-3 px-4 font-semibold text-neutral-900">Records</th>
-                    <th className="text-left py-3 px-4 font-semibold text-neutral-900">Started</th>
-                    <th className="text-left py-3 px-4 font-semibold text-neutral-900">Completed</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {syncLogs.map((log) => (
-                    <tr key={log.id} className="border-b border-neutral-200 hover:bg-neutral-50">
-                      <td className="py-3 px-4">{log.sync_type}</td>
-                      <td className="py-3 px-4">
-                        <span className={`px-2 py-1 rounded text-sm ${log.status === 'success' ? 'bg-success/10 text-success' :
-                          log.status === 'failed' ? 'bg-error/10 text-error' :
-                            'bg-warning/10 text-warning'
-                          }`}>
-                          {log.status}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4">{log.records_processed}</td>
-                      <td className="py-3 px-4">{new Date(log.sync_started_at).toLocaleString()}</td>
-                      <td className="py-3 px-4">
-                        {log.sync_completed_at ? new Date(log.sync_completed_at).toLocaleString() : '-'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+        <DataTable<BiometricSyncLog>
+          title={`Sync history: ${selectedDeviceName ?? 'device'}`}
+          data={syncLogs}
+          columns={SYNC_LOG_COLUMNS}
+          showSearch={false}
+          emptyTitle="No syncs yet"
+          emptyIcon="fa-clock-rotate-left"
+        />
       )}
 
-      
-      <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs overflow-hidden">
-        <div
-          className="p-4 bg-neutral-100 flex items-center justify-between cursor-pointer hover:bg-neutral-200 transition-colors"
-          onClick={() => setShowPayloadLogs(!showPayloadLogs)}
-        >
-          <div className="flex items-center">
-            <i className="fas fa-terminal text-neutral-600 mr-2"></i>
-            <h2 className="text-lg font-semibold text-neutral-900">Payload / Action Logs</h2>
-            {payloadLogs.length > 0 && (
-              <span className="ml-3 px-2 py-0.5 bg-primary text-white text-xs rounded-full">
-                {payloadLogs.length}
-              </span>
-            )}
-          </div>
-          <i className={`fas fa-chevron-${showPayloadLogs ? 'up' : 'down'} text-neutral-500`}></i>
-        </div>
+      {payloadLogs.length > 0 && (
+        <section className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xs">
+          <button
+            type="button"
+            aria-expanded={showPayloadLogs}
+            onClick={() => setShowPayloadLogs(!showPayloadLogs)}
+            className="flex w-full cursor-pointer items-center gap-2 px-3 py-2.5 text-left text-sm font-semibold text-neutral-900 hover:bg-neutral-50"
+          >
+            <i className="fas fa-terminal text-xs text-primary" aria-hidden />
+            Technical details of this session ({payloadLogs.length})
+            <i className={`fas fa-chevron-${showPayloadLogs ? 'up' : 'down'} ml-auto text-xs text-neutral-500`} aria-hidden />
+          </button>
 
-        {showPayloadLogs && (
-          <div className="p-4 bg-neutral-900 text-neutral-200 font-mono text-sm max-h-[400px] overflow-y-auto w-full">
-            {payloadLogs.length === 0 ? (
-              <p className="text-neutral-500 italic p-4 text-center">No actions performed yet. Click Test Connection or Sync Now.</p>
-            ) : (
-              <div className="space-y-4">
-                {payloadLogs.map((log) => (
-                  <div key={log.id} className="border border-neutral-700 rounded p-3 bg-neutral-800">
-                    <div className="flex justify-between items-start mb-2 border-b border-neutral-700 pb-2">
-                      <div>
-                        <span className={`inline-block px-2 py-0.5 rounded text-xs font-bold mr-2 ${log.status === 'success' ? 'bg-green-900 text-green-300' :
-                          log.status === 'error' ? 'bg-red-900 text-red-300' : 'bg-yellow-900 text-yellow-300'
-                          }`}>
-                          {log.status.toUpperCase()}
-                        </span>
-                        <span className="text-neutral-300 font-bold">{log.action}</span>
-                        <span className="text-neutral-500 mx-2">|</span>
-                        <span className="text-neutral-300">{log.deviceName}</span>
-                      </div>
-                      <span className="text-neutral-500 text-xs">{new Date(log.timestamp).toLocaleTimeString()}</span>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <p className="text-xs text-neutral-500 mb-1 uppercase tracking-wider">Request Payload</p>
-                        <div className="bg-black p-2 rounded overflow-x-auto text-xs text-blue-300">
-                          <pre>{JSON.stringify(log.request, null, 2)}</pre>
-                        </div>
-                      </div>
-                      <div>
-                        <p className="text-xs text-neutral-500 mb-1 uppercase tracking-wider">Response Payload</p>
-                        <div className="bg-black p-2 rounded overflow-x-auto text-xs text-green-300">
-                          <pre>{JSON.stringify(log.response, null, 2)}</pre>
-                        </div>
-                      </div>
-                    </div>
+          {showPayloadLogs && (
+            <ul className="max-h-96 divide-y divide-neutral-200 overflow-y-auto border-t border-neutral-200">
+              {payloadLogs.map((log) => (
+                <li key={log.id} className="space-y-2 p-3 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusBadge status={log.status} />
+                    <strong className="text-neutral-900">{log.action}</strong>
+                    <span className="text-neutral-600">{log.deviceName}</span>
+                    <time className="ml-auto text-neutral-500">{new Date(log.timestamp).toLocaleTimeString()}</time>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+                  <div className="grid gap-2 md:grid-cols-2">
+                    {([['Sent', log.request], ['Received', log.response]] as const).map(([heading, body]) => (
+                      <div key={heading} className="min-w-0">
+                        <p className="mb-1 text-neutral-500">{heading}</p>
+                        <pre className="overflow-x-auto rounded-lg border border-neutral-200 bg-neutral-50 p-2 text-[11px] text-neutral-700">
+                          {JSON.stringify(body, null, 2)}
+                        </pre>
+                      </div>
+                    ))}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       
       {showDeviceForm && (

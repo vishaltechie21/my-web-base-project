@@ -714,7 +714,7 @@ export default function ManageDocuments() {
                   }`}
                 >
                   <i className="fas fa-filter text-xs"></i>
-                  <span>{showFilters ? 'Hide Filters' : 'Filters'}</span>
+                  <span>{showFilters ? 'Hide filters' : 'More filters'}</span>
                   {activeFilterCount > 0 && (
                     <span className={`ml-1 rounded-full px-1.5 py-0.2 text-[10px] font-bold ${showFilters ? 'bg-white text-primary' : 'bg-primary text-white'}`}>
                       {activeFilterCount}

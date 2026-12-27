@@ -9,6 +9,7 @@ import type { CrmUserProfile } from "@shared/types/user";
 import type { Appraisal } from "@hrms/types";
 import { StatCard } from "@shared/components/StatCards";
 import { PageHeader } from "@shared/components/ui/PageHeader";
+import { FilterBar } from "@shared/components/ui/FilterBar";
 
 type StatusFilter = "all" | "pending" | "completed";
 type StatVariant = React.ComponentProps<typeof StatCard>["variant"];
@@ -239,29 +240,6 @@ export default function AppraisalDashboard() {
         title="Appraisal Center"
         subtitle="Manage employee performance evaluations and salary increments"
         icon="fas fa-award"
-        actions={
-          <div className="relative w-full sm:w-72">
-            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-              <i className="fas fa-search text-neutral-400 text-xs"></i>
-            </div>
-            <input
-              type="text"
-              placeholder="Search employee..."
-              className="w-full rounded-lg border border-neutral-300 bg-white py-2 pl-9 pr-9 text-sm shadow-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-            {searchTerm && (
-              <button
-                onClick={() => setSearchTerm("")}
-                className="absolute inset-y-0 right-0 flex cursor-pointer items-center pr-3 text-neutral-400 hover:text-neutral-600"
-                aria-label="Clear search"
-              >
-                <i className="fas fa-times-circle text-xs"></i>
-              </button>
-            )}
-          </div>
-        }
       />
 
       {/* Stat cards */}
@@ -285,30 +263,21 @@ export default function AppraisalDashboard() {
         })}
       </div>
 
-      {/* Department filter */}
-      <div className="rounded-2xl border border-neutral-200/80 bg-white p-4 shadow-xs">
-        <div className="mb-2 flex items-center gap-2 sm:mb-3">
-          <i className="fas fa-filter text-neutral-400 text-xs"></i>
-          <span className="text-xs font-semibold text-neutral-700">Filter by Department</span>
-        </div>
-        <div className="-mx-3 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
-          <div className="flex min-w-max gap-2 sm:min-w-0 sm:flex-wrap">
-            {departments.map((dept) => (
-              <button
-                key={dept}
-                onClick={() => setSelectedDept(dept)}
-                className={`cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                  selectedDept === dept
-                    ? "bg-primary text-white shadow-xs"
-                    : "border border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50"
-                }`}
-              >
-                {dept}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
+      <FilterBar
+        searchValue={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchPlaceholder="Search employee..."
+        selectFilters={[
+          {
+            id: "department",
+            label: "Department",
+            value: selectedDept === "All" ? "all" : selectedDept,
+            onChange: (value) => setSelectedDept(value === "all" ? "All" : value),
+            allLabel: "All Departments",
+            options: departments.filter((dept) => dept !== "All").map((dept) => ({ value: dept, label: dept })),
+          },
+        ]}
+      />
 
       {/* Employee list */}
       <div data-table-card className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs">

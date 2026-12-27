@@ -52,9 +52,9 @@ export default function EmployeePerformanceWidget({
   if (loading) {
     return (
       <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4">
-        <div className="mb-6">
-          <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-            <i className="fas fa-star w-5 h-5 mr-2 text-neutral-600" />
+        <div className="mb-3">
+          <h2 className="flex items-center text-sm font-semibold text-neutral-900">
+            <i className="fas fa-star mr-2 text-xs text-primary" />
             Employee Performance
           </h2>
         </div>
@@ -66,9 +66,9 @@ export default function EmployeePerformanceWidget({
   if (error) {
     return (
       <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4">
-        <div className="mb-6">
-          <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-            <i className="fas fa-star w-5 h-5 mr-2 text-neutral-600" />
+        <div className="mb-3">
+          <h2 className="flex items-center text-sm font-semibold text-neutral-900">
+            <i className="fas fa-star mr-2 text-xs text-primary" />
             Employee Performance
           </h2>
         </div>
@@ -90,14 +90,14 @@ export default function EmployeePerformanceWidget({
 
   return (
     <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4">
-      <div className="mb-6 flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-          <i className="fas fa-star w-5 h-5 mr-2 text-neutral-600" />
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="flex items-center text-sm font-semibold text-neutral-900">
+          <i className="fas fa-star mr-2 text-xs text-primary" />
           Employee Performance
         </h2>
         <button
           onClick={() => navigate('/hrms/performance')}
-          className="text-sm text-primary hover:text-primary-dark font-medium"
+          className="cursor-pointer text-xs font-medium text-primary hover:underline"
         >
           View All
         </button>
@@ -105,67 +105,67 @@ export default function EmployeePerformanceWidget({
 
       
       {totalRated > 0 && (
-        <div className="mb-6">
-          <h3 className="text-sm font-medium text-neutral-700 mb-3">Performance Distribution</h3>
+        <div className="mb-3">
+          <h3 className="text-sm font-medium text-neutral-700 mb-2">Performance Distribution</h3>
           <div className="grid grid-cols-2 gap-3">
-            <div className="bg-white p-3 rounded-lg border">
-              <div className="flex items-center justify-between mb-2">
+            <div className="rounded-lg border border-neutral-200 px-3 py-2">
+              <div className="flex items-center justify-between mb-1">
                 <span className="text-xs text-neutral-600">Excellent</span>
                 <span className="text-sm font-semibold text-success">
                   {performance.ratingDistribution.excellent}
                 </span>
               </div>
-              <div className="w-full bg-neutral-200 rounded-full h-2">
+              <div className="w-full bg-neutral-200 rounded-full h-1.5">
                 <div
-                  className="bg-success h-2 rounded-full"
+                  className="bg-success h-1.5 rounded-full"
                   style={{
                     width: `${(performance.ratingDistribution.excellent / totalRated) * 100}%`
                   }}
                 />
               </div>
             </div>
-            <div className="bg-white p-3 rounded-lg border">
-              <div className="flex items-center justify-between mb-2">
+            <div className="rounded-lg border border-neutral-200 px-3 py-2">
+              <div className="flex items-center justify-between mb-1">
                 <span className="text-xs text-neutral-600">Good</span>
                 <span className="text-sm font-semibold text-info">
                   {performance.ratingDistribution.good}
                 </span>
               </div>
-              <div className="w-full bg-neutral-200 rounded-full h-2">
+              <div className="w-full bg-neutral-200 rounded-full h-1.5">
                 <div
-                  className="bg-info h-2 rounded-full"
+                  className="bg-info h-1.5 rounded-full"
                   style={{
                     width: `${(performance.ratingDistribution.good / totalRated) * 100}%`
                   }}
                 />
               </div>
             </div>
-            <div className="bg-white p-3 rounded-lg border">
-              <div className="flex items-center justify-between mb-2">
+            <div className="rounded-lg border border-neutral-200 px-3 py-2">
+              <div className="flex items-center justify-between mb-1">
                 <span className="text-xs text-neutral-600">Average</span>
                 <span className="text-sm font-semibold text-warning">
                   {performance.ratingDistribution.average}
                 </span>
               </div>
-              <div className="w-full bg-neutral-200 rounded-full h-2">
+              <div className="w-full bg-neutral-200 rounded-full h-1.5">
                 <div
-                  className="bg-warning h-2 rounded-full"
+                  className="bg-warning h-1.5 rounded-full"
                   style={{
                     width: `${(performance.ratingDistribution.average / totalRated) * 100}%`
                   }}
                 />
               </div>
             </div>
-            <div className="bg-white p-3 rounded-lg border">
-              <div className="flex items-center justify-between mb-2">
+            <div className="rounded-lg border border-neutral-200 px-3 py-2">
+              <div className="flex items-center justify-between mb-1">
                 <span className="text-xs text-neutral-600">Needs Improvement</span>
                 <span className="text-sm font-semibold text-error">
                   {performance.ratingDistribution.needsImprovement}
                 </span>
               </div>
-              <div className="w-full bg-neutral-200 rounded-full h-2">
+              <div className="w-full bg-neutral-200 rounded-full h-1.5">
                 <div
-                  className="bg-error h-2 rounded-full"
+                  className="bg-error h-1.5 rounded-full"
                   style={{
                     width: `${(performance.ratingDistribution.needsImprovement / totalRated) * 100}%`
                   }}
@@ -178,7 +178,7 @@ export default function EmployeePerformanceWidget({
 
       
       {performance.topPerformers.length > 0 && (
-        <div className="mb-6">
+        <div className="mb-3">
           <h3 className="text-sm font-medium text-neutral-700 mb-3">Top Performers</h3>
           <div className="space-y-2">
             {performance.topPerformers.slice(0, 5).map((performer, index) => (

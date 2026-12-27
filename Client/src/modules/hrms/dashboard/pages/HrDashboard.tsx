@@ -180,7 +180,7 @@ export default function HrDashboard() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl">
+    <div className="mx-auto w-full max-w-7xl space-y-3">
       <PageHeader
         title="HR Dashboard"
         subtitle="Monitor only the employees assigned to you"
@@ -189,14 +189,15 @@ export default function HrDashboard() {
 
       {profile && <NoticeBoard profile={profile} />}
 
-      <div className="grid grid-cols-2 gap-2 sm:gap-6 sm:grid-cols-2 lg:grid-cols-4 mb-8">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
         {cardOrder.map((key, index) => {
           switch (key) {
             case 'totalEmployee':
               return (
                 <StatCard
+                  minimal
                   key={key}
-                  title="Total Employee"
+                  title="Employees"
                   value={stats.totalAssignedEmployees}
                   icon="fas fa-users"
                   variant="primary"
@@ -213,6 +214,7 @@ export default function HrDashboard() {
             case 'presentToday':
               return (
                 <StatCard
+                  minimal
                   key={key}
                   title="Present Today"
                   value={stats.presentToday}
@@ -231,6 +233,7 @@ export default function HrDashboard() {
             case 'onLeave':
               return (
                 <StatCard
+                  minimal
                   key={key}
                   title="On Leave"
                   value={stats.onLeave}
@@ -249,8 +252,9 @@ export default function HrDashboard() {
             case 'pendingLeaveRequests':
               return (
                 <StatCard
+                  minimal
                   key={key}
-                  title="Pending Leave Requests"
+                  title="Pending Leaves"
                   value={stats.pendingLeaveRequests}
                   icon="fas fa-clock"
                   variant="warning"
@@ -267,8 +271,9 @@ export default function HrDashboard() {
             case 'upcomingAppraisals':
               return (
                 <StatCard
+                  minimal
                   key={key}
-                  title="Upcoming Appraisals"
+                  title="Appraisals"
                   value={stats.upcomingAppraisals}
                   icon="fas fa-star"
                   variant="primary"
@@ -285,6 +290,7 @@ export default function HrDashboard() {
             case 'activeOnboarding':
               return (
                 <StatCard
+                  minimal
                   key={key}
                   title="Active Onboarding"
                   value={stats.activeOnboarding}
@@ -303,6 +309,7 @@ export default function HrDashboard() {
             case 'activeOffboarding':
               return (
                 <StatCard
+                  minimal
                   key={key}
                   title="Active Offboarding"
                   value={stats.activeOffboarding}
@@ -321,8 +328,9 @@ export default function HrDashboard() {
             case 'birthdaysThisMonth':
               return (
                 <StatCard
+                  minimal
                   key={key}
-                  title="Birthdays This Month"
+                  title="Birthdays"
                   value={stats.birthdaysThisMonth}
                   icon="fas fa-birthday-cake"
                   variant="warning"
@@ -343,7 +351,7 @@ export default function HrDashboard() {
       </div>
 
       {/* Widgets Section */}
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 mb-8">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <div className="flex flex-col h-full">
           <UpcomingBirthdaysWidget
             days={30}
@@ -355,9 +363,7 @@ export default function HrDashboard() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-8 mb-8">
-        <AttendanceSummaryWidget userIds={assignedEmployeeIds} />
-      </div>
+      <AttendanceSummaryWidget userIds={assignedEmployeeIds} />
     </div>
   )
 }

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService, type UpcomingBirthday } from '@hrms/dashboard/api/hrmsDashboardService'
 import { useProfile } from '@shared/hooks/useProfile'
 import Loader from '@shared/components/Loader'
-import '@shared/components/GlobalBirthdayBanner.css'
+import { StatusBadge } from '@shared/components/ui/StatusBadge'
 
 export type { UpcomingBirthday }
 
@@ -59,163 +59,70 @@ export default function UpcomingBirthdaysWidget({
     }
   }, [days, organizationId, userIds])
 
-  const birthdaysThisWeek = birthdays.filter(b => b.days_until <= 7).length
-
-  if (loading) {
-    return (
-      <div className="p-6 rounded-xl shadow-xl premium-birthday-widget border border-neutral-200">
-        <div className="mb-6">
-          <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-            <i className="fas fa-birthday-cake w-5 h-5 mr-2 text-neutral-600" />
-            Upcoming Birthdays
-          </h2>
-        </div>
-        <Loader embedded label="Checking birthdays..." />
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="p-6 rounded-xl shadow-xl premium-birthday-widget border border-neutral-200">
-        <div className="mb-6">
-          <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-            <i className="fas fa-birthday-cake w-5 h-5 mr-2 text-neutral-600" />
-            Upcoming Birthdays
-          </h2>
-        </div>
-        <div className="text-center py-8">
-          <p className="text-error text-sm">{error}</p>
-        </div>
-      </div>
-    )
-  }
+  const thisWeek = birthdays.filter((birthday) => birthday.days_until <= 7).length
 
   return (
-    <div className={`p-6 rounded-xl shadow-xl premium-birthday-widget ${birthdaysThisWeek > 0 ? 'premium-birthday-widget-festive' : ''}`}>
-      <div className="widget-decoration-corner" />
-      {/* Background Decorations */}
-      <div className="widget-confetti-particle" style={{ top: '10%', left: '5%' }}>✨</div>
-      <div className="widget-confetti-particle" style={{ bottom: '15%', right: '10%', animationDelay: '2s' }}>🎊</div>
-      <div className="widget-confetti-particle" style={{ top: '40%', right: '5%', animationDelay: '4s' }}>🎈</div>
-      <div className="widget-confetti-particle" style={{ bottom: '30%', left: '10%', animationDelay: '1s' }}>✨</div>
-
-      <div className="mb-6 flex items-center justify-between relative z-10">
-        <h2 className="text-lg font-bold text-neutral-900 flex items-center">
-          <div className="birthday-header-icon-container">
-            <i className="fas fa-birthday-cake text-sm" />
-          </div>
+    <section className="flex h-full flex-col rounded-xl border border-neutral-200 bg-white p-3 shadow-2xs sm:p-4">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-neutral-900">
+          <i className="fas fa-birthday-cake mr-2 text-xs text-primary" aria-hidden />
           Upcoming Birthdays
         </h2>
-        {birthdaysThisWeek > 0 && (
-          <span className="px-3 py-1 birthday-count-badge rounded-full text-xs font-bold uppercase tracking-wider">
-            {birthdaysThisWeek} this week
-          </span>
-        )}
+        {thisWeek > 0 && <StatusBadge tone="success" label={`${thisWeek} this week`} showIcon={false} />}
       </div>
 
-      {birthdays.length === 0 ? (
-        <div className="text-center py-8">
-          <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <i className="fas fa-birthday-cake text-neutral-400 text-2xl" />
-          </div>
-          <p className="text-neutral-600 text-sm">No upcoming birthdays in the next {days} days</p>
-        </div>
+      {loading ? (
+        <Loader embedded label="Checking birthdays..." />
+      ) : error ? (
+        <p className="py-6 text-center text-sm text-error">{error}</p>
+      ) : birthdays.length === 0 ? (
+        <p className="py-6 text-center text-sm text-neutral-600">No birthdays in the next {days} days</p>
       ) : (
-        <div className="space-y-3 max-h-96 overflow-y-auto">
+        <ul className="max-h-80 divide-y divide-neutral-100 overflow-y-auto">
           {birthdays.map((birthday) => {
-            const isToday = birthday.days_until === 0
-            const isThisWeek = birthday.days_until <= 7
-
+            const role = [birthday.department, birthday.designation].filter(Boolean).join(' • ')
+            const when =
+              birthday.days_until === 0
+                ? 'Today'
+                : birthday.days_until === 1
+                  ? 'Tomorrow'
+                  : `In ${birthday.days_until} days`
+            const row = (
+              <>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium text-neutral-900">{birthday.name}</span>
+                  {role && <span className="block truncate text-xs text-neutral-500">{role}</span>}
+                </span>
+                <span className="shrink-0 text-right">
+                  <span
+                    className={`block text-xs font-semibold ${birthday.days_until <= 7 ? 'text-primary' : 'text-neutral-600'}`}
+                  >
+                    {when}
+                  </span>
+                  <span className="block text-xs text-neutral-500">
+                    {new Date(birthday.birthday_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                  </span>
+                </span>
+              </>
+            )
             return (
-              <div
-                key={birthday.id}
-                className={`p-4 rounded-lg border birthday-card-premium ${
-                  canNavigateToProfile ? 'cursor-pointer' : ''
-                } ${
-                  isToday 
-                    ? 'gold-vibrant-border birthday-card-premium-festive scale-[1.03] z-20' 
-                    : isThisWeek 
-                      ? 'blue-vibrant-border birthday-card-premium-week' 
-                      : 'bg-white hover:shadow-md'
-                }`}
-                onClick={() => {
-                  if (canNavigateToProfile) {
-                    navigate(`/hrms/employees/${birthday.id}`)
-                  }
-                }}
-              >
-                {(isToday || isThisWeek) && (
-                  <>
-                    <div className="festive-shimmer-overlay" />
-                    <div className="background-stars-twinkle" />
-                    <div className="festive-corner-ribbon" />
-                    <div className="party-popper-pop">🥳</div>
-                  </>
+              <li key={birthday.id}>
+                {canNavigateToProfile ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/hrms/employees/${birthday.id}`)}
+                    className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-1 py-2 text-left hover:bg-neutral-50"
+                  >
+                    {row}
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-3 px-1 py-2">{row}</div>
                 )}
-                
-                {isToday && (
-                  <>
-                    <div className="floating-ornament text-xl" style={{ top: '10%', left: '15%' }}>🎈</div>
-                    <div className="floating-ornament text-xl" style={{ bottom: '15%', right: '20%', animationDelay: '1s' }}>🎁</div>
-                    <div className="birthday-sparkle" style={{ top: '25%', right: '10%', fontSize: '1.5rem' }}>✨</div>
-                  </>
-                )}
-                
-                {isThisWeek && !isToday && (
-                  <>
-                    <div className="floating-ornament text-lg" style={{ top: '15%', right: '25%' }}>🎂</div>
-                    <div className="birthday-sparkle text-sm" style={{ bottom: '20%', left: '15%' }}>✨</div>
-                  </>
-                )}
-
-                <div className="flex items-center justify-between relative z-10">
-                  <div className="flex items-center flex-1 min-w-0">
-                    <div className="rotating-ring-container">
-                      {isToday && <div className="rotating-ring" />}
-                      <div className={`w-10 h-10 rounded-full flex items-center justify-center relative z-10 birthday-icon-container ${isToday ? '' : 'bg-primary/10'}`}>
-                        <i className={`fas fa-birthday-cake text-sm ${isToday ? '' : 'text-primary'}`} />
-                      </div>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-neutral-900 truncate">{birthday.name}</p>
-                      <div className="flex items-center gap-2 mt-1">
-                        {birthday.department && (
-                          <span className="text-xs text-neutral-500 truncate">{birthday.department}</span>
-                        )}
-                        {birthday.designation && (
-                          <span className="text-xs text-neutral-400 truncate">• {birthday.designation}</span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-right flex-shrink-0 ml-3">
-                    {isToday ? (
-                      <span className="px-2 py-1 bg-success/10 text-success rounded text-xs font-semibold">
-                        Today!
-                      </span>
-                    ) : isThisWeek ? (
-                      <span className="px-2 py-1 bg-warning/10 text-warning rounded text-xs font-semibold">
-                        {birthday.days_until === 1 ? 'Tomorrow' : `In ${birthday.days_until} days`}
-                      </span>
-                    ) : (
-                      <span className="px-2 py-1 bg-info/10 text-info rounded text-xs font-medium">
-                        {birthday.days_until} days
-                      </span>
-                    )}
-                    <p className="text-xs text-neutral-500 mt-1">
-                      {new Date(birthday.birthday_date).toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric'
-                      })}
-                    </p>
-                  </div>
-                </div>
-              </div>
+              </li>
             )
           })}
-        </div>
+        </ul>
       )}
-    </div>
+    </section>
   )
 }

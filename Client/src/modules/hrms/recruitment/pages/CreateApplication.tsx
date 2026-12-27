@@ -11,8 +11,13 @@ import { HrManagementService, type HrUser } from '@shared/api/hrManagementServic
 import Loader from '@shared/components/Loader'
 import { PageHeader } from '@shared/components/ui/PageHeader'
 import Swal from 'sweetalert2'
-import { Button, FormField, Input, Select, Textarea, EntryForm } from '@shared/components/ui'
+import { Button, FormField, Input, Select, Textarea, EntryForm, ScrollableTabs } from '@shared/components/ui'
 import { EntrySection, EntryGrid } from '@shared/components/workbench'
+
+const MODE_TABS = [
+  { key: 'manual' as const, label: 'Manual Entry', icon: 'fas fa-keyboard' },
+  { key: 'bulk' as const, label: 'Bulk Resume Upload', icon: 'fas fa-file-arrow-up' },
+]
 
 const ACCEPTED_EXTENSIONS = '.pdf,.doc,.docx'
 const ACCEPTED_TYPES = [
@@ -241,21 +246,13 @@ export default function CreateApplication() {
         onBack={() => navigate('/hrms/job-applications')}
       />
 
-      {/* Tab Switcher */}
-      <div className="flex space-x-4 mb-6">
-        <button
-          onClick={() => setMode('manual')}
-          className={`px-4 py-2 rounded-t-lg font-medium ${mode === 'manual' ? 'bg-white text-primary shadow-inner' : 'bg-neutral-100 text-neutral-600'}`}
-        >
-          Manual Entry
-        </button>
-        <button
-          onClick={() => setMode('bulk')}
-          className={`px-4 py-2 rounded-t-lg font-medium ${mode === 'bulk' ? 'bg-white text-primary shadow-inner' : 'bg-neutral-100 text-neutral-600'}`}
-        >
-          Bulk Resume Upload
-        </button>
-      </div>
+      <ScrollableTabs
+        tabs={MODE_TABS}
+        activeTab={mode}
+        onChange={setMode}
+        sticky={false}
+        containerClassName="mb-3"
+      />
 
       {mode === 'manual' ? (
         <EntryForm onSubmit={handleSubmit}>

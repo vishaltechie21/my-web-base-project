@@ -136,9 +136,9 @@ export default function OrganizationAnalytics() {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-            <div className="bg-white p-4 sm:p-6 rounded-2xl border border-neutral-200/80 shadow-xs">
-              <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-3">
+            <div className="rounded-xl border border-neutral-200 bg-white p-3 shadow-2xs sm:p-4">
+              <h2 className="mb-3 flex items-center text-sm font-semibold text-neutral-900">
                 <i className="fas fa-user-tie w-5 h-5 mr-2 text-neutral-600" />
                 HR Performance Comparison
               </h2>
@@ -156,7 +156,7 @@ export default function OrganizationAnalytics() {
                             <p className="text-sm text-neutral-500">{hr.totalEmployees} employees</p>
                           </div>
                           <div className="text-right">
-                            <p className="text-2xl font-bold text-primary">{hr.avgScore.toFixed(1)}%</p>
+                            <p className="text-base font-bold text-primary">{hr.avgScore.toFixed(1)}%</p>
                             <p className="text-xs text-neutral-500">Avg KPI</p>
                           </div>
                         </div>
@@ -172,8 +172,8 @@ export default function OrganizationAnalytics() {
               )}
             </div>
 
-            <div className="bg-white p-4 sm:p-6 rounded-2xl border border-neutral-200/80 shadow-xs">
-              <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
+            <div className="rounded-xl border border-neutral-200 bg-white p-3 shadow-2xs sm:p-4">
+              <h2 className="mb-3 flex items-center text-sm font-semibold text-neutral-900">
                 <i className="fas fa-users w-5 h-5 mr-2 text-neutral-600" />
                 Manager Performance Comparison
               </h2>
@@ -191,7 +191,7 @@ export default function OrganizationAnalytics() {
                             <p className="text-sm text-neutral-500">{mgr.totalEmployees} team members</p>
                           </div>
                           <div className="text-right">
-                            <p className="text-2xl font-bold text-primary">{mgr.avgScore.toFixed(1)}%</p>
+                            <p className="text-base font-bold text-primary">{mgr.avgScore.toFixed(1)}%</p>
                             <p className="text-xs text-neutral-500">Avg KPI</p>
                           </div>
                         </div>
@@ -208,8 +208,8 @@ export default function OrganizationAnalytics() {
             </div>
           </div>
 
-          <div className="bg-white p-4 sm:p-6 rounded-2xl border border-neutral-200/80 shadow-xs">
-            <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
+          <div className="rounded-xl border border-neutral-200 bg-white p-3 shadow-2xs sm:p-4">
+            <h2 className="mb-3 flex items-center text-sm font-semibold text-neutral-900">
               <i className="fas fa-table w-5 h-5 mr-2 text-neutral-600" />
               All Employees Performance
             </h2>
@@ -243,7 +243,7 @@ export default function OrganizationAnalytics() {
                         </td>
                         <td className="py-3 px-4">
                           <div className="flex items-center">
-                            <span className="text-xl font-bold text-primary mr-2">
+                            <span className="mr-2 whitespace-nowrap text-sm font-semibold text-primary">
                               {kpi.performance_score.toFixed(1)}%
                             </span>
                             <div className="w-24 bg-neutral-200 rounded-full h-2">

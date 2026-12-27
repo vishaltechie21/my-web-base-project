@@ -212,7 +212,7 @@ export default function OrganizationDashboard() {
   if (profile?.role === 'administrator' && !organizationId) {
     return (
       <div className="mx-auto w-full max-w-7xl">
-        <div className="bg-white rounded-2xl shadow-lg border border-neutral-200 p-12 text-center">
+        <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center shadow-2xs">
           <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-6">
             <i className="fas fa-building text-primary text-3xl" />
           </div>

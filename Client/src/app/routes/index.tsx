@@ -110,6 +110,10 @@ function ProtectedModuleDispatcher() {
       </Suspense>
     );
   }
+  // Your own profile belongs to no module, so hospital-only logins open it too.
+  if (pathname === '/profile') {
+    return <OtherModules pathname={pathname} />;
+  }
   return (
     <HospitalOnlyGate>
       <OtherModules pathname={pathname} />

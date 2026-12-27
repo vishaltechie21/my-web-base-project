@@ -72,7 +72,7 @@ export function FilterBar({
 }: FilterBarProps) {
   const [open, setOpen] = useState(false)
   const showDateRange = Boolean(onStartDateChange || onEndDateChange)
-  const hasFilters = Boolean(onStatusChange || selectFilters?.length || showDateRange || extraFilters)
+  const hasFilters = Boolean(onStatusChange || selectFilters?.some((f) => f.options.length > 0) || showDateRange || extraFilters)
   const activeCount = [
     statusValue && statusValue !== 'all',
     ...(selectFilters ?? []).map((f) => f.value && f.value !== 'all'),

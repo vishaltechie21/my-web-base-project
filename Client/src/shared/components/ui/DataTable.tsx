@@ -262,7 +262,7 @@ export default function DataTable<T extends { id: string | number }>({
             <>
               {/* Optional Table Search Input */}
               {isSearchActive && (
-                <div className="relative min-w-[200px] sm:min-w-[220px]">
+                <div className="relative min-w-40 flex-1 sm:min-w-[220px]">
                   <input
                     type="search"
                     value={searchQuery}

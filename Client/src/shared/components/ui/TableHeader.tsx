@@ -27,7 +27,7 @@ export function TableHeader({ title, subtitle, badge, children }: TableHeaderPro
           {subtitle && <p className="mt-0.5 text-xs font-medium text-neutral-600">{subtitle}</p>}
         </div>
       )}
-      {children && <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">{children}</div>}
+      {children && <div className="flex flex-wrap items-center gap-2 max-sm:has-[>div>input[type=search]]:w-full sm:gap-2.5">{children}</div>}
     </div>
   )
 }

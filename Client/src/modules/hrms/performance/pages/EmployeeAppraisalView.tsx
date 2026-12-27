@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import type { AppraisalMetrics } from '@hrms/types';
 import type { CrmUserProfile } from '@shared/types/user';
 import { PageHeader } from '@shared/components/ui/PageHeader';
-import { FormField, Input, Textarea } from '@shared/components/ui';
+import { Button, FormField, Input, Textarea } from '@shared/components/ui';
 
 export default function EmployeeAppraisalView() {
   const { id: employeeId } = useParams();
@@ -189,10 +189,10 @@ export default function EmployeeAppraisalView() {
       />
 
       {/* Editable Performance Metrics */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-10">
-        <div className="bg-white p-7 rounded-3xl shadow-lg border border-neutral-100">
-           <h2 className="text-xl font-bold text-neutral-800 mb-6 flex items-center">
-             <i className="fas fa-chart-line w-6 h-6 mr-3 text-primary"></i>
+      <div className="mb-3 grid grid-cols-1 gap-3 lg:grid-cols-3">
+        <div className="rounded-xl border border-neutral-200 bg-white p-3 shadow-2xs sm:p-4">
+           <h2 className="mb-3 flex items-center text-sm font-semibold text-neutral-900">
+             <i className="fas fa-chart-line mr-2 text-primary"></i>
              Performance Points
            </h2>
            <div className="space-y-4">
@@ -214,9 +214,9 @@ export default function EmployeeAppraisalView() {
            </div>
         </div>
 
-        <div className="bg-white p-7 rounded-3xl shadow-lg border border-neutral-100">
-           <h2 className="text-xl font-bold text-neutral-800 mb-6 flex items-center">
-             <i className="fas fa-calendar-alt w-6 h-6 mr-3 text-success"></i>
+        <div className="rounded-xl border border-neutral-200 bg-white p-3 shadow-2xs sm:p-4">
+           <h2 className="mb-3 flex items-center text-sm font-semibold text-neutral-900">
+             <i className="fas fa-calendar-alt mr-2 text-primary"></i>
              Reliability Control
            </h2>
            <div className="space-y-4">
@@ -238,9 +238,9 @@ export default function EmployeeAppraisalView() {
            </div>
         </div>
 
-        <div className="bg-white p-7 rounded-3xl shadow-lg border border-neutral-100">
-           <h2 className="text-xl font-bold text-neutral-800 mb-6 flex items-center">
-             <i className="fas fa-heart w-6 h-6 mr-3 text-red-500"></i>
+        <div className="rounded-xl border border-neutral-200 bg-white p-3 shadow-2xs sm:p-4">
+           <h2 className="mb-3 flex items-center text-sm font-semibold text-neutral-900">
+             <i className="fas fa-heart mr-2 text-primary"></i>
              Culture & Peer Rating
            </h2>
            <div className="space-y-4">
@@ -250,7 +250,7 @@ export default function EmployeeAppraisalView() {
                 max={5}
                 onChange={(v) => handleMetricChange('peer_feedback_avg', v)}
               />
-              <div className="p-4 bg-neutral-50 rounded-xl border italic text-xs text-neutral-500 mt-6">
+              <div className="rounded-lg bg-neutral-50 p-2.5 text-xs text-neutral-600">
                 Manual override enabled. Adjust culture points based on anecdotal evidence or manual surveys if system data is unavailable.
               </div>
            </div>
@@ -258,34 +258,34 @@ export default function EmployeeAppraisalView() {
       </div>
 
       {/* Decision Center */}
-      <div className="bg-white p-8 rounded-[2rem] shadow-xl border border-neutral-100 mb-10">
-        <h2 className="text-2xl font-bold text-neutral-800 mb-8 flex items-center">
-          <i className="fas fa-gavel mr-3 text-warning-500"></i>
+      <div className="rounded-xl border border-neutral-200 bg-white p-3 shadow-2xs sm:p-4">
+        <h2 className="mb-3 flex items-center text-sm font-semibold text-neutral-900">
+          <i className="fas fa-gavel mr-2 text-primary"></i>
           Final Appraisal Decisions
         </h2>
         
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
-          <div className="space-y-8">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="space-y-4">
             <div>
-              <label className="text-xs font-black text-neutral-400 uppercase block mb-4 tracking-widest text-primary">Star Rating (Overall)</label>
-              <div className="flex gap-4">
+              <label className="mb-2 block text-xs font-medium text-neutral-700">Star Rating (Overall)</label>
+              <div className="flex gap-2">
                 {[1, 2, 3, 4, 5].map(num => (
                   <button
                     key={num}
                     onClick={() => setHrRating(num)}
-                    className={`w-12 h-12 rounded-xl border-2 flex items-center justify-center transition-all ${
+                    className={`h-10 w-10 cursor-pointer rounded-lg border flex items-center justify-center transition-all ${
                       hrRating === num 
-                      ? 'bg-primary border-primary text-white shadow-lg' 
-                      : 'border-neutral-100 text-neutral-400 hover:border-primary/30'
+                      ? 'bg-primary border-primary text-white' 
+                      : 'border-neutral-300 text-neutral-600 hover:border-primary/30'
                     }`}
                   >
-                    <span className="font-bold text-lg">{num}</span>
+                    <span className="text-sm font-semibold">{num}</span>
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-6">
+            <div className="grid grid-cols-2 gap-3">
               <FormField label="Increment (%)">
                 <div className="relative">
                   <Input
@@ -310,15 +310,15 @@ export default function EmployeeAppraisalView() {
               </FormField>
             </div>
 
-            <div className="flex items-center gap-3 bg-primary/5 p-4 rounded-xl border border-primary/10">
+            <div className="flex items-center gap-2.5 bg-primary/5 px-3 py-2 rounded-lg border border-primary/10">
               <input 
                 type="checkbox" 
                 id="promotion" 
                 checked={hrPromotion}
                 onChange={(e) => setHrPromotion(e.target.checked)}
-                className="w-5 h-5 rounded-md text-primary" 
+                className="w-4 h-4 rounded text-primary" 
               />
-              <label htmlFor="promotion" className="text-sm font-bold text-primary cursor-pointer uppercase">Recommend for Promotion</label>
+              <label htmlFor="promotion" className="text-sm font-medium text-primary-700 cursor-pointer">Recommend for Promotion</label>
             </div>
           </div>
 
@@ -330,20 +330,16 @@ export default function EmployeeAppraisalView() {
               onChange={(e) => setHrRemarks(e.target.value)}
               className="resize-none"
             />
-            <div className="mt-8">
-              <div className="text-sm text-neutral-500 mb-4 bg-neutral-50 p-4 rounded-lg flex justify-between">
+            <div className="mt-3">
+              <div className="text-sm text-neutral-500 mb-3 bg-neutral-50 px-3 py-2 rounded-lg flex justify-between">
                 <span>Calculated New Salary:</span>
                 <span className="font-bold text-neutral-800">
                   ₹{Math.round(editableSalary * (1 + hrIncrement / 100) + hrBonus).toLocaleString()}
                 </span>
               </div>
-              <button 
-                onClick={handleSubmit}
-                disabled={submitting}
-                className="w-full bg-neutral-900 text-white py-5 rounded-2xl font-black text-lg shadow-2xl hover:bg-black transition-all hover:scale-[1.02] disabled:opacity-50"
-              >
-                {submitting ? 'Syncing...' : 'Finalize & Update Salary'}
-              </button>
+              <Button className="w-full" loading={submitting} onClick={handleSubmit}>
+                Finalize & Update Salary
+              </Button>
             </div>
           </FormField>
         </div>

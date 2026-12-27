@@ -122,7 +122,7 @@ export default function PortalAnnouncementsPolicies() {
     <div className="space-y-3">
       <PageHeader
         title="Announcements & Policies"
-        subtitle="Manage announcement rules and publish compliance policies backed by hrms_documents."
+        subtitle="Manage announcement rules and publish company policies."
         icon="fas fa-bullhorn"
         actions={
           <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -179,7 +179,7 @@ export default function PortalAnnouncementsPolicies() {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-sm font-semibold text-neutral-900">Published Policies</h2>
-            <p className="text-xs text-neutral-500">Stored in `hrms_documents` with sign-offs tracked in `policy_acknowledgements`.</p>
+            <p className="text-xs text-neutral-500">Employees read and sign these in Self Service.</p>
           </div>
           <Button size="sm" onClick={() => setIsAddModalOpen(true)}>New Policy</Button>
         </div>

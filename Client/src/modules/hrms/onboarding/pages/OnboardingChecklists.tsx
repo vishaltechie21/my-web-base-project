@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 import { useProfile } from '@shared/hooks/useProfile'
 import { OnboardingService } from '@hrms/onboarding/api/onboardingService'
 import type { ChecklistItem, OnboardingChecklist } from '@hrms/types'
-import Loader from '@shared/components/Loader'
 import { PageBanner } from '@shared/components/ui/PageBanner'
 import Swal from 'sweetalert2'
 import { Button, FormField, Input, Select, Textarea, EntryForm } from '@shared/components/ui'
 import { EntrySection } from '@shared/components/workbench'
+import { ChecklistTemplatesTable } from '@hrms/onboarding/components/ChecklistTemplatesTable'
 
 type ChecklistItemDraft = Omit<ChecklistItem, 'description'> & {
   description?: string
@@ -201,7 +201,7 @@ export default function OnboardingChecklists() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
         <EntryForm onSubmit={handleSubmit}>
           <EntrySection title="New Checklist" icon="fas fa-list-check">
             <div className="space-y-2 px-3 py-2">
@@ -336,79 +336,13 @@ export default function OnboardingChecklists() {
           </EntrySection>
         </EntryForm>
 
-        <div className="rounded-xl border border-neutral-200 bg-white shadow-2xs p-3 sm:p-4 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base sm:text-lg font-semibold text-neutral-900">Existing Checklists</h2>
-            <p className="text-xs sm:text-sm text-neutral-500">{checklists.length} template(s)</p>
-          </div>
-
-          {loading ? (
-            <Loader embedded />
-          ) : checklists.length === 0 ? (
-            <div className="py-10 sm:py-12 text-center text-neutral-600">
-              <p className="text-base sm:text-lg font-semibold text-neutral-800 mb-2">No checklists yet</p>
-              <p className="text-sm">Create your first checklist using the form.</p>
-            </div>
-          ) : (
-            <div className="space-y-3 sm:space-y-4">
-              {checklists.map((checklist) => (
-                <div key={checklist.id} className="border border-neutral-200 bg-white rounded-lg p-3 sm:p-4">
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="font-semibold text-neutral-900 text-sm sm:text-base break-words">
-                        {checklist.name}{' '}
-                        {checklist.is_default && (
-                          <span className="ml-1.5 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary-700">
-                            Default
-                          </span>
-                        )}
-                      </h3>
-                      <p className="text-xs sm:text-sm text-neutral-500">{checklist.items.length} items</p>
-                    </div>
-                    {!checklist.is_default && (
-                      <button
-                        type="button"
-                        onClick={() => handleSetDefault(checklist.id)}
-                        className="self-start text-xs sm:text-sm text-primary hover:underline cursor-pointer shrink-0"
-                      >
-                        Set as default
-                      </button>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-2 mt-2.5">
-                    <button
-                      type="button"
-                      onClick={() => handleEdit(checklist)}
-                      className="text-xs bg-primary/10 text-primary-700 px-2.5 py-1.5 rounded-md hover:bg-primary/20 cursor-pointer font-medium"
-                    >
-                      <i className="fas fa-edit mr-1"></i> Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(checklist.id)}
-                      className="text-xs bg-error/10 text-error px-2.5 py-1.5 rounded-md hover:bg-error/20 cursor-pointer font-medium"
-                    >
-                      <i className="fas fa-trash mr-1"></i> Delete
-                    </button>
-                  </div>
-                  <div className="mt-3 space-y-1 text-xs sm:text-sm text-neutral-600">
-                    {checklist.items.slice(0, 4).map((item) => (
-                      <div key={item.id} className="flex items-center gap-2 min-w-0">
-                        <i className="fas fa-circle text-[6px] text-neutral-400 shrink-0"></i>
-                        <span className="truncate">{item.title}</span>
-                      </div>
-                    ))}
-                    {checklist.items.length > 4 && (
-                      <p className="text-xs text-neutral-500">
-                        + {checklist.items.length - 4} more item(s)
-                      </p>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <ChecklistTemplatesTable
+          checklists={checklists}
+          loading={loading}
+          onSetDefault={(id) => void handleSetDefault(id)}
+          onEdit={handleEdit}
+          onDelete={(id) => void handleDelete(id)}
+        />
       </div>
     </div>
   )

@@ -78,6 +78,15 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
     const hrmsAllowed = canAccessHrmsModule(profile ?? null, hasPermission, hasFeature)
     const home = resolveHomeRoute(profile ?? null, hasPermission, hasFeature, can)
 
+    // Everyone has a profile, whatever modules they can open. It stays in the
+    // module it was opened from; after a reload that is the user's home module.
+    if (pathname === '/profile') {
+      setActiveModuleState((current) =>
+        current === 'crm' && !crmAllowed ? determineModuleFromRoute(home) : current
+      )
+      return
+    }
+
     if (module === 'hrms' && !hrmsAllowed) {
       // Route-level HrmsModuleGuard handles denial — avoid competing redirects here.
       setActiveModuleState('crm')
