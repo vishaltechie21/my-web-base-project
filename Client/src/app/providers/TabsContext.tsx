@@ -207,6 +207,9 @@ function resolveRouteInfo(path: string): { title: string; icon: string } {
   if (normalizedPath.startsWith('/hrms/payroll/payslips')) {
     return { title: 'Payslips', icon: 'fas fa-file-invoice-dollar' }
   }
+  if (normalizedPath.startsWith('/hrms/payroll/form-16')) {
+    return { title: 'Form 16', icon: 'fas fa-file-invoice' }
+  }
   if (normalizedPath.startsWith('/hrms/payroll/reports')) {
     return { title: 'Payroll Reports', icon: 'fas fa-chart-line' }
   }

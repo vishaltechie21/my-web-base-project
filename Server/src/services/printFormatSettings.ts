@@ -6,6 +6,7 @@ export const PRINT_DOCUMENT_KEYS = [
   'hospital_lab_report',
   'hospital_list',
   'payslip',
+  'form16',
   'accounts_report',
   'performance_report',
 ] as const;

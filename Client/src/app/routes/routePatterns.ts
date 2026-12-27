@@ -121,6 +121,7 @@ export const HRMS_ROUTE_PATHS: readonly string[] = [
   "/hrms/payroll/monthly-run",
   "/hrms/payroll/employee-salary",
   "/hrms/payroll/payslips",
+  "/hrms/payroll/form-16",
   "/hrms/payroll/reports",
   "/hrms/payroll/masters",
   "/hrms/payroll/masters/salary-setup",

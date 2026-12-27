@@ -3,10 +3,11 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useProfile } from '@shared/hooks/useProfile'
 import { EssService } from '../api/essService'
 import MySalary from '@hrms/payroll/pages/MySalary'
+import MyForm16 from '@hrms/payroll/components/MyForm16'
 import PageHeader from '@shared/components/ui/PageHeader'
 import StatusBadge from '@shared/components/ui/StatusBadge'
 import FormField from '@shared/components/ui/FormField'
-import { Button, Input, Modal, Select, Textarea } from '@shared/components/ui'
+import { Button, Input, Modal, ScrollableTabs, Select, Textarea } from '@shared/components/ui'
 import { toast } from 'sonner'
 
 function maskTail(val: unknown, keep = 4): string {
@@ -19,7 +20,7 @@ function maskTail(val: unknown, keep = 4): string {
 export default function MyPay() {
   const { data: profile } = useProfile()
   const queryClient = useQueryClient()
-  const [tab, setTab] = useState<'salary' | 'loans' | 'statutory'>('salary')
+  const [tab, setTab] = useState<'salary' | 'form16' | 'loans' | 'statutory'>('salary')
 
   const [loanModalOpen, setLoanModalOpen] = useState(false)
   const [loanForm, setLoanForm] = useState({
@@ -71,31 +72,24 @@ export default function MyPay() {
     <div className="space-y-3">
       <PageHeader
         title="My Pay & Loans"
-        subtitle="Payslips, salary structure, statutory IDs, and employee loan/advance requests."
+        subtitle="Payslips, Form 16, salary structure, statutory IDs, and employee loan/advance requests."
         icon="fas fa-wallet"
-        actions={
-          <div className="inline-flex rounded-lg bg-neutral-100 p-0.5">
-            {([
-              { id: 'salary', label: 'Payslips & Salary' },
-              { id: 'loans', label: 'Loans & Advances' },
-              { id: 'statutory', label: 'Statutory IDs' },
-            ] as const).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTab(t.id)}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer ${
-                  tab === t.id ? 'bg-white text-primary-700 shadow-xs' : 'text-neutral-600 hover:text-neutral-900'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        }
+      />
+      <ScrollableTabs
+        sticky={false}
+        activeTab={tab}
+        onChange={setTab}
+        tabs={[
+          { key: 'salary', label: 'Payslips & Salary' },
+          { key: 'form16', label: 'Form 16' },
+          { key: 'loans', label: 'Loans & Advances' },
+          { key: 'statutory', label: 'Statutory IDs' },
+        ]}
       />
 
       {tab === 'salary' && <MySalary embedded />}
+
+      {tab === 'form16' && <MyForm16 />}
 
       {tab === 'loans' && (
         <div className="space-y-4">

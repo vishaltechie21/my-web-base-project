@@ -66,6 +66,7 @@ const COMMAND_ITEMS: CommandItem[] = [
   { id: 'hrms-payroll-run', label: 'Monthly Payroll Run', path: '/hrms/payroll/monthly-run', module: 'hrms', section: 'Payroll', icon: 'fa-play', keywords: 'process calculate lock' },
   { id: 'hrms-salary-setup', label: 'Salary Setup', path: '/hrms/payroll/masters/salary-setup', module: 'hrms', section: 'Payroll', icon: 'fa-sliders', keywords: 'components structures pf esi' },
   { id: 'hrms-payslips', label: 'Payslips', path: '/hrms/payroll/payslips', module: 'hrms', section: 'Payroll', icon: 'fa-file-pdf', keywords: 'salary slip' },
+  { id: 'hrms-form16', label: 'Form 16', path: '/hrms/payroll/form-16', module: 'hrms', section: 'Payroll', icon: 'fa-file-invoice', keywords: 'tds tax certificate form 130' },
   { id: 'hrms-onboard', label: 'Onboarding', path: '/hrms/onboarding', module: 'hrms', section: 'Lifecycle', icon: 'fa-door-open', keywords: 'joining checklist' },
   { id: 'hrms-offboard', label: 'Offboarding', path: '/hrms/offboarding', module: 'hrms', section: 'Lifecycle', icon: 'fa-door-closed', keywords: 'exit fnf resignation' },
   { id: 'hrms-recruit', label: 'Recruitment', path: '/hrms/recruitment', module: 'hrms', section: 'Lifecycle', icon: 'fa-briefcase', keywords: 'hiring jobs candidates' },

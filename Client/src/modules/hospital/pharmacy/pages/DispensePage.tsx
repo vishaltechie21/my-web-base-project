@@ -528,7 +528,7 @@ export default function DispensePage() {
                   type="text"
                   value={rxQuery}
                   onChange={(e) => setRxQuery(e.target.value)}
-                  placeholder="RX-2026-0001 or patient name..."
+                  placeholder="Prescription no. or patient name..."
                   autoComplete="off"
                   className="w-full rounded-lg border border-neutral-300 bg-white py-2 pl-8 pr-8 text-sm text-neutral-800 placeholder-neutral-400 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />

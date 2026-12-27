@@ -1241,6 +1241,14 @@ export default function HRMSSidebarNav({
               {...guardProps}
             />
             <NavItem
+              to="/hrms/payroll/form-16"
+              icon={<i className="fas fa-file-invoice" />}
+              label="Form 16"
+              onClick={handleItemClick}
+              iconColorClass="text-neutral-400"
+              {...guardProps}
+            />
+            <NavItem
               to="/hrms/payroll/reports"
               icon={<i className="fas fa-chart-line" />}
               label="Reports"

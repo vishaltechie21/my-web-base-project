@@ -13,6 +13,7 @@ export type PrintDocumentKey =
   | 'hospital_lab_report'
   | 'hospital_list'
   | 'payslip'
+  | 'form16'
   | 'accounts_report'
   | 'performance_report'
 
@@ -191,6 +192,16 @@ export const PRINT_DOCUMENTS: PrintDocument[] = [
     defaults: { logoUrl: APP_LOGO },
     sections: [],
     sampleColumns: ['Earnings', 'Amount', 'Deductions', 'Amount'],
+  },
+  {
+    key: 'form16',
+    label: 'Form 16',
+    group: 'HRMS',
+    icon: 'fa-solid fa-file-invoice',
+    description: 'The yearly salary and tax certificate PDF.',
+    defaults: { logoUrl: APP_LOGO },
+    sections: [],
+    sampleColumns: ['Quarter', 'Salary paid', 'Tax deducted', 'Tax deposited'],
   },
   {
     key: 'accounts_report',

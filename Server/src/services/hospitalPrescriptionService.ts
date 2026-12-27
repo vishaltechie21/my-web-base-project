@@ -45,6 +45,9 @@ export class HospitalPrescriptionServiceError extends ServiceError {
   }
 }
 
+/** Patients a search may match; their ids travel in the request URL. */
+const MAX_PATIENT_MATCHES = 100;
+
 /**
  * ONE embedded select pulls the header, every item and the patient / doctor
  * names. Listing headers and then fetching items per row is the N+1 this module
@@ -376,9 +379,31 @@ export class HospitalPrescriptionService {
     if (filters.search) {
       const cleaned = filters.search.replace(/[%_,()\\*]/g, ' ').trim();
       if (cleaned) {
-        query = query.or(
-          `prescription_no.ilike.%${cleaned}%,diagnosis.ilike.%${cleaned}%,condition_name.ilike.%${cleaned}%`
+        const clauses = ['prescription_no', 'diagnosis', 'condition_name'].map(
+          (column) => `${column}.ilike.%${cleaned}%`
         );
+
+        // The patient's name lives in another table, so it resolves to ids first.
+        let patientQuery = supabase
+          .from('hms_patients')
+          .select('id')
+          .or(`full_name.ilike.%${cleaned}%,uhid.ilike.%${cleaned}%,mobile.ilike.%${cleaned}%`)
+          .order('created_at', { ascending: false })
+          .limit(MAX_PATIENT_MATCHES);
+        if (organizationId) patientQuery = patientQuery.eq('organization_id', organizationId);
+
+        const { data: patients, error: patientError } = await patientQuery;
+        if (patientError) {
+          throw new HospitalPrescriptionServiceError(
+            `Failed to search patients: ${patientError.message}`,
+            500
+          );
+        }
+        if (patients?.length) {
+          clauses.push(`patient_id.in.(${patients.map((patient) => patient.id).join(',')})`);
+        }
+
+        query = query.or(clauses.join(','));
       }
     }
 

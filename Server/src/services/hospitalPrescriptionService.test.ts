@@ -76,3 +76,32 @@ test('used terms are counted per hospital, without durations or numbers', async 
   assert.deepEqual((await HospitalPrescriptionService.listUsedTerms(null)).diagnosis, []);
   assert.equal(calls, 0);
 });
+
+test('prescription search finds the patient by name, inside the organization only', async () => {
+  const requests: URL[] = [];
+  let patients = [{ id: 'patient-1' }];
+  globalThis.fetch = async (input) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    requests.push(url);
+    const rows = url.pathname.endsWith('/hms_patients') ? patients : [PRESCRIPTIONS[0]];
+    return new Response(JSON.stringify(rows), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json', 'Content-Range': '0-0/1' },
+    });
+  };
+
+  const { HospitalPrescriptionService } = await import('./hospitalPrescriptionService.js');
+  await HospitalPrescriptionService.listPrescriptions({ search: 'Anita' }, ORGANIZATION_ID);
+
+  const [patientSearch, prescriptionSearch] = requests;
+  assert.match(patientSearch?.searchParams.get('or') ?? '', /full_name\.ilike\.%Anita%/);
+  assert.equal(patientSearch?.searchParams.get('organization_id'), `eq.${ORGANIZATION_ID}`);
+  assert.match(prescriptionSearch?.searchParams.get('or') ?? '', /prescription_no\.ilike\.%Anita%.*patient_id\.in\.\(patient-1\)/);
+  assert.equal(prescriptionSearch?.searchParams.get('organization_id'), `eq.${ORGANIZATION_ID}`);
+
+  // No matching patient must not turn into an empty or invalid id filter.
+  requests.length = 0;
+  patients = [];
+  await HospitalPrescriptionService.listPrescriptions({ search: 'fever' }, ORGANIZATION_ID);
+  assert.doesNotMatch(requests[1]?.searchParams.get('or') ?? '', /patient_id/);
+});

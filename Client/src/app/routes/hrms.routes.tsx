@@ -54,6 +54,7 @@ const NativePayrollDashboard = lazy(() => import('@hrms/payroll/pages/NativePayr
 const PayrollMonthlyRunPage = lazy(() => import('@hrms/payroll/pages/PayrollMonthlyRunPage'));
 const EmployeeSalaryPage = lazy(() => import('@hrms/payroll/pages/EmployeeSalaryPage'));
 const PayrollPayslipsPage = lazy(() => import('@hrms/payroll/pages/PayrollPayslipsPage'));
+const PayrollForm16Page = lazy(() => import('@hrms/payroll/pages/PayrollForm16Page'));
 const PayrollReportsPage = lazy(() => import('@hrms/payroll/pages/PayrollReportsPage'));
 const SalarySetupPage = lazy(() => import('@hrms/payroll/pages/SalarySetupPage'));
 const PayrollSettingsPage = lazy(() => import('@hrms/payroll/pages/PayrollSettingsPage'));
@@ -604,6 +605,16 @@ export default function HrmsRoutes() {
             feature="hrms_payroll"
           >
             <PayrollPayslipsPage />
+          </AuthorizedRoute>
+        }
+      />
+      <Route
+        path="/hrms/payroll/form-16"
+        element={
+          <AuthorizedRoute
+            feature="hrms_payroll"
+          >
+            <PayrollForm16Page />
           </AuthorizedRoute>
         }
       />
