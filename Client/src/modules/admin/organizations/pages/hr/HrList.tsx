@@ -6,6 +6,7 @@ import type { HrUser } from '@shared/api/hrManagementService'
 import { HrManagementService } from '@shared/api/hrManagementService'
 import { HRMS_PERMISSIONS, PERMISSION_DESCRIPTIONS, type OrganizationPermission } from '@shared/utils/permissions'
 import { Button } from '@shared/components/ui/Button'
+import { PageBanner } from '@shared/components/ui/PageBanner'
 
 interface HrUiPermission {
   id: string
@@ -220,40 +221,32 @@ export default function OrganizationHrList() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-6">
-      <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <div className="flex items-center mb-2">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-user-tie text-white text-xl"></i>
-            </div>
-            <h1 className="text-4xl font-bold text-neutral-800">HR Directory</h1>
-          </div>
-          <p className="text-neutral-600 text-lg">Create, monitor, and audit your HR executives</p>
-        </div>
-        <div className="flex flex-col sm:flex-row gap-3">
-          <Link
-            to="/org/hr/create"
-            className="px-5 py-3 bg-success rounded-lg font-semibold shadow hover:bg-success-dark transition-colors cursor-pointer text-center text-white"
-          >
-            <span className="inline-flex items-center justify-center gap-2 text-white">
-              <i className="fas fa-plus text-white" aria-hidden></i>
-              <span className="text-white">Create HR Executive</span>
-            </span>
-          </Link>
-          <Link
-            to="/org/hr/assign"
-            className="px-5 py-3 bg-primary rounded-lg font-semibold shadow hover:bg-primary-dark transition-colors cursor-pointer text-center text-white"
-          >
-            <span className="inline-flex items-center justify-center gap-2 text-white">
-              <i className="fas fa-random text-white" aria-hidden></i>
-              <span className="text-white">Assign Employees</span>
-            </span>
-          </Link>
-        </div>
-      </div>
+    <div className="mx-auto w-full max-w-7xl">
+      <PageBanner
+        title="HR Directory"
+        subtitle="Create, monitor, and audit your HR executives"
+        icon={<i className="fas fa-user-tie" aria-hidden />}
+        actions={
+          <>
+            <Link
+              to="/org/hr/create"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-success px-3 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-success-dark whitespace-nowrap"
+            >
+              <i className="fas fa-plus text-[11px]" aria-hidden />
+              <span>Create HR Executive</span>
+            </Link>
+            <Link
+              to="/org/hr/assign"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-primary-dark whitespace-nowrap"
+            >
+              <i className="fas fa-random text-[11px]" aria-hidden />
+              <span>Assign Employees</span>
+            </Link>
+          </>
+        }
+      />
 
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
+      <div className="bg-background-secondary p-4 sm:p-5 rounded-xl shadow-2xs border border-neutral-200/80 mb-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between mb-6">
           <div className="flex items-center gap-2">
             <i className="fas fa-users text-neutral-600"></i>

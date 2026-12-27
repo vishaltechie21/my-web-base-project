@@ -39,10 +39,10 @@ export interface FilterBarProps {
 }
 
 const SELECT_CLASS =
-  'w-full min-w-0 sm:w-auto px-3 py-1.5 text-xs sm:text-sm bg-white border border-neutral-300 rounded-lg text-neutral-700 font-medium focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer'
+  'w-full min-w-0 sm:w-auto sm:max-w-40 h-9 px-2.5 text-xs bg-white border border-neutral-300 rounded-lg text-neutral-700 font-medium focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer'
 
 const DATE_CLASS =
-  'min-w-0 flex-1 sm:flex-none px-2.5 py-1.5 text-xs sm:text-sm bg-white border border-neutral-300 rounded-lg text-neutral-700 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20'
+  'min-w-0 flex-1 sm:flex-none h-full px-0.5 text-xs bg-transparent text-neutral-700 focus:outline-none'
 
 const DEFAULT_STATUS_OPTIONS: FilterOption[] = [
   { value: 'all', label: 'All Statuses' },
@@ -91,11 +91,11 @@ export function FilterBar({
 
   return (
     <div
-      className={`bg-white border border-neutral-200 rounded-xl p-3 sm:p-3.5 shadow-2xs mb-4 ${className}`}
+      className={`bg-white border border-neutral-200 rounded-xl p-2 shadow-2xs mb-3 ${className}`}
       role="region"
       aria-label="Filter controls"
     >
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-2">
         {onSearchChange && (
           <div className="relative flex-1 min-w-0 sm:min-w-[200px] sm:max-w-xs">
             <i
@@ -108,7 +108,7 @@ export function FilterBar({
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder={searchPlaceholder}
               aria-label={searchPlaceholder}
-              className="w-full pl-8 pr-3 py-1.5 text-xs sm:text-sm bg-neutral-50 focus:bg-white border border-neutral-300 rounded-lg text-neutral-800 placeholder-neutral-500 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
+              className="w-full h-9 pl-8 pr-3 text-xs bg-neutral-50 focus:bg-white border border-neutral-300 rounded-lg text-neutral-800 placeholder-neutral-500 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
             />
           </div>
         )}
@@ -134,7 +134,7 @@ export function FilterBar({
         )}
 
         {/* Folded behind the button on a phone, so the list is not pushed off screen. */}
-        <div className={cn(open ? 'grid' : 'hidden', 'w-full grid-cols-2 gap-2.5 sm:contents')}>
+        <div className={cn(open ? 'grid' : 'hidden', 'w-full grid-cols-2 gap-2 sm:contents')}>
         {onStatusChange && (
           <select
             value={statusValue ?? 'all'}
@@ -170,7 +170,7 @@ export function FilterBar({
         ))}
 
         {showDateRange && (
-          <div className="col-span-2 flex items-center gap-1.5 sm:flex-wrap">
+          <div className="col-span-2 flex h-9 items-center gap-1 rounded-lg border border-neutral-300 bg-white px-2 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 max-sm:h-11 pointer-coarse:h-11">
             {onStartDateChange && (
               <input
                 type="date"
@@ -198,14 +198,14 @@ export function FilterBar({
           </div>
         )}
 
-        {extraFilters && <div className="col-span-2 grid min-w-0 gap-2.5 sm:contents">{extraFilters}</div>}
+        {extraFilters && <div className="col-span-2 grid min-w-0 gap-2 sm:flex sm:flex-1 sm:[&>div]:w-32 sm:[&>div]:min-w-0 sm:[&>div]:max-w-52 sm:[&>div]:grow">{extraFilters}</div>}
         </div>
 
         {onReset && inferredActive && (
           <button
             type="button"
             onClick={onReset}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:text-neutral-900 bg-neutral-100 hover:bg-neutral-200 rounded-lg transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+            className="inline-flex items-center gap-1.5 h-9 px-2.5 text-xs font-medium text-neutral-700 hover:text-neutral-900 bg-neutral-100 hover:bg-neutral-200 rounded-lg transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
           >
             <i className="fas fa-times text-[10px]" aria-hidden="true" />
             Reset

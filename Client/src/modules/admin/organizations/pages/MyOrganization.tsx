@@ -1779,7 +1779,7 @@ export default function MyOrganization() {
   return (
     <div className="flex-1 flex flex-col">
       <div className="flex-1">
-        <div className="w-full flex flex-col p-6">
+        <div className="w-full flex flex-col pt-2 sm:p-6">
 
           <PageBanner
             title="View Team"

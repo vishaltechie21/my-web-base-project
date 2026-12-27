@@ -57,18 +57,18 @@ export function PageBanner({
 }: PageBannerProps) {
   const headingClass =
     titleSize === 'lg'
-      ? 'text-2xl font-semibold tracking-tight text-neutral-900 truncate leading-tight'
-      : 'text-base sm:text-lg md:text-xl font-bold tracking-tight text-neutral-900 truncate leading-snug'
+      ? 'text-base sm:text-lg font-bold tracking-tight text-neutral-900 truncate leading-snug'
+      : 'text-base sm:text-lg font-bold tracking-tight text-neutral-900 truncate leading-snug'
 
   return (
-    <div className={`bg-primary-50 border border-primary-100 rounded-xl sm:rounded-2xl p-3 sm:p-4 mb-3 sm:mb-4 shadow-2xs relative overflow-hidden transition-all duration-200 ${className}`}>
+    <div className={`bg-primary-50 border border-primary-100 rounded-xl p-2.5 sm:px-4 sm:py-3 mb-3 shadow-2xs relative overflow-hidden transition-all duration-200 ${className}`}>
       {/* Top Header Row */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         {/* Left-hand side: Title & Subtitle */}
         <div className="flex min-w-[9rem] flex-1 items-center gap-2.5 sm:gap-3 relative z-10">
           {icon && (
-            <div className="bg-white p-1.5 sm:p-2 rounded-lg sm:rounded-xl flex items-center justify-center border border-primary-100 shadow-2xs text-primary shrink-0" aria-hidden="true">
-              <span className="text-base sm:text-lg text-primary">{icon}</span>
+            <div className="bg-white h-8 w-8 rounded-lg flex items-center justify-center border border-primary-100 shadow-2xs text-primary shrink-0" aria-hidden="true">
+              <span className="text-sm text-primary">{icon}</span>
             </div>
           )}
           <div className="min-w-0">
@@ -79,7 +79,7 @@ export function PageBanner({
               {badge}
             </div>
             {subtitle && (
-              <p className="text-neutral-600 text-xs sm:text-sm mt-0.5 font-normal truncate">
+              <p className="text-neutral-600 text-xs mt-0.5 font-normal truncate">
                 {subtitle}
               </p>
             )}

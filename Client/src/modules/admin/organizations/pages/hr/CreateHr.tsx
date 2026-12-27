@@ -9,6 +9,7 @@ import { useUnsavedChangesPrompt } from '@shared/hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '@shared/hooks/useNavigationGuard'
 import { HRMS_PERMISSIONS, PERMISSION_DESCRIPTIONS, type OrganizationPermission } from '@shared/utils/permissions'
 import Loader from '@shared/components/Loader'
+import { PageBanner } from '@shared/components/ui/PageBanner'
 
 interface FormState {
   name: string
@@ -179,28 +180,24 @@ export default function CreateHr() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-4">
-        <div>
-          <div className="flex items-center mb-2">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-user-plus text-white text-xl"></i>
-            </div>
-            <h1 className="text-4xl font-bold text-neutral-800">Create HR Executive</h1>
-          </div>
-          <p className="text-neutral-600 text-lg">Issue a secure login for your HR team</p>
-        </div>
-        <div className="bg-background-secondary border rounded-xl p-4 shadow flex items-center gap-3 max-w-md">
-          <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center text-primary-700">
-            <i className="fas fa-info"></i>
-          </div>
-          <p className="text-sm text-neutral-600">
-            HR access stays limited to employees mapped via HR Directory. Password is required for immediate login.
-          </p>
-        </div>
-      </div>
+    <div className="mx-auto w-full max-w-7xl space-y-4">
+      <PageBanner
+        title="Create HR Executive"
+        subtitle="Issue a secure login for your HR team"
+        icon={<i className="fas fa-user-plus" aria-hidden />}
+        actions={
+          <button
+            type="button"
+            onClick={() => void attemptNavigation('/org/hr/list')}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 text-xs font-semibold text-neutral-700 shadow-2xs transition-colors hover:bg-neutral-50 cursor-pointer whitespace-nowrap"
+          >
+            <i className="fas fa-arrow-left text-[10px]" aria-hidden />
+            <span>HR Directory</span>
+          </button>
+        }
+      />
 
-      <div className="grid gap-6 lg:grid-cols-[2fr,1fr]">
+      <div className="grid gap-4 lg:grid-cols-[2fr,1fr]">
         <form
           onSubmit={handleSubmit}
           className="bg-background-secondary p-6 rounded-lg shadow-lg border space-y-6"

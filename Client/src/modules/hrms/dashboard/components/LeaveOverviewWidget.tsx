@@ -61,12 +61,12 @@ export default function LeaveOverviewWidget({ leaveRequests, loading }: Props) {
           No approved leaves
         </div>
       ) : (
-        <div className="flex flex-col sm:flex-row items-center gap-4 flex-1 min-h-0">
+        <div className="flex flex-col sm:flex-row items-center gap-3.5 flex-1 min-h-0">
           {/* Donut */}
-          <div className="w-full sm:w-[150px] h-[150px] flex-shrink-0 relative">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="w-[136px] h-[136px] sm:w-[144px] sm:h-[144px] mx-auto sm:mx-0 flex-shrink-0 relative">
+            <ResponsiveContainer width="100%" height={136} minWidth={120}>
               <PieChart>
-                <Pie data={data} cx="50%" cy="50%" innerRadius={46} outerRadius={68}
+                <Pie data={data} cx="50%" cy="50%" innerRadius={44} outerRadius={62}
                   paddingAngle={2} dataKey="value" nameKey="name" strokeWidth={0}>
                   {data.map((entry, i) => (
                     <Cell key={i} fill={leaveColors[entry.colorKey] || leaveColors.others} />

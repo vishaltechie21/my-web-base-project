@@ -1910,3 +1910,65 @@ table[data-table-compact="true"] td:not([colspan]) span.rounded-lg[class*="px-"]
     max-height: none;
   }
 }
+
+/* ===========================================================================
+   Tables that fit their card
+   ---------------------------------------------------------------------------
+   No bar along the bottom. When the card is narrow the table gives up spacing
+   and header icons and lets words wrap, so every column stays in view. If it
+   still cannot fit it can be swiped, with the row buttons held in place.
+   =========================================================================== */
+.table-fit {
+  container-type: inline-size;
+  scrollbar-width: none;
+}
+.table-fit::-webkit-scrollbar {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  @container (max-width: 1080px) {
+    .table-fit > table :is(th, td):not([colspan]) {
+      padding-inline: 0.5rem;
+      white-space: normal;
+    }
+    .table-fit > table > thead th {
+      font-size: 10px;
+      letter-spacing: 0;
+      line-height: 1.25;
+    }
+    .table-fit > table > thead th i:not([class*='fa-sort'], [class*='fa-arrow']) {
+      display: none;
+    }
+    .table-fit > table > tbody td button {
+      text-align: inherit;
+    }
+    .table-fit > table .table-fit-actions {
+      position: sticky;
+      right: 0;
+      background-color: inherit;
+    }
+    .table-fit > table > :is(thead, tbody) > tr > td.table-fit-actions {
+      background-color: #fff;
+    }
+  }
+}
+
+/* Cards show the key columns; the switch above them brings back the rest. */
+[data-phone-more] {
+  display: none;
+}
+@media (max-width: 767px) {
+  table[data-phone-cards]:not([data-phone-all]) > tbody > tr > [data-extra] {
+    display: none !important;
+  }
+  [data-phone-more] {
+    display: block;
+    min-height: 2rem;
+    margin: 0.25rem 0.5rem 0 auto;
+    padding-inline: 0.625rem;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-primary);
+  }
+}

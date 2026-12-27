@@ -12,6 +12,12 @@ const NAME = /(^|\s)name$|^(patient|employee|customer|client|lead|title|member|u
 const STATUS = /^(status|state)$/i
 const ACTIONS = /^(actions?|options?|manage)$/i
 
+/** Worth seeing before the other plain columns. */
+const KEY = /date|time|amount|total|balance|due|phone|mobile|quantity|qty|stock/i
+
+/** Plain columns a card shows before the rest go behind "All details". */
+const CARD_FIELDS = 4
+
 type CellRole = 'title' | 'badge' | 'actions' | 'select' | 'serial' | null
 
 function setAttr(el: Element, name: string, value: string | null) {
@@ -53,11 +59,56 @@ function columnRoles(headers: HTMLTableCellElement[], labels: string[]): CellRol
   return roles
 }
 
+/** Columns left off the card until "All details" is tapped. */
+function extraColumns(table: HTMLTableElement, headers: HTMLTableCellElement[], roles: CellRole[]): Set<number> {
+  const body = Array.from(table.tBodies).flatMap((item) => Array.from(item.rows))
+  const pinned = (index: number) => {
+    const declared = headers[index].getAttribute('data-phone')
+    if (declared) return declared === 'show'
+    // Never hide something to type in.
+    return body.some((row) => row.cells[index]?.querySelector('input, select, textarea'))
+  }
+  const plain = roles.flatMap((role, index) => (role === null && !pinned(index) ? [index] : []))
+  const shownAlready = roles.filter((role, index) => role === null && pinned(index)).length
+  const rank = (index: number) => {
+    if (headers[index].getAttribute('data-phone') === 'hide') return 2
+    return KEY.test(headers[index].textContent ?? '') ? 0 : 1
+  }
+  const ordered = [...plain].sort((a, b) => rank(a) - rank(b) || a - b)
+  const room = Math.max(0, CARD_FIELDS - shownAlready)
+  return new Set(ordered.filter((index, place) => place >= room || rank(index) === 2))
+}
+
+/** The switch above the cards. It goes in only when something is left off. */
+function syncMoreButton(table: HTMLTableElement, count: number) {
+  const previous = table.previousElementSibling
+  let button = previous?.hasAttribute('data-phone-more') ? (previous as HTMLButtonElement) : null
+  if (!count) {
+    button?.remove()
+    return
+  }
+  if (!button) {
+    button = document.createElement('button')
+    button.type = 'button'
+    button.setAttribute('data-phone-more', '')
+    button.addEventListener('click', () => {
+      table.toggleAttribute('data-phone-all')
+      syncMoreButton(table, count)
+    })
+    table.before(button)
+  }
+  const open = table.hasAttribute('data-phone-all')
+  const text = open ? 'Fewer details' : 'All details'
+  if (button.textContent !== text) button.textContent = text
+  setAttr(button, 'aria-pressed', String(open))
+}
+
 function labelTable(table: HTMLTableElement) {
   if (table.hasAttribute('data-no-phone-cards') || !isEligibleTable(table)) return
   const headers = readHeaders(table)
   if (!headers) {
     setAttr(table, 'data-phone-cards', null)
+    syncMoreButton(table, 0)
     return
   }
 
@@ -69,6 +120,7 @@ function labelTable(table: HTMLTableElement) {
 
   const labels = headers.map((cell) => (cell.textContent ?? '').trim())
   const roles = columnRoles(headers, labels)
+  const extras = extraColumns(table, headers, roles)
 
   for (const body of Array.from(table.tBodies)) {
     for (const row of Array.from(body.rows)) {
@@ -77,10 +129,12 @@ function labelTable(table: HTMLTableElement) {
       Array.from(row.cells).forEach((cell, index) => {
         setAttr(cell, 'data-label', merged ? null : labels[index] || null)
         setAttr(cell, 'data-role', merged ? null : (roles[index] ?? null))
+        setAttr(cell, 'data-extra', !merged && extras.has(index) ? '' : null)
       })
     }
   }
   setAttr(table, 'data-phone-cards', 'true')
+  syncMoreButton(table, extras.size)
 }
 
 /**

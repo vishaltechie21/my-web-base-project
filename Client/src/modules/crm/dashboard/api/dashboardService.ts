@@ -7,54 +7,30 @@ type LeadRow = Database['public']['Tables']['leads']['Row']
 type UserRow = Database['public']['Tables']['users']['Row']
 
 
-export interface DashboardMetrics {
-  leads: {
-    total: number
-    trend: number
-    trendDirection: 'up' | 'down' | 'neutral'
-  }
-  deals: {
-    total: number
-    trend: number
-    trendDirection: 'up' | 'down' | 'neutral'
-  }
-  organizations?: {
-    total: number
-    trend: number
-    trendDirection: 'up' | 'down' | 'neutral'
-  }
-  revenue: {
-    total: number
-    trend: number
-    trendDirection: 'up' | 'down' | 'neutral'
-  }
-  activities: {
-    total: number
-    trend: number
-    trendDirection: 'up' | 'down' | 'neutral'
-  }
-  projects?: {
-    total: number
-    trend: number
-    trendDirection: 'up' | 'down' | 'neutral'
-  }
-}
+/** `null` means the server could not read the number. */
+type Count = number | null
 
-export interface PipelineStage {
-  stage: string
-  count: number
-  percentage: number
-  color: string
+export interface DashboardMetrics {
+  /** Leads that are not deals. `change` is growth since last month ended, in %. */
+  leads: { total: Count; change: number | null }
+  newLeads: Count
+  deals: { total: Count }
+  dealsWon: Count
+  dealsLost: Count
+  tasks: { open: number; overdue: number; closed: number }
+  /** Administrator only. */
+  wonRevenue?: Count
+  /** Administrator only. */
+  missedCalls?: Count
 }
 
 export interface DashboardTask {
   id: string
   title: string
-  priority: 'Normal' | 'High' | 'Urgent'
-  dueDate: string | null
-  assignedTo: string | null
-  status: 'pending' | 'in_progress' | 'completed'
-  leadId?: string
+  priority: string
+  createdAt: string
+  completedAt: string | null
+  status: 'pending' | 'completed'
 }
 
 export interface SystemAnalyticsData {
@@ -98,7 +74,6 @@ export interface PipelineAnalyticsData {
 
 export interface DashboardData {
   metrics: DashboardMetrics
-  pipelineStages: PipelineStage[]
   recentTasks: DashboardTask[]
   recentLeads: LeadRow[]
   teamMembers?: CrmUserProfile[]

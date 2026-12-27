@@ -41,7 +41,7 @@ export function PageHeader({
             </div>
           )}
           <div className="min-w-0">
-            <h1 className="text-base sm:text-xl font-bold text-neutral-900 tracking-tight leading-tight truncate">
+            <h1 className="text-base sm:text-lg font-bold text-neutral-900 tracking-tight leading-snug truncate">
               {title}
             </h1>
             {subtitle && (

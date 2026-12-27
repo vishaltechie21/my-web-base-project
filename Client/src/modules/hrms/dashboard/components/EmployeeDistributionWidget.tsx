@@ -83,12 +83,12 @@ export default function EmployeeDistributionWidget({ organizationId, totalEmploy
           No data available
         </div>
       ) : (
-        <div className="flex flex-col sm:flex-row items-center gap-4 flex-1 min-h-0">
+        <div className="flex flex-col sm:flex-row items-center gap-3.5 flex-1 min-h-0">
           {/* Donut */}
-          <div className="w-full sm:w-[160px] h-[160px] flex-shrink-0 relative">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="w-[136px] h-[136px] sm:w-[144px] sm:h-[144px] mx-auto sm:mx-0 flex-shrink-0 relative">
+            <ResponsiveContainer width="100%" height={136} minWidth={120}>
               <PieChart>
-                <Pie data={data} cx="50%" cy="50%" innerRadius={50} outerRadius={72}
+                <Pie data={data} cx="50%" cy="50%" innerRadius={44} outerRadius={62}
                   paddingAngle={2} dataKey="count" nameKey="name" strokeWidth={0}>
                   {data.map((_, i) => (
                     <Cell key={i} fill={chartColors[i % chartColors.length]} />

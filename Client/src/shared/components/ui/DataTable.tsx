@@ -22,6 +22,8 @@ export interface DataTableColumn<T> {
   isTitle?: boolean
   /** On a phone, shown at the top right of the card. Defaults to Status. */
   isBadge?: boolean
+  /** On a phone, always on the card (true) or behind "All details" (false). Otherwise chosen from the header. */
+  phone?: boolean
 }
 
 export interface DataTableBulkAction<T> {
@@ -267,7 +269,7 @@ export default function DataTable<T extends { id: string | number }>({
     >
       {/* Table Header Section */}
       {showHeader && (title || subtitle || titleBadge || hasHeaderToolbar) && (
-        <div className="px-4 py-3.5 sm:px-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-neutral-100">
+        <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100">
           {(title || subtitle || titleBadge) && (
             <div className="min-w-0">
               {title && (
@@ -460,8 +462,7 @@ export default function DataTable<T extends { id: string | number }>({
       ) : (
         <>
           <div
-            className={`overflow-x-auto ${maxHeightClassName}`}
-            style={{ scrollbarWidth: 'thin' }}
+            className={`table-fit overflow-x-auto ${maxHeightClassName}`}
           >
             <table className={`w-full text-left border-collapse ${fixedLayout ? 'table-fixed' : ''}`}>
               <thead className={stickyHeader ? 'sticky top-0 z-10 shadow-[0_1px_0_0_rgba(0,0,0,0.06)]' : ''}>
@@ -493,6 +494,7 @@ export default function DataTable<T extends { id: string | number }>({
                     <th
                       key={String(col.key) || idx}
                       data-role={col.isTitle ? 'title' : col.isBadge ? 'badge' : undefined}
+                      data-phone={col.phone === undefined ? undefined : col.phone ? 'show' : 'hide'}
                       className={`${headerPaddingClass} font-bold border-b border-neutral-200 whitespace-nowrap ${getAlignmentClass(col.align)} ${col.widthClassName || ''} ${col.headerClassName || col.className || ''}`}
                     >
                       <div className={`flex items-center gap-1.5 ${getHeaderJustifyClass(col.align)}`}>
@@ -509,7 +511,7 @@ export default function DataTable<T extends { id: string | number }>({
 
                   {rowActions && (
                     <th
-                      className={`${headerPaddingClass} font-bold border-b border-neutral-200 whitespace-nowrap ${rowActionsClassName}`}
+                      className={`table-fit-actions ${headerPaddingClass} font-bold border-b border-neutral-200 whitespace-nowrap ${rowActionsClassName}`}
                     >
                       {rowActionsHeader}
                     </th>
@@ -579,7 +581,7 @@ export default function DataTable<T extends { id: string | number }>({
 
                       {rowActions && (
                         <td
-                          className={`${cellPaddingClass} align-middle ${rowActionsClassName}`}
+                          className={`table-fit-actions ${cellPaddingClass} align-middle ${rowActionsClassName}`}
                           onClick={(e) => e.stopPropagation()}
                         >
                           {rowActions(item, rowIdx)}

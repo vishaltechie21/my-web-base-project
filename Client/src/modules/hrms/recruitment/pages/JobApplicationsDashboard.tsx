@@ -378,7 +378,7 @@ export default function JobApplicationsDashboard() {
         />
       </div>
 
-      <div className="w-full max-w-7xl mx-auto p-6">
+      <div className="min-w-0 w-full max-w-7xl mx-auto pt-2 sm:p-6">
         <div className="space-y-6">
           {/* Header */}
           <PageHeader
@@ -407,6 +407,7 @@ export default function JobApplicationsDashboard() {
             }
           />
 
+          <div className="flex items-center gap-3">
           <div className="relative">
                     <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
                     <input
@@ -435,11 +436,10 @@ export default function JobApplicationsDashboard() {
               )}
             </button>
           </div>
-        </div>
-      </div>
+          </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4 my-10">
+      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
         {cardOrder.map((key, index) => {
           switch (key) {
             case 'total':
@@ -529,7 +529,7 @@ export default function JobApplicationsDashboard() {
       </div>
 
       {/* Application Source Stats */}
-      <div className="mb-10">
+      <div>
         <ApplicationSourceStats applications={applications} />
       </div>
 
@@ -776,6 +776,8 @@ export default function JobApplicationsDashboard() {
             </div>
           </div>
         )}
+        </div>
+      </div>
         </div>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import { formatDistanceToNow, parseISO } from 'date-fns'
+import type { DashboardTask } from '@crm/dashboard/api/dashboardService'
 
 interface Activity {
   id: string
@@ -28,7 +29,7 @@ function relTime(dateStr: string) {
 
 interface Props {
   recentLeads?: any[] | null
-  recentTasks?: any[] | null
+  recentTasks?: DashboardTask[] | null
   navigate: (path: string) => void
 }
 
@@ -36,11 +37,14 @@ export default function DashboardRecentActivities({ recentLeads, recentTasks, na
   const items: Activity[] = []
 
   recentLeads?.slice(0, 3).forEach(l => {
-    const kind = l.is_deal ? (l.status === 'Qualified' ? 'won' : 'deal') : 'lead'
+    const kind = !l.is_deal ? 'lead'
+      : l.deal_stage === 'Closed Won' ? 'won'
+      : l.deal_stage === 'Closed Lost' ? 'lost'
+      : 'deal'
     const m = ICON_MAP[kind]
     items.push({
       id: `lead-${l.id}`,
-      title: kind === 'won' ? 'Deal Won' : kind === 'deal' ? 'Deal Updated' : 'New Lead',
+      title: { lead: 'New Lead', deal: 'Deal', won: 'Deal Won', lost: 'Deal Lost' }[kind],
       desc: `${l.full_name || 'Contact'} — ${l.company || 'Unknown'}`,
       time: l.created_at,
       ...m,
@@ -53,8 +57,8 @@ export default function DashboardRecentActivities({ recentLeads, recentTasks, na
     items.push({
       id: `task-${t.id}`,
       title: done ? 'Task Completed' : 'Task Created',
-      desc: t.title || 'Follow-up task',
-      time: t.dueDate || new Date().toISOString(),
+      desc: t.title,
+      time: (done && t.completedAt) || t.createdAt,
       ...m,
     })
   })

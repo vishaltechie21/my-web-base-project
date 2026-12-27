@@ -965,7 +965,7 @@ export default function ReportsPage() {
         </div>
       </div>
 
-      <div className="bg-background-secondary p-8 rounded-xl shadow-lg border border-neutral-200 mb-12 relative z-10">
+      <div className="bg-background-secondary p-4 sm:p-8 rounded-xl shadow-lg border border-neutral-200 mb-6 sm:mb-12 relative z-10">
         <div className="max-w-5xl mx-auto flex flex-col items-center gap-8">
 
           {/* QUICK PRESETS */}
@@ -978,7 +978,7 @@ export default function ReportsPage() {
                   <button
                     key={preset}
                     onClick={() => setQuickDate(preset as 'today' | 'yesterday' | '7days' | 'custom')}
-                    className={`px-6 py-2.5 rounded-lg text-xs font-bold transition-all uppercase tracking-widest ${isActive
+                    className={`px-2.5 sm:px-6 py-2.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all uppercase sm:tracking-widest ${isActive
                       ? 'bg-primary text-white shadow-md'
                       : 'text-neutral-500 hover:bg-white hover:text-primary'
                       }`}

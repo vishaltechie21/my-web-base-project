@@ -132,7 +132,7 @@ export default function EmployeeProfileHeader({
 
               {/* Name + meta */}
               <div className="min-w-0 sm:pb-1">
-                <h1 className="truncate text-xl font-bold text-neutral-900 sm:text-2xl lg:text-3xl">
+                <h1 className="truncate text-lg font-bold text-neutral-900 sm:text-xl">
                   {employee.name}
                 </h1>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-neutral-600">

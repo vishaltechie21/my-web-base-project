@@ -90,13 +90,13 @@ export default function WorkspaceTabBar() {
   }
 
   return (
-    <div className="hidden lg:flex items-center h-8 bg-primary-50 border-b border-primary-100 px-2 select-none shrink-0 relative z-[41]">
+    <div className="hidden lg:flex items-end h-9 bg-slate-100/90 border-b border-slate-300/80 px-2.5 select-none shrink-0 relative z-[41]">
       {/* Scroll Left Button */}
       {showLeftArrow && (
         <button
           type="button"
           onClick={() => handleScroll('left')}
-          className="h-6 w-6 flex items-center justify-center rounded text-neutral-500 hover:text-neutral-800 hover:bg-neutral-200/80 transition-colors mr-1 cursor-pointer shrink-0"
+          className="h-7 w-6 mb-0.5 flex items-center justify-center rounded-md text-slate-500 hover:text-slate-800 hover:bg-slate-200/80 transition-colors mr-1 cursor-pointer shrink-0"
           title="Scroll left"
         >
           <i className="fas fa-chevron-left text-[10px]" />
@@ -107,7 +107,7 @@ export default function WorkspaceTabBar() {
       <div
         ref={scrollContainerRef}
         onScroll={updateScrollButtons}
-        className="flex-1 flex items-center gap-1 overflow-x-auto scrollbar-none py-0.5"
+        className="flex-1 flex items-end gap-1.5 overflow-x-auto scrollbar-none pt-1"
         style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
       >
         {tabs.map((tab) => {
@@ -121,14 +121,14 @@ export default function WorkspaceTabBar() {
                 onClick={() => switchTab(tab.id)}
                 onContextMenu={(e) => handleContextMenu(e, tab)}
                 title={tab.title}
-                className={`flex items-center gap-1.5 px-2.5 h-7 rounded-t-md text-xs font-medium cursor-pointer transition-all shrink-0 border-t border-x ${
+                className={`flex items-center gap-1.5 px-2.5 h-[30px] rounded-t-md text-xs cursor-pointer transition-colors shrink-0 border-x border-t ${
                   isActive
-                    ? 'bg-white text-primary border-primary-100 border-b-transparent font-bold shadow-2xs'
-                    : 'bg-transparent text-neutral-500 border-transparent hover:bg-white/60 hover:text-neutral-800'
+                    ? '-mb-px bg-white text-primary-700 border-primary/35 border-t-2 border-t-primary border-b border-b-white font-semibold shadow-2xs z-10'
+                    : 'bg-slate-200/60 text-slate-600 border-slate-300/75 hover:bg-white/80 hover:text-slate-900 hover:border-slate-300 font-medium'
                 }`}
               >
-                <i className={`${tab.icon || 'fas fa-home'} text-xs text-primary`} />
-                <span className="text-[11px]">{tab.title}</span>
+                <i className={`${tab.icon || 'fas fa-home'} text-[11px] ${isActive ? 'text-primary' : 'text-slate-500'}`} />
+                <span className="text-[11px] leading-none">{tab.title}</span>
               </div>
             )
           }
@@ -139,19 +139,23 @@ export default function WorkspaceTabBar() {
               data-tab-id={tab.id}
               onClick={() => switchTab(tab.id)}
               onContextMenu={(e) => handleContextMenu(e, tab)}
-              className={`group flex items-center gap-1.5 pl-2.5 pr-1.5 h-7 rounded-t-md text-xs font-medium cursor-pointer transition-all shrink-0 border-t border-x max-w-[190px] ${
+              className={`group flex items-center gap-1.5 pl-2.5 pr-1.5 h-[30px] rounded-t-md text-xs cursor-pointer transition-colors shrink-0 border-x border-t max-w-[190px] ${
                 isActive
-                  ? 'bg-white text-neutral-900 border-primary-100 border-b-transparent shadow-2xs font-semibold'
-                  : 'bg-neutral-200/50 text-neutral-600 border-transparent hover:bg-white/70 hover:text-neutral-900'
+                  ? '-mb-px bg-white text-slate-900 border-primary/35 border-t-2 border-t-primary border-b border-b-white font-semibold shadow-2xs z-10'
+                  : 'bg-slate-200/60 text-slate-600 border-slate-300/75 hover:bg-white/80 hover:text-slate-900 hover:border-slate-300 font-medium'
               }`}
             >
               {tab.icon && (
-                <i className={`${tab.icon} text-[11px] shrink-0 opacity-70 group-hover:opacity-100 ${isActive ? 'text-primary' : 'text-neutral-500'}`} />
+                <i
+                  className={`${tab.icon} text-[11px] shrink-0 ${
+                    isActive ? 'text-primary' : 'text-slate-500 group-hover:text-slate-700'
+                  }`}
+                />
               )}
               <span className="truncate text-[11px] leading-none">{tab.title}</span>
 
               {tab.badge !== undefined && (
-                <span className="px-1 py-0.2 text-[9px] font-bold rounded-full bg-primary/10 text-primary-700 shrink-0 leading-tight">
+                <span className="px-1 py-0.2 text-[9px] font-bold rounded-full bg-primary/10 text-primary shrink-0 leading-tight">
                   {tab.badge}
                 </span>
               )}
@@ -164,8 +168,8 @@ export default function WorkspaceTabBar() {
                     closeTab(tab.id)
                   }}
                   title="Close tab"
-                  className={`h-4 w-4 ml-1 flex items-center justify-center rounded-full hover:bg-neutral-200 text-neutral-400 hover:text-red-500 transition-colors shrink-0 ${
-                    isActive ? 'opacity-80 hover:opacity-100' : 'opacity-0 group-hover:opacity-100'
+                  className={`h-4 w-4 ml-0.5 flex items-center justify-center rounded hover:bg-red-50 text-slate-400 hover:text-red-500 transition-colors shrink-0 cursor-pointer ${
+                    isActive ? 'opacity-80 hover:opacity-100' : 'opacity-60 group-hover:opacity-100'
                   }`}
                 >
                   <i className="fas fa-times text-[9px]" />
@@ -181,7 +185,7 @@ export default function WorkspaceTabBar() {
         <button
           type="button"
           onClick={() => handleScroll('right')}
-          className="h-6 w-6 flex items-center justify-center rounded text-neutral-500 hover:text-neutral-800 hover:bg-neutral-200/80 transition-colors ml-1 cursor-pointer shrink-0"
+          className="h-7 w-6 mb-0.5 flex items-center justify-center rounded-md text-slate-500 hover:text-slate-800 hover:bg-slate-200/80 transition-colors ml-1 cursor-pointer shrink-0"
           title="Scroll right"
         >
           <i className="fas fa-chevron-right text-[10px]" />
@@ -189,12 +193,12 @@ export default function WorkspaceTabBar() {
       )}
 
       {/* All Tabs Dropdown Trigger */}
-      <div className="relative ml-1 shrink-0" ref={dropdownRef}>
+      <div className="relative ml-1 mb-0.5 shrink-0" ref={dropdownRef}>
         <button
           type="button"
           onClick={() => setDropdownOpen(!dropdownOpen)}
           title="All open tabs"
-          className="h-6 w-6 flex items-center justify-center rounded text-neutral-500 hover:text-neutral-800 hover:bg-neutral-200/80 transition-colors cursor-pointer"
+          className="h-7 w-7 flex items-center justify-center rounded-md text-slate-500 hover:text-slate-800 hover:bg-slate-200/80 transition-colors cursor-pointer"
         >
           <i className="fas fa-chevron-down text-[10px]" />
         </button>
@@ -302,4 +306,3 @@ export default function WorkspaceTabBar() {
     </div>
   )
 }
-

@@ -92,7 +92,7 @@ export function RecordTable<T>({
   };
 
   return (
-    <div className={cn('overflow-x-auto rounded-lg border border-neutral-200 bg-white', className)}>
+    <div className={cn('table-fit overflow-x-auto rounded-lg border border-neutral-200 bg-white', className)}>
       <table className="w-full border-collapse">
         <thead className={TABLE_HEADER}>
           <tr>
